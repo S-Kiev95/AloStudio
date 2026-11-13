@@ -1,0 +1,414 @@
+{
+ "recursos": {
+  "carga_s": 43.9,
+  "ram_tras_cargar_mb": 3499,
+  "ram_pico_mb": 3714
+ },
+ "formas": {
+  "audio": 0,
+  "image": 0
+ },
+ "audios": {
+  "cuotas": {
+   "segundos_audio": 6.0,
+   "tiempo_s": 3.83
+  },
+  "envio": {
+   "segundos_audio": 5.1,
+   "tiempo_s": 2.44
+  },
+  "baja": {
+   "segundos_audio": 5.8,
+   "tiempo_s": 3.28
+  },
+  "doble_cobro": {
+   "segundos_audio": 5.8,
+   "tiempo_s": 3.86
+  },
+  "horario": {
+   "segundos_audio": 4.2,
+   "tiempo_s": 4.15
+  },
+  "talle": {
+   "segundos_audio": 5.3,
+   "tiempo_s": 7.69
+  },
+  "acceso": {
+   "segundos_audio": 6.0,
+   "tiempo_s": 4.75
+  },
+  "becas": {
+   "segundos_audio": 6.0,
+   "tiempo_s": 4.02
+  },
+  "direccion": {
+   "segundos_audio": 6.4,
+   "tiempo_s": 4.71
+  },
+  "queja": {
+   "segundos_audio": 5.1,
+   "tiempo_s": 2.93
+  },
+  "saludo": {
+   "segundos_audio": 3.6,
+   "tiempo_s": 1.9
+  },
+  "largo_cuotas": {
+   "segundos_audio": 30.5,
+   "tiempo_s": 12.98
+  }
+ },
+ "imagenes": {
+  "entrada": 20.53,
+  "factura_1": 22.34,
+  "factura_2": 20.05,
+  "menu": 20.55,
+  "remera_azul": 25.41,
+  "transferencia_1": 21.3,
+  "transferencia_2": 20.86,
+  "zapato_rojo": 22.91
+ },
+ "audio_por_audio": {
+  "MRR": 0.944,
+  "acierto_1": "8/9",
+  "detalle": [
+   {
+    "consulta": "pago en cuotas",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.229,
+     0.354
+    ],
+    "dist_mejor_incorrecto": 0.315,
+    "top3": [
+     "cuotas",
+     "doble_cobro",
+     "horario"
+    ]
+   },
+   {
+    "consulta": "dónde está mi pedido",
+    "puesto_correcto": 2,
+    "dist_correcto": [
+     0.334
+    ],
+    "dist_mejor_incorrecto": 0.301,
+    "top3": [
+     "horario",
+     "envio",
+     "cuotas"
+    ]
+   },
+   {
+    "consulta": "cancelar el servicio",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.287
+    ],
+    "dist_mejor_incorrecto": 0.309,
+    "top3": [
+     "baja",
+     "horario",
+     "acceso"
+    ]
+   },
+   {
+    "consulta": "cobro duplicado en la tarjeta",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.225
+    ],
+    "dist_mejor_incorrecto": 0.291,
+    "top3": [
+     "doble_cobro",
+     "cuotas",
+     "acceso"
+    ]
+   },
+   {
+    "consulta": "horarios de atención",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.302
+    ],
+    "dist_mejor_incorrecto": 0.337,
+    "top3": [
+     "horario",
+     "direccion",
+     "becas"
+    ]
+   },
+   {
+    "consulta": "cambio de talle",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.267
+    ],
+    "dist_mejor_incorrecto": 0.296,
+    "top3": [
+     "talle",
+     "acceso",
+     "baja"
+    ]
+   },
+   {
+    "consulta": "problema para iniciar sesión",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.301
+    ],
+    "dist_mejor_incorrecto": 0.332,
+    "top3": [
+     "acceso",
+     "cuotas",
+     "doble_cobro"
+    ]
+   },
+   {
+    "consulta": "descuentos para estudiantes",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.23
+    ],
+    "dist_mejor_incorrecto": 0.332,
+    "top3": [
+     "becas",
+     "cuotas",
+     "horario"
+    ]
+   },
+   {
+    "consulta": "reclamo porque no responden",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.271
+    ],
+    "dist_mejor_incorrecto": 0.311,
+    "top3": [
+     "queja",
+     "doble_cobro",
+     "horario"
+    ]
+   }
+  ]
+ },
+ "audio_por_transcripcion": {
+  "MRR": 1.0,
+  "acierto_1": "9/9",
+  "detalle": [
+   {
+    "consulta": "pago en cuotas",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.181,
+     0.242
+    ],
+    "dist_mejor_incorrecto": 0.273,
+    "top3": [
+     "cuotas",
+     "largo_cuotas",
+     "doble_cobro"
+    ]
+   },
+   {
+    "consulta": "dónde está mi pedido",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.183
+    ],
+    "dist_mejor_incorrecto": 0.236,
+    "top3": [
+     "envio",
+     "horario",
+     "direccion"
+    ]
+   },
+   {
+    "consulta": "cancelar el servicio",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.229
+    ],
+    "dist_mejor_incorrecto": 0.271,
+    "top3": [
+     "baja",
+     "horario",
+     "talle"
+    ]
+   },
+   {
+    "consulta": "cobro duplicado en la tarjeta",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.157
+    ],
+    "dist_mejor_incorrecto": 0.251,
+    "top3": [
+     "doble_cobro",
+     "cuotas",
+     "acceso"
+    ]
+   },
+   {
+    "consulta": "horarios de atención",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.208
+    ],
+    "dist_mejor_incorrecto": 0.305,
+    "top3": [
+     "horario",
+     "envio",
+     "becas"
+    ]
+   },
+   {
+    "consulta": "cambio de talle",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.169
+    ],
+    "dist_mejor_incorrecto": 0.292,
+    "top3": [
+     "talle",
+     "horario",
+     "acceso"
+    ]
+   },
+   {
+    "consulta": "problema para iniciar sesión",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.175
+    ],
+    "dist_mejor_incorrecto": 0.303,
+    "top3": [
+     "acceso",
+     "queja",
+     "baja"
+    ]
+   },
+   {
+    "consulta": "descuentos para estudiantes",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.18
+    ],
+    "dist_mejor_incorrecto": 0.27,
+    "top3": [
+     "becas",
+     "cuotas",
+     "largo_cuotas"
+    ]
+   },
+   {
+    "consulta": "reclamo porque no responden",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.208
+    ],
+    "dist_mejor_incorrecto": 0.285,
+    "top3": [
+     "queja",
+     "doble_cobro",
+     "envio"
+    ]
+   }
+  ]
+ },
+ "imagen_por_texto": {
+  "MRR": 1.0,
+  "acierto_1": "5/5",
+  "detalle": [
+   {
+    "consulta": "comprobante de transferencia bancaria",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.258,
+     0.285
+    ],
+    "dist_mejor_incorrecto": 0.382,
+    "top3": [
+     "transferencia_1",
+     "transferencia_2",
+     "factura_2"
+    ]
+   },
+   {
+    "consulta": "factura de compra",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.304,
+     0.326
+    ],
+    "dist_mejor_incorrecto": 0.381,
+    "top3": [
+     "factura_1",
+     "factura_2",
+     "transferencia_1"
+    ]
+   },
+   {
+    "consulta": "menú de un restaurante",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.324
+    ],
+    "dist_mejor_incorrecto": 0.394,
+    "top3": [
+     "menu",
+     "factura_2",
+     "zapato_rojo"
+    ]
+   },
+   {
+    "consulta": "entrada para un recital",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.262
+    ],
+    "dist_mejor_incorrecto": 0.375,
+    "top3": [
+     "entrada",
+     "factura_2",
+     "menu"
+    ]
+   },
+   {
+    "consulta": "zapato rojo",
+    "puesto_correcto": 1,
+    "dist_correcto": [
+     0.361
+    ],
+    "dist_mejor_incorrecto": 0.417,
+    "top3": [
+     "zapato_rojo",
+     "transferencia_2",
+     "factura_1"
+    ]
+   }
+  ]
+ },
+ "imagen_parecida": {
+  "transferencia_1": [
+   [
+    0.267,
+    "transferencia_2"
+   ],
+   [
+    0.363,
+    "factura_1"
+   ]
+  ],
+  "factura_1": [
+   [
+    0.308,
+    "factura_2"
+   ],
+   [
+    0.363,
+    "transferencia_1"
+   ]
+  ]
+ }
+}
