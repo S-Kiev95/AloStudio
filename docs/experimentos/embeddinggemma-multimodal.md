@@ -86,3 +86,43 @@ Lo que no dice la tabla:
 - **Memoria:** si los audios van por transcripción, alcanza con cargar texto
   e imagen (`audio_config: None`, 440 M parámetros, menos que los 3,7 GB del
   completo). Falta medirlo.
+
+## Transcribir en vez de vectorizar el audio
+
+Mismas 12 notas de voz. Cada transcripción se comparó con el texto real
+(porcentaje de palabras mal) y se pasó por el Gemma de texto que ya corre en
+staging, para ver si la búsqueda encuentra el audio. Whisper corrió en la CPU
+de la VPS con 2 hilos e `int8`. OpenAI, por su API. Script:
+`scripts/experimentos/multimodal_transcribir.py`. Datos:
+`scripts/experimentos/resultados/transcripcion-*.json`.
+
+| | Memoria | Palabras mal | Nota de 5 s | Nota de 30 s | Búsqueda (acierto 1.º) |
+|---|---|---|---|---|---|
+| Gemma, vector del audio | 3,7 GB (modelo completo) | — | ~4 s | 13 s | 8 de 9 |
+| Whisper base (VPS) | 353 MB | 31 % | 2,8 s | 9 s | 8 de 9 |
+| Whisper small (VPS) | 627 MB | 15 % | 7,8 s | 30 s | 8 de 9 |
+| OpenAI `gpt-4o-mini-transcribe` | — | 6,5 % | 0,9 s | 1,4 s | 9 de 9 |
+| OpenAI `gpt-4o-transcribe` | — | 5 % | 0,8 s | 2,3 s | 9 de 9 |
+
+El porcentaje de palabras mal está algo inflado para todos: cuenta como error
+que "mil doscientos treinta y cuatro" salga escrito "1234".
+
+Cómo se lee, más allá de la tabla:
+
+- **Whisper corre en la VPS**, pero la calidad no alcanza para leer. Base
+  escribe *"Por las cómodas, quería saber si el puso se puede pagar en cuotas
+  con tarzetas"*. Small mejora (*"Hola comandas…"*), pero con 2 hilos tarda lo
+  mismo que dura el audio.
+- **OpenAI mini** deja texto que un agente puede leer, en menos de un segundo.
+  El grande casi no mejora la búsqueda.
+- La búsqueda tolera bastante error: hasta Whisper base encontró 8 de 9. Lo
+  que separa a los sistemas es **leer** la transcripción, no encontrarla.
+
+**Recomendación:** transcribir con OpenAI mini, prendido por cuenta con el
+ajuste `audio_transcriptions` que ya existe, y con el gasto registrado en F6
+(confirmar el precio vigente en la página oficial antes). Whisper small como
+alternativa gratis para instalaciones sin OpenAI. El vector de audio de Gemma
+no hace falta: alcanza con cargar texto e imagen.
+
+Mismo reparo que arriba: voz sintética y limpia. Con notas de voz reales, el
+Whisper local probablemente empeore más que OpenAI. Hay que confirmarlo.

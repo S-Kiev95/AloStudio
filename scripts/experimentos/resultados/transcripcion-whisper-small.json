@@ -1,0 +1,148 @@
+{
+ "sistema": "whisper-small",
+ "audios": {
+  "acceso": {
+   "tiempo_s": 7.84,
+   "wer": 0.042,
+   "texto": "No puedo entrar a la plataforma, me dice que la contrasea es incorrecta y ya la cambié dos veces, no sé qué más hacer."
+  },
+  "baja": {
+   "tiempo_s": 7.38,
+   "wer": 0.231,
+   "texto": "o la quiero dar debajo a la suficción. El mes que viene ya no la voy a seguir usando, así que no me la renoven, por favor."
+  },
+  "becas": {
+   "tiempo_s": 7.79,
+   "wer": 0.053,
+   "texto": "Una consulta. Tienen becas o algún descuento para estudiantes. Estoy terminando el liseo y me interesa mucho el curso."
+  },
+  "cuotas": {
+   "tiempo_s": 8.78,
+   "wer": 0.167,
+   "texto": "Hola comandas, quería saber si el curso se puede pagar en cuotas con tarjetas porque una sola vez se me complica bastante."
+  },
+  "direccion": {
+   "tiempo_s": 8.67,
+   "wer": 0.5,
+   "texto": "te paso la dirección para el envío. A avenida Tuibera 1234, Apatamento 3, Entre Soca y Yejaurí."
+  },
+  "doble_cobro": {
+   "tiempo_s": 8.34,
+   "wer": 0.0,
+   "texto": "Me cobraron dos veces este mes en la tarjeta de crédito. Necesito que me devuelvan uno de los dos pagos. Gracias."
+  },
+  "envio": {
+   "tiempo_s": 7.5,
+   "wer": 0.136,
+   "texto": "Buenas, compé el lunes y todavía no me llegó el paquete. Me podrán decir por dónde ando o cuándo me lo tran."
+  },
+  "horario": {
+   "tiempo_s": 7.15,
+   "wer": 0.267,
+   "texto": "hasta que ahora tienden los a dos, quería pasar a retirar un pedido después del mediodía."
+  },
+  "largo_cuotas": {
+   "tiempo_s": 30.29,
+   "wer": 0.171,
+   "texto": "por la cuendida, perdonadora. Te cuento que estuve hablando con mi hermana, que hizo el curso del año pasado y le encantó porque eso me decidí a escribirles. Ella me difó que los profesores son muy buenos y que las clases se pueden ver heraldadas, que para mí es importante porque trabajo de tarde. Lo que no sé es el tema del pago. Se puede financiar en varias cuotas sin recargo, pues hay que pagarlo todo junto. ¿Sigues en cuotas nanotosa? Ah, y otra cosa, el certificado lo mandan por corego, se te tira en persona. Bueno, espero tu respuesta. Muchas gracias y disculpar el audio tan largo es que me cuesta escribir desde el celular mientras manejo."
+  },
+  "queja": {
+   "tiempo_s": 8.59,
+   "wer": 0.05,
+   "texto": "Estoy muy molesta. Hace tres días que crió y nadie me responde. Es la tercera vez que pregunto lo mismo."
+  },
+  "saludo": {
+   "tiempo_s": 7.3,
+   "wer": 0.167,
+   "texto": "Dale este efecto, muchas gracias por todo. Que tengas un muy buen día."
+  },
+  "talle": {
+   "tiempo_s": 6.81,
+   "wer": 0.045,
+   "texto": "La campera que me mandaron me quedó chica. La puedo cambiar por un talle más grande o tembo que hacer otra compra."
+  }
+ },
+ "carga_s": 55.3,
+ "ram_tras_cargar_mb": 357,
+ "wer_medio": 0.152,
+ "ram_pico_mb": 627,
+ "busqueda": {
+  "MRR": 0.944,
+  "acierto_1": "8/9",
+  "detalle": [
+   {
+    "consulta": "pago en cuotas",
+    "puesto": 1,
+    "dist_correcto": [
+     0.173,
+     0.255
+    ],
+    "mejor_mal": 0.27
+   },
+   {
+    "consulta": "dónde está mi pedido",
+    "puesto": 1,
+    "dist_correcto": [
+     0.206
+    ],
+    "mejor_mal": 0.25
+   },
+   {
+    "consulta": "cancelar el servicio",
+    "puesto": 2,
+    "dist_correcto": [
+     0.27
+    ],
+    "mejor_mal": 0.237
+   },
+   {
+    "consulta": "cobro duplicado en la tarjeta",
+    "puesto": 1,
+    "dist_correcto": [
+     0.157
+    ],
+    "mejor_mal": 0.256
+   },
+   {
+    "consulta": "horarios de atención",
+    "puesto": 1,
+    "dist_correcto": [
+     0.27
+    ],
+    "mejor_mal": 0.319
+   },
+   {
+    "consulta": "cambio de talle",
+    "puesto": 1,
+    "dist_correcto": [
+     0.193
+    ],
+    "mejor_mal": 0.276
+   },
+   {
+    "consulta": "problema para iniciar sesión",
+    "puesto": 1,
+    "dist_correcto": [
+     0.188
+    ],
+    "mejor_mal": 0.292
+   },
+   {
+    "consulta": "descuentos para estudiantes",
+    "puesto": 1,
+    "dist_correcto": [
+     0.189
+    ],
+    "mejor_mal": 0.267
+   },
+   {
+    "consulta": "reclamo porque no responden",
+    "puesto": 1,
+    "dist_correcto": [
+     0.201
+    ],
+    "mejor_mal": 0.272
+   }
+  ]
+ }
+}
