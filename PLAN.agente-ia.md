@@ -269,7 +269,9 @@ Por partes:
   La IA como destino de las derivaciones de Meta.
 - **2b.2** Agenda (horarios libres y agendar) y CRM (datos del contacto,
   etapa, etiqueta, oportunidad).
-- **2b.3** Adaptador de Anthropic y comparación a ciegas.
+- **2b.3** Adaptador de Anthropic y comparación a ciegas. Postergado por el
+  dueño (2026-11-19): "más adelante pondremos Anthropic". Por ahora la IA
+  de clientes usa OpenAI; donde alcance, se prefiere Qwen local (gratis).
 
 Hecho 2b.1 (2026-11-18):
 - Bot de tipo IA (`bot_type = 1`, en la API `"ai"`) con `bot_config`:
