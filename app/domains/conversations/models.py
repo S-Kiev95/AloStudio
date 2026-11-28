@@ -387,6 +387,14 @@ class Conversation(TimestampMixin, table=True):
         Index("index_conversations_on_team_id", "team_id"),
         Index("index_conversations_on_uuid", "uuid", unique=True),
         Index("index_conversations_on_waiting_since", "waiting_since"),
+        # A page of the inbox: account, status, newest activity first
+        # (migration ``f3a5c7e9b1d2``).
+        Index(
+            "ix_conversations_account_status_activity",
+            "account_id",
+            "status",
+            text("last_activity_at DESC"),
+        ),
     )
 
     id: int | None = Field(
