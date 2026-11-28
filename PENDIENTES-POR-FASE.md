@@ -688,9 +688,12 @@ mediciones en `docs/auditoria-rendimiento-2026-11-26.md`.
    líneas DEBUG. `APP_ENV` quedó en `local` (solo cambia el formato del log a
    JSON). Con 2 procesos, un cambio en Ajustes → Instalación llega al otro
    proceso en su refresco periódico. Para CTC, hacer lo mismo al desplegar.
-2. La bandeja no tiene que cargar todo el historial de las 25 conversaciones
-   (`conversation_finder` / `_list_loaders`): traer solo el último mensaje y el
-   conteo de no leídos.
+2. ~~La bandeja no carga todo el historial~~ **hecho el 2026-11-28**
+   (`f1877ca`, en develop y staging): `attach_preview_messages` en `finder.py`
+   trae solo el último mensaje, el último no-actividad y hasta 10 no leídos
+   (bandeja, filtro y búsqueda). Medido en staging con la misma respuesta:
+   abiertas 265 → 112 ms, todas 407 → 102 ms. Las vistas de una sola
+   conversación siguen cargando su historial completo.
 3. Separar los 7 idiomas del panel (hoy ~350 kB gzip de más en cada pantalla).
 4. Índices `access_tokens (owner_type, owner_id)` y `conversations (account_id,
    status, last_activity_at DESC)`, con `CREATE INDEX CONCURRENTLY`.

@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import type { Locale } from "@/lib/i18n/config";
+import type { Messages } from "@/lib/i18n/messages/es";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { makeQueryClient } from "@/lib/query";
 
@@ -17,9 +18,12 @@ import { makeQueryClient } from "@/lib/query";
  */
 export function Providers({
   locale,
+  messages,
   children,
 }: {
   locale: Locale;
+  /** The page's dictionary when it is not Spanish. */
+  messages?: Messages;
   children: ReactNode;
 }) {
   const [queryClient] = useState(makeQueryClient);
@@ -27,7 +31,7 @@ export function Providers({
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <QueryClientProvider client={queryClient}>
-        <I18nProvider locale={locale}>
+        <I18nProvider locale={locale} messages={messages}>
           <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
         </I18nProvider>
         {process.env.NODE_ENV === "development" ? (
