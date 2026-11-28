@@ -1,0 +1,3 @@
+.env
+generado/
+grafana/provisioning/alerting/telegram.yml

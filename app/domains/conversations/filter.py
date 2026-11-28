@@ -39,7 +39,11 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
-from app.domains.conversations.finder import DEFAULT_PER_PAGE
+from app.domains.conversations.finder import (
+    DEFAULT_PER_PAGE,
+    _page_loaders,
+    attach_preview_messages,
+)
 from app.domains.conversations.models import (
     Conversation,
     ConversationLabel,
@@ -439,8 +443,10 @@ async def conversation_filter(
         base.order_by(Conversation.last_activity_at.desc())  # type: ignore[attr-defined]
         .offset((max(page, 1) - 1) * per_page)
         .limit(per_page)
+        .options(*_page_loaders())
     )
     rows = list((await session.exec(listed)).all())
+    await attach_preview_messages(session, rows)
 
     return {
         "conversations": rows,

@@ -1,0 +1,41 @@
+# Plantilla: instalar.sh la completa con .env en generado/prometheus.yml.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+  external_labels:
+    servidor: ${SERVIDOR}
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{ targets: ["127.0.0.1:9090"] }]
+
+  - job_name: servidor
+    static_configs: [{ targets: ["127.0.0.1:9199"] }]
+
+  - job_name: contenedores
+    static_configs: [{ targets: ["127.0.0.1:9180"] }]
+
+  - job_name: postgres
+    static_configs: [{ targets: ["127.0.0.1:9187"] }]
+
+  - job_name: redis
+    static_configs: [{ targets: ["127.0.0.1:9121"] }]
+
+  # ¿Responde AloStudio? Por dentro (backend y panel) y desde afuera.
+  - job_name: alostudio
+    metrics_path: /probe
+    params: { module: [http_2xx] }
+    static_configs:
+      - targets: ["http://127.0.0.1:8000/health"]
+        labels: { parte: backend }
+      - targets: ["http://127.0.0.1:3000/login"]
+        labels: { parte: panel }
+      - targets: ["${ALOSTUDIO_PUBLIC_URL}/login"]
+        labels: { parte: publico }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115

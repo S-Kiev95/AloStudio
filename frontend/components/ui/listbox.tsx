@@ -644,6 +644,7 @@ export function Listbox<T extends string = string>({
                     lang={option.lang}
                     data-active={isActive ? "true" : undefined}
                     data-selected={isSelected ? "true" : undefined}
+                    data-value={option.value}
                     onMouseMove={() => {
                       if (!option.disabled && activeIndex !== index) {
                         setActiveIndex(index);

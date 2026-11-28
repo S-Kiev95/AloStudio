@@ -9,6 +9,7 @@ from app.api.health import router as health_router
 from app.core.cable import router as cable_router
 from app.core.config import get_settings
 from app.core.db import dispose_engine
+from app.core.error_tracking import init_error_tracking
 from app.core.errors import ChatwootHTTPException, chatwoot_http_exception_handler
 from app.core.logging import configure_logging, get_logger
 from app.domains.accounts.router import router as accounts_router
@@ -127,13 +128,13 @@ from app.domains.usage.router import router as usage_router
 from app.domains.users.router import router as profile_router
 from app.domains.web_widget.router import router as web_widget_router
 from app.domains.webhooks.router import router as outbound_webhooks_router
-from app.domains.whatsapp.embedded_signup_router import (
-    router as whatsapp_embedded_signup_router,
-)
 from app.domains.whatsapp.business_router import (
     router as whatsapp_business_router,
 )
 from app.domains.whatsapp.catalog_router import router as whatsapp_catalog_router
+from app.domains.whatsapp.embedded_signup_router import (
+    router as whatsapp_embedded_signup_router,
+)
 from app.domains.whatsapp.router import router as whatsapp_webhook_router
 from app.domains.whatsapp.templates_router import (
     router as whatsapp_templates_router,
@@ -188,6 +189,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    init_error_tracking("backend")
     # The MCP server is served by this same app at /mcp (app.mcp.http); its
     # session manager starts and stops with our lifespan.
     mcp_http_app = build_mcp_http_app()
