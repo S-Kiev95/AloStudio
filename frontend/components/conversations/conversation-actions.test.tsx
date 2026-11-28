@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -12,6 +12,7 @@ import {
 } from "vitest";
 
 import { ConversationActions } from "./conversation-actions";
+import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 
 let executeBody: unknown = null;
 
@@ -58,8 +59,7 @@ describe("ConversationActions macros", () => {
       />,
     );
 
-    const select = await screen.findByLabelText("Correr macro");
-    fireEvent.change(select, { target: { value: "5" } });
+    await chooseListboxOption("Correr macro", "5");
 
     await waitFor(() => expect(executeBody).not.toBeNull());
     expect(executeBody).toEqual({ conversation_ids: [42] });

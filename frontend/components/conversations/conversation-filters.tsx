@@ -13,6 +13,7 @@ import {
 import { type Inbox, useInboxes } from "@/lib/api/inboxes";
 import { type Team, useTeams } from "@/lib/api/teams";
 import { Button } from "@/components/ui/button";
+import { Listbox } from "@/components/ui/listbox";
 import { selectClassName } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
@@ -212,34 +213,20 @@ export function ConversationFilters({
         const def = attrDef(row.attribute_key);
         return (
           <div key={i} className="flex flex-wrap items-center gap-2">
-            <select
+            <Listbox
+              size="sm"
               value={row.attribute_key}
-              onChange={(e) => changeAttribute(i, e.target.value)}
+              onChange={(v) => changeAttribute(i, v)}
               aria-label={t("conversations.filters.attribute")}
-              className={SELECT_CLS}
-            >
-              {ATTRIBUTES.map((a) => (
-                <option key={a.key} value={a.key}>
-                  {t(a.label)}
-                </option>
-              ))}
-            </select>
-            <select
+              options={ATTRIBUTES.map((a) => ({ value: a.key, label: t(a.label) }))}
+            />
+            <Listbox
+              size="sm"
               value={row.filter_operator}
-              onChange={(e) =>
-                updateRow(i, {
-                  filter_operator: e.target.value as FilterOperator,
-                })
-              }
+              onChange={(v) => updateRow(i, { filter_operator: v as FilterOperator })}
               aria-label={t("conversations.filters.operator")}
-              className={SELECT_CLS}
-            >
-              {def.ops.map((op) => (
-                <option key={op} value={op}>
-                  {t(OP_LABELS[op])}
-                </option>
-              ))}
-            </select>
+              options={def.ops.map((op) => ({ value: op, label: t(OP_LABELS[op]) }))}
+            />
             {needsValue(row.filter_operator) ? (
               <ValueControl
                 def={def}
@@ -381,19 +368,14 @@ function ValueControl({
     options = ads.map((a) => ({ v: a.ad_id, l: a.headline }));
 
   return (
-    <select
+    <Listbox
+      size="sm"
       value={value}
-      onChange={(e) => onChange(e.target.value)}
+      onChange={onChange}
       aria-label={t("conversations.filters.value")}
-      className={SELECT_CLS}
-    >
-      <option value="">{t("actions.selectPlaceholder")}</option>
-      {options.map((o) => (
-        <option key={o.v} value={o.v}>
-          {/* Brand names are not keys: t() hands them back as they are. */}
-          {t(o.l as MessageKey)}
-        </option>
-      ))}
-    </select>
+      placeholder={t("actions.selectPlaceholder")}
+      // Brand names are not keys: t() hands them back as they are.
+      options={options.map((o) => ({ value: o.v, label: t(o.l as MessageKey) }))}
+    />
   );
 }
