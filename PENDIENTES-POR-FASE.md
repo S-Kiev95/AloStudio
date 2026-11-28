@@ -207,10 +207,14 @@ de pruebas lo tiene prendido y es el banco de F2 (cuentas viejas con plan
 manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 
 **Pendiente (2026-11-25):**
-- Prueba real de pago rechazado: la cuenta "Prueba Polar" paga el producto
-  "Basic diario (prueba)" con la tarjeta 4000 0000 0000 0341; la renovación
-  del 2026-11-26 16:24 UTC tiene que fallar. Revisar `past_due`, los 7 días
-  y el aviso; después archivar el producto diario en Polar.
+- Prueba real de pago rechazado, **primera parte bien (revisado el
+  2026-11-28)**: la renovación del 2026-11-26 falló, los webhooks de Polar se
+  aplicaron y la cuenta "Prueba Polar" quedó en `past_due` desde las 16:39 UTC,
+  con acceso hasta el **2026-12-03 16:39 UTC** (13:39 de Uruguay). Polar
+  coincide y sigue reintentando el cobro. **Falta:** después de esa hora,
+  comprobar que la cuenta se bloquee (pantalla de elegir plan); después
+  archivar el producto diario en Polar. El aviso del panel no se vio en
+  pantalla (hay que entrar con esa cuenta).
 - Landing con sección de precios: no la hace el agente A; se la pedimos a
   Neon cuando el dueño diga.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
