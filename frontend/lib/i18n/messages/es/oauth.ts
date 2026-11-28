@@ -4,6 +4,8 @@ export const oauth = {
     readConversations: "Ver conversaciones y contactos",
     writePosts: "Programar y borrar publicaciones",
     writeConversations: "Responder y organizar conversaciones",
+    operateConversations: "Responder conversaciones de tus bandejas, contactos, oportunidades y citas",
+    adminWrite: "Publicar en redes, crear campañas, gestionar productos y etiquetas",
   },
   cannotAuthorize: "No se puede autorizar",
   invalidRequest: "El pedido de la app no es válido.",
@@ -15,5 +17,7 @@ export const oauth = {
   sendFailed: "No se pudo enviar tu respuesta.",
   authorize: "Autorizar",
   wantsAccess: "{app} quiere acceder a tu cuenta de AloStudio",
+  privacyTitle: "Tus datos viajan a {app}",
+  privacyNotice: "Los mensajes y contactos que este asistente consulte se procesan en el proveedor de {app} con tu propia suscripción y sus políticas de privacidad. Si usás un plan personal, desactivá el entrenamiento con tus conversaciones en ese proveedor.",
   redirectNote: "Te va a llevar a {host}. Podés quitarle el acceso cuando quieras en Ajustes → Apps OAuth.",
 };

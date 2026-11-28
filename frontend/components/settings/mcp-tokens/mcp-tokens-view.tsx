@@ -68,6 +68,10 @@ export function MCPTokensView({ accountId }: { accountId: string }) {
         {t("settingsMcp.intro")}
       </p>
 
+      <div className="rounded-md border border-glass bg-surface-2 px-3.5 py-2.5 text-xs text-fg-muted">
+        {t("settingsMcp.privacyNotice")}
+      </div>
+
       {secret ? (
         <SecretReveal
           token={secret}

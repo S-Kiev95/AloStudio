@@ -242,6 +242,15 @@ export const conversations = {
     seeLocation: "Ver ubicación: {label}",
     manyAttachments: "{count} adjuntos",
     sendingWith: "Enviando con {files}…",
+    sentByVia: "Enviado por {author} vía {app}",
+    sentVia: "Enviado vía {app}",
+  },
+  draft: {
+    titleByVia: "Borrador de {author} vía {app}",
+    titleVia: "Borrador preparado vía {app}",
+    sendNow: "Enviar",
+    editInComposer: "Editar",
+    discard: "Descartar",
   },
   emptyPane: "Elegí una conversación para empezar",
   tabs: {

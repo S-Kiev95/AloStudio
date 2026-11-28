@@ -1,13 +1,16 @@
 "use client";
 
+import { QueryClientContext } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { selectClassName } from "@/components/ui/select";
+import { ROLE_ADMINISTRATOR } from "@/lib/api/account";
 import { usePublicInstallation } from "@/lib/api/installation";
+import { useProfile } from "@/lib/api/profile";
 import { useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
@@ -136,7 +139,33 @@ function SidebarRow({
   );
 }
 
+function ProfileScopedSidebar({ accountId }: { accountId: string }) {
+  const profile = useProfile();
+  const entry = profile.data?.accounts?.find(
+    (a) => a.id === Number(accountId),
+  );
+  const hideMcpTokens =
+    entry !== undefined && entry.role !== ROLE_ADMINISTRATOR;
+  return (
+    <SettingsSidebarInner accountId={accountId} hideMcpTokens={hideMcpTokens} />
+  );
+}
+
 export function SettingsSidebar({ accountId }: { accountId: string }) {
+  const qc = useContext(QueryClientContext);
+  if (!qc) {
+    return <SettingsSidebarInner accountId={accountId} hideMcpTokens={false} />;
+  }
+  return <ProfileScopedSidebar accountId={accountId} />;
+}
+
+function SettingsSidebarInner({
+  accountId,
+  hideMcpTokens,
+}: {
+  accountId: string;
+  hideMcpTokens: boolean;
+}) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const baseHref = `/accounts/${accountId}/settings`;
@@ -144,8 +173,13 @@ export function SettingsSidebar({ accountId }: { accountId: string }) {
   const [query, setQuery] = useState("");
   const multitenant = Boolean(usePublicInstallation().data?.multitenant);
   const items = useMemo(
-    () => SETTINGS_ITEMS.filter((i) => multitenant || !i.multitenantOnly),
-    [multitenant],
+    () =>
+      SETTINGS_ITEMS.filter(
+        (i) =>
+          (multitenant || !i.multitenantOnly) &&
+          (!hideMcpTokens || i.segment !== "mcp_tokens"),
+      ),
+    [multitenant, hideMcpTokens],
   );
 
   const needle = normalizeSearch(query);

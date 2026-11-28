@@ -22,12 +22,15 @@ export const settingsMcp: Strings<typeof es> = {
   generate: "Token erzeugen",
   scopes: {
     read: "Lesen",
+    operate: "Betrieb",
     write: "Schreiben",
     admin: "Admin",
   },
   scopeHints: {
     read: "Kann nur Konversationen, Kontakte, Beiträge usw. lesen.",
+    operate: "Bearbeitet Konversationen, Notizen, Kontakte, Forderungen und Termine (keine Veröffentlichungen oder Kampagnen).",
     write: "Kann erstellen und ändern (antworten, labeln, veröffentlichen).",
     admin: "Vollzugriff, wie ein Administrator.",
   },
+  privacyNotice: "Jede Abfrage mit einem Token sendet diese Nachrichten oder Kontakte an den externen Dienst. Vergib nur die minimal nötige Berechtigung und erneuere das Token im Zweifelsfall.",
 };

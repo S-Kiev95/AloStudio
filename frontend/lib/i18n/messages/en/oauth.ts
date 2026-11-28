@@ -7,6 +7,8 @@ export const oauth: Strings<typeof es> = {
     readConversations: "See conversations and contacts",
     writePosts: "Schedule and delete posts",
     writeConversations: "Reply to and organize conversations",
+    operateConversations: "Reply to conversations in your inboxes, contacts, opportunities and appointments",
+    adminWrite: "Publish to social networks, create campaigns, manage products and labels",
   },
   cannotAuthorize: "Can't authorize",
   invalidRequest: "The app's request isn't valid.",
@@ -18,5 +20,7 @@ export const oauth: Strings<typeof es> = {
   sendFailed: "Couldn't send your answer.",
   authorize: "Authorize",
   wantsAccess: "{app} wants to access your AloStudio account",
+  privacyTitle: "Your data is sent to {app}",
+  privacyNotice: "Messages and contacts queried by this assistant are processed by {app}'s provider under your own subscription and privacy policy. On personal plans, disable model training on your conversations.",
   redirectNote: "It will take you to {host}. You can revoke access anytime in Settings → OAuth apps.",
 };

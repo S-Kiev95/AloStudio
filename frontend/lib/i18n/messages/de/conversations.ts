@@ -245,6 +245,15 @@ export const conversations: Strings<typeof es> = {
     seeLocation: "Standort ansehen: {label}",
     manyAttachments: "{count} Anhänge",
     sendingWith: "Wird mit {files} gesendet…",
+    sentByVia: "Gesendet von {author} über {app}",
+    sentVia: "Gesendet über {app}",
+  },
+  draft: {
+    titleByVia: "Entwurf von {author} über {app}",
+    titleVia: "Entwurf vorbereitet über {app}",
+    sendNow: "Senden",
+    editInComposer: "Bearbeiten",
+    discard: "Verwerfen",
   },
   emptyPane: "Wähle eine Konversation, um loszulegen",
   tabs: {

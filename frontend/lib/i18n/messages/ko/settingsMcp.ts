@@ -22,12 +22,15 @@ export const settingsMcp: Strings<typeof es> = {
   generate: "토큰 생성",
   scopes: {
     read: "읽기",
+    operate: "운영",
     write: "쓰기",
     admin: "관리자",
   },
   scopeHints: {
     read: "대화, 연락처, 게시물 등을 읽기만 할 수 있습니다.",
+    operate: "대화, 메모, 연락처, 수금 및 일정을 처리합니다(게시물 및 캠페인 제외).",
     write: "만들고 수정할 수 있습니다 (답장, 라벨 지정, 게시).",
     admin: "관리자와 같은 전체 접근 권한.",
   },
+  privacyNotice: "토큰으로 조회할 때마다 해당 메시지나 연락처가 외부 서비스로 전송됩니다. 꼭 필요한 최소 권한만 부여하고 의심스러우면 즉시 재발급하세요.",
 };

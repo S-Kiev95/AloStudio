@@ -245,6 +245,15 @@ export const conversations: Strings<typeof es> = {
     seeLocation: "위치 보기: {label}",
     manyAttachments: "첨부 파일 {count}개",
     sendingWith: "{files} 보내는 중…",
+    sentByVia: "{author} 님이 {app}(으)로 보냄",
+    sentVia: "{app}(으)로 보냄",
+  },
+  draft: {
+    titleByVia: "{author} 님의 {app} 초안",
+    titleVia: "{app}에서 준비한 초안",
+    sendNow: "보내기",
+    editInComposer: "편집",
+    discard: "버리기",
   },
   emptyPane: "대화를 선택해 시작하세요",
   tabs: {

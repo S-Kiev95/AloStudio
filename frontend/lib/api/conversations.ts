@@ -22,6 +22,19 @@ export type Sender = {
   type?: string;
 };
 
+export type MCPDraft = {
+  content: string;
+  attachments?: Array<{
+    media_id?: number;
+    url?: string;
+    file_type?: string;
+    filename?: string;
+  }>;
+  app_name?: string;
+  author_name?: string | null;
+  created_at?: number;
+};
+
 export type Message = {
   id: number;
   content: string | null;
@@ -31,6 +44,11 @@ export type Message = {
   created_at: number;
   private: boolean;
   sender?: Sender;
+  additional_attributes?: {
+    via?: string;
+    app_name?: string;
+    sender_name?: string;
+  } & Record<string, unknown>;
   content_attributes?: {
     deleted?: boolean;
     /** Present on Channel::Email messages — the headers the thread view
@@ -95,6 +113,7 @@ export type Conversation = {
   additional_attributes?: {
     mail_subject?: string;
     thread_control?: ThreadControl;
+    mcp_draft?: MCPDraft | null;
   } & Record<string, unknown>;
 };
 
@@ -500,6 +519,30 @@ export function useBulkAction(accountId: string) {
       qc.invalidateQueries({ queryKey: ["conversations", accountId] });
       qc.invalidateQueries({ queryKey: ["conversations-search", accountId] });
       qc.invalidateQueries({ queryKey: ["conversations-filter", accountId] });
+    },
+  });
+}
+
+export function useDiscardConversationDraft(accountId: string, displayId: number) {
+  const qc = useQueryClient();
+  const detailKey = ["conversation", accountId, displayId] as const;
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<Record<string, never>>(`${base(accountId)}/${displayId}/draft`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      const prev = qc.getQueryData<Conversation>(detailKey);
+      if (prev?.additional_attributes) {
+        const nextAttrs = { ...prev.additional_attributes };
+        delete nextAttrs.mcp_draft;
+        qc.setQueryData<Conversation>(detailKey, {
+          ...prev,
+          additional_attributes: nextAttrs,
+        });
+      }
+      qc.invalidateQueries({ queryKey: detailKey });
+      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
     },
   });
 }

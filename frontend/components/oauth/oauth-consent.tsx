@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, Check } from "lucide-react";
+import { AppWindow, Check, ShieldAlert } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -19,6 +19,17 @@ import type { MessageKey } from "@/lib/i18n/translate";
 
 const SCOPE_POINTS: Record<OAuthScope, MessageKey[]> = {
   read: ["oauth.scope.readPosts", "oauth.scope.readConversations"],
+  operate: [
+    "oauth.scope.readPosts",
+    "oauth.scope.readConversations",
+    "oauth.scope.operateConversations",
+  ],
+  admin_write: [
+    "oauth.scope.readPosts",
+    "oauth.scope.readConversations",
+    "oauth.scope.operateConversations",
+    "oauth.scope.adminWrite",
+  ],
   write: [
     "oauth.scope.readPosts",
     "oauth.scope.readConversations",
@@ -172,6 +183,18 @@ function ConsentForm({
           </label>
         ))}
       </fieldset>
+
+      <div className="flex items-start gap-2.5 rounded-control border border-warning bg-surface-2 p-3 text-xs text-fg">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+        <div className="space-y-1">
+          <p className="font-medium text-fg">
+            {t("oauth.privacyTitle", { app: data.app.name })}
+          </p>
+          <p className="text-fg-muted">
+            {t("oauth.privacyNotice", { app: data.app.name })}
+          </p>
+        </div>
+      </div>
 
       <p className="text-xs text-fg-muted">
         {t("oauth.redirectNote", { host: hostOf(data.redirect_uri) })}

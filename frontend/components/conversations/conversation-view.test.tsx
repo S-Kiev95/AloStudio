@@ -415,4 +415,84 @@ describe("ConversationView — notas de cierre (F17)", () => {
     expect(await screen.findByRole("button", { name: "Reabrir" })).toBeInTheDocument();
     release();
   });
+
+  it("muestra autoría vía MCP en burbujas y permite enviar el borrador con un clic", async () => {
+    let sentBody: unknown = null;
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        HttpResponse.json({
+          id: 18,
+          status: "open",
+          priority: null,
+          unread_count: 0,
+          inbox_id: 2,
+          labels: [],
+          meta: {
+            sender: { id: 7, name: "Lucía" },
+            channel: "Channel::Api",
+            assignee: null,
+            team: null,
+          },
+          messages: [],
+          timestamp: 1_700_000_000,
+          last_activity_at: 1_700_000_000,
+          created_at: 1_700_000_000,
+          additional_attributes: {
+            mcp_draft: {
+              content: "Te reservo el turno del jueves a las 18.",
+              app_name: "Claude",
+              author_name: "Yamila",
+            },
+          },
+        }),
+      ),
+      http.get("*/api/v1/accounts/:accountId/conversations/18/messages", () =>
+        HttpResponse.json({
+          meta: {},
+          payload: [
+            {
+              id: 901,
+              content: "Hola, ya revisé tu consulta.",
+              message_type: 1,
+              content_type: "text",
+              status: "sent",
+              created_at: 1_700_000_100,
+              private: false,
+              sender: { id: 1, name: "Yamila", type: "user" },
+              additional_attributes: { via: "mcp", app_name: "Claude" },
+            },
+          ],
+        }),
+      ),
+      http.post(
+        "*/api/v1/accounts/:accountId/conversations/18/messages",
+        async ({ request }) => {
+          sentBody = await request.json();
+          return HttpResponse.json({
+            id: 902,
+            content: "Te reservo el turno del jueves a las 18.",
+            message_type: 1,
+            content_type: "text",
+            status: "sent",
+            created_at: 1_700_000_200,
+            private: false,
+          });
+        },
+      ),
+    );
+
+    renderView();
+    expect(
+      await screen.findByText(/Enviado por Yamila vía Claude/),
+    ).toBeInTheDocument();
+    const banner = await screen.findByTestId("mcp-draft-banner");
+    expect(banner).toHaveTextContent("Borrador de Yamila vía Claude");
+    expect(banner).toHaveTextContent("Te reservo el turno del jueves a las 18.");
+
+    fireEvent.click(within(banner).getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(sentBody).not.toBeNull());
+    expect((sentBody as { content?: string }).content).toBe(
+      "Te reservo el turno del jueves a las 18.",
+    );
+  });
 });

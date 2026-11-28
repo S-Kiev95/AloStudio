@@ -19,12 +19,15 @@ export const settingsMcp = {
   generate: "Generar token",
   scopes: {
     read: "Lectura",
+    operate: "Operación",
     write: "Escritura",
     admin: "Admin",
   },
   scopeHints: {
     read: "Solo puede leer conversaciones, contactos, posts, etc.",
+    operate: "Responde conversaciones, notas, contactos, cobranzas y citas (sin publicaciones ni campañas).",
     write: "Puede crear y modificar (responder, etiquetar, publicar).",
     admin: "Acceso completo, igual que un administrador.",
   },
+  privacyNotice: "Cada consulta hecha con un token envía esos mensajes o contactos al servicio externo que lo use. Otorgá el menor permiso necesario y rotá el token ante cualquier duda.",
 };

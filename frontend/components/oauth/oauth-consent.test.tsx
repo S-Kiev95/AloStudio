@@ -101,6 +101,9 @@ describe("Pantalla de consentimiento OAuth", () => {
     expect(await screen.findByText("Mi integración")).toBeInTheDocument();
     expect(screen.getByText("Creada por Estudio X")).toBeInTheDocument();
     expect(screen.getByText("Programar y borrar publicaciones")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tus datos viajan a Mi integración/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Te va a llevar a example.com.", { exact: false })).toBeInTheDocument();
     const club = screen.getByRole("radio", { name: /Club/ });
     expect(club).toBeDisabled();

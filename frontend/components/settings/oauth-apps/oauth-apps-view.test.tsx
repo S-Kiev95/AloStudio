@@ -59,9 +59,27 @@ let profile = ADMIN_PROFILE;
 let apps: OAuthApp[] = [];
 let authorizations: OAuthAuthorization[] = [];
 let appsRequested = false;
+let externalAgents = {
+  allow_operators: false,
+  draft_mode: true,
+  can_connect: true,
+  mcp_url: ENDPOINTS.mcp,
+  endpoints: ENDPOINTS,
+};
 
 const server = setupServer(
+  http.get("*/api/v1/installation/public", () =>
+    HttpResponse.json({ multitenant: false, signup_enabled: false }),
+  ),
   http.get("*/api/v1/profile", () => HttpResponse.json(profile)),
+  http.get("*/api/v1/accounts/1/external_agents", () =>
+    HttpResponse.json(externalAgents),
+  ),
+  http.put("*/api/v1/accounts/1/external_agents", async ({ request }) => {
+    const patch = (await request.json()) as Record<string, boolean>;
+    externalAgents = { ...externalAgents, ...patch };
+    return HttpResponse.json(externalAgents);
+  }),
   http.get("*/api/v1/accounts/1/oauth_apps", () => {
     appsRequested = true;
     return HttpResponse.json({ apps, endpoints: ENDPOINTS });
@@ -77,6 +95,13 @@ beforeEach(() => {
   apps = [APP];
   authorizations = [AUTHORIZATION];
   appsRequested = false;
+  externalAgents = {
+    allow_operators: false,
+    draft_mode: true,
+    can_connect: true,
+    mcp_url: ENDPOINTS.mcp,
+    endpoints: ENDPOINTS,
+  };
   vi.spyOn(window, "confirm").mockReturnValue(true);
 });
 afterEach(() => {
@@ -177,10 +202,40 @@ describe("Ajustes → Apps OAuth", () => {
 
   it("a un agente le muestra solo Apps aprobadas y no pide las apps de la cuenta", async () => {
     profile = AGENT_PROFILE;
+    externalAgents = { ...externalAgents, allow_operators: false, can_connect: false };
     renderView();
     expect(await screen.findByText("Lectura y escritura", { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Apps" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Conectá tu agente" })).not.toBeInTheDocument();
     expect(appsRequested).toBe(false);
+  });
+
+  it("muestra Conectá tu agente con comandos listos para Claude, ChatGPT, Antigravity y Copilot", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("tab", { name: "Conectá tu agente" }));
+    expect(
+      await screen.findByText(/Claude \(claude\.ai, Desktop y Claude Code\)/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ChatGPT y Codex")).toBeInTheDocument();
+    expect(screen.getByText("Google Antigravity")).toBeInTheDocument();
+    expect(screen.getByText("GitHub Copilot y VS Code")).toBeInTheDocument();
+    expect(
+      screen.getByText("claude mcp add --transport http alostudio https://host/mcp"),
+    ).toBeInTheDocument();
+  });
+
+  it("oculta API y MCP en SettingsSidebar cuando el usuario es operador", async () => {
+    profile = AGENT_PROFILE;
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <SettingsSidebar accountId="1" />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: "API y MCP" })).not.toBeInTheDocument(),
+    );
   });
 
   it("quita el acceso a una app aprobada", async () => {
