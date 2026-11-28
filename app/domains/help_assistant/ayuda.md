@@ -34,7 +34,7 @@ En WhatsApp se puede escribir libremente hasta 24 horas después del último men
 
 ## Asignar una conversación
 pantallas: bandeja
-En la conversación, arriba, el campo Asignado elige el agente y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas.
+En la conversación, arriba, el campo Asignado elige el operador y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas.
 
 ## Etiquetas y prioridad
 pantallas: bandeja, ajustes_etiquetas
@@ -104,13 +104,13 @@ El menú Reportes, a la izquierda (no está dentro de Estadísticas), muestra c�
 pantallas: campanas
 En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una.
 
-## Agentes y roles
+## Operadores y roles
 pantallas: ajustes_agentes
-Un administrador invita gente en Ajustes → Agentes con "Invitar agente". El administrador configura la cuenta; el agente atiende las conversaciones de sus bandejas.
+Un administrador invita gente en Ajustes → Operadores con "Invitar operador". El administrador configura la cuenta; el operador atiende las conversaciones de sus bandejas.
 
 ## Equipos y reparto automático
 pantallas: ajustes_equipos, ajustes_asignacion
-Los equipos se arman en Ajustes → Equipos. El reparto automático de conversaciones entre agentes de una bandeja se configura en Ajustes → Políticas de asignación.
+Los equipos se arman en Ajustes → Equipos. El reparto automático de conversaciones entre operadores de una bandeja se configura en Ajustes → Políticas de asignación.
 
 ## Horarios laborales
 pantallas: ajustes_horarios

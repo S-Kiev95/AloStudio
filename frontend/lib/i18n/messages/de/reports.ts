@@ -64,14 +64,14 @@ export const reports: Strings<typeof es> = {
     reply_time: "Antwortzeit",
   },
   scopes: {
-    agent: "Agenten",
+    agent: "Operatoren",
     team: "Teams",
     inbox: "Posteingänge",
     label: "Labels",
     ad: "Anzeigen",
   },
   scopeEntity: {
-    agent: "Agent",
+    agent: "Operator",
     team: "Team",
     inbox: "Posteingang",
     label: "Label",

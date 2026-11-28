@@ -155,7 +155,7 @@ export const core: Strings<typeof es> = {
       system: "Integrationen und System",
     },
     items: {
-      agents: "Agenten",
+      agents: "Operatoren",
       profile: "Mein Profil",
       security: "Sicherheit",
       notifications: "Benachrichtigungen",

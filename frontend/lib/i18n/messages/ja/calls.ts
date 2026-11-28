@@ -66,7 +66,7 @@ export const calls: Strings<typeof es> = {
     processing: "録音を準備中…",
     showTranscript: "話した内容を表示",
     hideTranscript: "閉じる",
-    speakerBusiness: "担当者",
+    speakerBusiness: "オペレーター",
     speakerCustomer: "顧客",
     summary: "要約 (AI)",
     incoming: "WhatsApp通話",

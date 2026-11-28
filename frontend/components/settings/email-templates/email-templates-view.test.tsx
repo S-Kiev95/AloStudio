@@ -218,7 +218,7 @@ describe("El constructor por bloques", () => {
     renderView();
     fireEvent.click(await screen.findByText("Con bloques"));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      /Falta el bloque «El mensaje del agente»/,
+      /Falta el bloque «El mensaje del operador»/,
     );
   });
 

@@ -4,7 +4,7 @@ import type { Strings } from "../types";
 export const closing: Strings<typeof es> = {
   settings: {
     title: "Notes de clôture",
-    intro: "En résolvant une conversation depuis le panneau, l'agent indique pourquoi elle se clôt. Les statistiques comptent les clôtures par motif.",
+    intro: "En résolvant une conversation depuis le panneau, l’opérateur indique pourquoi elle se clôt. Les statistiques comptent les clôtures par motif.",
     enabled: "Demander le motif à la résolution",
     enabledHint: "Une fenêtre propose les motifs et une note facultative. Les automatisations et les actions groupées résolvent sans demander.",
     required: "Rendre le motif obligatoire",

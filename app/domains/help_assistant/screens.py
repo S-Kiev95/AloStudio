@@ -42,7 +42,7 @@ SCREENS: dict[str, Screen] = {
     "campanas": Screen("Campañas", "campaigns"),
     "reportes": Screen("Reportes", "reports"),
     "notificaciones": Screen("Notificaciones", "notifications"),
-    "ajustes_agentes": Screen("Ajustes → Agentes", "settings/agents", admin=True),
+    "ajustes_agentes": Screen("Ajustes → Operadores", "settings/agents", admin=True),
     "ajustes_perfil": Screen("Ajustes → Mi perfil", "settings/profile"),
     "ajustes_seguridad": Screen("Ajustes → Seguridad", "settings/security"),
     "ajustes_notificaciones": Screen("Ajustes → Notificaciones", "settings/notifications"),

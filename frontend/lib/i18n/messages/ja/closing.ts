@@ -4,7 +4,7 @@ import type { Strings } from "../types";
 export const closing: Strings<typeof es> = {
   settings: {
     title: "クローズメモ",
-    intro: "パネルから会話を解決するとき、担当者がクローズの理由を選びます。統計では理由ごとの件数がわかります。",
+    intro: "パネルから会話を解決するとき、オペレーターがクローズの理由を選びます。統計では理由ごとの件数がわかります。",
     enabled: "解決時に理由を聞く",
     enabledHint: "理由と任意のメモを入力する画面が表示されます。自動化や一括操作では聞かずに解決します。",
     required: "理由を必須にする",

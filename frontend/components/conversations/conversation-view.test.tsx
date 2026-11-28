@@ -160,7 +160,7 @@ describe("ConversationView — bloque de detalles plegable", () => {
     expect(
       await screen.findByText("La IA la derivó: Consulta por facturación"),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Asignar agente")).toBeInTheDocument();
+    expect(screen.getByLabelText("Asignar operador")).toBeInTheDocument();
     expect(await screen.findByText("Mateo Ruiz")).toBeInTheDocument();
     expect(
       screen.queryByTestId("collapsed-assignee-summary"),
@@ -180,7 +180,7 @@ describe("ConversationView — bloque de detalles plegable", () => {
     expect(
       screen.queryByRole("button", { name: "Devolver a la IA" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Asignar agente")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Asignar operador")).not.toBeInTheDocument();
     expect(screen.queryByText("Participantes")).not.toBeInTheDocument();
 
     expect(

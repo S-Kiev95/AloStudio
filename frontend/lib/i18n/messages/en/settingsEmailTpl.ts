@@ -15,7 +15,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
     "Delete the template “{name}”? Mailboxes using it go back to their own design.",
   editTitle: "Edit “{name}”",
   missingContent:
-    "{token} is missing. Without that placeholder the agent's message isn't included and the email goes out empty.",
+    "{token} is missing. Without that placeholder the operator's message isn't included and the email goes out empty.",
   stylesHint:
     "Styles go in each element's {style} attribute: Gmail and Outlook drop {styleTag} blocks.",
   blocks: {
@@ -27,11 +27,11 @@ export const settingsEmailTpl: Strings<typeof es> = {
     spacer: "Spacer",
     columns: "2 columns",
     social: "Social links",
-    content: "The agent's message",
+    content: "The operator's message",
     signature: "Signature",
   },
   missingContentBlock:
-    "The “The agent's message” block is missing. We add it at the end anyway when generating the HTML, because without it the email goes out empty — but it's better to put it where you want it to appear.",
+    "The “The operator's message” block is missing. We add it at the end anyway when generating the HTML, because without it the email goes out empty — but it's better to put it where you want it to appear.",
   addIt: "Add it",
   preview: "Preview",
   previewViewport: "Preview size",
@@ -44,7 +44,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   card: "Card",
   color: "Color",
   contentBlockHint:
-    "This is where whatever the agent writes in the reply goes. It has no settings: its font and color come from the template's.",
+    "This is where whatever the operator writes in the reply goes. It has no settings: its font and color come from the template's.",
   bold: "Bold",
   imageUploadFailed: "Couldn't upload the image.",
   uploadFailed: "Couldn't upload.",

@@ -15,7 +15,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
     "Excluir o modelo «{name}»? As caixas que o usam voltam ao próprio design.",
   editTitle: "Editar «{name}»",
   missingContent:
-    "Falta {token}. Sem esse marcador a mensagem do agente não é incluída e o email sai vazio.",
+    "Falta {token}. Sem esse marcador a mensagem do operador não é incluída e o email sai vazio.",
   stylesHint:
     "Os estilos vão no atributo {style} de cada elemento: Gmail e Outlook descartam os blocos {styleTag}.",
   blocks: {
@@ -27,11 +27,11 @@ export const settingsEmailTpl: Strings<typeof es> = {
     spacer: "Espaço",
     columns: "2 colunas",
     social: "Redes sociais",
-    content: "A mensagem do agente",
+    content: "A mensagem do operador",
     signature: "Assinatura",
   },
   missingContentBlock:
-    "Falta o bloco «A mensagem do agente». Nós o adicionamos no final mesmo assim ao gerar o HTML, porque sem ele o email sai vazio — mas é melhor colocá-lo onde você quer que apareça.",
+    "Falta o bloco «A mensagem do operador». Nós o adicionamos no final mesmo assim ao gerar o HTML, porque sem ele o email sai vazio — mas é melhor colocá-lo onde você quer que apareça.",
   addIt: "Adicionar",
   preview: "Pré-visualização",
   previewViewport: "Tamanho da pré-visualização",
@@ -44,7 +44,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   card: "Cartão",
   color: "Cor",
   contentBlockHint:
-    "Aqui entra o que o agente escrever ao responder. Não tem ajustes: a fonte e a cor vêm do modelo.",
+    "Aqui entra o que o operador escrever ao responder. Não tem ajustes: a fonte e a cor vêm do modelo.",
   bold: "Negrito",
   imageUploadFailed: "Não foi possível enviar a imagem.",
   uploadFailed: "Não foi possível enviar.",

@@ -61,14 +61,14 @@ export const reports = {
     reply_time: "Tiempo de respuesta",
   },
   scopes: {
-    agent: "Agentes",
+    agent: "Operadores",
     team: "Equipos",
     inbox: "Bandejas",
     label: "Etiquetas",
     ad: "Anuncios",
   },
   scopeEntity: {
-    agent: "Agente",
+    agent: "Operador",
     team: "Equipo",
     inbox: "Bandeja",
     label: "Etiqueta",

@@ -153,7 +153,7 @@ export const core: Strings<typeof es> = {
       system: "연동 및 시스템",
     },
     items: {
-      agents: "에이전트",
+      agents: "상담원",
       profile: "내 프로필",
       security: "보안",
       notifications: "알림",

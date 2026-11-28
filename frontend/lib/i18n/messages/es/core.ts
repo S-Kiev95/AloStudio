@@ -151,7 +151,7 @@ export const core = {
       system: "Integraciones y sistema",
     },
     items: {
-      agents: "Agentes",
+      agents: "Operadores",
       profile: "Mi perfil",
       security: "Seguridad",
       notifications: "Notificaciones",
