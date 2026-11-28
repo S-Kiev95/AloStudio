@@ -660,8 +660,17 @@ mediciones en `docs/auditoria-rendimiento-2026-11-26.md`.
    staging las tablas son chicas (368 conversaciones, 9 tokens): el beneficio
    se ve cuando crezcan. En `feat/voz-gemini` la unión `a7c9e1b3d5f6` junta
    esta migración con la de la voz (`e2b4d6f8a0c1`).
-5. Resto: optimista en asignar, prioridad y etiquetas; la transición de 240 ms
-   de `template.tsx`; el cable publicando después del commit.
+5. ~~Detalles del panel~~ **hecho el 2026-11-28** (en develop y staging):
+   asignar, equipo, prioridad y etiquetas cambian al instante y vuelven atrás
+   si el servidor rechaza (`optimisticConversation`, `7050691`); pasar de una
+   conversación a otra no congela la pantalla (`isInboxSwitch` en
+   `template.tsx`, `1ba7538`); los avisos de conversaciones y mensajes salen
+   después del commit y se descartan si se deshace (`d2058a7`).
+
+La auditoría quedó completa. Ideas que siguen abiertas del informe: quitar
+`background-attachment: fixed`, animación del wordmark neón en reposo,
+timeout corto para búsquedas interactivas de embeddings, y mandar los
+correos salientes por el worker.
 
 ## F8. Búsqueda en conversaciones viejas
 
