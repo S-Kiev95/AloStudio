@@ -127,4 +127,44 @@ describe("AccountTemplate", () => {
     );
     expect(startViewTransition).toHaveBeenCalledTimes(1);
   });
+  it("no congela la pantalla al pasar de una conversación a otra de la bandeja", () => {
+    mockReducedMotion(false);
+    const startViewTransition = vi.fn((cb: () => Promise<void> | void) => {
+      void cb();
+      return {};
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      writable: true,
+      value: startViewTransition,
+    });
+    window.history.pushState({}, "", "/accounts/1/conversations/5");
+    mockPathname = "/accounts/1/conversations/5";
+
+    const { rerender } = render(
+      <AccountTemplate>
+        <Link href="/accounts/1/conversations/6" onClick={(e) => e.preventDefault()}>
+          Otra conversación
+        </Link>
+      </AccountTemplate>,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Otra conversación" }));
+    mockPathname = "/accounts/1/conversations/6";
+    rerender(
+      <AccountTemplate>
+        <p>Conversación 6</p>
+      </AccountTemplate>,
+    );
+    expect(startViewTransition).not.toHaveBeenCalled();
+
+    // Salir de la bandeja sí anima.
+    mockPathname = "/accounts/1/contacts";
+    rerender(
+      <AccountTemplate>
+        <p>Contactos</p>
+      </AccountTemplate>,
+    );
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+    window.history.pushState({}, "", "/");
+  });
 });
