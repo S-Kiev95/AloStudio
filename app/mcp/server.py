@@ -40,13 +40,21 @@ from app.mcp.service import MCPAuthError, resolve_token
 log = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
-AloStudio MCP server. Tools cover conversation operations on a
-Chatwoot-compatible backend: list / show / resolve / assign /
-reply / label / tag / route to humans.
+AloStudio MCP server — customer messaging (WhatsApp, Instagram, Facebook,
+Telegram, Email, SMS, Web Widget), CRM (contacts, companies, opportunities,
+tasks, receivables/billing, appointments, products) and social publishing.
 
-Pass ``Authorization: Bearer <mcp_token>`` on every connection.
-Each token is scoped to one account and a permission level
-(read / write / admin).
+Guidelines for external assistants:
+1. Call ``whoami`` first when unsure which account, user or permission scope
+   (``read``, ``operate``, ``admin_write`` / ``write``, ``admin``) is active.
+2. When the user asks how to use AloStudio, where a setting lives, or wants a
+   direct link into the web panel, call ``search_alostudio_help`` (or read the
+   ``alostudio://help/manual`` resource). Never invent menu names or URLs.
+3. Confirm with the human before sending external messages, launching
+   campaigns, sending paid WhatsApp templates, publishing to social networks,
+   or merging contacts. Note that WhatsApp only allows free-form replies within
+   24 hours of the customer's last message; outside that window use an approved
+   template (``send_whatsapp_template``).
 """
 
 
@@ -56,14 +64,12 @@ Each token is scoped to one account and a permission level
 class AuthMiddleware(Middleware):
     """Resolve the bearer token + bind the context.
 
-    For ``tools/call`` and ``tools/list`` we open a session and resolve
-    the token. Other method types (initialize, ping) skip auth so the
-    handshake works before the client knows it needs to authenticate.
+    For tools and resources we open a session and resolve the token. Other
+    method types (initialize, ping) skip auth so the handshake works before
+    the client knows it needs to authenticate.
     """
 
-    async def on_call_tool(
-        self, context: MiddlewareContext[Any], call_next
-    ):
+    async def _with_auth(self, context: MiddlewareContext[Any], call_next):
         async with open_mcp_session() as session:
             token = _extract_token(context)
             ctx = await resolve_token(session, token_value=token)
@@ -73,21 +79,28 @@ class AuthMiddleware(Middleware):
                 return await call_next(context)
             finally:
                 reset_mcp_context(cv_token)
+
+    async def on_call_tool(
+        self, context: MiddlewareContext[Any], call_next
+    ):
+        return await self._with_auth(context, call_next)
 
     async def on_list_tools(
         self, context: MiddlewareContext[Any], call_next
     ):
         # Listing tools is also auth-gated so unauthenticated clients
         # can't discover the surface.
-        async with open_mcp_session() as session:
-            token = _extract_token(context)
-            ctx = await resolve_token(session, token_value=token)
-            ctx.session = session
-            cv_token = bind_mcp_context(ctx)
-            try:
-                return await call_next(context)
-            finally:
-                reset_mcp_context(cv_token)
+        return await self._with_auth(context, call_next)
+
+    async def on_list_resources(
+        self, context: MiddlewareContext[Any], call_next
+    ):
+        return await self._with_auth(context, call_next)
+
+    async def on_read_resource(
+        self, context: MiddlewareContext[Any], call_next
+    ):
+        return await self._with_auth(context, call_next)
 
 
 def _extract_token(context: MiddlewareContext[Any]) -> str:

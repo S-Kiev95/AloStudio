@@ -20,12 +20,14 @@ def register_all(mcp: FastMCP) -> None:
     from app.mcp.tools.conversations import register as register_conversations
     from app.mcp.tools.crm import register as register_crm
     from app.mcp.tools.health import register as register_health
+    from app.mcp.tools.help import register as register_help
     from app.mcp.tools.instagram import register as register_instagram
     from app.mcp.tools.messages import register as register_messages
     from app.mcp.tools.meta import register as register_meta
     from app.mcp.tools.publishing import register as register_publishing
 
     register_health(mcp)
+    register_help(mcp)
     register_conversations(mcp)
     register_messages(mcp)
     register_contacts(mcp)

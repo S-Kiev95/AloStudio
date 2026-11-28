@@ -34,6 +34,7 @@ SCREENS: dict[str, Screen] = {
     "agenda": Screen("CRM → Agenda", "agenda"),
     "tareas": Screen("CRM → Tareas", "tasks"),
     "oportunidades": Screen("CRM → Oportunidades", "opportunities"),
+    "cobranzas": Screen("CRM → Cobranzas", "collections"),
     "empresas": Screen("CRM → Empresas", "companies"),
     "productos": Screen("CRM → Productos", "products"),
     "instagram": Screen("Instagram", "instagram"),
@@ -69,6 +70,9 @@ SCREENS: dict[str, Screen] = {
     "ajustes_etapas": Screen("Ajustes → Etapas del contacto", "settings/lifecycle", admin=True),
     "ajustes_bots": Screen("Ajustes → Bots", "settings/agent_bots", admin=True),
     "ajustes_integraciones": Screen("Ajustes → Integraciones", "settings/integrations", admin=True),
+    "ajustes_mcp": Screen("Ajustes → API y MCP", "settings/mcp_tokens", admin=True),
+    "ajustes_oauth": Screen("Ajustes → Apps OAuth", "settings/oauth_apps"),
+    "ajustes_facturacion": Screen("Ajustes → Facturación", "settings/billing", admin=True),
     "ajustes_csat": Screen("Ajustes → CSAT", "settings/csat", admin=True),
     "ajustes_instalacion": Screen("Ajustes → Instalación", "settings/installation", admin=True),
 }

@@ -88,6 +88,14 @@ En CRM → Tareas, Crear tarea agrega una con fecha y responsable. Cuando vence 
 pantallas: oportunidades
 En CRM → Oportunidades se siguen las ventas posibles por etapa. Crear oportunidad agrega una.
 
+## Cobranzas
+pantallas: cobranzas, oportunidades, contactos
+En CRM → Cobranzas se siguen las cuotas pendientes, vencidas y cobradas de las oportunidades. Con "Registrar pago" asentás un cobro de un contacto y se imputa a sus cuotas; desde la ficha del contacto o la oportunidad también ves su estado de cuenta.
+
+## Empresas
+pantallas: empresas, contactos
+En CRM → Empresas agrupás contactos de una misma organización con razón social, CUIT o notas. "Nueva empresa" crea una y en la ficha del contacto elegís a qué empresa pertenece.
+
 ## Google Calendar
 pantallas: ajustes_perfil
 Cada persona lo conecta en Ajustes → Mi perfil con "Conectar Google Calendar". Sus citas de la Agenda y sus tareas con fecha aparecen en su calendario y se actualizan cada 5 minutos; se editan en AloStudio.
@@ -131,6 +139,14 @@ Calendario programa publicaciones en las redes conectadas. Agente es un chat con
 ## Conversions API de Meta
 pantallas: ajustes_conversions
 En Ajustes → Conversions API un administrador elige qué avisarle a Meta cuando una conversación que vino de un anuncio termina en interesado o venta. Necesita que Meta apruebe el permiso de la app.
+
+## Conectar asistentes externos (MCP y Apps OAuth)
+pantallas: ajustes_oauth, ajustes_mcp
+En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Antigravity o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token".
+
+## Facturación y planes
+pantallas: ajustes_facturacion
+En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago.
 
 ## Cambiar de cuenta y de tema
 pantallas: inicio
