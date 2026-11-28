@@ -329,8 +329,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   1. **Staging:** está en la rama `feat/voz-gemini` del agente A. Cuando vuelva a
      `develop`, actualizarlo y probar con el canal real la miniatura, la lista y
      las etiquetas (los comentarios ya se probaron en local).
-  2. **Verificar el canal por teléfono** en youtube.com/verify, para que YouTube
-     acepte miniaturas propias (sin eso, `thumbnails.set` da 403 y queda un aviso).
+  2. ~~Verificar el canal por teléfono~~: hecho el 2026-11-28; `thumbnails.set`
+     ya acepta la miniatura (probado en el video de prueba). Falta probar la lista
+     de reproducción: el canal todavía no tiene ninguna (crear una privada).
+     Probado en local el 2026-11-28: categorías (15, en español) y YouTube
+     Analytics día por día responden; los datos llegan con 2 o 3 días de demora.
   3. **CTC:** sumar `https://alostudio.ctcsalto.edu.uy/api/v1/publishing/oauth/callback`
      en el cliente «AloStudio web» de Google Cloud, cargar en CTC el cliente de
      Google y `PUBLISHING_OAUTH_REDIRECT_URI`, y desplegar una noche (pasar
