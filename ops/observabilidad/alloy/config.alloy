@@ -1,0 +1,109 @@
+// Lleva a Loki los registros de AloStudio, del sistema (SSH, fail2ban) y de
+// los contenedores de AloStudio. Etiqueta `servicio` con pocos valores; lo
+// demás se filtra en la consulta.
+
+// --- AloStudio (archivos en LOGS_DIR, montado en /registros/alostudio)
+local.file_match "alostudio" {
+  path_targets = [
+    {"__path__" = "/registros/alostudio/backend.log", "job" = "alostudio", "servicio" = "backend"},
+    {"__path__" = "/registros/alostudio/worker.log", "job" = "alostudio", "servicio" = "worker"},
+    {"__path__" = "/registros/alostudio/frontend.log", "job" = "alostudio", "servicio" = "panel"},
+    {"__path__" = "/registros/alostudio/embeddings.log", "job" = "alostudio", "servicio" = "embeddings"},
+    {"__path__" = "/registros/alostudio/voice.log", "job" = "alostudio", "servicio" = "voz"},
+  ]
+}
+
+// Empieza por el final: los registros viejos no tienen hora propia y entrarían
+// todos juntos como si fueran de ahora (con alertas falsas).
+loki.source.file "alostudio" {
+  targets       = local.file_match.alostudio.targets
+  forward_to    = [loki.process.alostudio.receiver]
+  tail_from_end = true
+}
+
+loki.process "alostudio" {
+  // Un error de Python ocupa muchas líneas («Traceback...», «  File ...»):
+  // se juntan con la línea que lo anunció para que sea una sola entrada.
+  stage.multiline {
+    firstline     = "^(INFO|WARNING|ERROR|DEBUG|CRITICAL|HTTP Request|\\{|\\[|\\d{2}:\\d{2}:\\d{2}|\\d{4}-\\d{2}-\\d{2}|[▲✓○⨯⚠]|> )"
+    max_wait_time = "3s"
+    max_lines     = 400
+  }
+
+  // Nivel de uvicorn («ERROR:    ...») o de structlog en JSON («"level": "error"»).
+  stage.regex {
+    expression = "^(?P<nivel_uvicorn>INFO|WARNING|ERROR|CRITICAL|DEBUG):"
+  }
+  stage.regex {
+    expression = "^\\{.*?\"level\": ?\"(?P<nivel_json>\\w+)\""
+  }
+  stage.template {
+    source   = "nivel"
+    template = "{{ if .nivel_json }}{{ ToUpper .nivel_json }}{{ else if .nivel_uvicorn }}{{ .nivel_uvicorn }}{{ end }}"
+  }
+
+  stage.labels {
+    values = {nivel = ""}
+  }
+
+  stage.static_labels {
+    values = {servidor = sys.env("SERVIDOR")}
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+// --- Sistema: accesos SSH y bloqueos de fail2ban (/var/log montado en /registros/sistema)
+local.file_match "sistema" {
+  path_targets = [
+    {"__path__" = "/registros/sistema/auth.log", "job" = "sistema", "servicio" = "ssh"},
+    {"__path__" = "/registros/sistema/fail2ban.log", "job" = "sistema", "servicio" = "fail2ban"},
+  ]
+}
+
+loki.source.file "sistema" {
+  targets       = local.file_match.sistema.targets
+  forward_to    = [loki.process.sistema.receiver]
+  tail_from_end = true
+}
+
+loki.process "sistema" {
+  stage.static_labels {
+    values = {servidor = sys.env("SERVIDOR")}
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+// --- Contenedores de AloStudio (Postgres, Redis, MinIO)
+discovery.docker "alostudio" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name   = "name"
+    values = ["alostudio-"]
+  }
+}
+
+discovery.relabel "contenedores" {
+  targets = discovery.docker.alostudio.targets
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "servicio"
+  }
+  rule {
+    target_label = "job"
+    replacement  = "contenedores"
+  }
+}
+
+loki.source.docker "contenedores" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.contenedores.output
+  forward_to = [loki.process.sistema.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}
