@@ -647,7 +647,12 @@ mediciones en `docs/auditoria-rendimiento-2026-11-26.md`.
    (bandeja, filtro y búsqueda). Medido en staging con la misma respuesta:
    abiertas 265 → 112 ms, todas 407 → 102 ms. Las vistas de una sola
    conversación siguen cargando su historial completo.
-3. Separar los 7 idiomas del panel (hoy ~350 kB gzip de más en cada pantalla).
+3. ~~Separar los 7 idiomas del panel~~ **hecho el 2026-11-28** (`547a347`, en
+   develop y staging): el navegador trae solo el español y, si la persona usa
+   otro idioma, el layout le pasa ese diccionario (`lib/i18n/dictionaries.ts`,
+   solo servidor y tests). Primera carga: conversación 547 → 246 kB, contactos
+   506 → 205 kB, login 523 → 222 kB. Probado en el navegador: inglés, y
+   cambio a portugués y a español sin recargar, sin errores.
 4. Índices `access_tokens (owner_type, owner_id)` y `conversations (account_id,
    status, last_activity_at DESC)`, con `CREATE INDEX CONCURRENTLY`.
 5. Resto: optimista en asignar, prioridad y etiquetas; la transición de 240 ms
