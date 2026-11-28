@@ -41,6 +41,7 @@ from app.domains.inboxes.models import (
 from app.domains.whatsapp.template_processor import find_approved_template
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
+from app.mcp.scopes import ensure_plan_allows_inbox
 
 
 async def _find_conv(conversation_id: int) -> Conversation:
@@ -214,6 +215,13 @@ def register(mcp: FastMCP) -> None:
             raise ValueError("content can't be blank")
         conv = await _find_conv(conversation_id)
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        if not private:
+            inbox = await ctx.session.get(Inbox, conv.inbox_id)
+            if inbox is not None:
+                await ensure_plan_allows_inbox(
+                    ctx.session, account_id=ctx.account.id, inbox=inbox
+                )
         msg = await create_message(
             ctx.session,
             conversation=conv,
@@ -263,6 +271,11 @@ def register(mcp: FastMCP) -> None:
         has not written in the last 24 h. ``body_params`` fill ``{{1}}``,
         ``{{2}}``… in order. Meta charges each template it delivers."""
         conv = await _find_conv(conversation_id)
+        ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        inbox = await ctx.session.get(Inbox, conv.inbox_id)
+        if inbox is not None:
+            await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         channel = await _whatsapp_channel(conv.inbox_id)
         template = find_approved_template(channel.message_templates, name, language)
         if template is None:
@@ -335,11 +348,14 @@ def register(mcp: FastMCP) -> None:
         conv = await _find_conv(conversation_id)
         await _whatsapp_channel(conv.inbox_id)
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        inbox = await ctx.session.get(Inbox, conv.inbox_id)
+        if inbox is not None:
+            await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         if not await _whatsapp_window_open(ctx.session, conv):
             raise ValueError(
                 "more than 24 h since the contact's last message; send a template instead"
             )
-        assert ctx.account.id is not None
         content, attrs = await build_products_message(
             ctx.session,
             account_id=ctx.account.id,

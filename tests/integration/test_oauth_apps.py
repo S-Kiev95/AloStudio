@@ -360,13 +360,24 @@ async def test_the_consent_checks_the_request_and_the_role(client, db_session):
         query = parse_qs(urlsplit(body["redirect_to"]).query)
         assert (query["error"], query["state"]) == ([error], ["xyz"])
 
-    # An agent cannot let an app write in that account (but can let it read).
-    preview = (await client.get(url, headers=agent_h, params=params)).json()
+    # By default allow_operators is False: an operator cannot grant any OAuth connection.
+    preview = (await client.get(url, headers=agent_h, params=params | {"scope": "read"})).json()
     shared = next(a for a in preview["accounts"] if a["id"] == owner.account.id)
     assert (shared["role"], shared["can_grant"]) == ("agent", False)
+    r = await client.post(
+        url, headers=agent_h, json=params | {"scope": "read", "account_id": owner.account.id, "approve": True}
+    )
+    assert r.status_code == 403 and r.json()["message"]
+
+    # Once an administrator enables allow_operators, an operator can grant read & operate, never write/admin_write.
+    await client.put(
+        f"/api/v1/accounts/{owner.account.id}/external_agents",
+        headers=h,
+        json={"allow_operators": True},
+    )
     r = await client.post(url, headers=agent_h, json=params | {"account_id": owner.account.id, "approve": True})
     assert r.status_code == 403 and r.json()["message"]
-    code = await _code(client, agent_h, app_json, owner.account.id, challenge, scope="read")
+    code = await _code(client, agent_h, app_json, owner.account.id, challenge, scope="operate")
     assert code.startswith("alo_code_")
     r = await client.post(url, headers=h, json=params | {"account_id": 999999, "approve": True})
     assert r.status_code == 403
@@ -396,7 +407,14 @@ async def test_the_scope_follows_the_users_role_and_membership(client, db_sessio
     membership.role = ACCOUNT_USER_ROLE_AGENT
     db_session.add(membership)
     await db_session.flush()
-    assert (await _resolves(db_session, tokens["access_token"])).scope == "read"
+    # With allow_operators False (default), a demoted operator's OAuth token stops working.
+    assert await _resolves(db_session, tokens["access_token"]) is None
+
+    # With allow_operators True, the demoted operator's write token is capped down to operate.
+    owner.account.settings = {"external_agents": {"allow_operators": True, "draft_mode": True}}
+    db_session.add(owner.account)
+    await db_session.flush()
+    assert (await _resolves(db_session, tokens["access_token"])).scope == "operate"
 
     await db_session.delete(membership)
     await db_session.flush()

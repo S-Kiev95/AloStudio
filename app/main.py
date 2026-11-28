@@ -127,13 +127,13 @@ from app.domains.usage.router import router as usage_router
 from app.domains.users.router import router as profile_router
 from app.domains.web_widget.router import router as web_widget_router
 from app.domains.webhooks.router import router as outbound_webhooks_router
-from app.domains.whatsapp.embedded_signup_router import (
-    router as whatsapp_embedded_signup_router,
-)
 from app.domains.whatsapp.business_router import (
     router as whatsapp_business_router,
 )
 from app.domains.whatsapp.catalog_router import router as whatsapp_catalog_router
+from app.domains.whatsapp.embedded_signup_router import (
+    router as whatsapp_embedded_signup_router,
+)
 from app.domains.whatsapp.router import router as whatsapp_webhook_router
 from app.domains.whatsapp.templates_router import (
     router as whatsapp_templates_router,
@@ -147,6 +147,7 @@ from app.domains.working_hours.router import (
 from app.domains.writing_assist.router import router as writing_assist_router
 from app.mcp.http import MCP_PATH
 from app.mcp.http import build_http_app as build_mcp_http_app
+from app.mcp.router import external_agents_router
 from app.mcp.router import router as mcp_tokens_router
 
 
@@ -174,6 +175,9 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        from app.mcp.context import dispose_mcp_engines
+
+        await dispose_mcp_engines()
         await dispose_engine()
         # The realtime broadcaster's underlying ``redis.asyncio.Redis``
         # client is bound to the event loop active at first-use. Our
@@ -257,6 +261,7 @@ def create_app() -> FastAPI:
     # Account-scoped Bearer tokens consumed by the MCP server for AI
     # agents; this is the dashboard side admins use to manage them.
     app.include_router(mcp_tokens_router)
+    app.include_router(external_agents_router)
     # OAuth 2.0 (AloStudio as authorization server): an account's apps,
     # each user's approved apps, the consent, and the endpoints the apps
     # call (token, revoke, discovery). The tokens work on /mcp.

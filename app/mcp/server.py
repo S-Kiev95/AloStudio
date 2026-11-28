@@ -30,10 +30,18 @@ from typing import Any
 from fastmcp import FastMCP
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 
+from app.core.throttle import allow_mcp_call
+from app.mcp.audit import record_mcp_audit
 from app.mcp.context import (
     bind_mcp_context,
     open_mcp_session,
     reset_mcp_context,
+)
+from app.mcp.permissions import MCPPermissionError
+from app.mcp.scopes import (
+    apply_tool_annotations,
+    is_write_tool,
+    tool_allowed_for_scope,
 )
 from app.mcp.service import MCPAuthError, resolve_token
 
@@ -83,7 +91,86 @@ class AuthMiddleware(Middleware):
     async def on_call_tool(
         self, context: MiddlewareContext[Any], call_next
     ):
-        return await self._with_auth(context, call_next)
+        tool_name = str(getattr(context.message, "name", None) or "unknown")
+        async with open_mcp_session() as session:
+            token = _extract_token(context)
+            ctx = await resolve_token(session, token_value=token)
+            ctx.session = session
+
+            if ctx.account.id is not None:
+                verdict = await allow_mcp_call(
+                    ctx.account.id,
+                    token,
+                    is_write=is_write_tool(tool_name),
+                )
+                if not verdict.allowed:
+                    msg = (
+                        f"rate limit exceeded for {tool_name!r}; "
+                        f"retry after {verdict.retry_after}s"
+                    )
+                    await record_mcp_audit(
+                        account_id=ctx.account.id,
+                        user_id=ctx.user.id,
+                        auth_kind=ctx.auth_kind,
+                        app_name=ctx.app_name,
+                        tool_name=tool_name,
+                        status="rate_limited",
+                        error_message=msg,
+                    )
+                    raise ValueError(msg)
+
+            if not tool_allowed_for_scope(tool_name, ctx.scope):
+                msg = f"tool {tool_name!r} is not allowed for scope {ctx.scope!r}"
+                await record_mcp_audit(
+                    account_id=ctx.account.id,
+                    user_id=ctx.user.id,
+                    auth_kind=ctx.auth_kind,
+                    app_name=ctx.app_name,
+                    tool_name=tool_name,
+                    status="denied",
+                    error_message=msg,
+                )
+                raise MCPPermissionError(msg)
+
+            cv_token = bind_mcp_context(ctx)
+            try:
+                result = await call_next(context)
+            except MCPPermissionError as exc:
+                await record_mcp_audit(
+                    account_id=ctx.account.id,
+                    user_id=ctx.user.id,
+                    auth_kind=ctx.auth_kind,
+                    app_name=ctx.app_name,
+                    tool_name=tool_name,
+                    status="denied",
+                    error_message=str(exc),
+                )
+                raise
+            except Exception as exc:
+                status_label = "denied" if "scope" in str(exc) else "error"
+                await record_mcp_audit(
+                    account_id=ctx.account.id,
+                    user_id=ctx.user.id,
+                    auth_kind=ctx.auth_kind,
+                    app_name=ctx.app_name,
+                    tool_name=tool_name,
+                    status=status_label,
+                    error_message=str(exc),
+                )
+                raise
+            finally:
+                reset_mcp_context(cv_token)
+
+        is_err = bool(getattr(result, "is_error", False))
+        await record_mcp_audit(
+            account_id=ctx.account.id,
+            user_id=ctx.user.id,
+            auth_kind=ctx.auth_kind,
+            app_name=ctx.app_name,
+            tool_name=tool_name,
+            status="error" if is_err else "ok",
+        )
+        return result
 
     async def on_list_tools(
         self, context: MiddlewareContext[Any], call_next
@@ -153,6 +240,7 @@ def build_server() -> FastMCP:
     from app.mcp.tools import register_all
 
     register_all(mcp)
+    apply_tool_annotations(mcp)
     return mcp
 
 

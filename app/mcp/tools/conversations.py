@@ -61,6 +61,7 @@ from app.domains.macros import service as macro_service
 from app.domains.teams.models import Team
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
+from app.mcp.scopes import ensure_plan_allows_inbox
 
 
 # ---------------------------------------------------------------------------
@@ -319,9 +320,11 @@ def register(mcp: FastMCP) -> None:
         written in the last 24 h: start without ``message`` and send an
         approved template with send_whatsapp_template."""
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
         inbox = await ctx.session.get(Inbox, inbox_id)
         if inbox is None or inbox.account_id != ctx.account.id:
             raise ValueError(f"inbox {inbox_id} not found in this account")
+        await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         contact = await ctx.session.get(Contact, contact_id)
         if contact is None or contact.account_id != ctx.account.id:
             raise ValueError(f"contact {contact_id} not found in this account")

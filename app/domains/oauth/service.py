@@ -40,6 +40,7 @@ from app.domains.oauth.models import (
     OAuthToken,
 )
 from app.domains.users.models import ACCOUNT_USER_ROLE_ADMINISTRATOR, AccountUser, User
+from app.mcp.scopes import account_allows_operators
 
 CLIENT_ID_PREFIX = "alo_app_"
 CLIENT_SECRET_PREFIX = "alo_secret_"
@@ -745,15 +746,19 @@ async def approve(
         if account_id is not None
         else None
     )
-    if membership is None:
+    account = await session.get(Account, account_id) if account_id is not None else None
+    if membership is None or account is None:
         raise ChatwootHTTPException(
             status_code=403, detail={"message": "Elegí una de tus cuentas."}
         )
-    if not scope_allowed(request.scope, membership.role):
-        raise ChatwootHTTPException(
-            status_code=403,
-            detail={"message": "Tu rol en esa cuenta no permite dar acceso de escritura."},
+    allow_ops = account_allows_operators(account)
+    if not scope_allowed(request.scope, membership.role, allow_operators=allow_ops):
+        msg = (
+            "Los asistentes externos están desactivados para operadores en esta cuenta."
+            if not allow_ops
+            else "Tu rol en esa cuenta solo permite permisos de lectura u operación de bandeja."
         )
+        raise ChatwootHTTPException(status_code=403, detail={"message": msg})
     code = _new_secret(CODE_PREFIX)
     session.add(
         OAuthAuthorizationCode(
@@ -966,13 +971,21 @@ async def resolve_access_token(session: AsyncSession, token: str) -> AccessGrant
     app = await session.get(OAuthApplication, row.application_id)
     if membership is None or account is None or user is None:
         return None
+    allow_ops = account_allows_operators(account)
+    if membership.role != ACCOUNT_USER_ROLE_ADMINISTRATOR and not allow_ops:
+        return None
     row.last_used_at = now
     session.add(row)
-    scope = row.scope if scope_allowed(row.scope, membership.role) else OAUTH_SCOPE_READ
+    if scope_allowed(row.scope, membership.role, allow_operators=allow_ops):
+        effective = row.scope
+    elif membership.role != ACCOUNT_USER_ROLE_ADMINISTRATOR and scope_rank(row.scope) > scope_rank(OAUTH_SCOPE_OPERATE):
+        effective = OAUTH_SCOPE_OPERATE
+    else:
+        effective = OAUTH_SCOPE_READ
     return AccessGrant(
         account=account,
         user=user,
-        scope=scope,
+        scope=effective,
         app_name=app.name if app is not None else "OAuth",
     )
 

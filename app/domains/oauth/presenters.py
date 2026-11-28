@@ -10,6 +10,7 @@ from app.domains.accounts.models import Account
 from app.domains.oauth.models import OAuthApplication, OAuthToken
 from app.domains.oauth.service import AuthorizeRequest, scope_allowed, scope_rank
 from app.domains.users.models import ACCOUNT_USER_ROLE_ADMINISTRATOR, AccountUser
+from app.mcp.scopes import account_allows_operators
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -72,7 +73,11 @@ def present_consent(
                     if membership.role == ACCOUNT_USER_ROLE_ADMINISTRATOR
                     else "agent"
                 ),
-                "can_grant": scope_allowed(request.scope, membership.role),
+                "can_grant": scope_allowed(
+                    request.scope,
+                    membership.role,
+                    allow_operators=account_allows_operators(account),
+                ),
             }
             for account, membership in memberships
         ],
