@@ -461,3 +461,67 @@ async def test_discovery_and_the_mcp_gate(client):
         )
     # Other paths are untouched by the gate.
     assert (await client.get("/no-such-route")).json() == {"detail": "Not Found"}
+
+
+async def test_dynamic_client_registration_and_loopback_port_flow(client, db_session):
+    owner, h = await _seed(db_session, "-dcr")
+    reg = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "Claude Code CLI",
+            "redirect_uris": ["http://127.0.0.1/callback"],
+            "grant_types": ["authorization_code", "refresh_token"],
+            "response_types": ["code"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    dcr_app = reg.json()
+    assert dcr_app["client_id"].startswith("alo_app_")
+
+    # Dynamic port on 127.0.0.1 is accepted in /authorize and strictly bound on /oauth/token.
+    dynamic_cb = "http://127.0.0.1:54981/callback"
+    verifier, challenge = _pkce()
+    auth_resp = await client.post(
+        "/api/v1/oauth/authorize",
+        headers=h,
+        json={
+            "response_type": "code",
+            "client_id": dcr_app["client_id"],
+            "redirect_uri": dynamic_cb,
+            "scope": "operate",
+            "state": "s1",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "account_id": owner.account.id,
+            "approve": True,
+        },
+    )
+    assert auth_resp.status_code == 200, auth_resp.text
+    code = parse_qs(urlsplit(auth_resp.json()["redirect_to"]).query)["code"][0]
+
+    wrong_port = await client.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "client_id": dcr_app["client_id"],
+            "code": code,
+            "redirect_uri": "http://127.0.0.1:54982/callback",
+            "code_verifier": verifier,
+        },
+    )
+    assert (wrong_port.status_code, wrong_port.json()["error"]) == (400, "invalid_grant")
+
+    tok = await client.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "client_id": dcr_app["client_id"],
+            "code": code,
+            "redirect_uri": dynamic_cb,
+            "code_verifier": verifier,
+        },
+    )
+    assert tok.status_code == 200, tok.text
+    assert tok.json()["scope"] == "operate"
+

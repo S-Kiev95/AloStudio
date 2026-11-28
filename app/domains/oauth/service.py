@@ -14,20 +14,25 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+import httpx
 from sqlalchemy import update
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
+from app.core.outbound import guarded_client
 from app.domains.accounts.models import Account
 from app.domains.oauth.models import (
+    OAUTH_SCOPE_ADMIN_WRITE,
+    OAUTH_SCOPE_OPERATE,
     OAUTH_SCOPE_READ,
     OAUTH_SCOPE_WRITE,
     OAuthApplication,
@@ -45,9 +50,28 @@ REFRESH_TOKEN_PREFIX = "alo_rt_"
 CODE_TTL = timedelta(minutes=10)
 ACCESS_TOKEN_TTL = timedelta(hours=1)
 REFRESH_TOKEN_TTL = timedelta(days=30)
+CIMD_CACHE_TTL = timedelta(hours=1)
+CIMD_MAX_BYTES = 65_536
 NAME_MAX_LENGTH = 80
 MAX_REDIRECT_URIS = 10
 _LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
+ALLOWED_DYNAMIC_HTTPS_DOMAINS: tuple[str, ...] = (
+    "claude.ai",
+    "anthropic.com",
+    "chatgpt.com",
+    "openai.com",
+    "antigravity.google",
+    "google.com",
+    "vscode.dev",
+    "insiders.vscode.dev",
+    "github.com",
+)
+_SCOPE_RANK: dict[str, int] = {
+    OAUTH_SCOPE_READ: 0,
+    OAUTH_SCOPE_OPERATE: 1,
+    OAUTH_SCOPE_ADMIN_WRITE: 2,
+    OAUTH_SCOPE_WRITE: 2,
+}
 
 
 class OAuthError(Exception):
@@ -116,15 +140,23 @@ def endpoints() -> dict[str, str]:
 
 
 def authorization_server_metadata() -> dict[str, Any]:
-    """RFC 8414."""
+    """RFC 8414 + RFC 7591 + CIMD."""
     urls = endpoints()
+    base = issuer()
     client_auth = ["client_secret_basic", "client_secret_post", "none"]
     return {
-        "issuer": issuer(),
+        "issuer": base,
         "authorization_endpoint": urls["authorization"],
         "token_endpoint": urls["token"],
         "revocation_endpoint": urls["revocation"],
-        "scopes_supported": [OAUTH_SCOPE_READ, OAUTH_SCOPE_WRITE],
+        "registration_endpoint": f"{base}/oauth/register",
+        "client_id_metadata_document_supported": True,
+        "scopes_supported": [
+            OAUTH_SCOPE_READ,
+            OAUTH_SCOPE_OPERATE,
+            OAUTH_SCOPE_ADMIN_WRITE,
+            OAUTH_SCOPE_WRITE,
+        ],
         "response_types_supported": ["code"],
         "grant_types_supported": ["authorization_code", "refresh_token"],
         "code_challenge_methods_supported": ["S256"],
@@ -138,7 +170,12 @@ def protected_resource_metadata() -> dict[str, Any]:
     return {
         "resource": endpoints()["mcp"],
         "authorization_servers": [issuer()],
-        "scopes_supported": [OAUTH_SCOPE_READ, OAUTH_SCOPE_WRITE],
+        "scopes_supported": [
+            OAUTH_SCOPE_READ,
+            OAUTH_SCOPE_OPERATE,
+            OAUTH_SCOPE_ADMIN_WRITE,
+            OAUTH_SCOPE_WRITE,
+        ],
         "bearer_methods_supported": ["header"],
     }
 
@@ -147,18 +184,38 @@ def protected_resource_metadata_url() -> str:
     return f"{issuer()}/.well-known/oauth-protected-resource/mcp"
 
 
+def scope_rank(scope: str) -> int:
+    return _SCOPE_RANK.get(scope, -1)
+
+
 def parse_scope(raw: str | None) -> str | None:
-    """``read`` by default; ``write`` if asked (it includes read). ``None``
-    for a scope we do not offer."""
+    """Normalize requested OAuth scopes; returns ``None`` for unknown scopes."""
     words = set((raw or "").split())
-    if not words <= {OAUTH_SCOPE_READ, OAUTH_SCOPE_WRITE}:
+    allowed = {
+        OAUTH_SCOPE_READ,
+        OAUTH_SCOPE_OPERATE,
+        "inbox_write",
+        OAUTH_SCOPE_ADMIN_WRITE,
+        OAUTH_SCOPE_WRITE,
+    }
+    if not words <= allowed:
         return None
-    return OAUTH_SCOPE_WRITE if OAUTH_SCOPE_WRITE in words else OAUTH_SCOPE_READ
+    if OAUTH_SCOPE_WRITE in words:
+        return OAUTH_SCOPE_WRITE
+    if OAUTH_SCOPE_ADMIN_WRITE in words:
+        return OAUTH_SCOPE_ADMIN_WRITE
+    if OAUTH_SCOPE_OPERATE in words or "inbox_write" in words:
+        return OAUTH_SCOPE_OPERATE
+    return OAUTH_SCOPE_READ
 
 
-def scope_allowed(scope: str, role: int) -> bool:
-    """Only administrators can let an app write."""
-    return scope == OAUTH_SCOPE_READ or role == ACCOUNT_USER_ROLE_ADMINISTRATOR
+def scope_allowed(scope: str, role: int, *, allow_operators: bool = True) -> bool:
+    """Whether ``role`` may grant or hold ``scope`` on an account."""
+    if role == ACCOUNT_USER_ROLE_ADMINISTRATOR:
+        return scope in _SCOPE_RANK
+    if not allow_operators:
+        return False
+    return scope in {OAUTH_SCOPE_READ, OAUTH_SCOPE_OPERATE}
 
 
 def with_params(uri: str, **params: str | None) -> str:
@@ -357,6 +414,224 @@ async def revoke_grant(
 
 
 # ---------------------------------------------------------------------------
+# Dynamic Client Registration (RFC 7591), CIMD & RFC 8252 loopback ports
+# ---------------------------------------------------------------------------
+def _domain_matches(hostname: str, allowed_domains: tuple[str, ...]) -> bool:
+    host = hostname.lower().rstrip(".")
+    return any(host == d or host.endswith(f".{d}") for d in allowed_domains)
+
+
+def _valid_port(parts: Any) -> int | None:
+    try:
+        port = parts.port
+    except ValueError as exc:
+        raise OAuthError("invalid_redirect_uri", "Puerto inválido en redirect_uri.") from exc
+    if port is not None and not (1 <= port <= 65535):
+        raise OAuthError("invalid_redirect_uri", "Puerto inválido en redirect_uri.")
+    return port
+
+
+def _clean_dynamic_redirect_uris(
+    raw: Any,
+    *,
+    extra_https_domains: tuple[str, ...] = (),
+) -> list[str]:
+    if not isinstance(raw, list) or not (1 <= len(raw) <= MAX_REDIRECT_URIS):
+        raise OAuthError(
+            "invalid_redirect_uri",
+            f"redirect_uris debe incluir entre 1 y {MAX_REDIRECT_URIS} URLs.",
+        )
+    uris: list[str] = []
+    allowed_domains = ALLOWED_DYNAMIC_HTTPS_DOMAINS + extra_https_domains
+    for item in raw:
+        if not isinstance(item, str) or not item.strip() or "#" in item:
+            raise OAuthError("invalid_redirect_uri", "URL de retorno mal formada.")
+        uri = item.strip()
+        parts = urlsplit(uri)
+        _valid_port(parts)
+        host = (parts.hostname or "").lower()
+        is_loopback = parts.scheme == "http" and host in _LOOPBACK_HOSTS
+        is_allowed_https = (
+            parts.scheme == "https"
+            and bool(host)
+            and _domain_matches(host, allowed_domains)
+        )
+        if not (is_loopback or is_allowed_https):
+            raise OAuthError(
+                "invalid_redirect_uri",
+                f"{uri}: el registro automático solo admite loopback local o conectores HTTPS reconocidos.",
+            )
+        if uri not in uris:
+            uris.append(uri)
+    return uris
+
+
+def redirect_uri_matches(requested: str, registered_uris: list[str]) -> bool:
+    """RFC 6749 exact match, plus RFC 8252 §7.3 dynamic port matching on
+    loopback HTTP URIs when a registered loopback URI omits the port (or
+    uses port 0)."""
+    if requested in registered_uris:
+        return True
+    if "#" in requested:
+        return False
+    req = urlsplit(requested)
+    try:
+        req_port = req.port
+    except ValueError:
+        return False
+    if req.scheme != "http" or (req.hostname or "").lower() not in _LOOPBACK_HOSTS:
+        return False
+    if req_port is not None and not (1 <= req_port <= 65535):
+        return False
+    req_host = (req.hostname or "").lower()
+    req_path = req.path or "/"
+    for reg_raw in registered_uris:
+        reg = urlsplit(reg_raw)
+        try:
+            reg_port = reg.port
+        except ValueError:
+            continue
+        if (
+            reg.scheme == "http"
+            and (reg.hostname or "").lower() == req_host
+            and (reg.path or "/") == req_path
+            and reg.query == req.query
+            and reg_port in (None, 0)
+        ):
+            return True
+    return False
+
+
+async def register_dynamic_client(
+    session: AsyncSession, payload: dict[str, Any]
+) -> dict[str, Any]:
+    """RFC 7591 public PKCE client registration."""
+    auth_method = payload.get("token_endpoint_auth_method") or "none"
+    if auth_method != "none":
+        raise OAuthError(
+            "invalid_client_metadata",
+            "Solo se admite registro dinámico de clientes públicos con PKCE (token_endpoint_auth_method=none).",
+        )
+    grant_types = payload.get("grant_types") or ["authorization_code", "refresh_token"]
+    if (
+        not isinstance(grant_types, list)
+        or "authorization_code" not in grant_types
+        or not set(grant_types) <= {"authorization_code", "refresh_token"}
+    ):
+        raise OAuthError(
+            "invalid_client_metadata",
+            "grant_types solo admite authorization_code y refresh_token.",
+        )
+    response_types = payload.get("response_types") or ["code"]
+    if response_types != ["code"]:
+        raise OAuthError(
+            "invalid_client_metadata",
+            "response_types debe ser ['code'].",
+        )
+    raw_name = payload.get("client_name")
+    name = " ".join(str(raw_name).split())[:NAME_MAX_LENGTH] if raw_name else "Asistente MCP"
+    if not name:
+        name = "Asistente MCP"
+    uris = _clean_dynamic_redirect_uris(payload.get("redirect_uris"))
+    now = _now()
+    app = OAuthApplication(
+        account_id=None,
+        created_by_id=None,
+        name=name,
+        client_id=f"{CLIENT_ID_PREFIX}{secrets.token_hex(12)}",
+        client_secret_hash=None,
+        redirect_uris=uris,
+    )
+    session.add(app)
+    await session.flush()
+    await session.refresh(app)
+    return {
+        "client_id": app.client_id,
+        "client_id_issued_at": int(now.timestamp()),
+        "client_name": app.name,
+        "redirect_uris": app.redirect_uris,
+        "grant_types": list(dict.fromkeys(grant_types)),
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none",
+    }
+
+
+def is_cimd_client_id(client_id: str | None) -> bool:
+    """Whether ``client_id`` is a Client ID Metadata Document HTTPS URL."""
+    if not client_id or len(client_id) > 2048 or "#" in client_id:
+        return False
+    parts = urlsplit(client_id)
+    return (
+        parts.scheme == "https"
+        and bool(parts.hostname)
+        and parts.path not in ("", "/")
+        and parts.username is None
+        and parts.password is None
+    )
+
+
+async def resolve_cimd_app(session: AsyncSession, client_id: str) -> OAuthApplication | None:
+    """Fetch, validate and cache a CIMD client metadata document."""
+    existing = await app_by_client_id(session, client_id)
+    now = _now()
+    if (
+        existing is not None
+        and existing.updated_at is not None
+        and (now - existing.updated_at) < CIMD_CACHE_TTL
+    ):
+        return existing
+
+    parts = urlsplit(client_id)
+    assert parts.hostname is not None
+    try:
+        async with guarded_client(timeout=5.0, follow_redirects=False) as http:
+            resp = await http.get(client_id, headers={"Accept": "application/json"})
+    except httpx.HTTPError:
+        return None
+    if resp.status_code != 200 or len(resp.content) > CIMD_MAX_BYTES:
+        return None
+    try:
+        doc = json.loads(resp.content.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(doc, dict) or doc.get("client_id") != client_id:
+        return None
+    if (doc.get("token_endpoint_auth_method") or "none") != "none":
+        return None
+    try:
+        uris = _clean_dynamic_redirect_uris(
+            doc.get("redirect_uris"),
+            extra_https_domains=(parts.hostname.lower(),),
+        )
+    except OAuthError:
+        return None
+    raw_name = doc.get("client_name")
+    name = (
+        " ".join(str(raw_name).split())[:NAME_MAX_LENGTH]
+        if raw_name
+        else parts.hostname[:NAME_MAX_LENGTH]
+    ) or parts.hostname[:NAME_MAX_LENGTH]
+
+    if existing is None:
+        existing = OAuthApplication(
+            account_id=None,
+            created_by_id=None,
+            name=name,
+            client_id=client_id,
+            client_secret_hash=None,
+            redirect_uris=uris,
+        )
+    else:
+        existing.name = name
+        existing.redirect_uris = uris
+        existing.updated_at = now
+    session.add(existing)
+    await session.flush()
+    await session.refresh(existing)
+    return existing
+
+
+# ---------------------------------------------------------------------------
 # Consent
 # ---------------------------------------------------------------------------
 async def app_by_client_id(session: AsyncSession, client_id: str | None) -> OAuthApplication | None:
@@ -367,13 +642,23 @@ async def app_by_client_id(session: AsyncSession, client_id: str | None) -> OAut
     ).first()
 
 
+async def resolve_or_get_app(
+    session: AsyncSession, client_id: str | None
+) -> OAuthApplication | None:
+    if not client_id:
+        return None
+    if is_cimd_client_id(client_id):
+        return await resolve_cimd_app(session, client_id)
+    return await app_by_client_id(session, client_id)
+
+
 async def validate_authorize(
     session: AsyncSession, params: dict[str, Any]
 ) -> AuthorizeRequest:
     """Check an authorization request. A bad app or redirect URI is told to
     the user (never redirect to an unregistered URI); anything else goes back
     to the app as :class:`RedirectWithError`."""
-    app = await app_by_client_id(session, params.get("client_id"))
+    app = await resolve_or_get_app(session, params.get("client_id"))
     if app is None:
         raise ChatwootHTTPException(
             status_code=400, detail={"message": "La app que pide acceso no existe."}
@@ -385,7 +670,7 @@ async def validate_authorize(
                 status_code=400, detail={"message": "Falta la URL de retorno de la app."}
             )
         redirect_uri = app.redirect_uris[0]
-    elif redirect_uri not in app.redirect_uris:
+    elif not redirect_uri_matches(redirect_uri, app.redirect_uris):
         raise ChatwootHTTPException(
             status_code=400,
             detail={"message": "La URL de retorno no está registrada para esta app."},
@@ -401,7 +686,10 @@ async def validate_authorize(
         raise back("unsupported_response_type", "Solo se acepta response_type=code.")
     scope = parse_scope(params.get("scope"))
     if scope is None:
-        raise back("invalid_scope", "Los permisos posibles son read y write.")
+        raise back(
+            "invalid_scope",
+            "Los permisos posibles son read, operate y admin_write.",
+        )
     challenge = params.get("code_challenge")
     if challenge:
         if params.get("code_challenge_method") != "S256":
@@ -491,7 +779,7 @@ async def authenticate_client(
 ) -> OAuthApplication:
     """A confidential app proves itself with its secret; a public one only
     names itself (PKCE protects its codes)."""
-    app = await app_by_client_id(session, client_id)
+    app = await resolve_or_get_app(session, client_id)
     if app is None:
         raise OAuthError("invalid_client", "Cliente desconocido.", status_code=401)
     if app.client_secret_hash is None:
@@ -614,7 +902,7 @@ async def refresh(
     granted = row.scope
     if scope is not None:
         asked = parse_scope(scope)
-        if asked is None or (asked == OAUTH_SCOPE_WRITE and granted == OAUTH_SCOPE_READ):
+        if asked is None or scope_rank(asked) > scope_rank(granted):
             raise OAuthError("invalid_scope", "No se pueden pedir más permisos que los autorizados.")
         granted = asked
     if await _membership(session, account_id=row.account_id, user_id=row.user_id) is None:
@@ -658,6 +946,7 @@ class AccessGrant:
     account: Account
     user: User
     scope: str
+    app_name: str = "OAuth"
 
 
 async def resolve_access_token(session: AsyncSession, token: str) -> AccessGrant | None:
@@ -674,16 +963,23 @@ async def resolve_access_token(session: AsyncSession, token: str) -> AccessGrant
     membership = await _membership(session, account_id=row.account_id, user_id=row.user_id)
     account = await session.get(Account, row.account_id)
     user = await session.get(User, row.user_id)
+    app = await session.get(OAuthApplication, row.application_id)
     if membership is None or account is None or user is None:
         return None
     row.last_used_at = now
     session.add(row)
     scope = row.scope if scope_allowed(row.scope, membership.role) else OAUTH_SCOPE_READ
-    return AccessGrant(account=account, user=user, scope=scope)
+    return AccessGrant(
+        account=account,
+        user=user,
+        scope=scope,
+        app_name=app.name if app is not None else "OAuth",
+    )
 
 
 __all__ = [
     "ACCESS_TOKEN_PREFIX",
+    "ALLOWED_DYNAMIC_HTTPS_DOMAINS",
     "AccessGrant",
     "AuthorizeRequest",
     "OAuthError",
@@ -699,6 +995,7 @@ __all__ = [
     "endpoints",
     "exchange_code",
     "get_app",
+    "is_cimd_client_id",
     "issuer",
     "list_apps",
     "live_grants",
@@ -706,12 +1003,17 @@ __all__ = [
     "parse_scope",
     "protected_resource_metadata",
     "protected_resource_metadata_url",
+    "redirect_uri_matches",
     "refresh",
+    "register_dynamic_client",
     "resolve_access_token",
+    "resolve_cimd_app",
+    "resolve_or_get_app",
     "revoke_grant",
     "revoke_token",
     "rotate_secret",
     "scope_allowed",
+    "scope_rank",
     "update_app",
     "validate_authorize",
     "with_params",

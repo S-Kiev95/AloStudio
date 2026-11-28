@@ -7,8 +7,8 @@ from datetime import datetime
 from typing import Any
 
 from app.domains.accounts.models import Account
-from app.domains.oauth.models import OAUTH_SCOPE_WRITE, OAuthApplication, OAuthToken
-from app.domains.oauth.service import AuthorizeRequest, scope_allowed
+from app.domains.oauth.models import OAuthApplication, OAuthToken
+from app.domains.oauth.service import AuthorizeRequest, scope_allowed, scope_rank
 from app.domains.users.models import ACCOUNT_USER_ROLE_ADMINISTRATOR, AccountUser
 
 
@@ -40,11 +40,10 @@ def present_app_with_secret(
 
 def present_authorization(app: OAuthApplication, tokens: list[OAuthToken]) -> dict[str, Any]:
     used = [t.last_used_at for t in tokens if t.last_used_at is not None]
+    best = max(tokens, key=lambda t: scope_rank(t.scope))
     return {
         "app": {"id": app.id, "name": app.name, "client_id": app.client_id},
-        "scope": (
-            OAUTH_SCOPE_WRITE if any(t.scope == OAUTH_SCOPE_WRITE for t in tokens) else tokens[0].scope
-        ),
+        "scope": best.scope,
         "authorized_at": _iso(min(t.created_at for t in tokens)),
         "last_used_at": _iso(max(used)) if used else None,
     }

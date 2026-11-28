@@ -133,6 +133,9 @@ async def record_failure(email: str, address: str | None) -> None:
 SIGNUP_LIMIT = 5
 SIGNUP_WINDOW_SECONDS = 3600
 
+OAUTH_REGISTER_LIMIT = 20
+OAUTH_REGISTER_WINDOW_SECONDS = 3600
+
 
 async def allow_signup(address: str | None) -> bool:
     """Whether one more signup from ``address`` may go ahead. Unknown
@@ -151,6 +154,22 @@ async def allow_signup(address: str | None) -> bool:
         return True
 
 
+async def allow_oauth_register(address: str | None) -> bool:
+    """Rate limit RFC 7591 dynamic client registrations per IP; fails open."""
+    if not address:
+        return True
+    key = f"throttle:oauth_register:ip:{address}"
+    try:
+        r = _redis()
+        count = await r.incr(key)
+        if count == 1:
+            await r.expire(key, OAUTH_REGISTER_WINDOW_SECONDS)
+        return int(count) <= OAUTH_REGISTER_LIMIT
+    except (RedisError, OSError) as exc:
+        log.warning("throttle.unavailable err=%s", type(exc).__name__)
+        return True
+
+
 async def record_success(email: str) -> None:
     try:
         await _redis().delete(_keys(email, None)[0][0])
@@ -161,10 +180,13 @@ async def record_success(email: str) -> None:
 __all__ = [
     "EMAIL_LIMIT",
     "IP_LIMIT",
+    "OAUTH_REGISTER_LIMIT",
+    "OAUTH_REGISTER_WINDOW_SECONDS",
     "SIGNUP_LIMIT",
     "SIGNUP_WINDOW_SECONDS",
     "WINDOW_SECONDS",
     "Verdict",
+    "allow_oauth_register",
     "allow_signup",
     "check",
     "client_address",

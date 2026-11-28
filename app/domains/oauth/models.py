@@ -21,13 +21,21 @@ from sqlmodel import Field
 from app.core.base_model import TimestampMixin
 
 OAUTH_SCOPE_READ = "read"
+OAUTH_SCOPE_OPERATE = "operate"
+OAUTH_SCOPE_ADMIN_WRITE = "admin_write"
 OAUTH_SCOPE_WRITE = "write"
-OAUTH_SCOPES: tuple[str, ...] = (OAUTH_SCOPE_READ, OAUTH_SCOPE_WRITE)
+OAUTH_SCOPES: tuple[str, ...] = (
+    OAUTH_SCOPE_READ,
+    OAUTH_SCOPE_OPERATE,
+    OAUTH_SCOPE_ADMIN_WRITE,
+    OAUTH_SCOPE_WRITE,
+)
 
 
 class OAuthApplication(TimestampMixin, table=True):
     """A registered client. Public apps (desktop, mobile, scripts) have no
-    secret and must use PKCE."""
+    secret and must use PKCE. Dynamic (RFC 7591) and CIMD clients are global
+    and have ``account_id = None``."""
 
     __tablename__ = "oauth_applications"
     __table_args__ = (
@@ -39,11 +47,12 @@ class OAuthApplication(TimestampMixin, table=True):
         default=None,
         sa_column=Column(BigInteger, primary_key=True, autoincrement=True),
     )
-    account_id: int = Field(
+    account_id: int | None = Field(
+        default=None,
         sa_column=Column(
             BigInteger,
             ForeignKey("accounts.id", ondelete="CASCADE"),
-            nullable=False,
+            nullable=True,
         ),
     )
     created_by_id: int | None = Field(
