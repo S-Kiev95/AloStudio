@@ -726,6 +726,39 @@ async def toggle_priority_endpoint(
     return Response(status_code=status.HTTP_200_OK)
 
 
+@router.delete("/{display_id}/draft", status_code=status.HTTP_200_OK)
+async def discard_conversation_draft_endpoint(
+    display_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """``DELETE /conversations/:id/draft`` — discard a pending MCP draft."""
+    from sqlalchemy.orm.attributes import flag_modified
+
+    from app.domains.conversations.events import CONVERSATION_UPDATED, dispatcher
+
+    assert ctx.account.id is not None
+    conv = await _load_conversation_by_display_id(
+        session, ctx=ctx, display_id=display_id, options=_list_loaders()
+    )
+    additional = dict(conv.additional_attributes or {})
+    if "mcp_draft" in additional:
+        additional.pop("mcp_draft", None)
+        conv.additional_attributes = additional
+        flag_modified(conv, "additional_attributes")
+        session.add(conv)
+        await session.flush()
+        await session.refresh(conv)
+        await dispatcher.dispatch(
+            session,
+            CONVERSATION_UPDATED,
+            conversation=conv,
+            changed_attributes={"additional_attributes": [None, additional]},
+        )
+        await session.commit()
+    return {}
+
+
 @router.post("/{display_id}/mute")
 async def mute_conversation(
     display_id: Annotated[int, Path()],
@@ -1298,6 +1331,20 @@ async def create_message_endpoint(
         params=msg_params,
         user_id=ctx.user.id,
     )
+    if (
+        not payload.private
+        and payload.message_type == "outgoing"
+        and isinstance(conv.additional_attributes, dict)
+        and "mcp_draft" in conv.additional_attributes
+    ):
+        from sqlalchemy.orm.attributes import flag_modified
+
+        cleaned_attrs = dict(conv.additional_attributes)
+        cleaned_attrs.pop("mcp_draft", None)
+        conv.additional_attributes = cleaned_attrs
+        flag_modified(conv, "additional_attributes")
+        session.add(conv)
+        await session.flush()
     body = present_message_create(msg, echo_id=payload.echo_id)
     # The client refetches as soon as it has this answer, so what the send
     # changed (the message, who owns the thread) must be readable by then.

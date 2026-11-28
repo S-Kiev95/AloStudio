@@ -15,7 +15,9 @@ def register_all(mcp: FastMCP) -> None:
     """Register every tool module on the server."""
     from app.mcp.tools.admin import register as register_admin
     from app.mcp.tools.appointments import register as register_appointments
+    from app.mcp.tools.billing import register as register_billing
     from app.mcp.tools.campaigns import register as register_campaigns
+    from app.mcp.tools.companies import register as register_companies
     from app.mcp.tools.contacts import register as register_contacts
     from app.mcp.tools.conversations import register as register_conversations
     from app.mcp.tools.crm import register as register_crm
@@ -38,6 +40,8 @@ def register_all(mcp: FastMCP) -> None:
     register_campaigns(mcp)
     register_admin(mcp)
     register_crm(mcp)
+    register_billing(mcp)
+    register_companies(mcp)
 
 
 __all__ = ["register_all"]

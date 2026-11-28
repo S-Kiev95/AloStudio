@@ -162,6 +162,17 @@ def is_write_tool(tool_name: str) -> bool:
     return not is_read_tool(tool_name)
 
 
+def required_scope_for_tool(tool_name: str) -> str:
+    """Human/test-facing minimum scope label for ``tool_name``."""
+    if tool_name in ADMIN_ONLY_TOOLS:
+        return "admin"
+    if tool_name in ADMIN_WRITE_TOOLS:
+        return "admin_write"
+    if is_write_tool(tool_name):
+        return "write"
+    return "read"
+
+
 def tool_allowed_for_scope(
     tool_name: str,
     token_scope: str,
@@ -301,5 +312,6 @@ __all__ = [
     "external_agents_settings",
     "is_read_tool",
     "is_write_tool",
+    "required_scope_for_tool",
     "tool_allowed_for_scope",
 ]

@@ -80,6 +80,8 @@ async def _seed(session: AsyncSession, *, suffix: str, scope: str = "write"):
             confirmed=True,
         ),
     ).perform()
+    owner.account.settings = {"external_agents": {"allow_operators": False, "draft_mode": False}}
+    session.add(owner.account)
     inbox = (
         await InboxBuilder(
             session,

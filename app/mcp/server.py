@@ -41,6 +41,7 @@ from app.mcp.permissions import MCPPermissionError
 from app.mcp.scopes import (
     apply_tool_annotations,
     is_write_tool,
+    required_scope_for_tool,
     tool_allowed_for_scope,
 )
 from app.mcp.service import MCPAuthError, resolve_token
@@ -120,7 +121,8 @@ class AuthMiddleware(Middleware):
                     raise ValueError(msg)
 
             if not tool_allowed_for_scope(tool_name, ctx.scope):
-                msg = f"tool {tool_name!r} is not allowed for scope {ctx.scope!r}"
+                req = required_scope_for_tool(tool_name)
+                msg = f"tool {tool_name!r} requires {req!r} scope; token has {ctx.scope!r}"
                 await record_mcp_audit(
                     account_id=ctx.account.id,
                     user_id=ctx.user.id,
