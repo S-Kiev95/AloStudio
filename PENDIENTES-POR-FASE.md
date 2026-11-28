@@ -181,6 +181,24 @@ anota en esta sección y lo decide el dueño.
   automática.
 - Develop no tiene respaldo de AloStudio (decisión del dueño: solo CTC).
 
+## Vigilante: monitoreo, errores y soporte con IA (`PLAN.vigilante.md`)
+
+- **Etapa 1 hecha en staging (agente B, 2026-11-28):** `ops/observabilidad/`
+  en `~/observabilidad`: Grafana, Loki + Alloy, Prometheus con exportadores
+  (servidor, contenedores, Postgres, Redis, ¿responde AloStudio?) y GlitchTip
+  7. ~0,9 GB de RAM. Grafana en `https://vmi3426238.tail34088e.ts.net:8445` y
+  GlitchTip en `:8446`, **solo tailnet**; claves en `~/observabilidad/.env`.
+  Panel «AloStudio · Salud» (17 consultas probadas) y 11 alertas.
+  - El backend y el worker mandan sus errores a GlitchTip con `SENTRY_DSN`
+    (sin datos personales; `app/core/error_tracking.py`). Ya está en el `.env`
+    de staging; empieza a mandar cuando staging corra `develop` (hoy está en
+    `feat/voz-gemini` del agente A).
+- **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
+  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `~/observabilidad/.env`; sin eso
+  las alertas solo se ven en Grafana.
+- **Falta:** errores del panel (Next.js) a GlitchTip; llevarlo a CTC (de noche);
+  etapas 3 a 5 (el Guardián y el Soporte).
+
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 
 Todo detrás de `MULTITENANT`: CTC (`main`) lo tiene apagado y no le cambia

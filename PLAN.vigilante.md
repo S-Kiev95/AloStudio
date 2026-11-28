@@ -13,13 +13,11 @@ Pedido y decisiones del dueño (2026-11-28):
 
 | Servidor | CPU / RAM / disco | Qué corre | Respaldos |
 |---|---|---|---|
-| Staging (`vmi3426238`) | 6 / 11 GB (5 libres) / 193 GB (121 libres) | AloStudio + otros proyectos, Traefik, fail2ban | ninguno de AloStudio |
-| CTC (`alostudio-ctc`) | 4 / 7,8 GB (6 libres) / 96 GB (82 libres) | AloStudio, Postgres, Redis, MinIO, Caddy, fail2ban | solo los manuales antes de cada migración, en el mismo disco |
+| Staging (`vmi3426238`) | 6 / 11 GB (5 libres) / 193 GB (121 libres) | AloStudio + otros proyectos, Traefik, fail2ban | ninguno de AloStudio (decisión del dueño, F1) |
+| CTC (`alostudio-ctc`) | 4 / 7,8 GB (6 libres) / 96 GB (82 libres) | AloStudio, Postgres, Redis, MinIO, Caddy, fail2ban | **ya resuelto (F1):** todos los días a las 03:30 con restic a Cloudflare R2, prueba de restauración el día 1 de cada mes, avisos de Healthchecks.io (`ops/respaldo/`, `docs/operacion/respaldos.md`) |
 
 - La app no manda métricas ni errores a ningún lado (no hay Sentry, Prometheus
-  ni OpenTelemetry). Los registros quedan en `journald` y en Docker.
-- **El riesgo más grande hoy:** los respaldos de CTC viven en el mismo disco. Si
-  se pierde el servidor, se pierde todo.
+  ni OpenTelemetry). Los registros quedan en archivos (`~/logs`) y en Docker.
 
 ## 2. Las piezas (existentes, autoinstaladas, gratis)
 
@@ -28,11 +26,11 @@ Pedido y decisiones del dueño (2026-11-28):
 | Paneles y alertas | **Grafana** | **`mcp-grafana`** oficial de Grafana Labs: paneles, alertas, incidentes y consultas a Prometheus y Loki | 150 MB |
 | Registros | **Loki** + **Grafana Alloy** (lee `journald` y Docker) | por `mcp-grafana` (LogQL y **patrones de registros**) | 300–500 MB |
 | Métricas | **Prometheus** + `node_exporter`, `postgres_exporter`, `redis_exporter`, cAdvisor | por `mcp-grafana` (PromQL) | 300–500 MB |
-| Errores de la app | **GlitchTip** (compatible con el SDK de Sentry, en FastAPI y Next.js) | API compatible con Sentry: probar el MCP de Sentry contra GlitchTip; si no anda, 3 herramientas propias | 300 MB |
+| Errores de la app | **GlitchTip** (compatible con el SDK de Sentry, en FastAPI y Next.js) | **MCP propio** de GlitchTip 7 (`GLITCHTIP_ENABLE_MCP`) | 250 MB |
 | Ataques | **CrowdSec** + bouncer para Caddy/Traefik (reemplaza o acompaña a fail2ban) | sin MCP confirmado: herramientas propias sobre `cscli` | 100 MB |
-| Respaldos | **restic** (cifrado, deduplicado) + `pg_dump` + copia de MinIO | herramientas propias | — |
+| Respaldos | **ya existen** (`ops/respaldo/`: restic a R2 + `pg_dump` + MinIO) | herramientas propias sobre esos scripts | — |
 
-Total extra: **~1,5 GB de RAM**. Entra en los dos servidores.
+Total extra medido en staging: **~0,9 GB de RAM**. Entra en los dos servidores.
 
 Alertas básicas de Grafana a **Telegram** desde el día uno, con o sin el agente:
 servidor caído, disco > 80 %, errores 5xx en ráfaga, Postgres sin respuesta,
@@ -88,11 +86,11 @@ tabla `guardian_actions` y en Loki.
 
 ### 4.3 Respaldos y restauración
 
-- Todas las noches: `pg_dump` de Postgres + copia de los archivos de MinIO, con
-  **restic** a un lugar **fuera del servidor** (Backblaze B2, Cloudflare R2 o el
-  otro VPS por Tailscale). Se guardan 7 diarios, 4 semanales y 6 mensuales.
-- Cada semana el Guardián **restaura el último respaldo en una base aparte** y
-  compara el conteo de filas. Un respaldo que no se probó no cuenta.
+- **Se usan los respaldos de F1, no se rehacen:** `respaldar.sh` (03:30, restic
+  a Cloudflare R2, 7 diarios, 4 semanales, 12 mensuales) y
+  `probar-restauracion.sh` (día 1 de cada mes). El Guardián lee su registro y
+  sus avisos, corre un respaldo extra a pedido y puede probar la restauración
+  más seguido.
 - **Restaurar:** primero a una base nueva y se verifica; después, con
   confirmación, se cambia. Nunca se pisa la base viva sin otra copia del momento.
 - **Restaurar una sola cuenta** (multitenant, F2) es más difícil: se copian sus
@@ -111,8 +109,8 @@ tabla `guardian_actions` y en Loki.
 
 | Etapa | Qué | Días |
 |---|---|---|
-| **1. Observabilidad base** | Grafana, Loki, Alloy, Prometheus y exportadores en Docker; paneles de AloStudio; alertas a Telegram; Sentry SDK en backend y frontend con GlitchTip | 2–3 |
-| **2. Respaldos** | restic + `pg_dump` + MinIO fuera del servidor, retención, prueba semanal de restauración, alerta si falla | 2 |
+| **1. Observabilidad base** | Grafana, Loki, Alloy, Prometheus y exportadores en Docker; paneles de AloStudio; alertas a Telegram; Sentry SDK en backend con GlitchTip (frontend después). **Hecho en staging el 2026-11-28** (`ops/observabilidad/`) | 2–3 |
+| **2. Respaldos** | ya existen desde F1; falta solo que el Guardián los lea y los dispare | ½ |
 | **3. Guardián que lee** | servicio con `mcp-grafana` y herramientas de GlitchTip, CrowdSec y respaldos; resumen diario; responde preguntas del dueño por Telegram | 3–4 |
 | **4. Guardián que actúa** | acciones con confirmación, registro de acciones, CrowdSec con bouncer | 2–3 |
 | **5. Soporte de reclamos** | bandeja «Soporte», base de conocimiento con pgvector, incidentes, derivación (depende de F2 y del Agente de IA del agente A) | 3–4 |
@@ -122,12 +120,9 @@ respaldo antes, como siempre).
 
 ## 6. Decisiones del dueño
 
-1. **¿Dónde van los respaldos fuera del servidor?** Backblaze B2 o Cloudflare R2
-   (centavos por mes para estos tamaños), o el otro VPS por Tailscale (gratis,
-   pero si caen los dos se pierde todo).
-2. **¿Canal de confirmación?** Telegram (recomendado: llega al celular al
+1. **¿Canal de confirmación?** Telegram (recomendado: llega al celular al
    instante) o solo el panel de super admin.
-3. **¿Clave de Gemini API** con los créditos de Google Cloud para el Guardián?
+2. **¿Clave de Gemini API** con los créditos de Google Cloud para el Guardián?
    La crea el dueño en Google Cloud y se carga en el servidor, nunca en el chat.
-4. **¿CTC también?** Recomendado sí, por lo menos las etapas 1 y 2: hoy sus
-   respaldos están en el mismo disco.
+3. **¿CTC también?** Recomendado sí, por lo menos la etapa 1 (paneles, alertas
+   y errores). Usa ~1 GB de los 6 libres.
