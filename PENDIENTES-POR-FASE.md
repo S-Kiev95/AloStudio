@@ -342,16 +342,16 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   el público de 28 días (edad, género, país); cada video suma tiempo de
   visualización, duración media y compartidos. Los datos llegan con 2 o 3 días de
   demora. Un canal conectado antes sigue con las cifras básicas hasta que se
-  reconecte. Falta probarlo con el canal real (paso 1 de la lista de abajo).
+  reconecte. Probado con el canal real en staging el 2026-11-28: la API responde
+  (200) por día, por video y de público; el canal casi no tiene vistas públicas,
+  así que todo vuelve en 0 y el público vacío.
 - **Falta de YouTube (dueño y agente B, 2026-11-26):**
-  1. **Staging:** está en la rama `feat/voz-gemini` del agente A. Cuando vuelva a
-     `develop`, actualizarlo y probar con el canal real la miniatura, la lista y
-     las etiquetas (los comentarios ya se probaron en local).
+  1. ~~Staging~~: hecho el 2026-11-28 sin cambiar la rama del agente A. El canal
+     se reconectó con los 4 permisos y el código de `develop` corrió aparte contra
+     la base de staging: la lista «Pruebas AloStudio» aparece en el formulario, el
+     video se agregó sin avisos (y después se quitó), 15 categorías y Analytics.
   2. ~~Verificar el canal por teléfono~~: hecho el 2026-11-28; `thumbnails.set`
-     ya acepta la miniatura (probado en el video de prueba). Falta probar la lista
-     de reproducción: el canal todavía no tiene ninguna (crear una privada).
-     Probado en local el 2026-11-28: categorías (15, en español) y YouTube
-     Analytics día por día responden; los datos llegan con 2 o 3 días de demora.
+     ya acepta la miniatura (probado en el video de prueba).
   3. **CTC:** sumar `https://alostudio.ctcsalto.edu.uy/api/v1/publishing/oauth/callback`
      en el cliente «AloStudio web» de Google Cloud, cargar en CTC el cliente de
      Google y `PUBLISHING_OAUTH_REDIRECT_URI`, y desplegar una noche (pasar
