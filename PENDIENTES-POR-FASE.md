@@ -653,8 +653,13 @@ mediciones en `docs/auditoria-rendimiento-2026-11-26.md`.
    solo servidor y tests). Primera carga: conversación 547 → 246 kB, contactos
    506 → 205 kB, login 523 → 222 kB. Probado en el navegador: inglés, y
    cambio a portugués y a español sin recargar, sin errores.
-4. Índices `access_tokens (owner_type, owner_id)` y `conversations (account_id,
-   status, last_activity_at DESC)`, con `CREATE INDEX CONCURRENTLY`.
+4. ~~Índices~~ **hecho el 2026-11-28** (migración `f3a5c7e9b1d2`, en develop
+   y staging): `ix_access_tokens_owner (owner_type, owner_id)` e
+   `ix_conversations_account_status_activity (account_id, status,
+   last_activity_at DESC)`, con `CREATE INDEX CONCURRENTLY IF NOT EXISTS`. En
+   staging las tablas son chicas (368 conversaciones, 9 tokens): el beneficio
+   se ve cuando crezcan. En `feat/voz-gemini` la unión `a7c9e1b3d5f6` junta
+   esta migración con la de la voz (`e2b4d6f8a0c1`).
 5. Resto: optimista en asignar, prioridad y etiquetas; la transición de 240 ms
    de `template.tsx`; el cable publicando después del commit.
 
