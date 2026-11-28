@@ -3,7 +3,7 @@
 import { Plus, Tag } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { selectClassName } from "@/components/ui/select";
+import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
 import {
   type Priority,
@@ -27,8 +27,6 @@ const PRIORITY_LABEL: Record<Priority, MessageKey> = {
   high: "conversations.priority.high",
   urgent: "conversations.priority.urgent",
 };
-
-const selectClass = selectClassName("sm");
 
 /**
  * Compact actions bar for a conversation: assignee, team, "+ Etiqueta",
@@ -80,47 +78,41 @@ export function ConversationActions({
 
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-glass px-4 py-2">
-      <label className="flex items-center gap-1.5 text-xs text-fg-muted">
-        {t("conversations.actions.assigned")}
-        <select
-          className={selectClass}
-          value={assigneeId ?? ""}
-          onChange={(e) =>
-            assign.mutate(e.target.value ? Number(e.target.value) : null)
-          }
+      <div className="flex items-center gap-1.5 text-xs text-fg-muted">
+        <span aria-hidden>{t("conversations.actions.assigned")}</span>
+        <Listbox
+          size="sm"
+          value={assigneeId != null ? String(assigneeId) : ""}
+          onChange={(v) => assign.mutate(v ? Number(v) : null)}
           disabled={assign.isPending || agents.isLoading}
           aria-label={t("conversations.actions.assignAgent")}
-        >
-          <option value="">{t("conversations.actions.unassigned")}</option>
-          {agents.data?.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={[
+            { value: "", label: t("conversations.actions.unassigned") },
+            ...(agents.data ?? []).map((a) => ({ value: String(a.id), label: a.name })),
+          ]}
+        />
+      </div>
 
-      <label className="flex items-center gap-1.5 text-xs text-fg-muted">
-        {t("conversations.actions.team")}
-        <select
-          className={selectClass}
-          value={teamId ?? ""}
-          onChange={(e) =>
-            assignTeam.mutate(e.target.value ? Number(e.target.value) : null)
-          }
+      <div className="flex items-center gap-1.5 text-xs text-fg-muted">
+        <span aria-hidden>{t("conversations.actions.team")}</span>
+        <Listbox
+          size="sm"
+          value={teamId != null ? String(teamId) : ""}
+          onChange={(v) => assignTeam.mutate(v ? Number(v) : null)}
           disabled={assignTeam.isPending || teams.isLoading}
           aria-label={t("conversations.actions.team")}
-        >
-          <option value="">
-            {teamList.length === 0 ? t("conversations.actions.noTeams") : t("conversations.actions.noTeam")}
-          </option>
-          {teamList.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={[
+            {
+              value: "",
+              label:
+                teamList.length === 0
+                  ? t("conversations.actions.noTeams")
+                  : t("conversations.actions.noTeam"),
+            },
+            ...teamList.map((team) => ({ value: String(team.id), label: team.name })),
+          ]}
+        />
+      </div>
 
       {/* Active labels + "+ Etiqueta" picker */}
       <div ref={labelWrapRef} className="relative flex flex-wrap items-center gap-1.5">
@@ -188,46 +180,36 @@ export function ConversationActions({
         ) : null}
       </div>
 
-      <label className="ml-auto flex items-center gap-1.5 text-xs text-fg-muted">
-        {t("conversations.actions.priority")}
-        <select
-          className={selectClass}
+      <div className="ml-auto flex items-center gap-1.5 text-xs text-fg-muted">
+        <span aria-hidden>{t("conversations.actions.priority")}</span>
+        <Listbox
+          size="sm"
+          align="end"
           value={(priority as Priority) ?? "none"}
-          onChange={(e) => setPriority.mutate(e.target.value as Priority)}
+          onChange={(v) => setPriority.mutate(v as Priority)}
           disabled={setPriority.isPending}
           aria-label={t("conversations.actions.priority")}
-        >
-          {PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {t(PRIORITY_LABEL[p])}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={PRIORITIES.map((p) => ({ value: p, label: t(PRIORITY_LABEL[p]) }))}
+        />
+      </div>
 
       {macros.data?.length ? (
-        <label className="flex items-center gap-1.5 text-xs text-fg-muted">
-          {t("conversations.actions.macro")}
-          <select
-            className={selectClass}
+        <div className="flex items-center gap-1.5 text-xs text-fg-muted">
+          <span aria-hidden>{t("conversations.actions.macro")}</span>
+          <Listbox
+            size="sm"
+            align="end"
             value=""
-            onChange={(e) => {
-              const id = Number(e.target.value);
-              if (!id) return;
-              execMacro.mutate({ id, conversation_ids: [displayId] });
-              e.currentTarget.value = "";
+            placeholder={t("conversations.actions.runMacroPlaceholder")}
+            onChange={(v) => {
+              const id = Number(v);
+              if (id) execMacro.mutate({ id, conversation_ids: [displayId] });
             }}
             disabled={execMacro.isPending}
             aria-label={t("conversations.actions.runMacro")}
-          >
-            <option value="">{t("conversations.actions.runMacroPlaceholder")}</option>
-            {macros.data.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={macros.data.map((m) => ({ value: String(m.id), label: m.name }))}
+          />
+        </div>
       ) : null}
     </div>
   );

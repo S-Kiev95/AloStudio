@@ -8,6 +8,7 @@ import { usePendingMessages } from "@/lib/api/conversations";
 
 import { PendingMessageBubble } from "./message-bubble";
 import { MessageComposer } from "./message-composer";
+import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 
 vi.mock("@/lib/api/uploads", () => ({
   uploadAttachment: vi.fn(async (_accountId: string, file: File) => ({
@@ -295,9 +296,7 @@ describe("MessageComposer plantillas de WhatsApp", () => {
         await screen.findByText("Meta cobra cada plantilla que entrega."),
       ).toBeInTheDocument();
 
-      fireEvent.change(screen.getByLabelText("Elegir plantilla"), {
-        target: { value: "confirmacion_turno" },
-      });
+      await chooseListboxOption("Elegir plantilla", "confirmacion_turno");
 
       const sendBtn = screen.getByRole("button", { name: "Enviar" });
       expect(sendBtn).toBeDisabled();
