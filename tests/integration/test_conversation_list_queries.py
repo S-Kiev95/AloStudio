@@ -215,6 +215,84 @@ async def test_the_payload_is_unchanged_by_the_explicit_loading(
         assert row["unread_count"] == 2, "los mensajes no se cargaron"
 
 
+
+async def test_the_page_shows_what_the_whole_history_shows(db_session):
+    """The list no longer loads every message of each row (audit of
+    2026-11-26): only the last one, the last non-activity one and up to 10
+    unread incoming. What it presents must be exactly what the whole
+    history gave, in the cases that decide those three fields."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.domains.conversations.finder import _list_loaders
+    from app.domains.conversations.models import (
+        MESSAGE_TYPE_ACTIVITY,
+        MESSAGE_TYPE_OUTGOING,
+    )
+    from app.domains.conversations.presenters import present_conversation
+
+    owner = await _seed(db_session, conversations=4, messages_each=0)
+    convs = (
+        await db_session.exec(
+            select(Conversation)
+            .where(Conversation.account_id == owner.account.id)
+            .order_by(Conversation.display_id)
+        )
+    ).all()
+    start = datetime(2026, 11, 1, tzinfo=UTC)
+    kinds = {
+        # 15 incoming, never seen: the count stops at 10.
+        0: [MESSAGE_TYPE_INCOMING] * 15,
+        # Ends with an activity note: the last message and the last
+        # non-activity one differ.
+        1: [MESSAGE_TYPE_INCOMING, MESSAGE_TYPE_OUTGOING, MESSAGE_TYPE_ACTIVITY],
+        # Seen after the 5th: 3 unread.
+        2: [MESSAGE_TYPE_INCOMING] * 8,
+        # 3: no messages at all.
+    }
+    for index, conv in enumerate(convs):
+        for j, kind in enumerate(kinds.get(index, [])):
+            db_session.add(
+                Message(
+                    account_id=conv.account_id,
+                    inbox_id=conv.inbox_id,
+                    conversation_id=conv.id,
+                    message_type=kind,
+                    content=f"m{j}",
+                    created_at=start + timedelta(minutes=j),
+                    updated_at=start + timedelta(minutes=j),
+                )
+            )
+    convs[2].agent_last_seen_at = start + timedelta(minutes=4, seconds=30)
+    db_session.add(convs[2])
+    await db_session.flush()
+
+    db_session.expunge_all()
+    result = await conversation_finder(
+        db_session,
+        account_id=owner.account.id,
+        current_user_id=owner.user.id,
+        params={"status": "all"},
+        page=1,
+        per_page=25,
+    )
+    now = {c.display_id: present_conversation(c) for c in result["conversations"]}
+
+    db_session.expunge_all()
+    whole = (
+        await db_session.exec(
+            select(Conversation)
+            .where(Conversation.account_id == owner.account.id)
+            .options(*_list_loaders())
+        )
+    ).all()
+    before = {c.display_id: present_conversation(c) for c in whole}
+
+    assert now == before
+    assert [now[i]["unread_count"] for i in (1, 2, 3, 4)] == [10, 1, 3, 0]
+    assert now[2]["messages"][0]["message_type"] == MESSAGE_TYPE_ACTIVITY
+    assert now[2]["last_non_activity_message"]["message_type"] == MESSAGE_TYPE_OUTGOING
+    assert now[4]["messages"] == [] and now[4]["last_non_activity_message"] is None
+
 @pytest.fixture
 async def client(db_session) -> AsyncIterator[AsyncClient]:
     async def _override() -> AsyncIterator:

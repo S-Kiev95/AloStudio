@@ -39,13 +39,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import func
+from sqlalchemy import func, or_, union_all
 from sqlalchemy.orm import lazyload, selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.sql import Select
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.conversations.models import (
+    MESSAGE_TYPE_ACTIVITY,
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
     Conversation,
@@ -254,9 +256,10 @@ async def conversation_finder(
         listed.order_by(Conversation.last_activity_at.desc())  # type: ignore[attr-defined]
         .offset((max(page, 1) - 1) * per_page)
         .limit(per_page)
-        .options(*_list_loaders())
+        .options(*_page_loaders())
     )
     rows = list((await session.exec(listed)).all())
+    await attach_preview_messages(session, rows)
 
     return {
         "conversations": rows,
@@ -301,4 +304,103 @@ def _list_loaders() -> tuple[Any, ...]:
     )
 
 
-__all__ = ["DEFAULT_PER_PAGE", "DEFAULT_STATUS", "conversation_finder"]
+# The list only shows, per conversation, its last message, its last one that
+# is not an activity note, and how many incoming arrived since the agent
+# last looked (up to 10). Loading ``Conversation.messages`` whole brought
+# every message of the 25 rows of the page to read those three things:
+# 1,139 to 2,259 messages and 240 to 472 ms on staging (audit of 2026-11-26).
+UNREAD_CAP = 10
+
+
+def _page_loaders() -> tuple[Any, ...]:
+    """:func:`_list_loaders` without the messages: a page of the list gets
+    them from :func:`attach_preview_messages` instead."""
+    return (
+        lazyload("*"),
+        selectinload(Conversation.contact),
+        selectinload(Conversation.inbox),
+        selectinload(Conversation.assignee),
+        selectinload(Conversation.team),
+        selectinload(Conversation.contact_inbox),
+    )
+
+
+async def attach_preview_messages(
+    session: AsyncSession, conversations: list[Conversation]
+) -> None:
+    """Give each conversation of a page the few messages its row shows, as
+    if they were all its messages (``present_conversation`` reads the last
+    one, the last non-activity one and counts unread incoming ones up to
+    ``UNREAD_CAP``): one query for their ids, one for the rows."""
+    ids = [c.id for c in conversations if c.id is not None]
+    if not ids:
+        return
+    m, c = Message, Conversation
+    same_account = (m.conversation_id == c.id) & (m.account_id == c.account_id)
+    newest = (m.conversation_id, m.created_at.desc(), m.id.desc())
+    last_any = (
+        select(m.id)
+        .join(c, same_account)
+        .where(m.conversation_id.in_(ids))  # type: ignore[union-attr]
+        .distinct(m.conversation_id)
+        .order_by(*newest)
+    )
+    last_shown = (
+        select(m.id)
+        .join(c, same_account)
+        .where(
+            m.conversation_id.in_(ids),  # type: ignore[union-attr]
+            m.message_type != MESSAGE_TYPE_ACTIVITY,
+        )
+        .distinct(m.conversation_id)
+        .order_by(*newest)
+    )
+    ranked = (
+        select(
+            m.id.label("id"),  # type: ignore[union-attr]
+            func.row_number()
+            .over(partition_by=m.conversation_id, order_by=(m.created_at.desc(), m.id.desc()))
+            .label("rank"),
+        )
+        .join(c, m.conversation_id == c.id)
+        .where(
+            m.conversation_id.in_(ids),  # type: ignore[union-attr]
+            m.message_type == MESSAGE_TYPE_INCOMING,
+            or_(c.agent_last_seen_at.is_(None), m.created_at > c.agent_last_seen_at),  # type: ignore[union-attr,operator]
+        )
+        .subquery()
+    )
+    unread = select(ranked.c.id).where(ranked.c.rank <= UNREAD_CAP)
+    wanted = union_all(
+        last_any.subquery().select(), last_shown.subquery().select(), unread
+    ).subquery()
+    message_ids = {row for row in (await session.exec(select(wanted.c[0]))).all()}
+    rows: list[Message] = []
+    if message_ids:
+        rows = list(
+            (
+                await session.exec(
+                    select(Message)
+                    .where(Message.id.in_(message_ids))  # type: ignore[union-attr]
+                    # What ``present_message_push_event`` reads; its
+                    # ``conversation`` is already in the identity map.
+                    .options(lazyload("*"), selectinload(Message.attachments))
+                )
+            ).all()
+        )
+    by_conversation: dict[int, list[Message]] = {i: [] for i in ids}
+    for row in rows:
+        by_conversation.setdefault(row.conversation_id, []).append(row)
+    for conversation in conversations:
+        found = by_conversation.get(conversation.id or 0, [])
+        # The relationship's own order (``Message.created_at``), id breaking ties.
+        found.sort(key=lambda x: (x.created_at, x.id or 0))
+        set_committed_value(conversation, "messages", found)
+
+
+__all__ = [
+    "DEFAULT_PER_PAGE",
+    "DEFAULT_STATUS",
+    "attach_preview_messages",
+    "conversation_finder",
+]
