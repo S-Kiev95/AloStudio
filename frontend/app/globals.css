@@ -412,12 +412,22 @@
   }
   body {
     background-color: var(--bg);
-    background-image: var(--canvas-accent);
-    background-attachment: fixed;
     color: var(--fg);
     font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+  /* The glow stays put while the page scrolls, as with
+     `background-attachment: fixed`, but on its own fixed layer: a fixed
+     background makes Chrome repaint the whole canvas on every scroll frame,
+     under every frosted panel (audit of 2026-11-26, H6). */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--canvas-accent);
   }
   h1,
   h2,
