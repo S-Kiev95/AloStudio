@@ -49,4 +49,16 @@ describe("TrafficHeatmap", () => {
     render(<TrafficHeatmap data={[]} />);
     expect(screen.getByText(/No hay conversaciones/)).toBeInTheDocument();
   });
+
+  it("supports keyboard focus tooltip and marks the busiest cell as peak", () => {
+    render(<TrafficHeatmap data={ONE_DAY} />);
+    const peakCell = screen.getByLabelText("01/07 10:00 — 3 conversaciones");
+    expect(peakCell).toHaveAttribute("data-peak", "true");
+    expect(peakCell).toHaveAttribute("data-level", "4");
+
+    fireEvent.focus(peakCell);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("3 conversaciones");
+    fireEvent.blur(peakCell);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
 });

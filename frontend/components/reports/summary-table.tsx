@@ -112,7 +112,7 @@ export function SummaryTable({
   const maxConv = Math.max(1, ...rows.map((r) => r.conversations_count));
 
   return (
-    <div className="overflow-x-auto rounded-md border border-glass">
+    <div className="w-0 min-w-full overflow-x-auto rounded-md border border-glass">
       <table className="w-full text-sm">
         <thead className="bg-surface-2">
           <tr className="border-b border-glass text-left">

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { MetricChart } from "./metric-chart";
@@ -72,5 +72,21 @@ describe("MetricChart", () => {
   it("says so when there is no data at all", () => {
     render(<MetricChart data={[]} formatValue={(v) => String(v)} />);
     expect(screen.getByText(/Sin datos/)).toBeInTheDocument();
+  });
+
+  it("highlights the peak bar and supports keyboard arrow navigation with tooltip", () => {
+    const { container } = render(
+      <MetricChart data={SERIES} formatValue={(v) => `${v} conv.`} />,
+    );
+    const barNodes = bars(container);
+    expect(barNodes[0]).not.toHaveAttribute("data-peak");
+    expect(barNodes[1]).toHaveAttribute("data-peak", "true");
+
+    const cols = screen.getAllByRole("button");
+    fireEvent.focus(cols[1]);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("5 conv.");
+
+    fireEvent.keyDown(cols[1], { key: "ArrowLeft" });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("2 conv.");
   });
 });

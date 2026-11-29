@@ -60,6 +60,7 @@ export function MetricChart({
   const locale = useLocale();
   const t = useT();
   const tipId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const colRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [active, setActive] = useState<ActiveTip | null>(null);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
@@ -105,13 +106,19 @@ export function MetricChart({
 
   const showTipAt = useCallback((index: number, el: HTMLElement | null) => {
     if (!el) return;
-    const r = el.getBoundingClientRect();
-    const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
-    const clampedX = Math.max(76, Math.min(vw - 76, r.left + r.width / 2));
+    const rootRect = rootRef.current?.getBoundingClientRect();
+    const colRect = el.getBoundingClientRect();
+    const barEl = el.querySelector<HTMLElement>("[data-bar]");
+    const barRect = barEl ? barEl.getBoundingClientRect() : colRect;
+    const anchorTop = barRect.height > 2 ? barRect.top : colRect.bottom - 6;
+    const relX = (rootRect ? colRect.left - rootRect.left : colRect.left) + colRect.width / 2;
+    const relY = rootRect ? anchorTop - rootRect.top : anchorTop;
+    const rootW = rootRect?.width || 320;
+    const clampedX = Math.max(56, Math.min(Math.max(56, rootW - 56), relX));
     setActive({
       index,
       x: clampedX,
-      y: r.top,
+      y: relY,
     });
   }, []);
 
@@ -175,7 +182,7 @@ export function MetricChart({
   const activePoint = active ? data[active.index] : null;
 
   return (
-    <div className="select-none">
+    <div ref={rootRef} className="relative select-none">
       {/* Compact summary legend for non-zero series */}
       {rawMax > 0 ? (
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
@@ -352,7 +359,7 @@ export function MetricChart({
           id={tipId}
           role="tooltip"
           style={{
-            position: "fixed",
+            position: "absolute",
             left: active.x,
             top: active.y - 8,
             transform: "translate(-50%, -100%)",

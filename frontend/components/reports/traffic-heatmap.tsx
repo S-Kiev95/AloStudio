@@ -50,6 +50,7 @@ type Hovered = { x: number; y: number; when: string; count: number; isPeak: bool
 export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
   const t = useT();
   const tipId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const [focusedCell, setFocusedCell] = useState<{ col: number; hour: number } | null>(
@@ -77,11 +78,14 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
     (el: HTMLElement | null, when: string, count: number, isPeak: boolean) => {
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
-      const clampedX = Math.max(84, Math.min(vw - 84, r.left + r.width / 2));
+      const rootRect = rootRef.current?.getBoundingClientRect();
+      const relX = (rootRect ? r.left - rootRect.left : r.left) + r.width / 2;
+      const relY = rootRect ? r.top - rootRect.top : r.top;
+      const rootW = rootRect?.width || 320;
+      const clampedX = Math.max(72, Math.min(Math.max(72, rootW - 72), relX));
       setHovered({
         x: clampedX,
-        y: r.top,
+        y: relY,
         when,
         count,
         isPeak,
@@ -146,7 +150,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
       : null;
 
   return (
-    <div className="relative space-y-3 select-none">
+    <div ref={rootRef} className="relative space-y-3 select-none">
       {/* Summary & 5-tier cobalt glass legend */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
         {peakWhen ? (
@@ -178,28 +182,33 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
         </div>
       </div>
 
-      <div className="max-w-full overflow-x-auto pb-1">
+      <div className="w-0 min-w-full overflow-x-auto pb-1">
         <table
           className={cn(
-            "w-full border-separate border-spacing-[3px] text-xs",
-            colCount > 14 ? "min-w-[540px] table-fixed" : "table-fixed",
+            "w-full table-fixed border-separate border-spacing-[2px] text-xs sm:border-spacing-[3px]",
+            colCount > 45 && "min-w-[460px]",
           )}
         >
           <thead>
             <tr>
-              <th className="w-12 p-0.5" aria-hidden />
+              <th className="w-10 p-0.5 sm:w-12" aria-hidden />
               {data.map((row, colIdx) => {
                 const showLabel =
-                  colIdx % headerStep === 0 || colIdx === colCount - 1;
+                  colIdx === 0 ||
+                  colIdx === colCount - 1 ||
+                  (colIdx % headerStep === 0 &&
+                    colIdx <= colCount - Math.max(2, Math.floor(headerStep * 0.7)));
+                const label = shortDate(row.date);
                 return (
                   <th
                     key={row.date}
                     scope="col"
-                    className="overflow-visible p-0.5 text-center font-numeric text-[10px] font-normal normal-case tracking-normal tabular-nums text-fg-muted"
+                    aria-label={showLabel ? undefined : label}
+                    className="p-0.5 text-center font-numeric text-[10px] font-normal normal-case tracking-normal tabular-nums text-fg-muted"
                   >
-                    <span className={showLabel ? "inline-block whitespace-nowrap" : "sr-only"}>
-                      {shortDate(row.date)}
-                    </span>
+                    {showLabel ? (
+                      <span className="inline-block whitespace-nowrap">{label}</span>
+                    ) : null}
                   </th>
                 );
               })}
@@ -212,7 +221,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
                 <tr key={h}>
                   <th
                     scope="row"
-                    className="w-12 pr-2 text-right font-numeric text-[10px] font-normal leading-none tabular-nums text-fg-muted"
+                    className="w-10 pr-1.5 text-right font-numeric text-[10px] font-normal leading-none tabular-nums text-fg-muted sm:w-12 sm:pr-2"
                   >
                     <span className={showHourText ? undefined : "opacity-45"}>
                       {hourLabel(h)}
@@ -268,7 +277,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
           id={tipId}
           role="tooltip"
           style={{
-            position: "fixed",
+            position: "absolute",
             left: hovered.x,
             top: hovered.y - 8,
             transform: "translate(-50%, -100%)",

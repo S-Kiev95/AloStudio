@@ -6,6 +6,7 @@ import {
   type ReactNode,
   useCallback,
   useId,
+  useRef,
   useState,
 } from "react";
 
@@ -206,6 +207,7 @@ export function HorizontalBarList({
   className?: string;
 }) {
   const tipId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState<{
     key: string;
     x: number;
@@ -225,10 +227,15 @@ export function HorizontalBarList({
     (el: HTMLElement, item: HorizontalBarItem) => {
       if (!item.tooltip) return;
       const r = el.getBoundingClientRect();
+      const rootRect = rootRef.current?.getBoundingClientRect();
+      const relLeft = rootRect ? r.left - rootRect.left : r.left;
+      const relTop = rootRect ? r.top - rootRect.top : r.top;
+      const rootW = rootRect?.width || 320;
+      const rawX = relLeft + Math.min(r.width * 0.45, 160);
       setActive({
         key: item.key,
-        x: r.left + Math.min(r.width * 0.5, 180),
-        y: r.top,
+        x: Math.max(64, Math.min(Math.max(64, rootW - 64), rawX)),
+        y: relTop,
         title: item.tooltip.title,
         detail: item.tooltip.detail,
       });
@@ -237,7 +244,7 @@ export function HorizontalBarList({
   );
 
   return (
-    <div className={cn("relative", className)}>
+    <div ref={rootRef} className={cn("relative", className)}>
       <ul className={cn(compact ? "space-y-2" : "space-y-2.5")}>
         {items.map((item, index) => {
           const tone = item.tone ?? "cobalt";
@@ -331,7 +338,7 @@ export function HorizontalBarList({
           id={tipId}
           role="tooltip"
           style={{
-            position: "fixed",
+            position: "absolute",
             left: active.x,
             top: active.y - 6,
             transform: "translate(-50%, -100%)",
