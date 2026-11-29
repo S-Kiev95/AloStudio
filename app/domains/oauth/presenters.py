@@ -61,6 +61,9 @@ def present_consent(
             "name": request.app.name,
             "client_id": request.app.client_id,
             "owner_account_name": owner.name if owner is not None else None,
+            # Registered by itself (RFC 7591 / CIMD): the name is its own
+            # claim, so the screen warns and the host is what to check.
+            "self_registered": request.app.account_id is None,
         },
         "scope": request.scope,
         "redirect_uri": request.redirect_uri,

@@ -135,6 +135,11 @@ function ConsentForm({
               {t("oauth.createdBy")} {data.app.owner_account_name}
             </p>
           ) : null}
+          {data.app.self_registered ? (
+            <p className="mt-1 text-xs text-warning">
+              {t("oauth.selfRegistered", { host: hostOf(data.redirect_uri) })}
+            </p>
+          ) : null}
         </div>
       </div>
 

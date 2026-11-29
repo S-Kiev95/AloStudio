@@ -11,6 +11,7 @@ export const oauth = {
   invalidRequest: "El pedido de la app no es válido.",
   backToApp: "Volver a AloStudio",
   createdBy: "Creada por",
+  selfRegistered: "Esta app se registró sola y el nombre lo eligió ella. Seguí solo si reconocés {host}.",
   willBeAbleTo: "Va a poder:",
   whichAccount: "¿En qué cuenta?",
   roleNotAllowed: "Tu rol en esta cuenta no permite dar este acceso",

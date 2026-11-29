@@ -56,16 +56,16 @@ CIMD_MAX_BYTES = 65_536
 NAME_MAX_LENGTH = 80
 MAX_REDIRECT_URIS = 10
 _LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1")
-ALLOWED_DYNAMIC_HTTPS_DOMAINS: tuple[str, ...] = (
-    "claude.ai",
-    "anthropic.com",
-    "chatgpt.com",
-    "openai.com",
-    "antigravity.google",
-    "google.com",
-    "vscode.dev",
-    "insiders.vscode.dev",
-    "github.com",
+# The exact HTTPS callbacks of the connectors AloStudio documents. Desktop
+# clients (Claude Code, VS Code, Antigravity) return to loopback instead.
+ALLOWED_DYNAMIC_HTTPS_REDIRECTS: frozenset[str] = frozenset(
+    {
+        "https://claude.ai/api/mcp/auth_callback",
+        "https://claude.com/api/mcp/auth_callback",
+        "https://chatgpt.com/connector_platform_oauth_redirect",
+        "https://vscode.dev/redirect",
+        "https://insiders.vscode.dev/redirect",
+    }
 )
 _SCOPE_RANK: dict[str, int] = {
     OAUTH_SCOPE_READ: 0,
@@ -417,11 +417,6 @@ async def revoke_grant(
 # ---------------------------------------------------------------------------
 # Dynamic Client Registration (RFC 7591), CIMD & RFC 8252 loopback ports
 # ---------------------------------------------------------------------------
-def _domain_matches(hostname: str, allowed_domains: tuple[str, ...]) -> bool:
-    host = hostname.lower().rstrip(".")
-    return any(host == d or host.endswith(f".{d}") for d in allowed_domains)
-
-
 def _valid_port(parts: Any) -> int | None:
     try:
         port = parts.port
@@ -435,7 +430,7 @@ def _valid_port(parts: Any) -> int | None:
 def _clean_dynamic_redirect_uris(
     raw: Any,
     *,
-    extra_https_domains: tuple[str, ...] = (),
+    extra_https_hosts: tuple[str, ...] = (),
 ) -> list[str]:
     if not isinstance(raw, list) or not (1 <= len(raw) <= MAX_REDIRECT_URIS):
         raise OAuthError(
@@ -443,7 +438,6 @@ def _clean_dynamic_redirect_uris(
             f"redirect_uris debe incluir entre 1 y {MAX_REDIRECT_URIS} URLs.",
         )
     uris: list[str] = []
-    allowed_domains = ALLOWED_DYNAMIC_HTTPS_DOMAINS + extra_https_domains
     for item in raw:
         if not isinstance(item, str) or not item.strip() or "#" in item:
             raise OAuthError("invalid_redirect_uri", "URL de retorno mal formada.")
@@ -452,10 +446,13 @@ def _clean_dynamic_redirect_uris(
         _valid_port(parts)
         host = (parts.hostname or "").lower()
         is_loopback = parts.scheme == "http" and host in _LOOPBACK_HOSTS
-        is_allowed_https = (
-            parts.scheme == "https"
-            and bool(host)
-            and _domain_matches(host, allowed_domains)
+        # Exact callbacks only: a whole domain such as google.com has open
+        # redirects, so an app anyone registers under a trusted name could
+        # carry the code off (review of 2026-11-29). A CIMD document may
+        # also return to its own host, which the consent screen shows.
+        is_allowed_https = parts.scheme == "https" and (
+            uri in ALLOWED_DYNAMIC_HTTPS_REDIRECTS
+            or (bool(host) and host in extra_https_hosts)
         )
         if not (is_loopback or is_allowed_https):
             raise OAuthError(
@@ -602,7 +599,7 @@ async def resolve_cimd_app(session: AsyncSession, client_id: str) -> OAuthApplic
     try:
         uris = _clean_dynamic_redirect_uris(
             doc.get("redirect_uris"),
-            extra_https_domains=(parts.hostname.lower(),),
+            extra_https_hosts=(parts.hostname.lower(),),
         )
     except OAuthError:
         return None
@@ -992,7 +989,7 @@ async def resolve_access_token(session: AsyncSession, token: str) -> AccessGrant
 
 __all__ = [
     "ACCESS_TOKEN_PREFIX",
-    "ALLOWED_DYNAMIC_HTTPS_DOMAINS",
+    "ALLOWED_DYNAMIC_HTTPS_REDIRECTS",
     "AccessGrant",
     "AuthorizeRequest",
     "OAuthError",

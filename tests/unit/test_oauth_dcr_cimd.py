@@ -76,6 +76,26 @@ def test_dynamic_redirect_uris_allow_loopback_and_known_connectors_only():
         _clean_dynamic_redirect_uris(["https://phishing.example.com/callback"])
     assert exc.value.error == "invalid_redirect_uri"
 
+    # Only the exact callbacks: other pages of a trusted domain may redirect
+    # anywhere (google.com/url?q=…) and would carry the code away.
+    for uri in (
+        "https://www.google.com/url?q=https://evil.example",
+        "https://claude.ai/some/other/page",
+        "https://gist.github.com/evil/callback",
+        "https://evil.claude.ai/api/mcp/auth_callback",
+    ):
+        with pytest.raises(OAuthError):
+            _clean_dynamic_redirect_uris([uri])
+
+    # A CIMD document may return to its own host, and only that host.
+    assert _clean_dynamic_redirect_uris(
+        ["https://tool.example/cb"], extra_https_hosts=("tool.example",)
+    ) == ["https://tool.example/cb"]
+    with pytest.raises(OAuthError):
+        _clean_dynamic_redirect_uris(
+            ["https://sub.tool.example/cb"], extra_https_hosts=("tool.example",)
+        )
+
     with pytest.raises(OAuthError):
         _clean_dynamic_redirect_uris(["http://127.0.0.1/callback#frag"])
 

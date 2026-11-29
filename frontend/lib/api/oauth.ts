@@ -60,7 +60,12 @@ export type OAuthConsentAccount = {
 };
 
 export type OAuthConsent = {
-  app: { name: string; client_id: string; owner_account_name: string | null };
+  app: {
+    name: string;
+    client_id: string;
+    owner_account_name: string | null;
+    self_registered?: boolean;
+  };
   scope: OAuthScope;
   redirect_uri: string;
   accounts: OAuthConsentAccount[];

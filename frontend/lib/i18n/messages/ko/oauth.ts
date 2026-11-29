@@ -14,6 +14,7 @@ export const oauth: Strings<typeof es> = {
   invalidRequest: "앱의 요청이 올바르지 않습니다.",
   backToApp: "AloStudio로 돌아가기",
   createdBy: "만든 곳",
+  selfRegistered: "이 앱은 스스로 등록했고 이름도 직접 정했습니다. {host}을(를) 알고 있는 경우에만 계속하세요.",
   willBeAbleTo: "다음 작업을 할 수 있습니다:",
   whichAccount: "어느 계정인가요?",
   roleNotAllowed: "이 계정에서의 역할로는 이 접근을 허용할 수 없습니다",

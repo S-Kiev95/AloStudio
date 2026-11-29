@@ -14,6 +14,7 @@ export const oauth: Strings<typeof es> = {
   invalidRequest: "The app's request isn't valid.",
   backToApp: "Back to AloStudio",
   createdBy: "Created by",
+  selfRegistered: "This app registered itself and chose its own name. Continue only if you recognise {host}.",
   willBeAbleTo: "It will be able to:",
   whichAccount: "Which account?",
   roleNotAllowed: "Your role in this account doesn't allow granting this access",

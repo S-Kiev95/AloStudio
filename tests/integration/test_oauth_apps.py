@@ -219,6 +219,7 @@ async def test_the_code_flow_with_pkce_refresh_and_revocation(client, db_session
         "name": "Mi integración",
         "client_id": app_json["client_id"],
         "owner_account_name": owner.account.name,
+        "self_registered": False,
     }
     assert (preview["scope"], preview["redirect_uri"]) == ("write", CALLBACK)
     assert preview["accounts"] == [
@@ -496,6 +497,35 @@ async def test_dynamic_client_registration_and_loopback_port_flow(client, db_ses
     assert reg.status_code == 201, reg.text
     dcr_app = reg.json()
     assert dcr_app["client_id"].startswith("alo_app_")
+
+    # A page of a trusted domain is not a callback: it may redirect anywhere.
+    phishing = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "Claude",
+            "redirect_uris": ["https://www.google.com/url?q=https://evil.example/cb"],
+        },
+    )
+    assert (phishing.status_code, phishing.json()["error"]) == (400, "invalid_redirect_uri")
+
+    # The consent screen warns that the name is the app's own claim.
+    preview = (
+        await client.get(
+            "/api/v1/oauth/authorize",
+            headers=h,
+            params={
+                "response_type": "code",
+                "client_id": dcr_app["client_id"],
+                "redirect_uri": "http://127.0.0.1:54981/callback",
+                "scope": "read",
+                "state": "s0",
+                "code_challenge": "c" * 43,
+                "code_challenge_method": "S256",
+            },
+        )
+    ).json()
+    assert preview["app"]["self_registered"] is True
+    assert preview["app"]["owner_account_name"] is None
 
     # Dynamic port on 127.0.0.1 is accepted in /authorize and strictly bound on /oauth/token.
     dynamic_cb = "http://127.0.0.1:54981/callback"

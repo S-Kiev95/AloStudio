@@ -118,6 +118,25 @@ describe("Pantalla de consentimiento OAuth", () => {
     expect(submitted).toEqual({ ...PARAMS, approve: true, account_id: 1 });
   });
 
+  it("avisa cuando la app se registró sola, con la dirección a la que vuelve", async () => {
+    consent = {
+      ...CONSENT,
+      app: { name: "Claude", client_id: PARAMS.client_id, owner_account_name: null, self_registered: true },
+    };
+    renderConsent();
+    expect(
+      await screen.findByText(
+        "Esta app se registró sola y el nombre lo eligió ella. Seguí solo si reconocés example.com.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("no muestra el aviso para una app creada en una cuenta", async () => {
+    renderConsent();
+    await screen.findByText("Mi integración");
+    expect(screen.queryByText(/se registró sola/)).not.toBeInTheDocument();
+  });
+
   it("al cancelar vuelve a la app con access_denied", async () => {
     renderConsent();
     fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
