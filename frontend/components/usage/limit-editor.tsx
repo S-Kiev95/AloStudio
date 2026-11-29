@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { UsageMeter } from "@/components/ui/chart-primitives";
 import { Input } from "@/components/ui/input";
 import {
   type UsageLimit,
@@ -10,7 +11,6 @@ import {
   useSetUsageLimit,
 } from "@/lib/api/usage";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
-import { cn } from "@/lib/utils";
 
 /** The monthly spend cap of one kind: how much of it went, and the field
  *  to set, change or remove it (F6). */
@@ -32,7 +32,11 @@ export function LimitEditor({
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const money = (n: number) =>
-    new Intl.NumberFormat(tag, { style: "currency", currency, maximumFractionDigits: 2 }).format(n);
+    new Intl.NumberFormat(tag, {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 2,
+    }).format(n);
 
   async function submit(next: number | null) {
     setError(null);
@@ -50,15 +54,19 @@ export function LimitEditor({
 
   const cap = limit?.monthly_limit ?? null;
   const percent = Math.min(limit?.percent ?? 0, 100);
-  const hint = kind === "whatsapp" ? t("usage.limitHintWhatsapp") : t("usage.limitHintAi");
+  const hint =
+    kind === "whatsapp" ? t("usage.limitHintWhatsapp") : t("usage.limitHintAi");
+  const tone = limit?.reached ? "danger" : percent >= 80 ? "warn" : "ok";
 
   return (
     <div
-      className="space-y-2 rounded-lg border border-glass bg-surface-2 p-3"
+      className="space-y-2.5 rounded-md border border-glass bg-surface-2 p-3.5"
       data-testid={`limit-${kind}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-fg">{t("usage.limitTitle")}</span>
+        <span className="text-sm font-medium text-fg">
+          {t("usage.limitTitle")}
+        </span>
         {editing ? (
           <form
             className="flex flex-wrap items-center gap-2"
@@ -70,7 +78,7 @@ export function LimitEditor({
             <Input
               aria-label={t("usage.limitTitle")}
               inputMode="decimal"
-              className="h-9 w-28"
+              className="h-9 w-28 font-numeric tabular-nums"
               value={value}
               onChange={(e) => setValue(e.target.value)}
               autoFocus
@@ -79,19 +87,24 @@ export function LimitEditor({
             <Button type="submit" size="sm" loading={save.isPending}>
               {t("usage.limitSave")}
             </Button>
-            <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditing(false)}
+            >
               {t("usage.limitCancel")}
             </Button>
           </form>
         ) : (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-fg-muted">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-numeric text-sm tabular-nums text-fg-muted">
               {cap === null
                 ? t("usage.limitNone")
                 : t("usage.limitOf", {
                     spent: money(limit?.spent ?? 0),
                     limit: money(cap),
-                    percent: String(limit?.percent ?? 0),
+                    percent: String(Math.round(limit?.percent ?? 0)),
                   })}
             </span>
             <Button
@@ -120,25 +133,19 @@ export function LimitEditor({
         )}
       </div>
       {cap !== null ? (
-        <div
-          className="h-2 overflow-hidden rounded-pill bg-field"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-        >
-          <div
-            className={cn(
-              "h-full rounded-pill",
-              limit?.reached ? "bg-danger" : percent >= 80 ? "bg-warning" : "bg-success",
-            )}
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+        <UsageMeter
+          percent={percent}
+          tone={tone}
+          threshold={80}
+          ariaLabel={t("usage.limitTitle")}
+          thresholdLabel={t("usage.limitAlertAt")}
+        />
       ) : null}
       {limit?.reached ? (
         <p role="alert" className="text-xs text-danger">
-          {kind === "whatsapp" ? t("usage.limitReachedWhatsapp") : t("usage.limitReachedAi")}
+          {kind === "whatsapp"
+            ? t("usage.limitReachedWhatsapp")
+            : t("usage.limitReachedAi")}
         </p>
       ) : (
         <p className="text-xs text-fg-muted">{hint}</p>

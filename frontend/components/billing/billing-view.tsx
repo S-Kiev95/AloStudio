@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { formatMoney } from "@/components/crm/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { UsageMeter } from "@/components/ui/chart-primitives";
 import { ApiError } from "@/lib/api/errors";
 import {
   type BillingStatus,
@@ -200,39 +201,43 @@ function PlanUsage({ usage }: { usage: NonNullable<BillingStatus["usage"]> }) {
   const percent = usage.cap > 0 ? Math.min((usage.spent / usage.cap) * 100, 100) : 100;
   const reached = usage.spent >= usage.cap;
   const onCredits = reached && usage.credit_balance > 0;
+  const tone = onCredits
+    ? "warn"
+    : reached
+      ? "danger"
+      : percent >= 80
+        ? "warn"
+        : "ok";
   return (
     <div className="space-y-2 border-t border-glass pt-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-        <span className="text-fg">{t("billing.usageTitle")}</span>
-        <span className="text-fg-muted">
+        <span className="font-medium text-fg">{t("billing.usageTitle")}</span>
+        <span className="font-numeric tabular-nums text-fg-muted">
           {t("billing.usageOf", {
             spent: formatMoney(usage.spent, usage.currency, tag),
             cap: formatMoney(usage.cap, usage.currency, tag),
-          })}
+          })}{" "}
+          <span
+            className={cn(
+              "ml-1 text-xs font-medium",
+              tone === "danger"
+                ? "text-danger"
+                : tone === "warn"
+                  ? "text-warning"
+                  : "text-fg",
+            )}
+          >
+            ({Math.round(percent)}%)
+          </span>
         </span>
       </div>
-      <div
-        className="h-2 overflow-hidden rounded-pill bg-field"
-        role="progressbar"
-        aria-label={t("billing.usageTitle")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(percent)}
-      >
-        <div
-          className={cn(
-            "h-full rounded-pill",
-            onCredits
-              ? "bg-warning"
-              : reached
-                ? "bg-danger"
-                : percent >= 80
-                  ? "bg-warning"
-                  : "bg-success",
-          )}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+      <UsageMeter
+        percent={percent}
+        tone={tone}
+        threshold={80}
+        ariaLabel={t("billing.usageTitle")}
+        thresholdLabel={t("usage.limitAlertAt")}
+      />
       {onCredits ? (
         <p className="text-xs text-fg-muted">{t("billing.usageOnCredits")}</p>
       ) : reached ? (
