@@ -447,7 +447,7 @@ WooCommerce...). En lugar de meter cada uno en el núcleo, que sean
 
 ## F18. Predicciones y análisis con ML (idea, a analizar)
 
-Idea del dueño (2026-11-29), después del rediseño de las gráficas: que los
+Idea del dueño (2026-11-29), **aprobada para una fase futura**, después del rediseño de las gráficas: que los
 números no solo muestren el pasado sino lo que viene, con un modelo de series
 de tiempo como **TimesFM** de Google.
 
@@ -470,6 +470,23 @@ de tiempo como **TimesFM** de Google.
    avisar antes de llegar, no al llegar.
 3. **Mejor horario para publicar** según el alcance pasado de cada red.
 4. **Turnos de la agenda** previstos, para abrir o cerrar horarios.
+5. **Campañas de Meta Ads (pedido del dueño):** antes de gastar, saber si
+   promocionar una publicación va a rendir lo que cuesta. Con lo que ya
+   guardamos (`app/domains/ads/`: insights por anuncio y por día) y el
+   rendimiento orgánico de la publicación:
+   - Estimar alcance, clics, mensajes y conversiones (Conversions API) para
+     un presupuesto y una duración, como rango, y el costo por resultado.
+     Comparar con la estimación propia de Meta (`delivery_estimate` /
+     `reachestimate` de la Marketing API) y mostrar las dos.
+   - Para una publicación nueva, usar cómo le fue en las primeras horas
+     orgánicas frente a las que después se promocionaron: si arrancó por
+     debajo de lo habitual, avisar que pagar probablemente no la salve.
+   - Durante la campaña, proyectar el resultado al final con lo que va, para
+     cortarla o subirle el presupuesto a tiempo.
+   - Ojo: TimesFM predice series; para «cuánto rinde este presupuesto» hace
+     falta además un modelo chico de regresión con el historial de la
+     cuenta (o de todas, anonimizado, para cuentas nuevas). Sin historia
+     suficiente, decirlo en vez de inventar un número.
 
 **ML que no es predicción y suma:**
 - **Picos raros**: marcar el día u hora que se sale de lo esperado (la
@@ -488,6 +505,18 @@ de tiempo como **TimesFM** de Google.
 - Comparar contra una línea base simple (repetir la misma semana anterior)
   y mostrar la predicción solo donde TimesFM le gana.
 - Va por plan: encaja como función de Pro/Max (F2).
+
+**¿Entra en la VPS? (medido el 2026-11-29)** Sí, sin comprar hardware, si
+corre como tarea nocturna que carga el modelo, calcula y lo libera:
+- TimesFM 2.5 pesa ~0,9 GB y en uso ocupa ~1,5–2 GB de RAM; en CPU tarda
+  segundos por lote de series. No hace falta GPU.
+- Staging (`vmi3426238`): 6 vCPU, 11 GB, ~4,7 GB libres con todo andando.
+  Entra.
+- CTC (`vmi3727696`): 4 vCPU, 8 GB. Entra si no coincide con el modelo
+  local de Ayuda (Qwen3 4B, ~4,5 GB): programarlo de madrugada y no tenerlo
+  cargado todo el día.
+- Con muchas cuentas (multitenant) el tiempo crece con la cantidad de series;
+  ahí conviene un proceso aparte o una VPS chica dedicada.
 
 ## Descartado
 
