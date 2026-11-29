@@ -114,6 +114,11 @@ class Settings(BaseSettings):
     # (if configured) is used. Measurements: docs/experimentos/embeddinggemma.md.
     embeddings_service_url: str = ""
     embeddings_service_timeout: float = 15.0
+    # What a person typed in a search (``task=query``): they are waiting, and
+    # every such search already falls back to plain text. Short, so a busy
+    # service (a worker batch holds the model for a few seconds) costs a few
+    # seconds instead of 15 (audit of 2026-11-26, H4).
+    embeddings_service_query_timeout: float = 4.0
     # Which model answers when an account has no override in
     # ``accounts.internal_attributes["embedding_read_model"]``. While both
     # providers are configured, every save writes both vectors, so flipping

@@ -778,10 +778,22 @@ mediciones en `docs/auditoria-rendimiento-2026-11-26.md`.
    `template.tsx`, `1ba7538`); los avisos de conversaciones y mensajes salen
    después del commit y se descartan si se deshace (`d2058a7`).
 
-La auditoría quedó completa. Ideas que siguen abiertas del informe: quitar
-`background-attachment: fixed`, animación del wordmark neón en reposo,
-timeout corto para búsquedas interactivas de embeddings, y mandar los
-correos salientes por el worker.
+La auditoría quedó completa. **Las ideas sueltas del informe, hechas el
+2026-11-29 (rama `feat/auditoria-ideas`):**
+- Fondo: el brillo del lienzo pasó de `background-attachment: fixed` a una
+  capa `body::before` fija; se ve igual y Chrome no repinta todo el lienzo
+  en cada cuadro de scroll.
+- Logo neón: las escenas `sequential` y `random-beat` corren en CSS con los
+  tiempos que calcula la escena (`--tube-on`, `--tube-peak`); un render y un
+  temporizador por escena en vez de uno cada 200-400 ms. Mismos tiempos.
+- Búsquedas por significado que escribe una persona (bandeja, Centro de
+  ayuda): esperan 4 s al servicio de embeddings
+  (`embeddings_service_query_timeout`) y caen a texto; indexar sigue con 15 s.
+- Respuestas de las bandejas de email: salen por el worker
+  (`send_email_reply_task`) cuando el mensaje se confirma, con dos
+  reintentos (30 s y 2 min) si el servidor SMTP falla; sin worker se mandan
+  en el momento, como antes. **Para CTC:** el worker tiene que estar
+  corriendo para que salgan los correos de las bandejas de email.
 
 ## Rediseño de gráficas (Carbon, 2026-11-29)
 

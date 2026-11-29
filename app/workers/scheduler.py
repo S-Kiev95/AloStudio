@@ -428,6 +428,10 @@ class WorkerSettings:
         from arq import func
 
         from app.domains.calls.voice import voice_answer_call_task
+        from app.domains.email.mailer import (
+            EMAIL_REPLY_MAX_TRIES,
+            send_email_reply_task,
+        )
         from app.domains.notifications.mailer import send_notification_email_task
         from app.domains.notifications.push import send_notification_push_task
         from app.domains.notifications.whatsapp import (
@@ -474,6 +478,9 @@ class WorkerSettings:
             # Enqueued by a WhatsApp call the inbox's voice AI answers
             # (F7 paso 3), right away or after the no-answer wait.
             voice_answer_call_task,
+            # Enqueued when a reply on an email inbox commits; retries a
+            # server that failed it.
+            func(send_email_reply_task, max_tries=EMAIL_REPLY_MAX_TRIES),
             # Enqueued on-demand by the NotificationListener when an in-app
             # notification is created and the recipient wants it by email / push.
             send_notification_email_task,
