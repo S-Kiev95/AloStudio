@@ -445,6 +445,50 @@ WooCommerce...). En lugar de meter cada uno en el núcleo, que sean
   los webhooks de AloStudio sin escribir un plugin, para ver si un cliente lo
   usa antes de invertir.
 
+## F18. Predicciones y análisis con ML (idea, a analizar)
+
+Idea del dueño (2026-11-29), después del rediseño de las gráficas: que los
+números no solo muestren el pasado sino lo que viene, con un modelo de series
+de tiempo como **TimesFM** de Google.
+
+**Qué modelo (licencia, revisado el 2026-11-29):**
+- **TimesFM 2.5** (200M parámetros, hasta 16k puntos de contexto): pesos y
+  código **Apache-2.0**, se puede usar en producción y alojarlo nosotros. Es
+  el candidato. Acepta variables externas (feriados, campañas) por su API
+  XReg.
+- **TimesFM 3.0** (330M, multivariado): el código es Apache-2.0 pero los
+  **pesos son no comerciales**; para uso comercial solo vía Google Cloud
+  (BigQuery ML), con costo y con los datos saliendo a Google. Descartado
+  salvo que cambie la licencia.
+- Verificar el campo de licencia del model card antes de empezar.
+
+**Qué predecir (de más a menos útil):**
+1. **Volumen de conversaciones por día y por hora** para la semana que
+   viene: cuántas personas hacen falta en cada franja (Reportes e Inicio,
+   como banda sombreada en `MetricChart`).
+2. **Gasto de IA y WhatsApp a fin de mes** contra el tope del plan (F6):
+   avisar antes de llegar, no al llegar.
+3. **Mejor horario para publicar** según el alcance pasado de cada red.
+4. **Turnos de la agenda** previstos, para abrir o cerrar horarios.
+
+**ML que no es predicción y suma:**
+- **Picos raros**: marcar el día u hora que se sale de lo esperado (la
+  misma predicción, mirada hacia atrás) con un aviso en la campana.
+- **Contactos que se enfrían**: probabilidad de que un cliente activo pase a
+  «Se enfrió» (etapas de F11) para que alguien lo contacte antes.
+- **Resumen en palabras** del período («los martes a la tarde vienen 40 %
+  más consultas») a partir de los mismos datos, con el modelo local.
+
+**Cómo encararlo:**
+- Servicio aparte, como el de embeddings: un job nocturno de arq calcula las
+  predicciones por cuenta y las guarda en una tabla; el panel solo las lee.
+  CPU alcanza para 200M parámetros y pocas series por cuenta.
+- Mostrar siempre el rango (p10–p90), no un número exacto, y ocultarlo si la
+  cuenta tiene poca historia (menos de ~4 semanas).
+- Comparar contra una línea base simple (repetir la misma semana anterior)
+  y mostrar la predicción solo donde TimesFM le gana.
+- Va por plan: encaja como función de Pro/Max (F2).
+
 ## Descartado
 
 - **Consultas de Telegram respondidas por el bot de Meta** (2026-11-09): se

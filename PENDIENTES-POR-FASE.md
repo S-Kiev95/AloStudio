@@ -271,8 +271,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Paso 6:** script para desplegar una instalación dedicada (Enterprise),
   como la de CTC.
 - **Paso 7:** términos de servicio, política de privacidad y acuerdo de
-  tratamiento de datos (cláusulas específicas para asistentes externos y
-  conectores MCP/OAuth ya redactadas en `docs/conector/privacidad-y-terminos.md`).
+  tratamiento de datos. Las secciones de asistentes externos y MCP/OAuth ya
+  están en `/privacidad` y `/terminos` (2026-11-29, `frontend/lib/legal/`);
+  falta la revisión del asesor legal y el acuerdo de tratamiento.
 - **Para el lanzamiento:** elegir y pagar un plan al registrarse; entrar
   con Facebook, X y otros (Google ya existe: revisar que en multitenant
   cree la cuenta con el mismo flujo del registro).
@@ -410,7 +411,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     (`allow_operators` nace apagado y las corta) y tokens MCP (la migración
     los pasa a hash sin vuelta atrás). En staging había 0 y 0.
   - **Dueño:** proxy de `/mcp` y `/oauth/*` según `docs/conector/proxy-y-cors.md`,
-    cláusulas de privacidad/términos y envío a los directorios oficiales.
+    ~~cláusulas de privacidad/términos~~ (hecho el 2026-11-29) y envío a los
+    directorios oficiales.
   - **Rol visible «Operador» / «Operadores» en los 7 idiomas** (`es`, `en`,
     `pt`, `fr`, `de`, `ja`, `ko` en frontend y `app/core/i18n/`), manteniendo
     `agent` (`0`) en base y API y sin tocar al Agente de IA.
@@ -679,6 +681,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   dueño para poner **Gemini como agente de voz de las llamadas**. También: la
   función `generate_email_design` (`app/domains/email/ai_design.py`, plantillas y
   firmas de correo con IA) quedó lista para usarla como herramienta del Agente.
+- **Agente de voz con Gemini (agente A), rama `feat/voz-gemini`, en staging
+  desde el 2026-11-26.** El admin elige por bandeja si atiende la IA
+  (siempre, fuera de horario o si nadie atiende en 20 s); la IA avisa que es
+  IA y que no es vinculante, espera 8 s si Meta lee su aviso de grabación,
+  usa «Sobre el negocio», deriva a una persona con nota y etiqueta, y corta
+  sola. **Confirmado por el dueño con una llamada real el 2026-11-29.**
+  - Falta: el OK del dueño para pasarla a `develop`; herramientas de Agenda
+    y CRM para la IA (cuando entre `feat/agente-ia`); pasar la llamada en
+    vivo a una persona.
 
 ## Rendimiento del panel (auditoría del 2026-11-26)
 
