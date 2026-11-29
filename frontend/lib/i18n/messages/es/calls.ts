@@ -63,7 +63,7 @@ export const calls = {
     processing: "Preparando la grabación…",
     showTranscript: "Ver lo que se habló",
     hideTranscript: "Ocultar",
-    speakerBusiness: "Agente",
+    speakerBusiness: "Operador",
     speakerCustomer: "Cliente",
     summary: "Resumen (IA)",
     incoming: "Llamada de WhatsApp",

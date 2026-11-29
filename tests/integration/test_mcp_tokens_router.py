@@ -18,7 +18,7 @@ from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.users.models import ACCOUNT_USER_ROLE_AGENT, AccountUser
 from app.main import app
-from app.mcp.models import MCPToken
+from app.mcp.models import MCPToken, hash_mcp_token
 
 pytestmark = pytest.mark.integration
 
@@ -130,14 +130,16 @@ async def test_index_starts_empty_then_create_reveals_secret_once(
     assert payload[0]["name"] == "agent-1"
     assert "token" not in payload[0]
 
-    # The row in the DB carries the same secret as the create response.
+    # The row in the DB stores only the SHA-256 hash, never the raw secret.
     row = (
         await db_session.exec(
             select(MCPToken).where(MCPToken.id == token_id)
         )
     ).first()
     assert row is not None
-    assert row.token == secret
+    assert secret.startswith("alo_mcp_")
+    assert row.token_hash == hash_mcp_token(secret)
+    assert row.token_hash != secret
 
 
 # ---------------------------------------------------------------------------
@@ -168,14 +170,14 @@ async def test_update_renames_and_rescopes_without_rotating_secret(
     # Secret is NOT included on update.
     assert "token" not in body
 
-    # …and the underlying secret didn't change.
+    # …and the underlying hashed secret didn't change.
     row = (
         await db_session.exec(
             select(MCPToken).where(MCPToken.id == token_id)
         )
     ).first()
     assert row is not None
-    assert row.token == original_secret
+    assert row.token_hash == hash_mcp_token(original_secret)
 
 
 # ---------------------------------------------------------------------------

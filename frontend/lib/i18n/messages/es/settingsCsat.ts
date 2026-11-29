@@ -10,5 +10,5 @@ export const settingsCsat = {
   distribution: "Distribución",
   anonymous: "Anónimo",
   noComment: "(sin comentario)",
-  agent: "Agente: {name}",
+  agent: "Operador: {name}",
 };

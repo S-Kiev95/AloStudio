@@ -4,7 +4,7 @@ import type { Strings } from "../types";
 export const closing: Strings<typeof es> = {
   settings: {
     title: "Notas de encerramento",
-    intro: "Ao resolver uma conversa pelo painel, o agente diz por que ela foi encerrada. As estatísticas contam quantas foram encerradas por cada motivo.",
+    intro: "Ao resolver uma conversa pelo painel, o operador diz por que ela foi encerrada. As estatísticas contam quantas foram encerradas por cada motivo.",
     enabled: "Pedir o motivo ao resolver",
     enabledHint: "Aparece uma janela com os motivos e uma nota opcional. As automações e as ações em massa resolvem sem perguntar.",
     required: "Tornar o motivo obrigatório",

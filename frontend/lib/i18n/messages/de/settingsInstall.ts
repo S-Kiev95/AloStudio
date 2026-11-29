@@ -180,7 +180,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "KI-Schreibhilfe",
-      description: "Fügt dem Eingabefeld eine KI-Schaltfläche hinzu, die verbessert, korrigiert, den Ton ändert, kürzt oder übersetzt, was der Agent schreibt, und die Unterhaltung zusammenfasst. Sie nutzt den Schlüssel und das Modell des Agenten; die Ausgaben stehen unter Kosten jedes Kontos.",
+      description: "Fügt dem Eingabefeld eine KI-Schaltfläche hinzu, die verbessert, korrigiert, den Ton ändert, kürzt oder übersetzt, was der Operator schreibt, und die Unterhaltung zusammenfasst. Sie nutzt den Schlüssel und das Modell des Agenten; die Ausgaben stehen unter Kosten jedes Kontos.",
     },
   },
 };

@@ -1,7 +1,7 @@
 export const closing = {
   settings: {
     title: "Notas de cierre",
-    intro: "Al resolver una conversación desde el panel, el agente dice por qué se cierra. Las estadísticas cuentan cuántas se cerraron por cada motivo.",
+    intro: "Al resolver una conversación desde el panel, el operador dice por qué se cierra. Las estadísticas cuentan cuántas se cerraron por cada motivo.",
     enabled: "Pedir el motivo al resolver",
     enabledHint: "Aparece una ventana con los motivos y una nota opcional. Las automatizaciones y las acciones masivas resuelven sin preguntar.",
     required: "Que el motivo sea obligatorio",

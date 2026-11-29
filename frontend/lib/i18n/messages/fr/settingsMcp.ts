@@ -22,12 +22,15 @@ export const settingsMcp: Strings<typeof es> = {
   generate: "Générer le jeton",
   scopes: {
     read: "Lecture",
+    operate: "Opérations",
     write: "Écriture",
     admin: "Admin",
   },
   scopeHints: {
     read: "Peut seulement lire les conversations, contacts, posts, etc.",
+    operate: "Répond aux conversations, notes, contacts, recouvrements et rendez-vous (sans publications ni campagnes).",
     write: "Peut créer et modifier (répondre, étiqueter, publier).",
     admin: "Accès complet, comme un administrateur.",
   },
+  privacyNotice: "Chaque requête effectuée avec un jeton transmet ces messages ou contacts au service externe qui l’utilise. Accordez la portée minimale nécessaire et renouvelez le jeton au moindre doute.",
 };

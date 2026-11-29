@@ -21,7 +21,9 @@ from app.domains.billing.service import has_paid_access
 from app.domains.oauth import service as oauth
 from app.domains.users.models import User
 from app.mcp.context import MCPContext
-from app.mcp.models import MCPToken
+from app.mcp.models import MCP_TOKEN_PREFIX, MCPToken, hash_mcp_token
+
+_VALID_TOKEN_SCOPES = frozenset({"read", "operate", "write", "admin"})
 
 
 class MCPAuthError(Exception):
@@ -29,8 +31,8 @@ class MCPAuthError(Exception):
 
 
 def mint_token() -> str:
-    """Generate a 43-char URL-safe random token (32 bytes encoded)."""
-    return secrets.token_urlsafe(32)
+    """Generate a prefixed URL-safe random token (32 bytes encoded)."""
+    return f"{MCP_TOKEN_PREFIX}{secrets.token_urlsafe(32)}"
 
 
 async def create_token(
@@ -41,19 +43,21 @@ async def create_token(
     scope: str = "read",
     user_id: int | None = None,
 ) -> MCPToken:
-    """Mint and persist a new MCP token bound to ``account_id``."""
-    if scope not in {"read", "write", "admin"}:
+    """Mint and persist a new MCP token bound to ``account_id`` (SHA-256 at rest)."""
+    if scope not in _VALID_TOKEN_SCOPES:
         raise ValueError(f"invalid scope: {scope!r}")
+    raw = mint_token()
     row = MCPToken(
         account_id=account_id,
         user_id=user_id,
         name=name,
-        token=mint_token(),
+        token_hash=hash_mcp_token(raw),
         scope=scope,
     )
     session.add(row)
     await session.flush()
     await session.refresh(row)
+    row._raw_token = raw
     return row
 
 
@@ -89,7 +93,7 @@ async def update_token(
     if name is not None:
         token.name = name
     if scope is not None:
-        if scope not in {"read", "write", "admin"}:
+        if scope not in _VALID_TOKEN_SCOPES:
             raise ValueError(f"invalid scope: {scope!r}")
         token.scope = scope
     session.add(token)
@@ -101,13 +105,13 @@ async def update_token(
 async def rotate_token(
     session: AsyncSession, *, token: MCPToken
 ) -> MCPToken:
-    """Mint a fresh secret in place. Returns the same row with the new
-    ``token`` value — the old one is gone, any client still using it
-    will fail to authenticate."""
-    token.token = mint_token()
+    """Mint a fresh secret in place (stored hashed; raw secret exposed once)."""
+    raw = mint_token()
+    token.token_hash = hash_mcp_token(raw)
     session.add(token)
     await session.flush()
     await session.refresh(token)
+    token._raw_token = raw
     return token
 
 
@@ -121,7 +125,7 @@ async def resolve_token(
     account/user missing, etc.) so the middleware can return a single
     canonical 401-style response.
     """
-    if not token_value or len(token_value) > 512:
+    if not token_value or len(token_value) > 512 or token_value.startswith("sha256:"):
         raise MCPAuthError("malformed token")
 
     if token_value.startswith(oauth.ACCESS_TOKEN_PREFIX):
@@ -139,15 +143,22 @@ async def resolve_token(
             account=grant.account,
             scope=grant.scope,  # type: ignore[arg-type]
             session=session,
+            app_name=grant.app_name,
+            auth_kind="oauth",
         )
 
+    hashed = hash_mcp_token(token_value)
     row = (
         await session.exec(
-            select(MCPToken).where(MCPToken.token == token_value)
+            select(MCPToken).where(
+                MCPToken.token_hash.in_([hashed, token_value])  # type: ignore[attr-defined]
+            )
         )
     ).first()
     if row is None:
         raise MCPAuthError("unknown token")
+    if row.token_hash != hashed:
+        row.token_hash = hashed
 
     account = await session.get(Account, row.account_id)
     if account is None:
@@ -164,10 +175,6 @@ async def resolve_token(
     if row.user_id is not None:
         user = await session.get(User, row.user_id)
     if user is None:
-        # Synthesise a placeholder User-less context. The downstream
-        # tools that genuinely need a user (e.g. assign_agent "self")
-        # check for None and 422 out — agents typically operate without
-        # a personal identity, so this is the common case.
         user = User(
             id=None,
             name=f"mcp:{row.name}",
@@ -183,6 +190,8 @@ async def resolve_token(
         account=account,
         scope=row.scope,  # type: ignore[arg-type]
         session=session,
+        app_name=row.name,
+        auth_kind="mcp_token",
     )
 
 

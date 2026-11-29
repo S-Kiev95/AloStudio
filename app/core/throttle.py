@@ -133,6 +133,13 @@ async def record_failure(email: str, address: str | None) -> None:
 SIGNUP_LIMIT = 5
 SIGNUP_WINDOW_SECONDS = 3600
 
+OAUTH_REGISTER_LIMIT = 20
+OAUTH_REGISTER_WINDOW_SECONDS = 3600
+
+MCP_READ_LIMIT = 60
+MCP_WRITE_LIMIT = 15
+MCP_WINDOW_SECONDS = 60
+
 
 async def allow_signup(address: str | None) -> bool:
     """Whether one more signup from ``address`` may go ahead. Unknown
@@ -151,6 +158,44 @@ async def allow_signup(address: str | None) -> bool:
         return True
 
 
+async def allow_oauth_register(address: str | None) -> bool:
+    """Rate limit RFC 7591 dynamic client registrations per IP; fails open."""
+    if not address:
+        return True
+    key = f"throttle:oauth_register:ip:{address}"
+    try:
+        r = _redis()
+        count = await r.incr(key)
+        if count == 1:
+            await r.expire(key, OAUTH_REGISTER_WINDOW_SECONDS)
+        return int(count) <= OAUTH_REGISTER_LIMIT
+    except (RedisError, OSError) as exc:
+        log.warning("throttle.unavailable err=%s", type(exc).__name__)
+        return True
+
+
+async def allow_mcp_call(
+    account_id: int, token_key: str, *, is_write: bool
+) -> Verdict:
+    """Per-(account, token) rate limit on MCP tool calls (60 reads/min,
+    15 writes/min). Fails open when Redis is unreachable."""
+    digest = hashlib.sha256(token_key.encode("utf-8")).hexdigest()[:24]
+    kind = "w" if is_write else "r"
+    limit = MCP_WRITE_LIMIT if is_write else MCP_READ_LIMIT
+    key = f"throttle:mcp:{kind}:{account_id}:{digest}"
+    try:
+        r = _redis()
+        count = await r.incr(key)
+        if count == 1:
+            await r.expire(key, MCP_WINDOW_SECONDS)
+        if int(count) > limit:
+            ttl = await r.ttl(key)
+            return Verdict(False, max(int(ttl), 1))
+    except (RedisError, OSError) as exc:
+        log.warning("throttle.unavailable err=%s", type(exc).__name__)
+    return Verdict(True)
+
+
 async def record_success(email: str) -> None:
     try:
         await _redis().delete(_keys(email, None)[0][0])
@@ -161,10 +206,17 @@ async def record_success(email: str) -> None:
 __all__ = [
     "EMAIL_LIMIT",
     "IP_LIMIT",
+    "MCP_READ_LIMIT",
+    "MCP_WINDOW_SECONDS",
+    "MCP_WRITE_LIMIT",
+    "OAUTH_REGISTER_LIMIT",
+    "OAUTH_REGISTER_WINDOW_SECONDS",
     "SIGNUP_LIMIT",
     "SIGNUP_WINDOW_SECONDS",
     "WINDOW_SECONDS",
     "Verdict",
+    "allow_mcp_call",
+    "allow_oauth_register",
     "allow_signup",
     "check",
     "client_address",

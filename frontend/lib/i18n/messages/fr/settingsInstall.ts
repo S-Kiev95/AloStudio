@@ -180,7 +180,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "Aide de l’IA à la rédaction",
-      description: "Ajoute à la zone de saisie un bouton d’IA qui améliore, corrige, change le ton, raccourcit ou traduit ce qu’écrit l’agent, et résume la conversation. Il utilise la clé et le modèle de l’agent ; la dépense apparaît dans Dépenses de chaque compte.",
+      description: "Ajoute à la zone de saisie un bouton d’IA qui améliore, corrige, change le ton, raccourcit ou traduit ce qu’écrit l’opérateur, et résume la conversation. Il utilise la clé et le modèle de l’agent ; la dépense apparaît dans Dépenses de chaque compte.",
     },
   },
 };

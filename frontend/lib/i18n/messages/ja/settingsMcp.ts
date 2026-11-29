@@ -22,12 +22,15 @@ export const settingsMcp: Strings<typeof es> = {
   generate: "トークンを生成",
   scopes: {
     read: "読み取り",
+    operate: "操作",
     write: "書き込み",
     admin: "管理者",
   },
   scopeHints: {
     read: "会話、連絡先、投稿などの読み取りのみ。",
+    operate: "会話、メモ、連絡先、請求回収、予定に対応します (投稿やキャンペーンは不可)。",
     write: "作成と変更ができます (返信、ラベル付け、公開)。",
     admin: "管理者と同じフルアクセス。",
   },
+  privacyNotice: "トークンを使った参照では、対象のメッセージや連絡先がその外部サービスへ送信されます。必要最小限の権限を選び、不安がある場合は再発行してください。",
 };

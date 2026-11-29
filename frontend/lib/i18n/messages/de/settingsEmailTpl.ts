@@ -15,7 +15,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
     "Die Vorlage „{name}“ löschen? Postfächer, die sie verwenden, kehren zu ihrem eigenen Design zurück.",
   editTitle: "„{name}“ bearbeiten",
   missingContent:
-    "{token} fehlt. Ohne diesen Platzhalter wird die Nachricht des Agenten nicht eingefügt und die E-Mail geht leer raus.",
+    "{token} fehlt. Ohne diesen Platzhalter wird die Nachricht des Operators nicht eingefügt und die E-Mail geht leer raus.",
   stylesHint:
     "Styles gehören ins {style}-Attribut jedes Elements: Gmail und Outlook verwerfen {styleTag}-Blöcke.",
   blocks: {
@@ -27,11 +27,11 @@ export const settingsEmailTpl: Strings<typeof es> = {
     spacer: "Abstand",
     columns: "2 Spalten",
     social: "Soziale Netzwerke",
-    content: "Die Nachricht des Agenten",
+    content: "Die Nachricht des Operators",
     signature: "Signatur",
   },
   missingContentBlock:
-    "Der Block „Die Nachricht des Agenten“ fehlt. Wir fügen ihn beim Erzeugen des HTML trotzdem am Ende ein, weil die E-Mail sonst leer rausgeht — besser ist aber, ihn dort zu platzieren, wo er erscheinen soll.",
+    "Der Block „Die Nachricht des Operators“ fehlt. Wir fügen ihn beim Erzeugen des HTML trotzdem am Ende ein, weil die E-Mail sonst leer rausgeht — besser ist aber, ihn dort zu platzieren, wo er erscheinen soll.",
   addIt: "Hinzufügen",
   preview: "Vorschau",
   previewViewport: "Vorschaugröße",
@@ -44,7 +44,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   card: "Karte",
   color: "Farbe",
   contentBlockHint:
-    "Hier wird eingefügt, was der Agent beim Antworten schreibt. Keine Einstellungen: Schrift und Farbe kommen aus der Vorlage.",
+    "Hier wird eingefügt, was der Operator beim Antworten schreibt. Keine Einstellungen: Schrift und Farbe kommen aus der Vorlage.",
   bold: "Fett",
   imageUploadFailed: "Das Bild konnte nicht hochgeladen werden.",
   uploadFailed: "Hochladen nicht möglich.",

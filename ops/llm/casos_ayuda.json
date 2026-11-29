@@ -8,7 +8,7 @@
   {"q": "como creo una respuesta rapida nueva", "screens": ["ajustes_respuestas"], "words": ["Respuestas predefinidas"]},
   {"q": "no veo bien los mensajes, como saco los paneles de los costados", "screens": ["bandeja"], "words": ["panel"]},
   {"q": "como cierro una conversacion", "screens": ["bandeja"], "words": ["Resolver"]},
-  {"q": "como invito a una compañera nueva", "screens": ["ajustes_agentes"], "words": ["Invitar agente"]},
+  {"q": "como invito a una compañera nueva", "screens": ["ajustes_agentes"], "words": ["Invitar operador"]},
   {"q": "cuanto gastamos en whatsapp este mes", "screens": ["gastos"], "words": ["Gastos"]},
   {"q": "como agendo una cita con un alumno", "screens": ["agenda"], "words": ["Nueva cita"]},
   {"q": "como creo una tarea para acordarme de llamar a alguien", "screens": ["tareas"], "words": ["Crear tarea"]},

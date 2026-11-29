@@ -7,9 +7,10 @@ from datetime import datetime
 from typing import Any
 
 from app.domains.accounts.models import Account
-from app.domains.oauth.models import OAUTH_SCOPE_WRITE, OAuthApplication, OAuthToken
-from app.domains.oauth.service import AuthorizeRequest, scope_allowed
+from app.domains.oauth.models import OAuthApplication, OAuthToken
+from app.domains.oauth.service import AuthorizeRequest, scope_allowed, scope_rank
 from app.domains.users.models import ACCOUNT_USER_ROLE_ADMINISTRATOR, AccountUser
+from app.mcp.scopes import account_allows_operators
 
 
 def _iso(dt: datetime | None) -> str | None:
@@ -40,11 +41,10 @@ def present_app_with_secret(
 
 def present_authorization(app: OAuthApplication, tokens: list[OAuthToken]) -> dict[str, Any]:
     used = [t.last_used_at for t in tokens if t.last_used_at is not None]
+    best = max(tokens, key=lambda t: scope_rank(t.scope))
     return {
         "app": {"id": app.id, "name": app.name, "client_id": app.client_id},
-        "scope": (
-            OAUTH_SCOPE_WRITE if any(t.scope == OAUTH_SCOPE_WRITE for t in tokens) else tokens[0].scope
-        ),
+        "scope": best.scope,
         "authorized_at": _iso(min(t.created_at for t in tokens)),
         "last_used_at": _iso(max(used)) if used else None,
     }
@@ -61,6 +61,9 @@ def present_consent(
             "name": request.app.name,
             "client_id": request.app.client_id,
             "owner_account_name": owner.name if owner is not None else None,
+            # Registered by itself (RFC 7591 / CIMD): the name is its own
+            # claim, so the screen warns and the host is what to check.
+            "self_registered": request.app.account_id is None,
         },
         "scope": request.scope,
         "redirect_uri": request.redirect_uri,
@@ -73,7 +76,11 @@ def present_consent(
                     if membership.role == ACCOUNT_USER_ROLE_ADMINISTRATOR
                     else "agent"
                 ),
-                "can_grant": scope_allowed(request.scope, membership.role),
+                "can_grant": scope_allowed(
+                    request.scope,
+                    membership.role,
+                    allow_operators=account_allows_operators(account),
+                ),
             }
             for account, membership in memberships
         ],

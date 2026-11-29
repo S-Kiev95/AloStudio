@@ -166,11 +166,12 @@ class AccountBuilder:
             raise UserExists(payload={"email": self.params.email})
 
     async def _create_account(self) -> Account:
-        """`Account.create!(name:, locale:)` in Ruby."""
+        """`Account.create!(name:, locale:)` in Ruby, with safe external-agent defaults."""
         locale_int = ACCOUNT_LOCALE_CODE_TO_INT.get(self.params.locale or "en", 0)
         account = Account(
             name=self.params.account_name or "",
             locale=locale_int,
+            settings={"external_agents": {"allow_operators": False, "draft_mode": True}},
         )
         self.session.add(account)
         await self.session.flush()  # populate account.id for subsequent inserts

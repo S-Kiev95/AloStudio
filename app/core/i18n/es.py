@@ -80,7 +80,7 @@ MESSAGES: dict[str, str] = {
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "control de calidad y seguimiento de tu consulta",
     # Who said what, in a call's transcript
-    "calls.speaker.business": "Agente",
+    "calls.speaker.business": "Operador",
     "calls.speaker.customer": "Cliente",
     # Asking a customer whether the business may call them (F7)
     "calls.permission.request": "¿Te podemos llamar por WhatsApp para ayudarte con tu consulta?",

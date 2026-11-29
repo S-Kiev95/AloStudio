@@ -208,7 +208,7 @@ def register(mcp: FastMCP) -> None:
 
     # --- business hours -----------------------------------------------------
     @mcp.tool(name="get_working_hours")
-    @requires("admin")
+    @requires("read")
     async def get_working_hours(inbox_id: int) -> dict[str, Any]:
         """An inbox's business hours, one row per day of the week
         (0 = Sunday)."""

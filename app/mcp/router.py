@@ -26,15 +26,24 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, status
+from sqlalchemy.orm.attributes import flag_modified
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.db import get_session
-from app.core.deps import AccountContext, require_admin
+from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
+from app.domains.oauth import service as oauth_svc
+from app.domains.users.models import ACCOUNT_USER_ROLE_ADMINISTRATOR
+from app.mcp.audit import list_mcp_audit_logs
 from app.mcp.models import MCPToken
 from app.mcp.presenters import present_token, present_token_with_secret
-from app.mcp.schemas import MCPTokenCreate, MCPTokenUpdate
+from app.mcp.schemas import (
+    ExternalAgentsSettingsUpdate,
+    MCPTokenCreate,
+    MCPTokenUpdate,
+)
+from app.mcp.scopes import external_agents_settings
 from app.mcp.service import (
     create_token,
     list_tokens,
@@ -45,6 +54,10 @@ from app.mcp.service import (
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/mcp_tokens",
+    tags=["mcp-tokens"],
+)
+external_agents_router = APIRouter(
+    prefix="/api/v1/accounts/{account_id}/external_agents",
     tags=["mcp-tokens"],
 )
 
@@ -157,4 +170,61 @@ async def destroy_token_endpoint(
     return {}
 
 
-__all__ = ["router"]
+@external_agents_router.get("")
+async def get_external_agents_settings(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+) -> dict[str, Any]:
+    cfg = external_agents_settings(ctx.account)
+    is_admin = ctx.account_user.role == ACCOUNT_USER_ROLE_ADMINISTRATOR
+    urls = oauth_svc.endpoints()
+    return {
+        "allow_operators": cfg["allow_operators"],
+        "draft_mode": cfg["draft_mode"],
+        "can_connect": is_admin or cfg["allow_operators"],
+        "mcp_url": urls["mcp"],
+        "endpoints": urls,
+    }
+
+
+@external_agents_router.put("")
+async def update_external_agents_settings(
+    payload: ExternalAgentsSettingsUpdate,
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    current = external_agents_settings(ctx.account)
+    if payload.allow_operators is not None:
+        current["allow_operators"] = payload.allow_operators
+    if payload.draft_mode is not None:
+        current["draft_mode"] = payload.draft_mode
+    settings = dict(ctx.account.settings or {})
+    settings["external_agents"] = current
+    ctx.account.settings = settings
+    flag_modified(ctx.account, "settings")
+    session.add(ctx.account)
+    await session.flush()
+    urls = oauth_svc.endpoints()
+    return {
+        "allow_operators": current["allow_operators"],
+        "draft_mode": current["draft_mode"],
+        "can_connect": True,
+        "mcp_url": urls["mcp"],
+        "endpoints": urls,
+    }
+
+
+@external_agents_router.get("/audit_logs")
+async def get_external_agents_audit_logs(
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    limit: int = 50,
+) -> dict[str, Any]:
+    assert ctx.account.id is not None
+    return {
+        "payload": await list_mcp_audit_logs(
+            session, account_id=ctx.account.id, limit=limit
+        )
+    }
+
+
+__all__ = ["external_agents_router", "router"]

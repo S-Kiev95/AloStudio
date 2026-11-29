@@ -67,5 +67,7 @@ describe("AgentsView", () => {
     expect(selects).toHaveLength(2);
     expect((selects[0] as HTMLSelectElement).value).toBe("administrator");
     expect((selects[1] as HTMLSelectElement).value).toBe("agent");
+    expect(screen.getAllByRole("option", { name: "Operador" }).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("button", { name: "Invitar operador" })).toBeInTheDocument();
   });
 });

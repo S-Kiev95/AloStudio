@@ -22,6 +22,7 @@ from typing import Any, Literal
 from fastmcp import FastMCP
 
 from app.core.errors import ChatwootHTTPException
+from app.domains.billing.service import plan_allows_network
 from app.domains.inboxes.models import (
     CHANNEL_TYPE_INSTAGRAM,
     Inbox,
@@ -189,6 +190,12 @@ def register(mcp: FastMCP) -> None:
         catalogue ``product_ids`` for later AI context.
         """
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        if not await plan_allows_network(ctx.session, ctx.account.id, "instagram"):
+            raise ValueError(
+                "El plan actual de esta cuenta no incluye publicaciones en instagram. "
+                "Un administrador puede actualizar el plan en Ajustes → Facturación."
+            )
         when: datetime
         if scheduled_for:
             try:

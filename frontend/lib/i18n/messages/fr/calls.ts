@@ -66,7 +66,7 @@ export const calls: Strings<typeof es> = {
     processing: "Préparation de l’enregistrement…",
     showTranscript: "Voir ce qui a été dit",
     hideTranscript: "Masquer",
-    speakerBusiness: "Agent",
+    speakerBusiness: "Opérateur",
     speakerCustomer: "Client",
     summary: "Résumé (IA)",
     incoming: "Appel WhatsApp",

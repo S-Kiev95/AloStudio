@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-11-22.
+Última actualización: 2026-11-28.
 
 ## Reparto entre los dos agentes
 
@@ -134,7 +134,7 @@ anota en esta sección y lo decide el dueño.
 | F1 Respaldos | — | Hecha en CTC |
 | F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Falta la prueba real de pago rechazado, la landing de precios y pasar Polar a producción |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar; falta que el dueño active la API y la URL de retorno en Google Cloud. TikTok espera el correo de empresa |
-| F4 Herramientas MCP | A | Hecha (2026-11-11), en develop |
+| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 hechas en `feat/agentes-externos` (Carbon, 2026-11-28):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta) |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16) |
@@ -271,7 +271,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Paso 6:** script para desplegar una instalación dedicada (Enterprise),
   como la de CTC.
 - **Paso 7:** términos de servicio, política de privacidad y acuerdo de
-  tratamiento de datos.
+  tratamiento de datos (cláusulas específicas para asistentes externos y
+  conectores MCP/OAuth ya redactadas en `docs/conector/privacidad-y-terminos.md`).
 - **Para el lanzamiento:** elegir y pagar un plan al registrarse; entrar
   con Facebook, X y otros (Google ya existe: revisar que en multitenant
   cree la cuenta con el mismo flujo del registro).
@@ -391,9 +392,58 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   centro de ayuda (`list_help_centers`, `list_articles`, `create_article`,
   `update_article`), `merge_contacts` y `set_contact_blocked`.
 - Queda abierto para cuando haga falta: crear autoposts y plugs por MCP
-  (hoy solo listar y pausar), portales y categorías del centro de ayuda.
-- Adjuntos desde la biblioteca de medios (`media_id`) en `send_message`:
-  hoy solo URLs públicas.
+  (hoy solo listar y pausar), portales y categorías del centro de ayuda, y
+  comentarios de YouTube por MCP.
+- ~~Adjuntos desde la biblioteca de medios (`media_id`) en `send_message`:
+  hoy solo URLs públicas.~~ **Hecho en `feat/agentes-externos` (2026-11-28).**
+- **«Traé tu agente» — Etapas 1 y 2 hechas el 2026-11-28 (Carbon, rama
+  `feat/agentes-externos`, resumen en
+  `docs/estudios/agentes-externos-implementacion.md`):**
+  - **Rol visible «Operador» / «Operadores» en los 7 idiomas** (`es`, `en`,
+    `pt`, `fr`, `de`, `ja`, `ko` en frontend y `app/core/i18n/`), manteniendo
+    `agent` (`0`) en base y API y sin tocar al Agente de IA.
+  - **OAuth sin fricción:** `POST /oauth/register` (RFC 7591, clientes públicos
+    con PKCE, callbacks locales o lista blanca de conectores, rate limit en
+    Redis `allow_oauth_register`), soporte CIMD
+    (`client_id_metadata_document_supported: true` + `guarded_client`), puertos
+    locales dinámicos RFC 8252 §7.3 y CORS en `/oauth/*`, `/.well-known/oauth-*`
+    y `/mcp` (migración `a4c8e1f29b03`).
+  - **Guía de interfaz en MCP:** herramienta `search_alostudio_help` y recurso
+    `alostudio://help/manual` (oculta enlaces de administrador a operadores), y
+    `ayuda.md` + `screens.py` al día con Cobranzas, API y MCP, Apps OAuth y
+    Facturación.
+  - **Seguridad, scopes y planes Polar:** pool de base reutilizado por event
+    loop en `/mcp` (sin doble `NullPool`), `mcp_tokens` con hash SHA-256
+    compatible con tokens previos y tabla `mcp_audit_logs` (migración
+    `b7d2f9e14c88`), rate limit en Redis (`60` lecturas/min y `15`
+    escrituras/min), anotaciones MCP + `anthropic/requiresUserInteraction` en
+    `create_campaign`, `send_whatsapp_template` y `merge_contacts`, scopes
+    `read` / `operate` / `admin_write` con interruptor `allow_operators`
+    (apagado por defecto) y chequeos `plan_allows_network` /
+    `plan_allows_inbox_channel`.
+  - **Herramientas faltantes y modo borrador (121 herramientas en total):**
+    Cobranzas (`app/mcp/tools/billing.py`, 8 herramientas), Empresas, Etapas y
+    Origen del contacto (`app/mcp/tools/companies.py`, 11 herramientas), notas
+    de cierre en `resolve_conversation`, `media_id` en `send_message`,
+    `get_working_hours` con `read`, arreglo de `ctx.user.id is None` en macros,
+    `draft_message` + interruptor `draft_mode` encendido por defecto en cuentas
+    nuevas, borrador visible y enviable con un clic en la Bandeja y autoría
+    «Enviado por X vía App».
+  - **Panel y paquete para directorios:** pestaña «Conectá tu agente» en
+    Ajustes → Apps OAuth (Claude, ChatGPT/Codex, Antigravity, Copilot/VS Code),
+    avisos de privacidad en `/oauth/authorize` y Ajustes, «API y MCP» oculto a
+    operadores, y paquete completo en `docs/conector/` (`README.md`,
+    `server.json`, `proxy-y-cors.md`, `privacidad-y-terminos.md`).
+  - **Falta (del lado del dueño / despliegue):** publicar en el proxy del VPS
+    `/mcp`, `/oauth/register`, `/oauth/token`, `/oauth/revoke` y
+    `/.well-known/oauth-*` hacia el backend (`docs/conector/proxy-y-cors.md`),
+    publicar `/privacidad` y `/terminos` de F2 Paso 7, probar el login OAuth
+    contra un dominio HTTPS real desde Claude/ChatGPT/Antigravity/VS Code y
+    enviar las postulaciones a los directorios oficiales. Etapa 3 (API Key
+    propia del cliente, BYOK) descartada por ahora por decisión del dueño.
+  - **Al mezclar con `feat/agente-ia`:** encadenar las cabezas de Alembic para
+    dejar una sola (`b7d2f9e14c88` cuelga de `d9f1b3c5e7a2`) y mantener el
+    filtrado por bandeja `user_scoped` del Agente A junto a `app/mcp/scopes.py`.
 
 ## F5. WhatsApp (plantillas y sección propia)
 

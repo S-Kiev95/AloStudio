@@ -153,7 +153,7 @@ export const core: Strings<typeof es> = {
       system: "連携とシステム",
     },
     items: {
-      agents: "エージェント",
+      agents: "オペレーター",
       profile: "プロフィール",
       security: "セキュリティ",
       notifications: "通知",

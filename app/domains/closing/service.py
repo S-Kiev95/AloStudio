@@ -104,7 +104,7 @@ async def close(
     session: AsyncSession,
     *,
     conversation: Conversation,
-    user_id: int,
+    user_id: int | None,
     category: str | None,
     note: str | None,
 ) -> ConversationClosing | None:
