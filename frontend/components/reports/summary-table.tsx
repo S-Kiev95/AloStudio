@@ -109,6 +109,7 @@ export function SummaryTable({
   // the same as having spent nothing — so the columns disappear entirely
   // rather than showing a column of zeros that reads as "this ad was free".
   const hasSpend = rows.some((r) => r.spend != null);
+  const maxConv = Math.max(1, ...rows.map((r) => r.conversations_count));
 
   return (
     <div className="overflow-x-auto rounded-md border border-glass">
@@ -150,6 +151,8 @@ export function SummaryTable({
                   c.kind === "duration"
                     ? formatDuration(v)
                     : v.toLocaleString(intlTag);
+                const showVolumeBar = c.key === "conversations_count";
+                const pct = showVolumeBar ? (v / maxConv) * 100 : 0;
                 return (
                   <td
                     key={c.key}
@@ -158,7 +161,24 @@ export function SummaryTable({
                       v === 0 ? "text-fg-muted" : "text-fg",
                     )}
                   >
-                    {display}
+                    {showVolumeBar ? (
+                      <div className="inline-flex items-center justify-end gap-2.5">
+                        <div
+                          aria-hidden
+                          className="chart-track hidden h-1.5 w-16 overflow-hidden rounded-pill sm:block"
+                        >
+                          <div
+                            data-tone="cobalt"
+                            data-peak={v > 0 && v === maxConv ? "true" : undefined}
+                            className="chart-hbar h-full rounded-pill"
+                            style={{ width: `${v > 0 ? Math.max(pct, 4) : 0}%` }}
+                          />
+                        </div>
+                        <span className="min-w-[2ch]">{display}</span>
+                      </div>
+                    ) : (
+                      display
+                    )}
                   </td>
                 );
               })}
