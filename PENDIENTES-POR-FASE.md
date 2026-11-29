@@ -399,6 +399,18 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **«Traé tu agente» — Etapas 1 y 2 hechas el 2026-11-28 (Carbon, rama
   `feat/agentes-externos`, resumen en
   `docs/estudios/agentes-externos-implementacion.md`):**
+  - **Revisada y en `develop` el 2026-11-29 (`ee25e8f`).** En la revisión:
+    el registro automático acepta solo los retornos HTTPS exactos de Claude,
+    ChatGPT y VS Code (más loopback; CIMD solo a su propio host), la pantalla
+    de permiso avisa «se registró sola», y la migración `a4c8e1f29b03` va
+    después de `f3a5c7e9b1d2`. **Al mezclar `feat/voz-gemini`:** su unión
+    `a7c9e1b3d5f6` y `b7d2f9e14c88` quedan como dos cabezas; hace falta otra
+    revisión de unión (staging ya está en `a7c9`).
+  - **Antes de llevarlo a CTC:** contar conexiones OAuth de operadores
+    (`allow_operators` nace apagado y las corta) y tokens MCP (la migración
+    los pasa a hash sin vuelta atrás). En staging había 0 y 0.
+  - **Dueño:** proxy de `/mcp` y `/oauth/*` según `docs/conector/proxy-y-cors.md`,
+    cláusulas de privacidad/términos y envío a los directorios oficiales.
   - **Rol visible «Operador» / «Operadores» en los 7 idiomas** (`es`, `en`,
     `pt`, `fr`, `de`, `ja`, `ko` en frontend y `app/core/i18n/`), manteniendo
     `agent` (`0`) en base y API y sin tocar al Agente de IA.
