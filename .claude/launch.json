@@ -4,96 +4,14 @@
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "frontend",
-        "run",
-        "dev"
-      ],
+      "runtimeArgs": ["--prefix", "frontend", "run", "dev"],
       "port": 3000
     },
     {
       "name": "backend",
       "runtimeExecutable": "./.venv/Scripts/python.exe",
-      "runtimeArgs": [
-        "-m",
-        "uvicorn",
-        "app.main:app",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8000"
-      ],
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
       "port": 8000
-    },
-    {
-      "name": "frontend-logos",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "C:/Users/Zeek/Desktop/AloStudio-logos/frontend",
-        "run",
-        "dev",
-        "--",
-        "-p",
-        "3005"
-      ],
-      "port": 3005
-    },
-    {
-      "name": "frontend-resumen",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "C:/Users/Zeek/Desktop/AloStudio-resumen/frontend",
-        "run",
-        "dev",
-        "--",
-        "-p",
-        "3006"
-      ],
-      "port": 3006
-    },
-    {
-      "name": "frontend-iconos",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "C:/Users/Zeek/Desktop/AloStudio-iconos/frontend",
-        "run",
-        "dev",
-        "--",
-        "-p",
-        "3007"
-      ],
-      "port": 3007
-    },
-    {
-      "name": "backend-yt",
-      "runtimeExecutable": "./.venv/Scripts/python.exe",
-      "runtimeArgs": [
-        "-m",
-        "uvicorn",
-        "--app-dir",
-        "C:/Users/Zeek/Desktop/AloStudio-yt",
-        "app.main:app",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        "8000"
-      ],
-      "port": 8000
-    },
-    {
-      "name": "frontend-yt",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": [
-        "--prefix",
-        "C:/Users/Zeek/Desktop/AloStudio-yt/frontend",
-        "run",
-        "dev"
-      ],
-      "port": 3000
     }
   ]
 }
