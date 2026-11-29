@@ -75,6 +75,51 @@ async def test_the_service_refuses_an_unknown_task_or_an_empty_batch():
     assert empty.status_code == 422
 
 
+@pytest.mark.parametrize(
+    ("task", "setting"),
+    [
+        ("query", "embeddings_service_query_timeout"),
+        ("document", "embeddings_service_timeout"),
+        ("classification", "embeddings_service_timeout"),
+    ],
+)
+async def test_a_search_someone_typed_waits_less_than_background_work(
+    monkeypatch, task, setting
+):
+    """A person searching waits at most the short timeout and falls back to
+    text; indexing and classification keep the long one (audit H4)."""
+    import app.core.embeddings as embeddings_mod
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "embeddings_service_url", "http://embeddings.test")
+    seen: list[object] = []
+
+    class _Client:
+        def __init__(self, *, timeout: object) -> None:
+            seen.append(timeout)
+
+        async def __aenter__(self) -> _Client:
+            return self
+
+        async def __aexit__(self, *exc: object) -> None:
+            return None
+
+        async def post(self, url: str, json: dict) -> object:
+            class _Resp:
+                def raise_for_status(self) -> None:
+                    return None
+
+                def json(self) -> dict:
+                    return {"vectors": [[1.0, 0.0]]}
+
+            return _Resp()
+
+    monkeypatch.setattr(embeddings_mod.httpx, "AsyncClient", _Client)
+    assert await embeddings_mod.embed_gemma(["hola"], task=task) == [[1.0, 0.0]]
+    assert seen == [getattr(settings, setting)]
+    assert settings.embeddings_service_query_timeout < settings.embeddings_service_timeout
+
+
 def test_an_account_override_wins_over_the_installation_default():
     assert read_model_from({READ_MODEL_KEY: "gemma"}) == "gemma"
     assert read_model_from({}) == get_settings().embedding_read_model
