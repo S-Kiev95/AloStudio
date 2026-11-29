@@ -17,7 +17,7 @@ Se implementaron completas las **Etapas 1 y 2** del estudio (más los arreglos d
 
 ### Paso 2 — OAuth sin fricción (RFC 7591, CIMD, puertos locales y CORS)
 - **Migración `a4c8e1f29b03_oauth_dynamic_clients.py`** (`down_revision = "d9f1b3c5e7a2"`): permite `oauth_applications.account_id` nulo para clientes dinámicos o resueltos por CIMD.
-- **`POST /oauth/register` (RFC 7591):** registro dinámico restringido a clientes públicos con PKCE (`token_endpoint_auth_method = "none"`), aceptando únicamente retornos `localhost`/`127.0.0.1` o dominios HTTPS en lista blanca de conectores oficiales (Claude, ChatGPT, Antigravity, VS Code), con rate limit por IP en Redis (`allow_oauth_register` en `app/core/throttle.py`).
+- **`POST /oauth/register` (RFC 7591):** registro dinámico restringido a clientes públicos con PKCE (`token_endpoint_auth_method = "none"`), aceptando únicamente retornos `localhost`/`127.0.0.1` o los retornos HTTPS exactos de Claude, ChatGPT y VS Code (`ALLOWED_DYNAMIC_HTTPS_REDIRECTS`; un documento CIMD solo puede volver a su propio host), con rate limit por IP en Redis (`allow_oauth_register` en `app/core/throttle.py`).
 - **CIMD (*Client ID Metadata Documents*):** `client_id_metadata_document_supported: true` en `/.well-known/oauth-authorization-server` y descarga segura con protección anti-SSRF (`guarded_client`) cuando `client_id` es una URL `https://` válida (como usa Google Antigravity).
 - **Puertos locales dinámicos (RFC 8252 §7.3):** `redirect_uri_matches` acepta cualquier puerto efímero sobre `http://127.0.0.1:<puerto>/...` o `http://localhost:<puerto>/...` manteniendo coincidencia exacta de ruta.
 - **Scopes y CORS:** alcances `read`, `operate` y `admin_write` (manteniendo compatibilidad con `write` y `admin`), más cabeceras CORS y respuestas `OPTIONS` (`204`) en `/oauth/register`, `/oauth/token`, `/oauth/revoke`, `/.well-known/oauth-*` y `/mcp`.
@@ -28,7 +28,7 @@ Se implementaron completas las **Etapas 1 y 2** del estudio (más los arreglos d
 - Se enriqueció `INSTRUCTIONS` en `app/mcp/server.py` para que los asistentes externos usen `search_alostudio_help` ante consultas de cómo usar AloStudio sin inventar menús.
 
 ### Paso 4 — Seguridad MCP, pool reutilizado, scopes, auditoría y planes Polar
-- **Migración `b7d2f9e14c88_mcp_security_and_audit.py`** (`down_revision = "a4c8e1f29b03"`): convierte tokens existentes de `mcp_tokens` a `'sha256:' || encode(sha256(...), 'hex')` sin invalidar tokens ya emitidos, y crea la tabla `mcp_audit_logs` con índices por `(account_id, created_at)` y `user_id`.
+- **Migración `b7d2f9e14c88_mcp_security_and_audit.py`** (`down_revision = "a4c8e1f29b03"`): convierte tokens existentes de `mcp_tokens` a `'sha256:' || encode(sha256(...), 'hex')` sin invalidar tokens ya emitidos, y crea la tabla `mcp_audit_logs` con índice por `(account_id, created_at)`.
 - **Pool de conexiones reutilizado (`app/mcp/context.py`):** reemplaza la doble apertura con `NullPool` por un `AsyncEngine` con pool acotado por event loop + `dispose_mcp_engines()`, reutilizando el contexto autenticado entre `BearerGate` y `AuthMiddleware`.
 - **Tokens con hash SHA-256 (`app/mcp/service.py`):** los nuevos tokens llevan prefijo `alo_mcp_` y se guardan solo hasheados en base (el secreto crudo se devuelve únicamente al crear o rotar).
 - **Rate limit, scopes y auditoría (`app/core/throttle.py`, `app/mcp/scopes.py`, `app/mcp/audit.py`, `app/mcp/server.py`):**
@@ -47,7 +47,7 @@ Se implementaron completas las **Etapas 1 y 2** del estudio (más los arreglos d
   - `get_working_hours` habilitado con alcance `read`.
   - Corrección de `ctx.user.id is None` en `list_macros` y `execute_macro` para tokens de cuenta sin usuario asociado.
 - **Modo borrador y autoría visible (Decisión 3):**
-  - Nuevas cuentas nacen con `draft_mode: true` (`AccountBuilder`) y cuentas existentes sin clave también lo toman encendido por defecto hasta que un administrador lo apague.
+  - Nuevas cuentas nacen con `draft_mode: true` (`AccountBuilder`). Las cuentas existentes sin la clave lo tienen apagado, así sus envíos por MCP siguen como antes; un administrador puede encenderlo (corregido en la revisión del 2026-11-29).
   - Herramienta `draft_message` + intercepción automática en `send_message` / `create_conversation` cuando `draft_mode` está activo: guarda el borrador en `conversation.additional_attributes["mcp_draft"]` sin despachar nada al canal externo.
   - Endpoint `DELETE /api/v1/accounts/{id}/conversations/{display_id}/draft` y limpieza automática de `mcp_draft` cuando el humano envía un mensaje saliente.
   - Cuando el envío directo está habilitado, el mensaje guarda `additional_attributes = {"via": "mcp", "app_name": "..."}` (expuesto en `conversations/presenters.py`).
