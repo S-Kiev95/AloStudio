@@ -547,35 +547,49 @@ export function useDiscardConversationDraft(accountId: string, displayId: number
   });
 }
 
+/**
+ * Optimistic update of the open conversation: the change shows at once,
+ * goes back if the server refuses it, and both the conversation and the
+ * list are refetched when it settles. Every action of the conversation
+ * header uses it (audit of 2026-11-26: each click waited two round trips,
+ * ~0.7–1.2 s, before the screen changed).
+ */
+function optimisticConversation<TVars>(
+  qc: ReturnType<typeof useQueryClient>,
+  accountId: string,
+  displayId: number,
+  patch: (prev: Conversation, vars: TVars) => Conversation,
+) {
+  const detailKey = ["conversation", accountId, displayId] as const;
+  return {
+    onMutate: async (vars: TVars) => {
+      await qc.cancelQueries({ queryKey: detailKey });
+      const prevDetail = qc.getQueryData<Conversation>(detailKey);
+      if (prevDetail) qc.setQueryData<Conversation>(detailKey, patch(prevDetail, vars));
+      return { prevDetail };
+    },
+    onError: (_err: unknown, _vars: TVars, ctx?: { prevDetail?: Conversation }) => {
+      if (ctx?.prevDetail) qc.setQueryData<Conversation>(detailKey, ctx.prevDetail);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: detailKey });
+      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+    },
+  };
+}
+
 export function useToggleStatus(accountId: string, displayId: number) {
   const qc = useQueryClient();
-  const detailKey = ["conversation", accountId, displayId] as const;
   return useMutation({
     mutationFn: (status: "open" | "resolved" | "pending") =>
       apiFetch<{ payload: { current_status: string } }>(
         `${base(accountId)}/${displayId}/toggle_status`,
         { method: "POST", body: JSON.stringify({ status }) },
       ),
-    onMutate: async (nextStatus) => {
-      await qc.cancelQueries({ queryKey: detailKey });
-      const prevDetail = qc.getQueryData<Conversation>(detailKey);
-      if (prevDetail) {
-        qc.setQueryData<Conversation>(detailKey, {
-          ...prevDetail,
-          status: nextStatus,
-        });
-      }
-      return { prevDetail };
-    },
-    onError: (_err, _nextStatus, ctx) => {
-      if (ctx?.prevDetail) {
-        qc.setQueryData<Conversation>(detailKey, ctx.prevDetail);
-      }
-    },
-    onSettled: () => {
-      qc.invalidateQueries({ queryKey: detailKey });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, status: string) => ({
+      ...prev,
+      status,
+    })),
   });
 }
 
@@ -619,10 +633,10 @@ export function useTogglePriority(accountId: string, displayId: number) {
           priority: priority === "none" ? null : priority,
         }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, priority: Priority) => ({
+      ...prev,
+      priority: priority === "none" ? null : priority,
+    })),
   });
 }
 
@@ -634,10 +648,18 @@ export function useAssignAgent(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ assignee_id: assigneeId }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, assigneeId: number | null) => {
+      const agent = qc
+        .getQueryData<Array<{ id: number; name: string }>>(["agents", accountId])
+        ?.find((a) => a.id === assigneeId);
+      return {
+        ...prev,
+        meta: {
+          ...prev.meta,
+          assignee: assigneeId === null ? null : { id: assigneeId, name: agent?.name ?? "" },
+        },
+      };
+    }),
   });
 }
 
@@ -649,10 +671,18 @@ export function useAssignTeam(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ team_id: teamId }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, teamId: number | null) => {
+      const team = qc
+        .getQueryData<Array<{ id: number; name: string }>>(["teams", accountId])
+        ?.find((t) => t.id === teamId);
+      return {
+        ...prev,
+        meta: {
+          ...prev.meta,
+          team: teamId === null ? null : { id: teamId, name: team?.name ?? "" },
+        },
+      };
+    }),
   });
 }
 
@@ -664,9 +694,10 @@ export function useSetLabels(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ labels }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, labels: string[]) => ({
+      ...prev,
+      labels,
+    })),
   });
 }
 

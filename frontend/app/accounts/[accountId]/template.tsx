@@ -48,6 +48,16 @@ function canStartViewTransition(): boolean {
   return true;
 }
 
+/** The inbox keeps its list mounted while the middle column changes
+ *  (`conversations/(inbox)/layout.tsx`): moving between conversations needs
+ *  no page transition. Freezing the screen for it held each click up to
+ *  240 ms, about one round trip to the server (audit of 2026-11-26). */
+const INBOX_PATH = /^\/accounts\/[^/]+\/conversations(\/|$)/;
+
+export function isInboxSwitch(from: string, to: string): boolean {
+  return INBOX_PATH.test(from) && INBOX_PATH.test(to);
+}
+
 export function resetViewTransitionStateForTests(): void {
   flushPendingTransition();
   lastCommittedPathname = null;
@@ -92,6 +102,7 @@ export default function AccountTemplate({
       ) {
         return;
       }
+      if (isInboxSwitch(window.location.pathname, url.pathname)) return;
       if (!canStartViewTransition()) return;
 
       flushPendingTransition();
@@ -129,7 +140,12 @@ export default function AccountTemplate({
       return;
     }
 
+    const previous = lastCommittedPathname;
     lastCommittedPathname = pathname;
+    if (isInboxSwitch(previous, pathname)) {
+      flushPendingTransition();
+      return;
+    }
 
     if (pendingTransitionResolve) {
       flushPendingTransition();

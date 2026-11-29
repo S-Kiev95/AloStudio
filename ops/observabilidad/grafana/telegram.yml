@@ -1,0 +1,26 @@
+# instalar.sh copia este archivo a provisioning/alerting/ solo si .env tiene
+# TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID. Grafana completa las variables al
+# arrancar: los valores nunca se escriben en un archivo.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Telegram
+    receivers:
+      - uid: telegram
+        type: telegram
+        settings:
+          bottoken: $TELEGRAM_BOT_TOKEN
+          chatid: "$TELEGRAM_CHAT_ID"
+          message: |
+            {{ range .Alerts }}{{ if eq .Status "firing" }}🔴{{ else }}✅{{ end }} [$SERVIDOR] {{ .Labels.alertname }}
+            {{ .Annotations.summary }}
+            {{ end }}
+
+policies:
+  - orgId: 1
+    receiver: Telegram
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     app_name: str = "alostudio"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     secret_key: str = Field(min_length=16)
+    # GlitchTip (Sentry-compatible) project DSN. Empty: errors are only logged.
+    sentry_dsn: str = ""
 
     # --- db
     database_url: str

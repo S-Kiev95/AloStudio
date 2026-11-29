@@ -24,6 +24,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -289,6 +290,8 @@ class AccessToken(TimestampMixin, table=True):
     """
 
     __tablename__ = "access_tokens"
+    # A user's or bot's token, looked up by owner (migration ``f3a5c7e9b1d2``).
+    __table_args__ = (Index("ix_access_tokens_owner", "owner_type", "owner_id"),)
 
     id: int | None = Field(
         default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)

@@ -181,6 +181,24 @@ anota en esta sección y lo decide el dueño.
   automática.
 - Develop no tiene respaldo de AloStudio (decisión del dueño: solo CTC).
 
+## Vigilante: monitoreo, errores y soporte con IA (`PLAN.vigilante.md`)
+
+- **Etapa 1 hecha en staging (agente B, 2026-11-28):** `ops/observabilidad/`
+  en `~/observabilidad`: Grafana, Loki + Alloy, Prometheus con exportadores
+  (servidor, contenedores, Postgres, Redis, ¿responde AloStudio?) y GlitchTip
+  7. ~0,9 GB de RAM. Grafana en `https://vmi3426238.tail34088e.ts.net:8445` y
+  GlitchTip en `:8446`, **solo tailnet**; claves en `~/observabilidad/.env`.
+  Panel «AloStudio · Salud» (17 consultas probadas) y 11 alertas.
+  - El backend y el worker mandan sus errores a GlitchTip con `SENTRY_DSN`
+    (sin datos personales; `app/core/error_tracking.py`). Ya está en el `.env`
+    de staging; empieza a mandar cuando staging corra `develop` (hoy está en
+    `feat/voz-gemini` del agente A).
+- **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
+  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `~/observabilidad/.env`; sin eso
+  las alertas solo se ven en Grafana.
+- **Falta:** errores del panel (Next.js) a GlitchTip; llevarlo a CTC (de noche);
+  etapas 3 a 5 (el Guardián y el Soporte).
+
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 
 Todo detrás de `MULTITENANT`: CTC (`main`) lo tiene apagado y no le cambia
@@ -189,10 +207,14 @@ de pruebas lo tiene prendido y es el banco de F2 (cuentas viejas con plan
 manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 
 **Pendiente (2026-11-25):**
-- Prueba real de pago rechazado: la cuenta "Prueba Polar" paga el producto
-  "Basic diario (prueba)" con la tarjeta 4000 0000 0000 0341; la renovación
-  del 2026-11-26 16:24 UTC tiene que fallar. Revisar `past_due`, los 7 días
-  y el aviso; después archivar el producto diario en Polar.
+- Prueba real de pago rechazado, **primera parte bien (revisado el
+  2026-11-28)**: la renovación del 2026-11-26 falló, los webhooks de Polar se
+  aplicaron y la cuenta "Prueba Polar" quedó en `past_due` desde las 16:39 UTC,
+  con acceso hasta el **2026-12-03 16:39 UTC** (13:39 de Uruguay). Polar
+  coincide y sigue reintentando el cobro. **Falta:** después de esa hora,
+  comprobar que la cuenta se bloquee (pantalla de elegir plan); después
+  archivar el producto diario en Polar. El aviso del panel no se vio en
+  pantalla (hay que entrar con esa cuenta).
 - Landing con sección de precios: no la hace el agente A; se la pedimos a
   Neon cuando el dueño diga.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
@@ -325,16 +347,16 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   el público de 28 días (edad, género, país); cada video suma tiempo de
   visualización, duración media y compartidos. Los datos llegan con 2 o 3 días de
   demora. Un canal conectado antes sigue con las cifras básicas hasta que se
-  reconecte. Falta probarlo con el canal real (paso 1 de la lista de abajo).
+  reconecte. Probado con el canal real en staging el 2026-11-28: la API responde
+  (200) por día, por video y de público; el canal casi no tiene vistas públicas,
+  así que todo vuelve en 0 y el público vacío.
 - **Falta de YouTube (dueño y agente B, 2026-11-26):**
-  1. **Staging:** está en la rama `feat/voz-gemini` del agente A. Cuando vuelva a
-     `develop`, actualizarlo y probar con el canal real la miniatura, la lista y
-     las etiquetas (los comentarios ya se probaron en local).
+  1. ~~Staging~~: hecho el 2026-11-28 sin cambiar la rama del agente A. El canal
+     se reconectó con los 4 permisos y el código de `develop` corrió aparte contra
+     la base de staging: la lista «Pruebas AloStudio» aparece en el formulario, el
+     video se agregó sin avisos (y después se quitó), 15 categorías y Analytics.
   2. ~~Verificar el canal por teléfono~~: hecho el 2026-11-28; `thumbnails.set`
-     ya acepta la miniatura (probado en el video de prueba). Falta probar la lista
-     de reproducción: el canal todavía no tiene ninguna (crear una privada).
-     Probado en local el 2026-11-28: categorías (15, en español) y YouTube
-     Analytics día por día responden; los datos llegan con 2 o 3 días de demora.
+     ya acepta la miniatura (probado en el video de prueba).
   3. **CTC:** sumar `https://alostudio.ctcsalto.edu.uy/api/v1/publishing/oauth/callback`
      en el cliente «AloStudio web» de Google Cloud, cargar en CTC el cliente de
      Google y `PUBLISHING_OAUTH_REDIRECT_URI`, y desplegar una noche (pasar
@@ -669,14 +691,36 @@ mediciones en `docs/auditoria-rendimiento-2026-11-26.md`.
    líneas DEBUG. `APP_ENV` quedó en `local` (solo cambia el formato del log a
    JSON). Con 2 procesos, un cambio en Ajustes → Instalación llega al otro
    proceso en su refresco periódico. Para CTC, hacer lo mismo al desplegar.
-2. La bandeja no tiene que cargar todo el historial de las 25 conversaciones
-   (`conversation_finder` / `_list_loaders`): traer solo el último mensaje y el
-   conteo de no leídos.
-3. Separar los 7 idiomas del panel (hoy ~350 kB gzip de más en cada pantalla).
-4. Índices `access_tokens (owner_type, owner_id)` y `conversations (account_id,
-   status, last_activity_at DESC)`, con `CREATE INDEX CONCURRENTLY`.
-5. Resto: optimista en asignar, prioridad y etiquetas; la transición de 240 ms
-   de `template.tsx`; el cable publicando después del commit.
+2. ~~La bandeja no carga todo el historial~~ **hecho el 2026-11-28**
+   (`f1877ca`, en develop y staging): `attach_preview_messages` en `finder.py`
+   trae solo el último mensaje, el último no-actividad y hasta 10 no leídos
+   (bandeja, filtro y búsqueda). Medido en staging con la misma respuesta:
+   abiertas 265 → 112 ms, todas 407 → 102 ms. Las vistas de una sola
+   conversación siguen cargando su historial completo.
+3. ~~Separar los 7 idiomas del panel~~ **hecho el 2026-11-28** (`547a347`, en
+   develop y staging): el navegador trae solo el español y, si la persona usa
+   otro idioma, el layout le pasa ese diccionario (`lib/i18n/dictionaries.ts`,
+   solo servidor y tests). Primera carga: conversación 547 → 246 kB, contactos
+   506 → 205 kB, login 523 → 222 kB. Probado en el navegador: inglés, y
+   cambio a portugués y a español sin recargar, sin errores.
+4. ~~Índices~~ **hecho el 2026-11-28** (migración `f3a5c7e9b1d2`, en develop
+   y staging): `ix_access_tokens_owner (owner_type, owner_id)` e
+   `ix_conversations_account_status_activity (account_id, status,
+   last_activity_at DESC)`, con `CREATE INDEX CONCURRENTLY IF NOT EXISTS`. En
+   staging las tablas son chicas (368 conversaciones, 9 tokens): el beneficio
+   se ve cuando crezcan. En `feat/voz-gemini` la unión `a7c9e1b3d5f6` junta
+   esta migración con la de la voz (`e2b4d6f8a0c1`).
+5. ~~Detalles del panel~~ **hecho el 2026-11-28** (en develop y staging):
+   asignar, equipo, prioridad y etiquetas cambian al instante y vuelven atrás
+   si el servidor rechaza (`optimisticConversation`, `7050691`); pasar de una
+   conversación a otra no congela la pantalla (`isInboxSwitch` en
+   `template.tsx`, `1ba7538`); los avisos de conversaciones y mensajes salen
+   después del commit y se descartan si se deshace (`d2058a7`).
+
+La auditoría quedó completa. Ideas que siguen abiertas del informe: quitar
+`background-attachment: fixed`, animación del wordmark neón en reposo,
+timeout corto para búsquedas interactivas de embeddings, y mandar los
+correos salientes por el worker.
 
 ## F8. Búsqueda en conversaciones viejas
 
