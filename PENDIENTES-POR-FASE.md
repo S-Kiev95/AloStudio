@@ -681,15 +681,53 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   dueño para poner **Gemini como agente de voz de las llamadas**. También: la
   función `generate_email_design` (`app/domains/email/ai_design.py`, plantillas y
   firmas de correo con IA) quedó lista para usarla como herramienta del Agente.
-- **Agente de voz con Gemini (agente A), rama `feat/voz-gemini`, en staging
-  desde el 2026-11-26.** El admin elige por bandeja si atiende la IA
-  (siempre, fuera de horario o si nadie atiende en 20 s); la IA avisa que es
-  IA y que no es vinculante, espera 8 s si Meta lee su aviso de grabación,
-  usa «Sobre el negocio», deriva a una persona con nota y etiqueta, y corta
-  sola. **Confirmado por el dueño con una llamada real el 2026-11-29.**
-  - Falta: el OK del dueño para pasarla a `develop`; herramientas de Agenda
-    y CRM para la IA (cuando entre `feat/agente-ia`); pasar la llamada en
-    vivo a una persona.
+- **Paso 3, agente de voz con Gemini (agente A) — en `develop` y staging
+  desde el 2026-11-29.** Confirmado por el dueño con llamadas reales
+  (2026-11-26 y 2026-11-29: usa «Sobre el negocio» y corta sola).
+  - Cada bandeja de WhatsApp elige quién atiende sus llamadas (Ajustes →
+    Bandejas → Llamadas → «Quién atiende las llamadas»): las personas (por
+    defecto, nada cambia), o la IA de voz siempre, fuera del horario o si
+    nadie atiende en 20 segundos. Lo decide el administrador de la cuenta.
+  - Si una persona del equipo le escribió al cliente en las últimas 24 h, o
+    la IA ya derivó la conversación (etiqueta `pide-persona`), la llamada
+    suena primero para el equipo y la IA atiende si nadie lo hace en 20 s
+    (dueño, 2026-11-26). Resolver la conversación quita `pide-persona`. La
+    asignación automática no cuenta como «una persona».
+  - Siempre arranca con el saludo de la bandeja y aclara que es un
+    asistente de IA y que lo que dice es orientativo y no vinculante (pedido
+    del dueño). Sabe lo que escribe el administrador, el Centro de ayuda y
+    los productos. No pide tarjetas ni contraseñas.
+  - Si el cliente pide una persona, deriva igual que Meta Business Agent en
+    CTC (`bot_handoff`: responsable de derivación, aviso por panel, correo,
+    push o WhatsApp) y deja una nota privada con el motivo y el resumen.
+  - Proceso aparte `python -m app.voice` (Pipecat 1.17 + Gemini Live
+    `gemini-3.8-live`, grupo `uv sync --group voice`), solo en localhost con
+    token. El backend le pasa la oferta de Meta y usa `pre_accept` /
+    `accept` como el navegador; si algo falla antes de que Meta tenga la
+    respuesta, la llamada vuelve a sonar para las personas.
+  - Lo que se habló queda como transcripción de la llamada (si Meta no la
+    transcribe) y el costo va a Gastos de la cuenta (`voice_call`): unos
+    USD 0,02 por minuto con la tarifa del 2026-11-25.
+  - Migración `e2b4d6f8a0c1` (solo agrega columnas). Ajustes de
+    instalación nuevos: `GEMINI_API_KEY`, `VOICE_AI_MODEL`; del `.env`:
+    `VOICE_SERVICE_URL`, `VOICE_SERVICE_TOKEN`.
+  - Probado: 14 tests de integración, 2 del panel y una llamada WebRTC real
+    contra el proceso local (conecta y manda audio). Para CTC: cargar la
+    clave de Gemini, levantar `alostudio-voice` y probar una llamada real.
+  - Primera llamada real el 2026-11-26 en staging: atendió, se escucharon los
+    dos, contestó con el catálogo y derivó con nota y etiqueta. Costo real:
+    unos USD 0,035 por minuto. Si la bandeja graba o transcribe, Meta lee su
+    aviso al empezar: la IA espera 8 s antes de saludar.
+  - **Sobre el negocio (pedido del dueño, 2026-11-26):** Ajustes → Cuenta →
+    «Sobre el negocio» (`GET/PUT /api/v1/accounts/{id}/business_profile`,
+    guardado en `accounts.settings.business_profile`, lo edita un
+    administrador). Se escribe una vez y lo leen todos los agentes de IA: la
+    voz ya lo usa, y Decisiones lo usa cuando no tiene contexto propio.
+    **Nota para el agente B:** el agente de chat de `feat/agente-ia` tiene
+    que leerlo (`app.domains.accounts.service.business_profile(account)`) en
+    vez de pedir otra descripción del negocio.
+  - Sigue: reservar turnos y cargar el CRM por voz cuando entre
+    `feat/agente-ia`; pasar la llamada en vivo a una persona (paso 4).
 
 ## Rendimiento del panel (auditoría del 2026-11-26)
 
