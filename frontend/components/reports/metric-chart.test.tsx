@@ -24,6 +24,20 @@ describe("MetricChart", () => {
     expect(bars(container).map((b) => b.style.height)).toEqual(["40%", "100%"]);
   });
 
+  it("puts each axis date under its own bar, evenly spaced", () => {
+    // A week of 8 days: rounding fractions picked days 0, 2, 4, 5, 7 and
+    // spread them evenly, so "26" and "27" sat side by side, off their bars.
+    const week = Array.from({ length: 8 }, (_, i) => ({
+      timestamp: 1_763_769_600 + i * 86_400,
+      value: i,
+    }));
+    const { container } = render(
+      <MetricChart data={week} formatValue={(v) => String(v)} />,
+    );
+    const labels = [...container.querySelectorAll<HTMLElement>("[data-axis] > span")];
+    expect(labels.map((l) => l.style.left)).toEqual(["0px", "31.25%", "56.25%", "100%"]);
+  });
+
   it("does not size the columns by their content", () => {
     // `items-end` did exactly that, and a percentage height inside a
     // content-sized box resolves to nothing.

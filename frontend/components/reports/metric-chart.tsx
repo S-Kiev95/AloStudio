@@ -31,12 +31,16 @@ function isSameLocalDay(unixSeconds: number, ref: Date): boolean {
 function pickAxisIndices(length: number): number[] {
   if (length <= 0) return [];
   if (length <= 5) return Array.from({ length }, (_, i) => i);
-  const slots = 5;
-  const set = new Set<number>([0, length - 1]);
-  for (let i = 1; i < slots - 1; i++) {
-    set.add(Math.round((i * (length - 1)) / (slots - 1)));
-  }
-  return [...set].sort((a, b) => a - b);
+  // Evenly spaced dates, as on a ruler: rounding fractions of the range
+  // gave 0, 2, 4, 5, 7 for a week, two neighbours glued together.
+  const last = length - 1;
+  const step = Math.ceil(last / 4);
+  const picked: number[] = [];
+  for (let i = 0; i < last; i += step) picked.push(i);
+  // The last date always shows; it replaces a tick too close to it.
+  if (last - picked[picked.length - 1] <= step / 2) picked.pop();
+  picked.push(last);
+  return picked;
 }
 
 type ActiveTip = {
@@ -333,15 +337,25 @@ export function MetricChart({
           {/* X-axis labels */}
           <div
             data-axis
-            className="mt-2 flex items-center justify-between gap-1 font-numeric text-[11px] tabular-nums text-fg-muted"
+            className="relative mt-2 h-4 font-numeric text-[11px] tabular-nums text-fg-muted"
           >
             {axisIndices.map((idx) => {
               const isToday = idx === todayIndex;
+              // Under the centre of its own bar: spreading the chosen dates
+              // evenly put "26 nov." and "27 nov." side by side.
+              const center = ((idx + 0.5) / data.length) * 100;
+              const edge =
+                idx === 0 ? "0%" : idx === data.length - 1 ? "-100%" : "-50%";
               return (
                 <span
                   key={data[idx].timestamp}
+                  style={{
+                    position: "absolute",
+                    left: idx === 0 ? 0 : idx === data.length - 1 ? "100%" : `${center}%`,
+                    transform: `translateX(${edge})`,
+                  }}
                   className={cn(
-                    "truncate",
+                    "whitespace-nowrap",
                     isToday && "font-medium text-lit",
                   )}
                 >
