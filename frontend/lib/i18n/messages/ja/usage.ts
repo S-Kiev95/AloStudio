@@ -25,6 +25,8 @@ export const usage: Strings<typeof es> = {
   byNumber: "番号別",
   byCategory: "カテゴリ別",
   byCountry: "国別",
+  byDay: "日別推移",
+  limitAlertAt: "80% で通知",
   byCampaign: "一斉送信別",
   campaignHint: "見積もり: 各送信の課金メッセージ数 × Meta が報告した当月の平均費用。",
   incomplete: "一部のカテゴリで Meta の費用がありません",

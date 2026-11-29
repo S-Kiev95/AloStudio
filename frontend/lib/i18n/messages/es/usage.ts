@@ -22,6 +22,8 @@ export const usage = {
   byNumber: "Por número",
   byCategory: "Por categoría",
   byCountry: "Por país",
+  byDay: "Evolución diaria",
+  limitAlertAt: "Aviso al 80 %",
   byCampaign: "Por envío masivo",
   campaignHint: "Estimado: los mensajes cobrados de cada envío por el costo promedio que Meta reportó en el mes.",
   incomplete: "falta el costo de Meta de alguna categoría",
