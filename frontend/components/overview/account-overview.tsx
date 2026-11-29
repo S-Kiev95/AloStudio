@@ -5,7 +5,11 @@ import { ArrowRight } from "lucide-react";
 import { useContext, useEffect, useMemo, useRef } from "react";
 
 import { MetricChart } from "@/components/reports/metric-chart";
-import { SummaryCards } from "@/components/reports/summary-cards";
+import {
+  SummaryCards,
+  SummaryCardsSkeleton,
+} from "@/components/reports/summary-cards";
+import { ChartSkeleton } from "@/components/ui/chart-primitives";
 import {
   type AppIconComponent,
   type IconAnimate,
@@ -287,11 +291,7 @@ export function AccountOverview({ accountId }: { accountId: string }) {
       <section className="space-y-3">
         <SectionLabel>{t("overview.last7")}</SectionLabel>
         {summary.isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Card key={i} className="h-[92px] animate-pulse p-4" />
-            ))}
-          </div>
+          <SummaryCardsSkeleton />
         ) : summary.data ? (
           <SummaryCards data={summary.data} />
         ) : (
@@ -306,7 +306,7 @@ export function AccountOverview({ accountId }: { accountId: string }) {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card data-stagger-card="" className="p-5 lg:col-span-2">
-          <div className="mb-4 flex items-start justify-between">
+          <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-fg">{t("overview.conversations")}</p>
               <p className="text-xs text-fg-muted">{t("overview.last7")}</p>
@@ -316,7 +316,7 @@ export function AccountOverview({ accountId }: { accountId: string }) {
             </p>
           </div>
           {series.isLoading ? (
-            <div className="h-48 animate-pulse rounded-md bg-surface-2" />
+            <ChartSkeleton />
           ) : series.isError ? (
             <ErrorState
               compact

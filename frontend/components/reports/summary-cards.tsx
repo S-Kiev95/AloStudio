@@ -1,13 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp } from "lucide-react";
-
-import { Card } from "@/components/ui/card";
+import { DeltaBadge, KpiCard } from "@/components/ui/chart-primitives";
 import type { ReportSummary, ReportSummaryWithPrev } from "@/lib/api/reports";
-import { formatDuration } from "@/lib/time";
-import { cn } from "@/lib/utils";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { formatDuration } from "@/lib/time";
 
 type CardDef = {
   key: keyof ReportSummary;
@@ -16,11 +13,14 @@ type CardDef = {
   lowerIsBetter?: boolean;
 };
 
-const CARDS: CardDef[] = [
+const COUNT_CARDS: CardDef[] = [
   { key: "conversations_count", label: "reports.cards.conversations", kind: "count" },
   { key: "incoming_messages_count", label: "reports.cards.incoming", kind: "count" },
   { key: "outgoing_messages_count", label: "reports.cards.outgoing", kind: "count" },
   { key: "resolutions_count", label: "reports.cards.resolutions", kind: "count" },
+];
+
+const DURATION_CARDS: CardDef[] = [
   {
     key: "avg_first_response_time",
     label: "reports.cards.firstResponse",
@@ -43,15 +43,44 @@ const CARDS: CardDef[] = [
 
 export function SummaryCards({ data }: { data: ReportSummaryWithPrev }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {CARDS.map((c) => (
-        <SummaryCard
-          key={c.key}
-          def={c}
-          current={data[c.key]}
-          previous={data.previous[c.key]}
-        />
-      ))}
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {COUNT_CARDS.map((c) => (
+          <SummaryCard
+            key={c.key}
+            def={c}
+            current={data[c.key]}
+            previous={data.previous[c.key]}
+          />
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {DURATION_CARDS.map((c) => (
+          <SummaryCard
+            key={c.key}
+            def={c}
+            current={data[c.key]}
+            previous={data.previous[c.key]}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SummaryCardsSkeleton() {
+  return (
+    <div className="space-y-3" aria-hidden>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {COUNT_CARDS.map((c) => (
+          <KpiCard key={c.key} label="" value="—" loading className="h-[104px]" />
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {DURATION_CARDS.map((c) => (
+          <KpiCard key={c.key} label="" value="—" loading className="h-[104px]" />
+        ))}
+      </div>
     </div>
   );
 }
@@ -72,49 +101,17 @@ function SummaryCard({
       ? formatDuration(current)
       : current.toLocaleString(intlTag);
 
+  const hasValidCurrent = !(def.kind === "duration" && current <= 0);
   const pct =
-    previous > 0 ? ((current - previous) / previous) * 100 : null;
+    previous > 0 && hasValidCurrent
+      ? ((current - previous) / previous) * 100
+      : null;
 
   return (
-    <Card className="p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">
-        {t(def.label)}
-      </p>
-      <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">{value}</p>
-      <Delta pct={pct} lowerIsBetter={def.lowerIsBetter} />
-    </Card>
-  );
-}
-
-function Delta({
-  pct,
-  lowerIsBetter,
-}: {
-  pct: number | null;
-  lowerIsBetter?: boolean;
-}) {
-  const t = useT();
-  if (pct === null || !Number.isFinite(pct)) {
-    return <p className="mt-1 text-xs text-fg-muted">{t("reports.cards.noPrevious")}</p>;
-  }
-  if (Math.round(pct) === 0) {
-    return <p className="mt-1 text-xs text-fg-muted">{t("reports.cards.noChange")}</p>;
-  }
-  const up = pct > 0;
-  const good = lowerIsBetter ? !up : up;
-  const Icon = up ? ArrowUp : ArrowDown;
-  return (
-    <p
-      className={cn(
-        "mt-1 flex items-center gap-0.5 text-xs font-medium",
-        good ? "text-success" : "text-danger",
-      )}
-    >
-      <Icon className="h-3 w-3" aria-hidden />
-      <span className="font-numeric tabular-nums">
-        {Math.abs(Math.round(pct))}%
-      </span>
-      <span className="font-normal text-fg-muted">{t("reports.cards.vsPrevious")}</span>
-    </p>
+    <KpiCard
+      label={t(def.label)}
+      value={value}
+      footer={<DeltaBadge pct={pct} lowerIsBetter={def.lowerIsBetter} />}
+    />
   );
 }

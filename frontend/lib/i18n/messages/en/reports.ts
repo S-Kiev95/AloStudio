@@ -53,6 +53,15 @@ export const reports: Strings<typeof es> = {
     none: "No conversations",
     one: "1 conversation",
     many: "{count} conversations",
+    less: "Less",
+    more: "More",
+    peakHour: "Peak",
+  },
+  chart: {
+    peak: "Peak",
+    today: "Today",
+    average: "Avg.",
+    total: "Total",
   },
   metricNames: {
     conversations_count: "Conversations",

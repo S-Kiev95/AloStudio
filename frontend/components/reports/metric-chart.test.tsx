@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { MetricChart } from "./metric-chart";
@@ -22,6 +22,20 @@ describe("MetricChart", () => {
       <MetricChart data={SERIES} formatValue={(v) => String(v)} />,
     );
     expect(bars(container).map((b) => b.style.height)).toEqual(["40%", "100%"]);
+  });
+
+  it("puts each axis date under its own bar, evenly spaced", () => {
+    // A week of 8 days: rounding fractions picked days 0, 2, 4, 5, 7 and
+    // spread them evenly, so "26" and "27" sat side by side, off their bars.
+    const week = Array.from({ length: 8 }, (_, i) => ({
+      timestamp: 1_763_769_600 + i * 86_400,
+      value: i,
+    }));
+    const { container } = render(
+      <MetricChart data={week} formatValue={(v) => String(v)} />,
+    );
+    const labels = [...container.querySelectorAll<HTMLElement>("[data-axis] > span")];
+    expect(labels.map((l) => l.style.left)).toEqual(["0px", "31.25%", "56.25%", "100%"]);
   });
 
   it("does not size the columns by their content", () => {
@@ -72,5 +86,21 @@ describe("MetricChart", () => {
   it("says so when there is no data at all", () => {
     render(<MetricChart data={[]} formatValue={(v) => String(v)} />);
     expect(screen.getByText(/Sin datos/)).toBeInTheDocument();
+  });
+
+  it("highlights the peak bar and supports keyboard arrow navigation with tooltip", () => {
+    const { container } = render(
+      <MetricChart data={SERIES} formatValue={(v) => `${v} conv.`} />,
+    );
+    const barNodes = bars(container);
+    expect(barNodes[0]).not.toHaveAttribute("data-peak");
+    expect(barNodes[1]).toHaveAttribute("data-peak", "true");
+
+    const cols = screen.getAllByRole("button");
+    fireEvent.focus(cols[1]);
+    expect(screen.getByRole("tooltip")).toHaveTextContent("5 conv.");
+
+    fireEvent.keyDown(cols[1], { key: "ArrowLeft" });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("2 conv.");
   });
 });

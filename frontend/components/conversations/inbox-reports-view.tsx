@@ -8,6 +8,7 @@ import { MetricChart } from "@/components/reports/metric-chart";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ChartSkeleton, KpiCard } from "@/components/ui/chart-primitives";
 import { useAgents } from "@/lib/api/account";
 import { useContacts } from "@/lib/api/contacts";
 import {
@@ -35,25 +36,6 @@ const AVAILABILITY_CHIP: Record<string, { label: MessageKey; className: string }
     className: "border border-glass bg-surface-2 text-fg-muted",
   },
 };
-
-function StatCard({
-  label,
-  value,
-  loading,
-}: {
-  label: string;
-  value: string;
-  loading?: boolean;
-}) {
-  return (
-    <Card className="p-4">
-      <p className="text-xs text-fg-muted">{label}</p>
-      <p className="mt-2 font-numeric text-2xl font-semibold leading-none tabular-nums text-fg">
-        {loading ? "—" : value}
-      </p>
-    </Card>
-  );
-}
 
 export function InboxReportsView({ accountId }: { accountId: string }) {
   const intlTag = useIntlTag();
@@ -123,44 +105,48 @@ export function InboxReportsView({ accountId }: { accountId: string }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <StatCard
+        <KpiCard
           label={t("conversations.reports.open")}
           value={(live.data?.open ?? 0).toLocaleString(intlTag)}
           loading={live.isLoading}
         />
-        <StatCard
+        <KpiCard
           label={t("conversations.reports.resolved")}
           value={(summary.data?.resolutions_count ?? 0).toLocaleString(intlTag)}
           loading={summary.isLoading}
         />
-        <StatCard
+        <KpiCard
           label={t("conversations.reports.pending")}
           value={(live.data?.pending ?? 0).toLocaleString(intlTag)}
           loading={live.isLoading}
         />
-        <StatCard
+        <KpiCard
           label={t("conversations.reports.messagesToday")}
           value={messagesToday.toLocaleString(intlTag)}
           loading={seriesLoading}
         />
-        <StatCard
+        <KpiCard
           label={t("conversations.reports.contacts")}
           value={(contacts.data?.meta.count ?? 0).toLocaleString(intlTag)}
           loading={contacts.isLoading}
         />
-        <StatCard
+        <KpiCard
           label={t("conversations.reports.agentsOnline")}
           value={`${onlineAgents}/${agentList.length}`}
           loading={agents.isLoading}
+          meterPercent={
+            agentList.length > 0 ? (onlineAgents / agentList.length) * 100 : null
+          }
+          meterTone="ok"
         />
       </div>
 
       <Card className="p-5">
-        <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="mb-4 flex items-start justify-between gap-2">
           <h3 className="text-sm font-medium text-fg">
             {t("conversations.reports.messages7d")}
           </h3>
-          <span className="font-numeric text-sm font-medium tabular-nums text-fg-muted">
+          <span className="font-numeric text-2xl font-semibold leading-none tabular-nums text-fg">
             {seriesLoading
               ? "—"
               : messagesSeries
@@ -169,7 +155,7 @@ export function InboxReportsView({ accountId }: { accountId: string }) {
           </span>
         </div>
         {seriesLoading ? (
-          <div className="h-48 animate-pulse rounded-md bg-surface-2" />
+          <ChartSkeleton />
         ) : (
           <MetricChart
             data={messagesSeries}

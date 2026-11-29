@@ -53,6 +53,15 @@ export const reports: Strings<typeof es> = {
     none: "会話なし",
     one: "会話 1 件",
     many: "会話 {count} 件",
+    less: "少ない",
+    more: "多い",
+    peakHour: "ピーク",
+  },
+  chart: {
+    peak: "最大",
+    today: "今日",
+    average: "平均",
+    total: "合計",
   },
   metricNames: {
     conversations_count: "会話",

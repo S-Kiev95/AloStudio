@@ -50,6 +50,15 @@ export const reports = {
     none: "Sin conversaciones",
     one: "1 conversación",
     many: "{count} conversaciones",
+    less: "Menos",
+    more: "Más",
+    peakHour: "Pico",
+  },
+  chart: {
+    peak: "Máx.",
+    today: "Hoy",
+    average: "Prom.",
+    total: "Total",
   },
   metricNames: {
     conversations_count: "Conversaciones",
