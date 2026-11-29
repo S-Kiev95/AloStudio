@@ -1,7 +1,7 @@
 """oauth: allow dynamic/CIMD public clients without an owning account
 
 Revision ID: a4c8e1f29b03
-Revises: d9f1b3c5e7a2
+Revises: f3a5c7e9b1d2
 Create Date: 2026-11-28 14:20:00.000000
 """
 
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "a4c8e1f29b03"
-down_revision: str | None = "d9f1b3c5e7a2"
+down_revision: str | None = "f3a5c7e9b1d2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
