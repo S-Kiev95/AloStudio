@@ -88,7 +88,7 @@ describe("NeonWordmark", () => {
 
     render(<NeonWordmark />);
     const wordmark = screen.getByLabelText("AloStudio");
-    const letters = wordmark.querySelectorAll("span");
+    const letters = Array.from(wordmark.querySelectorAll("span"));
 
     expect(wordmark).not.toHaveAttribute("data-scene");
 
@@ -98,35 +98,27 @@ describe("NeonWordmark", () => {
     });
     expect(wordmark).toHaveAttribute("data-scene", "breathe");
 
-    // Escena 2: sequential
+    // Escena 2: sequential. Las letras se encienden de izquierda a derecha
+    // cada 200 ms tras 300 ms de apagado, y brillan juntas al final: todo
+    // en CSS, con un solo temporizador para la escena.
     act(() => {
       vi.advanceTimersByTime(BREATHE_DURATION_MS);
     });
     expect(wordmark).toHaveAttribute("data-scene", "sequential");
-    for (const span of letters) {
-      expect(span).toHaveAttribute("data-tube", "off");
-    }
-
-    // Tras 300 ms se enciende la primera letra y el resto sigue apagado
-    act(() => {
-      vi.advanceTimersByTime(SEQUENTIAL_DIM_MS);
+    letters.forEach((span, i) => {
+      expect(span).toHaveAttribute("data-tube", "beat");
+      expect(span.style.getPropertyValue("--tube-on")).toBe(
+        `${SEQUENTIAL_DIM_MS + i * SEQUENTIAL_STEP_MS}ms`,
+      );
     });
-    expect(letters[0]).toHaveAttribute("data-tube", "lit");
-    expect(letters[1]).toHaveAttribute("data-tube", "off");
-
-    // Al encenderse las 9 letras hacen el pico de brillo conjunto
-    act(() => {
-      vi.advanceTimersByTime(9 * SEQUENTIAL_STEP_MS);
-    });
-    for (const span of letters) {
-      expect(span).toHaveAttribute("data-tube", "peak");
-    }
+    expect(wordmark.style.getPropertyValue("--tube-peak")).toBe(
+      `${SEQUENTIAL_DIM_MS + 9 * SEQUENTIAL_STEP_MS}ms`,
+    );
+    expect(vi.getTimerCount()).toBe(1);
 
     // Escena 3: last-o
     act(() => {
-      vi.advanceTimersByTime(
-        SEQUENTIAL_DURATION_MS - SEQUENTIAL_DIM_MS - 9 * SEQUENTIAL_STEP_MS,
-      );
+      vi.advanceTimersByTime(SEQUENTIAL_DURATION_MS);
     });
     expect(wordmark).toHaveAttribute("data-scene", "last-o");
 
@@ -145,6 +137,7 @@ describe("NeonWordmark", () => {
     expect(wordmark).toHaveAttribute("data-scene", "normal");
     for (const span of letters) {
       expect(span).not.toHaveAttribute("data-tube");
+      expect(span.style.getPropertyValue("--tube-on")).toBe("");
     }
 
     // Y vuelve a empezar: breathe
@@ -226,68 +219,46 @@ describe("NeonWordmark", () => {
     });
 
     expect(wordmark).toHaveAttribute("data-scene", "random-beat");
-    for (const span of letters) {
-      expect(span).toHaveAttribute("data-tube", "off");
-    }
+    // Un solo temporizador: el orden y los tiempos los decide al empezar y
+    // el parpadeo lo hace el CSS.
+    expect(vi.getTimerCount()).toBe(1);
 
-    const litOrder: number[] = [];
-    const seenLit = new Set<number>();
-
-    // Primer pulso tras los 300 ms de apagado inicial
-    act(() => {
-      vi.advanceTimersByTime(RANDOM_BEAT_DIM_MS);
+    const onMs = letters.map((span) => {
+      expect(span).toHaveAttribute("data-tube", "beat");
+      return Number.parseInt(span.style.getPropertyValue("--tube-on"), 10);
     });
 
-    for (let safety = 0; safety < 9; safety += 1) {
-      const newlyLit: number[] = [];
-      letters.forEach((span, idx) => {
-        const tube = span.getAttribute("data-tube");
-        if (tube === "lit") {
-          if (!seenLit.has(idx)) {
-            seenLit.add(idx);
-            newlyLit.push(idx);
-            litOrder.push(idx);
-          }
-        } else {
-          // Ninguna letra que ya se encendió puede volver a apagarse
-          expect(seenLit.has(idx)).toBe(false);
-          expect(tube).toBe("off");
-        }
-      });
-
-      expect(newlyLit.length).toBeGreaterThanOrEqual(1);
-      expect(newlyLit.length).toBeLessThanOrEqual(2);
-
-      if (seenLit.size === 9) {
-        break;
-      }
-
-      act(() => {
-        vi.advanceTimersByTime(RANDOM_BEAT_PULSE_MS);
-      });
+    // Cada letra cae en un pulso fijo (300 ms + n × 400 ms), con 1 o 2
+    // letras por pulso, y los pulsos van seguidos desde el primero.
+    const pulses = new Map<number, number>();
+    for (const ms of onMs) {
+      expect((ms - RANDOM_BEAT_DIM_MS) % RANDOM_BEAT_PULSE_MS).toBe(0);
+      pulses.set(ms, (pulses.get(ms) ?? 0) + 1);
     }
+    const pulseTimes = [...pulses.keys()].sort((a, b) => a - b);
+    pulseTimes.forEach((ms, k) => {
+      expect(ms).toBe(RANDOM_BEAT_DIM_MS + k * RANDOM_BEAT_PULSE_MS);
+      expect(pulses.get(ms)).toBeGreaterThanOrEqual(1);
+      expect(pulses.get(ms)).toBeLessThanOrEqual(2);
+    });
+    expect(pulseTimes).toHaveLength(6);
 
-    // Se encendieron las 9 letras exactamente una vez y en orden no secuencial
-    expect(seenLit.size).toBe(9);
-    expect(litOrder).toHaveLength(9);
-    expect([...litOrder].sort((a, b) => a - b)).toEqual([
-      0, 1, 2, 3, 4, 5, 6, 7, 8,
-    ]);
+    // En orden no secuencial
+    const litOrder = letters
+      .map((_, i) => i)
+      .sort((a, b) => onMs[a] - onMs[b] || a - b);
     expect(litOrder).not.toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
-    for (const span of letters) {
-      expect(span).toHaveAttribute("data-tube", "lit");
-    }
 
-    // Último pulso con todo el cartel brillando (peak) y vuelta al brillo normal
+    // Todo el cartel brilla un pulso después del último, y termina la escena
+    const peakAt = RANDOM_BEAT_DIM_MS + 6 * RANDOM_BEAT_PULSE_MS;
+    expect(wordmark.style.getPropertyValue("--tube-peak")).toBe(`${peakAt}ms`);
+
     act(() => {
-      vi.advanceTimersByTime(RANDOM_BEAT_PULSE_MS);
+      vi.advanceTimersByTime(peakAt + RANDOM_BEAT_PEAK_MS - 1);
     });
-    for (const span of letters) {
-      expect(span).toHaveAttribute("data-tube", "peak");
-    }
-
+    expect(wordmark).toHaveAttribute("data-scene", "random-beat");
     act(() => {
-      vi.advanceTimersByTime(RANDOM_BEAT_PEAK_MS);
+      vi.advanceTimersByTime(1);
     });
     expect(wordmark).toHaveAttribute("data-scene", "normal");
     for (const span of letters) {
