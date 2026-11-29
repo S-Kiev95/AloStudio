@@ -734,6 +734,17 @@ La auditoría quedó completa. Ideas que siguen abiertas del informe: quitar
 timeout corto para búsquedas interactivas de embeddings, y mandar los
 correos salientes por el worker.
 
+## Rediseño de gráficas (Carbon, 2026-11-29)
+
+En `develop` (`83de6da`). Componentes compartidos en
+`frontend/components/ui/chart-primitives.tsx` (variación, KPI, barras
+horizontales, medidor de uso) y `MetricChart`/`TrafficHeatmap` rehechos:
+degradado cobalto, máximo/promedio/hoy, valor al pasar el mouse o con foco,
+`prefers-reduced-motion`, 7 idiomas. Capturas e informe en
+`docs/carbon-graficas/`. En la revisión: las fechas del eje van a paso fijo y
+bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
+(Publicaciones, Gastos y Facturación solo se vieron con datos simulados).
+
 ## F8. Búsqueda en conversaciones viejas
 
 **Hecho (paso 1, 2026-11-13, rama `feat/f8-busqueda`):**
