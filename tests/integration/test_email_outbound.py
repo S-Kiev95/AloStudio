@@ -1,10 +1,11 @@
 """Integration tests for SMTP outbound on ``Channel::Email`` inboxes.
 
-The mailer fires from the message-create post-create cascade — when
-an outgoing message lands on an Email inbox with ``smtp_enabled``,
-:func:`send_email_reply` builds the RFC-2822 envelope + sends via
-SMTP + stamps the Message-ID on ``message.source_id`` so threading
-works on the reply.
+The message-create cascade queues the reply when an outgoing message
+lands on an Email inbox with ``smtp_enabled``; once that commits the
+worker runs :func:`deliver_email_reply`, which builds the RFC-2822
+envelope + sends via SMTP + stamps the Message-ID on
+``message.source_id`` so threading works on the reply. The tests play
+the worker's part on the test session (:func:`_create_outbound`).
 
 Anchors:
   reference/chatwoot/app/mailers/conversation_reply_mailer.rb
@@ -36,7 +37,9 @@ from app.domains.conversations.service import (
     MessageBuilderParams,
     create_conversation,
     create_message,
+    deliver_email_reply,
 )
+from app.domains.email import mailer as mailer_mod
 from app.domains.inboxes.models import EmailChannel
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.main import app
@@ -117,10 +120,16 @@ async def _seed_email_inbox(
     return owner, inbox, channel, contact, ci
 
 
+def _queued(db_session) -> list[int]:
+    """Replies waiting for this session's commit to reach the worker."""
+    return [mid for _, mid in db_session.sync_session.info.get(mailer_mod._PENDING_KEY, [])]
+
+
 async def _create_outbound(
     db_session, *, ci, content: str, user_id: int
 ) -> tuple[Conversation, Message]:
-    """Create a fresh conversation + outbound message via the service layer."""
+    """Create a fresh conversation + outbound message via the service layer,
+    then do the worker's part: send the reply it queued."""
     conv = await create_conversation(
         db_session,
         contact_inbox=ci,
@@ -135,6 +144,8 @@ async def _create_outbound(
         ),
         user_id=user_id,
     )
+    if msg.id in _queued(db_session):
+        await deliver_email_reply(db_session, message_id=msg.id)
     return conv, msg
 
 
@@ -248,7 +259,7 @@ async def test_subject_uses_re_prefix_on_reply(client, db_session):
     await db_session.flush()
 
     # Now post the outbound — chat count becomes 2 → Re: prefix.
-    await create_message(
+    outbound = await create_message(
         db_session,
         conversation=conv,
         params=MessageBuilderParams(
@@ -257,6 +268,7 @@ async def test_subject_uses_re_prefix_on_reply(client, db_session):
         ),
         user_id=owner.user.id,
     )
+    assert await deliver_email_reply(db_session, message_id=outbound.id) == "sent"
 
     raw = _greenmail.messages_for(contact.email)[0]["mimeMessage"]
     assert "Subject: Re: Account billing question" in raw
@@ -276,6 +288,7 @@ async def test_skipped_when_smtp_disabled(client, db_session):
     await _create_outbound(
         db_session, ci=ci, content="hi", user_id=owner.user.id
     )
+    assert _queued(db_session) == []
     assert _greenmail.messages_for(contact.email) == []
 
 
@@ -319,8 +332,131 @@ async def test_skipped_for_private_message(client, db_session):
         ),
         user_id=owner.user.id,
     )
+    assert _queued(db_session) == []
     assert _greenmail.messages_for(contact.email) == []
     assert msg.source_id is None
+
+
+# ---------------------------------------------------------------------------
+# Sent by the worker, after commit (audit of 2026-11-26, H7)
+# ---------------------------------------------------------------------------
+async def test_the_request_only_queues_the_reply_until_it_commits(
+    client, db_session, monkeypatch
+):
+    """Saving the reply never waits for SMTP: it is queued, handed to the
+    worker once committed, and nothing is sent in between."""
+    enqueued: list[int] = []
+
+    async def _record(message_id: int) -> None:
+        enqueued.append(message_id)
+
+    monkeypatch.setattr(mailer_mod, "enqueue_email_reply", _record)
+    owner, _, _channel, contact, ci = await _seed_email_inbox(db_session)
+    conv = await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams()
+    )
+    msg = await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(content="hola", message_type="outgoing"),
+        user_id=owner.user.id,
+    )
+    assert _queued(db_session) == [msg.id]
+    assert enqueued == []
+    assert _greenmail.messages_for(contact.email) == []
+
+    await db_session.commit()
+    await mailer_mod.wait_for_pending_email_replies()
+    assert enqueued == [msg.id]
+    assert _queued(db_session) == []
+    assert _greenmail.messages_for(contact.email) == []
+
+
+async def test_a_rolled_back_reply_never_reaches_the_worker(
+    client, db_session, monkeypatch
+):
+    enqueued: list[int] = []
+
+    async def _record(message_id: int) -> None:
+        enqueued.append(message_id)
+
+    monkeypatch.setattr(mailer_mod, "enqueue_email_reply", _record)
+    owner, _, _channel, _contact, ci = await _seed_email_inbox(db_session)
+    conv = await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams()
+    )
+    nested = await db_session.begin_nested()
+    await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(content="se deshace", message_type="outgoing"),
+        user_id=owner.user.id,
+    )
+    await nested.rollback()
+    await db_session.commit()
+    await mailer_mod.wait_for_pending_email_replies()
+    assert enqueued == []
+
+
+async def test_a_reply_is_sent_once_even_if_the_worker_runs_twice(
+    client, db_session
+):
+    owner, _, _channel, contact, ci = await _seed_email_inbox(db_session)
+    _conv, msg = await _create_outbound(
+        db_session, ci=ci, content="una vez", user_id=owner.user.id
+    )
+    assert await deliver_email_reply(db_session, message_id=msg.id) == "skipped"
+    assert len(_greenmail.messages_for(contact.email)) == 1
+
+
+async def test_a_reply_deleted_before_the_worker_runs_is_not_sent(
+    client, db_session
+):
+    owner, _, _channel, contact, ci = await _seed_email_inbox(db_session)
+    conv = await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams()
+    )
+    msg = await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(content="me arrepentí", message_type="outgoing"),
+        user_id=owner.user.id,
+    )
+    msg.content_attributes = {**(msg.content_attributes or {}), "deleted": True}
+    db_session.add(msg)
+    await db_session.flush()
+    assert await deliver_email_reply(db_session, message_id=msg.id) == "skipped"
+    assert _greenmail.messages_for(contact.email) == []
+
+
+@pytest.mark.parametrize(("job_try", "retries"), [(1, True), (2, True), (3, False)])
+async def test_the_worker_retries_a_reply_the_server_failed(
+    monkeypatch, job_try, retries
+):
+    """A refused or unreachable server gets two more tries, 30 s and 2 min
+    apart; a skipped reply (nothing to send) is never retried."""
+    from arq.worker import Retry
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    from app.core.config import get_settings
+    from app.domains.conversations import service as service_mod
+
+    async def _failed(_session, *, message_id: int) -> str:
+        return "failed"
+
+    monkeypatch.setattr(service_mod, "deliver_email_reply", _failed)
+    engine = create_async_engine(get_settings().database_url)
+    try:
+        ctx = {"engine": engine, "job_try": job_try}
+        if retries:
+            with pytest.raises(Retry) as exc:
+                await mailer_mod.send_email_reply_task(ctx, 42)
+            assert exc.value.defer_score == (30 if job_try == 1 else 120) * 1000
+        else:
+            result = await mailer_mod.send_email_reply_task(ctx, 42)
+            assert result == {"message_id": 42, "outcome": "failed"}
+    finally:
+        await engine.dispose()
 
 
 # ---------------------------------------------------------------------------

@@ -1255,12 +1255,9 @@ async def _apply_message_post_create(
     else:
         await _update_waiting_since(session, message=message, conversation=conversation)
 
-    # 4. SMTP outbound (Phase 5b.3) ----------------------------------
-    # Mirrors Rails' ``ConversationReplyEmailWorker`` — fired for
-    # outgoing messages on ``Channel::Email`` inboxes. The Rails worker
-    # batches replies via a Sidekiq job; we send synchronously inline
-    # for simplicity. ARQ-backed retries land alongside the IMAP fetch
-    # job in 5b.4.
+    # 4. Outbound to the channel --------------------------------------
+    # Email goes to the worker after commit, like Rails'
+    # ``ConversationReplyEmailWorker``; the other channels still send here.
     # ``external_echo``: another responder on the number already sent it.
     if (
         message.message_type == MESSAGE_TYPE_OUTGOING
@@ -1296,37 +1293,57 @@ async def _maybe_send_outbound_email(
     message: Message,
     conversation: Conversation,
 ) -> None:
-    """Route the message through the email channel when applicable.
+    """Queue the email for the worker when the inbox sends by SMTP.
 
-    Defensive: the inbox might not be Email at all, the channel row
-    might be missing (orphaned inbox), SMTP might be disabled. Each
-    gate short-circuits without raising.
+    The worker sends it once this transaction commits
+    (:func:`deliver_email_reply`): an SMTP server can take up to 20 s, and
+    the request used to wait for it (audit of 2026-11-26, H7). Defensive:
+    the inbox might not be Email, the channel row might be missing, SMTP
+    might be off — each gate returns without raising.
     """
     inbox = conversation.inbox
     if inbox is None or inbox.channel_type != CHANNEL_TYPE_EMAIL:
         return
-    from app.domains.email.mailer import send_email_reply
+    from app.domains.email.mailer import send_email_reply_after_commit
     from app.domains.inboxes.models import EmailChannel
 
     channel = await session.get(EmailChannel, inbox.channel_id)
     if channel is None or not channel.smtp_enabled:
         return
-    try:
-        await send_email_reply(
-            session,
-            message=message,
-            conversation=conversation,
-            channel=channel,
-        )
-    except Exception:
-        # ``send_email_reply`` already swallows transport errors; any
-        # remaining exception here is a programmer bug we want to
-        # capture in logs without breaking the request.
-        import logging
+    if message.id is not None:
+        send_email_reply_after_commit(session, message_id=message.id)
 
-        logging.getLogger(__name__).exception(
-            "email.reply.dispatch_error message_id=%s", message.id
-        )
+
+async def deliver_email_reply(session: AsyncSession, *, message_id: int) -> str:
+    """Send one queued email reply (``send_email_reply_task``).
+
+    Checks again what the request checked: while it waited the message may
+    have been deleted, already sent by an earlier try, or the mailbox's
+    SMTP switched off. Returns the mailer's outcome (``sent``, ``skipped``
+    or ``failed``)."""
+    from app.domains.email.mailer import send_email_reply
+    from app.domains.inboxes.models import EmailChannel
+
+    message = await session.get(Message, message_id)
+    if (
+        message is None
+        or message.private
+        or message.message_type != MESSAGE_TYPE_OUTGOING
+        or message.source_id
+        or (message.content_attributes or {}).get("deleted")
+    ):
+        return "skipped"
+    conversation = message.conversation
+    inbox = conversation.inbox if conversation is not None else None
+    if inbox is None or inbox.channel_type != CHANNEL_TYPE_EMAIL:
+        return "skipped"
+    channel = await session.get(EmailChannel, inbox.channel_id)
+    if channel is None:
+        return "skipped"
+    await _attach_resolved_sender(session, message=message, conversation=conversation)
+    return await send_email_reply(
+        session, message=message, conversation=conversation, channel=channel
+    )
 
 
 async def _maybe_send_outbound_whatsapp(
