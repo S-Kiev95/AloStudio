@@ -15,7 +15,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
     "Supprimer le modèle « {name} » ? Les boîtes qui l’utilisent reviennent à leur propre design.",
   editTitle: "Modifier « {name} »",
   missingContent:
-    "{token} manque. Sans cette balise, le message de l’agent n’est pas inclus et l’e-mail part vide.",
+    "{token} manque. Sans cette balise, le message de l’opérateur n’est pas inclus et l’e-mail part vide.",
   stylesHint:
     "Les styles vont dans l’attribut {style} de chaque élément : Gmail et Outlook ignorent les blocs {styleTag}.",
   blocks: {
@@ -27,11 +27,11 @@ export const settingsEmailTpl: Strings<typeof es> = {
     spacer: "Espace",
     columns: "2 colonnes",
     social: "Réseaux sociaux",
-    content: "Le message de l’agent",
+    content: "Le message de l’opérateur",
     signature: "Signature",
   },
   missingContentBlock:
-    "Le bloc « Le message de l’agent » manque. Nous l’ajoutons quand même à la fin en générant le HTML, car sans lui l’e-mail part vide — mais mieux vaut le placer là où vous voulez qu’il apparaisse.",
+    "Le bloc « Le message de l’opérateur » manque. Nous l’ajoutons quand même à la fin en générant le HTML, car sans lui l’e-mail part vide — mais mieux vaut le placer là où vous voulez qu’il apparaisse.",
   addIt: "L’ajouter",
   preview: "Aperçu",
   previewViewport: "Taille de l’aperçu",
@@ -44,7 +44,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   card: "Carte",
   color: "Couleur",
   contentBlockHint:
-    "Ici s’insère ce que l’agent écrit en répondant. Aucun réglage : sa police et sa couleur viennent du modèle.",
+    "Ici s’insère ce que l’opérateur écrit en répondant. Aucun réglage : sa police et sa couleur viennent du modèle.",
   bold: "Gras",
   imageUploadFailed: "Impossible de téléverser l’image.",
   uploadFailed: "Impossible de téléverser.",

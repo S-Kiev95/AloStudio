@@ -354,18 +354,35 @@ function BroadcastResults({ accountId, campaign }: { accountId: string; campaign
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {(
             [
-              [t("whatsapp.broadcasts.statRecipients"), analytics.data?.messages_count ?? 0],
-              [t("whatsapp.broadcasts.statSent"), d.sent],
-              [t("whatsapp.broadcasts.statDelivered"), d.delivered],
-              [t("whatsapp.broadcasts.statRead"), d.read],
-              [t("whatsapp.broadcasts.statFailed"), d.failed],
+              [t("whatsapp.broadcasts.statRecipients"), analytics.data?.messages_count ?? 0, "cobalt", null],
+              [t("whatsapp.broadcasts.statSent"), d.sent, "cobalt", d.sent],
+              [t("whatsapp.broadcasts.statDelivered"), d.delivered, "cobalt", d.delivered],
+              [t("whatsapp.broadcasts.statRead"), d.read, "ok", d.read],
+              [t("whatsapp.broadcasts.statFailed"), d.failed, "danger", d.failed],
             ] as const
-          ).map(([label, value]) => (
-            <div key={label} className="rounded-lg border border-glass bg-surface-2 px-3 py-2">
-              <dt className="text-[11px] uppercase tracking-wide text-fg-muted">{label}</dt>
-              <dd className="text-lg font-semibold text-fg">{value}</dd>
-            </div>
-          ))}
+          ).map(([label, value, tone, funnelCount]) => {
+            const denom = Math.max(1, analytics.data?.messages_count ?? 0, d.sent);
+            const pct = funnelCount !== null ? (funnelCount / denom) * 100 : null;
+            return (
+              <div key={label} className="rounded-md border border-glass bg-surface-2 px-3 py-2.5">
+                <dt className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
+                  {label}
+                </dt>
+                <dd className="mt-1 font-numeric text-lg font-semibold tabular-nums text-fg">
+                  {value}
+                </dd>
+                {pct !== null ? (
+                  <div aria-hidden className="chart-track mt-2 h-1.5 overflow-hidden rounded-pill">
+                    <div
+                      data-tone={value === 0 ? "muted" : tone}
+                      className="chart-hbar h-full rounded-pill"
+                      style={{ width: `${value > 0 ? Math.max(pct, 3) : 0}%` }}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
         </dl>
       ) : null}
       {recipientsQ.isLoading ? (

@@ -559,7 +559,7 @@ describe("Bandeja en tres columnas y pestañas", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByLabelText("Asignar agente")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Asignar operador")).toBeInTheDocument();
     expect(screen.getByText("Participantes")).toBeInTheDocument();
     expect(
       screen.queryByTestId("collapsed-assignee-summary"),
@@ -573,7 +573,7 @@ describe("Bandeja en tres columnas y pestañas", () => {
 
     expect(window.localStorage.getItem(INBOX_DETAILS_COLLAPSED_KEY)).toBe("1");
     expect(
-      screen.queryByLabelText("Asignar agente"),
+      screen.queryByLabelText("Asignar operador"),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Participantes")).not.toBeInTheDocument();
     expect(
@@ -611,12 +611,12 @@ describe("Bandeja en tres columnas y pestañas", () => {
     expect(showBtn).toHaveAttribute("title", "Mostrar detalles");
     expect(showBtn).toHaveAttribute("aria-expanded", "false");
     expect(
-      screen.queryByLabelText("Asignar agente"),
+      screen.queryByLabelText("Asignar operador"),
     ).not.toBeInTheDocument();
 
     fireEvent.click(showBtn);
     expect(window.localStorage.getItem(INBOX_DETAILS_COLLAPSED_KEY)).toBe("0");
-    expect(await screen.findByLabelText("Asignar agente")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Asignar operador")).toBeInTheDocument();
   });
 
   it("estirada, sube la capa de la página sobre la barra de arriba para que los botones de arriba reciban el clic", () => {

@@ -25,6 +25,8 @@ export const usage: Strings<typeof es> = {
   byNumber: "번호별",
   byCategory: "카테고리별",
   byCountry: "국가별",
+  byDay: "일별 추이",
+  limitAlertAt: "80% 알림",
   byCampaign: "대량 발송별",
   campaignHint: "추정: 각 발송의 청구 메시지 수 × Meta가 보고한 해당 월 평균 비용.",
   incomplete: "일부 카테고리의 Meta 비용이 없습니다",

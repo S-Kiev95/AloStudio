@@ -154,7 +154,7 @@ export const core: Strings<typeof es> = {
     },
     items: {
       business: "비즈니스 소개",
-      agents: "에이전트",
+      agents: "상담원",
       profile: "내 프로필",
       security: "보안",
       notifications: "알림",

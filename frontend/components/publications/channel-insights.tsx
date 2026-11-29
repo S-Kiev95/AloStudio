@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { HorizontalBarList } from "@/components/ui/chart-primitives";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import type {
   ActivityName,
@@ -178,27 +179,22 @@ function SplitBars({
   return (
     <section className="space-y-2" aria-label={title}>
       <p className="text-xs font-medium text-fg-muted">{title}</p>
-      <ul className="space-y-1.5">
-        {rows.map(([key, value]) => {
+      <HorizontalBarList
+        compact
+        items={rows.map(([key, value]) => {
           const pct = Math.round((value / total) * 100);
-          return (
-            <li key={key} className="space-y-0.5">
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span className="truncate text-fg">{label(key)}</span>
-                <span className="font-numeric tabular-nums text-fg-muted">
-                  {value.toLocaleString(intlTag)} · {pct}%
-                </span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                <div
-                  className="h-full rounded-full bg-neon"
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-            </li>
-          );
+          const itemLabel = label(key);
+          const detail = `${value.toLocaleString(intlTag)} · ${pct}%`;
+          return {
+            key,
+            label: itemLabel,
+            meta: detail,
+            percent: (value / total) * 100,
+            nonZero: value > 0,
+            tooltip: { title: itemLabel, detail },
+          };
         })}
-      </ul>
+      />
     </section>
   );
 }

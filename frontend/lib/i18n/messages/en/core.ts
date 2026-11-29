@@ -156,7 +156,7 @@ export const core: Strings<typeof es> = {
     },
     items: {
       business: "About the business",
-      agents: "Agents",
+      agents: "Operators",
       profile: "My profile",
       security: "Security",
       notifications: "Notifications",

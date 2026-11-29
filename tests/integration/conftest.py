@@ -42,7 +42,9 @@ async def _reset_broadcaster_per_test() -> AsyncIterator[None]:
     """
     yield
     from app.core.realtime import reset_broadcaster
+    from app.mcp.context import dispose_mcp_engines
 
+    await dispose_mcp_engines()
     await reset_broadcaster()
 
 

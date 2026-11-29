@@ -88,6 +88,8 @@ async def _account(session: AsyncSession, suffix: str):
             confirmed=True,
         ),
     ).perform()
+    owner.account.settings = {"external_agents": {"allow_operators": False, "draft_mode": False}}
+    session.add(owner.account)
     session._mcp_accts.append(owner.account.id)  # type: ignore[attr-defined]
     return owner
 

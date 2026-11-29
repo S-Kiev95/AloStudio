@@ -15,7 +15,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
     "テンプレート「{name}」を削除しますか？使用中のメールボックスは独自のデザインに戻ります。",
   editTitle: "「{name}」を編集",
   missingContent:
-    "{token} がありません。このプレースホルダーがないとエージェントのメッセージが含まれず、空のメールが送信されます。",
+    "{token} がありません。このプレースホルダーがないとオペレーターのメッセージが含まれず、空のメールが送信されます。",
   stylesHint:
     "スタイルは各要素の {style} 属性に書いてください。Gmail と Outlook は {styleTag} ブロックを無視します。",
   blocks: {
@@ -27,11 +27,11 @@ export const settingsEmailTpl: Strings<typeof es> = {
     spacer: "余白",
     columns: "2 カラム",
     social: "SNS リンク",
-    content: "エージェントのメッセージ",
+    content: "オペレーターのメッセージ",
     signature: "署名",
   },
   missingContentBlock:
-    "「エージェントのメッセージ」ブロックがありません。HTML の生成時に末尾へ自動で追加します (ないと空のメールになるため) が、表示したい位置に置くことをおすすめします。",
+    "「オペレーターのメッセージ」ブロックがありません。HTML の生成時に末尾へ自動で追加します (ないと空のメールになるため) が、表示したい位置に置くことをおすすめします。",
   addIt: "追加する",
   preview: "プレビュー",
   previewViewport: "プレビューのサイズ",
@@ -44,7 +44,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   card: "カード",
   color: "色",
   contentBlockHint:
-    "エージェントが返信で書いた内容がここに入ります。設定項目はなく、フォントと色はテンプレートに従います。",
+    "オペレーターが返信で書いた内容がここに入ります。設定項目はなく、フォントと色はテンプレートに従います。",
   bold: "太字",
   imageUploadFailed: "画像をアップロードできませんでした。",
   uploadFailed: "アップロードできませんでした。",

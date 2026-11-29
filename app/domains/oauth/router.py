@@ -29,6 +29,7 @@ from starlette.datastructures import FormData
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, current_user, require_admin
 from app.core.errors import ChatwootHTTPException
+from app.core.throttle import allow_oauth_register, client_address
 from app.domains.accounts.models import Account
 from app.domains.oauth import service as svc
 from app.domains.oauth.presenters import (
@@ -53,6 +54,12 @@ protocol_router = APIRouter(tags=["oauth"])
 
 # RFC 6749 §5.1: token responses must not be cached.
 _NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
+# Browser-based MCP clients/inspectors query discovery, DCR and token endpoints cross-origin.
+_PROTOCOL_CORS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, MCP-Protocol-Version",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -172,7 +179,11 @@ async def consent_preview_endpoint(
         auth = await svc.validate_authorize(session, dict(request.query_params))
     except svc.RedirectWithError as exc:
         return {"redirect_to": exc.redirect_to}
-    owner = await session.get(Account, auth.app.account_id)
+    owner = (
+        await session.get(Account, auth.app.account_id)
+        if auth.app.account_id is not None
+        else None
+    )
     return present_consent(
         auth,
         owner=owner,
@@ -222,13 +233,58 @@ def _client_credentials(request: Request, form: FormData) -> tuple[str | None, s
 
 
 def _oauth_error(exc: svc.OAuthError) -> JSONResponse:
-    headers = dict(_NO_STORE)
+    headers = dict(_NO_STORE) | _PROTOCOL_CORS
     if exc.status_code == 401:
         headers["WWW-Authenticate"] = 'Basic realm="AloStudio"'
     return JSONResponse(
         {"error": exc.error, "error_description": exc.description},
         status_code=exc.status_code,
         headers=headers,
+    )
+
+
+@protocol_router.options("/oauth/register")
+@protocol_router.options("/oauth/token")
+@protocol_router.options("/oauth/revoke")
+@protocol_router.options("/.well-known/oauth-authorization-server")
+@protocol_router.options("/.well-known/oauth-protected-resource")
+@protocol_router.options("/.well-known/oauth-protected-resource/mcp")
+async def oauth_protocol_preflight() -> Response:
+    return Response(status_code=status.HTTP_204_NO_CONTENT, headers=_PROTOCOL_CORS)
+
+
+@protocol_router.post("/oauth/register", status_code=status.HTTP_201_CREATED)
+async def register_client_endpoint(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> JSONResponse:
+    if not await allow_oauth_register(client_address(request)):
+        return JSONResponse(
+            {
+                "error": "temporarily_unavailable",
+                "error_description": "Demasiados registros desde esta dirección; intentá más tarde.",
+            },
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers=dict(_NO_STORE) | _PROTOCOL_CORS,
+        )
+    try:
+        payload = await request.json()
+    except Exception:  # noqa: BLE001
+        return _oauth_error(
+            svc.OAuthError("invalid_client_metadata", "El cuerpo JSON no es válido.")
+        )
+    if not isinstance(payload, dict):
+        return _oauth_error(
+            svc.OAuthError("invalid_client_metadata", "El cuerpo debe ser un objeto JSON.")
+        )
+    try:
+        body = await svc.register_dynamic_client(session, payload)
+    except svc.OAuthError as exc:
+        return _oauth_error(exc)
+    return JSONResponse(
+        body,
+        status_code=status.HTTP_201_CREATED,
+        headers=dict(_NO_STORE) | _PROTOCOL_CORS,
     )
 
 
@@ -268,7 +324,7 @@ async def token_endpoint(
         # Returned, not raised: a revocation done while detecting a replay
         # has to be committed with the error.
         return _oauth_error(exc)
-    return JSONResponse(body, headers=_NO_STORE)
+    return JSONResponse(body, headers=dict(_NO_STORE) | _PROTOCOL_CORS)
 
 
 @protocol_router.post("/oauth/revoke")
@@ -285,18 +341,18 @@ async def revoke_endpoint(
     except svc.OAuthError as exc:
         return _oauth_error(exc)
     await svc.revoke_token(session, app, token=_form_value(form, "token"))
-    return Response(status_code=status.HTTP_200_OK)
+    return Response(status_code=status.HTTP_200_OK, headers=_PROTOCOL_CORS)
 
 
 @protocol_router.get("/.well-known/oauth-authorization-server")
-async def authorization_server_metadata_endpoint() -> dict[str, Any]:
-    return svc.authorization_server_metadata()
+async def authorization_server_metadata_endpoint() -> JSONResponse:
+    return JSONResponse(svc.authorization_server_metadata(), headers=_PROTOCOL_CORS)
 
 
 @protocol_router.get("/.well-known/oauth-protected-resource")
 @protocol_router.get("/.well-known/oauth-protected-resource/mcp")
-async def protected_resource_metadata_endpoint() -> dict[str, Any]:
-    return svc.protected_resource_metadata()
+async def protected_resource_metadata_endpoint() -> JSONResponse:
+    return JSONResponse(svc.protected_resource_metadata(), headers=_PROTOCOL_CORS)
 
 
 __all__ = ["apps_router", "authorizations_router", "consent_router", "protocol_router"]

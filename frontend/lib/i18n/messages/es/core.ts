@@ -152,7 +152,7 @@ export const core = {
     },
     items: {
       business: "Sobre el negocio",
-      agents: "Agentes",
+      agents: "Operadores",
       profile: "Mi perfil",
       security: "Seguridad",
       notifications: "Notificaciones",

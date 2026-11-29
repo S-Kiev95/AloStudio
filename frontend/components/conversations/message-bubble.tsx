@@ -364,8 +364,25 @@ export function MessageBubble({
 
   const author =
     message.sender?.name?.trim() || (!outgoing ? contactName?.trim() : "");
+  const isMcp = outgoing && message.additional_attributes?.via === "mcp";
+  const mcpAppName = isMcp
+    ? String(message.additional_attributes?.app_name || "MCP")
+    : "";
+  const mcpSender =
+    author ||
+    (typeof message.additional_attributes?.sender_name === "string"
+      ? message.additional_attributes.sender_name.trim()
+      : "");
+  const authorLabel = isMcp
+    ? mcpSender
+      ? t("conversations.bubble.sentByVia", {
+          author: mcpSender,
+          app: mcpAppName,
+        })
+      : t("conversations.bubble.sentVia", { app: mcpAppName })
+    : author;
   const time = clockTime(message.created_at, locale);
-  const caption = [author, time].filter(Boolean).join(" · ");
+  const caption = [authorLabel, time].filter(Boolean).join(" · ");
 
   return (
     <div

@@ -22,12 +22,15 @@ export const settingsMcp: Strings<typeof es> = {
   generate: "Generate token",
   scopes: {
     read: "Read",
+    operate: "Operate",
     write: "Write",
     admin: "Admin",
   },
   scopeHints: {
     read: "Can only read conversations, contacts, posts, etc.",
+    operate: "Replies to conversations, notes, contacts, receivables and appointments (no publishing or campaigns).",
     write: "Can create and change things (reply, label, publish).",
     admin: "Full access, same as an administrator.",
   },
+  privacyNotice: "Every query made with a token sends those messages or contacts to the external service using it. Grant the minimum scope needed and rotate the token whenever in doubt.",
 };

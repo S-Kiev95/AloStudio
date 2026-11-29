@@ -177,7 +177,7 @@ export const settingsInstall = {
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "Ayuda de IA al escribir",
-      description: "Suma a la caja de texto un botón de IA que mejora, corrige, cambia el tono, acorta o traduce lo que escribe el agente, y resume la conversación. Usa la clave y el modelo del agente; el gasto queda en Gastos de cada cuenta.",
+      description: "Suma a la caja de texto un botón de IA que mejora, corrige, cambia el tono, acorta o traduce lo que escribe el operador, y resume la conversación. Usa la clave y el modelo del agente; el gasto queda en Gastos de cada cuenta.",
     },
   },
 };

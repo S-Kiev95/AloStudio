@@ -12,7 +12,7 @@ export const settingsEmailTpl = {
     "¿Eliminar la plantilla «{name}»? Las casillas que la usen vuelven a su propio diseño.",
   editTitle: "Editar «{name}»",
   missingContent:
-    "Falta {token}. Sin ese marcador el mensaje del agente no se incluye y el correo sale vacío.",
+    "Falta {token}. Sin ese marcador el mensaje del operador no se incluye y el correo sale vacío.",
   stylesHint:
     "Los estilos van en el atributo {style} de cada elemento: Gmail y Outlook descartan los bloques {styleTag}.",
   blocks: {
@@ -24,11 +24,11 @@ export const settingsEmailTpl = {
     spacer: "Espacio",
     columns: "Columnas de 2",
     social: "Redes sociales",
-    content: "El mensaje del agente",
+    content: "El mensaje del operador",
     signature: "Firma",
   },
   missingContentBlock:
-    "Falta el bloque «El mensaje del agente». Lo agregamos al final igual al generar el HTML, porque sin él el correo sale vacío — pero conviene ponerlo donde querés que aparezca.",
+    "Falta el bloque «El mensaje del operador». Lo agregamos al final igual al generar el HTML, porque sin él el correo sale vacío — pero conviene ponerlo donde querés que aparezca.",
   addIt: "Agregarlo",
   preview: "Vista previa",
   previewViewport: "Tamaño de vista previa",
@@ -41,7 +41,7 @@ export const settingsEmailTpl = {
   card: "Tarjeta",
   color: "Color",
   contentBlockHint:
-    "Acá se inserta lo que escriba el agente al responder. No tiene ajustes: su tipografía y color salen de los de la plantilla.",
+    "Acá se inserta lo que escriba el operador al responder. No tiene ajustes: su tipografía y color salen de los de la plantilla.",
   bold: "Negrita",
   imageUploadFailed: "No se pudo subir la imagen.",
   uploadFailed: "No se pudo subir.",

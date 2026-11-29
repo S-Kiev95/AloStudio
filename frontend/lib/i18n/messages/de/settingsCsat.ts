@@ -13,5 +13,5 @@ export const settingsCsat: Strings<typeof es> = {
   distribution: "Verteilung",
   anonymous: "Anonym",
   noComment: "(kein Kommentar)",
-  agent: "Agent: {name}",
+  agent: "Operator: {name}",
 };

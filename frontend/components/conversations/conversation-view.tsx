@@ -20,10 +20,12 @@ import { Button } from "@/components/ui/button";
 import {
   type AdReferral,
   useConversation,
+  useDiscardConversationDraft,
   useMarkSeen,
   useDeleteMessage,
   useMessages,
   usePendingMessages,
+  useSendMessage,
   useToggleStatus,
 } from "@/lib/api/conversations";
 import { useClosingSettings } from "@/lib/api/closing";
@@ -131,7 +133,12 @@ export function ConversationView({
   const router = useRouter();
   const pathname = usePathname();
   const aroundId = Number(searchParams.get("message")) || undefined;
-  const initialDraft = searchParams.get("draft") ?? undefined;
+  const urlDraft = searchParams.get("draft") ?? undefined;
+  const [editedMcpDraft, setEditedMcpDraft] = useState<string | undefined>(
+    undefined,
+  );
+  useEffect(() => setEditedMcpDraft(undefined), [displayId]);
+  const initialDraft = editedMcpDraft ?? urlDraft;
   const messages = useMessages(accountId, displayId, aroundId);
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => setSearchOpen(false), [displayId]);
@@ -152,6 +159,9 @@ export function ConversationView({
   const closing = useClosingSettings(accountId);
   const [closingOpen, setClosingOpen] = useState(false);
   const del = useDeleteMessage(accountId, displayId);
+  const sendDraft = useSendMessage(accountId, displayId);
+  const discardDraft = useDiscardConversationDraft(accountId, displayId);
+  const mcpDraft = conv.data?.additional_attributes?.mcp_draft ?? null;
 
   async function handleDelete(id: number) {
     if (
@@ -490,6 +500,75 @@ export function ConversationView({
                 />
               ))}
         </div>
+
+        {mcpDraft ? (
+          <div
+            data-testid="mcp-draft-banner"
+            className="shrink-0 space-y-2 border-t border-warning bg-surface-2 px-4 py-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium text-warning">
+                {mcpDraft.author_name
+                  ? t("conversations.draft.titleByVia", {
+                      author: mcpDraft.author_name,
+                      app: mcpDraft.app_name || "MCP",
+                    })
+                  : t("conversations.draft.titleVia", {
+                      app: mcpDraft.app_name || "MCP",
+                    })}
+              </p>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={sendDraft.isPending}
+                  onClick={() => {
+                    const draftAttachments = mcpDraft.attachments
+                      ?.filter((a) => Boolean(a.url))
+                      .map((a) => ({
+                        external_url: a.url!,
+                        file_type: a.file_type || "file",
+                      }));
+                    sendDraft.mutate({
+                      content: mcpDraft.content,
+                      attachments: draftAttachments?.length
+                        ? draftAttachments
+                        : undefined,
+                    });
+                  }}
+                >
+                  {t("conversations.draft.sendNow")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={discardDraft.isPending}
+                  onClick={() => {
+                    setEditedMcpDraft(mcpDraft.content);
+                    discardDraft.mutate();
+                  }}
+                >
+                  {t("conversations.draft.editInComposer")}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  loading={discardDraft.isPending}
+                  onClick={() => discardDraft.mutate()}
+                >
+                  {t("conversations.draft.discard")}
+                </Button>
+              </div>
+            </div>
+            {mcpDraft.content ? (
+              <p className="whitespace-pre-wrap break-words text-sm text-fg">
+                {mcpDraft.content}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {isEmail ? (
           <div className="border-t border-glass p-3">

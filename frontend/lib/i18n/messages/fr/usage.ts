@@ -25,6 +25,8 @@ export const usage: Strings<typeof es> = {
   byNumber: "Par numéro",
   byCategory: "Par catégorie",
   byCountry: "Par pays",
+  byDay: "Évolution quotidienne",
+  limitAlertAt: "Alerte à 80 %",
   byCampaign: "Par envoi groupé",
   campaignHint: "Estimé : les messages facturés de chaque envoi multipliés par le coût moyen indiqué par Meta pour le mois.",
   incomplete: "il manque le coût Meta d'une catégorie",

@@ -3,13 +3,19 @@
 import Link from "next/link";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { HorizontalBarList } from "@/components/ui/chart-primitives";
 import { useLifecycleReport } from "@/lib/api/lifecycle";
 import { useT } from "@/lib/i18n/provider";
-import { cn } from "@/lib/utils";
 
 /** Estadísticas: contacts per lifecycle stage, and how many entered each
  *  in the period (F17). */
-export function LifecycleReportCard({ accountId, days }: { accountId: string; days: number }) {
+export function LifecycleReportCard({
+  accountId,
+  days,
+}: {
+  accountId: string;
+  days: number;
+}) {
   const t = useT();
   const report = useLifecycleReport(accountId, days);
   const stages = report.data?.stages ?? [];
@@ -22,13 +28,18 @@ export function LifecycleReportCard({ accountId, days }: { accountId: string; da
       </CardHeader>
       <CardContent>
         {report.isLoading ? (
-          <p className="py-6 text-center text-sm text-fg-muted">{t("common.loading")}</p>
+          <div role="status" className="space-y-2.5">
+            <span className="sr-only">{t("common.loading")}</span>
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-9 animate-pulse rounded-sm chart-track" />
+            ))}
+          </div>
         ) : report.isError ? (
           <p role="alert" className="py-6 text-center text-sm text-danger">
             {t("lifecycle.report.failed")}
           </p>
         ) : !report.data?.enabled ? (
-          <p className="py-6 text-center text-sm text-fg-muted">
+          <div className="chart-track rounded-md px-4 py-7 text-center text-sm text-fg-muted">
             {t("lifecycle.report.off")}{" "}
             <Link
               href={`/accounts/${accountId}/settings/lifecycle`}
@@ -36,28 +47,26 @@ export function LifecycleReportCard({ accountId, days }: { accountId: string; da
             >
               {t("lifecycle.report.turnOn")}
             </Link>
-          </p>
+          </div>
         ) : (
-          <ul className="space-y-2">
-            {stages.map((s) => (
-              <li key={s.key} className="space-y-1">
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className={cn("truncate", s.kind === "lost" ? "text-fg-muted" : "text-fg")}>
-                    {s.name}
-                  </span>
-                  <span className="shrink-0 font-numeric tabular-nums text-fg-muted">
-                    {t("lifecycle.report.counts", { count: s.count, entered: s.entered })}
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-hover-glass" aria-hidden>
-                  <div
-                    className={cn("h-full rounded-full", s.kind === "lost" ? "bg-fg-muted" : "bg-neon")}
-                    style={{ width: `${s.count ? Math.max((s.count / top) * 100, 2) : 0}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <HorizontalBarList
+            items={stages.map((s) => {
+              const countsLabel = t("lifecycle.report.counts", {
+                count: s.count,
+                entered: s.entered,
+              });
+              return {
+                key: s.key,
+                label: s.name,
+                meta: countsLabel,
+                percent: s.count ? (s.count / top) * 100 : 0,
+                nonZero: s.count > 0,
+                tone: s.kind === "lost" ? "muted" : "cobalt",
+                mutedLabel: s.kind === "lost",
+                tooltip: { title: s.name, detail: countsLabel },
+              };
+            })}
+          />
         )}
       </CardContent>
     </Card>

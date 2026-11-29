@@ -71,7 +71,7 @@ export const calls: Strings<typeof es> = {
     processing: "Aufzeichnung wird vorbereitet…",
     showTranscript: "Gesprochenes anzeigen",
     hideTranscript: "Ausblenden",
-    speakerBusiness: "Agent",
+    speakerBusiness: "Operator",
     speakerCustomer: "Kunde",
     summary: "Zusammenfassung (KI)",
     incoming: "WhatsApp-Anruf",

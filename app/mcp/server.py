@@ -30,23 +30,40 @@ from typing import Any
 from fastmcp import FastMCP
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 
+from app.core.throttle import allow_mcp_call
+from app.mcp.audit import record_mcp_audit
 from app.mcp.context import (
     bind_mcp_context,
     open_mcp_session,
     reset_mcp_context,
+)
+from app.mcp.permissions import MCPPermissionError
+from app.mcp.scopes import (
+    apply_tool_annotations,
+    is_write_tool,
+    required_scope_for_tool,
+    tool_allowed_for_scope,
 )
 from app.mcp.service import MCPAuthError, resolve_token
 
 log = logging.getLogger(__name__)
 
 INSTRUCTIONS = """\
-AloStudio MCP server. Tools cover conversation operations on a
-Chatwoot-compatible backend: list / show / resolve / assign /
-reply / label / tag / route to humans.
+AloStudio MCP server — customer messaging (WhatsApp, Instagram, Facebook,
+Telegram, Email, SMS, Web Widget), CRM (contacts, companies, opportunities,
+tasks, receivables/billing, appointments, products) and social publishing.
 
-Pass ``Authorization: Bearer <mcp_token>`` on every connection.
-Each token is scoped to one account and a permission level
-(read / write / admin).
+Guidelines for external assistants:
+1. Call ``whoami`` first when unsure which account, user or permission scope
+   (``read``, ``operate``, ``admin_write`` / ``write``, ``admin``) is active.
+2. When the user asks how to use AloStudio, where a setting lives, or wants a
+   direct link into the web panel, call ``search_alostudio_help`` (or read the
+   ``alostudio://help/manual`` resource). Never invent menu names or URLs.
+3. Confirm with the human before sending external messages, launching
+   campaigns, sending paid WhatsApp templates, publishing to social networks,
+   or merging contacts. Note that WhatsApp only allows free-form replies within
+   24 hours of the customer's last message; outside that window use an approved
+   template (``send_whatsapp_template``).
 """
 
 
@@ -56,14 +73,12 @@ Each token is scoped to one account and a permission level
 class AuthMiddleware(Middleware):
     """Resolve the bearer token + bind the context.
 
-    For ``tools/call`` and ``tools/list`` we open a session and resolve
-    the token. Other method types (initialize, ping) skip auth so the
-    handshake works before the client knows it needs to authenticate.
+    For tools and resources we open a session and resolve the token. Other
+    method types (initialize, ping) skip auth so the handshake works before
+    the client knows it needs to authenticate.
     """
 
-    async def on_call_tool(
-        self, context: MiddlewareContext[Any], call_next
-    ):
+    async def _with_auth(self, context: MiddlewareContext[Any], call_next):
         async with open_mcp_session() as session:
             token = _extract_token(context)
             ctx = await resolve_token(session, token_value=token)
@@ -73,21 +88,108 @@ class AuthMiddleware(Middleware):
                 return await call_next(context)
             finally:
                 reset_mcp_context(cv_token)
+
+    async def on_call_tool(
+        self, context: MiddlewareContext[Any], call_next
+    ):
+        tool_name = str(getattr(context.message, "name", None) or "unknown")
+        async with open_mcp_session() as session:
+            token = _extract_token(context)
+            ctx = await resolve_token(session, token_value=token)
+            ctx.session = session
+
+            if ctx.account.id is not None:
+                verdict = await allow_mcp_call(
+                    ctx.account.id,
+                    token,
+                    is_write=is_write_tool(tool_name),
+                )
+                if not verdict.allowed:
+                    msg = (
+                        f"rate limit exceeded for {tool_name!r}; "
+                        f"retry after {verdict.retry_after}s"
+                    )
+                    await record_mcp_audit(
+                        account_id=ctx.account.id,
+                        user_id=ctx.user.id,
+                        auth_kind=ctx.auth_kind,
+                        app_name=ctx.app_name,
+                        tool_name=tool_name,
+                        status="rate_limited",
+                        error_message=msg,
+                    )
+                    raise ValueError(msg)
+
+            if not tool_allowed_for_scope(tool_name, ctx.scope):
+                req = required_scope_for_tool(tool_name)
+                msg = f"tool {tool_name!r} requires {req!r} scope; token has {ctx.scope!r}"
+                await record_mcp_audit(
+                    account_id=ctx.account.id,
+                    user_id=ctx.user.id,
+                    auth_kind=ctx.auth_kind,
+                    app_name=ctx.app_name,
+                    tool_name=tool_name,
+                    status="denied",
+                    error_message=msg,
+                )
+                raise MCPPermissionError(msg)
+
+            cv_token = bind_mcp_context(ctx)
+            try:
+                result = await call_next(context)
+            except MCPPermissionError as exc:
+                await record_mcp_audit(
+                    account_id=ctx.account.id,
+                    user_id=ctx.user.id,
+                    auth_kind=ctx.auth_kind,
+                    app_name=ctx.app_name,
+                    tool_name=tool_name,
+                    status="denied",
+                    error_message=str(exc),
+                )
+                raise
+            except Exception as exc:
+                status_label = "denied" if "scope" in str(exc) else "error"
+                await record_mcp_audit(
+                    account_id=ctx.account.id,
+                    user_id=ctx.user.id,
+                    auth_kind=ctx.auth_kind,
+                    app_name=ctx.app_name,
+                    tool_name=tool_name,
+                    status=status_label,
+                    error_message=str(exc),
+                )
+                raise
+            finally:
+                reset_mcp_context(cv_token)
+
+        is_err = bool(getattr(result, "is_error", False))
+        await record_mcp_audit(
+            account_id=ctx.account.id,
+            user_id=ctx.user.id,
+            auth_kind=ctx.auth_kind,
+            app_name=ctx.app_name,
+            tool_name=tool_name,
+            status="error" if is_err else "ok",
+        )
+        return result
 
     async def on_list_tools(
         self, context: MiddlewareContext[Any], call_next
     ):
         # Listing tools is also auth-gated so unauthenticated clients
         # can't discover the surface.
-        async with open_mcp_session() as session:
-            token = _extract_token(context)
-            ctx = await resolve_token(session, token_value=token)
-            ctx.session = session
-            cv_token = bind_mcp_context(ctx)
-            try:
-                return await call_next(context)
-            finally:
-                reset_mcp_context(cv_token)
+        return await self._with_auth(context, call_next)
+
+    async def on_list_resources(
+        self, context: MiddlewareContext[Any], call_next
+    ):
+        return await self._with_auth(context, call_next)
+
+    async def on_read_resource(
+        self, context: MiddlewareContext[Any], call_next
+    ):
+        return await self._with_auth(context, call_next)
 
 
 def _extract_token(context: MiddlewareContext[Any]) -> str:
@@ -140,6 +242,7 @@ def build_server() -> FastMCP:
     from app.mcp.tools import register_all
 
     register_all(mcp)
+    apply_tool_annotations(mcp)
     return mcp
 
 
