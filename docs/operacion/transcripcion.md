@@ -67,8 +67,17 @@ notas de voz en 30 días.
    La primera corrida con notas pendientes descarga el modelo (1,6 GB) a
    `~/.cache/huggingface`.
 
-4. Revisar `~/logs/transcription.log`: `transcription.done` por nota,
-   `transcription.model_loaded` / `model_released`.
+4. Revisar `~/logs/transcription.log`: cada corrida termina con
+   `{'transcribed': N}` (arq solo muestra advertencias y errores de la app,
+   no sus mensajes informativos). La primera con notas pendientes tarda un
+   minuto más: baja el modelo. Para ver el avance en la base:
+
+   ```sql
+   select count(*) filter (where meta ? 'transcribed_text') as hechas,
+          count(*) filter (where meta->'transcription'->>'status' = 'failed') as fallidas,
+          count(*) as total
+   from attachments where file_type = 1;
+   ```
 
 Ajustes opcionales del `.env`: `TRANSCRIPTION_MODEL` (por defecto
 `large-v3-turbo`) y `TRANSCRIPTION_THREADS` (por defecto 4; en CTC, con 4
