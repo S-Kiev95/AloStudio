@@ -34,7 +34,9 @@ from app.domains.accounts.models import Account
 from app.domains.users.models import User
 
 Scope = Literal["read", "operate", "admin_write", "write", "admin"]
-AuthKind = Literal["mcp_token", "oauth"]
+# ``panel``: the Agent chat in AloStudio's own panel. The person confirms
+# each write there, so it is not an external assistant.
+AuthKind = Literal["mcp_token", "oauth", "panel"]
 
 
 @dataclass(slots=True)
@@ -51,6 +53,11 @@ class MCPContext:
     session: AsyncSession
     app_name: str = "MCP"
     auth_kind: AuthKind = "mcp_token"
+    # Acting as this person: tools see what their role sees in the
+    # panel — an operator only the conversations of the inboxes (and
+    # teams) they belong to. The agent chat and OAuth apps turn it on;
+    # the account's MCP tokens leave it off and keep the whole account.
+    user_scoped: bool = False
 
 
 _ctx_var: contextvars.ContextVar[MCPContext | None] = contextvars.ContextVar(

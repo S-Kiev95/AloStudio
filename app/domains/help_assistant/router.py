@@ -20,9 +20,6 @@ answer), ``media_off``, ``media_type``, ``media_size`` and ``failed``.
 
 from __future__ import annotations
 
-import base64
-import binascii
-import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
@@ -45,17 +42,6 @@ class AskBody(BaseModel):
     # ``data:<type>;base64,…``: a screenshot and/or a voice question.
     image: str | None = None
     audio: str | None = None
-
-
-def _data_url(value: str) -> tuple[str, bytes]:
-    match = re.fullmatch(r"data:([\w/+.-]+(?:;[\w=.-]+)*);base64,(.+)", value.strip(), re.S)
-    if match is None:
-        raise media_ai.MediaRejected("type")
-    mime = match.group(1).split(";")[0]
-    try:
-        return mime, base64.b64decode(match.group(2), validate=True)
-    except (ValueError, binascii.Error) as exc:
-        raise media_ai.MediaRejected("type") from exc
 
 
 class SettingsBody(BaseModel):
@@ -117,12 +103,12 @@ async def ask(
             raise _fail("media_off")
         try:
             if body.audio:
-                mime, data = _data_url(body.audio)
+                mime, data = media_ai.from_data_url(body.audio)
                 media_ai.check("audio", mime, data)
                 heard = await media_ai.transcribe(data, mime)
                 question = f"{heard} {question}".strip()
             if body.image:
-                mime, data = _data_url(body.image)
+                mime, data = media_ai.from_data_url(body.image)
                 media_ai.check("image", mime, data)
                 seen = await media_ai.describe(data, mime)
                 question = f"{question}\n(Captura de la pantalla de la persona: {seen})".strip()

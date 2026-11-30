@@ -8,7 +8,8 @@ export type AgentBot = {
   description: string | null;
   thumbnail: string;
   outgoing_url?: string | null;
-  bot_type: "webhook";
+  /** ``ai``: AloStudio's AI answering customers (PLAN.agente-ia.md, 2b). */
+  bot_type: "webhook" | "ai";
   bot_config: Record<string, unknown>;
   account_id: number | null; // null for system bots
   secret?: string | null;
@@ -20,7 +21,42 @@ export type AgentBotInput = {
   description?: string | null;
   outgoing_url?: string | null;
   bot_config?: Record<string, unknown>;
+  /** On create only. */
+  bot_type?: "webhook" | "ai";
 };
+
+/** The AI bot's settings (``bot_config``). */
+export type AiBotMode = "shadow" | "live";
+export type AiBotRespondWhen = "always" | "out_of_hours" | "nobody_available";
+export type AiBotConfig = {
+  instructions: string;
+  mode: AiBotMode;
+  respond_when: AiBotRespondWhen;
+  /** Book in the Agenda inside the inbox's hours (2b.2). */
+  can_book: boolean;
+  slot_minutes: number;
+  /** Write the contact's data, stage, labels and opportunities. */
+  can_update_crm: boolean;
+};
+
+export const SLOT_MINUTES = [15, 30, 45, 60, 90, 120] as const;
+
+export function aiBotConfig(bot: Pick<AgentBot, "bot_config"> | undefined): AiBotConfig {
+  const raw = (bot?.bot_config ?? {}) as Partial<AiBotConfig>;
+  return {
+    instructions: typeof raw.instructions === "string" ? raw.instructions : "",
+    mode: raw.mode === "live" ? "live" : "shadow",
+    respond_when:
+      raw.respond_when === "out_of_hours" || raw.respond_when === "nobody_available"
+        ? raw.respond_when
+        : "always",
+    can_book: raw.can_book === true,
+    slot_minutes: SLOT_MINUTES.includes(raw.slot_minutes as (typeof SLOT_MINUTES)[number])
+      ? (raw.slot_minutes as number)
+      : 60,
+    can_update_crm: raw.can_update_crm === true,
+  };
+}
 
 function base(accountId: string): string {
   return `/api/v1/accounts/${accountId}/agent_bots`;
@@ -83,6 +119,21 @@ export function useResetBotSecret(accountId: string) {
         method: "POST",
       }),
     onSuccess: () => invalidate(qc, accountId),
+  });
+}
+
+function inboxBotKey(accountId: string, inboxId: number) {
+  return ["agent-bots", accountId, "inbox", inboxId] as const;
+}
+
+/** The bot attached to an inbox, or null. Administrators only. */
+export function useInboxAgentBot(accountId: string, inboxId: number) {
+  return useQuery({
+    queryKey: inboxBotKey(accountId, inboxId),
+    queryFn: () =>
+      apiFetch<{ agent_bot: AgentBot | null }>(
+        `/api/v1/accounts/${accountId}/inboxes/${inboxId}/agent_bot`,
+      ),
   });
 }
 

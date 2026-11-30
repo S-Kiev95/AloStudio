@@ -415,7 +415,10 @@ async def test_the_scope_follows_the_users_role_and_membership(client, db_sessio
     owner.account.settings = {"external_agents": {"allow_operators": True, "draft_mode": True}}
     db_session.add(owner.account)
     await db_session.flush()
-    assert (await _resolves(db_session, tokens["access_token"])).scope == "operate"
+    agent_ctx = await _resolves(db_session, tokens["access_token"])
+    assert agent_ctx.scope == "operate"
+    # It acts as that operator: their inboxes only, like the panel.
+    assert agent_ctx.user_scoped is True
 
     await db_session.delete(membership)
     await db_session.flush()

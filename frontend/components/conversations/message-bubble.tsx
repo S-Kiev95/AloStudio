@@ -391,7 +391,12 @@ export function MessageBubble({
       : t("conversations.bubble.sentVia", { app: mcpAppName })
     : author;
   const time = clockTime(message.created_at, locale);
-  const caption = [authorLabel, time].filter(Boolean).join(" · ");
+  // Written by AloStudio's AI (agente-ia, 2b), the only bot that sends
+  // as itself (webhook bots reply through the API).
+  const fromBot = message.sender_type === "AgentBot";
+  const caption = [authorLabel, fromBot ? t("aiAgent.tag") : "", time]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div

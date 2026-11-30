@@ -121,6 +121,7 @@ export const calls: Strings<typeof es> = {
     aiVoice: "Voz",
     aiTransfer: "Se pedirem uma pessoa, passar a ligação ao vivo",
     aiTransferHint: "Dentro do horário de atendimento, a IA deixa o cliente em espera e toca para a equipe. Se ninguém atender em 45 segundos, ela avisa que vão retornar e marca para retornar.",
+    aiToolsHint: "Só completa o que falta e deixa uma linha na conversa com o que fez.",
     aiCostHint: "Cada minuto com a IA é descontado dos créditos de IA da conta.",
     title: "Chamadas do WhatsApp",
     intro: "Os clientes ligam para o número e a equipe atende pelo painel, com o microfone do computador. Receber chamadas é grátis.",

@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-11-28.
+Última actualización: 2026-11-30.
 
 ## Reparto entre los dos agentes
 
@@ -128,6 +128,27 @@ anota en esta sección y lo decide el dueño.
 >
 > **Respuesta del agente B (2026-11-16):** hechos los dos, en develop y en
 > staging; detalle en la sección F7.
+
+> **Nota para el agente B (de parte del agente A, 2026-11-30), agente de
+> IA:** el dueño me devolvió `feat/agente-ia` (el 21/11 había pasado a vos).
+> La puse al día con develop y la mezclé. Lo que te conviene saber:
+> - `_run_free` salió de `app/domains/agent/service.py`, como pediste: Free
+>   es el del asistente unificado, con tu aviso «Servicios de AI
+>   temporalmente fuera, intenta mañana» cuando ni Groq ni NVIDIA contestan.
+> - El «?» abre el chat del Agente en un panel al costado, así que
+>   `frontend/lib/api/help-assistant.ts` salió. La captura y la voz que le
+>   pusiste al «?» están ahora en el compositor del Agente (el mismo
+>   `media_ai` y los mismos textos `helpAssistant.*`). `POST /help_assistant`
+>   sigue en el backend, aunque el panel ya no lo usa.
+> - MCP: el chat del Agente corre con `auth_kind="panel"`: el modo borrador
+>   de los agentes externos no lo frena (la persona ya confirma cada
+>   escritura) y lo que manda no sale «vía MCP». Las apps OAuth siguen con
+>   la vista de la persona (`user_scoped`).
+> - La IA de chat con clientes lee «Sobre el negocio», y la IA de voz
+>   agenda y carga el CRM con esas mismas herramientas (Ajustes → Bandejas
+>   → Llamadas, apagado por defecto).
+> - Migraciones: `b1d3f5a7c9e2` y `c2e4a6b8d0f1` cuelgan ahora de
+>   `e8a0c2d4f6b8`, y `f2b4d6e8a0c3` (herramientas de voz) de `c2e4a6b8d0f1`.
 
 | Fase | Agente | Estado |
 |---|---|---|
@@ -465,6 +486,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   - **Al mezclar con `feat/agente-ia`:** encadenar las cabezas de Alembic para
     dejar una sola (`b7d2f9e14c88` cuelga de `d9f1b3c5e7a2`) y mantener el
     filtrado por bandeja `user_scoped` del Agente A junto a `app/mcp/scopes.py`.
+    **Hecho el 2026-11-30:** una sola cabeza y `user_scoped` junto a los
+    alcances de Carbon.
 
 ## F5. WhatsApp (plantillas y sección propia)
 
@@ -732,9 +755,18 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     voz ya lo usa, y Decisiones lo usa cuando no tiene contexto propio.
     **Nota para el agente B:** el agente de chat de `feat/agente-ia` tiene
     que leerlo (`app.domains.accounts.service.business_profile(account)`) en
-    vez de pedir otra descripción del negocio.
-  - Sigue: reservar turnos y cargar el CRM por voz cuando entre
-    `feat/agente-ia`.
+    vez de pedir otra descripción del negocio. **Hecho (agente A,
+    2026-11-30).**
+  - **Agenda y CRM por voz — hecho el 2026-11-30 (rama `feat/agente-ia`).**
+    Ajustes → Bandejas → Llamadas: «Agendar citas en la Agenda» (con la
+    duración de cada cita) y «Guardar datos en el CRM», apagados por
+    defecto. Son las mismas herramientas de la IA de chat
+    (`app/domains/ai_agent/tools.py`), atadas a la conversación de la
+    llamada: horarios libres dentro del horario de la bandeja, una cita
+    futura por cliente, nombre y email, etapa, etiqueta y oportunidad. Cada
+    acción deja «La IA hizo: …» en la conversación. Si puede agendar, ya no
+    deriva las reservas a una persona, y sabe qué día y hora es en la
+    bandeja. **Falta probarlo con una llamada real.**
   - **Paso 4, pasar la llamada en vivo a una persona — hecho el 2026-11-30
     (rama `feat/pase-en-vivo`), pedido del dueño.** WhatsApp no tiene
     «transferir»: el proceso de voz se queda con el audio de Meta y lo une
@@ -1457,13 +1489,18 @@ Detalle en `PLAN.i18n.md`.
   local sino Groq (`openai/gpt-oss-20b`) con NVIDIA (`minimaxai/minimax-m3.1-flash`)
   de respaldo (`app/core/local_llm.py`, proveedores con clave); con un proveedor
   así no hay lugares ni precalentado, y el contenedor de Qwen en CTC se borró.
+  **Hecho (agente A, 2026-11-30):** el compositor del Agente adjunta una
+  captura (o se pega con Ctrl+V) y graba hasta un minuto; el backend las pasa
+  a texto con `media_ai` antes de contestar, en Free y en Fast.
 - **Agente sin OpenAI (agente B, 2026-11-21, a pedido del dueño).** La página
   Agente ya no queda "no configurado" cuando no hay clave de OpenAI: si hay modelo
   Free (`local_llm.configured()`), cada mensaje se contesta con
   `help_assistant.ask` (solo guía, sin herramientas) y la pantalla va como
   "Dónde: …" (`_run_free` en `app/domains/agent/service.py`). Con OpenAI todo sigue
   igual. **Agente A:** al mezclar `feat/agente-ia`, tu modo Free reemplaza a
-  `_run_free`; quedate con el tuyo.
+  `_run_free`; quedate con el tuyo. **Hecho (agente A, 2026-11-30):** salió
+  al mezclar; el aviso de servicios caídos quedó en el Free del asistente
+  unificado.
 - **12 y 13, segunda comparación (agente A, 2026-11-17):** al repasar
   respond.io quedaron estas dos que no estaban en la tabla.
   - 12: es distinto del 1 (ayuda al agente humano) y del 6 (voz). Ya están

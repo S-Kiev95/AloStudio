@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { SLOT_MINUTES } from "@/lib/api/agent-bots";
 import { usePlanAllows } from "@/lib/api/billing";
 import {
   AI_GREETING_MAX,
@@ -44,6 +45,9 @@ const EMPTY: Form = {
   ai_instructions: "",
   ai_voice: "",
   ai_transfer: false,
+  ai_can_book: false,
+  ai_slot_minutes: 60,
+  ai_can_update_crm: false,
 };
 
 const AI_MODE_LABEL: Record<CallAiMode, MessageKey> = {
@@ -61,7 +65,9 @@ type Flag =
   | "record"
   | "transcribe"
   | "missed_call_reply"
-  | "ai_transfer";
+  | "ai_transfer"
+  | "ai_can_book"
+  | "ai_can_update_crm";
 
 function problemKey(err: unknown): string {
   const code = (err as { body?: { code?: unknown } })?.body?.code;
@@ -131,6 +137,9 @@ export function WhatsappCallsCard({
       ai_instructions: data.ai_instructions ?? "",
       ai_voice: data.ai_voice ?? "",
       ai_transfer: data.ai_transfer ?? false,
+      ai_can_book: data.ai_can_book ?? false,
+      ai_slot_minutes: data.ai_slot_minutes ?? 60,
+      ai_can_update_crm: data.ai_can_update_crm ?? false,
     });
   }, [settings.data]);
 
@@ -173,11 +182,23 @@ export function WhatsappCallsCard({
       ai_instructions,
       ai_voice,
       ai_transfer,
+      ai_can_book,
+      ai_slot_minutes,
+      ai_can_update_crm,
       ...number
     } = form;
     // Without the voice AI set up only "off" is accepted: anything else is left as it is.
     const ai = aiAvailable
-      ? { ai_mode, ai_greeting, ai_instructions, ai_voice, ai_transfer }
+      ? {
+          ai_mode,
+          ai_greeting,
+          ai_instructions,
+          ai_voice,
+          ai_transfer,
+          ai_can_book,
+          ai_slot_minutes,
+          ai_can_update_crm,
+        }
       : ai_mode === "off"
         ? { ai_mode }
         : {};
@@ -324,6 +345,42 @@ export function WhatsappCallsCard({
                     disabled={!form.enabled}
                     label={t("calls.settings.aiTransfer")}
                     hint={t("calls.settings.aiTransferHint")}
+                  />
+                  <Toggle
+                    checked={form.ai_can_book}
+                    onChange={() => toggle("ai_can_book")}
+                    disabled={!form.enabled}
+                    label={t("aiAgent.canBook")}
+                    hint={t("aiAgent.canBookHint")}
+                  />
+                  {form.ai_can_book ? (
+                    <div className="space-y-1.5 pl-7">
+                      <Label htmlFor={`call-ai-slot-${inboxId}`}>{t("aiAgent.slotMinutes")}</Label>
+                      <Select
+                        id={`call-ai-slot-${inboxId}`}
+                        value={String(form.ai_slot_minutes)}
+                        disabled={!form.enabled}
+                        onChange={(e) => {
+                          setSaved(false);
+                          const minutes = Number(e.target.value);
+                          setForm((f) => ({ ...f, ai_slot_minutes: minutes }));
+                        }}
+                        className="max-w-[10rem]"
+                      >
+                        {SLOT_MINUTES.map((m) => (
+                          <option key={m} value={String(m)}>
+                            {t("aiAgent.minutes", { n: m })}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  ) : null}
+                  <Toggle
+                    checked={form.ai_can_update_crm}
+                    onChange={() => toggle("ai_can_update_crm")}
+                    disabled={!form.enabled}
+                    label={t("aiAgent.canUpdateCrm")}
+                    hint={t("calls.settings.aiToolsHint")}
                   />
                   <div className="space-y-1.5">
                     <Label htmlFor={`call-ai-voice-${inboxId}`}>{t("calls.settings.aiVoice")}</Label>

@@ -26,7 +26,7 @@ from app.domains.webhooks.presenters import present_webhook
 from app.domains.working_hours import service as hours_service
 from app.domains.working_hours.presenters import present_working_hour
 from app.mcp.context import current_mcp_context
-from app.mcp.permissions import requires
+from app.mcp.permissions import ensure_inbox_visible, requires
 
 
 async def _inbox(inbox_id: int) -> Inbox:
@@ -69,7 +69,7 @@ def _only_set(**values: Any) -> dict[str, Any]:
 def register(mcp: FastMCP) -> None:
     # --- automation rules -------------------------------------------------
     @mcp.tool(name="list_automation_rules")
-    @requires("admin")
+    @requires("admin", reads=True)
     async def list_automation_rules() -> dict[str, Any]:
         """The account's automation rules: event, conditions, actions and
         whether each is active."""
@@ -156,7 +156,7 @@ def register(mcp: FastMCP) -> None:
 
     # --- outgoing webhooks --------------------------------------------------
     @mcp.tool(name="list_webhooks")
-    @requires("admin")
+    @requires("admin", reads=True)
     async def list_webhooks() -> dict[str, Any]:
         """Webhooks the account sends its events to, with their signing
         secret."""
@@ -213,6 +213,7 @@ def register(mcp: FastMCP) -> None:
         """An inbox's business hours, one row per day of the week
         (0 = Sunday)."""
         inbox = await _inbox(inbox_id)
+        await ensure_inbox_visible(inbox_id)
         ctx = current_mcp_context()
         assert inbox.id is not None
         rows = await hours_service.list_for_inbox(ctx.session, inbox_id=inbox.id)
@@ -240,7 +241,7 @@ def register(mcp: FastMCP) -> None:
 
     # --- RSS autoposts and plugs --------------------------------------------
     @mcp.tool(name="list_autoposts")
-    @requires("admin")
+    @requires("admin", reads=True)
     async def list_autoposts() -> dict[str, Any]:
         """RSS feeds that publish (or draft) a post for each new item."""
         ctx = current_mcp_context()
@@ -265,7 +266,7 @@ def register(mcp: FastMCP) -> None:
         return present_autopost(autopost)
 
     @mcp.tool(name="list_plugs")
-    @requires("admin")
+    @requires("admin", reads=True)
     async def list_plugs() -> dict[str, Any]:
         """Automatic actions on published posts (for example: repost when a
         post passes N likes), with their recent runs."""
@@ -294,7 +295,7 @@ def register(mcp: FastMCP) -> None:
 
     # --- Help Center ----------------------------------------------------------
     @mcp.tool(name="list_help_centers")
-    @requires("admin")
+    @requires("admin", reads=True)
     async def list_help_centers() -> dict[str, Any]:
         """The account's Help Centers (portals); their ``slug`` is what the
         article tools take."""
@@ -304,7 +305,7 @@ def register(mcp: FastMCP) -> None:
         return {"help_centers": [present_portal(p) for p in rows]}
 
     @mcp.tool(name="list_articles")
-    @requires("admin")
+    @requires("admin", reads=True)
     async def list_articles(
         portal_slug: str, query: str | None = None, locale: str | None = None
     ) -> dict[str, Any]:

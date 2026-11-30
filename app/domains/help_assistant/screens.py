@@ -69,6 +69,7 @@ SCREENS: dict[str, Screen] = {
     "ajustes_conversions": Screen("Ajustes → Conversions API", "settings/conversions", admin=True),
     "ajustes_etapas": Screen("Ajustes → Etapas del contacto", "settings/lifecycle", admin=True),
     "ajustes_bots": Screen("Ajustes → Bots", "settings/agent_bots", admin=True),
+    "ajustes_derivacion": Screen("Ajustes → Derivación", "settings/handoff", admin=True),
     "ajustes_integraciones": Screen("Ajustes → Integraciones", "settings/integrations", admin=True),
     "ajustes_mcp": Screen("Ajustes → API y MCP", "settings/mcp_tokens", admin=True),
     "ajustes_oauth": Screen("Ajustes → Apps OAuth", "settings/oauth_apps"),

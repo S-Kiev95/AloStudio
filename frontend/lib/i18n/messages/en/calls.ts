@@ -121,6 +121,7 @@ export const calls: Strings<typeof es> = {
     aiVoice: "Voice",
     aiTransfer: "When they ask for a person, pass the call live",
     aiTransferHint: "Within business hours, the AI puts the customer on hold and it rings for the team. If nobody answers within 45 seconds, they are told we will call back and it is marked to call back.",
+    aiToolsHint: "It only fills in what's missing and leaves a line in the conversation saying what it did.",
     aiCostHint: "Each minute with the AI is taken from the account's AI credits.",
     title: "WhatsApp calls",
     intro: "Customers call the number and the team answers from the dashboard, with the computer's microphone. Receiving calls is free.",

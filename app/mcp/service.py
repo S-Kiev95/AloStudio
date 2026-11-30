@@ -145,6 +145,8 @@ async def resolve_token(
             session=session,
             app_name=grant.app_name,
             auth_kind="oauth",
+            # It acts as that person: their role's view of the account.
+            user_scoped=True,
         )
 
     hashed = hash_mcp_token(token_value)

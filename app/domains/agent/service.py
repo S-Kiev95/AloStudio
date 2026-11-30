@@ -1,16 +1,20 @@
-"""The agent chat turn: an OpenAI model with the publishing MCP tools.
+"""The agent chat turn: an OpenAI model with the MCP tools, as the user.
 
 A turn sends the chat history to the model and runs the tools it asks for
 until it answers in text. Read tools run right away. A tool that writes
-(create or cancel a publication) is first tried inside a savepoint that is
-rolled back, so an invalid proposal goes back to the model instead of to
-the user, and then waits as a ``pending`` row until the user confirms it
-(:func:`confirm_action`) or rejects it (:func:`reject_action`).
+waits as a ``pending`` row until the user confirms it
+(:func:`confirm_action`) or rejects it (:func:`reject_action`). Writes that
+stay in the database (``TRIAL_TOOLS``) are first tried inside a savepoint
+that is rolled back, so an invalid proposal goes back to the model instead
+of to the user; anything that messages a customer, calls Meta or notifies
+the panel is never run before the user confirms it.
 
 The tools are the MCP server's own (same descriptions, schemas and scope
-checks), run in-process as the chatting user, in their account, with a
-scope taken from their role: administrators write, agents only read, like
-the publications REST API.
+checks), run in-process as the chatting user, in their account, seeing what
+their role sees in the panel (``MCPContext.user_scoped``): an administrator
+the whole account, an agent the conversations of their inboxes. Tools the
+panel keeps to administrators (``requires(..., panel_admin=True)``) are not
+offered to agents.
 """
 
 from __future__ import annotations
@@ -18,7 +22,7 @@ from __future__ import annotations
 import json
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastmcp import FastMCP
@@ -26,11 +30,12 @@ from sqlalchemy import or_, update
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core import llm, local_llm
+from app.core import llm, local_llm, media_ai
 from app.core.config import get_settings
 from app.core.deps import AccountContext
 from app.core.errors import ChatwootHTTPException
-from app.core.i18n import user_locale
+from app.core.i18n import t, user_locale
+from app.domains.accounts.models import Account
 from app.domains.agent.models import (
     AGENT_ROLE_ASSISTANT,
     AGENT_ROLE_TOOL,
@@ -45,30 +50,37 @@ from app.domains.agent.models import (
 )
 from app.domains.usage.ai import ai_usage
 from app.mcp.context import MCPContext, bind_mcp_context, reset_mcp_context
+from app.mcp.permissions import permissions_of
 
 log = logging.getLogger(__name__)
 
-READ_TOOLS: tuple[str, ...] = (
-    "list_publication_channels",
-    "list_media",
-    "list_publications",
-    "get_publishing_analytics",
-)
-# Never run without the user's confirmation.
-WRITE_TOOLS: tuple[str, ...] = ("create_publication", "cancel_publication")
+# The proposals with a card of their own (presenters), and the only writes
+# whose whole effect stays in the database: they are tried in a savepoint
+# and rolled back before reaching the user. Every other write is proposed
+# as is and runs only once confirmed.
+PUBLICATION_TOOLS: frozenset[str] = frozenset({"create_publication", "cancel_publication"})
+TRIAL_TOOLS: frozenset[str] = PUBLICATION_TOOLS
 
 MAX_CONTENT_LENGTH = 4000
 # Model calls per turn; the last one has to answer in text.
-MAX_MODEL_CALLS = 6
+MAX_MODEL_CALLS = 8
 # Messages of context sent to the model.
 HISTORY_LIMIT = 40
 # A long tool result is cut for the model (the publications of a busy month).
 TOOL_RESULT_LIMIT = 12_000
 # How long a turn may hold its chat before another request can take it over.
-BUSY_TIMEOUT = timedelta(minutes=3)
+BUSY_TIMEOUT = timedelta(minutes=5)
 TITLE_LENGTH = 60
-# Date arguments of the publishing tools (see :func:`_localize_dates`).
-_DATE_ARGUMENTS: tuple[str, ...] = ("scheduled_for", "from", "to")
+# Date arguments of the tools (see :func:`_localize_dates`).
+_DATE_ARGUMENTS: tuple[str, ...] = (
+    "scheduled_for",
+    "scheduled_at",
+    "from",
+    "to",
+    "starts_at",
+    "ends_at",
+    "due_at",
+)
 
 _WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
@@ -83,7 +95,14 @@ _LANGUAGE_NAMES = {
     "ko": "coreano",
 }
 
+class _ToolCatalog(NamedTuple):
+    names: tuple[str, ...]  # sorted
+    reads: frozenset[str]
+    admin_only: frozenset[str]
+
+
 _server: FastMCP | None = None
+_catalog: _ToolCatalog | None = None
 
 
 def _mcp_server() -> FastMCP:
@@ -97,18 +116,78 @@ def _mcp_server() -> FastMCP:
     return _server
 
 
-def openai_ready() -> bool:
+def agent_enabled() -> bool:
+    """Fast works: the installation has an OpenAI key."""
     return bool(get_settings().openai_api_key)
 
 
-def agent_enabled() -> bool:
-    """OpenAI (guides and does), or else the free help model (only guides,
-    the same one the «?» uses)."""
-    return openai_ready() or local_llm.configured()
+# One assistant, two ways to answer (the «?» and the Agente menu, unified):
+# Free is the help assistant on the local model (guides, does nothing, no
+# cost); Fast is this agent on OpenAI (guides and does, spends).
+MODE_FREE = "free"
+MODE_FAST = "fast"
 
 
-def allowed_tools(ctx: AccountContext) -> tuple[str, ...]:
-    return READ_TOOLS + WRITE_TOOLS if ctx.is_administrator else READ_TOOLS
+def fast_allowed(account: Account) -> bool:
+    """Fast spends on OpenAI: an administrator of the account allows it
+    (the owner's decision, 2026-11-19; the same switch the «?» had)."""
+    from app.domains.help_assistant.service import fast_allowed as allowed
+
+    return agent_enabled() and allowed(account)
+
+
+def assistant_modes(account: Account) -> list[str]:
+    """What this account can answer with, Fast first (the default: it
+    does what is asked, Free only explains)."""
+    out = []
+    if fast_allowed(account):
+        out.append(MODE_FAST)
+    if local_llm.configured():
+        out.append(MODE_FREE)
+    return out
+
+
+def _pick_mode(account: Account, mode: str | None) -> str:
+    modes = assistant_modes(account)
+    if not modes:
+        raise _fast_not_allowed() if agent_enabled() else _unavailable()
+    if mode is None:
+        return modes[0]
+    if mode not in modes:
+        raise _unprocessable("Ese modo no está disponible.")
+    return mode
+
+
+async def _tool_catalog() -> _ToolCatalog:
+    """The MCP tools by what each one declared (``requires``). One that
+    declared nothing counts as a write for administrators only."""
+    global _catalog
+    if _catalog is None:
+        names: list[str] = []
+        reads: set[str] = set()
+        admin_only: set[str] = set()
+        for tool in await _mcp_server().list_tools(run_middleware=False):
+            names.append(tool.name)
+            declared = permissions_of(getattr(tool, "fn", None))
+            if declared is not None and declared.reads:
+                reads.add(tool.name)
+            if declared is None or declared.scope == "admin" or declared.panel_admin:
+                admin_only.add(tool.name)
+        _catalog = _ToolCatalog(tuple(sorted(names)), frozenset(reads), frozenset(admin_only))
+    return _catalog
+
+
+async def allowed_tools(ctx: AccountContext) -> tuple[str, ...]:
+    """What the user's role may use, sorted (a stable prefix for the
+    model's prompt cache)."""
+    catalog = await _tool_catalog()
+    if ctx.is_administrator:
+        return catalog.names
+    return tuple(name for name in catalog.names if name not in catalog.admin_only)
+
+
+async def is_read_tool(name: str) -> bool:
+    return name in (await _tool_catalog()).reads
 
 
 def _unavailable() -> ChatwootHTTPException:
@@ -118,6 +197,16 @@ def _unavailable() -> ChatwootHTTPException:
             "message": (
                 "El agente no está configurado: falta la clave de OpenAI en Ajustes → Instalación."
             )
+        },
+    )
+
+
+def _fast_not_allowed() -> ChatwootHTTPException:
+    return ChatwootHTTPException(
+        status_code=403,
+        detail={
+            "message": "El modo Fast lo tiene que permitir un administrador de la cuenta.",
+            "code": "agent.fast_not_allowed",
         },
     )
 
@@ -236,11 +325,16 @@ async def delete_thread(session: AsyncSession, thread: AgentThread) -> None:
 # Turns
 # ---------------------------------------------------------------------------
 async def start_thread(
-    session: AsyncSession, ctx: AccountContext, *, content: str, timezone: str | None
+    session: AsyncSession,
+    ctx: AccountContext,
+    *,
+    content: str,
+    timezone: str | None,
+    mode: str | None = None,
+    page: str | None = None,
 ) -> AgentThread:
     """A new chat with its first message, answered."""
-    if not agent_enabled():
-        raise _unavailable()
+    mode = _pick_mode(ctx.account, mode)
     text = _clean_content(content)
     thread = AgentThread(
         account_id=ctx.account.id,  # type: ignore[arg-type]
@@ -254,7 +348,7 @@ async def start_thread(
     session.add(AgentMessage(thread_id=thread.id, role=AGENT_ROLE_USER, content=text))  # type: ignore[arg-type]
     await session.commit()
     try:
-        await _run_model(session, ctx, thread)
+        await _answer(session, ctx, thread, text, mode=mode, page=page)
     except ChatwootHTTPException as exc:
         # The chat and its message are saved: say which one, so the client
         # can open it even though the model did not answer.
@@ -273,11 +367,12 @@ async def send_message(
     *,
     content: str,
     timezone: str | None,
+    mode: str | None = None,
+    page: str | None = None,
 ) -> None:
     """The user's next message, answered. A proposal still waiting for
     confirmation is dropped: the user answered it with words instead."""
-    if not agent_enabled():
-        raise _unavailable()
+    mode = _pick_mode(ctx.account, mode)
     text = _clean_content(content)
     zone = _zone_name(timezone)
     await _claim(session, thread)
@@ -293,17 +388,111 @@ async def send_message(
         session.add(thread)
         session.add(AgentMessage(thread_id=thread.id, role=AGENT_ROLE_USER, content=text))  # type: ignore[arg-type]
         await session.commit()
-        await _run_model(session, ctx, thread)
+        await _answer(session, ctx, thread, text, mode=mode, page=page)
     finally:
         await _release(session, thread)
+
+
+async def _answer(
+    session: AsyncSession,
+    ctx: AccountContext,
+    thread: AgentThread,
+    text: str,
+    *,
+    mode: str,
+    page: str | None,
+) -> None:
+    if mode == MODE_FREE:
+        await _answer_free(session, ctx, thread, text, page)
+    else:
+        await _run_model(session, ctx, thread, page=page)
+
+
+async def _answer_free(
+    session: AsyncSession, ctx: AccountContext, thread: AgentThread, text: str, page: str | None
+) -> None:
+    """Free: the help assistant on the local model answers how to do it;
+    it can't use tools, so it never does it. Its screen goes as a link."""
+    from app.domains.help_assistant import service as help_assistant
+
+    locale = user_locale(ctx.user)
+    try:
+        reply = await help_assistant.ask(
+            text, page=page, is_admin=ctx.is_administrator, mode=help_assistant.FREE
+        )
+    except ValueError as exc:
+        raise ChatwootHTTPException(
+            status_code=502, detail={"message": t(locale, "agent.free.failed")}
+        ) from exc
+    except local_llm.LocalLlmError as exc:
+        log.warning("agent: free answer failed: %s", exc)
+        if local_llm.hosted():
+            # Every free provider (Groq, NVIDIA) was asked and none answered.
+            key = "agent.free.down"
+        else:
+            key = "agent.free.busy" if exc.code == "timeout" else "agent.free.failed"
+        raise ChatwootHTTPException(status_code=502, detail={"message": t(locale, key)}) from exc
+    parts = [reply["answer"]]
+    screen = reply.get("screen")
+    if isinstance(screen, dict) and screen.get("key"):
+        parts.append(screen_token(str(screen["key"])))
+    if reply.get("note"):
+        parts.append(str(reply["note"]))
+    if MODE_FAST in assistant_modes(ctx.account):
+        parts.append(t(locale, "agent.free.fast_hint"))
+    session.add(
+        AgentMessage(thread_id=thread.id, role=AGENT_ROLE_ASSISTANT, content="\n".join(parts))
+    )
+    await session.commit()
+
+
+async def media_question(
+    ctx: AccountContext, content: str, *, image: str | None, audio: str | None
+) -> str:
+    """The person's message with their voice question and their screenshot
+    as text (NVIDIA, then Groq), so both modes read them: what was heard
+    goes first, in quotes; what the screenshot shows, last."""
+    if not image and not audio:
+        return content
+    locale = user_locale(ctx.user)
+    if not media_ai.available():
+        raise _unprocessable(t(locale, "agent.media.off"))
+    parts = [content.strip()]
+    try:
+        if audio:
+            mime, data = media_ai.from_data_url(audio)
+            media_ai.check("audio", mime, data)
+            heard = await media_ai.transcribe(data, mime)
+            parts.insert(0, f"«{heard}»")
+        if image:
+            mime, data = media_ai.from_data_url(image)
+            media_ai.check("image", mime, data)
+            seen = await media_ai.describe(data, mime)
+            parts.append(f"({t(locale, 'agent.media.seen', text=seen)})")
+    except media_ai.MediaRejected as exc:
+        raise _unprocessable(t(locale, f"agent.media.{exc.code}")) from exc
+    except media_ai.MediaAiDown as exc:
+        raise ChatwootHTTPException(
+            status_code=503, detail={"message": t(locale, "agent.free.down")}
+        ) from exc
+    return "\n".join(part for part in parts if part)
+
+
+def screen_token(key: str) -> str:
+    """How an answer points to a screen of the panel; the presenter turns
+    it into a link (``agent.presenters``)."""
+    return f"[[pantalla:{key}]]"
 
 
 async def confirm_action(
     session: AsyncSession, ctx: AccountContext, thread: AgentThread, action_id: str
 ) -> None:
-    """Run the proposal the user confirmed, then let the agent follow up."""
+    """Run the proposal the user confirmed, then let the agent follow up
+    (only Fast proposes anything)."""
     if not agent_enabled():
         raise _unavailable()
+    if not fast_allowed(ctx.account):
+        raise _fast_not_allowed()
     await _claim(session, thread)
     try:
         row = await pending_row(session, thread.id)  # type: ignore[arg-type]
@@ -376,16 +565,15 @@ async def _release(session: AsyncSession, thread: AgentThread) -> None:
         log.exception("agent: could not release thread %s", thread.id)
 
 
-async def _run_model(session: AsyncSession, ctx: AccountContext, thread: AgentThread) -> None:
+async def _run_model(
+    session: AsyncSession, ctx: AccountContext, thread: AgentThread, *, page: str | None = None
+) -> None:
     """Call the model until it answers in text or proposes a write."""
-    if not openai_ready():
-        await _run_free(session, ctx, thread)
-        return
-    names = allowed_tools(ctx)
+    names = await allowed_tools(ctx)
     tools = await _tool_specs(names)
     for step in range(MAX_MODEL_CALLS):
         rows = await _history(session, thread.id)  # type: ignore[arg-type]
-        messages = [{"role": "system", "content": _system_prompt(ctx, thread)}]
+        messages = [{"role": "system", "content": _system_prompt(ctx, thread, page)}]
         messages += [m for m in (_as_openai(r) for r in rows) if m is not None]
         try:
             with ai_usage(session, ctx.account.id, "agent"):
@@ -415,43 +603,6 @@ async def _run_model(session: AsyncSession, ctx: AccountContext, thread: AgentTh
         await session.commit()
         if not calls or proposed:
             return
-
-
-async def _run_free(session: AsyncSession, ctx: AccountContext, thread: AgentThread) -> None:
-    """No OpenAI key: the last question goes to the free help model (Groq,
-    NVIDIA or the local one), which only explains how to do it."""
-    from app.domains.help_assistant import service as help_service
-
-    rows = await _history(session, thread.id)  # type: ignore[arg-type]
-    question = next((r.content for r in reversed(rows) if r.role == AGENT_ROLE_USER), "")
-    try:
-        answer = await help_service.ask(
-            question or "",
-            is_admin=ctx.is_administrator,
-            session=session,
-            account_id=ctx.account.id,
-        )
-    except (ValueError, local_llm.LocalLlmError) as exc:
-        log.warning("agent: thread %s free model failed: %s", thread.id, exc)
-        message = (
-            "Servicios de AI temporalmente fuera, intenta mañana."
-            if local_llm.hosted()
-            else "El agente no respondió. Probá de nuevo en un momento."
-        )
-        raise ChatwootHTTPException(status_code=502, detail={"message": message}) from exc
-    text = answer["answer"]
-    if answer.get("screen"):
-        text += f"\n\nDónde: {answer['screen']['label']}"
-    if answer.get("note"):
-        text += f"\n\n{answer['note']}"
-    session.add(
-        AgentMessage(
-            thread_id=thread.id,  # type: ignore[arg-type]
-            role=AGENT_ROLE_ASSISTANT,
-            content=text,
-        )
-    )
-    await session.commit()
 
 
 async def _handle_call(
@@ -487,7 +638,7 @@ async def _handle_call(
         row.status = TOOL_STATUS_ERROR
         row.content = _dump({"error": f"La herramienta {name} no está disponible."})
         return proposed
-    if name not in WRITE_TOOLS:
+    if await is_read_tool(name):
         ok, result = await _run_tool(session, ctx, name, arguments, keep=True)
         row.status = TOOL_STATUS_DONE if ok else TOOL_STATUS_ERROR
         row.content = _dump(result)
@@ -496,11 +647,12 @@ async def _handle_call(
         row.status = TOOL_STATUS_ERROR
         row.content = _dump({"error": "Proponé una sola acción por vez."})
         return proposed
-    ok, result = await _run_tool(session, ctx, name, arguments, keep=False)
-    if not ok:
-        row.status = TOOL_STATUS_INVALID
-        row.content = _dump(result)
-        return proposed
+    if name in TRIAL_TOOLS:
+        ok, result = await _run_tool(session, ctx, name, arguments, keep=False)
+        if not ok:
+            row.status = TOOL_STATUS_INVALID
+            row.content = _dump(result)
+            return proposed
     row.status = TOOL_STATUS_PENDING
     return True
 
@@ -555,29 +707,40 @@ async def _run_tool(
     only when ``keep`` (a trial run of a proposal leaves nothing behind).
     Returns ``(ok, result)``; a failure is ``{"error": ...}`` for the model."""
     tool = await _mcp_server().get_tool(name)
-    if tool is None or name not in allowed_tools(ctx):
+    if tool is None or name not in await allowed_tools(ctx):
         return False, {"error": f"La herramienta {name} no está disponible."}
     binding = bind_mcp_context(
         MCPContext(
             user=ctx.user,
             account=ctx.account,
-            scope="write" if ctx.is_administrator else "read",
+            # The role decides (allowed_tools and the tools' own visibility
+            # checks); the scope only has to let those tools run.
+            scope="admin" if ctx.is_administrator else "write",
             session=session,
+            auth_kind="panel",
+            user_scoped=True,
         )
     )
     savepoint = await session.begin_nested()
     try:
         result = await tool.run(arguments)
     except Exception as exc:  # noqa: BLE001 — the model reads it and adjusts
-        await savepoint.rollback()
+        if savepoint.is_active:
+            await savepoint.rollback()
         log.info("agent: tool %s failed: %s", name, exc)
         return False, {"error": _error_text(exc)}
     finally:
         reset_mcp_context(binding)
-    if keep:
-        await savepoint.commit()
-    else:
-        await savepoint.rollback()
+    # Some services commit on their own (sending an Instagram attachment,
+    # retrying a publication): the savepoint is gone and what they did
+    # already happened, so there is nothing left to keep or undo.
+    if savepoint.is_active:
+        if keep:
+            await savepoint.commit()
+        else:
+            await savepoint.rollback()
+    elif not keep:
+        log.error("agent: trial of %s committed on its own and could not be undone", name)
     payload = result.structured_content
     if not isinstance(payload, dict):
         text = "\n".join(getattr(part, "text", "") for part in result.content)
@@ -634,18 +797,49 @@ def _as_openai(row: AgentMessage) -> dict[str, Any] | None:
     return {"role": "tool", "tool_call_id": row.tool_call_id, "content": row.content or ""}
 
 
-def _system_prompt(ctx: AccountContext, thread: AgentThread) -> str:
+def _help_reference() -> list[str]:
+    """AloStudio's own help (the same the «?» uses) and the real screens,
+    so it can also guide. Always the same: it goes first in the prompt, the
+    part OpenAI caches."""
+    from app.domains.help_assistant import knowledge
+    from app.domains.help_assistant.screens import SCREENS
+
+    screens = "\n".join(f"{key}: {screen.label}" for key, screen in SCREENS.items())
+    help_text = "\n".join(f"## {s.title}\n{s.text}" for s in knowledge.sections())
+    return ["PANTALLAS:", screens, "", "AYUDA DE ALOSTUDIO:", help_text, ""]
+
+
+def _help_rules(page: str | None) -> list[str]:
+    from app.domains.help_assistant import service as help_assistant
+    from app.domains.help_assistant.screens import SCREENS
+
+    lines = [
+        "- Si preguntan cómo se hace algo en AloStudio, respondé con la AYUDA DE "
+        "ALOSTUDIO de arriba (no inventes menús ni botones) y, si lo podés hacer "
+        "con tus herramientas, ofrecé hacerlo. Para llevar a una pantalla "
+        f"escribí {screen_token('clave')} con una clave de PANTALLAS; la app lo "
+        "muestra como enlace.",
+    ]
+    here = help_assistant.screen_for(page)
+    if here is not None:
+        lines.append(f"- La persona está en la pantalla {SCREENS[here].label} ({here}).")
+    return lines
+
+
+def _system_prompt(ctx: AccountContext, thread: AgentThread, page: str | None = None) -> str:
     zone = ZoneInfo(thread.timezone or "UTC")
     now = datetime.now(zone)
     offset = now.strftime("%z")
+    role = "administrador" if ctx.is_administrator else "agente"
     lines = [
         f'Sos el agente de AloStudio de la cuenta "{ctx.account.name}". '
-        f"Hablás con {ctx.user.name or 'un usuario de la cuenta'}.",
+        f"Hablás con {ctx.user.name or 'un usuario de la cuenta'}, que es "
+        f"{role} de la cuenta.",
         f"Ahora es {_WEEKDAYS[now.weekday()]} {now:%Y-%m-%d %H:%M} en la zona "
         f"{zone.key} (UTC{offset[:3]}:{offset[3:]}).",
-        "Ayudás a armar y programar publicaciones en las redes conectadas de la "
-        "cuenta, a revisar qué hay programado y a contar cómo les fue a las "
-        "publicaciones.",
+        "Ayudás con lo que se hace en AloStudio: buscar y responder "
+        "conversaciones, contactos, CRM, Agenda, productos, publicaciones y "
+        "reportes, con las herramientas que tenés.",
         "",
         "Reglas:",
         "- Respondé en el idioma en que te escribe el usuario, breve y claro, "
@@ -653,50 +847,61 @@ def _system_prompt(ctx: AccountContext, thread: AgentThread) -> str:
         "(nada de **, #, tablas ni enlaces entre corchetes). "
         f"Tiene la app en {_LANGUAGE_NAMES[user_locale(ctx.user)]}: si no se "
         "entiende en qué idioma escribe, usá ese.",
-        "- Antes de crear una publicación consultá los canales con "
-        "list_publication_channels y usá solo sus id. Nunca inventes ids. Un "
-        'canal con status "reconnect" no puede publicar: avisale al usuario.',
-        "- Para usar imágenes o videos buscalos con list_media y pasalos como "
-        '{"media_id": id}. No podés generar imágenes ni videos.',
-        "- Si falta un dato imprescindible (en qué canales, cuándo), "
-        'preguntalo. "Todos mis canales" son todos los que pueden publicar.',
+        "- Usá solo ids que te devolvieron las herramientas (list_..., "
+        "search_..., show_...). Nunca inventes ids. Si hay varios candidatos, "
+        "preguntá cuál.",
+        "- Lo que cambia algo (mandar un mensaje, asignar, agendar, crear o "
+        "borrar) lo confirma el usuario en una tarjeta que le muestra la app. "
+        "Antes de llamar a esa herramienta explicá en una línea qué vas a "
+        "hacer; no pidas confirmación en el texto. Si la rechaza o pide "
+        "cambios, armá otra propuesta.",
+        "- Un mensaje a un cliente lo lee el cliente: escribilo como lo "
+        "escribiría la persona del equipo.",
         "- Las fechas que mandes a las herramientas van en ISO 8601 con la "
-        "zona del usuario. Sin scheduled_for la publicación sale en los "
-        "próximos minutos: dejalo vacío solo si el usuario pide publicar ya.",
-        "- Si una herramienta devuelve un error (por ejemplo un texto más "
-        "largo de lo que acepta una red), corregí la propuesta y probá de "
-        "nuevo, o explicale al usuario qué pasa.",
-        "- No tenés acceso a la bandeja de mensajes ni a los contactos.",
+        "zona del usuario. Para publicar: sin scheduled_for la publicación "
+        "sale en los próximos minutos.",
+        "- Si una herramienta devuelve un error, corregí y probá de nuevo, o "
+        "explicale al usuario qué pasa.",
+        "- Para publicar, consultá los canales con list_publication_channels "
+        "(uno con status \"reconnect\" no puede publicar) y las imágenes o "
+        "videos con list_media; pasalos como {\"media_id\": id}. No podés "
+        "generar imágenes ni videos.",
     ]
     if ctx.is_administrator:
         lines.append(
-            "- Crear y borrar publicaciones lo confirma el usuario en una "
-            "tarjeta que le muestra la app. No pidas confirmación en el "
-            "texto: llamá a la herramienta con la propuesta completa y la "
-            "app se la muestra. Si la rechaza o pide cambios, armá otra."
+            "- Es administrador: ve toda la cuenta y puede cambiar la "
+            "configuración que exponen las herramientas."
         )
     else:
         lines.append(
-            "- Este usuario no es administrador: podés consultar "
-            "publicaciones y estadísticas, pero no crear ni borrar. Si lo "
-            "pide, decile que lo tiene que hacer un administrador."
+            "- Es agente: ve y toca solo las conversaciones de sus bandejas. "
+            "La configuración de la cuenta (productos, campañas, etiquetas "
+            "nuevas, Instagram, publicaciones, automatizaciones) la cambia un "
+            "administrador: si lo pide, decíselo."
         )
-    return "\n".join(lines)
+    lines += _help_rules(page)
+    return "\n".join(_help_reference() + lines)
 
 
 __all__ = [
     "MAX_CONTENT_LENGTH",
-    "READ_TOOLS",
-    "WRITE_TOOLS",
+    "MODE_FAST",
+    "MODE_FREE",
+    "PUBLICATION_TOOLS",
+    "TRIAL_TOOLS",
     "agent_enabled",
     "allowed_tools",
+    "assistant_modes",
     "confirm_action",
     "delete_thread",
+    "fast_allowed",
     "get_thread",
+    "is_read_tool",
     "list_threads",
     "pending_row",
     "pending_thread_ids",
     "reject_action",
+    "screen_token",
     "send_message",
     "start_thread",
     "thread_messages",

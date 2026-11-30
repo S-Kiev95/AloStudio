@@ -121,6 +121,7 @@ export const calls: Strings<typeof es> = {
     aiVoice: "Stimme",
     aiTransfer: "Wenn nach einer Person gefragt wird, den Anruf live durchstellen",
     aiTransferHint: "Während der Geschäftszeiten hält die KI den Kunden in der Warteschleife und es klingelt beim Team. Nimmt innerhalb von 45 Sekunden niemand ab, erfährt er, dass zurückgerufen wird, und der Anruf wird zum Rückruf markiert.",
+    aiToolsHint: "Sie ergänzt nur, was fehlt, und vermerkt im Gespräch, was sie getan hat.",
     aiCostHint: "Jede Minute mit der KI wird von den KI-Guthaben des Kontos abgezogen.",
     title: "WhatsApp-Anrufe",
     intro: "Kundinnen und Kunden rufen die Nummer an, das Team nimmt im Dashboard mit dem Mikrofon des Computers an. Anrufe empfangen ist kostenlos.",

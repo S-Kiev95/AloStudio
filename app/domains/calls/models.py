@@ -247,3 +247,15 @@ class CallInboxSettings(TimestampMixin, table=True):
     ai_transfer: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
     )
+    # What the voice AI may do besides talking, off until an administrator
+    # allows it, with the chat AI's own tools (``app.domains.ai_agent.tools``):
+    # book in the Agenda inside the inbox's hours (appointments of
+    # ``ai_slot_minutes``, 60 when unset) and write the caller's data,
+    # stage, labels and opportunities.
+    ai_can_book: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
+    )
+    ai_slot_minutes: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
+    ai_can_update_crm: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
+    )

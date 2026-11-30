@@ -169,6 +169,11 @@ export type CallSettings = {
   ai_voices: string[];
   /** When the customer asks for a person, pass the call live (in hours). */
   ai_transfer: boolean;
+  /** The voice AI books in the Agenda (appointments of ``ai_slot_minutes``). */
+  ai_can_book?: boolean;
+  ai_slot_minutes?: number;
+  /** The voice AI writes the caller's data, stage, labels and opportunities. */
+  ai_can_update_crm?: boolean;
 };
 
 export type CallAiMode = "off" | "always" | "after_hours" | "no_answer";
@@ -194,6 +199,9 @@ export type CallSettingsInput = {
   ai_instructions?: string;
   ai_voice?: string;
   ai_transfer?: boolean;
+  ai_can_book?: boolean;
+  ai_slot_minutes?: number;
+  ai_can_update_crm?: boolean;
 };
 
 /** Languages Meta can read the recording notice in. */

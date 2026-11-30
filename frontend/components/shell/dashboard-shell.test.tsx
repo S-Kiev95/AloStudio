@@ -17,11 +17,9 @@ vi.mock("@/lib/api/inboxes", () => ({
   useHasWhatsappInbox: () => false,
 }));
 
-vi.mock("@/lib/api/help-assistant", () => ({
-  useHelpAssistant: () => ({ data: null }),
-  useAskHelp: () => ({ mutate: vi.fn(), isPending: false }),
-  useAllowFastHelp: () => ({ mutate: vi.fn(), isPending: false }),
-  helpProblemKey: () => "helpAssistant.problems.failed",
+// The «?» opens the Agent: hidden while the account has no mode.
+vi.mock("@/lib/api/agent", () => ({
+  useAgentStatus: () => ({ data: null }),
 }));
 
 vi.mock("@/lib/api/notifications", () => ({

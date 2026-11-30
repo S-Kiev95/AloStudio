@@ -118,6 +118,7 @@ export const calls = {
     aiVoice: "Voz",
     aiTransfer: "Si piden una persona, pasar la llamada en vivo",
     aiTransferHint: "Dentro del horario de atención, la IA deja al cliente en espera y suena para el equipo. Si nadie atiende en 45 segundos, le avisa que lo llaman y la marca para devolver.",
+    aiToolsHint: "Solo completa lo que falta y deja una línea en la conversación con lo que hizo.",
     aiCostHint: "Cada minuto con la IA se descuenta de los créditos de IA de la cuenta.",
     title: "Llamadas de WhatsApp",
     intro: "Los clientes llaman al número y el equipo atiende desde el panel, con el micrófono de la computadora. Recibir llamadas es gratis.",
