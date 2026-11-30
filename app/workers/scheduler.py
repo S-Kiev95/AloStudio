@@ -545,6 +545,10 @@ class WorkerSettings:
 
         from app.workers.contact_avatars import refresh_stale_avatars_task
         from app.workers.email_poll import fetch_imap_inboxes_task
+        from app.workers.forecasts import (
+            FORECASTS_JOB_TIMEOUT_SECONDS,
+            compute_forecasts_task,
+        )
         from app.workers.help_assistant import warm_help_assistant_task
         from app.workers.message_embeddings import embed_messages_task
         from app.workers.publishing import (
@@ -619,6 +623,15 @@ class WorkerSettings:
                 hour={1, 7, 13, 19},
                 minute={41},
                 timeout=METRICS_JOB_TIMEOUT_SECONDS,
+            ),
+            # Forecasts (F18), once a night when the previous day is
+            # complete in the Americas (06:13 UTC, 03:13 in Uruguay) and
+            # before the 03:30 backup. A no-op until FORECAST_PYTHON is set.
+            cron(
+                compute_forecasts_task,
+                hour={6},
+                minute={13},
+                timeout=FORECASTS_JOB_TIMEOUT_SECONDS,
             ),
         ]
 

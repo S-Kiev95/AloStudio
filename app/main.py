@@ -65,6 +65,7 @@ from app.domains.email.signatures_router import router as email_signatures_route
 from app.domains.email.templates_router import router as email_templates_router
 from app.domains.facebook.connect_router import router as facebook_connect_router
 from app.domains.facebook.router import router as facebook_webhook_router
+from app.domains.forecasts.router import router as forecasts_router
 from app.domains.google_calendar.router import router as google_calendar_router
 from app.domains.handoff.router import router as handoff_router
 from app.domains.help_assistant.router import router as help_assistant_router
@@ -337,6 +338,7 @@ def create_app() -> FastAPI:
     app.include_router(whatsapp_business_router)
     app.include_router(whatsapp_catalog_router)
     app.include_router(usage_router)
+    app.include_router(forecasts_router)
     # Facebook Messenger webhook (Phase 5d). ``/webhooks/fb_messenger``
     # — installation-wide verify token via ``settings.fb_verify_token``
     # (env var FB_VERIFY_TOKEN), single endpoint shared across every

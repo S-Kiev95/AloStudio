@@ -120,6 +120,15 @@ class Settings(BaseSettings):
     # seconds instead of 15 (audit of 2026-11-26, H4).
     embeddings_service_query_timeout: float = 4.0
 
+    # --- forecasts (F18, TimesFM 2.5)
+    # Python of the separate environment with torch and timesfm
+    # (``.venv-forecast``, installed by ops/forecast/instalar.sh). The worker
+    # runs it at night as a child process that loads the model (~2 GB),
+    # predicts and exits. Empty → no forecasts: the panel shows only the past.
+    forecast_python: str = ""
+    forecast_threads: int = 2
+    forecast_timeout_seconds: float = 1800.0
+
     # --- voice-note transcription (F8)
     # Read by the transcription worker only (``arq app.workers.transcription
     # .WorkerSettings``, dependency group ``transcription``); without that

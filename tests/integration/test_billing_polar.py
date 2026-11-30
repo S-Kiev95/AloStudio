@@ -287,7 +287,13 @@ async def test_polar_validation_errors_read_plainly(client, db_session):
 
 
 BASIC = {"plan": "basic", "channels": "meta", "whatsapp_calls": False, "usage_cap_usd_cents": 500}
-MAX = {"plan": "max", "channels": "all", "whatsapp_calls": True, "usage_cap_usd_cents": 4000}
+MAX = {
+    "plan": "max",
+    "channels": "all",
+    "whatsapp_calls": True,
+    "forecasts": True,
+    "usage_cap_usd_cents": 4000,
+}
 
 
 async def _with_plan(db_session, account_id: int, features: dict) -> None:
@@ -683,16 +689,27 @@ async def test_the_status_says_what_the_plan_includes(multitenant, client, db_se
     assert "telegram" not in allows["inbox_channels"] and "whatsapp" in allows["inbox_channels"]
     assert allows["networks"] == ["facebook_page", "instagram", "threads"]
     assert allows["whatsapp_calls"] is False
+    assert allows["forecasts"] is False
     await _with_plan(db_session, owner.account.id, MAX)
     allows = (await client.get(url, headers=headers)).json()["allows"]
-    assert allows == {"inbox_channels": None, "networks": None, "whatsapp_calls": True}
+    assert allows == {
+        "inbox_channels": None,
+        "networks": None,
+        "whatsapp_calls": True,
+        "forecasts": True,
+    }
 
 
 async def test_a_single_tenant_install_includes_everything(client, db_session):
     owner, headers = await _owner(db_session, "-allows-st")
     await _with_plan(db_session, owner.account.id, BASIC)
     allows = (await client.get(f"/api/v1/accounts/{owner.account.id}/billing", headers=headers)).json()["allows"]
-    assert allows == {"inbox_channels": None, "networks": None, "whatsapp_calls": True}
+    assert allows == {
+        "inbox_channels": None,
+        "networks": None,
+        "whatsapp_calls": True,
+        "forecasts": True,
+    }
 
 
 async def test_one_free_trial_per_account(client, db_session):
