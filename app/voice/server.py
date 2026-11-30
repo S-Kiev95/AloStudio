@@ -15,7 +15,7 @@ import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -74,6 +74,8 @@ class CallSpec(BaseModel):
     opening: str = Field(default="", max_length=1000)
     # Seconds to let Meta's recording notice play before greeting.
     opening_delay: float = Field(default=0, ge=0, le=20)
+    # Agenda and CRM tools the inbox allows: ``{name, description, parameters}``.
+    tools: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
 
 
 class AgentAnswer(BaseModel):
@@ -104,6 +106,7 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
         opening_delay=spec.opening_delay,
         voice=spec.voice,
         model=spec.model,
+        tools=spec.tools,
         on_done=lambda: _calls.pop(spec.provider_call_id, None),
     )
     _calls[spec.provider_call_id] = call

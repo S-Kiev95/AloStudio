@@ -38,7 +38,8 @@ import contextlib
 import logging
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -67,6 +68,9 @@ from app.domains.calls.models import (
 )
 from app.domains.conversations.models import CONVERSATION_STATUS_OPEN, Conversation
 
+if TYPE_CHECKING:
+    from app.domains.ai_agent.gate import AiConfig
+
 log = logging.getLogger(__name__)
 
 TASK_NAME = "voice_answer_call_task"
@@ -83,6 +87,19 @@ USAGE_PURPOSE = "voice_call"
 NOTICE_WAIT_SECONDS = 8
 # A person who wrote to the customer this recently is on the conversation.
 HUMAN_REPLY_WINDOW = timedelta(hours=24)
+# The chat AI's tools the voice AI can use (``app.domains.ai_agent.tools``),
+# each one only when the inbox allows it.
+VOICE_TOOLS = frozenset(
+    {
+        "list_free_times",
+        "book_appointment",
+        "save_contact_details",
+        "set_contact_stage",
+        "add_label",
+        "create_opportunity",
+    }
+)
+_WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 # Gemini Live list prices, USD per 1M tokens (text in, audio in, text out,
 # audio out), read on 2026-11-25 at https://aistudio.google.com/docs/pricing.
 _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
@@ -106,6 +123,19 @@ def ready() -> bool:
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+async def _local_now(session: AsyncSession, inbox_id: int) -> str:
+    """Now in the inbox's zone, with the weekday: «el martes» is a date."""
+    from app.domains.inboxes.models import Inbox
+
+    inbox = await session.get(Inbox, inbox_id)
+    try:
+        zone = ZoneInfo((inbox.timezone if inbox is not None else None) or "UTC")
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = ZoneInfo("UTC")
+    now = _now().astimezone(zone)
+    return f"{_WEEKDAYS[now.weekday()]} {now:%Y-%m-%d %H:%M} ({zone.key})"
 
 
 # ---------------------------------------------------------------------------
@@ -294,6 +324,8 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
         await calls.release(session, call=call)
         return "not_ready"
     spec = {
+        # Agenda and CRM, as far as the inbox allows (empty: talk only).
+        "tools": tool_specs(row),
         "call_id": call.id,
         "provider_call_id": call.provider_call_id,
         "account_id": call.account_id,
@@ -435,6 +467,92 @@ async def _products(session: AsyncSession, account_id: int) -> str:
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------------------------
+# Agenda and CRM: the chat AI's tools, bound to the call's conversation
+# ---------------------------------------------------------------------------
+def slot_minutes(row: CallInboxSettings | None) -> int:
+    from app.domains.ai_agent.gate import SLOT_MINUTES, SLOT_MINUTES_DEFAULT
+
+    value = row.ai_slot_minutes if row is not None else None
+    return value if value in SLOT_MINUTES else SLOT_MINUTES_DEFAULT
+
+
+def tool_config(row: CallInboxSettings) -> AiConfig:
+    """What the voice AI may do, as the chat AI's tools read it. Live: a
+    call can't wait for a person to approve each step."""
+    from app.domains.ai_agent.gate import RESPOND_ALWAYS, AiConfig
+    from app.domains.ai_agent.models import MODE_LIVE
+
+    return AiConfig(
+        instructions="",
+        mode=MODE_LIVE,
+        respond_when=RESPOND_ALWAYS,
+        can_book=bool(row.ai_can_book),
+        slot_minutes=slot_minutes(row),
+        can_update_crm=bool(row.ai_can_update_crm),
+    )
+
+
+def tool_specs(row: CallInboxSettings) -> list[dict[str, Any]]:
+    """The Agenda and CRM tools this inbox allows, as ``{name, description,
+    parameters}``. The knowledge goes in the instructions and the voice has
+    its own hand-off, so those chat tools stay out."""
+    from app.domains.ai_agent import tools as ai_tools
+
+    return [
+        dict(spec["function"])
+        for spec in ai_tools.specs_for(tool_config(row))
+        if spec["function"]["name"] in VOICE_TOOLS
+    ]
+
+
+async def run_tool(
+    session: AsyncSession, *, provider_call_id: str, name: str, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """One tool the voice AI asked for, on the call's conversation, with
+    what the inbox allows now. Each write leaves «La IA hizo: …» there."""
+    from app.domains.ai_agent import tools as ai_tools
+
+    call = await calls.by_provider_id(session, provider_call_id)
+    if call is None or call.status in FINAL_STATUSES:
+        return {"error": "La llamada ya terminó."}
+    row = await calls.inbox_settings(session, call.inbox_id)
+    conversation = await session.get(Conversation, call.conversation_id)
+    if row is None or conversation is None or name not in VOICE_TOOLS:
+        return {"error": f"La herramienta {name} no existe."}
+    run = ai_tools.ToolRun(conversation=conversation, config=tool_config(row), live=True)
+    result = await ai_tools.run_tool(session, run, name, arguments)
+    log.info(
+        "calls.voice.tool call_id=%s tool=%s ok=%s", call.id, name, "error" not in result
+    )
+    return result
+
+
+def _tool_rules(row: CallInboxSettings) -> list[str]:
+    rules = []
+    if row.ai_can_book:
+        rules.append(
+            "- Podés agendar citas en la Agenda. Primero usá list_free_times y ofrecé solo "
+            "esos horarios, de a dos o tres y dichos como se habla (el martes 3 a las diez "
+            "y media). Repetí el día y la hora que eligió el cliente, esperá que diga que "
+            "sí y recién ahí usá book_appointment. Después decile que quedó agendada."
+        )
+    if row.ai_can_update_crm:
+        rules.append(
+            "- Si el cliente te dice su nombre o su email, guardalo con "
+            "save_contact_details (el email, letra por letra, repetido para confirmarlo). "
+            "Si muestra interés concreto en comprar, creá una oportunidad con "
+            "create_opportunity. Podés mover su etapa con set_contact_stage o poner una "
+            "etiqueta con add_label cuando corresponda, solo de las que ya existen."
+        )
+    if rules:
+        rules.append(
+            "- Si una herramienta da un error, explicáselo al cliente en simple y ofrecé "
+            "que una persona lo contacte."
+        )
+    return rules
+
+
 async def build_instructions(session: AsyncSession, call: Call, row: CallInboxSettings) -> str:
     """The AI's system instruction for this call."""
     from app.domains.contacts.models import Contact
@@ -442,6 +560,12 @@ async def build_instructions(session: AsyncSession, call: Call, row: CallInboxSe
     business = await _business_name(session, call.account_id)
     contact = await session.get(Contact, call.contact_id) if call.contact_id else None
     opening = opening_line(business, row)
+    # What it hands to a person: booking only when it can't book itself.
+    needs_person = (
+        "un reclamo, un pago, inscribirse, comprar, o algo que no podés resolver"
+        if row.ai_can_book
+        else "un reclamo, un pago, inscribirse, reservar, comprar, o algo que no podés resolver"
+    )
     sections = [
         f"Sos el asistente de voz con inteligencia artificial de «{business}». "
         "Atendés una llamada de WhatsApp de un cliente.",
@@ -456,8 +580,8 @@ async def build_instructions(session: AsyncSession, call: Call, row: CallInboxSe
         "- Usá solo la información de abajo. Si algo no está, decí que no lo sabés y ofrecé "
         "que una persona lo contacte. No inventes precios, plazos, stock ni promesas.\n"
         "- Nunca pidas ni aceptes datos de tarjetas, contraseñas ni códigos.\n"
-        "- Si el cliente pide hablar con una persona, o el tema lo necesita (un reclamo, un "
-        "pago, inscribirse, reservar, comprar, o algo que no podés resolver), usá la "
+        "- Si el cliente pide hablar con una persona, o el tema lo necesita "
+        f"({needs_person}), usá la "
         "herramienta derivar_a_persona con el motivo y un resumen de lo hablado, y decile "
         "al cliente exactamente lo que la herramienta indique en decile_al_cliente: que lo "
         "pasás ahora con una persona, o que una persona lo va a contactar por este mismo "
@@ -467,6 +591,10 @@ async def build_instructions(session: AsyncSession, call: Call, row: CallInboxSe
         "- Cuando el cliente se despide o ya no hay nada más, despedite en una frase y usá "
         "la herramienta terminar_llamada.",
     ]
+    tool_rules = _tool_rules(row)
+    if tool_rules:
+        sections[-1] += "\n" + "\n".join(tool_rules)
+        sections.append(f"Ahora es {await _local_now(session, call.inbox_id)}.")
     if contact is not None and contact.name:
         sections.append(f"El cliente se llama {contact.name} (según WhatsApp).")
     from app.domains.accounts.models import Account

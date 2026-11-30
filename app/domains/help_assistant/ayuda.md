@@ -56,6 +56,18 @@ La lupa arriba en la conversación busca palabras dentro de ese chat.
 pantallas: bandeja, ajustes_bandejas
 Cuando un cliente llama al número de WhatsApp, suena y aparece un aviso abajo a la derecha con el botón "Atender"; se habla con el micrófono de la computadora y recibir llamadas es gratis. Para llamar vos a un cliente, el teléfono arriba en la conversación primero le pide permiso. Las llamadas se prenden en Ajustes → Bandejas de entrada, entrando a la bandeja de WhatsApp (horarios, grabación si la instalación lo permite y el mensaje para llamadas perdidas).
 
+## IA de voz en las llamadas
+pantallas: ajustes_bandejas
+En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entre las personas o la IA de voz (siempre, fuera de horario o si nadie atiende). La IA dice que es una IA y usa "Sobre el negocio" y las indicaciones de la bandeja. Ahí mismo se le permite pasar la llamada en vivo a una persona, agendar citas en la Agenda y guardar datos en el CRM.
+
+## IA que atiende a los clientes por chat
+pantallas: ajustes_bots, ajustes_bandejas
+Un administrador crea un bot de tipo IA en Ajustes → Bots y lo conecta a una bandeja. En modo sombra propone cada respuesta para que una persona la mande; en vivo contesta sola. Si se lo permiten, agenda citas y guarda datos en el CRM, y pasa la conversación a una persona con un resumen.
+
+## Derivación
+pantallas: ajustes_derivacion
+Cuando el agente de Meta o la IA pasan una conversación al equipo y nadie la tiene, la toma el responsable: el del chat (se elige en el panel del contacto), el de la primera etiqueta, el de la bandeja y por último el general. Se configura en Ajustes → Derivación.
+
 ## Resumen de llamadas con IA
 pantallas: ajustes_instalacion
 Si la llamada tiene transcripción, la IA escribe un resumen corto en la burbuja de la llamada. Lo prende el superadmin en Ajustes → Instalación, en Llamadas.

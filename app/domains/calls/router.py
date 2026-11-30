@@ -47,6 +47,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
+from app.domains.ai_agent.gate import SLOT_MINUTES
 from app.domains.billing.service import plan_allows_calls, plan_upgrade_required
 from app.domains.calls import service as calls
 from app.domains.calls import voice, whatsapp
@@ -116,6 +117,9 @@ class SettingsBody(BaseModel):
     ai_instructions: str | None = None
     ai_voice: str | None = None
     ai_transfer: bool | None = None
+    ai_can_book: bool | None = None
+    ai_slot_minutes: int | None = None
+    ai_can_update_crm: bool | None = None
 
 
 def _account_id(ctx: AccountContext) -> int:
@@ -204,6 +208,9 @@ def _inbox_out(row: CallInboxSettings | None) -> dict[str, Any]:
         "ai_instructions": (row.ai_instructions if row else None) or "",
         "ai_voice": (row.ai_voice if row else None) or AI_VOICES[0],
         "ai_transfer": bool(row.ai_transfer) if row is not None else False,
+        "ai_can_book": bool(row.ai_can_book) if row is not None else False,
+        "ai_slot_minutes": voice.slot_minutes(row),
+        "ai_can_update_crm": bool(row.ai_can_update_crm) if row is not None else False,
         "ai_voices": list(AI_VOICES),
     }
 
@@ -227,6 +234,9 @@ async def _save_inbox(
             body.ai_instructions,
             body.ai_voice,
             body.ai_transfer,
+            body.ai_can_book,
+            body.ai_slot_minutes,
+            body.ai_can_update_crm,
         )
     )
     if not recording and not missed and not ai:
@@ -273,6 +283,14 @@ def _apply_ai(row: CallInboxSettings, body: SettingsBody) -> None:
         row.ai_voice = body.ai_voice
     if body.ai_transfer is not None:
         row.ai_transfer = body.ai_transfer
+    if body.ai_can_book is not None:
+        row.ai_can_book = body.ai_can_book
+    if body.ai_slot_minutes is not None:
+        if body.ai_slot_minutes not in SLOT_MINUTES:
+            raise _fail(422, "ai_slot_minutes")
+        row.ai_slot_minutes = body.ai_slot_minutes
+    if body.ai_can_update_crm is not None:
+        row.ai_can_update_crm = body.ai_can_update_crm
 
 
 def _apply_recording(row: CallInboxSettings, body: SettingsBody) -> None:

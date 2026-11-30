@@ -177,6 +177,31 @@ nota del agente B):**
   Vale también para el menú Agente: una cuenta sin el permiso solo tiene
   Free (o nada, si no hay modelo local) hasta que un administrador lo da.
 
+**Al día con develop (2026-11-30, el dueño le devolvió la rama al agente A):**
+- La rama estaba quieta desde el 19/11; se mezcló develop entero
+  (multitenant, voz con Gemini y pase en vivo, agentes externos por OAuth,
+  transcripción de notas de voz, rediseño) y sus dos migraciones quedaron
+  encadenadas después de la cabeza de develop (`e8a0c2d4f6b8`), porque
+  ningún servidor las había corrido.
+- Free es el de esta rama: el `_run_free` que el agente B agregó en
+  develop para usar el Agente sin OpenAI se va, como él mismo pidió. De
+  ese cambio queda el aviso «Servicios de AI temporalmente fuera, intenta
+  mañana» cuando ni Groq ni NVIDIA contestan (`agent.free.down`).
+- La captura de pantalla y la pregunta por voz que B le puso al «?»
+  pasan al chat del Agente, que es lo que abre el «?»: el compositor
+  adjunta una imagen (o se pega con Ctrl+V) y graba hasta un minuto; el
+  backend las pasa a texto con `app.core.media_ai` (NVIDIA, después
+  Groq) antes de contestar, así sirven en Free y en Fast. El mensaje
+  guarda lo que se oyó entre comillas y lo que se vio entre paréntesis.
+- MCP: las apps OAuth siguen actuando con la vista de la persona
+  (`user_scoped`); el contexto del chat del Agente es `auth_kind="panel"`,
+  así el modo borrador de los agentes externos no lo frena (la persona ya
+  confirma cada escritura) y lo que manda no sale marcado «vía MCP».
+  `get_working_hours` quedó de lectura (develop) y mira que la bandeja
+  sea de la persona.
+- Ajustes → «Derivación» quedó en el grupo de Automatización; los textos
+  que nombraban al rol humano «Agente» dicen «Operador», como en develop.
+
 ### Paso 2. Agente de clientes por chat
 
 **Decisiones del dueño (2026-11-17)** sobre quién atiende cada
@@ -350,6 +375,16 @@ Hecho 2b.2 (2026-11-18):
   (permiso de Meta de 7 días al que llamó).
 - Prueba a ciegas de las tres voces. Costo por minuto a créditos.
 - Servidor: puertos UDP abiertos para el audio y, si hace falta, TURN.
+- **Agenda y CRM por voz (2026-11-30, agente A):** la IA de voz usa las
+  herramientas de la IA de chat (`app/domains/ai_agent/tools.py`) atadas
+  a la conversación de la llamada. Cada bandeja las prende en Ajustes →
+  Bandejas → Llamadas (`call_inbox_settings.ai_can_book`,
+  `ai_slot_minutes`, `ai_can_update_crm`; migración `f2b4d6e8a0c3`),
+  apagadas por defecto. El backend le pasa al proceso de voz qué
+  herramientas ofrecer (`calls.voice.tool_specs`) y las corre él
+  (`calls.voice.run_tool`, siempre en vivo: una llamada no espera una
+  aprobación). Con agenda, la IA sabe la fecha y la hora de la bandeja y
+  deja de derivar las reservas. Falta una llamada real.
 
 ### Paso 4. Traspaso en vivo y extras
 

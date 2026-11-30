@@ -398,6 +398,11 @@ async def test_a_resolved_conversation_goes_back_to_the_ai(db_session, queued):
 async def test_live_answer_uses_the_tools_and_goes_out_as_the_bot(db_session, queued, model):
     owner, _ = await _seed_user(db_session, "answer")
     other, _ = await _seed_user(db_session, "answer-other")
+    owner.account.settings = {
+        **(owner.account.settings or {}),
+        "business_profile": "Instituto de cursos en Salto.",
+    }
+    db_session.add(owner.account)
     inbox = await _inbox(db_session, owner, auto_assign=False)
     bot = await _ai_bot(db_session, owner, inbox)
     db_session.add(Product(account_id=owner.account.id, name="Curso de Excel", price=1500, currency="UYU"))
@@ -417,8 +422,11 @@ async def test_live_answer_uses_the_tools_and_goes_out_as_the_bot(db_session, qu
     # The tool only sees this account.
     tool_result = model.calls[1][-1]["content"]
     assert "Curso de Excel" in tool_result and "secreto" not in tool_result
-    # The business instructions and the customer's words reach the model.
-    assert "Vendemos cursos." in model.calls[0][0]["content"]
+    # «Sobre el negocio», the bot's instructions and the customer's words
+    # reach the model.
+    system = model.calls[0][0]["content"]
+    assert "Sobre el negocio:\nInstituto de cursos en Salto." in system
+    assert "Vendemos cursos." in system
     assert model.calls[0][-1] == {"role": "user", "content": "¿Cuánto sale el curso?"}
 
     sent = (await _messages(db_session, conv))[-1]

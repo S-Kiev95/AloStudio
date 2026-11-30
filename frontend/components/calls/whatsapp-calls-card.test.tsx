@@ -201,6 +201,39 @@ describe("WhatsappCallsCard", () => {
     expect(sent).toMatchObject({ ai_mode: "always", ai_transfer: true });
   });
 
+  it("lets the voice AI book in the Agenda and write the CRM", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({
+          ...off,
+          enabled: true,
+          ai_available: true,
+          ai_mode: "always",
+          ai_greeting: "",
+          ai_instructions: "",
+          ai_voice: "Charon",
+          ai_voices: ["Charon"],
+          ai_transfer: false,
+          ai_can_book: false,
+          ai_slot_minutes: 60,
+          ai_can_update_crm: false,
+        }),
+      ),
+    );
+    renderCard();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Agendar citas en la Agenda/ }));
+    fireEvent.change(screen.getByLabelText("Duración de cada cita"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Guardar datos en el CRM/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(sent).toMatchObject({
+      ai_can_book: true,
+      ai_slot_minutes: 30,
+      ai_can_update_crm: true,
+    });
+  });
+
   it("explains when the inbox is not a WhatsApp Cloud number", async () => {
     server.use(
       http.get("*/calls/settings/3", () =>

@@ -94,6 +94,26 @@ HANGUP = FunctionSchema(
 )
 
 
+def business_tools(specs: list[dict[str, Any]]) -> list[FunctionSchema]:
+    """The Agenda and CRM tools the backend sent (``calls.voice.tool_specs``),
+    for Gemini; the backend's code runs them (``calls.voice.run_tool``)."""
+    out = []
+    for spec in specs:
+        name = str(spec.get("name") or "")
+        if name not in calls_voice.VOICE_TOOLS:
+            continue
+        parameters = spec.get("parameters") or {}
+        out.append(
+            FunctionSchema(
+                name=name,
+                description=str(spec.get("description") or ""),
+                properties=dict(parameters.get("properties") or {}),
+                required=list(parameters.get("required") or []),
+            )
+        )
+    return out
+
+
 def whatsapp_sdp(sdp: str) -> str:
     """Meta only takes SHA-256 fingerprints."""
     lines = [
@@ -246,6 +266,7 @@ async def start_call(
     voice: str,
     model: str,
     on_done: Callable[[], Any],
+    tools: list[dict[str, Any]] | None = None,
 ) -> VoiceCall:
     """Answer Meta's offer and start talking once the audio connects."""
     connection = SmallWebRTCConnection(ICE_SERVERS)
@@ -256,6 +277,7 @@ async def start_call(
     transport = SmallWebRTCTransport(
         connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True)
     )
+    extra = business_tools(tools or [])
     llm = GeminiLiveLLMService(
         api_key=get_settings().gemini_api_key,
         settings=GeminiLiveLLMService.Settings(
@@ -264,7 +286,7 @@ async def start_call(
             language=LANGUAGE,
             system_instruction=instructions,
         ),
-        tools=ToolsSchema(standard_tools=[HANDOFF, HANGUP]),
+        tools=ToolsSchema(standard_tools=[HANDOFF, HANGUP, *extra]),
     )
     context = LLMContext(messages=[{"role": "user", "content": _kickoff(opening)}])
     aggregators = LLMContextAggregatorPair(context)
@@ -352,8 +374,21 @@ async def start_call(
 
         call.spawn(later())
 
+    async def business(params: FunctionCallParams) -> None:
+        result = await _in_session(
+            calls_voice.run_tool,
+            provider_call_id=provider_call_id,
+            name=params.function_name,
+            arguments=dict(params.arguments or {}),
+        )
+        await params.result_callback(
+            result if isinstance(result, dict) else {"error": "No se pudo hacer."}
+        )
+
     llm.register_function("derivar_a_persona", handoff)
     llm.register_function("terminar_llamada", hangup)
+    for schema in extra:
+        llm.register_function(schema.name, business)
 
     @transport.event_handler("on_client_connected")
     async def _connected(_transport: Any, _client: Any) -> None:
