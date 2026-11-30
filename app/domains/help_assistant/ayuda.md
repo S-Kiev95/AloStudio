@@ -134,7 +134,7 @@ Los equipos se arman en Ajustes → Equipos. El reparto automático de conversac
 
 ## Horarios laborales
 pantallas: ajustes_horarios
-En Ajustes → Horarios laborales un administrador define los días y horas de atención.
+En Ajustes → Horarios laborales un administrador elige la bandeja, prende «Usar este horario en la bandeja», elige la zona horaria y define los días y horas de atención. Sin el horario prendido, la IA no ofrece citas.
 
 ## Mi perfil, idioma y contraseña
 pantallas: ajustes_perfil, ajustes_seguridad

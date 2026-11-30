@@ -25,6 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -993,6 +994,17 @@ _INBOX_EDITABLE_FIELDS = (
     "business_name",
 )
 
+def known_timezone(name: Any) -> bool:
+    """An IANA zone this server knows (``America/Montevideo``, ``UTC``)."""
+    if not isinstance(name, str) or not name.strip():
+        return False
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
+    return True
+
+
 # ``Channel::Api::EDITABLE_ATTRS`` — the Ruby constant.
 API_CHANNEL_EDITABLE_FIELDS = ("webhook_url", "hmac_mandatory", "additional_attributes")
 
@@ -1051,6 +1063,17 @@ async def update_inbox(
     ``sender_name_type`` is the string form (``"friendly"``); it's
     translated to the integer backing enum here.
     """
+    zone = inbox_updates.get("timezone")
+    if zone is not None and not known_timezone(zone):
+        # Chatwoot's ``inclusion`` validation on Inbox#timezone. Unknown,
+        # the hours and the AIs' bookings fell back to UTC without a word.
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={
+                "message": "Timezone is not included in the list",
+                "attributes": ["timezone"],
+            },
+        )
     for field in _INBOX_EDITABLE_FIELDS:
         if field in inbox_updates and inbox_updates[field] is not None:
             setattr(inbox, field, inbox_updates[field])

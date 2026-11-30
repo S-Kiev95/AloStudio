@@ -331,6 +331,34 @@ async def test_admin_patches_inbox_and_channel(client, seeded):
     assert body["webhook_url"] == "https://new.example.com/hook"
 
 
+async def test_admin_turns_the_hours_on_in_the_inboxs_zone(client, seeded):
+    """Ajustes → Horarios laborales: the AIs book only inside these hours."""
+    owner, _, admin_h, _ = seeded
+    created = (
+        await client.post(
+            f"/api/v1/accounts/{owner.account.id}/inboxes",
+            json={"name": "Horario", "channel": {"type": "api"}},
+            headers=admin_h,
+        )
+    ).json()
+    url = f"/api/v1/accounts/{owner.account.id}/inboxes/{created['id']}"
+
+    resp = await client.patch(
+        url,
+        json={"working_hours_enabled": True, "timezone": "America/Montevideo"},
+        headers=admin_h,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert (body["working_hours_enabled"], body["timezone"]) == (True, "America/Montevideo")
+
+    bad = await client.patch(url, json={"timezone": "Montevideo/Centro"}, headers=admin_h)
+    assert bad.status_code == 422
+    assert bad.json()["message"] == "Timezone is not included in the list"
+    shown = (await client.get(url, headers=admin_h)).json()
+    assert shown["timezone"] == "America/Montevideo"
+
+
 # ---------------------------------------------------------------------------
 # Destroy
 # ---------------------------------------------------------------------------
