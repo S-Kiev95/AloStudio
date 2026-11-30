@@ -627,10 +627,12 @@ primero que conviene llevar a una máquina aparte.
    bien (como `ops/llm/casos_ayuda.json` de la Ayuda).
 
 **Para decidir con el dueño antes de empezar:**
-- «Superadmin»: ¿es el administrador de cada cuenta? Es lo que propone este
-  plan. El superadmin de la instalación (el dueño de la plataforma) no
-  vería documentos de clientes de otras cuentas salvo un acceso de soporte
-  con registro; a confirmar.
+- ~~«Superadmin»~~ **Confirmado por el dueño (2026-11-30): es el dueño de
+  la cuenta (tenant).** Ven todo los administradores de la cuenta (el dueño
+  y a quienes él haga administradores). Si alguna vez tiene que verlo solo
+  el dueño y no los otros administradores, hace falta un rol nuevo «Dueño».
+  El superadmin de la instalación no ve documentos de clientes de las
+  cuentas, salvo un acceso de soporte que quede registrado.
 - «Un cliente»: ¿un contacto, o también su empresa del CRM (los contactos
   de una empresa ven lo de la empresa)?
 - Imágenes: solo el texto que contienen (OCR, liviano) o además una
