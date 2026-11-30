@@ -55,7 +55,10 @@ from app.domains.forecasts.series import (
 log = logging.getLogger(__name__)
 
 MODEL_NAME = "timesfm-2.5-200m"
-DAILY_HORIZON = 14
+# Today (already a real bar in the panel) and the 14 days after it.
+DAILY_HORIZON = 15
+# How far ahead each test on the recent past looks.
+DAILY_TEST_DAYS = 14
 HOURLY_HORIZON = 7 * 24
 # The plan: hide it with less than ~4 weeks of history.
 MIN_HISTORY_DAYS = 28
@@ -133,7 +136,7 @@ async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> 
         first_day=today,
         history=daily,
         horizon=DAILY_HORIZON,
-        test_horizon=DAILY_HORIZON if len(daily) >= MIN_TRAIN_DAYS + DAILY_HORIZON else 7,
+        test_horizon=DAILY_TEST_DAYS if len(daily) >= MIN_TRAIN_DAYS + DAILY_TEST_DAYS else 7,
         season=DAY_SEASON,
     )
     if len(daily) < MIN_HISTORY_DAYS:

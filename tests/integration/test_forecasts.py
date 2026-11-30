@@ -152,14 +152,16 @@ async def test_five_weeks_of_history_give_a_daily_forecast(db_session):
     asked = {s["id"]: s for s in model.asked}
     assert set(asked) == {f"{key}:next", f"{key}:test21"}
     assert len(asked[f"{key}:next"]["values"]) == 35
-    assert asked[f"{key}:next"]["horizon"] == 14
+    # Today and the 14 days after it; each test looks 14 days ahead.
+    assert asked[f"{key}:next"]["horizon"] == 15
+    assert asked[f"{key}:test21"]["horizon"] == 14
     assert asked[f"{key}:test21"]["values"] == asked[f"{key}:next"]["values"][:21]
 
     rows = await _rows(db_session, owner.account.id)
     daily = rows[METRIC_CONVERSATIONS_DAILY]
     assert daily.status == STATUS_READY
     assert daily.model_error == 0 and daily.baseline_error and daily.baseline_error > 0
-    assert len(daily.points) == 14
+    assert len(daily.points) == 15
     midnight = today.replace(hour=0)
     assert daily.points[0] == {"t": int(midnight.timestamp()), "p10": 1.0, "p50": 2.0, "p90": 3.0}
     # ~2 a day is too few for an hourly forecast: not asked, said why.
@@ -221,7 +223,7 @@ async def test_the_panel_reads_them(client, db_session, model_installed):
     assert body["enabled"] is True
     daily = body["forecasts"][METRIC_CONVERSATIONS_DAILY]
     assert daily["status"] == STATUS_READY and daily["step"] == "day"
-    assert len(daily["points"]) == 14 and daily["points"][0]["p50"] == 2.0
+    assert len(daily["points"]) == 15 and daily["points"][0]["p50"] == 2.0
     assert body["forecasts"][METRIC_CONVERSATIONS_HOURLY]["points"] == []
 
 
