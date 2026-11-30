@@ -26,6 +26,7 @@ import { PageSignContext } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
+import { dailyForecast, useForecasts } from "@/lib/api/forecasts";
 import { useProfile } from "@/lib/api/profile";
 import {
   type LiveMetrics,
@@ -227,6 +228,9 @@ export function AccountOverview({ accountId }: { accountId: string }) {
   const live = useLiveMetrics(accountId);
   const summary = useReportSummary(accountId, range);
   const series = useReportTimeseries(accountId, "conversations_count", range);
+  const forecasts = useForecasts(accountId);
+  // The week ahead after the week behind (the first point is today).
+  const forecast = useMemo(() => dailyForecast(forecasts.data).slice(0, 8), [forecasts.data]);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -328,6 +332,7 @@ export function AccountOverview({ accountId }: { accountId: string }) {
             <MetricChart
               data={series.data ?? []}
               formatValue={(v) => v.toLocaleString(intlTag)}
+              forecast={forecast}
             />
           )}
         </Card>

@@ -10,6 +10,14 @@ import { ChartSkeleton, KpiCard } from "@/components/ui/chart-primitives";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
 import {
+  DAILY_METRIC,
+  type ForecastsResponse,
+  dailyForecast,
+  hourlyForecastRows,
+  useForecasts,
+} from "@/lib/api/forecasts";
+import type { Translate } from "@/lib/i18n/translate";
+import {
   type MetricKey,
   SUMMARY_SCOPES,
   type SummaryScope,
@@ -46,6 +54,25 @@ const LIVE_CARDS = [
   { key: "pending", label: "overview.live.pending" },
 ] as const;
 
+/** Why the conversations chart has no forecast, when the server has one. */
+function forecastNote(data: ForecastsResponse | undefined, t: Translate): string | null {
+  const daily = data?.enabled ? data.forecasts[DAILY_METRIC] : undefined;
+  if (!daily) return null;
+  switch (daily.status) {
+    case "not_enough_history":
+      return t("reports.forecast.notEnoughHistory", {
+        days: Math.max(1, daily.min_history_days - daily.history_points),
+      });
+    case "low_volume":
+      return t("reports.forecast.lowVolume");
+    case "baseline_better":
+      return t("reports.forecast.baselineBetter");
+    case "stale":
+      return t("reports.forecast.stale");
+    default:
+      return null;
+  }
+}
 
 export function ReportsView({ accountId }: { accountId: string }) {
   const intlTag = useIntlTag();
@@ -60,11 +87,22 @@ export function ReportsView({ accountId }: { accountId: string }) {
   const series = useReportTimeseries(accountId, metric, range);
   const traffic = useConversationTraffic(accountId, range);
   const bot = useBotMetrics(accountId, range);
+  const forecasts = useForecasts(accountId);
 
   const isAvg =
     TIMESERIES_METRICS.find((m) => m.key === metric)?.kind === "avg";
   const formatValue = (v: number) =>
     isAvg ? formatDuration(v) : v.toLocaleString(intlTag);
+
+  // Next 7 days on a week, 14 on longer ranges; the first point is today,
+  // which the chart already shows as a real bar.
+  const isConversations = metric === "conversations_count";
+  const daily = useMemo(() => dailyForecast(forecasts.data), [forecasts.data]);
+  const forecast = isConversations ? daily.slice(0, (days >= 30 ? 14 : 7) + 1) : undefined;
+  const note = isConversations ? forecastNote(forecasts.data, t) : null;
+  const nextWeek = useMemo(() => hourlyForecastRows(forecasts.data), [forecasts.data]);
+  const weekday = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString(intlTag, { weekday: "short", day: "numeric" });
 
   return (
     <div className="space-y-5">
@@ -137,10 +175,42 @@ export function ReportsView({ accountId }: { accountId: string }) {
               {t("reports.seriesFailed")}
             </p>
           ) : (
-            <MetricChart data={series.data ?? []} formatValue={formatValue} />
+            <>
+              <MetricChart
+                data={series.data ?? []}
+                formatValue={formatValue}
+                forecast={forecast}
+              />
+              {forecast?.length ? (
+                <p className="mt-3 text-[11px] text-fg-muted">{t("reports.forecast.legend")}</p>
+              ) : note ? (
+                <p className="mt-3 text-xs text-fg-muted">{note}</p>
+              ) : null}
+            </>
           )}
         </CardContent>
       </Card>
+
+      {/* Forecast (F18): next week, hour by hour */}
+      {nextWeek.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("reports.forecast.week")}</CardTitle>
+            <p className="text-xs text-fg-muted">{t("reports.forecast.weekHint")}</p>
+          </CardHeader>
+          <CardContent>
+            <TrafficHeatmap
+              data={nextWeek}
+              dateLabel={weekday}
+              describe={(v) =>
+                t("reports.forecast.about", {
+                  count: v.toLocaleString(intlTag, { maximumFractionDigits: 1 }),
+                })
+              }
+            />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Conversation-traffic heatmap */}
       <Card>

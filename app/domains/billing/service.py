@@ -304,16 +304,25 @@ async def plan_allows_calls(session: AsyncSession, account_id: int) -> bool:
     return features is None or _text(features.get("whatsapp_calls")) in {"true", "1"}
 
 
+async def plan_allows_forecasts(session: AsyncSession, account_id: int) -> bool:
+    """F18 predictions: a Pro/Max feature (``forecasts: true`` in the Polar
+    product's metadata). Everything on a single-tenant install."""
+    features = await _plan_features(session, account_id)
+    return features is None or _text(features.get("forecasts")) in {"true", "1"}
+
+
 async def plan_allows(session: AsyncSession, account_id: int) -> dict[str, Any]:
     """What the plan includes, for the panel to dim the rest (the API still
     refuses it): the inbox channels and publishing networks it allows (None:
-    all of them) and WhatsApp calls. Everything on a single-tenant install."""
+    all of them), WhatsApp calls and forecasts. Everything on a
+    single-tenant install."""
     features = await _plan_features(session, account_id)
     meta_only = _meta_only(features)
     return {
         "inbox_channels": sorted(_META_INBOX_CHANNELS | _OWN_INBOX_CHANNELS) if meta_only else None,
         "networks": sorted(_META_PUBLISHING_NETWORKS) if meta_only else None,
         "whatsapp_calls": features is None or _text(features.get("whatsapp_calls")) in {"true", "1"},
+        "forecasts": features is None or _text(features.get("forecasts")) in {"true", "1"},
     }
 
 

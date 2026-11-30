@@ -1,0 +1,167 @@
+"""The series the model predicts, and how good a prediction is.
+
+Pure helpers (filling the gaps, the baseline, the error) plus the queries
+that count an account's conversations per local day and hour. Days and
+hours are the account's own (its time zone), complete ones only: the day
+the job runs is the first one predicted.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy import Date
+from sqlalchemy import func as sa_func
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.core.config import get_settings
+from app.domains.accounts.models import Account
+from app.domains.conversations.models import Conversation
+from app.domains.inboxes.models import Inbox
+
+DAY_SEASON = 7
+HOUR_SEASON = 7 * 24
+
+
+def valid_zone(name: Any) -> bool:
+    if not isinstance(name, str) or not name:
+        return False
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
+    return True
+
+
+async def account_timezone(session: AsyncSession, account: Account) -> str:
+    """The account's own zone if it set one; else the one most of its inboxes
+    use (working hours); else the installation's (``FORECAST_DEFAULT_TIMEZONE``)."""
+    own = (account.custom_attributes or {}).get("timezone")
+    if valid_zone(own):
+        return str(own)
+    rows = (
+        await session.exec(
+            select(Inbox.timezone, sa_func.count())
+            .where(Inbox.account_id == account.id)
+            .group_by(Inbox.timezone)
+            .order_by(sa_func.count().desc())
+        )
+    ).all()
+    for name, _count in rows:
+        if name and name != "UTC" and valid_zone(name):
+            return str(name)
+    default = get_settings().forecast_default_timezone
+    return default if valid_zone(default) else "UTC"
+
+
+def local_midnight(day: date, zone: ZoneInfo) -> datetime:
+    return datetime.combine(day, time(), tzinfo=zone)
+
+
+def seasonal_naive(history: list[float], horizon: int, season: int) -> list[float]:
+    """The baseline: repeat the last full season (the same week before)."""
+    last = history[-season:]
+    if not last:
+        return [0.0] * horizon
+    return [last[i % len(last)] for i in range(horizon)]
+
+
+def mean_absolute_error(predicted: list[float], actual: list[float]) -> float:
+    pairs = list(zip(predicted, actual, strict=False))
+    if not pairs:
+        return 0.0
+    return sum(abs(p - a) for p, a in pairs) / len(pairs)
+
+
+def backtest_origins(length: int, horizon: int, min_train: int, folds: int = 2) -> list[int]:
+    """Where to cut the history to test on the recent past: the last
+    ``horizon`` buckets, and the ``horizon`` before them while at least
+    ``min_train`` buckets stay to learn from."""
+    origins = [length - horizon * (k + 1) for k in range(folds)]
+    return [o for o in origins if o >= min_train]
+
+
+async def first_conversation_day(
+    session: AsyncSession, account_id: int, zone_name: str
+) -> date | None:
+    first = (
+        await session.exec(
+            select(sa_func.min(Conversation.created_at)).where(
+                Conversation.account_id == account_id
+            )
+        )
+    ).one()
+    if first is None:
+        return None
+    return first.astimezone(ZoneInfo(zone_name)).date()
+
+
+async def daily_counts(
+    session: AsyncSession, account_id: int, zone_name: str, start: date, end: date
+) -> list[float]:
+    """Conversations created per local day, ``start`` to ``end`` inclusive,
+    zero on the days without any."""
+    zone = ZoneInfo(zone_name)
+    local_day = sa_func.cast(sa_func.timezone(zone_name, Conversation.created_at), Date)
+    rows = (
+        await session.exec(
+            select(local_day, sa_func.count())
+            .where(
+                Conversation.account_id == account_id,
+                Conversation.created_at >= local_midnight(start, zone),
+                Conversation.created_at < local_midnight(end + timedelta(days=1), zone),
+            )
+            .group_by(local_day)
+        )
+    ).all()
+    by_day = {row[0]: int(row[1]) for row in rows}
+    days = (end - start).days + 1
+    return [float(by_day.get(start + timedelta(days=i), 0)) for i in range(max(days, 0))]
+
+
+async def hourly_counts(
+    session: AsyncSession, account_id: int, zone_name: str, start: date, end: date
+) -> list[float]:
+    """Conversations created per local hour, from ``start`` 00:00 to ``end``
+    23:00 inclusive (24 per day; a daylight-saving change reads as a missing
+    or doubled hour, which a week-long pattern absorbs)."""
+    zone = ZoneInfo(zone_name)
+    local = sa_func.timezone(zone_name, Conversation.created_at)
+    local_hour = sa_func.date_trunc("hour", local)
+    rows = (
+        await session.exec(
+            select(local_hour, sa_func.count())
+            .where(
+                Conversation.account_id == account_id,
+                Conversation.created_at >= local_midnight(start, zone),
+                Conversation.created_at < local_midnight(end + timedelta(days=1), zone),
+            )
+            .group_by(local_hour)
+        )
+    ).all()
+    by_hour = {row[0].replace(tzinfo=None): int(row[1]) for row in rows}
+    out: list[float] = []
+    day = start
+    while day <= end:
+        for hour in range(24):
+            out.append(float(by_hour.get(datetime.combine(day, time(hour)), 0)))
+        day += timedelta(days=1)
+    return out
+
+
+def bucket_starts(first_day: date, zone_name: str, count: int, step_hours: int) -> list[int]:
+    """Unix seconds of each predicted bucket's local start, from ``first_day``
+    00:00: days (``step_hours=24``) or hours (``1``)."""
+    zone = ZoneInfo(zone_name)
+    out: list[int] = []
+    for i in range(count):
+        if step_hours == 24:
+            start = local_midnight(first_day + timedelta(days=i), zone)
+        else:
+            day = first_day + timedelta(days=i // 24)
+            start = datetime.combine(day, time(i % 24), tzinfo=zone)
+        out.append(int(start.astimezone(UTC).timestamp()))
+    return out

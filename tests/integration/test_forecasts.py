@@ -1,0 +1,245 @@
+"""F18 — the nightly forecasts and what the panel gets.
+
+The model itself runs in another environment; here a fake runner stands in
+for it, so these tests check what is sent, how it is tested against the
+baseline (the same week before) and what the API shows.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlmodel import select
+
+from app.core.auth.devise_token_auth import create_new_auth_token
+from app.core.config import get_settings
+from app.core.db import get_session
+from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.contacts.models import Contact
+from app.domains.contacts.service import ContactInboxBuilder
+from app.domains.conversations.service import ConversationBuilderParams, create_conversation
+from app.domains.forecasts.models import (
+    METRIC_CONVERSATIONS_DAILY,
+    METRIC_CONVERSATIONS_HOURLY,
+    STATUS_LOW_VOLUME,
+    STATUS_NOT_ENOUGH_HISTORY,
+    STATUS_READY,
+    Forecast,
+)
+from app.domains.forecasts.runner import ForecastUnavailable
+from app.domains.forecasts.service import compute_all
+from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.teams import models as _teams  # noqa: F401  (mapper)
+from app.main import app
+
+pytestmark = pytest.mark.integration
+
+
+@pytest.fixture
+async def client(db_session) -> AsyncIterator[AsyncClient]:
+    async def _override() -> AsyncIterator:
+        yield db_session
+
+    app.dependency_overrides[get_session] = _override
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            yield ac
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+
+
+@pytest.fixture
+def model_installed(monkeypatch):
+    monkeypatch.setattr(get_settings(), "forecast_python", "/opt/forecast/bin/python")
+
+
+async def _seed(db_session, suffix: str):
+    owner = await AccountBuilder(
+        db_session,
+        AccountBuilderParams(
+            email=f"admin{suffix}@forecast.example.com",
+            account_name=f"FC{suffix}",
+            user_full_name=f"Admin{suffix}",
+            user_password="Password123!",
+            confirmed=True,
+        ),
+    ).perform()
+    headers, new_tokens = create_new_auth_token(user_tokens=owner.user.tokens, uid=owner.user.uid)
+    owner.user.tokens = new_tokens
+    db_session.add(owner.user)
+    await db_session.flush()
+    inbox = (
+        await InboxBuilder(
+            db_session,
+            InboxBuilderParams(
+                account=owner.account,
+                name="API",
+                channel_type="api",
+                channel_params={"webhook_url": "https://x.example.com"},
+            ),
+        ).perform()
+    ).inbox
+    contact = Contact(account_id=owner.account.id, name="X")
+    db_session.add(contact)
+    await db_session.flush()
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id=f"src-{suffix}"
+    ).perform()
+    await db_session.refresh(ci, ["inbox"])
+    return owner, headers.as_response_headers(), ci
+
+
+async def _conversations(db_session, ci, today: datetime, per_day: dict[int, int]) -> None:
+    """``per_day[k]`` conversations ``k`` days before ``today`` (at noon UTC)."""
+    for days_ago, count in per_day.items():
+        for i in range(count):
+            conv = await create_conversation(
+                db_session, contact_inbox=ci, params=ConversationBuilderParams()
+            )
+            conv.created_at = today - timedelta(days=days_ago) + timedelta(minutes=i)
+            db_session.add(conv)
+    await db_session.flush()
+
+
+def _today_noon() -> datetime:
+    now = datetime.now(UTC)
+    return now.replace(hour=12, minute=0, second=0, microsecond=0)
+
+
+class _FakeModel:
+    """Predicts 2 a day for everything and remembers what it was asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[dict[str, Any]] = []
+
+    async def __call__(self, series: list[dict[str, Any]]) -> dict[str, dict[str, list[float]]]:
+        self.asked.extend(series)
+        return {
+            s["id"]: {
+                "p10": [1.0] * s["horizon"],
+                "p50": [2.0] * s["horizon"],
+                "p90": [3.0] * s["horizon"],
+            }
+            for s in series
+        }
+
+
+async def _rows(db_session, account_id: int) -> dict[str, Forecast]:
+    rows = (await db_session.exec(select(Forecast).where(Forecast.account_id == account_id))).all()
+    return {r.metric: r for r in rows}
+
+
+async def test_five_weeks_of_history_give_a_daily_forecast(db_session):
+    owner, _headers, ci = await _seed(db_session, "-ok")
+    today = _today_noon()
+    # Two a day for five weeks, with a spike in the week the baseline
+    # repeats: the model (steady 2) beats repeating that week.
+    per_day = {d: 2 for d in range(1, 36)}
+    per_day[17] = 8
+    await _conversations(db_session, ci, today, per_day)
+
+    model = _FakeModel()
+    summary = await compute_all(db_session, account_ids=[owner.account.id], runner=model)
+    assert summary["accounts"] == 1
+
+    key = f"{owner.account.id}:{METRIC_CONVERSATIONS_DAILY}"
+    asked = {s["id"]: s for s in model.asked}
+    assert set(asked) == {f"{key}:next", f"{key}:test21"}
+    assert len(asked[f"{key}:next"]["values"]) == 35
+    assert asked[f"{key}:next"]["horizon"] == 14
+    assert asked[f"{key}:test21"]["values"] == asked[f"{key}:next"]["values"][:21]
+
+    rows = await _rows(db_session, owner.account.id)
+    daily = rows[METRIC_CONVERSATIONS_DAILY]
+    assert daily.status == STATUS_READY
+    assert daily.model_error == 0 and daily.baseline_error and daily.baseline_error > 0
+    assert len(daily.points) == 14
+    midnight = today.replace(hour=0)
+    assert daily.points[0] == {"t": int(midnight.timestamp()), "p10": 1.0, "p50": 2.0, "p90": 3.0}
+    # ~2 a day is too few for an hourly forecast: not asked, said why.
+    assert rows[METRIC_CONVERSATIONS_HOURLY].status == STATUS_LOW_VOLUME
+
+
+async def test_three_weeks_are_not_enough(db_session):
+    owner, _headers, ci = await _seed(db_session, "-short")
+    await _conversations(db_session, ci, _today_noon(), {d: 3 for d in range(1, 22)})
+    model = _FakeModel()
+    await compute_all(db_session, account_ids=[owner.account.id], runner=model)
+    assert model.asked == []
+    rows = await _rows(db_session, owner.account.id)
+    assert rows[METRIC_CONVERSATIONS_DAILY].status == STATUS_NOT_ENOUGH_HISTORY
+    assert rows[METRIC_CONVERSATIONS_DAILY].history_points == 21
+
+
+async def test_busy_accounts_get_hours_too(db_session):
+    owner, _headers, ci = await _seed(db_session, "-busy")
+    await _conversations(db_session, ci, _today_noon(), {d: 6 for d in range(1, 30)})
+    model = _FakeModel()
+    await compute_all(db_session, account_ids=[owner.account.id], runner=model)
+    hourly = [s for s in model.asked if METRIC_CONVERSATIONS_HOURLY in s["id"]]
+    nxt = next(s for s in hourly if s["id"].endswith(":next"))
+    assert len(nxt["values"]) == 29 * 24 and nxt["horizon"] == 168
+    # Noon UTC: the 12th hour of each day holds the six.
+    assert nxt["values"][12] == 6 and sum(nxt["values"]) == 29 * 6
+    rows = await _rows(db_session, owner.account.id)
+    assert len(rows[METRIC_CONVERSATIONS_HOURLY].points) == 168
+
+
+async def test_a_model_failure_keeps_the_last_forecast(db_session):
+    owner, _headers, ci = await _seed(db_session, "-fail")
+    account_id = owner.account.id  # the rollback below expires the objects
+    per_day = {d: 2 for d in range(1, 36)}
+    per_day[17] = 8
+    await _conversations(db_session, ci, _today_noon(), per_day)
+    await compute_all(db_session, account_ids=[account_id], runner=_FakeModel())
+
+    async def broken(_series):
+        raise ForecastUnavailable("the model failed")
+
+    summary = await compute_all(db_session, account_ids=[account_id], runner=broken)
+    assert summary["error"] == "the model failed"
+    rows = await _rows(db_session, account_id)
+    assert rows[METRIC_CONVERSATIONS_DAILY].status == STATUS_READY
+
+
+async def test_the_panel_reads_them(client, db_session, model_installed):
+    owner, headers, ci = await _seed(db_session, "-api")
+    per_day = {d: 2 for d in range(1, 36)}
+    per_day[17] = 8
+    await _conversations(db_session, ci, _today_noon(), per_day)
+    await compute_all(db_session, account_ids=[owner.account.id], runner=_FakeModel())
+
+    resp = await client.get(f"/api/v1/accounts/{owner.account.id}/forecasts", headers=headers)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["enabled"] is True
+    daily = body["forecasts"][METRIC_CONVERSATIONS_DAILY]
+    assert daily["status"] == STATUS_READY and daily["step"] == "day"
+    assert len(daily["points"]) == 14 and daily["points"][0]["p50"] == 2.0
+    assert body["forecasts"][METRIC_CONVERSATIONS_HOURLY]["points"] == []
+
+
+async def test_without_the_model_the_panel_shows_only_the_past(client, db_session):
+    owner, headers, _ci = await _seed(db_session, "-off")
+    resp = await client.get(f"/api/v1/accounts/{owner.account.id}/forecasts", headers=headers)
+    assert resp.json() == {"enabled": False, "forecasts": {}}
+
+
+async def test_without_a_zone_the_days_are_the_installations(db_session, monkeypatch):
+    # The account set none and its inbox is on UTC (like CTC): Uruguay's days.
+    monkeypatch.setattr(get_settings(), "forecast_default_timezone", "America/Montevideo")
+    owner, _headers, ci = await _seed(db_session, "-zone")
+    per_day = {d: 2 for d in range(1, 36)}
+    per_day[17] = 8
+    await _conversations(db_session, ci, _today_noon(), per_day)
+    await compute_all(db_session, account_ids=[owner.account.id], runner=_FakeModel())
+    daily = (await _rows(db_session, owner.account.id))[METRIC_CONVERSATIONS_DAILY]
+    assert daily.timezone == "America/Montevideo"
+    first = datetime.fromtimestamp(daily.points[0]["t"], ZoneInfo("America/Montevideo"))
+    assert (first.hour, first.minute) == (0, 0)

@@ -445,7 +445,13 @@ WooCommerce...). En lugar de meter cada uno en el núcleo, que sean
   los webhooks de AloStudio sin escribir un plugin, para ver si un cliente lo
   usa antes de invertir.
 
-## F18. Predicciones y análisis con ML (idea, a analizar)
+## F18. Predicciones y análisis con ML (en curso, agente B)
+
+> **Estado (2026-11-30):** etapa 1 hecha, el punto 1 de abajo (volumen de
+> conversaciones por día y por hora), con la prueba contra la semana
+> anterior y las reglas de «Cómo encararlo». Los puntos 2 a 5 y el ML que no
+> es predicción siguen pendientes. Detalle en `PENDIENTES-POR-FASE.md` (F18) y
+> operación en `ops/forecast/README.md`.
 
 Idea del dueño (2026-11-29), **aprobada para una fase futura**, después del rediseño de las gráficas: que los
 números no solo muestren el pasado sino lo que viene, con un modelo de series
