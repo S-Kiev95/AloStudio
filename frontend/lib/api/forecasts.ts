@@ -1,0 +1,79 @@
+import { useQuery } from "@tanstack/react-query";
+
+import { apiFetch } from "./fetcher";
+import type { TrafficRow } from "./reports";
+
+/** Why a forecast is shown or not (F18). */
+export type ForecastStatus =
+  | "ready"
+  | "not_enough_history"
+  | "low_volume"
+  | "baseline_better"
+  | "stale";
+
+export type ForecastBucket = { t: number; p10: number; p50: number; p90: number };
+
+export type Forecast = {
+  metric: string;
+  status: ForecastStatus;
+  step: "day" | "hour";
+  timezone: string;
+  computed_at: string;
+  history_points: number;
+  min_history_days: number;
+  model_error: number | null;
+  baseline_error: number | null;
+  points: ForecastBucket[];
+};
+
+export type ForecastsResponse = {
+  /** False without the model on the server or without it in the plan. */
+  enabled: boolean;
+  forecasts: Record<string, Forecast>;
+};
+
+/** What `MetricChart` draws after the last real day. */
+export type ForecastPoint = { timestamp: number; p10: number; p50: number; p90: number };
+
+export const DAILY_METRIC = "conversations_daily";
+export const HOURLY_METRIC = "conversations_hourly";
+
+/** ``GET /forecasts`` — computed at night, so it is fresh for a long while. */
+export function useForecasts(accountId: string) {
+  return useQuery({
+    queryKey: ["forecasts", accountId],
+    queryFn: () => apiFetch<ForecastsResponse>(`/api/v1/accounts/${accountId}/forecasts`),
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+}
+
+/** The daily forecast's buckets, for the chart; none unless it is shown. */
+export function dailyForecast(data: ForecastsResponse | undefined): ForecastPoint[] {
+  const daily = data?.enabled ? data.forecasts[DAILY_METRIC] : undefined;
+  if (!daily || daily.status !== "ready") return [];
+  return daily.points.map((p) => ({ timestamp: p.t, p10: p.p10, p50: p.p50, p90: p.p90 }));
+}
+
+function localDate(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** The hourly forecast as heatmap rows (one per local day, 24 hours). */
+export function hourlyForecastRows(data: ForecastsResponse | undefined): TrafficRow[] {
+  const hourly = data?.enabled ? data.forecasts[HOURLY_METRIC] : undefined;
+  if (!hourly || hourly.status !== "ready") return [];
+  const rows = new Map<string, number[]>();
+  for (const p of hourly.points) {
+    const day = localDate(p.t);
+    const hours = rows.get(day) ?? Array.from({ length: 24 }, () => 0);
+    hours[new Date(p.t * 1000).getHours()] += p.p50;
+    rows.set(day, hours);
+  }
+  return [...rows.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, hours]) => ({ date, hours: hours.map((v) => Math.round(v * 10) / 10) }));
+}

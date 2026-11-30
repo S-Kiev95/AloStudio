@@ -104,3 +104,54 @@ describe("MetricChart", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("2 conv.");
   });
 });
+
+describe("MetricChart with a forecast (F18)", () => {
+  const DAY = 86_400;
+  const last = SERIES[SERIES.length - 1].timestamp;
+  const FORECAST = [
+    // The last real day itself: already a real bar, not drawn again.
+    { timestamp: last, p10: 1, p50: 2, p90: 3 },
+    { timestamp: last + DAY, p10: 2, p50: 3, p90: 6 },
+    { timestamp: last + 2 * DAY, p10: 1, p50: 4, p90: 5 },
+  ];
+
+  it("draws the days after the last real one as hollow columns", () => {
+    const { container } = render(
+      <MetricChart data={SERIES} formatValue={(v) => String(v)} forecast={FORECAST} />,
+    );
+    const cols = container.querySelectorAll<HTMLElement>("[data-forecast-col]");
+    expect(cols).toHaveLength(2);
+    expect(cols[0].dataset.forecastFirst).toBe("true");
+    // The scale grows to the highest p90 (6): the band of the first day
+    // goes from 2 to 6 and its likely value sits at 3.
+    const band = cols[0].querySelector<HTMLElement>(".chart-forecast-band");
+    expect(parseFloat(band?.style.bottom ?? "")).toBeCloseTo((2 / 6) * 100);
+    expect(parseFloat(band?.style.height ?? "")).toBeCloseTo((4 / 6) * 100);
+    // The real bars are scaled by the same 6: 5 is no longer full height.
+    expect(parseFloat(bars(container)[1].style.height)).toBeCloseTo((5 / 6) * 100);
+    expect(screen.getByText("Próximos 2 días: ~7")).toBeInTheDocument();
+  });
+
+  it("tells the likely value and its range", () => {
+    const { container } = render(
+      <MetricChart data={SERIES} formatValue={(v) => String(v)} forecast={FORECAST} />,
+    );
+    const cols = container.querySelectorAll<HTMLElement>("[data-forecast-col]");
+    fireEvent.mouseEnter(cols[1]);
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("Previsión");
+    expect(tip).toHaveTextContent("~4");
+    expect(tip).toHaveTextContent("entre 1 y 5");
+    expect(cols[1].getAttribute("aria-label")).toContain("Previsión ~4 (entre 1 y 5)");
+  });
+
+  it("reaches the forecast with the arrow keys", () => {
+    const { container } = render(
+      <MetricChart data={SERIES} formatValue={(v) => String(v)} forecast={FORECAST} />,
+    );
+    const cols = [...container.querySelectorAll<HTMLElement>(".chart-col")];
+    expect(cols).toHaveLength(4);
+    fireEvent.keyDown(cols[1], { key: "ArrowRight" });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("~3");
+  });
+});

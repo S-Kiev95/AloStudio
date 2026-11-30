@@ -31,7 +31,13 @@ export type BillingStatus = {
   usage?: { cap: number; spent: number; currency: string; credit_balance: number };
   /** What the plan includes: inbox channels and networks (null: all of
    *  them) and WhatsApp calls. The panel dims the rest. */
-  allows?: { inbox_channels: string[] | null; networks: string[] | null; whatsapp_calls: boolean };
+  allows?: {
+    inbox_channels: string[] | null;
+    networks: string[] | null;
+    whatsapp_calls: boolean;
+    /** F18 predictions (Pro/Max). */
+    forecasts?: boolean;
+  };
 };
 
 export type BillingPlan = {

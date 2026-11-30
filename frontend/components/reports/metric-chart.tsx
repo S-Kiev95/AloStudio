@@ -2,7 +2,9 @@
 
 import {
   type CSSProperties,
+  type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
   useCallback,
   useId,
   useMemo,
@@ -11,6 +13,7 @@ import {
 } from "react";
 
 import { ChartEmptyState } from "@/components/ui/chart-primitives";
+import type { ForecastPoint } from "@/lib/api/forecasts";
 import type { TimeseriesPoint } from "@/lib/api/reports";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import { useLocale, useT } from "@/lib/i18n/provider";
@@ -26,6 +29,11 @@ function isSameLocalDay(unixSeconds: number, ref: Date): boolean {
     d.getMonth() === ref.getMonth() &&
     d.getDate() === ref.getDate()
   );
+}
+
+function localDayKey(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function pickAxisIndices(length: number): number[] {
@@ -53,13 +61,19 @@ type ActiveTip = {
  * Dependency-free cobalt-glass bar chart for daily-bucketed series:
  * Y-axis reference scale, dashed glass gridlines, peak & today highlights,
  * keyboard arrow navigation, and an accessible floating tooltip.
+ *
+ * With a ``forecast`` (F18), the days after the last real one follow as
+ * hollow columns: the band is where the value falls 8 times out of 10, the
+ * bright line the most likely value.
  */
 export function MetricChart({
   data,
   formatValue,
+  forecast,
 }: {
   data: TimeseriesPoint[];
   formatValue: (v: number) => string;
+  forecast?: ForecastPoint[];
 }) {
   const locale = useLocale();
   const t = useT();
@@ -68,6 +82,13 @@ export function MetricChart({
   const colRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [active, setActive] = useState<ActiveTip | null>(null);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
+
+  // Only the days after the last real one: today stays a real bar.
+  const future = useMemo(() => {
+    if (!forecast?.length || !data.length) return [];
+    const lastDay = localDayKey(data[data.length - 1].timestamp);
+    return forecast.filter((p) => localDayKey(p.timestamp) > lastDay);
+  }, [forecast, data]);
 
   const stats = useMemo(() => {
     if (!data.length) {
@@ -98,15 +119,17 @@ export function MetricChart({
     });
 
     const avg = sum / data.length;
+    const forecastMax = future.reduce((m, p) => Math.max(m, p.p90), 0);
+    const top = Math.max(rawMax, forecastMax);
     return {
       rawMax,
-      scaleMax: rawMax > 0 ? rawMax : 1,
+      scaleMax: top > 0 ? top : 1,
       avg,
       peakIndex,
       todayIndex,
-      axisIndices: pickAxisIndices(data.length),
+      axisIndices: pickAxisIndices(data.length + future.length),
     };
-  }, [data]);
+  }, [data, future]);
 
   const showTipAt = useCallback((index: number, el: HTMLElement | null) => {
     if (!el) return;
@@ -131,22 +154,31 @@ export function MetricChart({
   }
 
   const { rawMax, scaleMax, avg, peakIndex, todayIndex, axisIndices } = stats;
-  const dense = data.length > 35;
-  const medium = data.length > 12 && !dense;
+  const total = data.length + future.length;
+  const dense = total > 35;
+  const medium = total > 12 && !dense;
   const allIntegers = data.every((d) => Number.isInteger(d.value));
+  const topVal = scaleMax > 1 || rawMax > 0 ? scaleMax : 0;
   const midVal =
-    rawMax > 0
-      ? allIntegers && rawMax >= 2
-        ? Math.round(rawMax / 2)
-        : Number((rawMax / 2).toFixed(2))
+    topVal > 0
+      ? allIntegers && topVal >= 2
+        ? Math.round(topVal / 2)
+        : Number((topVal / 2).toFixed(2))
       : 0;
   const avgFormatted =
     allIntegers && avg >= 1
       ? formatValue(Math.round(avg))
       : formatValue(Number(avg.toFixed(2)));
+  // Whole numbers for counts: "~3", not "~2.87".
+  const roughly = (v: number) =>
+    allIntegers ? formatValue(Math.round(v)) : formatValue(Number(v.toFixed(2)));
+  const futureSum = future.reduce((s, p) => s + p.p50, 0);
+
+  const timestampAt = (idx: number) =>
+    idx < data.length ? data[idx].timestamp : future[idx - data.length].timestamp;
 
   const defaultTabStop =
-    focusIndex !== null && focusIndex < data.length
+    focusIndex !== null && focusIndex < total
       ? focusIndex
       : todayIndex >= 0
         ? todayIndex
@@ -156,10 +188,10 @@ export function MetricChart({
 
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>, index: number) {
     let next = index;
-    if (e.key === "ArrowRight") next = Math.min(data.length - 1, index + 1);
+    if (e.key === "ArrowRight") next = Math.min(total - 1, index + 1);
     else if (e.key === "ArrowLeft") next = Math.max(0, index - 1);
     else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = data.length - 1;
+    else if (e.key === "End") next = total - 1;
     else if (e.key === "Escape") {
       setActive(null);
       return;
@@ -183,14 +215,49 @@ export function MetricChart({
     });
   };
 
-  const activePoint = active ? data[active.index] : null;
+  const forecastRange = (p: ForecastPoint) =>
+    t("reports.forecast.range", { low: roughly(p.p10), high: roughly(p.p90) });
+
+  const activePoint = active && active.index < data.length ? data[active.index] : null;
+  const activeForecast =
+    active && active.index >= data.length ? future[active.index - data.length] : null;
+
+  const colProps = (idx: number) => ({
+    ref: (el: HTMLDivElement | null) => {
+      colRefs.current[idx] = el;
+    },
+    tabIndex: idx === defaultTabStop ? 0 : -1,
+    role: "button" as const,
+    "aria-describedby": active?.index === idx ? tipId : undefined,
+    "data-active": active?.index === idx ? "true" : undefined,
+    onMouseEnter: (e: MouseEvent<HTMLDivElement>) => showTipAt(idx, e.currentTarget),
+    onMouseLeave: () => setActive(null),
+    onFocus: (e: FocusEvent<HTMLDivElement>) => {
+      setFocusIndex(idx);
+      showTipAt(idx, e.currentTarget);
+    },
+    onBlur: () => setActive(null),
+    onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => handleKeyDown(e, idx),
+  });
+
+  const crosshair = (isActive: boolean) => (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 chart-guide-line transition-opacity",
+        isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+      )}
+    />
+  );
+
+  const barWidth = dense ? "chart-bar-compact" : medium ? "max-w-[24px]" : "max-w-[40px]";
 
   return (
     <div ref={rootRef} className="relative select-none">
       {/* Compact summary legend for non-zero series */}
-      {rawMax > 0 ? (
+      {rawMax > 0 || future.length ? (
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted">
-          {peakIndex >= 0 ? (
+          {rawMax > 0 && peakIndex >= 0 ? (
             <span className="inline-flex items-center gap-1.5">
               <span
                 aria-hidden
@@ -229,6 +296,21 @@ export function MetricChart({
               </span>
             </span>
           ) : null}
+
+          {future.length ? (
+            <span
+              className="inline-flex items-center gap-1.5"
+              title={t("reports.forecast.legend")}
+            >
+              <span aria-hidden className="chart-forecast-swatch h-2.5 w-2.5 rounded-[3px]" />
+              <span>
+                {t("reports.forecast.next", {
+                  days: future.length,
+                  count: roughly(futureSum),
+                })}
+              </span>
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -238,7 +320,13 @@ export function MetricChart({
           aria-hidden
           className="flex h-48 flex-col justify-between py-0.5 text-right font-numeric text-[11px] leading-none tabular-nums text-fg-muted"
         >
-          <span>{rawMax > 0 ? formatValue(rawMax) : formatValue(0)}</span>
+          <span>
+            {future.length
+              ? roughly(scaleMax)
+              : rawMax > 0
+                ? formatValue(rawMax)
+                : formatValue(0)}
+          </span>
           <span>{midVal > 0 ? formatValue(midVal) : ""}</span>
           <span>0</span>
         </div>
@@ -274,35 +362,13 @@ export function MetricChart({
               return (
                 <div
                   key={d.timestamp}
-                  ref={(el) => {
-                    colRefs.current[idx] = el;
-                  }}
-                  tabIndex={idx === defaultTabStop ? 0 : -1}
-                  role="button"
+                  {...colProps(idx)}
                   aria-label={`${labelDate ? `${labelDate}: ` : ""}${formatValue(d.value)}${isToday ? ` (${t("reports.chart.today")})` : ""}${isPeak ? ` (${t("reports.chart.peak")})` : ""}`}
-                  aria-describedby={isActive ? tipId : undefined}
-                  data-active={isActive ? "true" : undefined}
                   data-today-col={isToday ? "true" : undefined}
-                  onMouseEnter={(e) => showTipAt(idx, e.currentTarget)}
-                  onMouseLeave={() => setActive(null)}
-                  onFocus={(e) => {
-                    setFocusIndex(idx);
-                    showTipAt(idx, e.currentTarget);
-                  }}
-                  onBlur={() => setActive(null)}
-                  onKeyDown={(e) => handleKeyDown(e, idx)}
                   className="chart-col group flex min-w-0 flex-1 cursor-pointer flex-col justify-end"
                 >
                   {/* Vertical crosshair hairline on active/hover */}
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 chart-guide-line transition-opacity",
-                      isActive
-                        ? "opacity-100"
-                        : "opacity-0 group-hover:opacity-100",
-                    )}
-                  />
+                  {crosshair(isActive)}
 
                   {/* Zero-day quiet glass slot so empty days read as unlit tubes */}
                   {d.value === 0 ? (
@@ -319,16 +385,43 @@ export function MetricChart({
                     data-bar
                     data-peak={isPeak ? "true" : undefined}
                     data-today={isToday ? "true" : undefined}
-                    className={cn(
-                      "chart-bar relative z-[1] mx-auto w-full",
-                      dense
-                        ? "chart-bar-compact"
-                        : medium
-                          ? "max-w-[24px]"
-                          : "max-w-[40px]",
-                    )}
+                    className={cn("chart-bar relative z-[1] mx-auto w-full", barWidth)}
                     style={barStyle}
                   />
+                </div>
+              );
+            })}
+
+            {future.map((p, j) => {
+              const idx = data.length + j;
+              const low = (p.p10 / scaleMax) * 100;
+              const high = (p.p90 / scaleMax) * 100;
+              const mid = (p.p50 / scaleMax) * 100;
+              const isActive = active?.index === idx;
+              return (
+                <div
+                  key={`f-${p.timestamp}`}
+                  {...colProps(idx)}
+                  aria-label={`${fullDateLabel(p.timestamp)}: ${t("reports.forecast.label")} ~${roughly(p.p50)} (${forecastRange(p)})`}
+                  data-forecast-col=""
+                  data-forecast-first={j === 0 ? "true" : undefined}
+                  className="chart-col group relative flex min-w-0 flex-1 cursor-pointer flex-col justify-end"
+                >
+                  {crosshair(isActive)}
+                  <div aria-hidden className={cn("relative mx-auto h-full w-full", barWidth)}>
+                    <div
+                      data-bar
+                      className="chart-forecast-band absolute inset-x-0"
+                      style={{
+                        bottom: `${low}%`,
+                        height: `${Math.max(high - low, 2)}%`,
+                      }}
+                    />
+                    <div
+                      className="chart-forecast-median absolute inset-x-0"
+                      style={{ bottom: `calc(${mid}% - 1px)` }}
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -341,25 +434,26 @@ export function MetricChart({
           >
             {axisIndices.map((idx) => {
               const isToday = idx === todayIndex;
+              const isForecast = idx >= data.length;
               // Under the centre of its own bar: spreading the chosen dates
               // evenly put "26 nov." and "27 nov." side by side.
-              const center = ((idx + 0.5) / data.length) * 100;
-              const edge =
-                idx === 0 ? "0%" : idx === data.length - 1 ? "-100%" : "-50%";
+              const center = ((idx + 0.5) / total) * 100;
+              const edge = idx === 0 ? "0%" : idx === total - 1 ? "-100%" : "-50%";
               return (
                 <span
-                  key={data[idx].timestamp}
+                  key={timestampAt(idx)}
                   style={{
                     position: "absolute",
-                    left: idx === 0 ? 0 : idx === data.length - 1 ? "100%" : `${center}%`,
+                    left: idx === 0 ? 0 : idx === total - 1 ? "100%" : `${center}%`,
                     transform: `translateX(${edge})`,
                   }}
                   className={cn(
                     "whitespace-nowrap",
                     isToday && "font-medium text-lit",
+                    isForecast && "opacity-70",
                   )}
                 >
-                  {shortDate(data[idx].timestamp, locale)}
+                  {shortDate(timestampAt(idx), locale)}
                 </span>
               );
             })}
@@ -368,7 +462,7 @@ export function MetricChart({
       </div>
 
       {/* Accessible floating glass tooltip */}
-      {active && activePoint ? (
+      {active && (activePoint || activeForecast) ? (
         <div
           id={tipId}
           role="tooltip"
@@ -383,7 +477,7 @@ export function MetricChart({
         >
           <div className="flex items-center gap-1.5 text-fg-muted">
             <span className="font-numeric tabular-nums">
-              {fullDateLabel(activePoint.timestamp)}
+              {fullDateLabel(timestampAt(active.index))}
             </span>
             {active.index === todayIndex ? (
               <span className="rounded-sm bg-focused px-1.5 py-0.5 text-[10px] font-medium text-lit">
@@ -395,10 +489,26 @@ export function MetricChart({
                 {t("reports.chart.peak")}
               </span>
             ) : null}
+            {activeForecast ? (
+              <span className="rounded-sm bg-focused px-1.5 py-0.5 text-[10px] font-medium text-lit">
+                {t("reports.forecast.label")}
+              </span>
+            ) : null}
           </div>
-          <p className="mt-0.5 font-numeric text-sm font-semibold tabular-nums text-fg">
-            {formatValue(activePoint.value)}
-          </p>
+          {activePoint ? (
+            <p className="mt-0.5 font-numeric text-sm font-semibold tabular-nums text-fg">
+              {formatValue(activePoint.value)}
+            </p>
+          ) : activeForecast ? (
+            <>
+              <p className="mt-0.5 font-numeric text-sm font-semibold tabular-nums text-fg">
+                ~{roughly(activeForecast.p50)}
+              </p>
+              <p className="font-numeric text-[11px] tabular-nums text-fg-muted">
+                {forecastRange(activeForecast)}
+              </p>
+            </>
+          ) : null}
         </div>
       ) : null}
     </div>

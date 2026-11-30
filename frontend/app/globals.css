@@ -1495,6 +1495,38 @@
     box-shadow: var(--chart-bar-active-shadow);
   }
 
+  /* Forecast (F18): the likely range as a hollow glass tube, the most
+     likely value as a lit line, after a dashed "from here on, predicted". */
+  .chart-forecast-band {
+    border: 1px dashed var(--neon-core);
+    border-radius: 5px;
+    background-color: color-mix(in srgb, var(--neon-core) 10%, transparent);
+    transition: background-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .chart-col:hover .chart-forecast-band,
+  .chart-col:focus-visible .chart-forecast-band,
+  .chart-col[data-active="true"] .chart-forecast-band {
+    background-color: color-mix(in srgb, var(--neon-core) 22%, transparent);
+  }
+  .chart-forecast-median {
+    height: 2px;
+    border-radius: 1px;
+    background-color: var(--neon-core);
+    box-shadow: 0 0 6px var(--neon-halo);
+  }
+  .chart-forecast-swatch {
+    border: 1px dashed var(--neon-core);
+    background-color: color-mix(in srgb, var(--neon-core) 16%, transparent);
+  }
+  .chart-col[data-forecast-first="true"]::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: -3px;
+    border-left: 1px dashed var(--chart-guide);
+    pointer-events: none;
+  }
+
   /* Horizontal breakdown bar */
   .chart-hbar {
     background-image: var(--chart-hbar-cobalt);

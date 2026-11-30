@@ -46,9 +46,21 @@ type Hovered = { x: number; y: number; when: string; count: number; isPeak: bool
  * Conversations-created heatmap: rows are hours 0–23, columns are the dates
  * in range. Uses a 5-step cobalt glass scale with peak illumination, legend,
  * keyboard 2D arrow navigation, and a shared floating glass tooltip.
+ *
+ * ``describe`` words a cell's value (the forecast's "~3.4 conversations"
+ * instead of a count) and ``dateLabel`` its column (a weekday, say).
  */
-export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
+export function TrafficHeatmap({
+  data,
+  describe,
+  dateLabel = shortDate,
+}: {
+  data: TrafficRow[];
+  describe?: (value: number) => string;
+  dateLabel?: (iso: string) => string;
+}) {
   const t = useT();
+  const label = (value: number) => (describe ? describe(value) : countLabel(value, t));
   const tipId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -137,7 +149,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
       const c = row.hours[nextHour] ?? 0;
       showAt(
         el,
-        `${shortDate(row.date)} ${hourLabel(nextHour)}`,
+        `${dateLabel(row.date)} ${hourLabel(nextHour)}`,
         c,
         rawMax > 0 && c === rawMax,
       );
@@ -146,7 +158,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
 
   const peakWhen =
     rawMax > 0
-      ? `${shortDate(data[peakCol].date)} ${hourLabel(peakHour)}`
+      ? `${dateLabel(data[peakCol].date)} ${hourLabel(peakHour)}`
       : null;
 
   return (
@@ -163,7 +175,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
             <strong className="font-numeric font-medium tabular-nums text-lit">
               {peakWhen}
             </strong>
-            <span>· {countLabel(rawMax, t)}</span>
+            <span>· {label(rawMax)}</span>
           </span>
         ) : (
           <span />
@@ -198,16 +210,16 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
                   colIdx === colCount - 1 ||
                   (colIdx % headerStep === 0 &&
                     colIdx <= colCount - Math.max(2, Math.floor(headerStep * 0.7)));
-                const label = shortDate(row.date);
+                const dayText = dateLabel(row.date);
                 return (
                   <th
                     key={row.date}
                     scope="col"
-                    aria-label={showLabel ? undefined : label}
+                    aria-label={showLabel ? undefined : dayText}
                     className="p-0.5 text-center font-numeric text-[10px] font-normal normal-case tracking-normal tabular-nums text-fg-muted"
                   >
                     {showLabel ? (
-                      <span className="inline-block whitespace-nowrap">{label}</span>
+                      <span className="inline-block whitespace-nowrap">{dayText}</span>
                     ) : null}
                   </th>
                 );
@@ -229,7 +241,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
                   </th>
                   {data.map((row, colIdx) => {
                     const count = row.hours[h] ?? 0;
-                    const when = `${shortDate(row.date)} ${hourLabel(h)}`;
+                    const when = `${dateLabel(row.date)} ${hourLabel(h)}`;
                     const level = intensityLevel(count, scaleMax);
                     const isPeak = rawMax > 0 && count === rawMax;
                     const isTabStop =
@@ -244,7 +256,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
                             else cellRefs.current.delete(cellKey);
                           }}
                           tabIndex={isTabStop ? 0 : -1}
-                          aria-label={`${when} — ${countLabel(count, t)}`}
+                          aria-label={`${when} — ${label(count)}`}
                           aria-describedby={
                             hovered?.when === when ? tipId : undefined
                           }
@@ -294,7 +306,7 @@ export function TrafficHeatmap({ data }: { data: TrafficRow[] }) {
             ) : null}
           </div>
           <p className="mt-0.5 font-semibold text-fg">
-            {countLabel(hovered.count, t)}
+            {label(hovered.count)}
           </p>
         </div>
       ) : null}
