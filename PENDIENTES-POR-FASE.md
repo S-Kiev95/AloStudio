@@ -854,7 +854,40 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
 
 - Audios e imágenes. El dueño no quiere servicios pagos para esto
   (2026-11-15): opciones gratis, Whisper local (transcribe, 1-2 GB más) o
-  Gemma completo (audio e imagen, ~4,4 GB). Probar Whisper local en develop. El servicio carga EmbeddingGemma 2 *sólo texto* (~2 GB);
+  Gemma completo (audio e imagen, ~4,4 GB).
+- **Audios: faster-whisper medido en staging el 2026-11-29** (pedido del
+  dueño: sumar las notas de voz al buscador). 12 notas de voz reales de
+  staging (5 min 38 s en total, de 7 a 62 s cada una), int8 en CPU, 4 hilos,
+  `nice 10`, con el resto de los servicios andando:
+
+  | Modelo | Beam | Velocidad (× tiempo real) | Memoria pico |
+  |---|---|---|---|
+  | small | 5 | 0,6 | 791 MB |
+  | small | 1 | 1,3 | 664 MB |
+  | large-v3-turbo | 5 | 0,5 | 1,66 GB |
+  | large-v3-turbo | 1 | 0,7 | 1,66 GB |
+
+  - Calidad: **large-v3-turbo entiende bien el rioplatense** («mirá»,
+    «querés», «dale», «comentame»); small se equivoca en esas mismas
+    palabras y con beam 1 empeora. turbo con beam 1 sale casi igual que con
+    beam 5. **Recomendado: large-v3-turbo, int8, beam 1, con VAD.**
+  - La CPU de las VPS (AMD EPYC compartido, también la de CTC) rinde poco:
+    el proceso usa 1 a 2,5 núcleos aunque tenga 4. Una nota de 20 s tarda
+    unos 30 s; una de 60 s, 1,5 min. Sirve para un trabajo de fondo del
+    worker, no para mostrar el texto al instante.
+  - Volumen: CTC recibió 12 notas de voz en 30 días (0,4 por día), así que
+    alcanza de sobra. Con muchas cuentas (multitenant) habría que medir de
+    nuevo o darle una máquina aparte.
+  - Entra en las dos VPS cargando el modelo solo para transcribir (1,7 GB) y
+    liberándolo después; en CTC, que no coincida con el modelo de Ayuda.
+  - Ojo al instalar: faster-whisper 1.2.1 no funciona con PyAV 15 o más
+    nuevo (`metadata_errors`); fijar `av==14.2.0` (la 14.4 no tiene rueda
+    para la VPS).
+  - Falta diseñar dónde va el texto (el campo `transcribed_text` de los
+    adjuntos ya existe en la API y nadie lo llena) y sumarlo al índice de
+    búsqueda. Las copias de las notas, los resultados y los modelos se
+    borraron del servidor.
+- **Imágenes:** sin decidir (OCR liviano para capturas o Gemma completo). El servicio carga EmbeddingGemma 2 *sólo texto* (~2 GB);
   el modelo completo con imagen y audio pide ~4,4 GB. Medir en staging con
   notas de voz e imágenes antes de decidir: imágenes con Gemma; audios con
   Gemma, con transcripción o con las dos (un vector dice de qué trata un
