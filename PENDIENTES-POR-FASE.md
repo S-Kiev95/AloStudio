@@ -1628,10 +1628,24 @@ Detalle en `PLAN.i18n.md`.
 - **Para llevarlo a un servidor:** `bash ops/forecast/instalar.sh`, la línea
   `FORECAST_PYTHON=...` en el `.env`, reiniciar backend y worker. En staging
   `.venv-forecast` ya está instalado (2026-11-30).
+- **Etapa 2, aciertos y redes (2026-11-30), rama `feat/f18-aciertos-redes`:**
+  - Cada previsión por día anota lo que predice para el día siguiente; con
+    los días ya conocidos, el panel dice debajo de la gráfica cuántos de los
+    últimos 28 cayeron dentro de la banda y el error frente a repetir la
+    semana anterior (con 7 días medidos o más).
+  - Cada canal de redes (Instagram, Facebook, Threads, YouTube…) predice su
+    alcance, vistas, cuentas que interactuaron y seguidores ganados por día,
+    con la misma prueba; se ve en la gráfica de cada canal de Estadísticas.
+  - Migración `b4d6f8a0c2e5` (`subject`, `track`, `accuracy`).
+  - Medido en staging el 2026-11-30 antes de esta etapa (cuenta 1, 8 semanas
+    hacia atrás): 91 % de los días dentro de la banda; error 0,95 por día
+    contra 1,32 de repetir la semana anterior.
 - **Faltan (etapas siguientes del plan):** gasto de IA y WhatsApp a fin de
-  mes contra el tope (F6), mejor hora para publicar, turnos de la agenda,
-  campañas de Meta Ads (con regresión aparte), avisos de picos raros en la
-  campana, contactos que se enfrían y el resumen en palabras.
+  mes contra el tope (F6), mejor hora para publicar (necesita unas 30
+  publicaciones por canal; hoy CTC tiene 11), cuánto rendirá una publicación
+  nueva, turnos de la agenda, campañas de Meta Ads (con regresión aparte),
+  avisos de picos raros en la campana, contactos que se enfrían y el resumen
+  en palabras.
 
 ---
 
