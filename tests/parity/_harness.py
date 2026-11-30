@@ -69,6 +69,17 @@ def assert_json_parity(
     )
     alo_json = _safe_json(alo_response)
     cw_json = _safe_json(cw_response)
+    # Intended difference (F13, 2026-11-12): an error body carries a ``code``
+    # (and for some a ``field``) that the dashboard translates, next to
+    # Chatwoot's message, which stays as it is. Additive, so it is dropped
+    # only where Chatwoot's body has no such key: any other change in an
+    # error body still fails.
+    if alo_response.status_code >= 400 and isinstance(alo_json, dict) and isinstance(cw_json, dict):
+        alo_json = {
+            key: value
+            for key, value in alo_json.items()
+            if not (key in ("code", "field") and key not in cw_json)
+        }
 
     diff = DeepDiff(
         cw_json,

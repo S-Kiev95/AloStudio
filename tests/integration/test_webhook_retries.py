@@ -50,7 +50,8 @@ from app.workers.deliver_webhook import (
     deliver_webhook_task,
 )
 
-pytestmark = pytest.mark.integration
+# Delivered in place, as with no worker queue: see ``no_arq_queue``.
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_arq_queue")]
 
 
 # ---------------------------------------------------------------------------

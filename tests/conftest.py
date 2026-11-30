@@ -42,6 +42,14 @@ os.environ.setdefault(
     "ARQ_REDIS_URL", os.environ.get("ARQ_REDIS_URL", "redis://localhost:6380/14")
 )
 
+# Every model, as the worker and Alembic load them. A test file that never
+# imports the app (``test_email_poll_task.py``, say) otherwise found the
+# registry missing ``email_templates`` and failed on its own while passing
+# in a full run, where some other file had imported the app first.
+from app.core.models_registry import import_all_models
+
+import_all_models()
+
 
 @pytest.fixture(autouse=True)
 def _no_contact_name_lookup(monkeypatch):
