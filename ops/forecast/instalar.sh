@@ -2,8 +2,8 @@
 # Instala el modelo de previsiones (TimesFM 2.5, F18) en un servidor de
 # AloStudio. Idempotente. Correr desde ~/AloStudio:
 #   bash ops/forecast/instalar.sh
-# Después: agregar al .env la línea que imprime al final y reiniciar el
-# worker (ops/forecast/README.md).
+# Después: agregar al .env las líneas que imprime al final y reiniciar
+# backend y worker (ops/forecast/README.md).
 
 set -Eeuo pipefail
 
@@ -21,11 +21,12 @@ UV="${UV:-$HOME/.local/bin/uv}"
 # Los pesos (~0,9 GB) se bajan una vez; después corre sin internet.
 HF_HUB_DISABLE_PROGRESS_BARS=1 .venv-forecast/bin/python -m app.forecast_service.cli --descargar >/dev/null
 
-# Prueba corta: dos series de juguete.
+# Prueba corta: una serie de juguete.
 echo '{"series":[{"id":"a","values":[1,2,3,4,5,6,7,1,2,3,4,5,6,7],"horizon":7}]}' \
   | HF_HUB_DISABLE_PROGRESS_BARS=1 .venv-forecast/bin/python -m app.forecast_service.cli \
   | grep -q '"p50"' || { echo "!! el modelo no respondió" >&2; exit 1; }
 
-echo "Listo. Agregar al .env de AloStudio y reiniciar el worker:"
+echo "Listo. Agregar al .env de AloStudio (la zona, la de la instalación) y"
+echo "reiniciar backend y worker:"
 echo "FORECAST_PYTHON=$PWD/.venv-forecast/bin/python"
-echo "FORECAST_DEFAULT_TIMEZONE=America/Montevideo   # la zona de la instalación"
+echo "FORECAST_DEFAULT_TIMEZONE=America/Montevideo"
