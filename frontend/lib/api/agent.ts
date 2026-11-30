@@ -21,6 +21,8 @@ export type AgentStatus = {
   can_write: boolean;
   /** Agents see only their inboxes; the suggestions and the note follow. */
   is_administrator?: boolean;
+  /** Screenshots and voice questions can be read (NVIDIA or Groq keys). */
+  media?: boolean;
 };
 
 export type AgentThreadSummary = {
@@ -112,6 +114,10 @@ export type AgentMessageInput = {
   mode?: AgentMode;
   /** The panel path the person is on (asked from the «?»). */
   page?: string;
+  /** ``data:image/…;base64,…``: a screenshot, read as text first. */
+  image?: string;
+  /** ``data:audio/…;base64,…``: a voice question, transcribed first. */
+  audio?: string;
 };
 
 export function getBrowserTimezone(): string {
@@ -239,6 +245,8 @@ export function useSendAgentMessage(accountId: string) {
           timezone: input.timezone,
           mode: input.mode,
           page: input.page,
+          image: input.image,
+          audio: input.audio,
         }),
       }),
     onSuccess: (thread) => {

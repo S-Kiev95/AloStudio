@@ -18,6 +18,8 @@ from app.core.models_registry import import_all_models
 # hand-maintained import list that drifted — it was 13 domains behind, so
 # autogenerate would have proposed dropping their tables.
 import_all_models()
+import app.mcp.audit  # noqa: E402
+import app.mcp.models  # noqa: E402, F401
 
 config = context.config
 

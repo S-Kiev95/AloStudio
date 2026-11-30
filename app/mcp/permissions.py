@@ -32,8 +32,9 @@ from app.domains.conversations.permission import (
 from app.domains.inboxes.models import Inbox, InboxMember
 from app.mcp.context import current_mcp_context
 from app.mcp.models import scope_satisfies
+from app.mcp.scopes import tool_allowed_for_scope
 
-Scope = Literal["read", "write", "admin"]
+Scope = Literal["read", "operate", "write", "admin"]
 
 
 class MCPPermissionError(Exception):
@@ -72,9 +73,12 @@ def requires(scope: Scope, *, reads: bool = False, panel_admin: bool = False):
         @functools.wraps(fn)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
             ctx = current_mcp_context()
-            if not scope_satisfies(ctx.scope, scope):
+            if not (
+                scope_satisfies(ctx.scope, scope)
+                or tool_allowed_for_scope(fn.__name__, ctx.scope, required_scope=scope)
+            ) or not tool_allowed_for_scope(fn.__name__, ctx.scope, required_scope=scope):
                 raise MCPPermissionError(
-                    f"tool requires {scope!r} scope; token has {ctx.scope!r}"
+                    f"tool {fn.__name__!r} requires {scope!r} scope; token has {ctx.scope!r}"
                 )
             if panel_admin and ctx.user_scoped and not await _acting_admin():
                 raise MCPPermissionError("only an administrator of the account can use this tool")

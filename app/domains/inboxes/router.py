@@ -50,6 +50,7 @@ from fastapi import APIRouter, Depends, Path, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import (
     AccountContext,
@@ -57,6 +58,7 @@ from app.core.deps import (
     require_admin,
 )
 from app.core.errors import ChatwootHTTPException
+from app.domains.billing.service import plan_allows_inbox_channel, plan_upgrade_required
 from app.domains.inboxes.models import (
     CHANNEL_TYPE_API,
     CHANNEL_TYPE_EMAIL,
@@ -99,6 +101,7 @@ from app.domains.inboxes.service import (
     update_inbox,
 )
 from app.domains.users.models import AccountUser, User
+from app.domains.whatsapp.embedded_signup import release_waba
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/inboxes", tags=["inboxes"])
 
@@ -131,9 +134,7 @@ async def list_inboxes(
     assert ctx.account.id is not None
     if ctx.is_administrator:
         inbox_stmt = (
-            select(Inbox)
-            .where(Inbox.account_id == ctx.account.id)
-            .order_by(Inbox.name, Inbox.id)  # type: ignore[arg-type]
+            select(Inbox).where(Inbox.account_id == ctx.account.id).order_by(Inbox.name, Inbox.id)  # type: ignore[arg-type]
         )
     else:
         # Agents: only inboxes where the agent has an InboxMember row.
@@ -159,6 +160,23 @@ async def create_inbox(
 
     Chatwoot returns 200 (not 201) on create — we match exactly.
     """
+    if get_settings().multitenant and payload.channel.type in _META_CHANNEL_TYPES:
+        # Ids typed into a form prove nothing: another business's number or
+        # Instagram would route its customers' messages here. Embedded
+        # Signup and the OAuth flows take them from Meta instead.
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    "En esta instalación WhatsApp, Instagram y Facebook se "
+                    "conectan con el botón de Meta, no cargando los datos a mano."
+                )
+            },
+        )
+    assert ctx.account.id is not None
+    if not await plan_allows_inbox_channel(session, ctx.account.id, payload.channel.type):
+        raise plan_upgrade_required()
+    await _require_portal_in_account(session, ctx, payload.portal_id)
     result = await InboxBuilder(
         session,
         InboxBuilderParams(
@@ -260,18 +278,35 @@ async def update_inbox_endpoint(
     channel = await _load_channel_row(session, inbox)
     channel_updates = payload.channel.model_dump(exclude_none=True) if payload.channel else {}
     if "template_html" in channel_updates:
+        from app.domains.email.sanitize import sanitize_email_html
         from app.domains.email.template import TemplateError, validate_template
 
+        cleaned_html = sanitize_email_html(str(channel_updates["template_html"]))
         try:
-            validate_template(str(channel_updates["template_html"]))
+            validate_template(cleaned_html)
         except TemplateError as exc:
             # Refused here rather than at send time: a template missing the
             # content placeholder sends successfully with the message gone,
             # and nobody finds out until a customer says so.
-            raise ChatwootHTTPException(
-                status_code=422, detail={"message": str(exc)}
-            ) from exc
+            raise ChatwootHTTPException(status_code=422, detail={"message": str(exc)}) from exc
+        channel_updates["template_html"] = cleaned_html
 
+    if "email_template_id" in channel_updates and channel_updates["email_template_id"] is not None:
+        from app.domains.email.templates_service import get_template as get_email_template
+
+        assert ctx.account.id is not None
+        linked = await get_email_template(
+            session,
+            account_id=ctx.account.id,
+            template_id=int(channel_updates["email_template_id"]),
+            user_id=None,
+        )
+        if linked is None:
+            raise ChatwootHTTPException(
+                status_code=404, detail={"error": "Resource could not be found"}
+            )
+
+    await _require_portal_in_account(session, ctx, payload.portal_id)
     if payload.handoff_assignee_id:
         member = (
             await session.exec(
@@ -323,6 +358,9 @@ async def destroy_inbox(
     """
     inbox = await _find_inbox_in_account(session, ctx, inbox_id)
     channel = await _load_channel_row(session, inbox)
+    if isinstance(channel, WhatsappChannel):
+        # F2: a number from Embedded Signup stops reaching us at Meta too.
+        await release_waba(session, channel)
 
     # Cascade: FK ondelete='CASCADE' on inbox_members clears the join
     # rows. The polymorphic channel_api row has no FK to inbox_id so we
@@ -452,6 +490,31 @@ def _require_inbox_id(payload: InboxMembersBody) -> int:
 # ============================================================================
 # helpers
 # ============================================================================
+_META_CHANNEL_TYPES = frozenset({"whatsapp", "instagram", "facebook"})
+
+
+async def _require_portal_in_account(
+    session: AsyncSession, ctx: AccountContext, portal_id: int | None
+) -> None:
+    """422 when ``portal_id`` is another account's Help Center."""
+    if portal_id is None:
+        return
+    from app.domains.portals.models import Portal
+
+    found = (
+        await session.exec(
+            select(Portal.id).where(
+                Portal.id == portal_id, Portal.account_id == ctx.account.id
+            )
+        )
+    ).first()
+    if found is None:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "El centro de ayuda no pertenece a la cuenta."},
+        )
+
+
 async def _find_inbox_in_account(
     session: AsyncSession, ctx: AccountContext, inbox_id: int
 ) -> Inbox:
@@ -468,9 +531,7 @@ async def _find_inbox_in_account(
     return inbox
 
 
-async def _authorize_inbox_show(
-    session: AsyncSession, ctx: AccountContext, inbox: Inbox
-) -> None:
+async def _authorize_inbox_show(session: AsyncSession, ctx: AccountContext, inbox: Inbox) -> None:
     """``InboxPolicy#show?`` — admins always, agents only if member."""
     if ctx.is_administrator:
         return
@@ -524,9 +585,7 @@ async def _load_channel_row(session: AsyncSession, inbox: Inbox) -> Any | None:
     return (await session.exec(stmt)).first()
 
 
-async def _load_channels_for(
-    session: AsyncSession, inboxes: list[Inbox]
-) -> dict[int, ApiChannel]:
+async def _load_channels_for(session: AsyncSession, inboxes: list[Inbox]) -> dict[int, ApiChannel]:
     """Batch-resolve Channel::Api rows for a list of inboxes (index endpoint).
 
     Keyed by ``inbox.id`` so presenters can look up in O(1). Inboxes with

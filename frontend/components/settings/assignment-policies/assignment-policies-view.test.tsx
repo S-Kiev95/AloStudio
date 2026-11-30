@@ -116,7 +116,7 @@ describe("AssignmentPoliciesView", () => {
     fireEvent.change(screen.getByLabelText(/Nombre/), {
       target: { value: "Bad" },
     });
-    fireEvent.change(screen.getByLabelText(/Límite por agente/), {
+    fireEvent.change(screen.getByLabelText(/Límite por operador/), {
       target: { value: "0" },
     });
     fireEvent.click(

@@ -17,11 +17,15 @@ message is sent without a sender (Chatwoot accepts this — shows as
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Any
 
 from fastmcp import FastMCP
+from sqlalchemy.orm.attributes import flag_modified
 from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.domains.conversations.events import CONVERSATION_UPDATED, dispatcher
 from app.domains.conversations.message_search import search_messages
 from app.domains.conversations.models import (
     Conversation,
@@ -38,9 +42,11 @@ from app.domains.inboxes.models import (
     Inbox,
     WhatsappChannel,
 )
+from app.domains.media_library import service as media_svc
 from app.domains.whatsapp.template_processor import find_approved_template
-from app.mcp.context import current_mcp_context
+from app.mcp.context import MCPContext, current_mcp_context
 from app.mcp.permissions import ensure_conversation_visible, ensure_inbox_visible, requires
+from app.mcp.scopes import account_draft_mode, ensure_plan_allows_inbox
 
 
 async def _find_conv(conversation_id: int) -> Conversation:
@@ -91,22 +97,112 @@ def _present(msg: Message) -> dict[str, Any]:
 _FILE_TYPES = frozenset({"image", "audio", "video", "file"})
 
 
-def _attachment_specs(raw: list[dict[str, Any]] | None) -> list[_AttachmentSpec] | None:
-    """``[{"url": "https://…", "file_type": "image"}]`` → message
-    attachments. The URL has to be public: the channel (WhatsApp,
-    Instagram…) downloads it from there."""
+def mcp_via_attributes(ctx: MCPContext) -> dict[str, Any]:
+    """Metadata attached to messages created by external MCP assistants.
+    The panel's Agent sends as the person, who confirmed the exact text."""
+    if ctx.auth_kind == "panel":
+        return {}
+    attrs: dict[str, Any] = {
+        "via": "mcp",
+        "app_name": ctx.app_name or "MCP",
+    }
+    if ctx.user.id is not None:
+        attrs["sender_name"] = ctx.user.display_name or ctx.user.name
+    return attrs
+
+
+def replies_as_drafts(ctx: MCPContext) -> bool:
+    """The account's draft mode is for external assistants; the panel's
+    Agent already had the person confirm the reply."""
+    return ctx.auth_kind != "panel" and account_draft_mode(ctx.account)
+
+
+async def save_conversation_draft(
+    session: AsyncSession,
+    *,
+    conv: Conversation,
+    ctx: MCPContext,
+    content: str,
+    attachments_meta: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Store a pending MCP reply draft on the conversation for human review."""
+    draft: dict[str, Any] = {
+        "content": content,
+        "attachments": attachments_meta,
+        "app_name": ctx.app_name or "MCP",
+        "author_name": (
+            (ctx.user.display_name or ctx.user.name) if ctx.user.id is not None else None
+        ),
+        "created_at": int(datetime.now(UTC).timestamp()),
+    }
+    additional = dict(conv.additional_attributes or {})
+    additional["mcp_draft"] = draft
+    conv.additional_attributes = additional
+    flag_modified(conv, "additional_attributes")
+    session.add(conv)
+    await session.flush()
+    await session.refresh(conv)
+    await dispatcher.dispatch(
+        session,
+        CONVERSATION_UPDATED,
+        conversation=conv,
+        changed_attributes={"additional_attributes": [None, additional]},
+    )
+    return draft
+
+
+async def _attachment_specs(
+    raw: list[dict[str, Any]] | None,
+) -> tuple[list[_AttachmentSpec] | None, list[dict[str, Any]]]:
+    """Resolve ``[{"media_id": 12}]`` (from list_media) or
+    ``[{"url": "https://…", "file_type": "image"}]`` into attachment specs."""
     if not raw:
-        return None
+        return None, []
+    ctx = current_mcp_context()
+    assert ctx.account.id is not None
+    media_ids = [
+        int(item["media_id"])
+        for item in raw
+        if isinstance(item, dict) and item.get("media_id") is not None
+    ]
+    assets_by_id = (
+        await media_svc.get_assets(
+            ctx.session, account_id=ctx.account.id, asset_ids=media_ids
+        )
+        if media_ids
+        else {}
+    )
     specs: list[_AttachmentSpec] = []
+    meta_out: list[dict[str, Any]] = []
     for item in raw:
-        url = str((item or {}).get("url") or "").strip()
+        if not isinstance(item, dict):
+            raise ValueError("each attachment must be an object")
+        if item.get("media_id") is not None:
+            mid = int(item["media_id"])
+            asset = assets_by_id.get(mid)
+            if asset is None:
+                raise ValueError(f"media {mid} not found in this account")
+            url = media_svc.asset_public_url(asset)
+            specs.append(
+                _AttachmentSpec(
+                    file_type=asset.kind,
+                    external_url=url,
+                    fallback_title=asset.filename,
+                )
+            )
+            meta_out.append(
+                {"media_id": mid, "url": url, "file_type": asset.kind, "filename": asset.filename}
+            )
+            continue
+        url = str(item.get("url") or "").strip()
         if not url.startswith("https://"):
-            raise ValueError("each attachment needs a public https url")
+            raise ValueError("each attachment needs a media_id or a public https url")
         file_type = str(item.get("file_type") or "file")
         if file_type not in _FILE_TYPES:
             raise ValueError(f"file_type must be one of {sorted(_FILE_TYPES)}")
         specs.append(_AttachmentSpec(file_type=file_type, external_url=url))
-    return specs
+        meta_out.append({"url": url, "file_type": file_type})
+    return specs, meta_out
 
 
 async def _whatsapp_channel(inbox_id: int) -> WhatsappChannel:
@@ -230,15 +326,38 @@ def register(mcp: FastMCP) -> None:
         contact via the conversation's channel (email, WhatsApp,
         Telegram, etc.) by the outbound listener cascade.
 
-        ``attachments``: ``[{"url": "https://…", "file_type": "image"}]``
-        (``image``, ``audio``, ``video`` or ``file``), public URLs; the
-        text goes as the caption. On WhatsApp, outside the 24 h window use
-        send_whatsapp_template instead."""
-        specs = _attachment_specs(attachments)
+        ``attachments``: ``[{"media_id": id}]`` from ``list_media`` or
+        ``[{"url": "https://…", "file_type": "image"}]`` (``image``, ``audio``,
+        ``video`` or ``file``), public URLs; the text goes as the caption.
+        When the account has draft mode enabled, outgoing customer replies are
+        saved as a draft in the inbox for one-click human approval. On WhatsApp,
+        outside the 24 h window use send_whatsapp_template instead."""
+        specs, att_meta = await _attachment_specs(attachments)
         if not (isinstance(content, str) and content.strip()) and not specs:
             raise ValueError("content can't be blank")
         conv = await _find_conv(conversation_id)
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        if not private:
+            inbox = await ctx.session.get(Inbox, conv.inbox_id)
+            if inbox is not None:
+                await ensure_plan_allows_inbox(
+                    ctx.session, account_id=ctx.account.id, inbox=inbox
+                )
+            if replies_as_drafts(ctx):
+                draft = await save_conversation_draft(
+                    ctx.session,
+                    conv=conv,
+                    ctx=ctx,
+                    content=(content or "").strip(),
+                    attachments_meta=att_meta,
+                )
+                return {
+                    "status": "draft",
+                    "draft": True,
+                    "conversation_id": conv.id,
+                    "mcp_draft": draft,
+                }
         msg = await create_message(
             ctx.session,
             conversation=conv,
@@ -247,10 +366,39 @@ def register(mcp: FastMCP) -> None:
                 message_type="outgoing",
                 private=private,
                 attachments=specs,
+                additional_attributes=mcp_via_attributes(ctx),
             ),
             user_id=ctx.user.id,
         )
         return _present(msg)
+
+    @mcp.tool(name="draft_message")
+    @requires("write")
+    async def draft_message(
+        conversation_id: int,
+        content: str | None = None,
+        attachments: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Leave a reply draft in the conversation so a human operator in the
+        AloStudio inbox can review, edit or send it with one click."""
+        specs, att_meta = await _attachment_specs(attachments)
+        if not (isinstance(content, str) and content.strip()) and not specs:
+            raise ValueError("content can't be blank")
+        conv = await _find_conv(conversation_id)
+        ctx = current_mcp_context()
+        draft = await save_conversation_draft(
+            ctx.session,
+            conv=conv,
+            ctx=ctx,
+            content=(content or "").strip(),
+            attachments_meta=att_meta,
+        )
+        return {
+            "status": "draft",
+            "draft": True,
+            "conversation_id": conv.id,
+            "mcp_draft": draft,
+        }
 
     @mcp.tool(name="list_whatsapp_templates")
     @requires("read")
@@ -289,6 +437,11 @@ def register(mcp: FastMCP) -> None:
         has not written in the last 24 h. ``body_params`` fill ``{{1}}``,
         ``{{2}}``… in order. Meta charges each template it delivers."""
         conv = await _find_conv(conversation_id)
+        ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        inbox = await ctx.session.get(Inbox, conv.inbox_id)
+        if inbox is not None:
+            await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         channel = await _whatsapp_channel(conv.inbox_id)
         template = find_approved_template(channel.message_templates, name, language)
         if template is None:
@@ -318,6 +471,7 @@ def register(mcp: FastMCP) -> None:
                         "body": {str(i): v for i, v in enumerate(params, start=1)}
                     },
                 },
+                additional_attributes=mcp_via_attributes(ctx),
             ),
             user_id=ctx.user.id,
         )
@@ -361,11 +515,14 @@ def register(mcp: FastMCP) -> None:
         conv = await _find_conv(conversation_id)
         await _whatsapp_channel(conv.inbox_id)
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        inbox = await ctx.session.get(Inbox, conv.inbox_id)
+        if inbox is not None:
+            await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         if not await _whatsapp_window_open(ctx.session, conv):
             raise ValueError(
                 "more than 24 h since the contact's last message; send a template instead"
             )
-        assert ctx.account.id is not None
         content, attrs = await build_products_message(
             ctx.session,
             account_id=ctx.account.id,
@@ -380,6 +537,7 @@ def register(mcp: FastMCP) -> None:
                 content=content,
                 message_type="outgoing",
                 content_attributes=attrs,
+                additional_attributes=mcp_via_attributes(ctx),
             ),
             user_id=ctx.user.id,
         )
@@ -404,10 +562,11 @@ def register(mcp: FastMCP) -> None:
                 content=content,
                 message_type="outgoing",
                 private=True,
+                additional_attributes=mcp_via_attributes(ctx),
             ),
             user_id=ctx.user.id,
         )
         return _present(msg)
 
 
-__all__ = ["register"]
+__all__ = ["mcp_via_attributes", "register", "replies_as_drafts", "save_conversation_draft"]

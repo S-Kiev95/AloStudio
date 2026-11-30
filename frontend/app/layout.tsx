@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geologica, Neonderthaw, Tilt_Neon } from "next/font/google";
 
 import { getLocale } from "@/lib/i18n/server";
+import { messagesFor } from "@/lib/i18n/dictionaries";
 import { createTranslate } from "@/lib/i18n/translate";
 
 import { Providers } from "./providers";
@@ -55,7 +56,9 @@ export default async function RootLayout({
         >
           {t("shell.skipToContent")}
         </a>
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} messages={messagesFor(locale)}>
+          {children}
+        </Providers>
       </body>
     </html>
   );

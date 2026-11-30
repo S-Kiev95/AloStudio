@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  ArrowDown,
-  ArrowUp,
   Clock,
   ExternalLink,
 } from "lucide-react";
@@ -19,6 +17,11 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Facebook, Instagram } from "@/components/ui/brand-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  ChartSkeleton,
+  KpiCard,
+  SignedDeltaBadge,
+} from "@/components/ui/chart-primitives";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -30,8 +33,8 @@ import {
   usePublicationAnalytics,
   usePublicationChannels,
 } from "@/lib/api/publications";
-import { cn } from "@/lib/utils";
 
+import { ChannelInsights } from "./channel-insights";
 import { ChannelAvatar, channelDisplayName, NetworkIcon } from "./network-icon";
 import { formatMetricValue } from "./publication-detail-dialog";
 import { PublicationErrorAlert } from "./publication-error-alert";
@@ -40,7 +43,7 @@ import type { Translate } from "@/lib/i18n/translate";
 import type { MessageKey } from "@/lib/i18n/translate";
 
 type PeriodOption = 7 | 30 | 90 | "custom";
-type SeriesMetric = "reach" | "views";
+type SeriesMetric = "reach" | "views" | "follows" | "accounts_engaged";
 
 const PERIOD_OPTIONS: { value: PeriodOption; label: MessageKey }[] = [
   { value: 7, label: "reports.range.d7" },
@@ -285,8 +288,16 @@ export function PublicationsAnalyticsView({
           )}
         />
       ) : analyticsQuery.isLoading ? (
-        <div className="rounded-md border border-glass bg-surface p-10 text-center text-sm text-fg-muted">
-          {t("publications.analytics.loading")}
+        <div role="status" className="space-y-4">
+          <span className="sr-only">{t("publications.analytics.loading")}</span>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {TOTAL_CARDS.map((card) => (
+              <KpiCard key={card.key} label={t(card.label)} value="—" loading />
+            ))}
+          </div>
+          <Card className="p-5">
+            <ChartSkeleton />
+          </Card>
         </div>
       ) : data ? (
         <>
@@ -298,18 +309,12 @@ export function PublicationsAnalyticsView({
                   ? data.totals.posts
                   : data.totals[card.key];
               return (
-                <Card
+                <KpiCard
                   key={card.key}
-                  data-testid={`total-card-${card.key}`}
-                  className="p-4"
-                >
-                  <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-                    {t(card.label)}
-                  </p>
-                  <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-                    {formatMetricValue(rawVal, intlTag)}
-                  </p>
-                </Card>
+                  testId={`total-card-${card.key}`}
+                  label={t(card.label)}
+                  value={formatMetricValue(rawVal, intlTag)}
+                />
               );
             })}
           </div>
@@ -435,7 +440,7 @@ function ChannelAnalyticsCard({ entry }: { entry: AnalyticsChannel }) {
               <span className="font-numeric text-lg font-semibold tabular-nums text-fg">
                 {formatMetricValue(entry.followers, intlTag)}
               </span>
-              <FollowersDelta delta={entry.followers_change} />
+              <SignedDeltaBadge delta={entry.followers_change} />
             </div>
           </div>
 
@@ -478,6 +483,23 @@ function ChannelAnalyticsCard({ entry }: { entry: AnalyticsChannel }) {
             options={[
               { value: "reach" as SeriesMetric, label: t("publications.metrics.reach") },
               { value: "views" as SeriesMetric, label: t("publications.metrics.views") },
+              // Only for networks that report them.
+              ...(entry.series.some((pt) => pt.accounts_engaged != null)
+                ? [
+                    {
+                      value: "accounts_engaged" as SeriesMetric,
+                      label: t("publications.analytics.accountsEngaged"),
+                    },
+                  ]
+                : []),
+              ...(entry.series.some((pt) => pt.follows != null)
+                ? [
+                    {
+                      value: "follows" as SeriesMetric,
+                      label: t("publications.analytics.followsGained"),
+                    },
+                  ]
+                : []),
             ]}
           />
         </div>
@@ -491,31 +513,8 @@ function ChannelAnalyticsCard({ entry }: { entry: AnalyticsChannel }) {
           formatValue={(v) => v.toLocaleString(intlTag)}
         />
       </div>
-    </Card>
-  );
-}
 
-function FollowersDelta({ delta }: { delta: number | null }) {
-  const intlTag = useIntlTag();
-  if (delta === null || !Number.isFinite(delta)) {
-    return null;
-  }
-  if (delta === 0) {
-    return (
-      <span className="font-numeric text-xs tabular-nums text-fg-muted">0</span>
-    );
-  }
-  const up = delta > 0;
-  const Icon = up ? ArrowUp : ArrowDown;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-0.5 font-numeric text-xs font-medium tabular-nums",
-        up ? "text-success" : "text-danger",
-      )}
-    >
-      <Icon className="h-3 w-3" aria-hidden />
-      {up ? `+${delta.toLocaleString(intlTag)}` : delta.toLocaleString(intlTag)}
-    </span>
+      <ChannelInsights entry={entry} />
+    </Card>
   );
 }

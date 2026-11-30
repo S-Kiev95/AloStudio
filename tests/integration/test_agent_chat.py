@@ -197,15 +197,63 @@ async def test_status_follows_the_key_and_the_role(client, db_session, monkeypat
         "model": settings.openai_agent_model,
         "can_write": True,
         "is_administrator": True,
+        # No NVIDIA or Groq key in the tests: no screenshots or voice.
+        "media": False,
     }
     # Agents confirm what their role allows (test_agent_roles.py).
     assert (await client.get(base, headers=agent_h)).json()["is_administrator"] is False
 
     monkeypatch.setattr(settings, "openai_api_key", "")
+    monkeypatch.setattr(settings, "local_llm_url", "")
     assert (await client.get(base, headers=h)).json()["enabled"] is False
     r = await client.post(f"{base}/threads", headers=h, json={"content": "Hola"})
     assert r.status_code == 503
     assert "OpenAI" in r.json()["message"]
+
+
+async def test_without_openai_the_free_help_model_answers(client, db_session, monkeypatch):
+    """No OpenAI key: the Agent answers with the same free model as the «?»."""
+    from app.core import local_llm
+    from app.domains.help_assistant import service as help_service
+
+    owner, h = await _seed(db_session, "-free")
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", "")
+    monkeypatch.setattr(settings, "local_llm_url", "https://api.groq.com/openai")
+    monkeypatch.setattr(settings, "local_llm_api_key", "gsk-test")
+    asked: list[str] = []
+
+    async def fake_ask(question, **kwargs):
+        asked.append(question)
+        return {
+            "known": True,
+            "answer": "Entrá a tu perfil y cambiala ahí.",
+            "screen": {"key": "perfil", "label": "Perfil", "path": "profile"},
+            "note": None,
+        }
+
+    monkeypatch.setattr(help_service, "ask", fake_ask)
+    assert (await client.get(base, headers=h)).json()["enabled"] is True
+    r = await client.post(
+        f"{base}/threads", headers=h, json={"content": "¿Cómo cambio mi contraseña?"}
+    )
+    assert r.status_code == 200, r.text
+    items = r.json()["items"]
+    assert asked == ["¿Cómo cambio mi contraseña?"]
+    # Free (the unified assistant): the screen goes as a link.
+    assert items[-1]["content"] == "Entrá a tu perfil y cambiala ahí.\n[[pantalla:perfil]]"
+
+    async def down(question, **kwargs):
+        raise local_llm.LocalLlmError("rate_limited")
+
+    monkeypatch.setattr(help_service, "ask", down)
+    thread_id = r.json()["id"]
+    r = await client.post(
+        f"{base}/threads/{thread_id}/messages", headers=h, json={"content": "¿Y el correo?"}
+    )
+    assert r.status_code == 502
+    assert r.json()["message"] == "Servicios de AI temporalmente fuera, intenta mañana."
 
 
 async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai):
@@ -294,9 +342,7 @@ async def test_a_publication_waits_for_confirmation(client, db_session, openai):
     assert threads[0]["has_pending_action"] is True
 
     openai.queue(say("Listo, quedó programada."))
-    r = await client.post(
-        f"{base}/threads/{chat['id']}/actions/call_pub/confirm", headers=h
-    )
+    r = await client.post(f"{base}/threads/{chat['id']}/actions/call_pub/confirm", headers=h)
     assert r.status_code == 200, r.text
     chat = r.json()
     assert chat["pending_action"] is None
@@ -575,6 +621,78 @@ async def test_free_answers_from_the_help_without_tools(client, db_session, open
     assert "cambiá a Fast" in answer["content"]
     # An administrators' screen: named, not linked, for an agent.
     assert answer["screens"] == [{"key": "gastos", "label": "Estadísticas → Gastos", "path": None}]
+
+
+async def test_a_voice_question_with_a_screenshot(client, db_session, openai, monkeypatch):
+    """What the «?» read before it opened the Agent: the voice and the
+    screenshot become text before either mode answers."""
+    from app.core import media_ai
+    from app.domains.help_assistant import service as help_assistant
+
+    owner, h = await _seed(db_session, "-media")
+    monkeypatch.setattr(get_settings(), "local_llm_url", "http://llama.test")
+    monkeypatch.setattr(media_ai, "available", lambda: True)
+    read: list[tuple[str, str]] = []
+
+    async def transcribe(data, mime):
+        read.append(("audio", mime))
+        return "cómo cambio mi contraseña"
+
+    async def describe(data, mime):
+        read.append(("image", mime))
+        return "La pantalla de Perfil."
+
+    monkeypatch.setattr(media_ai, "transcribe", transcribe)
+    monkeypatch.setattr(media_ai, "describe", describe)
+    asked: list[str] = []
+
+    async def fake_ask(question, **kwargs):
+        asked.append(question)
+        return {"known": True, "answer": "Entrá a tu perfil.", "screen": None, "note": None}
+
+    monkeypatch.setattr(help_assistant, "ask", fake_ask)
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    assert (await client.get(base, headers=h)).json()["media"] is True
+
+    r = await client.post(
+        f"{base}/threads",
+        headers=h,
+        json={
+            "content": "",
+            "mode": "free",
+            "audio": "data:audio/webm;codecs=opus;base64,T2dnUw==",
+            "image": "data:image/png;base64,iVBORw0KGgo=",
+        },
+    )
+
+    assert r.status_code == 200, r.text
+    assert openai.requests == []
+    assert read == [("audio", "audio/webm"), ("image", "image/png")]
+    question = "«cómo cambio mi contraseña»\n(En la captura: La pantalla de Perfil.)"
+    assert asked == [question]
+    assert r.json()["items"][0]["content"] == question
+
+    thread_url = f"{base}/threads/{r.json()['id']}/messages"
+    gif = await client.post(
+        thread_url,
+        headers=h,
+        json={"content": "¿y esto?", "mode": "free", "image": "data:image/gif;base64,R0lGOD=="},
+    )
+    assert gif.status_code == 422
+    assert "PNG" in gif.json()["message"]
+
+    async def down(data, mime):
+        raise media_ai.MediaAiDown("nvidia and groq")
+
+    monkeypatch.setattr(media_ai, "transcribe", down)
+    r = await client.post(
+        thread_url,
+        headers=h,
+        json={"content": "", "mode": "free", "audio": "data:audio/webm;base64,T2dnUw=="},
+    )
+    assert r.status_code == 503
+    assert r.json()["message"] == "Servicios de AI temporalmente fuera, intenta mañana."
+    assert len(asked) == 1  # nothing was asked without the question
 
 
 async def test_an_unknown_mode_is_refused(client, db_session, openai, monkeypatch):

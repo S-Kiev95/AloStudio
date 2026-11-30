@@ -27,6 +27,12 @@ when it gave one.
 
 Recording and transcription (settings ``record`` / ``transcribe``) only
 apply while the installation's operator allows it (``recording_allowed``).
+
+Who answers (``ai_mode``: ``off`` / ``always`` / ``after_hours`` /
+``no_answer``) and what the voice AI says and knows (``ai_greeting``,
+``ai_instructions``, ``ai_voice``) are the inbox's, F7 paso 3, and so is
+whether it passes the call to a person live (``ai_transfer``);
+``ai_available`` says whether the installation has the voice AI set up.
 """
 
 from __future__ import annotations
@@ -41,9 +47,15 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
+from app.domains.billing.service import plan_allows_calls, plan_upgrade_required
 from app.domains.calls import service as calls
-from app.domains.calls import whatsapp
+from app.domains.calls import voice, whatsapp
 from app.domains.calls.models import (
+    AI_GREETING_MAX,
+    AI_INSTRUCTIONS_MAX,
+    AI_MODE_OFF,
+    AI_MODES,
+    AI_VOICES,
     ANNOUNCEMENT_LANGUAGES,
     CALL_COMPLETED,
     CALL_CONNECTING,
@@ -98,6 +110,12 @@ class SettingsBody(BaseModel):
     # A call nobody answered. Left out: unchanged.
     missed_call_reply: bool | None = None
     missed_call_text: str | None = None
+    # Who answers and what the voice AI says and knows. Left out: unchanged.
+    ai_mode: str | None = None
+    ai_greeting: str | None = None
+    ai_instructions: str | None = None
+    ai_voice: str | None = None
+    ai_transfer: bool | None = None
 
 
 def _account_id(ctx: AccountContext) -> int:
@@ -115,6 +133,13 @@ def _fail(status_code: int, code: str, message: str | None = None) -> ChatwootHT
         status_code=status_code,
         detail={"message": message or code, "code": f"calls.{code}"},
     )
+
+
+async def _require_calls_plan(session: AsyncSession, ctx: AccountContext) -> None:
+    """F2 multitenant: WhatsApp calls come with the plan that includes them
+    (Max). Turning calls off stays allowed."""
+    if not await plan_allows_calls(session, _account_id(ctx)):
+        raise plan_upgrade_required()
 
 
 def _meta_fail(exc: whatsapp.CallError) -> ChatwootHTTPException:
@@ -173,6 +198,13 @@ def _inbox_out(row: CallInboxSettings | None) -> dict[str, Any]:
         "announcement_language": (row.announcement_language if row else None) or "es",
         "missed_call_reply": row.missed_call_reply if row is not None else True,
         "missed_call_text": calls.missed_reply_text(row),
+        "ai_available": voice.ready(),
+        "ai_mode": (row.ai_mode if row else None) or AI_MODE_OFF,
+        "ai_greeting": (row.ai_greeting if row else None) or "",
+        "ai_instructions": (row.ai_instructions if row else None) or "",
+        "ai_voice": (row.ai_voice if row else None) or AI_VOICES[0],
+        "ai_transfer": bool(row.ai_transfer) if row is not None else False,
+        "ai_voices": list(AI_VOICES),
     }
 
 
@@ -187,7 +219,17 @@ async def _save_inbox(
         for value in (body.record, body.transcribe, body.purpose, body.announcement_language)
     )
     missed = body.missed_call_reply is not None or body.missed_call_text is not None
-    if not recording and not missed:
+    ai = any(
+        value is not None
+        for value in (
+            body.ai_mode,
+            body.ai_greeting,
+            body.ai_instructions,
+            body.ai_voice,
+            body.ai_transfer,
+        )
+    )
+    if not recording and not missed and not ai:
         return row
     if row is None:
         row = CallInboxSettings(inbox_id=inbox.id, account_id=inbox.account_id)
@@ -201,9 +243,36 @@ async def _save_inbox(
             raise _fail(422, "missed_text")
         # Ours, or the default when it is ours word for word.
         row.missed_call_text = text if text and text != calls.missed_reply_text(None) else None
+    if ai:
+        _apply_ai(row, body)
     session.add(row)
     await session.flush()
     return row
+
+
+def _apply_ai(row: CallInboxSettings, body: SettingsBody) -> None:
+    if body.ai_mode is not None:
+        if body.ai_mode not in AI_MODES:
+            raise _fail(422, "ai_mode")
+        if body.ai_mode != AI_MODE_OFF and not voice.ready():
+            raise _fail(422, "ai_unavailable")
+        row.ai_mode = body.ai_mode
+    if body.ai_greeting is not None:
+        greeting = body.ai_greeting.strip()
+        if len(greeting) > AI_GREETING_MAX:
+            raise _fail(422, "ai_greeting")
+        row.ai_greeting = greeting or None
+    if body.ai_instructions is not None:
+        instructions = body.ai_instructions.strip()
+        if len(instructions) > AI_INSTRUCTIONS_MAX:
+            raise _fail(422, "ai_instructions")
+        row.ai_instructions = instructions or None
+    if body.ai_voice is not None:
+        if body.ai_voice not in AI_VOICES:
+            raise _fail(422, "ai_voice")
+        row.ai_voice = body.ai_voice
+    if body.ai_transfer is not None:
+        row.ai_transfer = body.ai_transfer
 
 
 def _apply_recording(row: CallInboxSettings, body: SettingsBody) -> None:
@@ -248,6 +317,8 @@ async def update_settings(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     inbox, channel = await _whatsapp_inbox(session, ctx, inbox_id)
+    if body.enabled:
+        await _require_calls_plan(session, ctx)
     # Ours first: a refusal here must not leave Meta half changed.
     row = await _save_inbox(session, inbox=inbox, body=body)
     try:
@@ -302,6 +373,7 @@ async def create_permission_request(
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
+    await _require_calls_plan(session, ctx)
     conversation, contact = await _conversation_and_contact(session, ctx, body.conversation_id)
     text = (body.text or "").strip() or calls.default_permission_text()
     try:
@@ -323,6 +395,7 @@ async def create_call(
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
+    await _require_calls_plan(session, ctx)
     conversation, contact = await _conversation_and_contact(session, ctx, body.conversation_id)
     plan = await calls.recording_plan_for_inbox(session, conversation.inbox_id)
     try:
@@ -365,11 +438,21 @@ async def pre_accept_call(
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
+    await _require_calls_plan(session, ctx)
     call = await _visible_call(session, ctx, call_id)
     if call.status in FINAL_STATUSES:
         raise _fail(409, "over")
     if not await calls.claim(session, call=call, user_id=_user_id(ctx)):
         raise _fail(409, "over" if call.status in FINAL_STATUSES else "taken")
+    if call.transferred_at is not None:
+        # The voice AI is passing it on: the customer is on hold in the
+        # voice process, which joins this browser to them. Meta stays out.
+        try:
+            await voice.connect_agent(call, body.sdp)
+        except voice.VoiceError as exc:
+            await calls.release(session, call=call)
+            raise _fail(502, "voice_unavailable") from exc
+        return await calls.present_call(session, call)
     try:
         await whatsapp.pre_accept(session, call=call, sdp=body.sdp)
     except whatsapp.CallError as exc:
@@ -393,6 +476,15 @@ async def accept_call(
         return await calls.present_call(session, call)
     if call.status != CALL_CONNECTING:
         raise _fail(409, "over")
+    if call.transferred_at is not None:
+        # Meta answered long ago (the AI did); recording stays as it was.
+        await calls.mark_in_progress(
+            session,
+            call=call,
+            record=call.recording_requested,
+            transcribe=call.transcription_requested,
+        )
+        return await calls.present_call(session, call)
     plan = await calls.recording_plan(session, call)
     try:
         await whatsapp.accept(session, call=call, sdp=body.sdp, plan=plan)
@@ -430,4 +522,7 @@ async def hangup_call(
     # Hanging up before the call started leaves it unanswered.
     status = CALL_COMPLETED if call.status == CALL_IN_PROGRESS else CALL_MISSED
     await calls.finish(session, call=call, status=status)
+    if call.ai_answered:
+        # The voice process may still hold the customer's audio.
+        await voice.end_ai_call(call.provider_call_id)
     return await calls.present_call(session, call)

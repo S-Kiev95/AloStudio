@@ -20,20 +20,23 @@ a ``ctx: Context`` parameter.
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Literal
 
-from sqlalchemy import NullPool
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.domains.accounts.models import Account
 from app.domains.users.models import User
 
-Scope = Literal["read", "write", "admin"]
+Scope = Literal["read", "operate", "admin_write", "write", "admin"]
+# ``panel``: the Agent chat in AloStudio's own panel. The person confirms
+# each write there, so it is not an external assistant.
+AuthKind = Literal["mcp_token", "oauth", "panel"]
 
 
 @dataclass(slots=True)
@@ -48,10 +51,12 @@ class MCPContext:
     account: Account
     scope: Scope
     session: AsyncSession
-    # Acting as this user in the panel (the agent chat): tools see what the
-    # user's role sees there — an agent only the conversations of the
-    # inboxes (and teams) they belong to. API and OAuth tokens leave it off
-    # and keep the whole account.
+    app_name: str = "MCP"
+    auth_kind: AuthKind = "mcp_token"
+    # Acting as this person: tools see what their role sees in the
+    # panel — an operator only the conversations of the inboxes (and
+    # teams) they belong to. The agent chat and OAuth apps turn it on;
+    # the account's MCP tokens leave it off and keep the whole account.
     user_scoped: bool = False
 
 
@@ -82,49 +87,69 @@ def reset_mcp_context(token: contextvars.Token) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Session helper — owned by the MCP layer because the tool body's
-# transaction lifecycle is per-call (each tool invocation = one DB
-# transaction we commit on success or rollback on failure).
-#
-# We deliberately open a fresh engine per call (NullPool) rather than
-# caching a singleton. Two reasons:
-#   1. asyncpg connections bind to the event loop they're created on;
-#      test loops change per-test which breaks pooled connections.
-#   2. MCP tool calls are low-volume vs the FastAPI request path —
-#      paying the connect cost per call is acceptable for the
-#      simplicity win.
+# Pooled session helper — keyed by (event_loop_id, database_url) so production
+# workers reuse one connection pool across all /mcp calls while per-test
+# asyncio loops in pytest never collide across closed loops.
 # ---------------------------------------------------------------------------
-@asynccontextmanager
-async def open_mcp_session():
-    """Context manager yielding a fresh AsyncSession committed on
-    successful exit, rolled back on exception."""
-    engine = create_async_engine(
-        get_settings().database_url,
-        poolclass=NullPool,
-    )
-    try:
-        sessionmaker = async_sessionmaker(
+_pools: dict[tuple[int, str], tuple[AsyncEngine, async_sessionmaker[AsyncSession]]] = {}
+
+
+def _mcp_sessionmaker() -> async_sessionmaker[AsyncSession]:
+    loop_id = id(asyncio.get_running_loop())
+    db_url = get_settings().database_url
+    key = (loop_id, db_url)
+    entry = _pools.get(key)
+    if entry is None:
+        engine = create_async_engine(
+            db_url,
+            pool_size=5,
+            max_overflow=10,
+            pool_pre_ping=True,
+        )
+        sm = async_sessionmaker(
             bind=engine,
             class_=AsyncSession,
             expire_on_commit=False,
             autoflush=False,
         )
-        async with sessionmaker() as session:
-            try:
-                yield session
-                await session.commit()
-            except Exception:
-                await session.rollback()
-                raise
-    finally:
+        _pools[key] = (engine, sm)
+        return sm
+    return entry[1]
+
+
+async def dispose_mcp_engines() -> None:
+    """Dispose pooled MCP engines created on the current event loop."""
+    try:
+        loop_id = id(asyncio.get_running_loop())
+    except RuntimeError:
+        return
+    stale = [k for k in _pools if k[0] == loop_id]
+    for key in stale:
+        engine, _ = _pools.pop(key)
         await engine.dispose()
 
 
+@asynccontextmanager
+async def open_mcp_session():
+    """Context manager yielding a pooled AsyncSession committed on
+    successful exit, rolled back on exception."""
+    sessionmaker = _mcp_sessionmaker()
+    async with sessionmaker() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
 __all__ = [
+    "AuthKind",
     "MCPContext",
     "Scope",
     "bind_mcp_context",
     "current_mcp_context",
+    "dispose_mcp_engines",
     "open_mcp_session",
     "reset_mcp_context",
 ]

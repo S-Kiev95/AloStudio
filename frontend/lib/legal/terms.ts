@@ -6,7 +6,7 @@
 
 import { OPERATOR, type LegalSection } from "./operator";
 
-export const TERMS_LAST_UPDATED = "15 de octubre de 2026";
+export const TERMS_LAST_UPDATED = "29 de noviembre de 2026";
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
@@ -30,6 +30,14 @@ export const TERMS_SECTIONS: LegalSection[] = [
     ],
   },
   {
+    title: "Asistentes externos, MCP y apps OAuth",
+    paragraphs: [
+      "La conexión de asistentes externos está disponible en las cuentas con suscripción activa y respeta los canales, redes y límites del plan contratado, además de un tope de solicitudes por minuto que protege la estabilidad del servicio.",
+      "En las cuentas nuevas, los mensajes que prepara un asistente externo quedan como borrador hasta que una persona los confirma, y los operadores no pueden conectar asistentes hasta que un administrador lo habilite. Si un administrador desactiva el modo borrador o autoriza el envío directo, la organización asume la responsabilidad por los mensajes, las plantillas pagas de WhatsApp, las campañas y los cambios de datos que hagan sus asistentes conectados.",
+      "La organización es responsable de elegir proveedores de asistentes acordes a sus obligaciones con sus propios clientes y de revocar el acceso cuando deje de necesitarlo.",
+    ],
+  },
+  {
     title: "Uso aceptable",
     paragraphs: ["No está permitido usar AloStudio para:"],
     bullets: [
@@ -37,6 +45,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
       "Publicar o enviar contenido ilegal, engañoso, que infrinja derechos de terceros o que promueva odio o violencia.",
       "Intentar acceder sin autorización a cuentas, datos o sistemas, o interferir con el funcionamiento del servicio.",
       "Revender el servicio o usarlo para fines distintos a la atención y comunicación de la propia organización.",
+      "Usar los accesos de MCP u OAuth para eludir los límites del plan, extraer datos de forma masiva o automatizada de un modo que degrade el servicio, o registrar aplicaciones de forma abusiva.",
     ],
   },
   {

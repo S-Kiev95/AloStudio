@@ -41,7 +41,25 @@ export type TikTokSettings = {
   brand_content: boolean;
 };
 
-export type TargetSettings = { post_type?: string } & Partial<TikTokSettings>;
+export type YouTubePrivacy = "public" | "unlisted" | "private";
+
+/** A YouTube video's title, who can see it and whether it is made for kids
+ * (the post's text is its description). */
+export type YouTubeSettings = {
+  title: string;
+  privacy_status: YouTubePrivacy;
+  made_for_kids: boolean;
+  tags?: string[];
+  /** YouTube's category id ("22" People & Blogs by default). */
+  category_id?: string;
+  /** One of the channel's playlists, or none. */
+  playlist_id?: string | null;
+  /** An image of the media library, set as the thumbnail after the upload. */
+  thumbnail_media_id?: number | null;
+};
+
+export type TargetSettings = { post_type?: string } & Partial<TikTokSettings> &
+  Partial<YouTubeSettings>;
 
 /** `GET /channels/{id}/compose_info`: empty for networks that need nothing. */
 export type ComposeInfo = {
@@ -55,6 +73,9 @@ export type ComposeInfo = {
   duet_disabled?: boolean;
   stitch_disabled?: boolean;
   max_video_post_duration_sec?: number | null;
+  /** YouTube: the channel's playlists and the categories it can pick. */
+  playlists?: { id: string; title: string | null }[];
+  categories?: { id: string; title: string | null }[];
 };
 
 export type TargetIn = {
@@ -90,7 +111,16 @@ export type MetricName =
   | "comments"
   | "shares"
   | "saves"
-  | "interactions";
+  | "interactions"
+  | "reposts"
+  | "profile_visits"
+  | "profile_activity"
+  | "follows"
+  | "replies"
+  | "navigation"
+  | "link_clicks"
+  | "avg_watch_time_ms"
+  | "watch_time_ms";
 
 export type Metrics = Partial<Record<MetricName, number>>;
 
@@ -115,6 +145,21 @@ export type PublicationTarget = {
   metrics: Metrics;
   metrics_updated_at: string | null;
   metrics_error: string | null;
+  /** Its comments can be read and answered from AloStudio (YouTube). */
+  supports_comments?: boolean;
+  /** Problems after it went out (a YouTube thumbnail or playlist). */
+  warnings?: string[];
+};
+
+/** A comment on a published video, read live from the network. */
+export type PublicationComment = {
+  id: string;
+  author: string | null;
+  author_avatar?: string | null;
+  text: string;
+  published_at: string | null;
+  like_count: number;
+  replies: PublicationComment[];
 };
 
 export type Publication = {
@@ -146,10 +191,37 @@ export type NetworkOption = {
   fields: ConnectionField[];
 };
 
+/** The account's own figures per day (not only what was published here). */
+export type ActivityName =
+  | "views"
+  | "interactions"
+  | "accounts_engaged"
+  | "follows"
+  | "unfollows"
+  | "likes"
+  | "comments"
+  | "shares"
+  | "saves"
+  | "reposts"
+  | "replies"
+  | "profile_links_taps"
+  /** YouTube: minutes watched, in milliseconds. */
+  | "watch_time_ms";
+
 export type AnalyticsSeriesPoint = {
   date: string;
   followers?: number;
-} & Pick<Metrics, "views" | "reach" | "interactions">;
+  reach?: number;
+} & Partial<Record<ActivityName, number>>;
+
+/** ``{dimension value: n}``, e.g. ``{reels: 500, stories: 120}``. */
+export type MetricSplit = Record<string, number>;
+
+export type AudienceDimension = "country" | "city" | "age" | "gender";
+
+export type Audience = Partial<
+  Record<"followers" | "engaged", Partial<Record<AudienceDimension, MetricSplit>>>
+>;
 
 export type AnalyticsChannel = {
   channel: Channel;
@@ -158,6 +230,12 @@ export type AnalyticsChannel = {
   followers: number | null;
   followers_change: number | null;
   series: AnalyticsSeriesPoint[];
+  /** Summed over the period; networks that don't report them leave them out. */
+  activity?: Partial<Record<ActivityName, number>>;
+  breakdowns?: Partial<
+    Record<"views_by_surface" | "profile_taps_by_button" | "views_by_traffic_source", MetricSplit>
+  >;
+  audience?: Audience | null;
 };
 
 export type AnalyticsTopPost = {
@@ -529,6 +607,46 @@ export function usePublication(
       apiFetch<Publication>(`${base(accountId)}/${publicationId}`),
     enabled: publicationId !== null,
     initialData,
+  });
+}
+
+function commentsKey(accountId: string, publicationId: number, targetId: number) {
+  return ["publicationComments", accountId, publicationId, targetId] as const;
+}
+
+export function useTargetComments(
+  accountId: string,
+  publicationId: number,
+  targetId: number,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: commentsKey(accountId, publicationId, targetId),
+    queryFn: () =>
+      apiFetch<{ comments: PublicationComment[] }>(
+        `${base(accountId)}/${publicationId}/targets/${targetId}/comments`,
+      ),
+    enabled,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+/** Answer a comment as the channel; the list is read again afterwards. */
+export function useReplyTargetComment(
+  accountId: string,
+  publicationId: number,
+  targetId: number,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { commentId: string; text: string }) =>
+      apiFetch<{ comments: PublicationComment[] }>(
+        `${base(accountId)}/${publicationId}/targets/${targetId}/comments/${encodeURIComponent(input.commentId)}/replies`,
+        { method: "POST", body: JSON.stringify({ text: input.text }) },
+      ),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: commentsKey(accountId, publicationId, targetId) }),
   });
 }
 

@@ -44,6 +44,7 @@ ACCESS_GROUP = "Acceso"
 PUBLISHING_GROUP = "Redes para publicar"
 MAIL_GROUP = "Correo saliente"
 AI_GROUP = "Inteligencia artificial"
+BILLING_GROUP = "Cobros (Polar)"
 CALLS_GROUP = "Llamadas"
 
 CONFIG_SPECS: tuple[ConfigSpec, ...] = (
@@ -67,6 +68,38 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         group=META_GROUP,
         kind="password",
         secret=True,
+    ),
+    # --- Facebook Login for Business (system-user tokens) --------------
+    ConfigSpec(
+        name="META_CATALOG_CONFIG_ID",
+        setting="meta_catalog_config_id",
+        title="Configuración de login para empresas: catálogo",
+        description=(
+            "ID de la configuración (token de usuario del sistema) para "
+            "conectar el catálogo de Meta en CRM → Productos. Con ella el "
+            "acceso queda a nombre del negocio y no vence. Vacío: login "
+            "de usuario."
+        ),
+        group=META_GROUP,
+    ),
+    ConfigSpec(
+        name="META_PAGES_CONFIG_ID",
+        setting="meta_pages_config_id",
+        title="Configuración de login para empresas: Páginas",
+        description=(
+            "Lo mismo para conectar una Página de Facebook como bandeja."
+        ),
+        group=META_GROUP,
+    ),
+    ConfigSpec(
+        name="META_INSTAGRAM_CONFIG_ID",
+        setting="meta_instagram_config_id",
+        title="Configuración de login para empresas: Instagram",
+        description=(
+            "Lo mismo para conectar Instagram con Facebook (no el login de "
+            "Instagram)."
+        ),
+        group=META_GROUP,
     ),
     # --- Instagram Login (no Facebook Page) ----------------------------
     ConfigSpec(
@@ -98,6 +131,31 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
             "Meta, incluido el https y la barra final."
         ),
         group=META_GROUP,
+    ),
+    # --- WhatsApp Embedded Signup (clients connect their own number) ---
+    ConfigSpec(
+        name="WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID",
+        setting="whatsapp_embedded_signup_config_id",
+        title="Configuración de WhatsApp Embedded Signup",
+        description=(
+            "El ID de la configuración de Facebook Login for Business que "
+            "abre el alta de WhatsApp. Se crea en la app de Meta, en "
+            "Facebook Login for Business → Configuraciones."
+        ),
+        group=META_GROUP,
+    ),
+    ConfigSpec(
+        name="WHATSAPP_VERIFY_TOKEN",
+        setting="whatsapp_verify_token",
+        title="Token de verificación del webhook de WhatsApp",
+        description=(
+            "Una clave que inventás vos. Meta la manda al registrar el "
+            "webhook único de WhatsApp (/webhooks/whatsapp) de los números "
+            "conectados con Embedded Signup."
+        ),
+        group=META_GROUP,
+        kind="password",
+        secret=True,
     ),
     # --- Outgoing mail (resets, confirmations, invitations) ------------
     ConfigSpec(
@@ -162,7 +220,7 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         title="URL de retorno al conectar redes",
         description=(
             "Una sola URL para todas las redes que se conectan desde el "
-            "calendario (Threads, LinkedIn, TikTok, X y las que se sumen): adónde vuelve "
+            "calendario (Threads, LinkedIn, TikTok, X, YouTube y las que se sumen): adónde vuelve "
             "el navegador después de autorizar. Es "
             "https://<tu dominio>/api/v1/publishing/oauth/callback y se carga "
             "igual en la app de desarrollador de cada red."
@@ -174,7 +232,7 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         setting="threads_app_id",
         title="App ID de Threads",
         description=(
-            "El \"Threads App ID\" de la app de Meta (Configuración básica), "
+            'El "Threads App ID" de la app de Meta (Configuración básica), '
             "distinto del App ID de Facebook y del de Instagram."
         ),
         group=PUBLISHING_GROUP,
@@ -293,7 +351,9 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
             "Del ID de cliente OAuth (aplicación web) en console.cloud.google.com. "
             "Con este dato y el secret, la pantalla de ingreso muestra «Entrar con "
             "Google». Solo entran usuarios ya invitados. URL de redirección "
-            "autorizada: https://<dominio>/auth/google/callback."
+            "autorizada: https://<dominio>/auth/google/callback. El mismo cliente sirve "
+            "para Google Calendar y para publicar en YouTube (sumá también la URL de "
+            "retorno al conectar redes y activá YouTube Data API v3)."
         ),
         group=ACCESS_GROUP,
     ),
@@ -387,12 +447,63 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
     ConfigSpec(
         name="LOCAL_LLM_URL",
         setting="local_llm_url",
-        title="IA local: dirección",
+        title="IA Free: dirección",
         description=(
-            "La dirección del modelo que corre en este servidor (llama.cpp), "
-            "por ejemplo http://127.0.0.1:8092. Con ella aparece el botón "
-            "Ayuda, que guía por AloStudio sin gastar en OpenAI. Vacío: apagado."
+            "El modelo del modo Free de la Ayuda y de la clasificación. Uno en "
+            "este servidor (llama.cpp, por ejemplo http://127.0.0.1:8092) o uno "
+            "gratis en internet: https://api.groq.com/openai (Groq) o "
+            "https://integrate.api.nvidia.com (NVIDIA). Vacío: apagado."
         ),
+        group=AI_GROUP,
+    ),
+    ConfigSpec(
+        name="LOCAL_LLM_API_KEY",
+        setting="local_llm_api_key",
+        title="IA Free: clave",
+        description=(
+            "Solo para Groq o NVIDIA: la clave de su consola. Con el modelo "
+            "en este servidor queda vacía."
+        ),
+        group=AI_GROUP,
+        kind="password",
+        secret=True,
+    ),
+    ConfigSpec(
+        name="LOCAL_LLM_MODEL",
+        setting="local_llm_model",
+        title="IA Free: modelo",
+        description=(
+            "El nombre del modelo en ese proveedor, por ejemplo "
+            "openai/gpt-oss-20b en Groq. Con el modelo en este servidor "
+            "puede quedar vacío."
+        ),
+        group=AI_GROUP,
+    ),
+    ConfigSpec(
+        name="LOCAL_LLM_FALLBACK_URL",
+        setting="local_llm_fallback_url",
+        title="IA Free de respaldo: dirección",
+        description=(
+            "Otro proveedor que contesta cuando el primero llega a su límite "
+            "gratis o falla, por ejemplo https://integrate.api.nvidia.com. "
+            "Opcional."
+        ),
+        group=AI_GROUP,
+    ),
+    ConfigSpec(
+        name="LOCAL_LLM_FALLBACK_API_KEY",
+        setting="local_llm_fallback_api_key",
+        title="IA Free de respaldo: clave",
+        description="La clave del proveedor de respaldo.",
+        group=AI_GROUP,
+        kind="password",
+        secret=True,
+    ),
+    ConfigSpec(
+        name="LOCAL_LLM_FALLBACK_MODEL",
+        setting="local_llm_fallback_model",
+        title="IA Free de respaldo: modelo",
+        description="El nombre del modelo en el proveedor de respaldo.",
         group=AI_GROUP,
     ),
     ConfigSpec(
@@ -464,6 +575,61 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         ),
         group=CALLS_GROUP,
         kind="boolean",
+    ),
+    ConfigSpec(
+        name="GEMINI_API_KEY",
+        setting="gemini_api_key",
+        title="Clave de Gemini (agente de voz)",
+        description=(
+            "La usa el agente de voz que atiende llamadas de WhatsApp. Se crea "
+            "en aistudio.google.com con el proyecto de Google Cloud que paga; "
+            "cobra por minuto de audio y el gasto queda en Gastos de cada cuenta."
+        ),
+        group=CALLS_GROUP,
+        kind="password",
+        secret=True,
+    ),
+    ConfigSpec(
+        name="VOICE_AI_MODEL",
+        setting="voice_ai_model",
+        title="Agente de voz: modelo",
+        description="El modelo de Gemini Live, por ejemplo gemini-3.8-live.",
+        group=CALLS_GROUP,
+    ),
+)
+
+CONFIG_SPECS = (
+    *CONFIG_SPECS,
+    ConfigSpec(
+        name="POLAR_ACCESS_TOKEN",
+        setting="polar_access_token",
+        title="Token de Polar",
+        description=(
+            "Token de organización de Polar (polar.sh → Settings → Developers), "
+            "con permisos de checkouts, productos, clientes y suscripciones."
+        ),
+        group=BILLING_GROUP,
+        kind="password",
+        secret=True,
+    ),
+    ConfigSpec(
+        name="POLAR_WEBHOOK_SECRET",
+        setting="polar_webhook_secret",
+        title="Secreto del webhook de Polar",
+        description=(
+            "El whsec_… del webhook que apunta a https://<dominio>/webhooks/polar "
+            "(eventos de suscripciones y pedidos)."
+        ),
+        group=BILLING_GROUP,
+        kind="password",
+        secret=True,
+    ),
+    ConfigSpec(
+        name="POLAR_SERVER",
+        setting="polar_server",
+        title="Entorno de Polar",
+        description="sandbox para probar, production para cobrar de verdad.",
+        group=BILLING_GROUP,
     ),
 )
 

@@ -59,6 +59,9 @@ MESSAGES: dict[str, str] = {
     "push.title.sla_missed_resolution": "SLA 未達",
     "push.title.conversation_bot_handoff": "担当者の対応が必要です",
     "push.title.crm_activity_due": "タスクの期限",
+    "notif.lead.usage_limit_plan": "プランの AI 上限: {title}。100% になると、AI クレジットがある場合のみ AI は続きます（自動で差し引かれます）。クレジットがない場合は、翌月またはより大きなプランに変更するまで停止します。",
+    "notif.lead.usage_limit_credit": "AI クレジット: {title}。残りわずか、または使い切りました。クレジットがないと、プランの上限を超えた AI は停止します。請求でチャージしてください。",
+    "notif.lead.usage_limit_spike": "今日の AI の支出がいつもよりかなり多くなっています: {title}。何が使っているかを支出で確認してください。",
     "push.title.usage_limit": "支出上限",
     "push.title.default": "通知",
     "push.body": "会話 #{n}",
@@ -68,7 +71,7 @@ MESSAGES: dict[str, str] = {
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "品質管理とお問い合わせへの対応",
     # Who said what, in a call's transcript
-    "calls.speaker.business": "担当者",
+    "calls.speaker.business": "オペレーター",
     "calls.speaker.customer": "顧客",
     # Asking a customer whether the business may call them (F7)
     "calls.permission.request": "お問い合わせの件でWhatsAppからお電話してもよろしいですか?",
@@ -80,6 +83,16 @@ MESSAGES: dict[str, str] = {
     # that marks the conversation to call back
     "calls.missed.reply": "こんにちは。お電話に出られず申し訳ありません。数分後にこちらからおかけ直しします。",
     "calls.missed.label": "不在着信",
+    # The voice AI that answers calls (F7 paso 3): the label of a
+    # conversation it handed to a person, what it says first and the
+    # private note it leaves when it hands over
+    "calls.ai.label": "担当者希望",
+    "calls.ai.greeting": "{business}にお電話いただきありがとうございます。",
+    "calls.ai.disclaimer": "私はAIアシスタントです。私の回答は参考情報であり、拘束力はありません。",
+    "calls.speaker.ai": "音声AI",
+    "calls.ai.handoff_note": "音声AIが通話を担当者に引き継ぎました。\n理由: {reason}\n要約: {summary}",
+    "calls.ai.transfer_live": "ただいまチームの担当者におつなぎします。そのまま少々お待ちください。",
+    "calls.ai.transfer_later": "チームの担当者がこのWhatsAppでできるだけ早くご連絡します。",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "問い合わせに回答",
@@ -115,7 +128,7 @@ MESSAGES: dict[str, str] = {
     "agent.args.inbox_id": "受信箱",
     "agent.args.team_id": "チーム",
     "agent.args.assignee_id": "担当者",
-    "agent.args.agent_id": "エージェント",
+    "agent.args.agent_id": "オペレーター",
     "agent.args.owner_id": "責任者",
     "agent.args.content": "メッセージ",
     "agent.args.message": "メッセージ",
@@ -166,6 +179,11 @@ MESSAGES: dict[str, str] = {
     "handoff.activity.label": "ラベル「{label}」により引き継ぎました",
     "handoff.activity.account": "全体の担当者に引き継ぎました",
     "agent.free.busy": "Freeモードは別の質問に対応中です。少し待ってからもう一度お試しください。",
+    "agent.free.down": "AI サービスは一時的に利用できません。明日もう一度お試しください。",
+    "agent.media.off": "このインストールにはスクリーンショットや音声を読む AI がありません。",
+    "agent.media.type": "そのファイルは使えません。PNG・JPG・WebP の画像か、ここで録音した音声を送ってください。",
+    "agent.media.size": "ファイルが大きすぎます (画像は 5 MB まで)。",
+    "agent.media.seen": "スクリーンショットの内容: {text}",
     "agent.free.failed": "Freeモードは回答できませんでした。もう一度試すか、Fastを使ってください。",
     "agent.free.fast_hint": "Freeでは手順の説明のみです。実行してほしい場合はFastに切り替えてください。",
     "ai_agent.activity.took": "AloStudio AIに引き継ぎました",
@@ -180,4 +198,10 @@ MESSAGES: dict[str, str] = {
     "ai_agent.action.opportunity": "商談「{title}」",
     "ai_agent.appointment_title": "予約",
     "ai_agent.appointment_note": "会話 #{n} からAIが予約",
+    "decisions.priority_set": "AI（{model}）が優先度を{level}にしました",
+    "decisions.priority_set_because": "AI（{model}）が優先度を{level}にしました: {reason}",
+    "decisions.level.low": "低",
+    "decisions.level.medium": "中",
+    "decisions.level.high": "高",
+    "decisions.level.urgent": "緊急",
 }

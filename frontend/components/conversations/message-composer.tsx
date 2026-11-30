@@ -12,7 +12,7 @@ import { AiSuggestion } from "@/components/conversations/ai-suggestion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { selectClassName } from "@/components/ui/select";
+import { Listbox } from "@/components/ui/listbox";
 import { Textarea } from "@/components/ui/textarea";
 import { WritingAssist } from "@/components/conversations/writing-assist";
 import { useCannedResponses } from "@/lib/api/canned-responses";
@@ -44,15 +44,26 @@ export function MessageComposer({
   inboxId: inboxIdProp,
   channel: channelProp,
   canReply: canReplyProp,
+  initialDraft,
 }: {
   accountId: string;
   displayId: number;
   inboxId?: number | null;
   channel?: string | null;
   canReply?: boolean;
+  initialDraft?: string;
 }) {
   const t = useT();
-  const [content, setContent] = useState("");
+  const [content, setContent] = useState(initialDraft ?? "");
+  const appliedDraftRef = useRef<string | undefined>(initialDraft);
+
+  useEffect(() => {
+    if (initialDraft && initialDraft !== appliedDraftRef.current) {
+      appliedDraftRef.current = initialDraft;
+      setContent(initialDraft);
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }, [initialDraft]);
   const [isPrivate, setIsPrivate] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -342,25 +353,21 @@ export function MessageComposer({
               <div className="space-y-2">
                 <div className="space-y-1">
                   <Label htmlFor="composer-wa-template">Elegir plantilla</Label>
-                  <select
+                  <Listbox
                     id="composer-wa-template"
-                    className={selectClassName("sm")}
+                    size="sm"
+                    className="w-full"
                     value={selectedTemplateName}
-                    onChange={(e) => {
-                      setSelectedTemplateName(e.target.value);
+                    placeholder="Elegí una plantilla…"
+                    onChange={(v) => {
+                      setSelectedTemplateName(v);
                       setTemplateVars({});
                     }}
-                  >
-                    <option value="">Elegí una plantilla…</option>
-                    {approvedTemplates.map((tpl) => (
-                      <option
-                        key={`${tpl.name}:${tpl.language ?? ""}`}
-                        value={tpl.name}
-                      >
-                        {tpl.name} ({tpl.language ?? "es"})
-                      </option>
-                    ))}
-                  </select>
+                    options={approvedTemplates.map((tpl) => ({
+                      value: tpl.name,
+                      label: `${tpl.name} (${tpl.language ?? "es"})`,
+                    }))}
+                  />
                 </div>
 
                 {(selectedTemplate?.variables ?? []).map((n) => (

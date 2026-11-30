@@ -19,6 +19,7 @@ from app.domains.contacts.models import Contact
 from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
+from app.mcp.scopes import ensure_plan_allows_inbox
 
 
 def register(mcp: FastMCP) -> None:
@@ -59,6 +60,7 @@ def register(mcp: FastMCP) -> None:
         inbox = await ctx.session.get(Inbox, inbox_id)
         if inbox is None or inbox.account_id != ctx.account.id:
             raise ValueError(f"inbox {inbox_id} not found in this account")
+        await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         wanted = set(contact_ids)
         rows = (
             await ctx.session.exec(

@@ -30,7 +30,7 @@ from sqlalchemy import or_, update
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core import llm
+from app.core import llm, local_llm, media_ai
 from app.core.config import get_settings
 from app.core.deps import AccountContext
 from app.core.errors import ChatwootHTTPException
@@ -139,8 +139,6 @@ def fast_allowed(account: Account) -> bool:
 def assistant_modes(account: Account) -> list[str]:
     """What this account can answer with, Fast first (the default: it
     does what is asked, Free only explains)."""
-    from app.core import local_llm
-
     out = []
     if fast_allowed(account):
         out.append(MODE_FAST)
@@ -197,8 +195,7 @@ def _unavailable() -> ChatwootHTTPException:
         status_code=503,
         detail={
             "message": (
-                "El agente no está configurado: falta la clave de OpenAI en "
-                "Ajustes → Instalación."
+                "El agente no está configurado: falta la clave de OpenAI en Ajustes → Instalación."
             )
         },
     )
@@ -229,9 +226,7 @@ def _clean_content(content: str) -> str:
     if not text:
         raise _unprocessable("Escribí un mensaje.")
     if len(text) > MAX_CONTENT_LENGTH:
-        raise _unprocessable(
-            f"El mensaje no puede pasar de {MAX_CONTENT_LENGTH} caracteres."
-        )
+        raise _unprocessable(f"El mensaje no puede pasar de {MAX_CONTENT_LENGTH} caracteres.")
     return text
 
 
@@ -268,9 +263,7 @@ async def list_threads(session: AsyncSession, ctx: AccountContext) -> list[Agent
     )
 
 
-async def get_thread(
-    session: AsyncSession, ctx: AccountContext, thread_id: int
-) -> AgentThread:
+async def get_thread(session: AsyncSession, ctx: AccountContext, thread_id: int) -> AgentThread:
     """The user's own chat, or 404 (another user's chat does not exist)."""
     thread = (
         await session.exec(
@@ -282,9 +275,7 @@ async def get_thread(
         )
     ).first()
     if thread is None:
-        raise ChatwootHTTPException(
-            status_code=404, detail={"message": "No se encontró el chat."}
-        )
+        raise ChatwootHTTPException(status_code=404, detail={"message": "No se encontró el chat."})
     return thread
 
 
@@ -422,7 +413,6 @@ async def _answer_free(
 ) -> None:
     """Free: the help assistant on the local model answers how to do it;
     it can't use tools, so it never does it. Its screen goes as a link."""
-    from app.core import local_llm
     from app.domains.help_assistant import service as help_assistant
 
     locale = user_locale(ctx.user)
@@ -436,10 +426,12 @@ async def _answer_free(
         ) from exc
     except local_llm.LocalLlmError as exc:
         log.warning("agent: free answer failed: %s", exc)
-        raise ChatwootHTTPException(
-            status_code=502,
-            detail={"message": t(locale, "agent.free.busy" if exc.code == "timeout" else "agent.free.failed")},
-        ) from exc
+        if local_llm.hosted():
+            # Every free provider (Groq, NVIDIA) was asked and none answered.
+            key = "agent.free.down"
+        else:
+            key = "agent.free.busy" if exc.code == "timeout" else "agent.free.failed"
+        raise ChatwootHTTPException(status_code=502, detail={"message": t(locale, key)}) from exc
     parts = [reply["answer"]]
     screen = reply.get("screen")
     if isinstance(screen, dict) and screen.get("key"):
@@ -452,6 +444,38 @@ async def _answer_free(
         AgentMessage(thread_id=thread.id, role=AGENT_ROLE_ASSISTANT, content="\n".join(parts))
     )
     await session.commit()
+
+
+async def media_question(
+    ctx: AccountContext, content: str, *, image: str | None, audio: str | None
+) -> str:
+    """The person's message with their voice question and their screenshot
+    as text (NVIDIA, then Groq), so both modes read them: what was heard
+    goes first, in quotes; what the screenshot shows, last."""
+    if not image and not audio:
+        return content
+    locale = user_locale(ctx.user)
+    if not media_ai.available():
+        raise _unprocessable(t(locale, "agent.media.off"))
+    parts = [content.strip()]
+    try:
+        if audio:
+            mime, data = media_ai.from_data_url(audio)
+            media_ai.check("audio", mime, data)
+            heard = await media_ai.transcribe(data, mime)
+            parts.insert(0, f"«{heard}»")
+        if image:
+            mime, data = media_ai.from_data_url(image)
+            media_ai.check("image", mime, data)
+            seen = await media_ai.describe(data, mime)
+            parts.append(f"({t(locale, 'agent.media.seen', text=seen)})")
+    except media_ai.MediaRejected as exc:
+        raise _unprocessable(t(locale, f"agent.media.{exc.code}")) from exc
+    except media_ai.MediaAiDown as exc:
+        raise ChatwootHTTPException(
+            status_code=503, detail={"message": t(locale, "agent.free.down")}
+        ) from exc
+    return "\n".join(part for part in parts if part)
 
 
 def screen_token(key: str) -> str:
@@ -693,6 +717,7 @@ async def _run_tool(
             # checks); the scope only has to let those tools run.
             scope="admin" if ctx.is_administrator else "write",
             session=session,
+            auth_kind="panel",
             user_scoped=True,
         )
     )

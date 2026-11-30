@@ -160,7 +160,7 @@ describe("ConversationView — bloque de detalles plegable", () => {
     expect(
       await screen.findByText("La IA la derivó: Consulta por facturación"),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Asignar agente")).toBeInTheDocument();
+    expect(screen.getByLabelText("Asignar operador")).toBeInTheDocument();
     expect(await screen.findByText("Mateo Ruiz")).toBeInTheDocument();
     expect(
       screen.queryByTestId("collapsed-assignee-summary"),
@@ -180,7 +180,7 @@ describe("ConversationView — bloque de detalles plegable", () => {
     expect(
       screen.queryByRole("button", { name: "Devolver a la IA" }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Asignar agente")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Asignar operador")).not.toBeInTheDocument();
     expect(screen.queryByText("Participantes")).not.toBeInTheDocument();
 
     expect(
@@ -395,5 +395,104 @@ describe("ConversationView — notas de cierre (F17)", () => {
 
     await waitFor(() => expect(closed).toEqual({ category: "Se inscribió", note: null }));
     expect(toggled).toBe(false);
+  });
+
+  it("sin notas de cierre, Resolver cambia el estado en pantalla de inmediato antes de que responda la red", async () => {
+    let release!: () => void;
+    server.use(
+      http.post("*/api/v1/accounts/:accountId/conversations/18/toggle_status", async () => {
+        await new Promise<void>((r) => {
+          release = r;
+        });
+        return HttpResponse.json({ payload: { current_status: "resolved" } });
+      }),
+    );
+    renderView();
+    const resolveBtn = await screen.findByRole("button", { name: "Resolver" });
+    fireEvent.click(resolveBtn);
+
+    // Optimistic flip happens immediately while the POST is still in flight.
+    expect(await screen.findByRole("button", { name: "Reabrir" })).toBeInTheDocument();
+    release();
+  });
+
+  it("muestra autoría vía MCP en burbujas y permite enviar el borrador con un clic", async () => {
+    let sentBody: unknown = null;
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        HttpResponse.json({
+          id: 18,
+          status: "open",
+          priority: null,
+          unread_count: 0,
+          inbox_id: 2,
+          labels: [],
+          meta: {
+            sender: { id: 7, name: "Lucía" },
+            channel: "Channel::Api",
+            assignee: null,
+            team: null,
+          },
+          messages: [],
+          timestamp: 1_700_000_000,
+          last_activity_at: 1_700_000_000,
+          created_at: 1_700_000_000,
+          additional_attributes: {
+            mcp_draft: {
+              content: "Te reservo el turno del jueves a las 18.",
+              app_name: "Claude",
+              author_name: "Yamila",
+            },
+          },
+        }),
+      ),
+      http.get("*/api/v1/accounts/:accountId/conversations/18/messages", () =>
+        HttpResponse.json({
+          meta: {},
+          payload: [
+            {
+              id: 901,
+              content: "Hola, ya revisé tu consulta.",
+              message_type: 1,
+              content_type: "text",
+              status: "sent",
+              created_at: 1_700_000_100,
+              private: false,
+              sender: { id: 1, name: "Yamila", type: "user" },
+              additional_attributes: { via: "mcp", app_name: "Claude" },
+            },
+          ],
+        }),
+      ),
+      http.post(
+        "*/api/v1/accounts/:accountId/conversations/18/messages",
+        async ({ request }) => {
+          sentBody = await request.json();
+          return HttpResponse.json({
+            id: 902,
+            content: "Te reservo el turno del jueves a las 18.",
+            message_type: 1,
+            content_type: "text",
+            status: "sent",
+            created_at: 1_700_000_200,
+            private: false,
+          });
+        },
+      ),
+    );
+
+    renderView();
+    expect(
+      await screen.findByText(/Enviado por Yamila vía Claude/),
+    ).toBeInTheDocument();
+    const banner = await screen.findByTestId("mcp-draft-banner");
+    expect(banner).toHaveTextContent("Borrador de Yamila vía Claude");
+    expect(banner).toHaveTextContent("Te reservo el turno del jueves a las 18.");
+
+    fireEvent.click(within(banner).getByRole("button", { name: "Enviar" }));
+    await waitFor(() => expect(sentBody).not.toBeNull());
+    expect((sentBody as { content?: string }).content).toBe(
+      "Te reservo el turno del jueves a las 18.",
+    );
   });
 });

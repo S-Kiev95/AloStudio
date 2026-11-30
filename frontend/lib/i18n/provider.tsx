@@ -9,7 +9,8 @@ import {
   LOCALE_COOKIE,
   type Locale,
 } from "./config";
-import { createTranslate, type Translate } from "./translate";
+import type { Messages } from "./messages/es";
+import { createTranslate, registerMessages, type Translate } from "./translate";
 
 type I18nValue = { locale: Locale; t: Translate };
 
@@ -20,15 +21,21 @@ const I18nContext = createContext<I18nValue>({
 
 export function I18nProvider({
   locale,
+  messages,
   children,
 }: {
   locale: Locale;
+  /** The page's dictionary when it is not Spanish (from the root layout):
+   *  the browser bundle only carries Spanish. */
+  messages?: Messages;
   children: ReactNode;
 }) {
-  const value = useMemo(
-    () => ({ locale, t: createTranslate(locale) }),
-    [locale],
-  );
+  const value = useMemo(() => {
+    // Before any `t()`: `createTranslate` and the helpers outside React
+    // (`clientT`, `relativeTime`) read the registered dictionary.
+    if (messages) registerMessages(locale, messages);
+    return { locale, t: createTranslate(locale) };
+  }, [locale, messages]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

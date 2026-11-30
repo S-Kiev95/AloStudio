@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-11-15.
+Última actualización: 2026-11-28.
 
 ## Reparto entre los dos agentes
 
@@ -132,22 +132,24 @@ anota en esta sección y lo decide el dueño.
 | Fase | Agente | Estado |
 |---|---|---|
 | F1 Respaldos | — | Hecha en CTC |
-| F2 Multitenant | A | Pasos 1 y 2 hechos en `feat/multitenant`; paso 3 (Polar) con backend y planes en sandbox (2026-11-15). Todo se prueba en sandbox antes de pasar a producción |
-| F3 Redes que faltan | B | Sin empezar |
-| F4 Herramientas MCP | A | Hecha (2026-11-11), en develop |
+| F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Falta la prueba real de pago rechazado, la landing de precios y pasar Polar a producción |
+| F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar; falta que el dueño active la API y la URL de retorno en Google Cloud. TikTok espera el correo de empresa |
+| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta) |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16) |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13); faltan audios e imágenes |
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC sigue con OpenAI hasta que use autorespuestas o Help Center |
-| F10 Jev y Laya | B | Paso 1 en CTC (2026-11-15): Jev en modo sombra, etiquetado a ciegas y resultados; andando en staging con Jev real. En CTC falta cargar la clave y prender el modo sombra. Después, juntar etiquetas y decidir qué hacer con las decisiones. Laya más adelante, solo con etiquetas de personas |
+| F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta. Laya más adelante, solo con etiquetas de personas |
 | F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13 (falta WhatsApp, agente A) |
 | F12 Grafos | B | Para más adelante: el dueño prefiere hacerla cuando la app esté lista (2026-11-13) |
-| F13 Multi-idioma | B | Hecha (2026-11-12), en CTC (2026-11-13): 7 idiomas, correos, avisos y errores traducidos; falta cargar en Meta la plantilla de WhatsApp en otros idiomas |
+| F13 Multi-idioma | B | Hecha (2026-11-12), en CTC (2026-11-13): 7 idiomas, correos, avisos y errores traducidos. Cerrada (2026-11-22): CTC tiene `aviso_derivacion` aprobada en español y todos sus usuarios usan español; las otras variantes se cargan el día que entre un agente en otro idioma (`docs/whatsapp-aviso-derivacion.md`) |
 | F14 Foto del contacto | B | Hecha (2026-11-12), en CTC (2026-11-13); falta probarla con Meta real |
 | F15 Canal de aviso por agente | A | Idea; esperando la opinión de los agentes de CTC |
 | F16 Plugins de e-commerce | — | Idea muy a futuro (2026-11-14), detalle en `PLAN.fases-futuras.md` |
 | F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): falta sumar la redirección /google-calendar/callback en el cliente de Google y probarlo con una cuenta real. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
+| F18 Predicciones con ML | — | Aprobada para el futuro (2026-11-29): TimesFM 2.5 para volumen, gastos, publicaciones, turnos y campañas de Meta Ads; detalle en `PLAN.fases-futuras.md` |
+| F19 Base de conocimiento por cuenta (RAG) | — | Planificada (2026-11-30): cada cuenta sube archivos (PDF, Word, Excel, imágenes, audios) para sus agentes, con dos ejes de permisos (clientes: ninguno / todos / uno; equipo: todos / algunos / admins). Plan y decisiones pendientes en `PLAN.fases-futuras.md` |
 
 ### Reglas para no pisarse
 
@@ -181,10 +183,44 @@ anota en esta sección y lo decide el dueño.
   automática.
 - Develop no tiene respaldo de AloStudio (decisión del dueño: solo CTC).
 
-## F2. Multitenant (rama `feat/multitenant`, nunca a `develop` ni `main`)
+## Vigilante: monitoreo, errores y soporte con IA (`PLAN.vigilante.md`)
 
-`main` es la instalación propia de CTC. Detalle en `PLAN.multitenant.md`
-dentro de la rama.
+- **Etapa 1 hecha en staging (agente B, 2026-11-28):** `ops/observabilidad/`
+  en `~/observabilidad`: Grafana, Loki + Alloy, Prometheus con exportadores
+  (servidor, contenedores, Postgres, Redis, ¿responde AloStudio?) y GlitchTip
+  7. ~0,9 GB de RAM. Grafana en `https://vmi3426238.tail34088e.ts.net:8445` y
+  GlitchTip en `:8446`, **solo tailnet**; claves en `~/observabilidad/.env`.
+  Panel «AloStudio · Salud» (17 consultas probadas) y 11 alertas.
+  - El backend y el worker mandan sus errores a GlitchTip con `SENTRY_DSN`
+    (sin datos personales; `app/core/error_tracking.py`). Ya está en el `.env`
+    de staging; empieza a mandar cuando staging corra `develop` (hoy está en
+    `feat/voz-gemini` del agente A).
+- **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
+  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `~/observabilidad/.env`; sin eso
+  las alertas solo se ven en Grafana.
+- **Falta:** errores del panel (Next.js) a GlitchTip; llevarlo a CTC (de noche);
+  etapas 3 a 5 (el Guardián y el Soporte).
+
+## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
+
+Todo detrás de `MULTITENANT`: CTC (`main`) lo tiene apagado y no le cambia
+nada visible; las migraciones solo agregan tablas y columnas. El servidor
+de pruebas lo tiene prendido y es el banco de F2 (cuentas viejas con plan
+manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
+
+**Pendiente (2026-11-25):**
+- Prueba real de pago rechazado, **primera parte bien (revisado el
+  2026-11-28)**: la renovación del 2026-11-26 falló, los webhooks de Polar se
+  aplicaron y la cuenta "Prueba Polar" quedó en `past_due` desde las 16:39 UTC,
+  con acceso hasta el **2026-12-03 16:39 UTC** (13:39 de Uruguay). Polar
+  coincide y sigue reintentando el cobro. **Falta:** después de esa hora,
+  comprobar que la cuenta se bloquee (pantalla de elegir plan); después
+  archivar el producto diario en Polar. El aviso del panel no se vio en
+  pantalla (hay que entrar con esa cuenta).
+- Landing con sección de precios: no la hace el agente A; se la pedimos a
+  Neon cuando el dueño diga.
+- Pasar a producción: crear los planes en Polar producción, token y webhook
+  nuevos, `POLAR_SERVER=production`.
 
 - **Del lado de Meta (el dueño):** configuración de WhatsApp Embedded
   Signup (su ID va a `WHATSAPP_EMBEDDED_SIGNUP_CONFIG_ID`), webhook de la
@@ -194,6 +230,17 @@ dentro de la rama.
   superadministrador creado antes de abrir el registro.
 - Al borrar una bandeja conectada por Embedded Signup, desuscribir la app
   de esa cuenta de WhatsApp Business.
+- ~~Coexistencia con QR (dueño, 2026-11-25; nota del agente B)~~ **Hecho
+  en `feat/multitenant` (2026-11-25, `89accca`):** el popup del Embedded
+  Signup ofrece traer el número de la app WhatsApp Business (el negocio
+  escanea un QR y el número sigue andando en el celular). Se importan el
+  historial de 6 meses (callado: sin bots, automatizaciones ni avisos), los
+  contactos del celular y lo que el negocio responde desde el celular; un
+  número desconectado queda marcado. Límites explicados en el panel en los 7
+  idiomas. Falta: suscribir en la app de Meta los campos `history`,
+  `smb_app_state_sync`, `smb_message_echoes` y `account_update`, probarlo
+  con un número real, y mostrar en la bandeja el aviso de desconexión y el
+  avance de la sincronización. Detalle en `PLAN.multitenant.md`.
 - Captcha en el registro, si el límite por IP no alcanza.
 - **Paso 3, facturación con Polar:** backend hecho, con bloqueo sin plan
   (API 402 `subscription_required` y MCP rechazado, sin borrar datos);
@@ -221,12 +268,19 @@ dentro de la rama.
   se pasa a producción: crear los productos de nuevo en Polar producción
   (los IDs cambian), token y webhook de producción y `POLAR_SERVER=production`.
 - **Paso 4:** límites de uso por cuenta en el worker y la API.
+- **Usuarios por plan (decidido 2026-11-30):** cada plan incluye algunos
+  usuarios y los extra se cobran por mes, con un precio por unidad en
+  Polar junto al fijo del plan. Faltan los números (ejemplo: Basic 2,
+  Pro 5, Max 10, extra USD 3 a 5) y la implementación. Detalle en
+  `PLAN.multitenant.md` → «Usuarios por plan».
 - **Paso 5:** panel interno de cuentas, métricas por cliente, borrado y
   exportación de los datos de una cuenta.
 - **Paso 6:** script para desplegar una instalación dedicada (Enterprise),
   como la de CTC.
 - **Paso 7:** términos de servicio, política de privacidad y acuerdo de
-  tratamiento de datos.
+  tratamiento de datos. Las secciones de asistentes externos y MCP/OAuth ya
+  están en `/privacidad` y `/terminos` (2026-11-29, `frontend/lib/legal/`);
+  falta la revisión del asesor legal y el acuerdo de tratamiento.
 - **Para el lanzamiento:** elegir y pagar un plan al registrarse; entrar
   con Facebook, X y otros (Google ya existe: revisar que en multitenant
   cree la cuenta con el mismo flujo del registro).
@@ -237,6 +291,88 @@ dentro de la rama.
   YouTube, LinkedIn página de empresa y TikTok Business primero.
 - Después: X (cobra por uso, entra con F6), Google Business Profile, Slack
   y Twitch.
+- **YouTube (agente B, 2026-11-21), en develop:** `adapters/youtube.py`. Se
+  conecta desde Publicaciones → conectar red, con el mismo cliente OAuth de
+  Google que el ingreso y Calendar (`GOOGLE_CLIENT_ID/SECRET`), permisos
+  `youtube.upload` y `youtube.readonly`. Sube un video por publicación (carga
+  reanudable, hasta 2 GB) con título, privacidad (privado por defecto) y «hecho
+  para chicos»; el texto va como descripción. Lee vistas, me gusta, comentarios
+  y suscriptores. Probado con Google simulado, no con una cuenta real.
+  **Para el dueño, en console.cloud.google.com, en el proyecto de ese cliente:**
+  1. APIs y servicios → Biblioteca → activar **YouTube Data API v3**.
+  2. Credenciales → el ID de cliente web → sumar en URIs de redirección
+     `https://<dominio>/api/v1/publishing/oauth/callback` (staging y CTC).
+  3. Pantalla de consentimiento → permisos: sumar `youtube.upload` y
+     `youtube.readonly`; mientras esté en «Prueba», sumar la cuenta de Google
+     del canal como usuario de prueba (en ese modo el acceso vence a los 7 días).
+  4. Para videos públicos: verificar la app en Google y pedir la auditoría de
+     la API de YouTube (hasta entonces los videos suben privados). La cuota
+     gratis alcanza para unos 6 videos por día.
+
+- **Decidido (dueño, 2026-11-24):** YouTube (publicar y **comentarios**) y Google
+  Calendar se prueban con la capa gratis del proyecto de Google Cloud del dueño
+  (tipo «Externa», en prueba); cuando el código esté probado se publica la app.
+  Falta: que el dueño active la API y las URLs de retorno, y programar los
+  **comentarios de YouTube** (leer y responder desde AloStudio), que todavía no
+  están.
+- **Meta (2026-11-24):** la app común «AloStudio» quedó **aprobada** con acceso
+  avanzado (Instagram, páginas, Messenger, Threads, WhatsApp, empresa). La app
+  «AloStudio CTC» fue **rechazada** en todo: a CTC le funciona WhatsApp, pero
+  Instagram y Messenger solo reciben mensajes de quienes tienen rol en la app.
+  Plan del dueño: pasar CTC a la app global cuando tenga el catálogo (pedido de
+  nuevo el 2026-11-24) y esté el multitenant. Conversions API
+  (`whatsapp_business_manage_events`) sigue rechazado.
+
+- **YouTube probado con un canal real (agente B, 2026-11-26), en staging:** con el
+  proyecto «AloStudio» de Google Cloud (YouTube Data API v3 habilitada, URL de
+  retorno de staging, permisos `youtube.upload`, `youtube.readonly` y
+  `youtube.force-ssl`, app en prueba con la cuenta del dueño como usuario de
+  prueba). Se conectó el canal del dueño, se subió un video privado con título y
+  descripción, y se leyeron las cifras del video y los suscriptores.
+- **Comentarios de YouTube (agente B, 2026-11-26):** en el detalle de una
+  publicación subida, «Ver comentarios» los lee en el momento
+  (`commentThreads.list`, sin guardarlos) y un administrador responde como el
+  canal (`comments.insert`). Rutas `GET /publications/{id}/targets/{tid}/comments`
+  y `POST .../comments/{comment_id}/replies`; el adaptador declara
+  `supports_comments`. Los canales conectados antes piden reconectar una vez para
+  aceptar `youtube.force-ssl`.
+- **Comentarios probados con el canal real (2026-11-26, en local):** se leyó un
+  comentario y se respondió como el canal. YouTube tarda unos segundos en incluir
+  una respuesta nueva en `commentThreads.list`. Los videos privados no aceptan
+  comentarios.
+- **Etiquetas, categoría, lista y miniatura (agente B, 2026-11-26):** el editor
+  suma etiquetas (hasta 500 caracteres como los cuenta YouTube), categoría y lista
+  de reproducción (de `compose_info`: `playlists.list` y `videoCategories.list`),
+  y una miniatura elegida de la biblioteca de medios (`thumbnail_media_id`, se
+  vuelve a firmar al publicar). La miniatura (`thumbnails.set`, el canal tiene que
+  estar verificado por teléfono) y la lista (`playlistItems.insert`) van después
+  de subir el video y nunca hacen fallar la publicación: sus problemas quedan en
+  `warnings` del destino y se ven en el detalle.
+- **YouTube Analytics (agente B, 2026-11-28), en develop:** con
+  `yt-analytics.readonly` (API habilitada y permiso agregado en Google Cloud), el
+  canal suma por día vistas, tiempo de visualización, me gusta, comentarios,
+  compartidos, suscriptores ganados y perdidos y vistas por fuente de tráfico, y
+  el público de 28 días (edad, género, país); cada video suma tiempo de
+  visualización, duración media y compartidos. Los datos llegan con 2 o 3 días de
+  demora. Un canal conectado antes sigue con las cifras básicas hasta que se
+  reconecte. Probado con el canal real en staging el 2026-11-28: la API responde
+  (200) por día, por video y de público; el canal casi no tiene vistas públicas,
+  así que todo vuelve en 0 y el público vacío.
+- **Falta de YouTube (dueño y agente B, 2026-11-26):**
+  1. ~~Staging~~: hecho el 2026-11-28 sin cambiar la rama del agente A. El canal
+     se reconectó con los 4 permisos y el código de `develop` corrió aparte contra
+     la base de staging: la lista «Pruebas AloStudio» aparece en el formulario, el
+     video se agregó sin avisos (y después se quitó), 15 categorías y Analytics.
+  2. ~~Verificar el canal por teléfono~~: hecho el 2026-11-28; `thumbnails.set`
+     ya acepta la miniatura (probado en el video de prueba).
+  3. **CTC:** sumar `https://alostudio.ctcsalto.edu.uy/api/v1/publishing/oauth/callback`
+     en el cliente «AloStudio web» de Google Cloud, cargar en CTC el cliente de
+     Google y `PUBLISHING_OAUTH_REDIRECT_URI`, y desplegar una noche (pasar
+     `develop` a `main`).
+  4. **Publicar la app en Google** (Google Auth Platform → Público): mientras esté
+     en prueba, el acceso al canal vence cada 7 días y solo entran los usuarios de
+     prueba. Con permisos sensibles (`youtube.upload`, `youtube.force-ssl`) Google
+     pide verificar la app.
 
 ## F4. Herramientas que le faltan al MCP
 
@@ -264,9 +400,71 @@ dentro de la rama.
   centro de ayuda (`list_help_centers`, `list_articles`, `create_article`,
   `update_article`), `merge_contacts` y `set_contact_blocked`.
 - Queda abierto para cuando haga falta: crear autoposts y plugs por MCP
-  (hoy solo listar y pausar), portales y categorías del centro de ayuda.
-- Adjuntos desde la biblioteca de medios (`media_id`) en `send_message`:
-  hoy solo URLs públicas.
+  (hoy solo listar y pausar), portales y categorías del centro de ayuda, y
+  comentarios de YouTube por MCP.
+- ~~Adjuntos desde la biblioteca de medios (`media_id`) en `send_message`:
+  hoy solo URLs públicas.~~ **Hecho en `feat/agentes-externos` (2026-11-28).**
+- **«Traé tu agente» — Etapas 1 y 2 hechas el 2026-11-28 (Carbon, rama
+  `feat/agentes-externos`, resumen en
+  `docs/estudios/agentes-externos-implementacion.md`):**
+  - **Revisada y en `develop` el 2026-11-29 (`ee25e8f`).** En la revisión:
+    el registro automático acepta solo los retornos HTTPS exactos de Claude,
+    ChatGPT y VS Code (más loopback; CIMD solo a su propio host), la pantalla
+    de permiso avisa «se registró sola», y la migración `a4c8e1f29b03` va
+    después de `f3a5c7e9b1d2`. **Al mezclar `feat/voz-gemini`:** su unión
+    `a7c9e1b3d5f6` y `b7d2f9e14c88` quedan como dos cabezas; hace falta otra
+    revisión de unión (staging ya está en `a7c9`).
+  - **Antes de llevarlo a CTC:** contar conexiones OAuth de operadores
+    (`allow_operators` nace apagado y las corta) y tokens MCP (la migración
+    los pasa a hash sin vuelta atrás). En staging había 0 y 0.
+  - **Dueño:** proxy de `/mcp` y `/oauth/*` según `docs/conector/proxy-y-cors.md`,
+    ~~cláusulas de privacidad/términos~~ (hecho el 2026-11-29) y envío a los
+    directorios oficiales.
+  - **Rol visible «Operador» / «Operadores» en los 7 idiomas** (`es`, `en`,
+    `pt`, `fr`, `de`, `ja`, `ko` en frontend y `app/core/i18n/`), manteniendo
+    `agent` (`0`) en base y API y sin tocar al Agente de IA.
+  - **OAuth sin fricción:** `POST /oauth/register` (RFC 7591, clientes públicos
+    con PKCE, callbacks locales o lista blanca de conectores, rate limit en
+    Redis `allow_oauth_register`), soporte CIMD
+    (`client_id_metadata_document_supported: true` + `guarded_client`), puertos
+    locales dinámicos RFC 8252 §7.3 y CORS en `/oauth/*`, `/.well-known/oauth-*`
+    y `/mcp` (migración `a4c8e1f29b03`).
+  - **Guía de interfaz en MCP:** herramienta `search_alostudio_help` y recurso
+    `alostudio://help/manual` (oculta enlaces de administrador a operadores), y
+    `ayuda.md` + `screens.py` al día con Cobranzas, API y MCP, Apps OAuth y
+    Facturación.
+  - **Seguridad, scopes y planes Polar:** pool de base reutilizado por event
+    loop en `/mcp` (sin doble `NullPool`), `mcp_tokens` con hash SHA-256
+    compatible con tokens previos y tabla `mcp_audit_logs` (migración
+    `b7d2f9e14c88`), rate limit en Redis (`60` lecturas/min y `15`
+    escrituras/min), anotaciones MCP + `anthropic/requiresUserInteraction` en
+    `create_campaign`, `send_whatsapp_template` y `merge_contacts`, scopes
+    `read` / `operate` / `admin_write` con interruptor `allow_operators`
+    (apagado por defecto) y chequeos `plan_allows_network` /
+    `plan_allows_inbox_channel`.
+  - **Herramientas faltantes y modo borrador (121 herramientas en total):**
+    Cobranzas (`app/mcp/tools/billing.py`, 8 herramientas), Empresas, Etapas y
+    Origen del contacto (`app/mcp/tools/companies.py`, 11 herramientas), notas
+    de cierre en `resolve_conversation`, `media_id` en `send_message`,
+    `get_working_hours` con `read`, arreglo de `ctx.user.id is None` en macros,
+    `draft_message` + interruptor `draft_mode` encendido por defecto en cuentas
+    nuevas, borrador visible y enviable con un clic en la Bandeja y autoría
+    «Enviado por X vía App».
+  - **Panel y paquete para directorios:** pestaña «Conectá tu agente» en
+    Ajustes → Apps OAuth (Claude, ChatGPT/Codex, Antigravity, Copilot/VS Code),
+    avisos de privacidad en `/oauth/authorize` y Ajustes, «API y MCP» oculto a
+    operadores, y paquete completo en `docs/conector/` (`README.md`,
+    `server.json`, `proxy-y-cors.md`, `privacidad-y-terminos.md`).
+  - **Falta (del lado del dueño / despliegue):** publicar en el proxy del VPS
+    `/mcp`, `/oauth/register`, `/oauth/token`, `/oauth/revoke` y
+    `/.well-known/oauth-*` hacia el backend (`docs/conector/proxy-y-cors.md`),
+    publicar `/privacidad` y `/terminos` de F2 Paso 7, probar el login OAuth
+    contra un dominio HTTPS real desde Claude/ChatGPT/Antigravity/VS Code y
+    enviar las postulaciones a los directorios oficiales. Etapa 3 (API Key
+    propia del cliente, BYOK) descartada por ahora por decisión del dueño.
+  - **Al mezclar con `feat/agente-ia`:** encadenar las cabezas de Alembic para
+    dejar una sola (`b7d2f9e14c88` cuelga de `d9f1b3c5e7a2`) y mantener el
+    filtrado por bandeja `user_scoped` del Agente A junto a `app/mcp/scopes.py`.
 
 ## F5. WhatsApp (plantillas y sección propia)
 
@@ -312,11 +510,11 @@ dentro de la rama.
   portfolio CTC Salto, darle el catálogo al usuario del sistema y pegar
   ID + token en CRM → Productos. En develop se probó entero con el catálogo
   "AloStudio develop (prueba)" (1416439070648332, portfolio Skiev Dev).
-- Pendiente: textos de la sección sin
-  traducir (solo español); encabezados con imagen, video o documento;
+- Pendiente: encabezados con imagen, video o documento;
   avisos cuando Meta baja la calidad del número (webhooks
   `phone_number_quality_update` y `account_update`, hay que suscribirlos);
-  ritmo de envío según el límite diario en envíos grandes.
+  ritmo de envío según el límite diario en envíos grandes. (Textos de la
+  sección traducidos a los 7 idiomas en `feat/neon-ux`, 2026-11-23.)
 - Ideas del dueño para envíos masivos (2026-11-13, para otro día):
   variables que tomen atributos de entidades (ej. `{{1}}` el nombre del
   contacto y `{{2}}` la fecha de su turno en la Agenda, o datos del CRM) y
@@ -486,6 +684,159 @@ dentro de la rama.
   atiende la IA) y reusa `pre_accept` / `accept`. Se avisa acá antes de
   mezclar.
 
+- **Para el agente A (dueño, 2026-11-24):** usar los créditos de Google Cloud del
+  dueño para poner **Gemini como agente de voz de las llamadas**. También: la
+  función `generate_email_design` (`app/domains/email/ai_design.py`, plantillas y
+  firmas de correo con IA) quedó lista para usarla como herramienta del Agente.
+- **Paso 3, agente de voz con Gemini (agente A) — en `develop` y staging
+  desde el 2026-11-29.** Confirmado por el dueño con llamadas reales
+  (2026-11-26 y 2026-11-29: usa «Sobre el negocio» y corta sola).
+  - Cada bandeja de WhatsApp elige quién atiende sus llamadas (Ajustes →
+    Bandejas → Llamadas → «Quién atiende las llamadas»): las personas (por
+    defecto, nada cambia), o la IA de voz siempre, fuera del horario o si
+    nadie atiende en 20 segundos. Lo decide el administrador de la cuenta.
+  - Si una persona del equipo le escribió al cliente en las últimas 24 h, o
+    la IA ya derivó la conversación (etiqueta `pide-persona`), la llamada
+    suena primero para el equipo y la IA atiende si nadie lo hace en 20 s
+    (dueño, 2026-11-26). Resolver la conversación quita `pide-persona`. La
+    asignación automática no cuenta como «una persona».
+  - Siempre arranca con el saludo de la bandeja y aclara que es un
+    asistente de IA y que lo que dice es orientativo y no vinculante (pedido
+    del dueño). Sabe lo que escribe el administrador, el Centro de ayuda y
+    los productos. No pide tarjetas ni contraseñas.
+  - Si el cliente pide una persona, deriva igual que Meta Business Agent en
+    CTC (`bot_handoff`: responsable de derivación, aviso por panel, correo,
+    push o WhatsApp) y deja una nota privada con el motivo y el resumen.
+  - Proceso aparte `python -m app.voice` (Pipecat 1.17 + Gemini Live
+    `gemini-3.8-live`, grupo `uv sync --group voice`), solo en localhost con
+    token. El backend le pasa la oferta de Meta y usa `pre_accept` /
+    `accept` como el navegador; si algo falla antes de que Meta tenga la
+    respuesta, la llamada vuelve a sonar para las personas.
+  - Lo que se habló queda como transcripción de la llamada (si Meta no la
+    transcribe) y el costo va a Gastos de la cuenta (`voice_call`): unos
+    USD 0,02 por minuto con la tarifa del 2026-11-25.
+  - Migración `e2b4d6f8a0c1` (solo agrega columnas). Ajustes de
+    instalación nuevos: `GEMINI_API_KEY`, `VOICE_AI_MODEL`; del `.env`:
+    `VOICE_SERVICE_URL`, `VOICE_SERVICE_TOKEN`.
+  - Probado: 14 tests de integración, 2 del panel y una llamada WebRTC real
+    contra el proceso local (conecta y manda audio). Para CTC: cargar la
+    clave de Gemini, levantar `alostudio-voice` y probar una llamada real.
+  - Primera llamada real el 2026-11-26 en staging: atendió, se escucharon los
+    dos, contestó con el catálogo y derivó con nota y etiqueta. Costo real:
+    unos USD 0,035 por minuto. Si la bandeja graba o transcribe, Meta lee su
+    aviso al empezar: la IA espera 8 s antes de saludar.
+  - **Sobre el negocio (pedido del dueño, 2026-11-26):** Ajustes → Cuenta →
+    «Sobre el negocio» (`GET/PUT /api/v1/accounts/{id}/business_profile`,
+    guardado en `accounts.settings.business_profile`, lo edita un
+    administrador). Se escribe una vez y lo leen todos los agentes de IA: la
+    voz ya lo usa, y Decisiones lo usa cuando no tiene contexto propio.
+    **Nota para el agente B:** el agente de chat de `feat/agente-ia` tiene
+    que leerlo (`app.domains.accounts.service.business_profile(account)`) en
+    vez de pedir otra descripción del negocio.
+  - Sigue: reservar turnos y cargar el CRM por voz cuando entre
+    `feat/agente-ia`.
+  - **Paso 4, pasar la llamada en vivo a una persona — hecho el 2026-11-30
+    (rama `feat/pase-en-vivo`), pedido del dueño.** WhatsApp no tiene
+    «transferir»: el proceso de voz se queda con el audio de Meta y lo une
+    al navegador del operador con una segunda conexión WebRTC
+    (`app/voice/bridge.py`).
+    - Ajustes → Bandejas → Llamadas → «Si piden una persona, pasar la
+      llamada en vivo» (`call_inbox_settings.ai_transfer`, apagado por
+      defecto). Solo dentro del horario de atención: no hay registro de
+      quién está conectado, el horario dice si debería haber alguien.
+    - Cuando la IA deriva, dice que lo pasa (o que lo van a contactar, si
+      no corresponde pasarlo), termina la frase, el cliente queda en espera
+      con un tono suave cada 4 s y la llamada vuelve a sonar en el panel con
+      «La IA te pasa esta llamada» (`calls.transferred_at`, migración
+      `e8a0c2d4f6b8`). El operador la atiende igual que cualquier llamada;
+      su navegador se conecta al proceso de voz, nunca a Meta.
+    - Si nadie atiende en 45 s, se corta como perdida con el mensaje de «te
+      llamamos» y la etiqueta para devolver. Si el operador o el cliente
+      cortan, termina de los dos lados.
+    - Probado: el puente con conexiones WebRTC reales en la misma máquina
+      (espera, audio en los dos sentidos, corte) y la API con Meta y el
+      proceso simulados. **Falta una llamada real.** Necesita UDP abierto
+      entre el navegador del operador y el servidor (como Meta ya usa); sin
+      TURN, una red que bloquee UDP no conecta. Si la conexión del operador
+      falla antes de quedar en vivo, la llamada termina como perdida.
+
+## Rendimiento del panel (auditoría del 2026-11-26)
+
+Pedido del dueño («el panel de a rato está lento»). La hizo Carbon (Gemini 4
+Carbon en Antigravity, lanzado por el agente A). Informe completo con
+mediciones en `docs/auditoria-rendimiento-2026-11-26.md`.
+
+**En develop y en staging (2026-11-26, `8a3efaf`):**
+- Embeddings: lotes de 4 (antes 16) para que entren en los 15 s; el servicio
+  llevaba 11 días en un bucle de pedidos cortados (30 % de CPU, 0 guardados).
+- Conversaciones: abrir, marcar vista, resolver, prioridad y etiquetas cargan
+  solo lo necesario y confirman antes de responder (resolver: >120 consultas
+  → 33).
+- Panel: «Resolver» cambia al instante (optimista) y el cable ya no recarga
+  todo por cada evento ni por «escribiendo».
+
+**Falta, en este orden:**
+1. ~~Staging: registro en INFO y 2 procesos~~ **hecho el 2026-11-26**:
+   `LOG_LEVEL=INFO` en `~/AloStudio/.env` y `--workers 2` en
+   `alostudio-backend.service` (respaldos `.bak-loglevel-20261127` y
+   `.bak-workers-20261127`). Probado: salud, cable en los dos procesos, sin
+   líneas DEBUG. `APP_ENV` quedó en `local` (solo cambia el formato del log a
+   JSON). Con 2 procesos, un cambio en Ajustes → Instalación llega al otro
+   proceso en su refresco periódico. Para CTC, hacer lo mismo al desplegar.
+2. ~~La bandeja no carga todo el historial~~ **hecho el 2026-11-28**
+   (`f1877ca`, en develop y staging): `attach_preview_messages` en `finder.py`
+   trae solo el último mensaje, el último no-actividad y hasta 10 no leídos
+   (bandeja, filtro y búsqueda). Medido en staging con la misma respuesta:
+   abiertas 265 → 112 ms, todas 407 → 102 ms. Las vistas de una sola
+   conversación siguen cargando su historial completo.
+3. ~~Separar los 7 idiomas del panel~~ **hecho el 2026-11-28** (`547a347`, en
+   develop y staging): el navegador trae solo el español y, si la persona usa
+   otro idioma, el layout le pasa ese diccionario (`lib/i18n/dictionaries.ts`,
+   solo servidor y tests). Primera carga: conversación 547 → 246 kB, contactos
+   506 → 205 kB, login 523 → 222 kB. Probado en el navegador: inglés, y
+   cambio a portugués y a español sin recargar, sin errores.
+4. ~~Índices~~ **hecho el 2026-11-28** (migración `f3a5c7e9b1d2`, en develop
+   y staging): `ix_access_tokens_owner (owner_type, owner_id)` e
+   `ix_conversations_account_status_activity (account_id, status,
+   last_activity_at DESC)`, con `CREATE INDEX CONCURRENTLY IF NOT EXISTS`. En
+   staging las tablas son chicas (368 conversaciones, 9 tokens): el beneficio
+   se ve cuando crezcan. En `feat/voz-gemini` la unión `a7c9e1b3d5f6` junta
+   esta migración con la de la voz (`e2b4d6f8a0c1`).
+5. ~~Detalles del panel~~ **hecho el 2026-11-28** (en develop y staging):
+   asignar, equipo, prioridad y etiquetas cambian al instante y vuelven atrás
+   si el servidor rechaza (`optimisticConversation`, `7050691`); pasar de una
+   conversación a otra no congela la pantalla (`isInboxSwitch` en
+   `template.tsx`, `1ba7538`); los avisos de conversaciones y mensajes salen
+   después del commit y se descartan si se deshace (`d2058a7`).
+
+La auditoría quedó completa. **Las ideas sueltas del informe, hechas el
+2026-11-29 (rama `feat/auditoria-ideas`):**
+- Fondo: el brillo del lienzo pasó de `background-attachment: fixed` a una
+  capa `body::before` fija; se ve igual y Chrome no repinta todo el lienzo
+  en cada cuadro de scroll.
+- Logo neón: las escenas `sequential` y `random-beat` corren en CSS con los
+  tiempos que calcula la escena (`--tube-on`, `--tube-peak`); un render y un
+  temporizador por escena en vez de uno cada 200-400 ms. Mismos tiempos.
+- Búsquedas por significado que escribe una persona (bandeja, Centro de
+  ayuda): esperan 4 s al servicio de embeddings
+  (`embeddings_service_query_timeout`) y caen a texto; indexar sigue con 15 s.
+- Respuestas de las bandejas de email: salen por el worker
+  (`send_email_reply_task`) cuando el mensaje se confirma, con dos
+  reintentos (30 s y 2 min) si el servidor SMTP falla; sin worker se mandan
+  en el momento, como antes. **Para CTC:** el worker tiene que estar
+  corriendo para que salgan los correos de las bandejas de email.
+
+## Rediseño de gráficas (Carbon, 2026-11-29)
+
+En `develop` (`83de6da`). Componentes compartidos en
+`frontend/components/ui/chart-primitives.tsx` (variación, KPI, barras
+horizontales, medidor de uso) y `MetricChart`/`TrafficHeatmap` rehechos:
+degradado cobalto, máximo/promedio/hoy, valor al pasar el mouse o con foco,
+`prefers-reduced-motion`, 7 idiomas. Capturas e informe en
+`docs/carbon-graficas/`. En la revisión: las fechas del eje van a paso fijo y
+bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
+(Publicaciones, Gastos y Facturación solo se vieron con datos simulados).
+
 ## F8. Búsqueda en conversaciones viejas
 
 **Hecho (paso 1, 2026-11-13, rama `feat/f8-busqueda`):**
@@ -534,7 +885,51 @@ dentro de la rama.
 
 - Audios e imágenes. El dueño no quiere servicios pagos para esto
   (2026-11-15): opciones gratis, Whisper local (transcribe, 1-2 GB más) o
-  Gemma completo (audio e imagen, ~4,4 GB). Probar Whisper local en develop. El servicio carga EmbeddingGemma 2 *sólo texto* (~2 GB);
+  Gemma completo (audio e imagen, ~4,4 GB).
+- **Audios: hecho el 2026-11-30 (rama `feat/transcripcion`), aprobado por
+  el dueño «con un worker que lo haga en segundo plano».** Worker aparte
+  (`arq app.workers.transcription.WorkerSettings`, cola `arq:transcription`,
+  un trabajo a la vez, unidad `ops/transcription/`), cron cada 2 minutos con
+  faster-whisper `large-v3-turbo` int8 beam 1: de la nota más nueva a la más
+  vieja, carga el modelo solo cuando hay notas. El texto va a
+  `attachments.meta.transcribed_text` (lo muestra el panel debajo del audio)
+  y a `messages.transcript` (migración `d6e8f0a2b4c6`, con sus dos índices),
+  que leen el buscador (marca «Nota de voz») y los vectores de significado.
+  Avisa al panel con `message.updated`; webhooks, automatizaciones y bots no
+  reciben ese evento. Operación y medición: `docs/operacion/transcripcion.md`.
+  **Para CTC:** migración, `uv sync --no-dev --inexact --group
+  transcription`, la unidad y `TRANSCRIPTION_THREADS=2` o 3 (4 núcleos).
+- **Audios: faster-whisper medido en staging el 2026-11-29** (pedido del
+  dueño: sumar las notas de voz al buscador). 12 notas de voz reales de
+  staging (5 min 38 s en total, de 7 a 62 s cada una), int8 en CPU, 4 hilos,
+  `nice 10`, con el resto de los servicios andando:
+
+  | Modelo | Beam | Velocidad (× tiempo real) | Memoria pico |
+  |---|---|---|---|
+  | small | 5 | 0,6 | 791 MB |
+  | small | 1 | 1,3 | 664 MB |
+  | large-v3-turbo | 5 | 0,5 | 1,66 GB |
+  | large-v3-turbo | 1 | 0,7 | 1,66 GB |
+
+  - Calidad: **large-v3-turbo entiende bien el rioplatense** («mirá»,
+    «querés», «dale», «comentame»); small se equivoca en esas mismas
+    palabras y con beam 1 empeora. turbo con beam 1 sale casi igual que con
+    beam 5. **Recomendado: large-v3-turbo, int8, beam 1, con VAD.**
+  - La CPU de las VPS (AMD EPYC compartido, también la de CTC) rinde poco:
+    el proceso usa 1 a 2,5 núcleos aunque tenga 4. Una nota de 20 s tarda
+    unos 30 s; una de 60 s, 1,5 min. Sirve para un trabajo de fondo del
+    worker, no para mostrar el texto al instante.
+  - Volumen: CTC recibió 12 notas de voz en 30 días (0,4 por día), así que
+    alcanza de sobra. Con muchas cuentas (multitenant) habría que medir de
+    nuevo o darle una máquina aparte.
+  - Entra en las dos VPS cargando el modelo solo para transcribir (1,7 GB) y
+    liberándolo después; en CTC, que no coincida con el modelo de Ayuda.
+  - Ojo al instalar: faster-whisper 1.2.1 no funciona con PyAV 15 o más
+    nuevo (`metadata_errors`); fijar `av==14.2.0` (la 14.4 no tiene rueda
+    para la VPS).
+  - Las copias de las notas, los resultados y los modelos de la medición se
+    borraron del servidor.
+- **Imágenes:** sin decidir (OCR liviano para capturas o Gemma completo). El servicio carga EmbeddingGemma 2 *sólo texto* (~2 GB);
   el modelo completo con imagen y audio pide ~4,4 GB. Medir en staging con
   notas de voz e imágenes antes de decidir: imágenes con Gemma; audios con
   Gemma, con transcripción o con las dos (un vector dice de qué trata un
@@ -637,6 +1032,111 @@ dentro de la rama.
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la
   cuenta; si no hay equipos, no se hace.
+- **Prioridad automática con Qwen (agente A, 2026-11-19, rama
+  `feat/prioridad-qwen`; pedido del dueño):** en Ajustes → Clasificación se
+  elige quién clasifica: el servicio de decisiones (Jev o Laya) o el modelo
+  local (Qwen, gratis, ~1 minuto por conversación, de a una, en su propio
+  lugar de llama-server). El local lee "lo que la IA tiene que saber del
+  negocio" (campo nuevo) y la fecha de hoy. La urgencia suma la opción
+  `urgente`. Con "Poner la prioridad según la urgencia" (apagado al
+  principio) la urgencia pasa a ser la prioridad de la conversación, con
+  una línea y el motivo (anonimizado), mientras la prioridad sea de la IA
+  (tabla `conversation_priority_owners`): una que ya estaba, o que una
+  persona, una regla o una herramienta cambia o borra, no la vuelve a
+  tocar. La que una persona pone por su cuenta es su etiqueta de urgencia;
+  cambiar la de la IA es una corrección y Resultados la cuenta aparte. El
+  worker lee, suelta la base mientras el modelo piensa, guarda y vuelve a
+  decidir si el cliente escribió mientras tanto; el local va de a una
+  conversación (las demás reintentan con `Retry`) y se niega enseguida si
+  llama-server tiene un solo lugar. El historial del widget ya no muestra
+  líneas de actividad (como Chatwoot). Migración `d3f5b7c9e1a2`. Para el
+  agente B: toca `local_llm.chat` (`slot`, `slot_count`), la Ayuda (lugar
+  0) y `levantar.sh` (dos lugares, ver `ops/llm/README.md`).
+  - **Probado en el servidor de pruebas (2026-11-20, `6c14033`):** Qwen
+    con dos lugares (`total_slots` 2, 4,8 GiB en `docker stats`). La Ayuda
+    no pierde lo leído mientras se clasifica: sus 2945 tokens del principio
+    salen del caché y lee de nuevo solo la pregunta. Contesta en unos 30 s,
+    y en 78 s si justo se está clasificando (escribe a menos de 2 tokens
+    por segundo). Con 14 conversaciones inventadas tipo CTC (guiones y
+    resultados en `~/pruebas/prioridad` del servidor), cada ajuste sumado
+    al anterior:
+    - Tal como quedó, con las reglas en el contexto: 7 de 14. Nunca elige
+      `urgente` (el director la usa en 12 de 15), tarda unos 16 s por
+      conversación y el motivo se corta a los 120 caracteres a mitad de
+      palabra, a veces con un carácter chino (`亟`, `價`).
+    - Las reglas en la descripción de cada opción de urgencia: 9 de 14.
+    - El motivo primero, en una frase corta: 9 de 14, unos 12 s, sin cortes.
+    - Las opciones de mayor a menor y la pregunta "Según las reglas de cada
+      opción, ¿qué prioridad tiene esta conversación?": 11 de 14, ya elige
+      `urgente`.
+    - Cuatro ejemplos en el contexto («me quiero anotar al taller…» →
+      urgente): 13 de 14, unos 11 s (la primera, 25 a 55 s: lee las
+      reglas).
+  - **En el código (2026-11-20):** el motivo va primero, en una frase
+    corta, y se recorta en una palabra entera después de tapar números,
+    correos y enlaces; la urgencia se le muestra de mayor a menor; clasifica
+    sin azar (temperatura 0: la misma conversación da lo mismo y la
+    prioridad no salta cada vez que el cliente escribe); la pregunta de
+    urgencia de fábrica pasa a ser "Según las reglas de cada opción, ¿qué
+    prioridad tiene esta conversación?". En Ajustes, con el modelo local,
+    una nota pide escribir la regla en cada opción de urgencia y el
+    contexto pide la temporada y ejemplos. Verificado con el Qwen real en
+    el servidor de pruebas: siguiendo esas notas, 12 de 14 (las dudosas,
+    repetidas, dan siempre lo mismo); con las reglas solo en el contexto,
+    11 de 14. Sigue fallando "quiero anotarme en el curso de Excel que
+    empieza en marzo" y "¿qué carreras tienen? Estoy viendo opciones para
+    el año que viene" (las dos, media). Con un "Hola" solo, el motivo puede
+    ser inventado ("Pide información sobre horarios de clases").
+  - Las cuentas que ya guardaron la clasificación conservan la pregunta de
+    urgencia vieja (la cuenta 1 del servidor de pruebas; CTC, si ya la
+    guardó, porque `main` tiene la clasificación): si pasan al
+    modelo local, cambiarla a mano. El acuerdo de 30 días de Resultados
+    mezcla decisiones de antes y de después del cambio. Etiquetar y
+    Resultados no muestran qué prioridad pone cada opción de urgencia
+    (`setsPriority`, como en Configuración).
+  - **Para el agente B:** el texto de la pregunta de urgencia de fábrica
+    cambió (solo para las cuentas que no guardaron la suya); Jev la recibe
+    así en esas cuentas.
+  - **En CTC desde el 2026-11-20 (01:48, con respaldo
+    `~/backups/alostudio-antes-qwen-20261120-0148.dump`), experimental con
+    aviso al director:** develop entero a `main` (`eb423fa`; trae también
+    el botón IA de la caja de texto, apagado hasta que lo prenda el
+    superadmin). Qwen con `THREADS=3 bash ops/llm/levantar.sh` (dos
+    lugares, 3,5 GiB; quedan unos 3 GiB libres) y `LOCAL_LLM_URL` en
+    Instalación. La clasificación la prende el director en Ajustes →
+    Clasificación; el «?» ya ofrece Free (Qwen) y Fast (OpenAI, con
+    permiso del administrador). El Agente de la barra lateral sigue con
+    OpenAI: Qwen 4B no maneja bien las herramientas.
+  - **Falta:** medir con conversaciones reales contra lo que marca el
+    director (Resultados, y las correcciones). Mirar la CPU y la memoria
+    de llama-server en CTC estos días. Si la bandeja no tiene zona
+    horaria, "hoy" es el de UTC (de 21 a 24 en Uruguay, ya es mañana).
+  - **Al mezclar `feat/agente-ia` a `develop`:** su migración
+    `b1d3f5a7c9e2` también cuelga de `b1c2d3e4f5a8`; encadenarla detrás de
+    `d3f5b7c9e1a2` para que quede una sola cabeza.
+  - Una persona que vuelve a elegir el mismo valor que puso la IA no la
+    "toma" (no hay cambio): para fijarla, cambiarla y volver a ponerla.
+- **Para el agente B: prioridad automática (dueño, 2026-11-19; nota del
+  agente A).** El director de CTC marca a mano la prioridad de cada chat
+  para Sofía (el 19/11: 12 Urgente, 2 Alta, 1 Media de 74; sin etiquetas
+  para eso) y ahora la ve como flecha en la lista (rama
+  `feat/flecha-prioridad`). El dueño quiere que Jev la ponga sola y, con lo
+  acumulado, entrenar a Laya. Se le recordó que las respuestas de Jev no
+  pueden entrenar a Laya (2.3(b) de TypeSafe): sirven las que una persona
+  puso o cambió por su cuenta. Propuesta, a decidir con el dueño:
+  - Que la decisión de urgencia (sumando "urgente") se escriba en
+    `conversation.priority`, marcada como puesta por Jev, sin pisar nunca
+    la que puso una persona.
+  - Que la prioridad que una persona pone a mano cuente como etiqueta
+    humana, como ya cuenta el equipo que asigna un agente. Las que puso Jev
+    y nadie tocó no son etiquetas.
+  - Para Laya: que el modelo clasifique la intención (estable todo el año)
+    y la prioridad salga de reglas del director con la fecha ("noviembre y
+    diciembre: inscripción → Urgente"), así la temporada no se aprende ni
+    obliga a reentrenar.
+  - Cantidad estimada para entrenar: 300 a 500 conversaciones etiquetadas
+    por personas, más 50 a 100 apartadas para medir (en CTC, unos 5 chats
+    por día).
 
 ## F11. CRM (Krayin)
 
@@ -707,6 +1207,73 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     **Arreglado el 2026-11-15** (en develop, todavía no en CTC): después de
     una sincronización, los cambios de la hora siguiente se perdían (ARQ
     no acepta el mismo id de trabajo mientras guarda su resultado).
+    **Producto por producto — hecho el 2026-11-22** (rama
+    `feat/crm-catalogo-meta`, esperando el OK del dueño para develop): ya no
+    se mandan todos los activos, sino los que tienen tildado "Publicar en el
+    catálogo de Meta" en su ficha (columna `products.meta_sync`; la casilla
+    solo aparece si la cuenta tiene catálogo conectado, y al tildarla la
+    ficha pide descripción, precio con moneda, enlace e imagen). Destildarlo
+    o desactivar el producto lo quita de Meta; borrarlo también. Manda el
+    CRM: lo que se edite en Commerce Manager se pisa en la próxima
+    sincronización. Si la sincronización automática falla (token vencido,
+    permiso), la tarjeta del catálogo lo muestra (`last_error`). El agente
+    (MCP `create_product` / `update_product`, con `meta_sync`) ahora también
+    dispara la sincronización. WhatsApp solo ofrece los productos tildados.
+    Migración `e4a6c8b0d2f4`: deja tildados los productos que ya estaban en
+    Meta; en CTC, aplicarla con respaldo previo.
+    **Permiso para vender:** la app AloStudio (Skiev Dev) tiene
+    `catalog_management` solo con acceso estándar (alcanza para catálogos
+    propios, como el de CTC). Para catálogos de clientes hace falta el
+    avanzado, en una revisión nueva cuando Meta termine la enviada el
+    2026-11-07 (mientras tanto no se puede sumar nada). Guion y texto en
+    `docs/meta-review/guiones.md`, video 6.
+    **Conectar con Facebook — hecho el 2026-11-22** (rama
+    `feat/catalogo-login-facebook`): botón en la tarjeta del catálogo, con el
+    inicio de sesión de Facebook (`catalog_management` +
+    `business_management`), por la misma vuelta que las Páginas
+    (`/api/v1/instagram/oauth/callback`, flujo `meta_catalog`). Un catálogo se
+    conecta solo; varios se eligen de una lista (diez minutos en Redis, sin
+    mostrar el token). El token de usuario dura unos 60 días: la tarjeta
+    muestra cuándo vence y, si vence, el error de la sincronización
+    automática pide reconectar. Pegar ID y token sigue como alternativa. El
+    botón solo aparece si la instalación tiene `META_APP_ID`, `_SECRET` y
+    `META_OAUTH_REDIRECT_URI`. Código en `app/domains/crm/meta_catalog_connect.py`.
+    **Probado en develop (vmi3426238) el 2026-11-22**, con Meta de verdad y
+    el catálogo "AloStudio develop (prueba)": destildar un curso lo saca del
+    catálogo con la sincronización automática; volver a tildarlo y
+    "Sincronizar ahora" lo sube; "Conectar con Facebook" pasa por la
+    pantalla de permisos, la elección de negocios (Ingenia Labs y Skiev Dev)
+    y las condiciones de catálogo de Meta, vuelve con la lista de dos
+    catálogos y conecta el elegido; la sincronización anda con ese acceso.
+    **Corrección:** el acceso que da Facebook no vence (`expires_at` 0); lo
+    que vence es el acceso a los datos, a los 90 días (`data_access_expires_at`,
+    hoy 2027-02-20), salvo que la persona vuelva a entrar. La tarjeta dice
+    "Conectado con Facebook. El acceso vence el …" con esa fecha (se lee con
+    `debug_token` al conectar; hecho y probado el 2026-11-22). Mensaje de
+    WhatsApp con los productos tildados (lista de 3) probado el 2026-11-22
+    en la bandeja TestWhatsapp: Meta lo aceptó.
+    **Video 6 grabado** (`AloStudio-archivos\videos-meta-skiev\video6-catalog.mp4`):
+    falta que Meta termine la revisión del 2026-11-07 para pedir
+    `catalog_management` avanzado con este video (lo envía el dueño).
+    **Login para empresas (token del negocio) — hecho el 2026-11-22**, en
+    develop y en vmi3426238: tres configuraciones de Facebook Login for
+    Business en la app AloStudio (token de usuario del sistema, nunca vence):
+    catálogo 3008222432871744, Páginas 1782950539835487, Instagram
+    1433754675409886. Se cargan en Ajustes → Instalación
+    (`META_CATALOG_CONFIG_ID`, `META_PAGES_CONFIG_ID`,
+    `META_INSTAGRAM_CONFIG_ID`); vacías, todo sigue con el login de usuario
+    (CTC no las tiene: su app es otra y habría que crearlas allá). Con una
+    cargada, el conector pide la configuración y usa el token del sistema tal
+    cual. El catálogo lee los catálogos asignados al usuario del sistema
+    (`/{id}/assigned_product_catalogs`; desde la cartera da 403). Probado con
+    Meta: catálogo de Skiev Dev y Página de Ingenia Labs reconectados;
+    `debug_token` dice SYSTEM_USER / PAGE con `expires_at` 0 y
+    `data_access_expires_at` 0, y la Página sigue suscripta. Instagram con
+    Facebook también: `ctcsalto_demobot` reconectada (sin elegir Página,
+    porque la Página Ingenia Labs pide "control total" de la cartera) queda
+    con un token de Página sin vencimiento y lee la cuenta. **Falta:** la
+    pantalla de Bandejas → Facebook muestra la clave sin traducir
+    `channelCatalog.facebook.blurb` (viene de antes).
   - **WhatsApp — hecho el 2026-11-14 (agente A), en develop:** botón
     Productos en la Bandeja, pedidos por el webhook que abren una
     oportunidad y pestaña Catálogo en la sección WhatsApp (ver F5).
@@ -743,6 +1310,10 @@ Detalle en `PLAN.i18n.md`.
   sistema, usando la CLI o el MCP.
 - **Falta:** cargar y aprobar en Meta las variantes de la plantilla de
   WhatsApp en los idiomas que se usen.
+- **Cerrada (2026-11-22, dueño):** en CTC la plantilla `aviso_derivacion`
+  está aprobada en español y los 5 usuarios usan el panel en español, así que
+  no hace falta otra variante. Si entra un agente con otro idioma, se carga la
+  suya con los textos de `docs/whatsapp-aviso-derivacion.md`.
 
 ## F14. Foto del contacto
 
@@ -787,12 +1358,12 @@ Detalle en `PLAN.i18n.md`.
 | 5 | Resumen de llamadas con IA | Sí, en el plan más caro; lo prende el superadmin de cada instalación y gasta créditos de IA. **Hecho** (agente B, 2026-11-18): Instalación → Llamadas → "Resumen de llamadas con IA"; el resumen sale en la burbuja de la llamada cuando hay transcripción y el gasto va a Gastos como `call_summary`. Para F2/multitenant: atarlo al plan más caro |
 | 6 | Agente de IA que atiende llamadas | Contemplado (F7 paso 3). Lo hace el agente A junto con el 12 (2026-11-17) |
 | 7 | Etapas del contacto | Sí, con la nomenclatura de respond.io |
-| 8 | TikTok como canal de mensajes | Sí. En espera (2026-11-18): primero el dueño pide a TikTok el acceso a la Business Messaging API (revisión de seguridad; cuenta de empresa con acceso avanzado o verificada, que acepte DMs de todos). Con eso, el agente B porta el canal de TikTok de Chatwoot |
+| 8 | TikTok como canal de mensajes | Sí. En espera (2026-11-18): primero el dueño pide a TikTok el acceso a la Business Messaging API. 2026-11-20: con la cuenta de TikTok for Business de CTC ya se aceptó la política de anuncios; el registro de desarrollador (business-api.tiktok.com) quedó frenado porque pide un correo de empresa, no Gmail (revisión de seguridad; cuenta de empresa con acceso avanzado o verificada, que acepte DMs de todos). Con eso, el agente B porta el canal de TikTok de Chatwoot |
 | 9 | Llamadas de Messenger y telefonía VoIP | Sin decidir (el dueño preguntó qué es VoIP) |
 | 10 | Ocultar el teléfono y el correo del cliente a los agentes | Tentativo |
 | 11 | Integraciones | Google, login y Calendar: sí. HubSpot, Salesforce, Zapier y Make: no. n8n: ver el 3. Calendar **hecho** (agente B, 2026-11-18): cada agente lo conecta en Mi perfil; sus citas y tareas con fecha van a su calendario, en una dirección |
 | — | 2FA y SSO; apps nativas | Sin decidir |
-| 12 | Agente de IA que atiende al cliente por chat y hace cosas: responde, recomienda productos, agenda en la Agenda, carga datos en el CRM, califica y deriva a una persona | En curso, agente A (2026-11-17): rama `feat/agente-ia`, plan en `PLAN.agente-ia.md`. Paso 1 hecho en la rama: el asistente del equipo usa todas las herramientas que el rol permite (un agente, solo sus bandejas). Paso 2a hecho en la rama (2026-11-18): responsable de derivación por chat, etiqueta, bandeja o cuenta (Ajustes → Derivación). Paso 2b.1 hecho en la rama (2026-11-18): la IA de AloStudio atiende en modo sombra (sugiere arriba de la caja de texto) o en vivo, con Centro de ayuda, productos y derivación con resumen. Siguen Agenda y CRM (2b.2), la comparación con Claude (2b.3) y después la voz |
+| 12 | Agente de IA que atiende al cliente por chat y hace cosas: responde, recomienda productos, agenda en la Agenda, carga datos en el CRM, califica y deriva a una persona | En curso, agente A (2026-11-17): rama `feat/agente-ia`, plan en `PLAN.agente-ia.md`. Paso 1 hecho en la rama: el asistente del equipo usa todas las herramientas que el rol permite (un agente, solo sus bandejas). Paso 2a hecho en la rama (2026-11-18): responsable de derivación por chat, etiqueta, bandeja o cuenta (Ajustes → Derivación). Paso 2b.1 hecho en la rama (2026-11-18): la IA de AloStudio atiende en modo sombra (sugiere arriba de la caja de texto) o en vivo, con Centro de ayuda, productos y derivación con resumen. Paso 2b.2 hecho en la rama (2026-11-19): agenda y carga datos en el CRM, apagado hasta que el administrador lo prende en el bot. El «?» y el Agente ya son un solo asistente con Free y Fast (en la rama). Siguen la comparación con Claude (2b.3) y después la voz |
 | 13 | Saldo de WhatsApp recargable desde AloStudio (respond.io cobra los mensajes de Meta así) | El dueño pidió anotarlo (2026-11-17, agente A). Depende de F2: hoy, con Embedded Signup, Meta le cobra directo al cliente |
 
 - **12, paso 1 (agente A, 2026-11-17, rama `feat/agente-ia`, sin mezclar):**
@@ -854,6 +1425,45 @@ Detalle en `PLAN.i18n.md`.
   4. El selector Free/Fast y el permiso del administrador ya existen en la Ayuda:
      reutilizar `GET/PUT /help_assistant` o moverlos al Agente.
   Al agente B le avisan si hace falta algo de la Ayuda.
+  - **Hecho por el agente A (2026-11-19, rama `feat/agente-ia`, sin mezclar a
+    develop):** develop se mezcló en la rama; los puntos 1 a 3 están. Fast es el
+    Agente con la ayuda y las pantallas al principio de sus instrucciones;
+    Free llama a `help_assistant.service.ask`; el «?» (`help-button.tsx`) abre
+    el chat del Agente en un panel, con la pantalla actual y Free por defecto.
+    Para el agente B: `frontend/lib/api/help-assistant.ts` salió (sin uso); el
+    router `/help_assistant` y `fast_allowed` / `allow_fast` siguen, sin uso
+    desde el panel, salvo `PUT /help_assistant/settings`: el dueño decidió
+    (2026-11-19) que Fast lo habilite un administrador, también en el menú
+    Agente, con ese mismo permiso (se prende arriba del chat). Las claves
+    `helpAssistant.*` que ya no se usan quedan para limpiar.
+- **12, paso 2b.2 (agente A, 2026-11-19, rama `feat/agente-ia`, sin mezclar):**
+  la IA que atiende clientes puede agendar (horario de la bandeja, una cita
+  futura por cliente) y completar datos del CRM (nombre, email, etapa,
+  etiqueta, oportunidad). Apagado por defecto; se prende en Ajustes → Bots.
+  En sombra solo lo propone. Las etapas que mueve la IA no se avisan a Meta.
+- **Para el agente A: capturas y voz en el asistente (dueño, 2026-11-20; nota del
+  agente B).** El dueño quiere que el «?» y el Agente acepten capturas de pantalla
+  y preguntas por voz, procesadas solas. En la Ayuda ya está en develop:
+  `app/core/media_ai.py` pasa una imagen a descripción (`describe`) y un audio a
+  texto (`transcribe`) con NVIDIA primero (`nemotron-3-nano-omni`) y Groq de
+  respaldo (`qwen3.8-27b` para imágenes, `whisper-large-v3-turbo` para audio); si
+  ninguno contesta, `MediaAiDown` → código `ai_down` ("Servicios de AI
+  temporalmente fuera, intenta mañana"). El texto resultante se le pregunta al
+  modelo de siempre, así sirve para Free y Fast. En el panel, `help-button.tsx`
+  tiene el botón de captura (también Ctrl+V) y el de grabar (hasta un minuto).
+  Cuando el asistente unificado de `feat/agente-ia` pase a develop, usar lo mismo
+  en el Agente: `media_ai.check` + `describe`/`transcribe` antes de mandarle el
+  mensaje al modelo. Además, desde el 2026-11-20 el modo Free de CTC ya no es Qwen
+  local sino Groq (`openai/gpt-oss-20b`) con NVIDIA (`minimaxai/minimax-m3.1-flash`)
+  de respaldo (`app/core/local_llm.py`, proveedores con clave); con un proveedor
+  así no hay lugares ni precalentado, y el contenedor de Qwen en CTC se borró.
+- **Agente sin OpenAI (agente B, 2026-11-21, a pedido del dueño).** La página
+  Agente ya no queda "no configurado" cuando no hay clave de OpenAI: si hay modelo
+  Free (`local_llm.configured()`), cada mensaje se contesta con
+  `help_assistant.ask` (solo guía, sin herramientas) y la pantalla va como
+  "Dónde: …" (`_run_free` en `app/domains/agent/service.py`). Con OpenAI todo sigue
+  igual. **Agente A:** al mezclar `feat/agente-ia`, tu modo Free reemplaza a
+  `_run_free`; quedate con el tuyo.
 - **12 y 13, segunda comparación (agente A, 2026-11-17):** al repasar
   respond.io quedaron estas dos que no estaban en la tabla.
   - 12: es distinto del 1 (ayuda al agente humano) y del 6 (voz). Ya están
@@ -952,5 +1562,125 @@ Detalle en `PLAN.i18n.md`.
 - **Tests de webhooks** (`test_webhooks_router.py`): dos fallan cuando hay
   Redis al alcance, porque la entrega se encola en el worker. Hacer que el
   test fuerce la entrega inmediata.
-- **Colores con transparencia** (`bg-x/NN` sobre colores del tema) no generan
-  CSS: falta el arreglo central en la configuración de Tailwind.
+- **Colores con transparencia** (`bg-x/NN` sobre colores del tema) — **resuelto
+  en `feat/neon-ux` (2026-11-23):** canales `--*-rgb` en `frontend/app/globals.css`
+  y `rgb(var(--*-rgb) / <alpha-value>)` en `frontend/tailwind.config.ts` (repara
+  las 80 ocurrencias en 47 archivos).
+- **Flecha de prioridad en la Bandeja (pedido del director de CTC,
+  2026-11-19, agente A):** al lado de la fecha, roja y doble Urgente,
+  amarilla Alta, normal Media, gris Baja. En `main` (dda6ed4) y en
+  `develop` (bbda3d2, cherry-pick); en CTC desde el 2026-11-19 a las 16:08
+  (panel compilado en horario, con el OK del dueño). La Ayuda la explica.
+- **Tests del panel que tardan:** `templates-panel.test.tsx` y
+  `autoposts-view.test.tsx` pasan solos pero se pasan de los 5 s cuando
+  corre toda la suite (visto en `main` el 2026-11-19).
+- **Auditoría estética neón, propuesta Anime.js v4 y prototipo de login con
+  agujero negro (2026-11-23, rama `feat/neon-ux`):**
+  - Informe completo de UI/UX ordenado por impacto con 14 hallazgos, capturas
+    reales (escritorio y móvil) y referencias `archivo:línea` en
+    `docs/neon/informe-ui-ux.md` (sin cambios de código).
+  - Propuesta de integración de **Anime.js v4** (`animejs`) respetando
+    *The Ignition Rule* y `prefers-reduced-motion` en
+    `docs/neon/propuesta-animejs-v4.md`. Nota: `npx skills add
+    https://github.com/heygen-com/hyperframes --skill animejs` respondió que
+    la skill `animejs` ya no existe con ese nombre en el repo de `hyperframes`.
+  - **Implementado en `feat/neon-ux` (2026-11-23, tras OK del dueño):**
+    - **Login con agujero negro (`animejs` v4.5.0 + Three.js GLSL):**
+      `frontend/lib/motion/neon-motion.ts`, `frontend/components/auth/black-hole-context.tsx`,
+      `frontend/app/(auth)/layout.tsx`, `frontend/app/(auth)/login/page.tsx` y
+      `frontend/components/brand/floating-logos.tsx`. Fractura de campos hacia
+      el centro, colapso de la tarjeta a esfera negra con disco de acreción azul
+      cobalto GLSL procedural, estiramiento "chicle" sobre los modelos `.glb` 3D
+      reales y caída de cámara al Inicio en `5 s` (fases escaladas en
+      proporción), con `router.prefetch`, fallback CSS sin WebGL, soporte móvil
+      y transición simple (`220 ms`) bajo `prefers-reduced-motion: reduce`.
+      Texto `auth.login.entering` en los 7 idiomas.
+    - **P0 #1 — Opacidad central Tailwind (`<alpha-value>`):** canales RGB en
+      `frontend/app/globals.css` + `frontend/tailwind.config.ts`.
+    - **P0 #2 — Barra superior en celular y popovers fijos:** `dashboard-shell.tsx`
+      (cartel `.neon-sign` sin recorte `max-lg:truncate`, `ThemeToggle` y
+      `AccountSwitcher` al pie del cajón móvil animado con Anime.js v4 y cierre
+      con `Escape`), `help-button.tsx` y `notification-bell.tsx` (popovers fijos
+      `max-sm:fixed max-sm:inset-x-3` sin desborde, cierre con `Escape` y botón
+      borrar visible en móvil), `account-switcher.tsx` y `agent-menu.tsx` (cierre
+      al clic exterior y `Escape`).
+    - **P0 #3 — Pestañas CRM con scroll horizontal + Ajustes agrupado:**
+      `tabs.tsx` (`flex-nowrap overflow-x-auto sm:flex-wrap`, auto-scroll al tab
+      activo y navegación por teclado `ArrowLeft`/`ArrowRight`) y
+      `settings-sidebar.tsx` (6 grupos temáticos + buscador rápido en escritorio +
+      selector `<select>` agrupado en celular, con claves en los 7 idiomas).
+    - **P1 #1 — `ConfirmDialog` compartido (`confirm-dialog.tsx`):** reemplaza los
+      47 llamados a `window.confirm()` con un diálogo neón accesible (foco en
+      Cancelar, cierre por `Escape` y clic exterior, entrada Anime.js v4 respetando
+      `prefers-reduced-motion`, fallback seguro para tests aislados sin provider)
+      y corrige la clave i18n de borrado en `labels-view.tsx`.
+    - **P1 #2 — i18n completo del módulo WhatsApp en los 7 idiomas:** nuevos
+      diccionarios `whatsapp.ts` en `es`, `en`, `pt`, `fr`, `de`, `ja`, `ko` y
+      migración de todos los paneles de `components/whatsapp/` a `useT()` y
+      `useIntlTag()`.
+    - **P1 #3 — `ErrorState` compartido con «Reintentar» (`error-state.tsx`):**
+      conectado en Inicio (sin mostrar ceros falsos ni gráfico vacío cuando fallan
+      las métricas), Notificaciones (sin mostrar «No tenés notificaciones» en
+      fallo), Calendario, Oportunidades (con skeleton de columnas al cargar),
+      Agenda, Medios, Agente y paneles de WhatsApp.
+    - **P1 #4 — Inicio y superficies de IA alineados a `DESIGN.md`:** un único
+      `.neon-sign` en Inicio (topbar), sin `.neon-nav` fuera de la sidebar,
+      tarjetas `LiveCard` convertidas en enlaces interactivos a la Bandeja, y
+      Electrode Orange (`variant="ai"` / `--neon-electrode`) en Agente,
+      `WritingAssist` y `HelpButton` (eliminando el emoji `📷` crudo).
+    - **P1 #5 — Menús cerrables por clic afuera / `Escape` y botones ≥ 44 px:**
+      hook compartido `useDismissOnOutsideAndEscape` aplicado a todos los menús y
+      popovers (incluidos `channels-panel.tsx` y los 2 menús de
+      `publication-editor-dialog.tsx`), y área táctil ≥ 44×44 px en botones de
+      ícono de alertas, búsqueda, chat, notas y las 22 vistas de Ajustes.
+    - **P2 (puntos 8 a 12 del informe UI/UX):**
+      - Geometría y sombras según `DESIGN.md`: columnas Kanban y skeletons en
+        `rounded-md`, selector táctil de etapa en tarjetas de `OpportunitiesView`
+        para celular/pantallas táctiles, eliminación de `shadow-lg`/`shadow-sm` y
+        `rounded-2xl` en paneles de WhatsApp, `CallButton`/`CallDock` en
+        `shadow-menu` + `rounded-md`, `<select>` crudos migrados a `selectClassName()`,
+        tarjetas internas de `lifecycle` y `decisions` en `rounded-md`, y
+        `LanguageSwitcher` con `border-glass bg-surface/80 backdrop-blur-sm` para
+        contraste sobre los logos 3D en login.
+      - Voz rioplatense pareja y nomenclatura unificada en los 7 idiomas:
+        saludo personal/neutro (`Hola, {name}` / `Hola` vía `useProfile()`),
+        acceso rápido «Bandeja» unificado, «Centro de ayuda» en la barra lateral,
+        «o con tu email» en login y ajuste gramatical en sugerencias del Agente.
+      - Contraste en tarjetas densas y filtros compactos: eliminación de
+        `opacity-80`/`opacity-60` sobre `text-fg-muted` en `HelpButton` y
+        `SettingsSidebar`, y cabecera de filtros de `ConversationList` compactada
+        con Canal y Bandeja lado a lado en una sola fila.
+    - **P3 (Anime.js v4 en el resto del panel según `propuesta-animejs-v4.md`):**
+      - Módulo compartido `frontend/lib/motion/neon-motion.ts` con `createScope`
+        (`useNeonScope`), `prefersReducedMotion()`/`usePrefersReducedMotion()` y
+        helpers GPU-only respetando *The Ignition Rule* y `prefers-reduced-motion`.
+      - Tubo cobalto deslizante de `180 ms` en `Tabs` y `NavTabs` (`tabs.tsx`).
+      - Entradas escalonadas de una sola vez (cap `240 ms`) en Inicio, columnas
+        Kanban de Oportunidades y grilla de Medios, más contador animado (`420 ms`,
+        `tabular-nums`) en el primer render de las 4 tarjetas «Ahora mismo».
+      - Entrada suave (`180 ms`) en el cajón móvil, en todos los popovers del
+        topbar (`NotificationBell`, `HelpButton`, `AccountSwitcher`, `AgentMenu`),
+        en `WritingAssist` y en los 11 modales `<dialog>` del panel.
+      - Microinteracciones en el Agente IA (entrada suave de mensajes nuevos y
+        `PendingActionCard` + 3 puntos Electrode Orange con `stagger(120)` en
+        «Pensando…») y destello cobalto único (`360 ms`) al llegar una nueva
+        conversación en `ConversationList`.
+    - **Vidrio opaco / esmerilado en cards, paneles y diálogos (2026-11-23):**
+      tokens `--neon-glass-*` y clases `.glass-panel`, `.glass-card`,
+      `.glass-dialog` y `.glass-work-canvas` en `frontend/app/globals.css` (claro
+      y oscuro, resplandor cobalto sutil de fondo, fallbacks `@supports not` y
+      `prefers-reduced-transparency: reduce`, sin blur en filas de listas largas),
+      aplicados desde `<Card>` y `ErrorState` compartidos más paneles laterales
+      de Bandeja, CRM (Contactos, Oportunidades, Agenda), Ajustes, Agente IA,
+      WhatsApp, `CallDock`, popovers del topbar y los 11 `<dialog>`. Capturas
+      antes/después en `docs/design-neon/vidrio-*.png` y registro en
+      `docs/neon/informe-ui-ux.md`.
+    - Pruebas nuevas y actualizadas (`card.test.tsx`, `neon-motion.test.tsx`, `opportunities-view.test.tsx`,
+      `account-overview.test.tsx`, `nav.test.tsx`, `confirm-dialog.test.tsx`,
+      `error-state.test.tsx`, `use-dismiss.test.tsx`, `whatsapp-panels.test.tsx`,
+      `black-hole-login.test.tsx`, `settings-sidebar.test.tsx`,
+      `dashboard-shell.test.tsx`, `tabs.test.tsx`: **128 archivos, 574 tests en
+      verde**; `npm run lint`, `npx tsc --noEmit` y `npm run build` limpios) y
+      capturas antes/después en `docs/neon/capturas/despues-*.png` y
+      `docs/design-neon/vidrio-*.png`.
+    - Pendiente de OK del dueño para pushear/mezclar `feat/neon-ux`.

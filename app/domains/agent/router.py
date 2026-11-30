@@ -23,6 +23,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import media_ai
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
@@ -62,6 +63,8 @@ async def agent_status(
         # replies, notes, labels... in their inboxes).
         "can_write": True,
         "is_administrator": ctx.is_administrator,
+        # Screenshots and voice questions (NVIDIA or Groq keys set).
+        "media": media_ai.available(),
     }
 
 
@@ -85,10 +88,13 @@ async def create_thread_endpoint(
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
+    content = await svc.media_question(
+        ctx, payload.content, image=payload.image, audio=payload.audio
+    )
     thread = await svc.start_thread(
         session,
         ctx,
-        content=payload.content,
+        content=content,
         timezone=payload.timezone,
         mode=payload.mode,
         page=payload.page,
@@ -125,11 +131,14 @@ async def send_message_endpoint(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     thread = await svc.get_thread(session, ctx, thread_id)
+    content = await svc.media_question(
+        ctx, payload.content, image=payload.image, audio=payload.audio
+    )
     await svc.send_message(
         session,
         ctx,
         thread,
-        content=payload.content,
+        content=content,
         timezone=payload.timezone,
         mode=payload.mode,
         page=payload.page,

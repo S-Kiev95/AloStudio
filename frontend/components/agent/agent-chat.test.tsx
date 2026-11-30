@@ -417,6 +417,50 @@ describe("Agente — enviar un mensaje, burbuja optimista, 'Pensando…' y compo
   });
 });
 
+describe("Agente — captura y voz (las del «?»)", () => {
+  it("adjunta una captura, la muestra y la manda aunque no haya texto", async () => {
+    let receivedPayload: { content?: string; image?: string } | null = null;
+    server.use(
+      http.get("*/api/v1/accounts/1/agent", () =>
+        HttpResponse.json({ ...DEFAULT_STATUS, media: true }),
+      ),
+      http.post("*/api/v1/accounts/1/agent/threads", async ({ request }) => {
+        receivedPayload = (await request.json()) as typeof receivedPayload;
+        return HttpResponse.json(THREAD_5);
+      }),
+    );
+
+    const { container } = renderAgentScreen(null);
+    await screen.findByText(/Hola, soy el agente de AloStudio/i);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input).not.toBeNull();
+
+    // A GIF is not read: it says why and attaches nothing.
+    const gif = new File([new Uint8Array([71, 73, 70])], "anim.gif", { type: "image/gif" });
+    fireEvent.change(input!, { target: { files: [gif] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ese archivo no sirve");
+
+    const png = new File([new Uint8Array([137, 80, 78, 71])], "pantalla.png", {
+      type: "image/png",
+    });
+    fireEvent.change(input!, { target: { files: [png] } });
+    expect(await screen.findByText("pantalla.png")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    await waitFor(() => expect(receivedPayload).not.toBeNull());
+    expect(receivedPayload!.content).toBe("");
+    expect(receivedPayload!.image).toMatch(/^data:image\/png;base64,/);
+    await waitFor(() => expect(screen.queryByText("pantalla.png")).not.toBeInTheDocument());
+  });
+
+  it("sin IA para leerlas no muestra los botones", async () => {
+    const { container } = renderAgentScreen(null);
+    await screen.findByText(/Hola, soy el agente de AloStudio/i);
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preguntar con la voz" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
   it("renderiza la vista previa y al confirmar pega a /actions/{id}/confirm, actualiza el chat e invalida publicaciones", async () => {
     let confirmedUrl = "";

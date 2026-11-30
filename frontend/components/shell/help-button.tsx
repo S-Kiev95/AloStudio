@@ -71,7 +71,7 @@ export function HelpButton({ accountId }: { accountId: string }) {
           }}
           className={cn(
             open && !onAgentPage ? "flex" : "hidden",
-            "fixed inset-y-0 right-0 z-40 w-[28rem] max-w-full flex-col border-l border-glass bg-surface shadow-menu",
+            "glass-dialog fixed inset-y-0 right-0 z-40 w-[28rem] max-w-full flex-col border-y-0 border-r-0",
           )}
         >
           <div className="flex shrink-0 items-center gap-2 border-b border-glass px-3 py-2">

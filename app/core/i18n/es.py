@@ -67,6 +67,9 @@ MESSAGES: dict[str, str] = {
     "push.title.sla_missed_resolution": "SLA incumplido",
     "push.title.conversation_bot_handoff": "Piden atención de una persona",
     "push.title.crm_activity_due": "Tarea vencida",
+    "notif.lead.usage_limit_plan": "Tope de IA de tu plan: {title}. Al 100 %, la IA sigue solo con créditos de IA (se descuentan solos); sin créditos se frena hasta el mes que viene o hasta que pases a un plan mayor.",
+    "notif.lead.usage_limit_credit": "Créditos de IA: {title}. Quedan pocos o se terminaron: sin créditos, la IA se frena al pasar el tope del plan. Cargá más en Facturación.",
+    "notif.lead.usage_limit_spike": "La IA gastó hoy mucho más que de costumbre: {title}. Revisá en Gastos qué la está usando.",
     "push.title.usage_limit": "Tope de gasto",
     "push.title.default": "Notificación",
     "push.body": "Conversación #{n}",
@@ -77,7 +80,7 @@ MESSAGES: dict[str, str] = {
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "control de calidad y seguimiento de tu consulta",
     # Who said what, in a call's transcript
-    "calls.speaker.business": "Agente",
+    "calls.speaker.business": "Operador",
     "calls.speaker.customer": "Cliente",
     # Asking a customer whether the business may call them (F7)
     "calls.permission.request": "¿Te podemos llamar por WhatsApp para ayudarte con tu consulta?",
@@ -89,6 +92,16 @@ MESSAGES: dict[str, str] = {
     # that marks the conversation to call back
     "calls.missed.reply": "¡Hola! Vimos tu llamada y no pudimos atenderla. Te llamamos en unos minutos.",
     "calls.missed.label": "llamada-perdida",
+    # The voice AI that answers calls (F7 paso 3): the label of a
+    # conversation it handed to a person, what it says first and the
+    # private note it leaves when it hands over
+    "calls.ai.label": "pide-persona",
+    "calls.ai.greeting": "Hola, gracias por llamar a {business}.",
+    "calls.ai.disclaimer": "Soy un asistente de inteligencia artificial: lo que te diga es orientativo y no es vinculante.",
+    "calls.speaker.ai": "IA de voz",
+    "calls.ai.handoff_note": "La IA de voz derivó la llamada a una persona.\nMotivo: {reason}\nResumen: {summary}",
+    "calls.ai.transfer_live": "Te paso ahora con una persona del equipo. Aguardá un momento en línea, por favor.",
+    "calls.ai.transfer_later": "Una persona del equipo te va a contactar por este mismo WhatsApp lo antes posible.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "Consulta respondida",
@@ -125,7 +138,7 @@ MESSAGES: dict[str, str] = {
     "agent.args.inbox_id": "Bandeja",
     "agent.args.team_id": "Equipo",
     "agent.args.assignee_id": "Asignada a",
-    "agent.args.agent_id": "Agente",
+    "agent.args.agent_id": "Operador",
     "agent.args.owner_id": "Responsable",
     "agent.args.content": "Mensaje",
     "agent.args.message": "Mensaje",
@@ -176,6 +189,11 @@ MESSAGES: dict[str, str] = {
     "handoff.activity.label": "Derivada por la etiqueta {label}",
     "handoff.activity.account": "Derivada al responsable general",
     "agent.free.busy": "El modo Free está ocupado con otra pregunta. Probá de nuevo en un momento.",
+    "agent.free.down": "Servicios de AI temporalmente fuera, intenta mañana.",
+    "agent.media.off": "Esta instalación no tiene IA para leer capturas o audios.",
+    "agent.media.type": "Ese archivo no sirve: mandá una imagen PNG, JPG o WebP, o un audio grabado acá.",
+    "agent.media.size": "El archivo es muy grande (hasta 5 MB las imágenes).",
+    "agent.media.seen": "En la captura: {text}",
     "agent.free.failed": "El modo Free no pudo responder. Probá de nuevo o usá Fast.",
     "agent.free.fast_hint": "En Free solo te explico cómo hacerlo. Si querés que lo haga yo, cambiá a Fast.",
     "ai_agent.activity.took": "Derivada a la IA de AloStudio",
@@ -190,4 +208,10 @@ MESSAGES: dict[str, str] = {
     "ai_agent.action.opportunity": "Oportunidad «{title}»",
     "ai_agent.appointment_title": "Cita",
     "ai_agent.appointment_note": "Agendada por la IA desde la conversación #{n}",
+    "decisions.priority_set": "La IA ({model}) puso la prioridad {level}",
+    "decisions.priority_set_because": "La IA ({model}) puso la prioridad {level}: {reason}",
+    "decisions.level.low": "Baja",
+    "decisions.level.medium": "Media",
+    "decisions.level.high": "Alta",
+    "decisions.level.urgent": "Urgente",
 }

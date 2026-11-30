@@ -57,6 +57,9 @@ MESSAGES: dict[str, str] = {
     "push.title.sla_missed_resolution": "SLA 미준수",
     "push.title.conversation_bot_handoff": "사람의 응대가 필요합니다",
     "push.title.crm_activity_due": "작업 기한",
+    "notif.lead.usage_limit_plan": "요금제의 AI 한도: {title}. 100%가 되면 AI 크레딧이 있을 때만 AI가 계속됩니다(자동으로 차감). 크레딧이 없으면 다음 달이나 더 큰 요금제로 바꿀 때까지 멈춥니다.",
+    "notif.lead.usage_limit_credit": "AI 크레딧: {title}. 얼마 남지 않았거나 모두 사용했습니다. 크레딧이 없으면 요금제 한도를 넘는 AI가 멈춥니다. 결제에서 충전하세요.",
+    "notif.lead.usage_limit_spike": "오늘 AI 지출이 평소보다 훨씬 많습니다: {title}. 무엇이 사용하는지 지출에서 확인하세요.",
     "push.title.usage_limit": "지출 한도",
     "push.title.default": "알림",
     "push.body": "대화 #{n}",
@@ -78,6 +81,16 @@ MESSAGES: dict[str, str] = {
     # that marks the conversation to call back
     "calls.missed.reply": "안녕하세요! 전화를 받지 못했어요. 몇 분 안에 다시 전화드릴게요.",
     "calls.missed.label": "부재중-전화",
+    # The voice AI that answers calls (F7 paso 3): the label of a
+    # conversation it handed to a person, what it says first and the
+    # private note it leaves when it hands over
+    "calls.ai.label": "상담원-요청",
+    "calls.ai.greeting": "{business}에 전화해 주셔서 감사합니다.",
+    "calls.ai.disclaimer": "저는 인공지능 어시스턴트입니다. 제 안내는 참고용이며 구속력이 없습니다.",
+    "calls.speaker.ai": "음성 AI",
+    "calls.ai.handoff_note": "음성 AI가 통화를 상담원에게 넘겼습니다.\n사유: {reason}\n요약: {summary}",
+    "calls.ai.transfer_live": "지금 팀 담당자에게 연결해 드리겠습니다. 잠시만 기다려 주세요.",
+    "calls.ai.transfer_later": "팀 담당자가 이 WhatsApp으로 최대한 빨리 연락드리겠습니다.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "문의 답변 완료",
@@ -164,6 +177,11 @@ MESSAGES: dict[str, str] = {
     "handoff.activity.label": "라벨 {label}에 따라 넘겼습니다",
     "handoff.activity.account": "기본 담당자에게 넘겼습니다",
     "agent.free.busy": "Free 모드가 다른 질문을 처리 중입니다. 잠시 후 다시 시도하세요.",
+    "agent.free.down": "AI 서비스가 일시적으로 중단되었습니다. 내일 다시 시도하세요.",
+    "agent.media.off": "이 설치에는 스크린샷이나 음성을 읽는 AI가 없습니다.",
+    "agent.media.type": "이 파일은 쓸 수 없습니다. PNG, JPG, WebP 이미지나 여기서 녹음한 음성을 보내세요.",
+    "agent.media.size": "파일이 너무 큽니다 (이미지는 5MB까지).",
+    "agent.media.seen": "스크린샷 내용: {text}",
     "agent.free.failed": "Free 모드가 답하지 못했습니다. 다시 시도하거나 Fast를 사용하세요.",
     "agent.free.fast_hint": "Free에서는 방법만 설명합니다. 직접 처리하길 원하면 Fast로 바꾸세요.",
     "ai_agent.activity.took": "AloStudio AI에게 넘겼습니다",
@@ -178,4 +196,10 @@ MESSAGES: dict[str, str] = {
     "ai_agent.action.opportunity": "영업 기회 「{title}」",
     "ai_agent.appointment_title": "예약",
     "ai_agent.appointment_note": "대화 #{n}에서 AI가 예약함",
+    "decisions.priority_set": "AI({model})가 우선순위를 {level}(으)로 설정했습니다",
+    "decisions.priority_set_because": "AI({model})가 우선순위를 {level}(으)로 설정했습니다: {reason}",
+    "decisions.level.low": "낮음",
+    "decisions.level.medium": "보통",
+    "decisions.level.high": "높음",
+    "decisions.level.urgent": "긴급",
 }

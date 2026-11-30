@@ -26,7 +26,7 @@ from app.domains.webhooks.presenters import present_webhook
 from app.domains.working_hours import service as hours_service
 from app.domains.working_hours.presenters import present_working_hour
 from app.mcp.context import current_mcp_context
-from app.mcp.permissions import requires
+from app.mcp.permissions import ensure_inbox_visible, requires
 
 
 async def _inbox(inbox_id: int) -> Inbox:
@@ -208,11 +208,12 @@ def register(mcp: FastMCP) -> None:
 
     # --- business hours -----------------------------------------------------
     @mcp.tool(name="get_working_hours")
-    @requires("admin", reads=True)
+    @requires("read")
     async def get_working_hours(inbox_id: int) -> dict[str, Any]:
         """An inbox's business hours, one row per day of the week
         (0 = Sunday)."""
         inbox = await _inbox(inbox_id)
+        await ensure_inbox_visible(inbox_id)
         ctx = current_mcp_context()
         assert inbox.id is not None
         rows = await hours_service.list_for_inbox(ctx.session, inbox_id=inbox.id)

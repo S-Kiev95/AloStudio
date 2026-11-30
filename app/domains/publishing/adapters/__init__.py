@@ -9,6 +9,7 @@ from __future__ import annotations
 from app.domains.inboxes.models import Inbox
 from app.domains.publishing.adapters.base import (
     ChannelConnectionError,
+    CommentsResult,
     ConnectedAccount,
     ConnectionField,
     Credentials,
@@ -29,6 +30,7 @@ from app.domains.publishing.adapters.telegram import TelegramAdapter
 from app.domains.publishing.adapters.threads import ThreadsAdapter
 from app.domains.publishing.adapters.tiktok import TikTokAdapter
 from app.domains.publishing.adapters.x import XAdapter
+from app.domains.publishing.adapters.youtube import YouTubeAdapter
 
 _ADAPTERS: tuple[PublishingAdapter, ...] = (
     InstagramAdapter(),
@@ -36,6 +38,7 @@ _ADAPTERS: tuple[PublishingAdapter, ...] = (
     ThreadsAdapter(),
     LinkedInAdapter(),
     TikTokAdapter(),
+    YouTubeAdapter(),
     XAdapter(),
     TelegramAdapter(),
     DiscordAdapter(),
@@ -68,6 +71,7 @@ def adapter_for_inbox(inbox: Inbox) -> PublishingAdapter | None:
 
 __all__ = [
     "ChannelConnectionError",
+    "CommentsResult",
     "ConnectedAccount",
     "ConnectionField",
     "Credentials",

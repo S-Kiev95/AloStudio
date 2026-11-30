@@ -23,6 +23,7 @@ from fastmcp import FastMCP
 from sqlmodel import select
 
 from app.core.errors import ChatwootHTTPException
+from app.domains.closing import service as closing_service
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.events import (
@@ -58,6 +59,7 @@ from app.domains.inboxes.models import (
     Inbox,
 )
 from app.domains.macros import service as macro_service
+from app.domains.macros.models import MACRO_VISIBILITY_GLOBAL, Macro
 from app.domains.teams.models import Team
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import (
@@ -65,6 +67,12 @@ from app.mcp.permissions import (
     ensure_inbox_visible,
     requires,
     visible_conversations,
+)
+from app.mcp.scopes import ensure_plan_allows_inbox
+from app.mcp.tools.messages import (
+    mcp_via_attributes,
+    replies_as_drafts,
+    save_conversation_draft,
 )
 
 
@@ -254,11 +262,42 @@ def register(mcp: FastMCP) -> None:
     @requires("write")
     async def resolve_conversation(
         conversation_id: int,
+        category: str | None = None,
+        closing_note: str | None = None,
     ) -> dict[str, Any]:
-        """Mark a conversation as resolved (fires the post-create
-        cascade — CSAT survey, reporting events, listeners)."""
+        """Mark a conversation as resolved. When the account uses closing
+        notes, pass ``category`` (and optional ``closing_note``); if closing
+        reasons are mandatory on the account, omitting ``category`` returns the
+        valid categories to pick from."""
         conv = await _find_conversation(conversation_id)
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        settings = await closing_service.present_settings(ctx.session, ctx.account.id)
+        if settings["enabled"] and (
+            category is not None or closing_note is not None or settings["required"]
+        ):
+            try:
+                await closing_service.close(
+                    ctx.session,
+                    conversation=conv,
+                    user_id=ctx.user.id,
+                    category=category,
+                    note=closing_note,
+                )
+            except ValueError as exc:
+                code = str(exc)
+                cats = settings["categories"]
+                if code == "required":
+                    raise ValueError(
+                        f"Esta cuenta exige un motivo de cierre (category). Opciones: {cats}"
+                    ) from exc
+                if code == "category":
+                    raise ValueError(
+                        f"Motivo de cierre inválido ({category!r}). Opciones válidas: {cats}"
+                    ) from exc
+                raise ValueError("La nota de cierre supera el largo máximo permitido.") from exc
+            return _present_conv(conv)
+
         await toggle_status(
             ctx.session, conversation=conv, status="resolved"
         )
@@ -326,10 +365,12 @@ def register(mcp: FastMCP) -> None:
         written in the last 24 h: start without ``message`` and send an
         approved template with send_whatsapp_template."""
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
         inbox = await ctx.session.get(Inbox, inbox_id)
         if inbox is None or inbox.account_id != ctx.account.id:
             raise ValueError(f"inbox {inbox_id} not found in this account")
         await ensure_inbox_visible(inbox_id)
+        await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         contact = await ctx.session.get(Contact, contact_id)
         if contact is None or contact.account_id != ctx.account.id:
             raise ValueError(f"contact {contact_id} not found in this account")
@@ -354,11 +395,22 @@ def register(mcp: FastMCP) -> None:
         if team_id is not None:
             await update_team(ctx.session, conversation=conv, team_id=team_id)
         if message and message.strip():
+            if replies_as_drafts(ctx):
+                draft = await save_conversation_draft(
+                    ctx.session,
+                    conv=conv,
+                    ctx=ctx,
+                    content=message.strip(),
+                    attachments_meta=[],
+                )
+                return {**_present_conv(conv), "draft": draft}
             await create_message(
                 ctx.session,
                 conversation=conv,
                 params=MessageBuilderParams(
-                    content=message, message_type="outgoing"
+                    content=message,
+                    message_type="outgoing",
+                    additional_attributes=mcp_via_attributes(ctx),
                 ),
                 user_id=ctx.user.id,
             )
@@ -371,10 +423,21 @@ def register(mcp: FastMCP) -> None:
         their own. Each is a saved list of actions (assign, label, send a
         message…) for execute_macro."""
         ctx = current_mcp_context()
-        assert ctx.account.id is not None and ctx.user.id is not None
-        rows = await macro_service.list_macros_for_user(
-            ctx.session, account_id=ctx.account.id, user_id=ctx.user.id
-        )
+        assert ctx.account.id is not None
+        if ctx.user.id is None:
+            stmt = (
+                select(Macro)
+                .where(
+                    Macro.account_id == ctx.account.id,
+                    Macro.visibility == MACRO_VISIBILITY_GLOBAL,
+                )
+                .order_by(Macro.id)  # type: ignore[arg-type]
+            )
+            rows = list((await ctx.session.exec(stmt)).all())
+        else:
+            rows = await macro_service.list_macros_for_user(
+                ctx.session, account_id=ctx.account.id, user_id=ctx.user.id
+            )
         return {
             "macros": [
                 {"id": m.id, "name": m.name, "actions": m.actions or []} for m in rows
@@ -387,7 +450,11 @@ def register(mcp: FastMCP) -> None:
         """Run a macro (list_macros) on one or more conversations of the
         account. Conversations of other accounts are skipped."""
         ctx = current_mcp_context()
-        assert ctx.account.id is not None and ctx.user.id is not None
+        assert ctx.account.id is not None
+        if ctx.user.id is None:
+            raise ValueError(
+                "execute_macro requires a user-bound token or OAuth connection"
+            )
         macro = await macro_service.fetch_macro_visible_to_user(
             ctx.session,
             account_id=ctx.account.id,

@@ -290,6 +290,8 @@ def present_message(
             "source_id": message.source_id,
         }
     )
+    if (message.additional_attributes or {}).get("via") == "mcp":
+        body["additional_attributes"] = message.additional_attributes
     sender_block = _sender_push_event_data(message.sender_type, _resolve_sender(message))
     if sender_block is not None:
         body["sender"] = sender_block

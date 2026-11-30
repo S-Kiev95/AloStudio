@@ -16,6 +16,7 @@ import { Facebook, Instagram } from "@/components/ui/brand-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { usePlanAllows } from "@/lib/api/billing";
 import {
   type Channel,
   type NetworkOption,
@@ -30,7 +31,10 @@ import { cn } from "@/lib/utils";
 
 import { ChannelAvatar, channelDisplayName, NetworkIcon } from "./network-icon";
 import { PublicationErrorAlert } from "./publication-error-alert";
+import { useDismissOnOutsideAndEscape } from "@/lib/hooks/use-dismiss";
 import { useT } from "@/lib/i18n/provider";
+import { animateDialogIn } from "@/lib/motion/neon-motion";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function ChannelsPanel({
   accountId,
@@ -47,9 +51,12 @@ export function ChannelsPanel({
   selectedChannelId: number | undefined;
   onSelectChannel: (channelId: number | undefined) => void;
 }) {
+  const confirm = useConfirm();
   const t = useT();
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuWrapRef = useRef<HTMLDivElement>(null);
+  useDismissOnOutsideAndEscape(menuWrapRef, menuOpen, () => setMenuOpen(false));
   const [panelError, setPanelError] = useState<ParsedPublicationError | null>(
     null,
   );
@@ -60,6 +67,7 @@ export function ChannelsPanel({
   const deleteChannelMutation = useDeleteChannel(accountId);
 
   const networks = networksQuery.data ?? [];
+  const plan = usePlanAllows(accountId);
 
   async function startAuthorize(network: string) {
     setPanelError(null);
@@ -99,7 +107,7 @@ export function ChannelsPanel({
 
   async function handleRemoveChannel(channel: Channel) {
     const name = channelDisplayName(channel);
-    if (!window.confirm(t("publications.channels.removeConfirm", { name }))) return;
+    if (!(await confirm(t("publications.channels.removeConfirm", { name })))) return;
     setPanelError(null);
     try {
       await deleteChannelMutation.mutateAsync(channel.id);
@@ -131,7 +139,7 @@ export function ChannelsPanel({
   }
 
   const addChannelControl = isAdmin ? (
-    <div className="relative">
+    <div ref={menuWrapRef} className="relative">
       <Button
         type="button"
         variant="simple"
@@ -152,31 +160,35 @@ export function ChannelsPanel({
           aria-label={t("publications.channels.networks")}
           className="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-md border border-glass bg-surface-2 py-1 text-left shadow-menu"
         >
-          {networks.map((opt) => (
-            <button
-              key={opt.network}
-              type="button"
-              role="menuitem"
-              disabled={!opt.configured}
-              onClick={() => handlePickNetwork(opt)}
-              className={cn(
-                "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm transition-colors",
-                opt.configured
-                  ? "text-fg hover:bg-hover-glass"
-                  : "cursor-not-allowed opacity-55",
-              )}
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <NetworkIcon network={opt.network} />
-                {opt.label}
-              </span>
-              {!opt.configured ? (
-                <span className="text-[11px] text-fg-muted">
-                  {t("publications.channels.needsInstallation")}
+          {networks.map((opt) => {
+            const inPlan = plan.network(opt.network);
+            const usable = opt.configured && inPlan;
+            return (
+              <button
+                key={opt.network}
+                type="button"
+                role="menuitem"
+                disabled={!usable}
+                onClick={() => handlePickNetwork(opt)}
+                className={cn(
+                  "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm transition-colors",
+                  usable ? "text-fg hover:bg-hover-glass" : "cursor-not-allowed opacity-55",
+                )}
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <NetworkIcon network={opt.network} />
+                  {opt.label}
                 </span>
-              ) : null}
-            </button>
-          ))}
+                {!inPlan ? (
+                  <span className="text-[11px] text-fg-muted">{t("billing.notInPlan")}</span>
+                ) : !opt.configured ? (
+                  <span className="text-[11px] text-fg-muted">
+                    {t("publications.channels.needsInstallation")}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
 
           <Link
             href={`/accounts/${accountId}/settings/inboxes`}
@@ -209,7 +221,7 @@ export function ChannelsPanel({
           aria-label={t("publications.channels.collapse")}
           title={t("publications.channels.collapseShort")}
           onClick={() => setCollapsed(true)}
-          className="hidden h-8 w-8 items-center justify-center rounded-md text-fg-muted hover:bg-hover-glass hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon lg:inline-flex"
+          className="relative hidden h-9 w-9 items-center justify-center rounded-md text-fg-muted after:absolute after:-inset-1 after:content-[''] hover:bg-hover-glass hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon lg:inline-flex"
         >
           <ChevronRight className="h-4 w-4" aria-hidden />
         </button>
@@ -303,7 +315,7 @@ export function ChannelsPanel({
                       title={t("publications.channels.remove")}
                       disabled={deleteChannelMutation.isPending}
                       onClick={() => void handleRemoveChannel(ch)}
-                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover-glass hover:text-danger disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon"
+                      className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-fg-muted after:absolute after:-inset-1.5 after:content-[''] hover:bg-hover-glass hover:text-danger disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden />
                     </button>
@@ -385,6 +397,7 @@ function ConnectFormDialog({
           el.setAttribute("open", "");
         }
       }
+      return animateDialogIn(el);
     } else if (el.open) {
       if (typeof el.close === "function") {
         el.close();
@@ -442,7 +455,7 @@ function ConnectFormDialog({
       ref={dialogRef}
       onClose={onClose}
       aria-labelledby="connect-network-dialog-title"
-      className="w-full max-w-md rounded-panel border border-glass bg-surface p-0 text-fg shadow-menu backdrop:bg-backdrop/75"
+      className="glass-dialog w-full max-w-md rounded-panel p-0 text-fg backdrop:bg-backdrop/75"
     >
       <form onSubmit={handleSubmit} className="space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">

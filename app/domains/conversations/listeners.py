@@ -30,6 +30,7 @@ Covered events in 4b.1 (subset of Ruby listener's 18):
   * ``CONVERSATION_UPDATED``
   * ``CONVERSATION_STATUS_CHANGED``
   * ``MESSAGE_CREATED``
+  * ``MESSAGE_UPDATED`` (a voice note got its text, F8)
   * ``FIRST_REPLY_CREATED``
 
 The other events (assignee_changed/team_changed/typing/read/mentioned/
@@ -40,10 +41,13 @@ notification_*) land when their source-side callers are ported in
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -167,6 +171,27 @@ class ActionCableListener:
             message.account_id,
             tokens,
             ev.MESSAGE_CREATED,
+            present_message_push_event(message),
+        )
+
+    async def _message_updated(self, *, message: Message) -> None:
+        """A message changed after it was sent — today, a voice note got its
+        text (F8). Same audience and payload as ``message.created``, under
+        Chatwoot's ``message.updated`` name; the panel refetches the thread."""
+        conversation = message.conversation
+        if conversation is None:
+            return
+        await self._session.refresh(message)
+        # Raised by the transcription worker, where nothing loaded the
+        # conversation's messages (the unread count) or its contact inbox;
+        # async code cannot load them later, inside the presenter.
+        await self._session.refresh(conversation, ["messages", "contact_inbox"])
+        user_tokens = await self._user_tokens(conversation)
+        contact_tokens = await self._contact_tokens(conversation, message)
+        await self._broadcast(
+            message.account_id,
+            list({*user_tokens, *contact_tokens}),
+            ev.MESSAGE_UPDATED,
             present_message_push_event(message),
         )
 
@@ -357,7 +382,88 @@ class ActionCableListener:
         payload: dict[str, Any] = {**data, "account_id": account_id}
         if self._performer is not None:
             payload["performer"] = _user_push_event_data(self._performer)
-        await self._broadcaster.publish(tokens, event_name, payload)
+        # After the commit, as Rails' ``after_commit`` does: a browser that
+        # refetches on this event must find the change in the database
+        # (audit of 2026-11-26, H1). Dropped if it rolls back. With no
+        # transaction to wait for, it goes now.
+        if not _publish_after_commit(
+            self._session, self._broadcaster, tokens, event_name, payload
+        ):
+            await self._broadcaster.publish(tokens, event_name, payload)
+
+
+# ---------------------------------------------------------------------------
+# Publishing after commit
+# ---------------------------------------------------------------------------
+# The same contract as the webhooks (``app.domains.webhooks.listener``): each
+# event waits for the outermost commit and is dropped when the transaction,
+# or the savepoint it was raised in, rolls back. Typing events go through
+# here too; they carry no data to wait for, but their request commits at
+# once anyway.
+_PENDING_KEY = "cable_after_commit"
+_in_flight: set[asyncio.Task[None]] = set()
+
+
+def _publish_after_commit(
+    session: AsyncSession,
+    broadcaster: RealtimeBroadcaster,
+    tokens: list[str],
+    event_name: str,
+    payload: dict[str, Any],
+) -> bool:
+    """Queue the event for the session's commit. False when there is no
+    transaction to wait for (no session, or none begun)."""
+    sync = getattr(session, "sync_session", None)
+    if sync is None:
+        return False
+    transaction = sync.get_nested_transaction() or sync.get_transaction()
+    if transaction is None:
+        return False
+    sync.info.setdefault(_PENDING_KEY, []).append(
+        (transaction, (broadcaster, tokens, event_name, payload))
+    )
+    return True
+
+
+def _within(transaction: Any, closed: Any) -> bool:
+    while transaction is not None:
+        if transaction is closed:
+            return True
+        transaction = transaction.parent
+    return False
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _drop_rolled_back_broadcasts(session: Session, previous_transaction: Any) -> None:
+    pending = session.info.get(_PENDING_KEY)
+    if pending:
+        session.info[_PENDING_KEY] = [
+            (tx, item) for tx, item in pending if not _within(tx, previous_transaction)
+        ]
+
+
+@event.listens_for(Session, "after_commit")
+def _publish_committed(session: Session) -> None:
+    pending = session.info.pop(_PENDING_KEY, None)
+    if not pending:
+        return
+    task = asyncio.get_running_loop().create_task(_publish_all([item for _, item in pending]))
+    _in_flight.add(task)
+    task.add_done_callback(_in_flight.discard)
+
+
+async def _publish_all(items: list[tuple[RealtimeBroadcaster, list[str], str, dict[str, Any]]]) -> None:
+    for broadcaster, tokens, event_name, payload in items:
+        try:
+            await broadcaster.publish(tokens, event_name, payload)
+        except Exception:
+            log.exception("action_cable_listener.publish_failed event=%s", event_name)
+
+
+async def wait_for_pending_broadcasts() -> None:
+    """Await the post-commit publishes still running (tests, shutdown)."""
+    if _in_flight:
+        await asyncio.gather(*list(_in_flight), return_exceptions=True)
 
 
 # Populated below the class so each handler is visible as a function.
@@ -369,6 +475,7 @@ _HANDLERS: dict[str, Callable[..., Awaitable[None]]] = {
     ev.CONVERSATION_TYPING_ON: ActionCableListener._conversation_typing_on,
     ev.CONVERSATION_TYPING_OFF: ActionCableListener._conversation_typing_off,
     ev.MESSAGE_CREATED: ActionCableListener._message_created,
+    ev.MESSAGE_UPDATED: ActionCableListener._message_updated,
     ev.FIRST_REPLY_CREATED: ActionCableListener._first_reply_created,
 }
 
@@ -419,6 +526,14 @@ async def broadcast_event(
         await fan_out_to_whatsapp(session, name, **payload)
     except Exception:
         log.exception("whatsapp_listener.error event=%s", name)
+    # Voice AI (F7 paso 3): resolving a conversation it handed over gives it
+    # back to the AI for the next call.
+    from app.domains.calls.voice import fan_out_to_voice
+
+    try:
+        await fan_out_to_voice(session, name, **payload)
+    except Exception:
+        log.exception("voice_listener.error event=%s", name)
     # Reporting event emitter (Phase 7.1) — writes a ReportingEvent row
     # on resolve / first reply / reply / open. Source for dashboards.
     from app.domains.reporting.listener import fan_out_to_reporting

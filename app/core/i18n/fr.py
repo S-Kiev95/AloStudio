@@ -65,6 +65,9 @@ MESSAGES: dict[str, str] = {
     "push.title.sla_missed_resolution": "SLA non respecté",
     "push.title.conversation_bot_handoff": "Une personne est demandée",
     "push.title.crm_activity_due": "Tâche échue",
+    "notif.lead.usage_limit_plan": "Plafond d'IA de votre forfait : {title}. À 100 %, l'IA continue seulement avec des crédits d'IA (déduits automatiquement) ; sans crédits, elle s'arrête jusqu'au mois prochain ou jusqu'à ce que vous passiez à un forfait supérieur.",
+    "notif.lead.usage_limit_credit": "Crédits d'IA : {title}. Il en reste peu ou plus du tout : sans crédits, l'IA s'arrête au-delà du plafond du forfait. Rechargez dans Facturation.",
+    "notif.lead.usage_limit_spike": "L'IA a dépensé aujourd'hui bien plus que d'habitude : {title}. Vérifiez dans Dépenses ce qui l'utilise.",
     "push.title.usage_limit": "Plafond de dépenses",
     "push.title.default": "Notification",
     "push.body": "Conversation #{n}",
@@ -74,7 +77,7 @@ MESSAGES: dict[str, str] = {
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "contrôle qualité et suivi de votre demande",
     # Who said what, in a call's transcript
-    "calls.speaker.business": "Agent",
+    "calls.speaker.business": "Opérateur",
     "calls.speaker.customer": "Client",
     # Asking a customer whether the business may call them (F7)
     "calls.permission.request": "Pouvons-nous vous appeler sur WhatsApp pour vous aider avec votre demande ?",
@@ -86,6 +89,16 @@ MESSAGES: dict[str, str] = {
     # that marks the conversation to call back
     "calls.missed.reply": "Bonjour ! Nous avons vu votre appel sans pouvoir répondre. Nous vous rappelons dans quelques minutes.",
     "calls.missed.label": "appel-manque",
+    # The voice AI that answers calls (F7 paso 3): the label of a
+    # conversation it handed to a person, what it says first and the
+    # private note it leaves when it hands over
+    "calls.ai.label": "demande-une-personne",
+    "calls.ai.greeting": "Bonjour, merci d'appeler {business}.",
+    "calls.ai.disclaimer": "Je suis un assistant d'intelligence artificielle : ce que je vous dis est indicatif et n'engage pas l'entreprise.",
+    "calls.speaker.ai": "IA vocale",
+    "calls.ai.handoff_note": "L'IA vocale a transmis l'appel à une personne.\nMotif : {reason}\nRésumé : {summary}",
+    "calls.ai.transfer_live": "Je vous passe maintenant une personne de l'équipe. Restez en ligne un instant, s'il vous plaît.",
+    "calls.ai.transfer_later": "Une personne de l'équipe vous contactera sur ce même WhatsApp dès que possible.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "Question répondue",
@@ -121,7 +134,7 @@ MESSAGES: dict[str, str] = {
     "agent.args.inbox_id": "Boîte de réception",
     "agent.args.team_id": "Équipe",
     "agent.args.assignee_id": "Assignée à",
-    "agent.args.agent_id": "Agent",
+    "agent.args.agent_id": "Opérateur",
     "agent.args.owner_id": "Responsable",
     "agent.args.content": "Message",
     "agent.args.message": "Message",
@@ -172,6 +185,11 @@ MESSAGES: dict[str, str] = {
     "handoff.activity.label": "Transférée selon l'étiquette {label}",
     "handoff.activity.account": "Transférée au responsable par défaut",
     "agent.free.busy": "Le mode Free est occupé par une autre question. Réessayez dans un instant.",
+    "agent.free.down": "Les services d’IA sont temporairement indisponibles, réessayez demain.",
+    "agent.media.off": "Cette installation n’a pas d’IA pour lire les captures ou l’audio.",
+    "agent.media.type": "Ce fichier ne convient pas : envoyez une image PNG, JPG ou WebP, ou un audio enregistré ici.",
+    "agent.media.size": "Le fichier est trop lourd (images jusqu’à 5 Mo).",
+    "agent.media.seen": "Sur la capture : {text}",
     "agent.free.failed": "Le mode Free n'a pas pu répondre. Réessayez ou utilisez Fast.",
     "agent.free.fast_hint": "En Free, j'explique seulement comment faire. Pour que je le fasse, passez à Fast.",
     "ai_agent.activity.took": "Transférée à l'IA d'AloStudio",
@@ -186,4 +204,10 @@ MESSAGES: dict[str, str] = {
     "ai_agent.action.opportunity": "Opportunité « {title} »",
     "ai_agent.appointment_title": "Rendez-vous",
     "ai_agent.appointment_note": "Pris par l'IA depuis la conversation #{n}",
+    "decisions.priority_set": "L'IA ({model}) a mis la priorité {level}",
+    "decisions.priority_set_because": "L'IA ({model}) a mis la priorité {level} : {reason}",
+    "decisions.level.low": "Basse",
+    "decisions.level.medium": "Moyenne",
+    "decisions.level.high": "Haute",
+    "decisions.level.urgent": "Urgente",
 }

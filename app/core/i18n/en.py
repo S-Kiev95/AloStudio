@@ -59,6 +59,9 @@ MESSAGES: dict[str, str] = {
     "push.title.sla_missed_resolution": "SLA missed",
     "push.title.conversation_bot_handoff": "A person is needed",
     "push.title.crm_activity_due": "Task due",
+    "notif.lead.usage_limit_plan": "Your plan's AI cap: {title}. At 100 %, the AI goes on only with AI credit (taken automatically); without credit it stops until next month or until you move to a bigger plan.",
+    "notif.lead.usage_limit_credit": "AI credit: {title}. It is running low or used up: without credit, the AI stops past the plan's cap. Add more in Billing.",
+    "notif.lead.usage_limit_spike": "The AI spent far more today than usual: {title}. Check in Spend what is using it.",
     "push.title.usage_limit": "Spend cap",
     "push.title.default": "Notification",
     "push.body": "Conversation #{n}",
@@ -68,7 +71,7 @@ MESSAGES: dict[str, str] = {
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "quality assurance and follow-up of your request",
     # Who said what, in a call's transcript
-    "calls.speaker.business": "Agent",
+    "calls.speaker.business": "Operator",
     "calls.speaker.customer": "Customer",
     # Asking a customer whether the business may call them (F7)
     "calls.permission.request": "Can we call you on WhatsApp to help with your request?",
@@ -80,6 +83,16 @@ MESSAGES: dict[str, str] = {
     # that marks the conversation to call back
     "calls.missed.reply": "Hi! We saw your call and couldn't take it. We'll call you back in a few minutes.",
     "calls.missed.label": "missed-call",
+    # The voice AI that answers calls (F7 paso 3): the label of a
+    # conversation it handed to a person, what it says first and the
+    # private note it leaves when it hands over
+    "calls.ai.label": "wants-a-person",
+    "calls.ai.greeting": "Hi, thanks for calling {business}.",
+    "calls.ai.disclaimer": "I'm an artificial intelligence assistant: what I tell you is for guidance only and is not binding.",
+    "calls.speaker.ai": "Voice AI",
+    "calls.ai.handoff_note": "The voice AI handed the call to a person.\nReason: {reason}\nSummary: {summary}",
+    "calls.ai.transfer_live": "I'm putting you through to a person on the team now. Please hold the line for a moment.",
+    "calls.ai.transfer_later": "A person on the team will contact you on this same WhatsApp as soon as possible.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "Question answered",
@@ -115,7 +128,7 @@ MESSAGES: dict[str, str] = {
     "agent.args.inbox_id": "Inbox",
     "agent.args.team_id": "Team",
     "agent.args.assignee_id": "Assigned to",
-    "agent.args.agent_id": "Agent",
+    "agent.args.agent_id": "Operator",
     "agent.args.owner_id": "Owner",
     "agent.args.content": "Message",
     "agent.args.message": "Message",
@@ -166,6 +179,11 @@ MESSAGES: dict[str, str] = {
     "handoff.activity.label": "Handed off by the label {label}",
     "handoff.activity.account": "Handed off to the default responsible",
     "agent.free.busy": "Free mode is busy with another question. Try again in a moment.",
+    "agent.free.down": "AI services are temporarily down, try again tomorrow.",
+    "agent.media.off": "This installation has no AI to read screenshots or audio.",
+    "agent.media.type": "That file won't work: send a PNG, JPG or WebP image, or audio recorded here.",
+    "agent.media.size": "The file is too big (images up to 5 MB).",
+    "agent.media.seen": "In the screenshot: {text}",
     "agent.free.failed": "Free mode couldn't answer. Try again or use Fast.",
     "agent.free.fast_hint": "In Free I only explain how to do it. If you want me to do it, switch to Fast.",
     "ai_agent.activity.took": "Handed off to AloStudio AI",
@@ -180,4 +198,10 @@ MESSAGES: dict[str, str] = {
     "ai_agent.action.opportunity": "Opportunity “{title}”",
     "ai_agent.appointment_title": "Appointment",
     "ai_agent.appointment_note": "Booked by the AI from conversation #{n}",
+    "decisions.priority_set": "The AI ({model}) set the priority to {level}",
+    "decisions.priority_set_because": "The AI ({model}) set the priority to {level}: {reason}",
+    "decisions.level.low": "Low",
+    "decisions.level.medium": "Medium",
+    "decisions.level.high": "High",
+    "decisions.level.urgent": "Urgent",
 }

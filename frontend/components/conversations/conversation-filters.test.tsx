@@ -13,6 +13,7 @@ import {
 } from "vitest";
 
 import { ConversationFilters } from "./conversation-filters";
+import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 
 const server = setupServer(
   http.get("*/agents", () => HttpResponse.json([{ id: 7, name: "Ana" }])),
@@ -35,7 +36,7 @@ function wrap(ui: React.ReactElement) {
 const noop = () => {};
 
 describe("ConversationFilters", () => {
-  it("builds an equal_to condition from the default row", () => {
+  it("builds an equal_to condition from the default row", async () => {
     const onApply = vi.fn();
     wrap(
       <ConversationFilters
@@ -49,9 +50,7 @@ describe("ConversationFilters", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Valor"), {
-      target: { value: "open" },
-    });
+    await chooseListboxOption("Valor", "open");
     fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
 
     expect(onApply).toHaveBeenCalledWith(
@@ -67,7 +66,7 @@ describe("ConversationFilters", () => {
     );
   });
 
-  it("omits the value for is_present operators", () => {
+  it("omits the value for is_present operators", async () => {
     const onApply = vi.fn();
     wrap(
       <ConversationFilters
@@ -81,12 +80,8 @@ describe("ConversationFilters", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Atributo"), {
-      target: { value: "assignee_id" },
-    });
-    fireEvent.change(screen.getByLabelText("Operador"), {
-      target: { value: "is_present" },
-    });
+    await chooseListboxOption("Atributo", "assignee_id");
+    await chooseListboxOption("Operador", "is_present");
     // The value control disappears for valueless operators.
     expect(screen.queryByLabelText("Valor")).not.toBeInTheDocument();
 
@@ -104,7 +99,7 @@ describe("ConversationFilters", () => {
     );
   });
 
-  it("saves the current filter as a named view", () => {
+  it("saves the current filter as a named view", async () => {
     const onSaveView = vi.fn();
     wrap(
       <ConversationFilters
@@ -118,9 +113,7 @@ describe("ConversationFilters", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Valor"), {
-      target: { value: "open" },
-    });
+    await chooseListboxOption("Valor", "open");
     fireEvent.change(screen.getByLabelText("Nombre de la vista"), {
       target: { value: "Abiertas" },
     });

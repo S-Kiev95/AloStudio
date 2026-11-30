@@ -175,12 +175,12 @@ export const settingsInstall: Strings<typeof es> = {
       description: "Le modèle OpenAI qu’utilise l’agent de chat, par exemple gpt-5.4-mini (rapide et économique) ou gpt-5.5 (plus performant).",
     },
     LOCAL_LLM_URL: {
-      title: "IA locale : adresse",
-      description: "L’adresse du modèle qui tourne sur ce serveur (llama.cpp), par exemple http://127.0.0.1:8092. Avec elle apparaît le bouton Aide, qui guide dans AloStudio sans dépenser chez OpenAI. Vide : désactivé.",
+      title: "IA Free : adresse",
+      description: "Le modèle du mode Free de l’Aide et de la classification. Un sur ce serveur (llama.cpp, par exemple http://127.0.0.1:8092) ou un gratuit en ligne : https://api.groq.com/openai (Groq) ou https://integrate.api.nvidia.com (NVIDIA). Vide : désactivé.",
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "Aide de l’IA à la rédaction",
-      description: "Ajoute à la zone de saisie un bouton d’IA qui améliore, corrige, change le ton, raccourcit ou traduit ce qu’écrit l’agent, et résume la conversation. Il utilise la clé et le modèle de l’agent ; la dépense apparaît dans Dépenses de chaque compte.",
+      description: "Ajoute à la zone de saisie un bouton d’IA qui améliore, corrige, change le ton, raccourcit ou traduit ce qu’écrit l’opérateur, et résume la conversation. Il utilise la clé et le modèle de l’agent ; la dépense apparaît dans Dépenses de chaque compte.",
     },
   },
 };

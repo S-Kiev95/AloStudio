@@ -22,6 +22,19 @@ export type Sender = {
   type?: string;
 };
 
+export type MCPDraft = {
+  content: string;
+  attachments?: Array<{
+    media_id?: number;
+    url?: string;
+    file_type?: string;
+    filename?: string;
+  }>;
+  app_name?: string;
+  author_name?: string | null;
+  created_at?: number;
+};
+
 export type Message = {
   id: number;
   content: string | null;
@@ -33,6 +46,11 @@ export type Message = {
   sender?: Sender;
   /** ``User``, ``Contact``, ``AgentBot`` (AloStudio's AI or a webhook bot)… */
   sender_type?: string | null;
+  additional_attributes?: {
+    via?: string;
+    app_name?: string;
+    sender_name?: string;
+  } & Record<string, unknown>;
   content_attributes?: {
     deleted?: boolean;
     /** Present on Channel::Email messages — the headers the thread view
@@ -55,6 +73,9 @@ export type Message = {
     coordinates_lat?: number;
     coordinates_long?: number;
     fallback_title?: string;
+    /** Audio only: what the voice note says, once the transcription worker
+     *  got to it (F8). Empty until then. */
+    transcribed_text?: string;
   }>;
 };
 
@@ -97,6 +118,7 @@ export type Conversation = {
   additional_attributes?: {
     mail_subject?: string;
     thread_control?: ThreadControl;
+    mcp_draft?: MCPDraft | null;
   } & Record<string, unknown>;
 };
 
@@ -289,6 +311,8 @@ export type MessageSearchHit = {
   /** How it was found: the words are there (`text`), it is about the same
    *  thing without sharing them (`meaning`), or both — which ranks first. */
   match: "text" | "meaning" | "both";
+  /** The fragment comes from what a voice note says (F8). */
+  in_audio?: boolean;
   contact: { id: number | null; name: string | null };
   inbox: { id: number; name: string };
 };
@@ -411,7 +435,24 @@ export function useMarkSeen(accountId: string, displayId: number) {
         method: "POST",
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+      let hadUnread = false;
+      qc.setQueriesData<ConversationsIndex>(
+        { queryKey: ["conversations", accountId] },
+        (old) => {
+          if (!old?.data?.payload) return old;
+          const idx = old.data.payload.findIndex(
+            (c) => c.id === displayId && c.unread_count > 0,
+          );
+          if (idx === -1) return old;
+          hadUnread = true;
+          const nextPayload = [...old.data.payload];
+          nextPayload[idx] = { ...nextPayload[idx], unread_count: 0 };
+          return { ...old, data: { ...old.data, payload: nextPayload } };
+        },
+      );
+      if (hadUnread) {
+        qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+      }
     },
   });
 }
@@ -492,6 +533,61 @@ export function useBulkAction(accountId: string) {
   });
 }
 
+export function useDiscardConversationDraft(accountId: string, displayId: number) {
+  const qc = useQueryClient();
+  const detailKey = ["conversation", accountId, displayId] as const;
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<Record<string, never>>(`${base(accountId)}/${displayId}/draft`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      const prev = qc.getQueryData<Conversation>(detailKey);
+      if (prev?.additional_attributes) {
+        const nextAttrs = { ...prev.additional_attributes };
+        delete nextAttrs.mcp_draft;
+        qc.setQueryData<Conversation>(detailKey, {
+          ...prev,
+          additional_attributes: nextAttrs,
+        });
+      }
+      qc.invalidateQueries({ queryKey: detailKey });
+      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+    },
+  });
+}
+
+/**
+ * Optimistic update of the open conversation: the change shows at once,
+ * goes back if the server refuses it, and both the conversation and the
+ * list are refetched when it settles. Every action of the conversation
+ * header uses it (audit of 2026-11-26: each click waited two round trips,
+ * ~0.7–1.2 s, before the screen changed).
+ */
+function optimisticConversation<TVars>(
+  qc: ReturnType<typeof useQueryClient>,
+  accountId: string,
+  displayId: number,
+  patch: (prev: Conversation, vars: TVars) => Conversation,
+) {
+  const detailKey = ["conversation", accountId, displayId] as const;
+  return {
+    onMutate: async (vars: TVars) => {
+      await qc.cancelQueries({ queryKey: detailKey });
+      const prevDetail = qc.getQueryData<Conversation>(detailKey);
+      if (prevDetail) qc.setQueryData<Conversation>(detailKey, patch(prevDetail, vars));
+      return { prevDetail };
+    },
+    onError: (_err: unknown, _vars: TVars, ctx?: { prevDetail?: Conversation }) => {
+      if (ctx?.prevDetail) qc.setQueryData<Conversation>(detailKey, ctx.prevDetail);
+    },
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: detailKey });
+      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+    },
+  };
+}
+
 export function useToggleStatus(accountId: string, displayId: number) {
   const qc = useQueryClient();
   return useMutation({
@@ -500,10 +596,10 @@ export function useToggleStatus(accountId: string, displayId: number) {
         `${base(accountId)}/${displayId}/toggle_status`,
         { method: "POST", body: JSON.stringify({ status }) },
       ),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, status: string) => ({
+      ...prev,
+      status,
+    })),
   });
 }
 
@@ -547,10 +643,10 @@ export function useTogglePriority(accountId: string, displayId: number) {
           priority: priority === "none" ? null : priority,
         }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, priority: Priority) => ({
+      ...prev,
+      priority: priority === "none" ? null : priority,
+    })),
   });
 }
 
@@ -562,10 +658,18 @@ export function useAssignAgent(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ assignee_id: assigneeId }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, assigneeId: number | null) => {
+      const agent = qc
+        .getQueryData<Array<{ id: number; name: string }>>(["agents", accountId])
+        ?.find((a) => a.id === assigneeId);
+      return {
+        ...prev,
+        meta: {
+          ...prev.meta,
+          assignee: assigneeId === null ? null : { id: assigneeId, name: agent?.name ?? "" },
+        },
+      };
+    }),
   });
 }
 
@@ -577,10 +681,18 @@ export function useAssignTeam(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ team_id: teamId }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, teamId: number | null) => {
+      const team = qc
+        .getQueryData<Array<{ id: number; name: string }>>(["teams", accountId])
+        ?.find((t) => t.id === teamId);
+      return {
+        ...prev,
+        meta: {
+          ...prev.meta,
+          team: teamId === null ? null : { id: teamId, name: team?.name ?? "" },
+        },
+      };
+    }),
   });
 }
 
@@ -592,9 +704,10 @@ export function useSetLabels(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ labels }),
       }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
-    },
+    ...optimisticConversation(qc, accountId, displayId, (prev, labels: string[]) => ({
+      ...prev,
+      labels,
+    })),
   });
 }
 

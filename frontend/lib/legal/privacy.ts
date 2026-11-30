@@ -15,7 +15,7 @@ import type { LegalSection } from "./operator";
 
 export { OPERATOR } from "./operator";
 
-export const PRIVACY_LAST_UPDATED = "15 de octubre de 2026";
+export const PRIVACY_LAST_UPDATED = "29 de noviembre de 2026";
 
 export type PrivacySection = LegalSection;
 
@@ -67,6 +67,15 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     ],
   },
   {
+    title: "Asistentes de inteligencia artificial externos",
+    paragraphs: [
+      "La organización puede conectar a su cuenta asistentes de inteligencia artificial de otros proveedores, como Claude, ChatGPT, Gemini o GitHub Copilot, mediante OAuth o un token de acceso (protocolo MCP). Ningún asistente accede a los datos sin que una persona de la organización, con sesión iniciada, lo autorice en la pantalla de permiso o cree el token en los ajustes. Los usuarios con rol de operador sólo pueden hacerlo si un administrador de la cuenta lo habilitó.",
+      "Según el permiso otorgado, el asistente puede consultar o modificar conversaciones, notas internas, contactos y empresas (nombre, teléfono, correo, historial comercial y estado de cuenta), turnos, métricas y publicaciones de la cuenta elegida.",
+      "Lo que el asistente consulta viaja al proveedor de ese asistente, bajo la cuenta y el acuerdo que la organización o la persona tiene con él, y se rige por sus propias políticas. AloStudio no recibe ni guarda las credenciales de esas suscripciones. Algunos planes personales de esos proveedores usan las conversaciones para entrenar sus modelos salvo que se desactive esa opción: el compromiso de no entrenar modelos de esta política alcanza a AloStudio, no a los asistentes que la organización decide conectar.",
+      "AloStudio registra cada herramienta que usa un asistente externo (fecha, persona, aplicación, herramienta y resultado) y marca en la bandeja los mensajes enviados a través de él. En las cuentas nuevas, los mensajes que redacta un asistente quedan como borrador hasta que una persona los envía. El acceso se puede revocar en cualquier momento desde Ajustes → Apps OAuth o Ajustes → API y MCP, con efecto inmediato.",
+    ],
+  },
+  {
     title: "Con quién se comparten",
     paragraphs: [
       "Con los proveedores necesarios para que el servicio funcione, y sólo en la medida en que hacen falta:",
@@ -75,6 +84,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       "Los propios proveedores de mensajería (Meta, Twilio, Bandwidth, Telegram y el proveedor de correo), que son quienes transportan los mensajes.",
       "El proveedor de infraestructura donde se aloja la instalación.",
       "Servicios de inteligencia artificial, únicamente si la organización activa esas funciones y sólo con el texto necesario para la función solicitada.",
+      "Los asistentes de inteligencia artificial externos que la organización conecte, según se describe en la sección anterior.",
       "Autoridades competentes, cuando exista una obligación legal.",
     ],
   },

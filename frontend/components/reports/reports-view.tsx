@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChartSkeleton, KpiCard } from "@/components/ui/chart-primitives";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
 import {
@@ -25,7 +26,7 @@ import { formatDuration } from "@/lib/time";
 
 import { BotMetricsCards } from "./bot-metrics-cards";
 import { MetricChart } from "./metric-chart";
-import { SummaryCards } from "./summary-cards";
+import { SummaryCards, SummaryCardsSkeleton } from "./summary-cards";
 import { SummaryTable } from "./summary-table";
 import { ClosingReportCard } from "@/components/closing/closing-report-card";
 import { LifecycleReportCard } from "@/components/lifecycle/lifecycle-report-card";
@@ -83,20 +84,21 @@ export function ReportsView({ accountId }: { accountId: string }) {
       {/* Live snapshot */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {LIVE_CARDS.map((c) => (
-          <Card key={c.key} className="p-4">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-              {t(c.label)}
-            </p>
-            <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-              {live.isLoading ? "…" : (live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
-            </p>
-          </Card>
+          <KpiCard
+            key={c.key}
+            label={t(c.label)}
+            value={(live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
+            loading={live.isLoading}
+          />
         ))}
       </div>
 
       {/* Summary cards */}
       {summary.isLoading ? (
-        <p className="text-sm text-fg-muted">{t("reports.loadingMetrics")}</p>
+        <div role="status">
+          <span className="sr-only">{t("reports.loadingMetrics")}</span>
+          <SummaryCardsSkeleton />
+        </div>
       ) : summary.isError ? (
         <p role="alert" className="text-sm text-danger">
           {t("reports.metricsFailed")}
@@ -126,7 +128,10 @@ export function ReportsView({ accountId }: { accountId: string }) {
         </CardHeader>
         <CardContent>
           {series.isLoading ? (
-            <p className="py-12 text-center text-sm text-fg-muted">{t("common.loading")}</p>
+            <div role="status">
+              <span className="sr-only">{t("common.loading")}</span>
+              <ChartSkeleton />
+            </div>
           ) : series.isError ? (
             <p role="alert" className="py-12 text-center text-sm text-danger">
               {t("reports.seriesFailed")}
@@ -144,7 +149,10 @@ export function ReportsView({ accountId }: { accountId: string }) {
         </CardHeader>
         <CardContent>
           {traffic.isLoading ? (
-            <p className="py-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
+            <div role="status" className="space-y-2">
+              <span className="sr-only">{t("common.loading")}</span>
+              <div className="h-56 animate-pulse rounded-md chart-track" />
+            </div>
           ) : traffic.isError ? (
             <p role="alert" className="py-8 text-center text-sm text-danger">
               {t("reports.trafficFailed")}

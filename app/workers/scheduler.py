@@ -427,6 +427,11 @@ class WorkerSettings:
     def _functions() -> list:
         from arq import func
 
+        from app.domains.calls.voice import voice_answer_call_task
+        from app.domains.email.mailer import (
+            EMAIL_REPLY_MAX_TRIES,
+            send_email_reply_task,
+        )
         from app.domains.notifications.mailer import send_notification_email_task
         from app.domains.notifications.push import send_notification_push_task
         from app.domains.notifications.whatsapp import (
@@ -439,6 +444,7 @@ class WorkerSettings:
             refresh_contact_avatar_task,
             refresh_stale_avatars_task,
         )
+        from app.workers.decisions import MAX_TRIES as DECIDE_MAX_TRIES
         from app.workers.decisions import decide_conversation_task
         from app.workers.deliver_webhook import (
             MAX_ATTEMPTS as WEBHOOK_MAX_ATTEMPTS,
@@ -450,6 +456,7 @@ class WorkerSettings:
         from app.workers.instagram_autoreply import (
             send_comment_autoreply_task,
         )
+        from app.workers.instagram_history import import_instagram_history_task
         from app.workers.meta_catalog import sync_meta_catalog_task
         from app.workers.publishing import (
             JOB_TIMEOUT_SECONDS as PUBLICATION_JOB_TIMEOUT_SECONDS,
@@ -472,6 +479,12 @@ class WorkerSettings:
             # Enqueued on each customer message on an inbox with
             # AloStudio's AI: it answers, or proposes the answer.
             func(ai_reply_task, max_tries=1),
+            # Enqueued by a WhatsApp call the inbox's voice AI answers
+            # (F7 paso 3), right away or after the no-answer wait.
+            voice_answer_call_task,
+            # Enqueued when a reply on an email inbox commits; retries a
+            # server that failed it.
+            func(send_email_reply_task, max_tries=EMAIL_REPLY_MAX_TRIES),
             # Enqueued on-demand by the NotificationListener when an in-app
             # notification is created and the recipient wants it by email / push.
             send_notification_email_task,
@@ -503,10 +516,14 @@ class WorkerSettings:
             # job id while its result lives (an hour by default), so every
             # change in the hour after a sync was dropped.
             func(sync_meta_catalog_task, keep_result=0),
+            # Enqueued right after an Instagram account connects: its past
+            # DMs. Keeps no result, so a reconnect within the hour runs again.
+            func(import_instagram_history_task, keep_result=0, timeout=1800),
             # Enqueued when a customer writes, for accounts deciding their
             # conversations in shadow mode (F10). Keeps no result, same reason:
             # the next message after a decision must schedule another.
-            func(decide_conversation_task, keep_result=0),
+            # Retries itself while the local model decides another one.
+            func(decide_conversation_task, keep_result=0, max_tries=DECIDE_MAX_TRIES),
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not

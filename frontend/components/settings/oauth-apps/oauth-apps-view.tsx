@@ -1,6 +1,6 @@
 "use client";
 
-import { AppWindow, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AppWindow, Pencil, Plus, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,10 @@ import {
   type OAuthEndpoints,
   useCreateOAuthApp,
   useDeleteOAuthApp,
+  useExternalAgentsSettings,
   useOAuthApps,
   useRotateOAuthAppSecret,
+  useUpdateExternalAgentsSettings,
   useUpdateOAuthApp,
 } from "@/lib/api/oauth";
 import { useIsAccountAdmin, useProfile } from "@/lib/api/profile";
@@ -25,6 +27,7 @@ import { CopyField } from "./copy-field";
 import { CredentialsReveal } from "./credentials-reveal";
 import { useT } from "@/lib/i18n/provider";
 import { rich } from "@/lib/i18n/rich";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 type Revealed = { clientId: string; clientSecret?: string };
 
@@ -36,9 +39,15 @@ export function OAuthAppsView({ accountId }: { accountId: string }) {
   const t = useT();
   const profile = useProfile();
   const isAdmin = useIsAccountAdmin(accountId);
-  const [tab, setTab] = useState<"apps" | "approved">("apps");
-  // An agent only has "Apps aprobadas": registering apps is for admins.
-  const current = isAdmin ? tab : "approved";
+  const extSettings = useExternalAgentsSettings(accountId, !profile.isLoading);
+  const [tab, setTab] = useState<"apps" | "connect" | "approved">("apps");
+  const canOperatorConnect = Boolean(extSettings.data?.allow_operators);
+  // Operators only see "Apps aprobadas" (and "Conectá tu agente" when enabled by an admin).
+  const current = isAdmin
+    ? tab
+    : tab === "connect" && canOperatorConnect
+      ? "connect"
+      : "approved";
 
   if (profile.isLoading) {
     return (
@@ -49,20 +58,195 @@ export function OAuthAppsView({ accountId }: { accountId: string }) {
     );
   }
 
+  const mcpUrl = extSettings.data?.mcp_url ?? "";
+
   return (
     <div className="max-w-3xl space-y-4">
       <h2 className="text-xl font-medium text-fg">{t("settings.items.oauth_apps")}</h2>
-      <Tabs value={current} onValueChange={(v) => setTab(v as "apps" | "approved")}>
+
+      {!isAdmin && extSettings.data && !canOperatorConnect ? (
+        <div className="rounded-md border border-glass bg-surface-2 px-3.5 py-2.5 text-xs text-fg-muted">
+          {t("settingsOauth.operatorsDisabled")}
+        </div>
+      ) : null}
+
+      <Tabs
+        value={current}
+        onValueChange={(v) => setTab(v as "apps" | "connect" | "approved")}
+      >
         <TabsList>
-          {isAdmin ? <TabsTrigger value="apps">{t("settingsOauth.tabApps")}</TabsTrigger> : null}
+          {isAdmin ? (
+            <TabsTrigger value="apps">{t("settingsOauth.tabApps")}</TabsTrigger>
+          ) : null}
+          {isAdmin || canOperatorConnect ? (
+            <TabsTrigger value="connect">{t("settingsOauth.tabConnect")}</TabsTrigger>
+          ) : null}
           <TabsTrigger value="approved">{t("settingsOauth.tabApproved")}</TabsTrigger>
         </TabsList>
       </Tabs>
+
+      {isAdmin && extSettings.data ? (
+        <ExternalAgentsPolicyCard
+          accountId={accountId}
+          allowOperators={extSettings.data.allow_operators}
+          draftMode={extSettings.data.draft_mode}
+        />
+      ) : null}
+
       {current === "apps" ? (
         <AppsPanel accountId={accountId} />
+      ) : current === "connect" ? (
+        <ConnectYourAgentPanel mcpUrl={mcpUrl} />
       ) : (
         <ApprovedApps accountId={accountId} />
       )}
+    </div>
+  );
+}
+
+function ExternalAgentsPolicyCard({
+  accountId,
+  allowOperators,
+  draftMode,
+}: {
+  accountId: string;
+  allowOperators: boolean;
+  draftMode: boolean;
+}) {
+  const t = useT();
+  const update = useUpdateExternalAgentsSettings(accountId);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t("settingsOauth.policyTitle")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={allowOperators}
+            disabled={update.isPending}
+            onChange={(e) =>
+              update.mutate({ allow_operators: e.target.checked })
+            }
+          />
+          <span className="space-y-0.5 text-sm">
+            <span className="block font-medium text-fg">
+              {t("settingsOauth.allowOperatorsLabel")}
+            </span>
+            <span className="block text-xs text-fg-muted">
+              {t("settingsOauth.allowOperatorsHint")}
+            </span>
+          </span>
+        </label>
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={draftMode}
+            disabled={update.isPending}
+            onChange={(e) => update.mutate({ draft_mode: e.target.checked })}
+          />
+          <span className="space-y-0.5 text-sm">
+            <span className="block font-medium text-fg">
+              {t("settingsOauth.draftModeLabel")}
+            </span>
+            <span className="block text-xs text-fg-muted">
+              {t("settingsOauth.draftModeHint")}
+            </span>
+          </span>
+        </label>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ConnectYourAgentPanel({ mcpUrl }: { mcpUrl: string }) {
+  const t = useT();
+  const resolvedUrl = mcpUrl || "https://app.alostudio.com/mcp";
+  const claudeCmd = `claude mcp add --transport http alostudio ${resolvedUrl}`;
+  const codexCmd = `codex mcp add alostudio --url ${resolvedUrl}`;
+  const antigravityJson = JSON.stringify(
+    { mcpServers: { alostudio: { serverUrl: resolvedUrl } } },
+    null,
+    2,
+  );
+  const vscodeJson = JSON.stringify(
+    { servers: { alostudio: { type: "http", url: resolvedUrl } } },
+    null,
+    2,
+  );
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-fg-muted">{t("settingsOauth.connectIntro")}</p>
+
+      <div className="flex items-start gap-2.5 rounded-md border border-warning bg-surface-2 p-3 text-xs text-fg">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+        <p className="text-fg-muted">{t("settingsOauth.privacyNotice")}</p>
+      </div>
+
+      <CopyField label={t("settingsOauth.ep.mcp")} value={resolvedUrl} />
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {t("settingsOauth.clients.claudeTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-xs text-fg-muted">
+              {t("settingsOauth.clients.claudeSteps")}
+            </p>
+            <CopyField label="Claude Code" value={claudeCmd} /> {/* i18n-ignore */}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {t("settingsOauth.clients.chatgptTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-xs text-fg-muted">
+              {t("settingsOauth.clients.chatgptSteps")}
+            </p>
+            <CopyField label="Codex CLI" value={codexCmd} /> {/* i18n-ignore */}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {t("settingsOauth.clients.antigravityTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-xs text-fg-muted">
+              {t("settingsOauth.clients.antigravitySteps")}
+            </p>
+            <CopyField label="mcp_config.json" value={antigravityJson} /> {/* i18n-ignore */}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {t("settingsOauth.clients.copilotTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-xs text-fg-muted">
+              {t("settingsOauth.clients.copilotSteps")}
+            </p>
+            <CopyField label=".vscode/mcp.json" value={vscodeJson} /> {/* i18n-ignore */}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -154,7 +338,7 @@ function AppsPanel({ accountId }: { accountId: string }) {
         </Card>
       ) : null}
 
-      <div className="overflow-hidden rounded-md border border-glass bg-surface">
+      <div className="glass-card overflow-hidden rounded-md">
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
@@ -202,6 +386,7 @@ function AppRow({
   onEdit: () => void;
   onSecret: (secret: string) => void;
 }) {
+  const confirm = useConfirm();
   const t = useT();
   const rotate = useRotateOAuthAppSecret(accountId);
   const del = useDeleteOAuthApp(accountId);
@@ -209,9 +394,9 @@ function AppRow({
 
   async function onRotate() {
     if (
-      !window.confirm(
+      !(await confirm(
         t("settingsOauth.rotateConfirm", { name: app.name }),
-      )
+      ))
     )
       return;
     setError(null);
@@ -225,9 +410,9 @@ function AppRow({
 
   async function onDelete() {
     if (
-      !window.confirm(
+      !(await confirm(
         t("settingsOauth.deleteConfirm", { name: app.name }),
-      )
+      ))
     )
       return;
     setError(null);
@@ -276,7 +461,7 @@ function AppRow({
             title={t("settingsOauth.rotateSecret")}
             onClick={() => void onRotate()}
             disabled={rotate.isPending}
-            className="rounded-md p-1.5 text-fg-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <RefreshCw className="h-4 w-4" aria-hidden />
           </button>
@@ -286,7 +471,7 @@ function AppRow({
           aria-label={t("settingsOauth.editOf", { name: app.name })}
           title={t("actions.edit")}
           onClick={onEdit}
-          className="rounded-md p-1.5 text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Pencil className="h-4 w-4" aria-hidden />
         </button>
@@ -296,7 +481,7 @@ function AppRow({
           title={t("settingsOauth.delete")}
           onClick={() => void onDelete()}
           disabled={del.isPending}
-          className="rounded-md p-1.5 text-fg-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Trash2 className="h-4 w-4" aria-hidden />
         </button>

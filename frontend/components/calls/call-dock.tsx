@@ -139,6 +139,9 @@ export function CallDock({ accountId }: { accountId: string }) {
     (c) =>
       c.status === "ringing" &&
       c.can_answer &&
+      // The one I am answering: it shows as my call already, even before
+      // Meta confirms it, so its "Atender" card goes at once.
+      c.id !== session?.callId &&
       !ignored.includes(c.id) &&
       ringsForMe(c, me, busy),
   );
@@ -361,7 +364,7 @@ export function CallDock({ accountId }: { accountId: string }) {
               key={call.id}
               role="dialog"
               aria-label={t("calls.incoming")}
-              className="glass-panel flex flex-col gap-3 rounded-panel border border-glass bg-surface p-3 shadow-lg"
+              className="glass-dialog flex flex-col gap-3 rounded-md p-3"
             >
               <div className="flex items-center gap-3">
                 <span className="relative shrink-0">
@@ -379,6 +382,11 @@ export function CallDock({ accountId }: { accountId: string }) {
                   <p className="truncate text-xs text-fg-muted">
                     {t("calls.incomingFrom", { inbox: call.inbox_name ?? "WhatsApp" })}
                   </p>
+                  {call.transferred ? (
+                    <p className="truncate text-xs font-medium text-lit">
+                      {t("calls.transferredByAi")}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -408,13 +416,13 @@ export function CallDock({ accountId }: { accountId: string }) {
           {problem ? (
             <p
               role="alert"
-              className="glass-panel rounded-panel border border-glass bg-surface p-3 text-sm text-danger shadow-lg"
+              className="glass-dialog rounded-md p-3 text-sm text-danger"
             >
               {translateOr(t, problem, t("calls.problems.refused"))}
             </p>
           ) : null}
           {notice && !session ? (
-            <p className="glass-panel rounded-panel border border-glass bg-surface p-3 text-sm text-fg-muted shadow-lg">
+            <p className="glass-dialog rounded-md p-3 text-sm text-fg-muted">
               {translateOr(t, notice, t("calls.ended"))}
             </p>
           ) : null}
@@ -452,7 +460,7 @@ function ActiveCallCard({
     <div
       role="region"
       aria-label={t("calls.onCall")}
-      className="glass-panel flex flex-col gap-3 rounded-panel border border-glass bg-surface p-3 shadow-lg"
+      className="glass-dialog flex flex-col gap-3 rounded-md p-3"
     >
       <div className="flex items-center gap-3">
         <Avatar

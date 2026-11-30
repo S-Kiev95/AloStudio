@@ -1,0 +1,261 @@
+# Alertas de AloStudio. Sin Telegram configurado se ven en Grafana → Alertas.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: AloStudio
+    folder: AloStudio
+    interval: 1m
+    rules:
+      - uid: alo-no-responde
+        title: AloStudio no responde
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { gravedad: critica }
+        annotations:
+          summary: "AloStudio no responde: {{ $labels.parte }} ({{ $labels.instance }})"
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'probe_success{job="alostudio"}' }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+
+      - uid: alo-postgres-caido
+        title: Postgres no responde
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { gravedad: critica }
+        annotations: { summary: "La base de datos de AloStudio no responde." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: "pg_up" }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+
+      - uid: alo-redis-caido
+        title: Redis no responde
+        condition: C
+        for: 2m
+        noDataState: Alerting
+        execErrState: Error
+        labels: { gravedad: critica }
+        annotations: { summary: "Redis de AloStudio no responde: sin tiempo real ni tareas." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: "redis_up" }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [1] } }]
+
+      - uid: alo-disco
+        title: Disco casi lleno
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: aviso }
+        annotations: { summary: "El disco del servidor está al {{ humanize $values.A.Value }} %." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: '100 * (1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"})'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [80] } }]
+
+      - uid: alo-memoria
+        title: Memoria casi agotada
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: aviso }
+        annotations: { summary: "Queda {{ humanize $values.A.Value }} % de memoria libre en el servidor." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: "100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes"
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [10] } }]
+
+      - uid: alo-cpu
+        title: Procesador al límite
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: aviso }
+        annotations: { summary: "El procesador lleva 15 minutos por encima del 90 %." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: '100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [90] } }]
+
+      - uid: alo-cola
+        title: Cola de tareas trabada
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: aviso }
+        annotations: { summary: "Hay {{ $values.A.Value }} tareas esperando en la cola: el worker no da abasto o está caído." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model: { refId: A, instant: true, expr: 'max(redis_key_size{key="arq:queue"})' }
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [100] } }]
+
+      - uid: alo-errores-5xx
+        title: Ráfaga de errores 5xx
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: aviso }
+        annotations: { summary: "{{ $values.A.Value }} respuestas con error 5xx en 5 minutos." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 300, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({job="alostudio", servicio="backend"} |~ "HTTP/1\\.1\" 5\\d\\d" [5m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [20] } }]
+
+      - uid: alo-excepciones
+        title: Muchos errores sin manejar
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: aviso }
+        annotations: { summary: "{{ $values.A.Value }} errores de Python (Traceback) en 10 minutos. Ver GlitchTip." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({job="alostudio"} |= "Traceback" [10m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [10] } }]
+
+      - uid: alo-certificado
+        title: Certificado por vencer
+        condition: C
+        for: 1h
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: aviso }
+        annotations: { summary: "El certificado HTTPS vence en {{ humanize $values.A.Value }} días." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: '(min(probe_ssl_earliest_cert_expiry{parte="publico"}) - time()) / 86400'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: lt, params: [14] } }]
+
+      - uid: alo-ssh-ataque
+        title: Intentos de entrar por SSH
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: Error
+        labels: { gravedad: info }
+        annotations: { summary: "{{ $values.A.Value }} intentos fallidos de entrar por SSH en 10 minutos (fail2ban bloquea a los insistentes)." }
+        data:
+          - refId: A
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: loki
+            model:
+              refId: A
+              queryType: instant
+              expr: 'sum(count_over_time({servicio="ssh"} |~ "Failed password|Invalid user" [10m]))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions: [{ evaluator: { type: gt, params: [100] } }]

@@ -34,7 +34,8 @@ from app.domains.webhooks.listener import wait_for_pending_deliveries
 from app.domains.webhooks.models import Webhook
 from app.main import app
 
-pytestmark = pytest.mark.integration
+# Delivered in place, as with no worker queue: see ``no_arq_queue``.
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_arq_queue")]
 
 
 @pytest.fixture

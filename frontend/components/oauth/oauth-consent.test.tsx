@@ -101,6 +101,9 @@ describe("Pantalla de consentimiento OAuth", () => {
     expect(await screen.findByText("Mi integración")).toBeInTheDocument();
     expect(screen.getByText("Creada por Estudio X")).toBeInTheDocument();
     expect(screen.getByText("Programar y borrar publicaciones")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Tus datos viajan a Mi integración/),
+    ).toBeInTheDocument();
     expect(screen.getByText("Te va a llevar a example.com.", { exact: false })).toBeInTheDocument();
     const club = screen.getByRole("radio", { name: /Club/ });
     expect(club).toBeDisabled();
@@ -113,6 +116,25 @@ describe("Pantalla de consentimiento OAuth", () => {
       expect(assign).toHaveBeenCalledWith(`${PARAMS.redirect_uri}?code=alo_code_1&state=xyz`),
     );
     expect(submitted).toEqual({ ...PARAMS, approve: true, account_id: 1 });
+  });
+
+  it("avisa cuando la app se registró sola, con la dirección a la que vuelve", async () => {
+    consent = {
+      ...CONSENT,
+      app: { name: "Claude", client_id: PARAMS.client_id, owner_account_name: null, self_registered: true },
+    };
+    renderConsent();
+    expect(
+      await screen.findByText(
+        "Esta app se registró sola y el nombre lo eligió ella. Seguí solo si reconocés example.com.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("no muestra el aviso para una app creada en una cuenta", async () => {
+    renderConsent();
+    await screen.findByText("Mi integración");
+    expect(screen.queryByText(/se registró sola/)).not.toBeInTheDocument();
   });
 
   it("al cancelar vuelve a la app con access_denied", async () => {

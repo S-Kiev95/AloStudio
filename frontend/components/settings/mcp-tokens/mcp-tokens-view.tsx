@@ -22,6 +22,7 @@ import { SecretReveal } from "./secret-reveal";
 import { TokenForm, TokenInputAdapter } from "./token-form";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 
 const SCOPE_LABEL: Record<MCPScope, MessageKey> = Object.fromEntries(
   MCP_SCOPES.map((s) => [s.value, s.label]),
@@ -67,6 +68,10 @@ export function MCPTokensView({ accountId }: { accountId: string }) {
         {t("settingsMcp.intro")}
       </p>
 
+      <div className="rounded-md border border-glass bg-surface-2 px-3.5 py-2.5 text-xs text-fg-muted">
+        {t("settingsMcp.privacyNotice")}
+      </div>
+
       {secret ? (
         <SecretReveal
           token={secret}
@@ -108,7 +113,7 @@ export function MCPTokensView({ accountId }: { accountId: string }) {
         </Card>
       ) : null}
 
-      <div className="overflow-hidden rounded-md border border-glass bg-surface">
+      <div className="glass-card overflow-hidden rounded-md">
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
@@ -157,6 +162,7 @@ function TokenRow({
   onEdit: () => void;
   onSecret: (newSecret: string) => void;
 }) {
+  const confirm = useConfirm();
   const t = useT();
   const intlTag = useIntlTag();
   const rotate = useRotateMCPToken(accountId);
@@ -165,9 +171,9 @@ function TokenRow({
 
   async function onRotate() {
     if (
-      !window.confirm(
+      !(await confirm(
         t("settingsMcp.rotateConfirm", { name: token.name }),
-      )
+      ))
     )
       return;
     setError(null);
@@ -180,7 +186,7 @@ function TokenRow({
   }
 
   async function onDelete() {
-    if (!window.confirm(t("settingsMcp.deleteConfirm", { name: token.name }))) return;
+    if (!(await confirm(t("settingsMcp.deleteConfirm", { name: token.name })))) return;
     setError(null);
     try {
       await del.mutateAsync(token.id);
@@ -230,7 +236,7 @@ function TokenRow({
         title={t("settingsBots.rotateSecret")}
         onClick={onRotate}
         disabled={rotate.isPending}
-        className="rounded-md p-1.5 text-fg-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <RefreshCw className="h-4 w-4" aria-hidden />
       </button>
@@ -239,7 +245,7 @@ function TokenRow({
         aria-label={t("actions.edit")}
         title={t("actions.edit")}
         onClick={onEdit}
-        className="rounded-md p-1.5 text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Pencil className="h-4 w-4" aria-hidden />
       </button>
@@ -249,7 +255,7 @@ function TokenRow({
         title={t("actions.delete")}
         onClick={onDelete}
         disabled={del.isPending}
-        className="rounded-md p-1.5 text-fg-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex h-11 w-11 items-center justify-center rounded-md text-fg-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Trash2 className="h-4 w-4" aria-hidden />
       </button>

@@ -110,6 +110,8 @@ async def test_full_agent_loop_against_real_conversation(mcp_session):
             confirmed=True,
         ),
     ).perform()
+    owner.account.settings = {"external_agents": {"allow_operators": False, "draft_mode": False}}
+    mcp_session.add(owner.account)
     inbox = (
         await InboxBuilder(
             mcp_session,

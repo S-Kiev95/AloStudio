@@ -17,6 +17,10 @@ Matching, over the normalised text the migration ``0f8e5a1c2b3d`` indexes
 
 Ranked by full-text relevance, then by similarity, then newest first.
 
+What a message's voice notes say (``messages.transcript``, written by the
+transcription worker) is searched the same way, with its own indexes; a hit
+there shows its fragment and comes back with ``in_audio``.
+
 Always scoped to the account and, for agents, to the inboxes they belong
 to — the same rule as the conversation list, through
 :func:`apply_permission_scope`. Activity rows are excluded, as in the
@@ -115,7 +119,10 @@ async def search_messages(
                 Message.message_type.in_(  # type: ignore[attr-defined]
                     [MESSAGE_TYPE_INCOMING, MESSAGE_TYPE_OUTGOING]
                 ),
-                Message.content.is_not(None),  # type: ignore[union-attr]
+                or_(
+                    Message.content.is_not(None),  # type: ignore[union-attr]
+                    Message.transcript.is_not(None),  # type: ignore[union-attr]
+                ),
             )
         )
         if conversation_display_id is not None:
@@ -148,8 +155,15 @@ async def search_messages(
         row = rows.get(message_id)
         if row is None:
             continue
-        text, created_at, message_type, private, display_id, contact, inbox = row
+        text, transcript, created_at, message_type, private, display_id, contact, inbox = row
         snippet, highlights = make_snippet(text or "", terms)
+        # The fragment comes from the voice note when that is where the
+        # words are, or when the message has no text of its own.
+        in_audio = False
+        if transcript and not highlights:
+            audio_snippet, audio_highlights = make_snippet(transcript, terms)
+            if audio_highlights or not (text or "").strip():
+                snippet, highlights, in_audio = audio_snippet, audio_highlights, True
         payload.append(
             {
                 "message_id": message_id,
@@ -163,6 +177,7 @@ async def search_messages(
                 # about, with no word in common — the UI calls it related.
                 # "both": the two agree, which puts it first.
                 "match": match,
+                "in_audio": in_audio,
                 "contact": contact,
                 "inbox": inbox,
             }
@@ -171,16 +186,24 @@ async def search_messages(
 
 
 async def _text_candidates(session: AsyncSession, stmt: Any, q: str) -> list[int]:
-    content = _norm_sql(Message.content)
     q_norm = _norm_sql(literal(q))
-    tsvector = func.to_tsvector(_SPANISH, content)
     tsquery = func.websearch_to_tsquery(_SPANISH, q_norm)
-    matches = [
-        tsvector.op("@@")(tsquery),
-        content.like(func.concat("%", _norm_sql(literal(_escape_like(q))), "%")),
-    ]
-    if len(q) >= TYPO_MIN_LENGTH:
-        matches.append(content.op("%>")(q_norm))
+    fragment = func.concat("%", _norm_sql(literal(_escape_like(q))), "%")
+    typos = len(q) >= TYPO_MIN_LENGTH
+    matches: list[Any] = []
+    ranks: list[Any] = []
+    similarities: list[Any] = []
+    # The message's text and what its voice notes say: each matches through
+    # its own indexes, and the better of the two ranks the message.
+    for column in (Message.content, Message.transcript):
+        text = _norm_sql(column)
+        tsvector = func.to_tsvector(_SPANISH, text)
+        matches += [tsvector.op("@@")(tsquery), text.like(fragment)]
+        if typos:
+            matches.append(text.op("%>")(q_norm))
+        ranks.append(func.ts_rank(tsvector, tsquery))
+        similarities.append(func.word_similarity(q_norm, text))
+    if typos:
         await session.exec(
             select(
                 func.set_config(
@@ -191,8 +214,8 @@ async def _text_candidates(session: AsyncSession, stmt: Any, q: str) -> list[int
     stmt = (
         stmt.where(or_(*matches))
         .order_by(
-            func.ts_rank(tsvector, tsquery).desc(),
-            cast(func.word_similarity(q_norm, content), Float).desc(),
+            func.greatest(*ranks).desc(),
+            cast(func.greatest(*similarities), Float).desc(),
             Message.created_at.desc(),  # type: ignore[attr-defined]
         )
         .limit(CANDIDATES)
@@ -271,6 +294,7 @@ async def _details(session: AsyncSession, ids: list[int]) -> dict[int, tuple]:
         select(
             Message.id,
             Message.content,
+            Message.transcript,
             Message.created_at,
             Message.message_type,
             Message.private,
@@ -287,9 +311,10 @@ async def _details(session: AsyncSession, ids: list[int]) -> dict[int, tuple]:
     )
     out: dict[int, tuple] = {}
     for row in (await session.exec(stmt)).all():
-        mid, text, created, mtype, private, display_id, cid, cname, iid, iname = row
+        mid, text, transcript, created, mtype, private, display_id, cid, cname, iid, iname = row
         out[mid] = (
             text,
+            transcript,
             created,
             mtype,
             private,

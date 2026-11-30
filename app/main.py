@@ -9,6 +9,7 @@ from app.api.health import router as health_router
 from app.core.cable import router as cable_router
 from app.core.config import get_settings
 from app.core.db import dispose_engine
+from app.core.error_tracking import init_error_tracking
 from app.core.errors import ChatwootHTTPException, chatwoot_http_exception_handler
 from app.core.logging import configure_logging, get_logger
 from app.domains.accounts.router import router as accounts_router
@@ -19,6 +20,7 @@ from app.domains.agent_bots.router import (
 from app.domains.agent_bots.router import (
     router as agent_bots_router,
 )
+from app.domains.ai_agent.router import router as ai_agent_router
 from app.domains.appointments.router import router as appointments_router
 from app.domains.assignment_policies.router import (
     inbox_router as inbox_assignment_policy_router,
@@ -31,6 +33,8 @@ from app.domains.auth.router import resend_confirmation_router
 from app.domains.auth.router import router as auth_router
 from app.domains.auth.sso import router as auth_sso_router
 from app.domains.automation.router import router as automation_rules_router
+from app.domains.billing.router import router as billing_router
+from app.domains.billing.router import webhook_router as billing_webhook_router
 from app.domains.bulk_actions.router import router as bulk_actions_router
 from app.domains.calls.router import router as calls_router
 from app.domains.campaigns.router import router as campaigns_router
@@ -57,10 +61,10 @@ from app.domains.csat.router import router as csat_router
 from app.domains.custom_attributes.router import router as custom_attributes_router
 from app.domains.custom_views.router import router as custom_views_router
 from app.domains.decisions.router import router as decisions_router
+from app.domains.email.signatures_router import router as email_signatures_router
 from app.domains.email.templates_router import router as email_templates_router
 from app.domains.facebook.connect_router import router as facebook_connect_router
 from app.domains.facebook.router import router as facebook_webhook_router
-from app.domains.ai_agent.router import router as ai_agent_router
 from app.domains.google_calendar.router import router as google_calendar_router
 from app.domains.handoff.router import router as handoff_router
 from app.domains.help_assistant.router import router as help_assistant_router
@@ -130,6 +134,9 @@ from app.domains.whatsapp.business_router import (
     router as whatsapp_business_router,
 )
 from app.domains.whatsapp.catalog_router import router as whatsapp_catalog_router
+from app.domains.whatsapp.embedded_signup_router import (
+    router as whatsapp_embedded_signup_router,
+)
 from app.domains.whatsapp.router import router as whatsapp_webhook_router
 from app.domains.whatsapp.templates_router import (
     router as whatsapp_templates_router,
@@ -143,6 +150,7 @@ from app.domains.working_hours.router import (
 from app.domains.writing_assist.router import router as writing_assist_router
 from app.mcp.http import MCP_PATH
 from app.mcp.http import build_http_app as build_mcp_http_app
+from app.mcp.router import external_agents_router
 from app.mcp.router import router as mcp_tokens_router
 
 
@@ -170,6 +178,9 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        from app.mcp.context import dispose_mcp_engines
+
+        await dispose_mcp_engines()
         await dispose_engine()
         # The realtime broadcaster's underlying ``redis.asyncio.Redis``
         # client is bound to the event loop active at first-use. Our
@@ -184,6 +195,7 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    init_error_tracking("backend")
     # The MCP server is served by this same app at /mcp (app.mcp.http); its
     # session manager starts and stops with our lifespan.
     mcp_http_app = build_mcp_http_app()
@@ -197,7 +209,8 @@ def create_app() -> FastAPI:
     # i.e. unwrapped (no FastAPI ``"detail"`` key). See the docstring
     # on the marker class for context.
     app.add_exception_handler(
-        ChatwootHTTPException, chatwoot_http_exception_handler  # type: ignore[arg-type]
+        ChatwootHTTPException,
+        chatwoot_http_exception_handler,  # type: ignore[arg-type]
     )
     # Request-id middleware (Phase 10.3) — reads/mints ``X-Request-Id``
     # and binds it onto the structured-log context so every log entry
@@ -252,6 +265,7 @@ def create_app() -> FastAPI:
     # Account-scoped Bearer tokens consumed by the MCP server for AI
     # agents; this is the dashboard side admins use to manage them.
     app.include_router(mcp_tokens_router)
+    app.include_router(external_agents_router)
     # OAuth 2.0 (AloStudio as authorization server): an account's apps,
     # each user's approved apps, the consent, and the endpoints the apps
     # call (token, revoke, discovery). The tokens work on /mcp.
@@ -313,9 +327,13 @@ def create_app() -> FastAPI:
     # — verify-token handshake (GET) + payload receive (POST). Auth
     # is per-channel via ``provider_config['webhook_verify_token']``.
     app.include_router(whatsapp_webhook_router)
+    app.include_router(billing_router)
+    app.include_router(billing_webhook_router)
     # WhatsApp template listing + sync — the campaign composer picks an
     # approved template + fills its {{n}} variables.
     app.include_router(whatsapp_templates_router)
+    # WhatsApp Embedded Signup (F2): a client connects its own number.
+    app.include_router(whatsapp_embedded_signup_router)
     app.include_router(whatsapp_business_router)
     app.include_router(whatsapp_catalog_router)
     app.include_router(usage_router)
@@ -335,6 +353,7 @@ def create_app() -> FastAPI:
     # Instagram comment moderation (feat/instagram-graph I.7). admin-only.
     # List/post/reply/hide/delete comments on owned media.
     app.include_router(email_templates_router)
+    app.include_router(email_signatures_router)
     app.include_router(installation_router)
     app.include_router(instagram_comments_router)
     # Comment auto-reply config + prepared-answer library. admin-only.

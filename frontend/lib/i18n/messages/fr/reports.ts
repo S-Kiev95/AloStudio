@@ -53,6 +53,15 @@ export const reports: Strings<typeof es> = {
     none: "Aucune conversation",
     one: "1 conversation",
     many: "{count} conversations",
+    less: "Moins",
+    more: "Plus",
+    peakHour: "Pic",
+  },
+  chart: {
+    peak: "Max.",
+    today: "Auj.",
+    average: "Moy.",
+    total: "Total",
   },
   metricNames: {
     conversations_count: "Conversations",
@@ -64,14 +73,14 @@ export const reports: Strings<typeof es> = {
     reply_time: "Temps de réponse",
   },
   scopes: {
-    agent: "Agents",
+    agent: "Opérateurs",
     team: "Équipes",
     inbox: "Boîtes de réception",
     label: "Étiquettes",
     ad: "Annonces",
   },
   scopeEntity: {
-    agent: "Agent",
+    agent: "Opérateur",
     team: "Équipe",
     inbox: "Boîte de réception",
     label: "Étiquette",

@@ -219,6 +219,7 @@ async def test_the_code_flow_with_pkce_refresh_and_revocation(client, db_session
         "name": "Mi integración",
         "client_id": app_json["client_id"],
         "owner_account_name": owner.account.name,
+        "self_registered": False,
     }
     assert (preview["scope"], preview["redirect_uri"]) == ("write", CALLBACK)
     assert preview["accounts"] == [
@@ -360,13 +361,24 @@ async def test_the_consent_checks_the_request_and_the_role(client, db_session):
         query = parse_qs(urlsplit(body["redirect_to"]).query)
         assert (query["error"], query["state"]) == ([error], ["xyz"])
 
-    # An agent cannot let an app write in that account (but can let it read).
-    preview = (await client.get(url, headers=agent_h, params=params)).json()
+    # By default allow_operators is False: an operator cannot grant any OAuth connection.
+    preview = (await client.get(url, headers=agent_h, params=params | {"scope": "read"})).json()
     shared = next(a for a in preview["accounts"] if a["id"] == owner.account.id)
     assert (shared["role"], shared["can_grant"]) == ("agent", False)
+    r = await client.post(
+        url, headers=agent_h, json=params | {"scope": "read", "account_id": owner.account.id, "approve": True}
+    )
+    assert r.status_code == 403 and r.json()["message"]
+
+    # Once an administrator enables allow_operators, an operator can grant read & operate, never write/admin_write.
+    await client.put(
+        f"/api/v1/accounts/{owner.account.id}/external_agents",
+        headers=h,
+        json={"allow_operators": True},
+    )
     r = await client.post(url, headers=agent_h, json=params | {"account_id": owner.account.id, "approve": True})
     assert r.status_code == 403 and r.json()["message"]
-    code = await _code(client, agent_h, app_json, owner.account.id, challenge, scope="read")
+    code = await _code(client, agent_h, app_json, owner.account.id, challenge, scope="operate")
     assert code.startswith("alo_code_")
     r = await client.post(url, headers=h, json=params | {"account_id": 999999, "approve": True})
     assert r.status_code == 403
@@ -396,9 +408,16 @@ async def test_the_scope_follows_the_users_role_and_membership(client, db_sessio
     membership.role = ACCOUNT_USER_ROLE_AGENT
     db_session.add(membership)
     await db_session.flush()
+    # With allow_operators False (default), a demoted operator's OAuth token stops working.
+    assert await _resolves(db_session, tokens["access_token"]) is None
+
+    # With allow_operators True, the demoted operator's write token is capped down to operate.
+    owner.account.settings = {"external_agents": {"allow_operators": True, "draft_mode": True}}
+    db_session.add(owner.account)
+    await db_session.flush()
     agent_ctx = await _resolves(db_session, tokens["access_token"])
-    assert agent_ctx.scope == "read"
-    # It acts as that agent: their inboxes only, like the panel.
+    assert agent_ctx.scope == "operate"
+    # It acts as that operator: their inboxes only, like the panel.
     assert agent_ctx.user_scoped is True
 
     await db_session.delete(membership)
@@ -464,3 +483,96 @@ async def test_discovery_and_the_mcp_gate(client):
         )
     # Other paths are untouched by the gate.
     assert (await client.get("/no-such-route")).json() == {"detail": "Not Found"}
+
+
+async def test_dynamic_client_registration_and_loopback_port_flow(client, db_session):
+    owner, h = await _seed(db_session, "-dcr")
+    reg = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "Claude Code CLI",
+            "redirect_uris": ["http://127.0.0.1/callback"],
+            "grant_types": ["authorization_code", "refresh_token"],
+            "response_types": ["code"],
+            "token_endpoint_auth_method": "none",
+        },
+    )
+    assert reg.status_code == 201, reg.text
+    dcr_app = reg.json()
+    assert dcr_app["client_id"].startswith("alo_app_")
+
+    # A page of a trusted domain is not a callback: it may redirect anywhere.
+    phishing = await client.post(
+        "/oauth/register",
+        json={
+            "client_name": "Claude",
+            "redirect_uris": ["https://www.google.com/url?q=https://evil.example/cb"],
+        },
+    )
+    assert (phishing.status_code, phishing.json()["error"]) == (400, "invalid_redirect_uri")
+
+    # The consent screen warns that the name is the app's own claim.
+    preview = (
+        await client.get(
+            "/api/v1/oauth/authorize",
+            headers=h,
+            params={
+                "response_type": "code",
+                "client_id": dcr_app["client_id"],
+                "redirect_uri": "http://127.0.0.1:54981/callback",
+                "scope": "read",
+                "state": "s0",
+                "code_challenge": "c" * 43,
+                "code_challenge_method": "S256",
+            },
+        )
+    ).json()
+    assert preview["app"]["self_registered"] is True
+    assert preview["app"]["owner_account_name"] is None
+
+    # Dynamic port on 127.0.0.1 is accepted in /authorize and strictly bound on /oauth/token.
+    dynamic_cb = "http://127.0.0.1:54981/callback"
+    verifier, challenge = _pkce()
+    auth_resp = await client.post(
+        "/api/v1/oauth/authorize",
+        headers=h,
+        json={
+            "response_type": "code",
+            "client_id": dcr_app["client_id"],
+            "redirect_uri": dynamic_cb,
+            "scope": "operate",
+            "state": "s1",
+            "code_challenge": challenge,
+            "code_challenge_method": "S256",
+            "account_id": owner.account.id,
+            "approve": True,
+        },
+    )
+    assert auth_resp.status_code == 200, auth_resp.text
+    code = parse_qs(urlsplit(auth_resp.json()["redirect_to"]).query)["code"][0]
+
+    wrong_port = await client.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "client_id": dcr_app["client_id"],
+            "code": code,
+            "redirect_uri": "http://127.0.0.1:54982/callback",
+            "code_verifier": verifier,
+        },
+    )
+    assert (wrong_port.status_code, wrong_port.json()["error"]) == (400, "invalid_grant")
+
+    tok = await client.post(
+        "/oauth/token",
+        data={
+            "grant_type": "authorization_code",
+            "client_id": dcr_app["client_id"],
+            "code": code,
+            "redirect_uri": dynamic_cb,
+            "code_verifier": verifier,
+        },
+    )
+    assert tok.status_code == 200, tok.text
+    assert tok.json()["scope"] == "operate"
+

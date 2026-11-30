@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { relativeTime } from "@/lib/time";
 
 import { LOCALES, resolveLocale } from "./config";
+import { MESSAGES } from "./dictionaries";
 import { es } from "./messages/es";
-import { createTranslate, MESSAGES, type MessageKey } from "./translate";
+import { createTranslate, type MessageKey } from "./translate";
 
 function keys(obj: object, prefix = ""): string[] {
   return Object.entries(obj).flatMap(([k, v]) =>

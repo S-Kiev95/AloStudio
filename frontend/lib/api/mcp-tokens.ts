@@ -3,13 +3,18 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch } from "./fetcher";
 
-export type MCPScope = "read" | "write" | "admin";
+export type MCPScope = "read" | "operate" | "write" | "admin";
 
 export const MCP_SCOPES: { value: MCPScope; label: MessageKey; hint: MessageKey }[] = [
   {
     value: "read",
     label: "settingsMcp.scopes.read",
     hint: "settingsMcp.scopeHints.read",
+  },
+  {
+    value: "operate",
+    label: "settingsMcp.scopes.operate",
+    hint: "settingsMcp.scopeHints.operate",
   },
   {
     value: "write",

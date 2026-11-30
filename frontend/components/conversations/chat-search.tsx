@@ -59,7 +59,7 @@ export function ChatSearch({
           type="button"
           onClick={onClose}
           aria-label={t("conversations.view.closeSearch")}
-          className="inline-flex h-7 w-7 items-center justify-center rounded-control text-fg-muted hover:bg-hover-glass hover:text-fg"
+          className="relative inline-flex h-8 w-8 items-center justify-center rounded-control text-fg-muted after:absolute after:-inset-1.5 after:content-[''] hover:bg-hover-glass hover:text-fg"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>
@@ -90,6 +90,11 @@ export function ChatSearch({
                     {hit.match === "meaning" ? (
                       <span className="rounded-pill bg-primary/15 px-1.5 text-fg">
                         {t("conversations.list.related")}
+                      </span>
+                    ) : null}
+                    {hit.in_audio ? (
+                      <span className="rounded-pill bg-surface-2 px-1.5 text-fg-muted">
+                        {t("conversations.list.voiceNote")}
                       </span>
                     ) : null}
                   </div>

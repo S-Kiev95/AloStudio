@@ -2,7 +2,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch } from "./fetcher";
 
-export type OAuthScope = "read" | "write";
+export type OAuthScope = "read" | "operate" | "admin_write" | "write";
+
+export type ExternalAgentsSettings = {
+  allow_operators: boolean;
+  draft_mode: boolean;
+  can_connect: boolean;
+  mcp_url: string;
+  endpoints: OAuthEndpoints;
+};
 
 /** An account's registered app (no secret). */
 export type OAuthApp = {
@@ -52,7 +60,12 @@ export type OAuthConsentAccount = {
 };
 
 export type OAuthConsent = {
-  app: { name: string; client_id: string; owner_account_name: string | null };
+  app: {
+    name: string;
+    client_id: string;
+    owner_account_name: string | null;
+    self_registered?: boolean;
+  };
   scope: OAuthScope;
   redirect_uri: string;
   accounts: OAuthConsentAccount[];
@@ -184,5 +197,31 @@ export function useSubmitOAuthConsent() {
         method: "POST",
         body: JSON.stringify(answer),
       }),
+  });
+}
+
+function externalAgentsBase(accountId: string): string {
+  return `/api/v1/accounts/${accountId}/external_agents`;
+}
+
+export function useExternalAgentsSettings(accountId: string, enabled = true) {
+  return useQuery({
+    queryKey: ["external-agents", accountId],
+    queryFn: () => apiFetch<ExternalAgentsSettings>(externalAgentsBase(accountId)),
+    enabled,
+  });
+}
+
+export function useUpdateExternalAgentsSettings(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: { allow_operators?: boolean; draft_mode?: boolean }) =>
+      apiFetch<ExternalAgentsSettings>(externalAgentsBase(accountId), {
+        method: "PUT",
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: (next) => {
+      qc.setQueryData(["external-agents", accountId], next);
+    },
   });
 }

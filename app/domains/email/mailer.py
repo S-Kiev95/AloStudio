@@ -26,23 +26,30 @@ logo, plus the message's attachments as MIME parts
 
 Auth-failure / connection-failure handling: we trap exceptions inside
 :func:`send_email_reply` and log + flag them, never raising into the
-caller. The Rails mailer does the same via ``ConversationReplyEmail
-Worker`` retrying with exponential backoff — we'll port the retry
-loop with the IMAP fetch job in 5b.4 since both share the worker
-infrastructure.
+caller.
+
+Delivery runs in the worker, like Rails' ``ConversationReplyEmailWorker``:
+the request that saves the reply only queues it, once committed
+(:func:`send_email_reply_after_commit`), and :func:`send_email_reply_task`
+sends it and retries a failed connection twice. An SMTP server can take
+the whole 20 s timeout, and the reply used to wait for it (audit of
+2026-11-26, H7).
 """
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import secrets
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime, formataddr
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Literal
 
 import aiosmtplib
+from sqlalchemy import event
+from sqlalchemy.orm import Session
 
 from app.domains.conversations.models import (
     MESSAGE_TYPE_INCOMING,
@@ -51,6 +58,7 @@ from app.domains.conversations.models import (
     Message,
 )
 from app.domains.email.attachments import fetch_attachments
+from app.domains.email.signatures_service import resolve_signatures
 from app.domains.email.template import render_plain, render_template
 from app.domains.email.templates_service import resolve_html
 from app.domains.inboxes.models import EmailChannel
@@ -59,6 +67,10 @@ if TYPE_CHECKING:  # pragma: no cover
     from sqlmodel.ext.asyncio.session import AsyncSession
 
 log = logging.getLogger(__name__)
+
+# What happened to one reply: ``failed`` is the only one worth retrying (the
+# server did not take it); ``skipped`` means there was nothing to send.
+EmailReplyOutcome = Literal["sent", "skipped", "failed"]
 
 
 # ---------------------------------------------------------------------------
@@ -125,9 +137,7 @@ def build_references(
     """
     domain = _email_domain(channel)
     refs: list[str] = []
-    refs.append(
-        f"<account/{conversation.account_id}/conversation/{conversation.uuid}@{domain}>"
-    )
+    refs.append(f"<account/{conversation.account_id}/conversation/{conversation.uuid}@{domain}>")
     # Walk prior outbound messages on this conversation, oldest first,
     # picking up the Message-IDs we stamped on source_id. We avoid a
     # DB hit here — the caller passes the ordered list when relevant.
@@ -191,12 +201,12 @@ async def send_email_reply(
     message: Message,
     conversation: Conversation,
     channel: EmailChannel,
-) -> bool:
+) -> EmailReplyOutcome:
     """Build + send the email + stamp the Message-ID on ``source_id``.
 
-    Returns ``True`` on success, ``False`` on a transport / config
-    error (logged, never raised — the caller must not break the
-    request because the mail server is down).
+    Returns ``sent``; ``skipped`` when there is nothing to send (SMTP off
+    or incomplete, no recipient); ``failed`` when the server did not take
+    it. Logged, never raised.
 
     Pre-conditions:
       * ``channel.smtp_enabled`` is True with a host triplet set.
@@ -212,16 +222,14 @@ async def send_email_reply(
       * ``message.source_id`` is set to the stamped Message-ID.
     """
     if not channel.smtp_enabled:
-        log.info(
-            "email.reply.skip reason=smtp_disabled message_id=%s", message.id
-        )
-        return False
+        log.info("email.reply.skip reason=smtp_disabled message_id=%s", message.id)
+        return "skipped"
     if not (channel.smtp_address and channel.smtp_port and channel.smtp_login):
         log.warning(
             "email.reply.skip reason=missing_smtp_config message_id=%s",
             message.id,
         )
-        return False
+        return "skipped"
 
     contact = conversation.contact
     if contact is None or not _is_valid_email(contact.email):
@@ -229,21 +237,27 @@ async def send_email_reply(
             "email.reply.skip reason=no_contact_email message_id=%s",
             message.id,
         )
-        return False
+        return "skipped"
 
     # Resolve sender name — per-message ``sender`` first (the resolved
     # User stashed by ``_attach_resolved_sender`` in 4a), then the
     # conversation assignee.
     sender_obj = getattr(message, "_resolved_sender", None)
     sender_name = (
-        getattr(sender_obj, "available_name", None)
-        or getattr(sender_obj, "name", None)
-        or None
+        getattr(sender_obj, "available_name", None) or getattr(sender_obj, "name", None) or None
     )
-    # The agent's own sign-off, set on their profile. Distinct from the
-    # mailbox's: one is who wrote the reply, the other is the institution
-    # it came from, and a reply usually wants both.
-    agent_signature = getattr(sender_obj, "message_signature", None) or ""
+    sender_user_id = getattr(sender_obj, "id", None)
+
+    # Resolve rich + plain signatures for both the replying user and the
+    # organisation, falling back to ``users.message_signature`` and
+    # ``channel_email.signature`` (escaped plain text) when no designed
+    # signature exists.
+    signatures = await resolve_signatures(
+        session,
+        account_id=conversation.account_id,
+        user=sender_obj,
+        channel=channel,
+    )
 
     # The most recent inbound on this conversation — needed for
     # In-Reply-To. Cheap query because messages.conversation_id is
@@ -278,9 +292,7 @@ async def send_email_reply(
         or 0
     )
 
-    msg_id_header = build_message_id(
-        conversation=conversation, message=message, channel=channel
-    )
+    msg_id_header = build_message_id(conversation=conversation, message=message, channel=channel)
     in_reply_to = build_in_reply_to(
         conversation=conversation,
         channel=channel,
@@ -292,9 +304,7 @@ async def send_email_reply(
         last_incoming=last_incoming,
         in_reply_to=in_reply_to,
     )
-    subject = build_subject(
-        conversation=conversation, chat_message_count=chat_message_count
-    )
+    subject = build_subject(conversation=conversation, chat_message_count=chat_message_count)
 
     mail = EmailMessage()
     mail["From"] = _from_address(channel, sender_name=sender_name)
@@ -310,21 +320,33 @@ async def send_email_reply(
     mail.set_content(
         render_plain(
             body=body,
-            signature=channel.signature or "",
-            agent_signature=agent_signature,
+            signature=signatures.org_plain,
+            agent_signature=signatures.user_plain,
         )
     )
-    # A mailbox may point at one of the account's shared templates; if it
-    # does not, this resolves to its own ``template_html`` and nothing
-    # about the send changes.
-    template_html = await resolve_html(session, channel=channel)
+    # Template selection rule for outgoing replies:
+    #   1. The replying user's personal template marked as default
+    #      (``email_templates.user_id == sender_user_id`` and ``is_default``).
+    #   2. The mailbox's linked organisation template
+    #      (``channel.email_template_id``).
+    #   3. The mailbox's own ``channel.template_html``.
+    #   4. Empty string → built-in default layout (:func:`render_html`).
+    template_html = await resolve_html(
+        session,
+        channel=channel,
+        account_id=conversation.account_id,
+        sender_user_id=sender_user_id,
+    )
     mail.add_alternative(
         render_template(
             template=template_html,
             body=body,
             signature=channel.signature or "",
             logo_url=channel.logo_url or "",
-            agent_signature=agent_signature,
+            agent_signature=signatures.user_plain,
+            user_signature_html=signatures.user_html,
+            org_signature_html=signatures.org_html,
+            append_signature_if_missing=True,
         ),
         subtype="html",
     )
@@ -348,8 +370,7 @@ async def send_email_reply(
             username=channel.smtp_login or None,
             password=channel.smtp_password or None,
             use_tls=channel.smtp_enable_ssl_tls,
-            start_tls=channel.smtp_enable_starttls_auto
-            and not channel.smtp_enable_ssl_tls,
+            start_tls=channel.smtp_enable_starttls_auto and not channel.smtp_enable_ssl_tls,
             timeout=20.0,
         )
     except (aiosmtplib.SMTPException, OSError, TimeoutError) as exc:
@@ -359,7 +380,7 @@ async def send_email_reply(
             message.id,
             exc,
         )
-        return False
+        return "failed"
 
     # Stamp the Message-ID (without the angle brackets — the ingest
     # parser strips them too) so the reply threads under the same
@@ -374,7 +395,136 @@ async def send_email_reply(
         conversation.id,
         message.id,
     )
-    return True
+    return "sent"
+
+
+# ---------------------------------------------------------------------------
+# Sending from the worker, after commit
+# ---------------------------------------------------------------------------
+# The same contract as the webhooks (``app.domains.webhooks.listener``): a
+# reply waits for the outermost commit, so the worker finds the message,
+# and is dropped when the transaction, or the savepoint it was raised in,
+# rolls back.
+EMAIL_REPLY_MAX_TRIES = 3
+# Between the tries of a reply the server refused or never answered.
+_RETRY_DEFER_SECONDS = (30, 120)
+_PENDING_KEY = "email_replies_after_commit"
+_in_flight: set[asyncio.Task[None]] = set()
+
+
+def send_email_reply_after_commit(session: AsyncSession, *, message_id: int) -> None:
+    """Queue the reply to ``message_id`` for the worker once this commits."""
+    sync = session.sync_session
+    transaction = sync.get_nested_transaction() or sync.get_transaction()
+    sync.info.setdefault(_PENDING_KEY, []).append((transaction, message_id))
+
+
+def _within(transaction: Any, closed: Any) -> bool:
+    while transaction is not None:
+        if transaction is closed:
+            return True
+        transaction = transaction.parent
+    return False
+
+
+@event.listens_for(Session, "after_soft_rollback")
+def _drop_rolled_back_replies(session: Session, previous_transaction: Any) -> None:
+    pending = session.info.get(_PENDING_KEY)
+    if pending:
+        session.info[_PENDING_KEY] = [
+            (tx, message_id)
+            for tx, message_id in pending
+            if not _within(tx, previous_transaction)
+        ]
+
+
+@event.listens_for(Session, "after_commit")
+def _enqueue_committed_replies(session: Session) -> None:
+    pending = session.info.pop(_PENDING_KEY, None)
+    if not pending:
+        return
+    task = asyncio.get_running_loop().create_task(
+        _enqueue_all([message_id for _, message_id in pending])
+    )
+    _in_flight.add(task)
+    task.add_done_callback(_in_flight.discard)
+
+
+async def _enqueue_all(message_ids: list[int]) -> None:
+    for message_id in message_ids:
+        try:
+            await enqueue_email_reply(message_id)
+        except Exception:
+            log.exception("email.reply.after_commit_failed message_id=%s", message_id)
+
+
+async def enqueue_email_reply(message_id: int) -> None:
+    """Hand the reply to the worker. With no reachable queue (dev without a
+    worker) it is sent here instead, once, as before."""
+    from arq import create_pool
+    from arq.connections import RedisSettings
+
+    from app.core.config import get_settings
+
+    try:
+        pool = await create_pool(RedisSettings.from_dsn(get_settings().arq_redis_url))
+    except Exception as exc:  # noqa: BLE001
+        log.warning(
+            "email.reply.enqueue.no_pool message_id=%s err=%s - sending inline",
+            message_id,
+            exc,
+        )
+        await _send_inline(message_id)
+        return
+    try:
+        # One job per message: a second enqueue of the same reply is a no-op.
+        await pool.enqueue_job(
+            "send_email_reply_task", message_id, _job_id=f"email-reply:{message_id}"
+        )
+    finally:
+        await pool.aclose()
+
+
+async def _send_inline(message_id: int) -> None:
+    from app.core.db import get_session_factory
+    from app.domains.conversations.service import deliver_email_reply
+
+    try:
+        async with get_session_factory()() as session:
+            await deliver_email_reply(session, message_id=message_id)
+            await session.commit()
+    except Exception:
+        log.exception("email.reply.inline_failed message_id=%s", message_id)
+
+
+async def send_email_reply_task(ctx: dict[str, Any], message_id: int) -> dict[str, Any]:
+    """ARQ task body: send one reply, retrying when the server failed it."""
+    from arq.worker import Retry
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlmodel.ext.asyncio.session import AsyncSession as _AsyncSession
+
+    from app.core.config import get_settings
+    from app.domains.conversations.service import deliver_email_reply
+
+    engine = ctx.get("engine")
+    if engine is None:
+        engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
+    sessionmaker = async_sessionmaker(
+        bind=engine, class_=_AsyncSession, expire_on_commit=False, autoflush=False
+    )
+    async with sessionmaker() as session:
+        outcome = await deliver_email_reply(session, message_id=message_id)
+        await session.commit()
+    job_try = int(ctx.get("job_try", 1))
+    if outcome == "failed" and job_try < EMAIL_REPLY_MAX_TRIES:
+        raise Retry(defer=_RETRY_DEFER_SECONDS[job_try - 1])
+    return {"message_id": message_id, "outcome": outcome}
+
+
+async def wait_for_pending_email_replies() -> None:
+    """Await the post-commit enqueues still running (tests, shutdown)."""
+    if _in_flight:
+        await asyncio.gather(*list(_in_flight), return_exceptions=True)
 
 
 def fresh_message_id_token() -> str:
@@ -385,10 +535,16 @@ def fresh_message_id_token() -> str:
 
 
 __all__ = [
+    "EMAIL_REPLY_MAX_TRIES",
+    "EmailReplyOutcome",
     "build_in_reply_to",
     "build_message_id",
     "build_references",
     "build_subject",
+    "enqueue_email_reply",
     "fresh_message_id_token",
     "send_email_reply",
+    "send_email_reply_after_commit",
+    "send_email_reply_task",
+    "wait_for_pending_email_replies",
 ]

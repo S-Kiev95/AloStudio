@@ -59,9 +59,9 @@ class _RecBroadcaster:
 def test_handler_dict_covers_4b_subset() -> None:
     """Pin the active handler set across 4b.
 
-    4b.1 added five events, 4b.5 added the two ``typing_*`` events.
-    If the dict drifts from this set the test fails so the divergence
-    is intentional.
+    4b.1 added five events, 4b.5 added the two ``typing_*`` events, F8
+    ``message.updated`` (a voice note got its text). If the dict drifts
+    from this set the test fails so the divergence is intentional.
     """
     assert set(_HANDLERS.keys()) == {
         ev.CONVERSATION_CREATED,
@@ -70,6 +70,7 @@ def test_handler_dict_covers_4b_subset() -> None:
         ev.CONVERSATION_TYPING_ON,
         ev.CONVERSATION_TYPING_OFF,
         ev.MESSAGE_CREATED,
+        ev.MESSAGE_UPDATED,
         ev.FIRST_REPLY_CREATED,
     }
 

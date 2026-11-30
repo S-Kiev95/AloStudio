@@ -25,6 +25,10 @@ from app.domains.publishing.presenters import (
 )
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
+from app.mcp.scopes import (
+    ensure_plan_allows_publication,
+    ensure_plan_allows_publishing_channels,
+)
 
 
 def _as_value_error(exc: ChatwootHTTPException) -> ValueError:
@@ -143,6 +147,9 @@ def register(mcp: FastMCP) -> None:
         """
         ctx = current_mcp_context()
         assert ctx.account.id is not None
+        await ensure_plan_allows_publishing_channels(
+            ctx.session, account_id=ctx.account.id, channel_ids=channel_ids
+        )
         per_channel = settings or {}
         try:
             publication = await svc.create_publication(
@@ -234,7 +241,16 @@ def register(mcp: FastMCP) -> None:
         as create_publication), date (ISO 8601) or channels. Fields left out
         stay as they are. A date in the past sends it now."""
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
         publication = await _publication(publication_id, for_update=True)
+        if channel_ids is not None:
+            await ensure_plan_allows_publishing_channels(
+                ctx.session, account_id=ctx.account.id, channel_ids=channel_ids
+            )
+        else:
+            await ensure_plan_allows_publication(
+                ctx.session, account_id=ctx.account.id, publication=publication
+            )
         payload: dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
@@ -258,7 +274,11 @@ def register(mcp: FastMCP) -> None:
         """Send again the channels that failed in a publication (the ones
         already published stay). It goes out right away."""
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
         publication = await _publication(publication_id, for_update=True)
+        await ensure_plan_allows_publication(
+            ctx.session, account_id=ctx.account.id, publication=publication
+        )
         updated = await svc.retry_publication(ctx.session, publication=publication)
         await svc.publish_now_if_due(ctx.session, updated)
         return await present_one_publication(ctx.session, updated)

@@ -1,13 +1,21 @@
 "use client";
 
-import { Megaphone, Search, SlidersHorizontal, X } from "lucide-react";
+import {
+  ChevronRight,
+  ChevronsRight,
+  type LucideIcon,
+  Megaphone,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isVoiceCallMessage, useVoiceCallPreview } from "@/components/calls/voice-call-message";
 import { Avatar } from "@/components/ui/avatar";
-import { selectClassName } from "@/components/ui/select";
+import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
 import {
   type Conversation,
@@ -33,6 +41,8 @@ import { ConversationFilters } from "./conversation-filters";
 import { Highlighted } from "./highlighted";
 import { PanelLeftClose, useInboxPanels } from "./inbox-shell";
 import { useLocale, useT } from "@/lib/i18n/provider";
+import type { MessageKey } from "@/lib/i18n/translate";
+import { animateRowIgnite } from "@/lib/motion/neon-motion";
 
 const STATUS_PILLS = [
   { key: "open", label: "conversations.list.status.open" },
@@ -143,11 +153,47 @@ export function ConversationList({ accountId }: { accountId: string }) {
   );
   const active = searching ? searchQ : filtering ? filterQ : indexQ;
 
-  const items: Conversation[] = searching
-    ? []
-    : filtering
-      ? (filterQ.data?.payload ?? [])
-      : (indexQ.data?.data.payload ?? []);
+  const items: Conversation[] = useMemo(
+    () =>
+      searching
+        ? []
+        : filtering
+          ? (filterQ.data?.payload ?? [])
+          : (indexQ.data?.data.payload ?? []),
+    [searching, filtering, filterQ.data?.payload, indexQ.data?.data.payload],
+  );
+
+  // Flash newly arrived realtime rows once with the Ignition Rule cobalt glow
+  // without lighting up the initial fetch or filter changes.
+  const listRef = useRef<HTMLUListElement>(null);
+  const seenConvIdsRef = useRef<Set<number> | null>(null);
+  const listFilterKeyRef = useRef<string>("");
+  const listFilterKey = `${accountId}|${status}|${assigneeType ?? ""}|${inboxId ?? ""}|${channelType ?? ""}|${page}|${filtering ? JSON.stringify(filters) : ""}`;
+
+  useEffect(() => {
+    if (listFilterKeyRef.current !== listFilterKey) {
+      listFilterKeyRef.current = listFilterKey;
+      seenConvIdsRef.current = null;
+    }
+    if (active.isLoading || searching) return;
+    if (seenConvIdsRef.current === null) {
+      seenConvIdsRef.current = new Set(items.map((c) => c.id));
+      return;
+    }
+    const cleanups: (() => void)[] = [];
+    for (const c of items) {
+      if (!seenConvIdsRef.current.has(c.id)) {
+        seenConvIdsRef.current.add(c.id);
+        const rowEl = listRef.current?.querySelector<HTMLElement>(
+          `[data-conversation-row="${c.id}"]`,
+        );
+        if (rowEl) cleanups.push(animateRowIgnite(rowEl));
+      }
+    }
+    return () => {
+      for (const cancel of cleanups) cancel();
+    };
+  }, [items, active.isLoading, searching, listFilterKey]);
 
   const meta = searching
     ? undefined // message hits have no per-assignee counts
@@ -287,7 +333,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
       </div>
 
       {/* Search, status pills, inbox selector, and active toolbars */}
-      <div className="shrink-0 space-y-2.5 border-b border-glass p-3">
+      <div className="shrink-0 space-y-2 border-b border-glass p-2.5">
         <div className="flex gap-1.5">
           <div className="relative min-w-0 flex-1">
             <Search
@@ -349,7 +395,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
         </div>
 
         {/* Status pills */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1">
           {STATUS_PILLS.map((pill) => {
             const isActive = !searching && !filtering && status === pill.key;
             return (
@@ -365,7 +411,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
                   clearSelected();
                 }}
                 className={cn(
-                  "rounded-pill border px-2.5 py-1 text-xs font-medium transition-colors",
+                  "rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
                   isActive
                     ? "border-neon bg-focused text-lit"
@@ -378,43 +424,42 @@ export function ConversationList({ accountId }: { accountId: string }) {
           })}
         </div>
 
-        {/* Channel and inbox selectors: picking a channel narrows the
+        {/* Channel and inbox selectors on one compact row so the first chats
+            sit higher in the 320px rail: picking a channel narrows the
             inboxes to that channel's and starts over from all of them. */}
-        <div className="space-y-2">
-          <select
+        <div
+          data-testid="conversation-filter-selects"
+          className="grid grid-cols-2 gap-1.5"
+        >
+          <Listbox
+            size="sm"
+            className="w-full min-w-0"
             aria-label={t("conversations.filters.attr.channel")}
             value={channelType ?? ""}
-            onChange={(e) => {
-              const v = e.target.value;
+            onChange={(v) => {
               setParams({ channel: v || null, inbox_id: null, page: null }, true);
               clearSelected();
             }}
-            className={cn(selectClassName("sm"), "w-full min-w-0")}
-          >
-            <option value="">{t("conversations.list.allChannels")}</option>
-            {channelOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <select
+            options={[
+              { value: "", label: t("conversations.list.allChannels") },
+              ...channelOptions.map((option) => ({ value: option.value, label: option.label })),
+            ]}
+          />
+          <Listbox
+            size="sm"
+            align="end"
+            className="w-full min-w-0"
             aria-label={t("conversations.list.inboxLabel")}
             value={inboxId != null ? String(inboxId) : ""}
-            onChange={(e) => {
-              const v = e.target.value;
+            onChange={(v) => {
               setParams({ inbox_id: v || null, page: null }, true);
               clearSelected();
             }}
-            className={cn(selectClassName("sm"), "w-full min-w-0")}
-          >
-            <option value="">{t("conversations.list.allInboxes")}</option>
-            {channelInboxes.map((inbox) => (
-              <option key={inbox.id} value={String(inbox.id)}>
-                {inbox.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: t("conversations.list.allInboxes") },
+              ...channelInboxes.map((inbox) => ({ value: String(inbox.id), label: inbox.name })),
+            ]}
+          />
         </div>
 
         {!searching &&
@@ -490,46 +535,32 @@ export function ConversationList({ accountId }: { accountId: string }) {
               >
                 {t("conversations.status.pending")}
               </FilterButton>
-              <select
+              <Listbox
+                size="sm"
                 aria-label={t("conversations.list.assignTo")}
                 value=""
+                placeholder={t("conversations.list.assignToPlaceholder")}
                 disabled={bulk.isPending}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (!v) return;
-                  void bulkAssign(v === "none" ? null : Number(v));
-                  e.currentTarget.value = "";
+                onChange={(v) => {
+                  if (v) void bulkAssign(v === "none" ? null : Number(v));
                 }}
-                className={selectClassName("sm")}
-              >
-                <option value="">{t("conversations.list.assignToPlaceholder")}</option>
-                <option value="none">{t("conversations.actions.unassigned")}</option>
-                {(agents.data ?? []).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "none", label: t("conversations.actions.unassigned") },
+                  ...(agents.data ?? []).map((a) => ({ value: String(a.id), label: a.name })),
+                ]}
+              />
               {(labels.data?.length ?? 0) > 0 ? (
-                <select
+                <Listbox
+                  size="sm"
                   aria-label={t("conversations.list.tag")}
                   value=""
+                  placeholder={t("conversations.list.tagPlaceholder")}
                   disabled={bulk.isPending}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (!v) return;
-                    void bulkAddLabel(v);
-                    e.currentTarget.value = "";
+                  onChange={(v) => {
+                    if (v) void bulkAddLabel(v);
                   }}
-                  className={selectClassName("sm")}
-                >
-                  <option value="">{t("conversations.list.tagPlaceholder")}</option>
-                  {labels.data!.map((l) => (
-                    <option key={l.id} value={l.title}>
-                      {l.title}
-                    </option>
-                  ))}
-                </select>
+                  options={labels.data!.map((l) => ({ value: l.title, label: l.title }))}
+                />
               ) : null}
             </div>
           </div>
@@ -609,7 +640,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
                 : t("conversations.list.emptyFilter")}
           </p>
         ) : (
-          <ul className="divide-y divide-glass">
+          <ul ref={listRef} className="divide-y divide-glass">
             {items.map((c) => (
               <ConversationRow
                 key={c.id}
@@ -691,6 +722,28 @@ function FilterButton({
   );
 }
 
+// The conversation's priority, as an arrow before the date (the director
+// sorts chats for the team): its color says how much it matters, and
+// Urgente gets a double one. Nothing when it has none.
+const PRIORITY_MARKS: Record<string, { Icon: LucideIcon; className: string; label: MessageKey }> = {
+  urgent: { Icon: ChevronsRight, className: "text-danger", label: "conversations.priority.urgent" },
+  high: { Icon: ChevronRight, className: "text-warning", label: "conversations.priority.high" },
+  medium: { Icon: ChevronRight, className: "text-fg", label: "conversations.priority.medium" },
+  low: { Icon: ChevronRight, className: "text-fg-muted", label: "conversations.priority.low" },
+};
+
+function PriorityMark({ priority }: { priority: string | null }) {
+  const t = useT();
+  const mark = priority ? PRIORITY_MARKS[priority] : undefined;
+  if (!mark) return null;
+  const label = t("conversations.list.priority", { level: t(mark.label) });
+  return (
+    <mark.Icon className={cn("h-4 w-4 shrink-0", mark.className)} strokeWidth={2.5} aria-label={label}>
+      <title>{label}</title>
+    </mark.Icon>
+  );
+}
+
 function ConversationRow({
   accountId,
   conv,
@@ -724,6 +777,7 @@ function ConversationRow({
 
   return (
     <li
+      data-conversation-row={conv.id}
       className={cn(
         "group flex items-center transition-colors",
         active ? "bg-focused" : "hover:bg-hover-glass",
@@ -781,6 +835,7 @@ function ConversationRow({
                 </title>
               </Megaphone>
             ) : null}
+            <PriorityMark priority={conv.priority} />
             <span className="shrink-0 font-numeric text-[11px] tabular-nums text-fg-muted">
               {shortDate(conv.last_activity_at || conv.timestamp, locale)}
             </span>
@@ -844,7 +899,7 @@ function MessageHitRow({
             </span>
           ) : null}
         </div>
-        {hit.private || hit.match === "meaning" ? (
+        {hit.private || hit.match === "meaning" || hit.in_audio ? (
           <div className="mt-1 flex gap-1">
             {hit.match === "meaning" ? (
               // Found by what it is about, with none of the words typed —
@@ -856,6 +911,12 @@ function MessageHitRow({
             {hit.private ? (
               <span className="rounded-pill bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-muted">
                 {t("conversations.list.privateNote")}
+              </span>
+            ) : null}
+            {hit.in_audio ? (
+              // The words are in what a voice note says, not in any text.
+              <span className="rounded-pill bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-muted">
+                {t("conversations.list.voiceNote")}
               </span>
             ) : null}
           </div>
