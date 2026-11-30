@@ -83,11 +83,15 @@ export function MetricChart({
   const [active, setActive] = useState<ActiveTip | null>(null);
   const [focusIndex, setFocusIndex] = useState<number | null>(null);
 
-  // Only the days after the last real one: today stays a real bar.
+  // Only the days after the last real one: today stays a real bar. A
+  // forecast that doesn't follow the real days (a period that ended weeks
+  // ago) isn't drawn: it would sit after a gap.
   const future = useMemo(() => {
     if (!forecast?.length || !data.length) return [];
-    const lastDay = localDayKey(data[data.length - 1].timestamp);
-    return forecast.filter((p) => localDayKey(p.timestamp) > lastDay);
+    const last = data[data.length - 1].timestamp;
+    const lastDay = localDayKey(last);
+    const after = forecast.filter((p) => localDayKey(p.timestamp) > lastDay);
+    return after.length && after[0].timestamp - last <= 3 * 86_400 ? after : [];
   }, [forecast, data]);
 
   const stats = useMemo(() => {

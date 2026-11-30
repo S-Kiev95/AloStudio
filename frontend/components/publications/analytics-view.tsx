@@ -12,6 +12,7 @@ import {
   formatDateTimeLocal,
   formatLocalDateKey,
 } from "@/components/agenda/week-utils";
+import { ForecastNote } from "@/components/reports/forecast-note";
 import { MetricChart } from "@/components/reports/metric-chart";
 import { PageHeader } from "@/components/shell/page-header";
 import { Facebook, Instagram } from "@/components/ui/brand-icons";
@@ -26,6 +27,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
+import {
+  type ForecastsResponse,
+  channelForecastOf,
+  chartPoints,
+  useForecasts,
+} from "@/lib/api/forecasts";
 import {
   type AnalyticsChannel,
   type MetricName,
@@ -149,6 +156,9 @@ export function PublicationsAnalyticsView({
     period === "custom" ? validateCustomRange(customFrom, customTo, t) : null;
 
   const selectedChannelId = channelIdStr ? Number(channelIdStr) : undefined;
+  // Forecasts (F18) follow a period that reaches today, not an old one.
+  const forecasts = useForecasts(accountId);
+  const reachesToday = period !== "custom" || customTo >= formatLocalDateKey(today);
 
   const analyticsQuery = usePublicationAnalytics(accountId, {
     from: computedRange.from,
@@ -332,6 +342,7 @@ export function PublicationsAnalyticsView({
                   <ChannelAnalyticsCard
                     key={chEntry.channel.id}
                     entry={chEntry}
+                    forecasts={reachesToday ? forecasts.data : undefined}
                   />
                 ))}
               </div>
@@ -411,11 +422,20 @@ export function PublicationsAnalyticsView({
   );
 }
 
-function ChannelAnalyticsCard({ entry }: { entry: AnalyticsChannel }) {
+function ChannelAnalyticsCard({
+  entry,
+  forecasts,
+}: {
+  entry: AnalyticsChannel;
+  /** The account's forecasts (F18), when the period reaches today. */
+  forecasts?: ForecastsResponse;
+}) {
   const intlTag = useIntlTag();
   const t = useT();
   const [seriesMetric, setSeriesMetric] = useState<SeriesMetric>("reach");
   const name = channelDisplayName(entry.channel);
+  const forecastRow = channelForecastOf(forecasts, entry.channel.id, seriesMetric);
+  const forecast = useMemo(() => chartPoints(forecastRow), [forecastRow]);
 
   return (
     <Card className="space-y-4 p-5">
@@ -511,7 +531,12 @@ function ChannelAnalyticsCard({ entry }: { entry: AnalyticsChannel }) {
             value: pt[seriesMetric] ?? 0,
           }))}
           formatValue={(v) => v.toLocaleString(intlTag)}
+          forecast={forecast}
         />
+        {/* The first point is yesterday, which the network may not have
+            reported yet: the forecast is drawn from the day after the last
+            real one. */}
+        <ForecastNote forecast={forecastRow} shown={forecast.length > 0} kind="channel" />
       </div>
 
       <ChannelInsights entry={entry} />

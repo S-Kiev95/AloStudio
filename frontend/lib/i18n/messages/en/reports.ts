@@ -69,6 +69,10 @@ export const reports: Strings<typeof es> = {
     lowVolume: "There are still too few conversations to forecast with confidence.",
     baselineBetter: "This week the forecast did not beat repeating the previous week, so it is not shown.",
     stale: "The forecast is out of date: it comes back with the next nightly run.",
+    accuracy: "Last month: the real value fell inside the band on {inBand} of {days} days · mean error {model} a day (repeating the previous week: {baseline}).",
+    accuracyNoBaseline: "Last month: the real value fell inside the band on {inBand} of {days} days · mean error {model} a day.",
+    notEnoughHistoryChannel: "The forecast appears after 4 weeks of channel data: {days} days to go.",
+    lowVolumeChannel: "There is still too little activity on this channel to forecast with confidence.",
   },
   chart: {
     peak: "Peak",

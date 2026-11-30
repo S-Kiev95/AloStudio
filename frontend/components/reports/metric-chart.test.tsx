@@ -155,3 +155,17 @@ describe("MetricChart with a forecast (F18)", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent("~3");
   });
 });
+
+describe("MetricChart with a forecast that doesn't follow the real days", () => {
+  it("doesn't draw it after a gap", () => {
+    const last = SERIES[SERIES.length - 1].timestamp;
+    const { container } = render(
+      <MetricChart
+        data={SERIES}
+        formatValue={(v) => String(v)}
+        forecast={[{ timestamp: last + 30 * 86_400, p10: 1, p50: 2, p90: 3 }]}
+      />,
+    );
+    expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(0);
+  });
+});
