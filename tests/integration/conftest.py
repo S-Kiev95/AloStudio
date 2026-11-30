@@ -49,6 +49,19 @@ async def _reset_broadcaster_per_test() -> AsyncIterator[None]:
 
 
 @pytest.fixture
+def no_arq_queue(monkeypatch):
+    """No worker queue reachable, which the inline fallbacks under test
+    assume (``enqueue_delivery`` delivers in place when ``create_pool``
+    fails). Without this, those tests passed or failed depending on whether
+    the Redis of whoever ran them answered."""
+
+    async def _unreachable(*_args, **_kwargs):
+        raise ConnectionError("no ARQ queue in this test")
+
+    monkeypatch.setattr("arq.create_pool", _unreachable)
+
+
+@pytest.fixture
 async def db_session() -> AsyncIterator[AsyncSession]:
     """Per-test AsyncSession with auto-rollback.
 

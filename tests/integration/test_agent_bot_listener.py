@@ -33,7 +33,8 @@ from app.domains.conversations.service import (
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 
-pytestmark = pytest.mark.integration
+# Delivered in place, as with no worker queue: see ``no_arq_queue``.
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("no_arq_queue")]
 
 
 async def _seed_account(db_session, suffix: str):
