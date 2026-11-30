@@ -770,12 +770,14 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     bien** (agendó el lunes a las 16, de una hora, a nombre de quien llamó, y
     dejó la línea en la conversación). Ofrece solo turnos dentro del horario
     de la bandeja: el dueño pidió las 18 y la bandeja cerraba a las 17.
-  - **Falta en el panel:** prender el horario de una bandeja
-    (`inboxes.working_hours_enabled`) y elegir su zona horaria
-    (`inboxes.timezone`). Ajustes → Horarios laborales solo edita los días y
-    las horas, y sin el horario prendido la IA no tiene turnos para ofrecer
-    (por voz ni por chat). En staging se prendió a mano en la base para la
-    prueba (bandeja 1, America/Montevideo).
+  - **Horario de la bandeja desde el panel — hecho el 2026-11-30 (pedido
+    del dueño).** Ajustes → Horarios laborales suma «Usar este horario en la
+    bandeja» (`inboxes.working_hours_enabled`) y la zona horaria
+    (`inboxes.timezone`), que antes solo se podían cambiar por la API; sin
+    el horario prendido la IA no tiene turnos para ofrecer (por voz ni por
+    chat). El backend rechaza una zona desconocida (antes caía en UTC sin
+    avisar). En staging la bandeja 1 quedó con el horario prendido y
+    America/Montevideo desde la prueba.
   - **Paso 4, pasar la llamada en vivo a una persona — hecho el 2026-11-30
     (rama `feat/pase-en-vivo`), pedido del dueño.** WhatsApp no tiene
     «transferir»: el proceso de voz se queda con el audio de Meta y lo une

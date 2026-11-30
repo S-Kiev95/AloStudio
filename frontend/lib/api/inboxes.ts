@@ -39,6 +39,11 @@ export type WhatsappCoexistence = {
 
 export type InboxDetail = Inbox & {
   coexistence?: WhatsappCoexistence;
+  /** The inbox follows its weekly hours (Ajustes → Horarios laborales):
+   *  the AIs book only inside them. */
+  working_hours_enabled?: boolean;
+  /** IANA zone of those hours, e.g. "America/Montevideo". */
+  timezone?: string;
   greeting_enabled?: boolean;
   greeting_message?: string | null;
   enable_auto_assignment?: boolean;
@@ -93,6 +98,8 @@ export type InboxCreateInput = {
 
 export type InboxUpdateInput = {
   name?: string;
+  working_hours_enabled?: boolean;
+  timezone?: string;
   greeting_enabled?: boolean;
   greeting_message?: string;
   enable_auto_assignment?: boolean;
