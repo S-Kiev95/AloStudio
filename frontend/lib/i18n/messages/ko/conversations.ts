@@ -138,6 +138,7 @@ export const conversations: Strings<typeof es> = {
     priority: "우선순위: {level}",
     privateNote: "비공개 메모",
     related: "관련",
+    voiceNote: "음성 메시지",
   },
   participants: {
     addFailed: "추가하지 못했습니다.",
@@ -233,6 +234,7 @@ export const conversations: Strings<typeof es> = {
     zoomedImage: "확대한 이미지",
     pause: "일시정지",
     play: "재생",
+    transcript: "자동 받아쓰기",
     location: "위치",
     map: "지도",
     openInMaps: "Google 지도에서 열기 · © OpenStreetMap",

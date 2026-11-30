@@ -71,6 +71,9 @@ export type Message = {
     coordinates_lat?: number;
     coordinates_long?: number;
     fallback_title?: string;
+    /** Audio only: what the voice note says, once the transcription worker
+     *  got to it (F8). Empty until then. */
+    transcribed_text?: string;
   }>;
 };
 
@@ -306,6 +309,8 @@ export type MessageSearchHit = {
   /** How it was found: the words are there (`text`), it is about the same
    *  thing without sharing them (`meaning`), or both — which ranks first. */
   match: "text" | "meaning" | "both";
+  /** The fragment comes from what a voice note says (F8). */
+  in_audio?: boolean;
   contact: { id: number | null; name: string | null };
   inbox: { id: number; name: string };
 };

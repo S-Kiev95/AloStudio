@@ -92,6 +92,11 @@ export function ChatSearch({
                         {t("conversations.list.related")}
                       </span>
                     ) : null}
+                    {hit.in_audio ? (
+                      <span className="rounded-pill bg-surface-2 px-1.5 text-fg-muted">
+                        {t("conversations.list.voiceNote")}
+                      </span>
+                    ) : null}
                   </div>
                   <p className="line-clamp-2 text-sm text-fg-muted">
                     <Highlighted text={hit.snippet} spans={hit.highlights} />

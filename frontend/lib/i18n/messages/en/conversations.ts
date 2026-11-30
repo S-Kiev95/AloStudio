@@ -138,6 +138,7 @@ export const conversations: Strings<typeof es> = {
     priority: "Priority: {level}",
     privateNote: "Private note",
     related: "Related",
+    voiceNote: "Voice note",
   },
   participants: {
     addFailed: "Couldn't add.",
@@ -233,6 +234,7 @@ export const conversations: Strings<typeof es> = {
     zoomedImage: "Enlarged image",
     pause: "Pause",
     play: "Play",
+    transcript: "Automatic transcript",
     location: "Location",
     map: "Map",
     openInMaps: "Open in Google Maps · © OpenStreetMap",

@@ -98,8 +98,9 @@ function fmtTime(s: number): string {
   return `${m}:${sec}`;
 }
 
-/** WhatsApp-style voice/audio player: round play button + seek bar + time. */
-function AudioAttachment({ src }: { src: string }) {
+/** WhatsApp-style voice/audio player: round play button + seek bar + time,
+ *  and below it what the note says once it has been transcribed (F8). */
+function AudioAttachment({ src, transcript }: { src: string; transcript?: string }) {
   const t = useT();
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -126,50 +127,58 @@ function AudioAttachment({ src }: { src: string }) {
   const pct = dur ? (cur / dur) * 100 : 0;
 
   return (
-    <div className="mt-1 flex w-56 max-w-full items-center gap-2 rounded-pill bg-surface-2 px-2 py-1.5 text-fg">
-      <audio
-        ref={ref}
-        src={src}
-        preload="metadata"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        onTimeUpdate={(e) => setCur(e.currentTarget.currentTime)}
-        onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
-      >
-        <track kind="captions" />
-      </audio>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={playing ? t("conversations.bubble.pause") : t("conversations.bubble.play")}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neon text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon"
-      >
-        {playing ? (
-          <Pause className="h-4 w-4" aria-hidden />
-        ) : (
-          <Play className="h-4 w-4 translate-x-[1px]" aria-hidden />
-        )}
-      </button>
-      <div
-        onClick={seek}
-        className="flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-between"
-      >
-        {WAVE.map((h, i) => (
-          <span
-            key={i}
-            style={{ height: `${Math.max(h * 100, 14)}%` }}
-            className={cn(
-              "w-[2px] rounded-full",
-              i / WAVE.length < pct / 100 ? "bg-neon" : "bg-border-strong",
-            )}
-          />
-        ))}
+    <>
+      <div className="mt-1 flex w-56 max-w-full items-center gap-2 rounded-pill bg-surface-2 px-2 py-1.5 text-fg">
+        <audio
+          ref={ref}
+          src={src}
+          preload="metadata"
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onTimeUpdate={(e) => setCur(e.currentTarget.currentTime)}
+          onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
+        >
+          <track kind="captions" />
+        </audio>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={playing ? t("conversations.bubble.pause") : t("conversations.bubble.play")}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-neon text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon"
+        >
+          {playing ? (
+            <Pause className="h-4 w-4" aria-hidden />
+          ) : (
+            <Play className="h-4 w-4 translate-x-[1px]" aria-hidden />
+          )}
+        </button>
+        <div
+          onClick={seek}
+          className="flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-between"
+        >
+          {WAVE.map((h, i) => (
+            <span
+              key={i}
+              style={{ height: `${Math.max(h * 100, 14)}%` }}
+              className={cn(
+                "w-[2px] rounded-full",
+                i / WAVE.length < pct / 100 ? "bg-neon" : "bg-border-strong",
+              )}
+            />
+          ))}
+        </div>
+        <span className="shrink-0 font-numeric text-[10px] tabular-nums text-fg-muted">
+          {fmtTime(cur > 0 ? cur : dur)}
+        </span>
       </div>
-      <span className="shrink-0 font-numeric text-[10px] tabular-nums text-fg-muted">
-        {fmtTime(cur > 0 ? cur : dur)}
-      </span>
-    </div>
+      {transcript ? (
+        <p className="mt-1 w-56 max-w-full whitespace-pre-wrap text-xs text-fg-muted">
+          <span className="font-medium text-fg">{t("conversations.bubble.transcript")}: </span>
+          {transcript}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -304,7 +313,7 @@ function AttachmentView({ att }: { att: Attachment }) {
     return <ImageAttachment src={att.data_url} />;
   }
   if (att.file_type === "audio") {
-    return <AudioAttachment src={att.data_url} />;
+    return <AudioAttachment src={att.data_url} transcript={att.transcribed_text} />;
   }
   if (isVideo) {
     return (

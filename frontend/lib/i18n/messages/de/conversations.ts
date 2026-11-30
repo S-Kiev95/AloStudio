@@ -138,6 +138,7 @@ export const conversations: Strings<typeof es> = {
     priority: "Priorität: {level}",
     privateNote: "Private Notiz",
     related: "Verwandt",
+    voiceNote: "Sprachnachricht",
   },
   participants: {
     addFailed: "Hinzufügen nicht möglich.",
@@ -233,6 +234,7 @@ export const conversations: Strings<typeof es> = {
     zoomedImage: "Vergrößertes Bild",
     pause: "Pause",
     play: "Abspielen",
+    transcript: "Automatische Transkription",
     location: "Standort",
     map: "Karte",
     openInMaps: "In Google Maps öffnen · © OpenStreetMap",
