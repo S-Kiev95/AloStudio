@@ -14,7 +14,10 @@ desde su cuenta, con las fases repartidas por el dueño (7 y 7):
 - **Agente A** (sesión de la cuenta del dueño que viene trabajando el
   backend, la bandeja y los avisos): F2, F4, F5, F6, F8, F9 y F15.
 - **Agente B** (sesión de la otra cuenta, la de los logos 3D): F3, F7, F10,
-  F11, F12, F13 y F14.
+  F11, F12, F13 y F14. Desde el 2026-11-30 también **F18** (predicciones),
+  que el dueño le pasó. Para F18 se sumó `plan_allows_forecasts` en
+  `app/domains/billing/service.py` (F2, agente A): solo lee la metadata del
+  plan, nada más del cobro.
 
 Cada uno toca solo sus fases. Si una fase necesita algo de la otra, se
 anota en esta sección y lo decide el dueño.
@@ -169,7 +172,7 @@ anota en esta sección y lo decide el dueño.
 | F15 Canal de aviso por agente | A | Idea; esperando la opinión de los agentes de CTC |
 | F16 Plugins de e-commerce | — | Idea muy a futuro (2026-11-14), detalle en `PLAN.fases-futuras.md` |
 | F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): falta sumar la redirección /google-calendar/callback en el cliente de Google y probarlo con una cuenta real. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
-| F18 Predicciones con ML | — | Aprobada para el futuro (2026-11-29): TimesFM 2.5 para volumen, gastos, publicaciones, turnos y campañas de Meta Ads; detalle en `PLAN.fases-futuras.md` |
+| F18 Predicciones con ML | B | **Etapa 1 hecha (2026-11-30):** TimesFM 2.5 predice las conversaciones por día (14 días) y por hora (próxima semana), probadas contra repetir la semana anterior; banda en Inicio y Reportes. Faltan gastos a fin de mes, mejor hora para publicar, turnos, Meta Ads y avisos de picos; detalle abajo |
 | F19 Base de conocimiento por cuenta (RAG) | — | Planificada (2026-11-30): cada cuenta sube archivos (PDF, Word, Excel, imágenes, audios) para sus agentes, con dos ejes de permisos (clientes: ninguno / todos / uno; equipo: todos / algunos / admins). Plan y decisiones pendientes en `PLAN.fases-futuras.md` |
 
 ### Reglas para no pisarse
@@ -1602,6 +1605,33 @@ Detalle en `PLAN.i18n.md`.
     (por ejemplo 🤩 Cliente → Purchase con un valor).
   - Dominio `app/domains/lifecycle/`, migración `f9a0b1c2d3e6`. Probado en
     local de punta a punta. Falta: filtrar la lista de contactos por etapa.
+
+## F18. Predicciones con TimesFM 2.5 (agente B)
+
+- **Etapa 1, conversaciones (2026-11-30), rama `feat/f18-predicciones`:**
+  - Cada noche (06:13 UTC) el worker arma por cuenta las conversaciones por
+    día (hasta 2 años) y por hora (6 semanas) en la zona de la cuenta, y
+    TimesFM 2.5 predice 14 días y la próxima semana hora por hora.
+  - El modelo corre en `.venv-forecast` como un proceso que carga, predice y
+    termina: ~2 GB de pico y nada cargado durante el día. Medido en staging:
+    26 s con la carga, MAE 1,73 contra 2,50 de la semana anterior (cuenta 1)
+    y 1,52 contra 1,57 (cuenta 2).
+  - Se muestra solo si le gana a repetir la semana anterior en el pasado
+    reciente, con 4 semanas de historia y volumen mínimo (14 en 28 días por
+    día; 140 por hora). Si no, Reportes dice por qué.
+  - Panel: banda (p10–p90) y línea (p50) después de hoy en Inicio (7 días) y
+    Reportes (7 o 14), y «Próxima semana, hora por hora» en Reportes.
+  - Tabla `forecasts` (migración `a3c5e7b9d1f4`), `GET /forecasts`,
+    `python -m app.domains.forecasts.cli`, `ops/forecast/` (instalador y
+    README). Pro/Max en multitenant: `forecasts: true` en la metadata del
+    producto de Polar (dueño).
+- **Para llevarlo a un servidor:** `bash ops/forecast/instalar.sh`, la línea
+  `FORECAST_PYTHON=...` en el `.env`, reiniciar backend y worker. En staging
+  `.venv-forecast` ya está instalado (2026-11-30).
+- **Faltan (etapas siguientes del plan):** gasto de IA y WhatsApp a fin de
+  mes contra el tope (F6), mejor hora para publicar, turnos de la agenda,
+  campañas de Meta Ads (con regresión aparte), avisos de picos raros en la
+  campana, contactos que se enfrían y el resumen en palabras.
 
 ---
 
