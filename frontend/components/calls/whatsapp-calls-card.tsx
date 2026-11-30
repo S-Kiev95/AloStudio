@@ -43,6 +43,7 @@ const EMPTY: Form = {
   ai_greeting: "",
   ai_instructions: "",
   ai_voice: "",
+  ai_transfer: false,
 };
 
 const AI_MODE_LABEL: Record<CallAiMode, MessageKey> = {
@@ -59,7 +60,8 @@ type Flag =
   | "callback_requests"
   | "record"
   | "transcribe"
-  | "missed_call_reply";
+  | "missed_call_reply"
+  | "ai_transfer";
 
 function problemKey(err: unknown): string {
   const code = (err as { body?: { code?: unknown } })?.body?.code;
@@ -128,6 +130,7 @@ export function WhatsappCallsCard({
       ai_greeting: data.ai_greeting ?? "",
       ai_instructions: data.ai_instructions ?? "",
       ai_voice: data.ai_voice ?? "",
+      ai_transfer: data.ai_transfer ?? false,
     });
   }, [settings.data]);
 
@@ -169,11 +172,12 @@ export function WhatsappCallsCard({
       ai_greeting,
       ai_instructions,
       ai_voice,
+      ai_transfer,
       ...number
     } = form;
     // Without the voice AI set up only "off" is accepted: anything else is left as it is.
     const ai = aiAvailable
-      ? { ai_mode, ai_greeting, ai_instructions, ai_voice }
+      ? { ai_mode, ai_greeting, ai_instructions, ai_voice, ai_transfer }
       : ai_mode === "off"
         ? { ai_mode }
         : {};
@@ -314,6 +318,13 @@ export function WhatsappCallsCard({
                       {t("calls.settings.aiInstructionsHint")}
                     </p>
                   </div>
+                  <Toggle
+                    checked={form.ai_transfer}
+                    onChange={() => toggle("ai_transfer")}
+                    disabled={!form.enabled}
+                    label={t("calls.settings.aiTransfer")}
+                    hint={t("calls.settings.aiTransferHint")}
+                  />
                   <div className="space-y-1.5">
                     <Label htmlFor={`call-ai-voice-${inboxId}`}>{t("calls.settings.aiVoice")}</Label>
                     <Select

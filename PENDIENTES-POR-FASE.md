@@ -727,7 +727,31 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     que leerlo (`app.domains.accounts.service.business_profile(account)`) en
     vez de pedir otra descripción del negocio.
   - Sigue: reservar turnos y cargar el CRM por voz cuando entre
-    `feat/agente-ia`; pasar la llamada en vivo a una persona (paso 4).
+    `feat/agente-ia`.
+  - **Paso 4, pasar la llamada en vivo a una persona — hecho el 2026-11-30
+    (rama `feat/pase-en-vivo`), pedido del dueño.** WhatsApp no tiene
+    «transferir»: el proceso de voz se queda con el audio de Meta y lo une
+    al navegador del operador con una segunda conexión WebRTC
+    (`app/voice/bridge.py`).
+    - Ajustes → Bandejas → Llamadas → «Si piden una persona, pasar la
+      llamada en vivo» (`call_inbox_settings.ai_transfer`, apagado por
+      defecto). Solo dentro del horario de atención: no hay registro de
+      quién está conectado, el horario dice si debería haber alguien.
+    - Cuando la IA deriva, dice que lo pasa (o que lo van a contactar, si
+      no corresponde pasarlo), termina la frase, el cliente queda en espera
+      con un tono suave cada 4 s y la llamada vuelve a sonar en el panel con
+      «La IA te pasa esta llamada» (`calls.transferred_at`, migración
+      `e8a0c2d4f6b8`). El operador la atiende igual que cualquier llamada;
+      su navegador se conecta al proceso de voz, nunca a Meta.
+    - Si nadie atiende en 45 s, se corta como perdida con el mensaje de «te
+      llamamos» y la etiqueta para devolver. Si el operador o el cliente
+      cortan, termina de los dos lados.
+    - Probado: el puente con conexiones WebRTC reales en la misma máquina
+      (espera, audio en los dos sentidos, corte) y la API con Meta y el
+      proceso simulados. **Falta una llamada real.** Necesita UDP abierto
+      entre el navegador del operador y el servidor (como Meta ya usa); sin
+      TURN, una red que bloquee UDP no conecta. Si la conexión del operador
+      falla antes de quedar en vivo, la llamada termina como perdida.
 
 ## Rendimiento del panel (auditoría del 2026-11-26)
 

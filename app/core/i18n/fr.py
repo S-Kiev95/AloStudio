@@ -97,6 +97,8 @@ MESSAGES: dict[str, str] = {
     "calls.ai.disclaimer": "Je suis un assistant d'intelligence artificielle : ce que je vous dis est indicatif et n'engage pas l'entreprise.",
     "calls.speaker.ai": "IA vocale",
     "calls.ai.handoff_note": "L'IA vocale a transmis l'appel à une personne.\nMotif : {reason}\nRésumé : {summary}",
+    "calls.ai.transfer_live": "Je vous passe maintenant une personne de l'équipe. Restez en ligne un instant, s'il vous plaît.",
+    "calls.ai.transfer_later": "Une personne de l'équipe vous contactera sur ce même WhatsApp dès que possible.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "Question répondue",

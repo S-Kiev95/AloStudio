@@ -4,7 +4,11 @@ Pipecat runs the pipeline (audio from Meta → Gemini Live → audio to Meta).
 Gemini hears and speaks natively, so there is no separate speech-to-text or
 text-to-speech step. Its tools act through :mod:`app.domains.calls.voice`:
 
-* ``derivar_a_persona`` — the customer wants a person (handoff with notice)
+* ``derivar_a_persona`` — the customer wants a person (handoff with notice).
+  When the inbox passes calls live and it is open, the AI says so, and once
+  it finished saying it the call goes to :mod:`app.voice.bridge`: the
+  customer waits on hold while it rings for the agents, and whoever picks
+  up talks with them through this process (WhatsApp has no "transfer").
 * ``terminar_llamada`` — the conversation is over: hang up after the goodbye
 
 When the call ends, what was said and the tokens it used go back to the
@@ -17,13 +21,21 @@ import asyncio
 import contextlib
 import logging
 import os
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
 from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
-from pipecat.frames.frames import LLMRunFrame, MetricsFrame, TranscriptionFrame, TTSTextFrame
+from pipecat.frames.frames import (
+    BotStartedSpeakingFrame,
+    BotStoppedSpeakingFrame,
+    LLMRunFrame,
+    MetricsFrame,
+    TranscriptionFrame,
+    TTSTextFrame,
+)
 from pipecat.metrics.metrics import LLMUsageMetricsData
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.pipeline.pipeline import Pipeline
@@ -40,6 +52,7 @@ from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.domains.calls import voice as calls_voice
+from app.voice.bridge import Bridge
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +60,8 @@ log = logging.getLogger(__name__)
 LANGUAGE = "es-US"
 # Let the goodbye finish playing before hanging up.
 HANGUP_DELAY_SECONDS = 3.0
+# Before passing the call on: how long the AI may take to say it does.
+TRANSFER_LINE_MAX_SECONDS = 12.0
 # STUN only helps behind NAT; a server with a public IP answers with its own
 # address and skips the wait for the STUN reply. ``VOICE_STUN_URLS``
 # (comma separated) turns it on, e.g. ``stun:stun.l.google.com:19302``.
@@ -106,6 +121,8 @@ class _Notes(BaseObserver):
 
     def __init__(self) -> None:
         super().__init__(observe_every_push=False)
+        self.speaking = False
+        self.stopped_speaking_at = 0.0
         self.segments: list[dict[str, Any]] = []
         self.usage = {
             "input_tokens": 0,
@@ -126,7 +143,12 @@ class _Notes(BaseObserver):
 
     async def on_push_frame(self, data: FramePushed) -> None:
         frame = data.frame
-        if isinstance(frame, TranscriptionFrame):
+        if isinstance(frame, BotStartedSpeakingFrame):
+            self.speaking = True
+        elif isinstance(frame, BotStoppedSpeakingFrame):
+            self.speaking = False
+            self.stopped_speaking_at = time.monotonic()
+        elif isinstance(frame, TranscriptionFrame):
             self._say("customer", frame.text)
         elif isinstance(frame, TTSTextFrame):
             self._say("business", frame.text)
@@ -147,14 +169,59 @@ class VoiceCall:
     sdp_answer: str
     connection: SmallWebRTCConnection
     worker: PipelineWorker
+    on_done: Callable[[], Any]
     runner_task: asyncio.Task[None] | None = None
     background: set[asyncio.Task[Any]] = field(default_factory=set)
+    # Passed to a person: Meta's connection outlives the AI's pipeline.
+    bridge: Bridge | None = None
+    # The AI said it passes the call on: no hanging up from here.
+    passing_on: bool = False
+    done: bool = False
+
+    def spawn(self, coro: Any) -> None:
+        task = asyncio.ensure_future(coro)
+        self.background.add(task)
+        task.add_done_callback(self.background.discard)
+
+    async def start_transfer(self) -> str:
+        """Put the customer on hold, stop the AI, and return the offer the
+        agents' browsers answer. Meta's connection stays up."""
+
+        async def keep_open() -> None:
+            # Pipecat closes its connection when its pipeline stops; this
+            # one now belongs to the bridge.
+            return None
+
+        self.connection.disconnect = keep_open  # type: ignore[method-assign]
+        self.bridge = Bridge(
+            meta_pc=self.connection.pc,
+            replace_track=self.connection.replace_audio_track,
+            on_end=self._bridge_over,
+        )
+        offer = await self.bridge.offer()
+        with contextlib.suppress(Exception):
+            await self.worker.cancel()
+        return offer
+
+    async def _bridge_over(self, why: str) -> None:
+        await _in_session(
+            calls_voice.transfer_over,
+            provider_call_id=self.provider_call_id,
+            customer_left=why == "customer_left",
+        )
+        await self.stop()
 
     async def stop(self) -> None:
         with contextlib.suppress(Exception):
             await self.worker.cancel()
-        with contextlib.suppress(Exception):
-            await self.connection.disconnect()
+        if self.bridge is not None:
+            await self.bridge.close()
+        else:
+            with contextlib.suppress(Exception):
+                await self.connection.disconnect()
+        if not self.done:
+            self.done = True
+            self.on_done()
 
 
 async def _in_session(action: Callable[..., Any], **kwargs: Any) -> Any:
@@ -215,6 +282,7 @@ async def start_call(
         sdp_answer=sdp_answer,
         connection=connection,
         worker=worker,
+        on_done=on_done,
     )
 
     async def handoff(params: FunctionCallParams) -> None:
@@ -224,19 +292,65 @@ async def start_call(
             reason=str(params.arguments.get("motivo") or ""),
             summary=str(params.arguments.get("resumen") or ""),
         )
-        await params.result_callback({"ok": bool(done)})
+        live = bool(done) and bool(
+            await _in_session(calls_voice.transfer_plan, provider_call_id=provider_call_id)
+        )
+        asked_at = time.monotonic()
+        await params.result_callback(
+            {
+                "ok": bool(done),
+                "pase_en_vivo": live,
+                "decile_al_cliente": calls_voice.handoff_words(live),
+            }
+        )
+        if live:
+            call.passing_on = True
+            call.spawn(pass_on(asked_at))
+
+    async def pass_on(asked_at: float) -> None:
+        """Once the AI said it passes the call on: hold, ring the agents,
+        and give up if nobody takes it in time."""
+        deadline = asked_at + TRANSFER_LINE_MAX_SECONDS
+        while time.monotonic() < deadline:
+            if notes.stopped_speaking_at > asked_at and not notes.speaking:
+                break
+            await asyncio.sleep(0.1)
+        try:
+            offer = await call.start_transfer()
+        except Exception:
+            log.exception("voice.transfer.failed provider_call_id=%s", provider_call_id)
+            await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
+            await call.stop()
+            return
+        if not await _in_session(
+            calls_voice.transfer_waiting, provider_call_id=provider_call_id, offer=offer
+        ):
+            await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
+            await call.stop()
+            return
+        log.info("voice.transfer.ringing provider_call_id=%s", provider_call_id)
+        await asyncio.sleep(calls_voice.TRANSFER_WAIT_SECONDS)
+        bridge = call.bridge
+        if bridge is not None and not bridge.live and bridge.answered:
+            # Somebody took it: give their browser a moment to connect.
+            await asyncio.sleep(calls_voice.TRANSFER_CONNECT_SECONDS)
+        if call.done or (bridge is not None and bridge.live):
+            return
+        log.info("voice.transfer.unanswered provider_call_id=%s", provider_call_id)
+        await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
+        await call.stop()
 
     async def hangup(params: FunctionCallParams) -> None:
         await params.result_callback({"ok": True})
 
         async def later() -> None:
             await asyncio.sleep(HANGUP_DELAY_SECONDS)
+            if call.passing_on:
+                return  # a person takes it from here
             await _in_session(calls_voice.ai_hangup, provider_call_id=provider_call_id)
             await call.stop()
 
-        task = asyncio.create_task(later())
-        call.background.add(task)
-        task.add_done_callback(call.background.discard)
+        call.spawn(later())
 
     llm.register_function("derivar_a_persona", handoff)
     llm.register_function("terminar_llamada", hangup)
@@ -250,7 +364,8 @@ async def start_call(
 
     @transport.event_handler("on_client_disconnected")
     async def _disconnected(_transport: Any, _client: Any) -> None:
-        await worker.cancel()
+        if call.bridge is None:
+            await worker.cancel()
 
     async def run() -> None:
         try:
@@ -265,14 +380,15 @@ async def start_call(
                 usage=dict(notes.usage),
                 segments=list(notes.segments),
             )
-            with contextlib.suppress(Exception):
-                await connection.disconnect()
-            on_done()
             log.info(
-                "voice.call.over provider_call_id=%s turns=%s",
+                "voice.call.over provider_call_id=%s turns=%s passed_on=%s",
                 provider_call_id,
                 len(notes.segments),
+                call.bridge is not None,
             )
+            # Passed to a person: the bridge keeps the call and ends it.
+            if call.bridge is None:
+                await call.stop()
 
     call.runner_task = asyncio.create_task(run())
     return call

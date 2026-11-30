@@ -30,7 +30,8 @@ apply while the installation's operator allows it (``recording_allowed``).
 
 Who answers (``ai_mode``: ``off`` / ``always`` / ``after_hours`` /
 ``no_answer``) and what the voice AI says and knows (``ai_greeting``,
-``ai_instructions``, ``ai_voice``) are the inbox's, F7 paso 3;
+``ai_instructions``, ``ai_voice``) are the inbox's, F7 paso 3, and so is
+whether it passes the call to a person live (``ai_transfer``);
 ``ai_available`` says whether the installation has the voice AI set up.
 """
 
@@ -114,6 +115,7 @@ class SettingsBody(BaseModel):
     ai_greeting: str | None = None
     ai_instructions: str | None = None
     ai_voice: str | None = None
+    ai_transfer: bool | None = None
 
 
 def _account_id(ctx: AccountContext) -> int:
@@ -201,6 +203,7 @@ def _inbox_out(row: CallInboxSettings | None) -> dict[str, Any]:
         "ai_greeting": (row.ai_greeting if row else None) or "",
         "ai_instructions": (row.ai_instructions if row else None) or "",
         "ai_voice": (row.ai_voice if row else None) or AI_VOICES[0],
+        "ai_transfer": bool(row.ai_transfer) if row is not None else False,
         "ai_voices": list(AI_VOICES),
     }
 
@@ -218,7 +221,13 @@ async def _save_inbox(
     missed = body.missed_call_reply is not None or body.missed_call_text is not None
     ai = any(
         value is not None
-        for value in (body.ai_mode, body.ai_greeting, body.ai_instructions, body.ai_voice)
+        for value in (
+            body.ai_mode,
+            body.ai_greeting,
+            body.ai_instructions,
+            body.ai_voice,
+            body.ai_transfer,
+        )
     )
     if not recording and not missed and not ai:
         return row
@@ -262,6 +271,8 @@ def _apply_ai(row: CallInboxSettings, body: SettingsBody) -> None:
         if body.ai_voice not in AI_VOICES:
             raise _fail(422, "ai_voice")
         row.ai_voice = body.ai_voice
+    if body.ai_transfer is not None:
+        row.ai_transfer = body.ai_transfer
 
 
 def _apply_recording(row: CallInboxSettings, body: SettingsBody) -> None:
@@ -433,6 +444,15 @@ async def pre_accept_call(
         raise _fail(409, "over")
     if not await calls.claim(session, call=call, user_id=_user_id(ctx)):
         raise _fail(409, "over" if call.status in FINAL_STATUSES else "taken")
+    if call.transferred_at is not None:
+        # The voice AI is passing it on: the customer is on hold in the
+        # voice process, which joins this browser to them. Meta stays out.
+        try:
+            await voice.connect_agent(call, body.sdp)
+        except voice.VoiceError as exc:
+            await calls.release(session, call=call)
+            raise _fail(502, "voice_unavailable") from exc
+        return await calls.present_call(session, call)
     try:
         await whatsapp.pre_accept(session, call=call, sdp=body.sdp)
     except whatsapp.CallError as exc:
@@ -456,6 +476,15 @@ async def accept_call(
         return await calls.present_call(session, call)
     if call.status != CALL_CONNECTING:
         raise _fail(409, "over")
+    if call.transferred_at is not None:
+        # Meta answered long ago (the AI did); recording stays as it was.
+        await calls.mark_in_progress(
+            session,
+            call=call,
+            record=call.recording_requested,
+            transcribe=call.transcription_requested,
+        )
+        return await calls.present_call(session, call)
     plan = await calls.recording_plan(session, call)
     try:
         await whatsapp.accept(session, call=call, sdp=body.sdp, plan=plan)
@@ -493,4 +522,7 @@ async def hangup_call(
     # Hanging up before the call started leaves it unanswered.
     status = CALL_COMPLETED if call.status == CALL_IN_PROGRESS else CALL_MISSED
     await calls.finish(session, call=call, status=status)
+    if call.ai_answered:
+        # The voice process may still hold the customer's audio.
+        await voice.end_ai_call(call.provider_call_id)
     return await calls.present_call(session, call)

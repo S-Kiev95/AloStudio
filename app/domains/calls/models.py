@@ -186,6 +186,12 @@ class Call(TimestampMixin, table=True):
     ai_answered: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
     )
+    # When the voice AI put the customer on hold to pass the call to a
+    # person, live: from then on an agent answers the voice process (which
+    # keeps Meta's audio), not Meta. ``sdp_offer`` is then the process's.
+    transferred_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
 
 
 class CallInboxSettings(TimestampMixin, table=True):
@@ -236,3 +242,8 @@ class CallInboxSettings(TimestampMixin, table=True):
     )
     ai_instructions: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     ai_voice: str | None = Field(default=None, sa_column=Column(String(32), nullable=True))
+    # Whether the AI passes the call to a person live when they ask for one
+    # (inside the inbox's hours), instead of only leaving it to call back.
+    ai_transfer: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
+    )

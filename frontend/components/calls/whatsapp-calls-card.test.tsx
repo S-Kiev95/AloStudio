@@ -169,7 +169,36 @@ describe("WhatsappCallsCard", () => {
       ai_greeting: "Hola, CTC Salto.",
       ai_instructions: "Las inscripciones abren en marzo.",
       ai_voice: "Kore",
+      ai_transfer: false,
     });
+  });
+
+  it("lets the voice AI pass the call to a person live", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({
+          ...off,
+          enabled: true,
+          ai_available: true,
+          ai_mode: "always",
+          ai_greeting: "",
+          ai_instructions: "",
+          ai_voice: "Charon",
+          ai_voices: ["Charon"],
+          ai_transfer: false,
+        }),
+      ),
+    );
+    renderCard();
+    fireEvent.click(
+      await screen.findByRole("checkbox", {
+        name: /Si piden una persona, pasar la llamada en vivo/,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(sent).toMatchObject({ ai_mode: "always", ai_transfer: true });
   });
 
   it("explains when the inbox is not a WhatsApp Cloud number", async () => {

@@ -58,6 +58,7 @@ from app.domains.calls.models import (
     CALL_CONNECTING,
     CALL_FAILED,
     CALL_IN_PROGRESS,
+    CALL_MISSED,
     CALL_RINGING,
     DIRECTION_INBOUND,
     FINAL_STATUSES,
@@ -458,8 +459,9 @@ async def build_instructions(session: AsyncSession, call: Call, row: CallInboxSe
         "- Si el cliente pide hablar con una persona, o el tema lo necesita (un reclamo, un "
         "pago, inscribirse, reservar, comprar, o algo que no podés resolver), usá la "
         "herramienta derivar_a_persona con el motivo y un resumen de lo hablado, y decile "
-        "que una persona del equipo lo va a contactar por este mismo WhatsApp lo antes "
-        "posible.\n"
+        "al cliente exactamente lo que la herramienta indique en decile_al_cliente: que lo "
+        "pasás ahora con una persona, o que una persona lo va a contactar por este mismo "
+        "WhatsApp lo antes posible. Si lo pasás con una persona, no uses terminar_llamada.\n"
         "- Nunca digas que una persona lo va a contactar sin usar derivar_a_persona en ese "
         "mismo turno: si no usás la herramienta, nadie se entera.\n"
         "- Cuando el cliente se despide o ya no hay nada más, despedite en una frase y usá "
@@ -529,6 +531,83 @@ async def ai_handoff(
     await bot_handoff(session, conversation=conversation)
     log.info("calls.voice.handoff call_id=%s conversation_id=%s", call.id, conversation.id)
     return True
+
+
+# ---------------------------------------------------------------------------
+# Passing the call to a person, live
+# ---------------------------------------------------------------------------
+# How long the customer waits on hold for somebody to pick up. Then the call
+# ends as one nobody answered: the customer gets the "we call you back"
+# message and the conversation is labelled for it.
+TRANSFER_WAIT_SECONDS = 45
+# Extra time once an agent took it, for their browser to connect.
+TRANSFER_CONNECT_SECONDS = 20
+
+
+async def transfer_plan(session: AsyncSession, *, provider_call_id: str) -> bool:
+    """Whether the AI passes this call to a person live: the inbox wants it
+    and it is open now (nobody keeps track of who is online, so the hours
+    say whether somebody should be there)."""
+    call = await calls.by_provider_id(session, provider_call_id)
+    if call is None or not call.ai_answered or call.status != CALL_IN_PROGRESS:
+        return False
+    row = await calls.inbox_settings(session, call.inbox_id)
+    if row is None or not row.ai_transfer:
+        return False
+    return await _inside_hours(session, call.inbox_id, _now())
+
+
+def handoff_words(live: bool) -> str:
+    """What the AI tells the customer after handing over."""
+    return t(DEFAULT_LOCALE, "calls.ai.transfer_live" if live else "calls.ai.transfer_later")
+
+
+async def transfer_waiting(session: AsyncSession, *, provider_call_id: str, offer: str) -> bool:
+    """The customer is on hold: ring the inbox's agents with the voice
+    process's offer."""
+    call = await calls.by_provider_id(session, provider_call_id)
+    if call is None:
+        return False
+    return await calls.hand_to_agents(session, call=call, sdp_offer=offer)
+
+
+async def connect_agent(call: Call, sdp: str) -> None:
+    """The agent's browser answer goes to the voice process, which joins it
+    to the customer. Raises :class:`VoiceError`."""
+    await _service("POST", f"/calls/{call.provider_call_id}/agent", json={"sdp": sdp})
+
+
+async def transfer_unanswered(session: AsyncSession, *, provider_call_id: str) -> None:
+    """Nobody picked up: end the call as one nobody answered (the customer
+    gets the "we call you back" message, the conversation its label)."""
+    from app.domains.calls import whatsapp
+
+    call = await calls.by_provider_id(session, provider_call_id)
+    if call is None or call.status in FINAL_STATUSES:
+        return
+    with contextlib.suppress(whatsapp.CallError):
+        await whatsapp.terminate(session, call=call)
+    await calls.finish(session, call=call, status=CALL_MISSED, reason="transfer_unanswered")
+
+
+async def transfer_over(
+    session: AsyncSession, *, provider_call_id: str, customer_left: bool = False
+) -> None:
+    """One side of a passed call left. A call that never reached a person
+    ends as unanswered; one that did, as completed (and Meta's leg goes down
+    too, unless the customer is the one who left)."""
+    from app.domains.calls import whatsapp
+
+    call = await calls.by_provider_id(session, provider_call_id)
+    if call is None or call.status in FINAL_STATUSES:
+        return
+    if call.status != CALL_IN_PROGRESS or call.answered_by_id is None:
+        await transfer_unanswered(session, provider_call_id=provider_call_id)
+        return
+    if not customer_left:
+        with contextlib.suppress(whatsapp.CallError):
+            await whatsapp.terminate(session, call=call)
+    await calls.finish(session, call=call, status=CALL_COMPLETED)
 
 
 async def ai_hangup(session: AsyncSession, *, provider_call_id: str) -> bool:

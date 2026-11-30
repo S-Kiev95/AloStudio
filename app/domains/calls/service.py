@@ -125,6 +125,8 @@ async def present_call(session: AsyncSession, call: Call) -> dict[str, Any]:
             else None
         ),
         "ai_answered": call.ai_answered,
+        # The voice AI passes it to a person, live (the customer is on hold).
+        "transferred": call.transferred_at is not None,
         "can_answer": (
             call.direction == DIRECTION_INBOUND
             and call.status == CALL_RINGING
@@ -551,12 +553,32 @@ async def release(session: AsyncSession, *, call: Call) -> None:
         return
     call.status = CALL_RINGING
     call.answered_by_id = None
-    call.ai_answered = False
+    # A call the AI is passing on stays the AI's until a person has it.
+    if call.transferred_at is None:
+        call.ai_answered = False
     session.add(call)
     await session.flush()
     await _sync_message(session, call)
     await broadcast_call(session, call)
     await _ring_again(session, call)
+
+
+async def hand_to_agents(session: AsyncSession, *, call: Call, sdp_offer: str) -> bool:
+    """The voice AI puts the customer on hold for a person (F7): the call
+    rings again for the inbox, with the voice process's offer to answer.
+    Only a call the AI has under way."""
+    await _lock(session, call)
+    if not call.ai_answered or call.status != CALL_IN_PROGRESS:
+        return False
+    call.status = CALL_RINGING
+    call.answered_by_id = None
+    call.sdp_offer = sdp_offer
+    call.transferred_at = _now()
+    session.add(call)
+    await session.flush()
+    await _sync_message(session, call)
+    await broadcast_call(session, call)
+    return True
 
 
 async def mark_in_progress(
@@ -570,7 +592,8 @@ async def mark_in_progress(
     call.recording_requested = record
     call.transcription_requested = transcribe
     call.status = CALL_IN_PROGRESS
-    call.answered_at = _now()
+    # A call the AI passed on keeps the moment the AI answered it.
+    call.answered_at = call.answered_at or _now()
     session.add(call)
     await session.flush()
     await _sync_message(session, call)
