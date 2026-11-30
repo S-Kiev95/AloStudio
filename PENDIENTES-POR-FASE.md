@@ -787,7 +787,10 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
       cortan, termina de los dos lados.
     - Probado: el puente con conexiones WebRTC reales en la misma máquina
       (espera, audio en los dos sentidos, corte) y la API con Meta y el
-      proceso simulados. **Falta una llamada real.** Necesita UDP abierto
+      proceso simulados. **Probado con una llamada real en staging el
+      2026-11-30: anduvo bien** (la IA atendió, pasó la llamada a los 35 s, el
+      operador la tomó desde el panel y el audio se conectó en 2 s; sin
+      errores). Necesita UDP abierto
       entre el navegador del operador y el servidor (como Meta ya usa); sin
       TURN, una red que bloquee UDP no conecta. Si la conexión del operador
       falla antes de quedar en vivo, la llamada termina como perdida.
