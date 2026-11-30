@@ -8,7 +8,7 @@ baseline (the same week before) and what the API shows.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -34,6 +34,7 @@ from app.domains.forecasts.models import (
 from app.domains.forecasts.runner import ForecastUnavailable
 from app.domains.forecasts.service import compute_all
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.publishing.models import ChannelMetricSnapshot, PublishingChannel
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.main import app
 
@@ -115,16 +116,17 @@ def _today_noon() -> datetime:
 class _FakeModel:
     """Predicts 2 a day for everything and remembers what it was asked."""
 
-    def __init__(self) -> None:
+    def __init__(self, level: float = 2.0) -> None:
+        self.level = level
         self.asked: list[dict[str, Any]] = []
 
     async def __call__(self, series: list[dict[str, Any]]) -> dict[str, dict[str, list[float]]]:
         self.asked.extend(series)
         return {
             s["id"]: {
-                "p10": [1.0] * s["horizon"],
-                "p50": [2.0] * s["horizon"],
-                "p90": [3.0] * s["horizon"],
+                "p10": [self.level - 1] * s["horizon"],
+                "p50": [self.level] * s["horizon"],
+                "p90": [self.level + 1] * s["horizon"],
             }
             for s in series
         }
@@ -148,7 +150,7 @@ async def test_five_weeks_of_history_give_a_daily_forecast(db_session):
     summary = await compute_all(db_session, account_ids=[owner.account.id], runner=model)
     assert summary["accounts"] == 1
 
-    key = f"{owner.account.id}:{METRIC_CONVERSATIONS_DAILY}"
+    key = f"{owner.account.id}:{METRIC_CONVERSATIONS_DAILY}:"
     asked = {s["id"]: s for s in model.asked}
     assert set(asked) == {f"{key}:next", f"{key}:test21"}
     assert len(asked[f"{key}:next"]["values"]) == 35
@@ -230,7 +232,7 @@ async def test_the_panel_reads_them(client, db_session, model_installed):
 async def test_without_the_model_the_panel_shows_only_the_past(client, db_session):
     owner, headers, _ci = await _seed(db_session, "-off")
     resp = await client.get(f"/api/v1/accounts/{owner.account.id}/forecasts", headers=headers)
-    assert resp.json() == {"enabled": False, "forecasts": {}}
+    assert resp.json() == {"enabled": False, "forecasts": {}, "channels": {}}
 
 
 async def test_without_a_zone_the_days_are_the_installations(db_session, monkeypatch):
@@ -245,3 +247,85 @@ async def test_without_a_zone_the_days_are_the_installations(db_session, monkeyp
     assert daily.timezone == "America/Montevideo"
     first = datetime.fromtimestamp(daily.points[0]["t"], ZoneInfo("America/Montevideo"))
     assert (first.hour, first.minute) == (0, 0)
+
+
+# --- Social network channels and accuracy -----------------------------------
+
+
+async def _channel_with_days(db_session, account_id: int, days: int, today: date):
+    channel = PublishingChannel(
+        account_id=account_id,
+        network="instagram",
+        name="Mi Instagram",
+        external_id="1789",
+        credentials={"access_token": "LONG"},
+    )
+    db_session.add(channel)
+    await db_session.flush()
+    for d in range(2, days + 2):
+        db_session.add(
+            ChannelMetricSnapshot(
+                account_id=account_id,
+                channel_id=channel.id,
+                network="instagram",
+                date=today - timedelta(days=d),
+                # Reach every day; a spike in the week the baseline repeats.
+                metrics={"reach": 60 if d == 20 else 30, "views": 50, "followers": 900},
+            )
+        )
+    await db_session.flush()
+    return channel
+
+
+async def test_a_channel_gets_its_reach_and_views_predicted(client, db_session, model_installed):
+    owner, headers, _ci = await _seed(db_session, "-ig")
+    account_id = owner.account.id
+    today = datetime.now(UTC).date()
+    channel = await _channel_with_days(db_session, account_id, 35, today)
+
+    # Predicts a steady 30 a day.
+    model = _FakeModel(30.0)
+    await compute_all(db_session, account_ids=[account_id], runner=model)
+    asked = {s["id"]: s for s in model.asked}
+    reach = asked[f"{account_id}:channel_reach:{channel.id}:next"]
+    # Known up to two days ago; predicted from yesterday to 14 days ahead.
+    assert len(reach["values"]) == 35 and reach["horizon"] == 16
+    # Followers are a level, not a daily figure: not predicted.
+    assert not any("followers" in key for key in asked)
+
+    body = (await client.get(f"/api/v1/accounts/{account_id}/forecasts", headers=headers)).json()
+    figures = body["channels"][str(channel.id)]
+    assert set(figures) == {"reach", "views"}
+    assert figures["reach"]["status"] == STATUS_READY
+    # Views were steady at 50: repeating the week before is perfect, so the
+    # forecast (30 a day) is not shown.
+    assert figures["views"]["status"] == "baseline_better"
+    assert figures["views"]["points"] == []
+    # From yesterday on: the network hasn't reported it yet.
+    first = figures["reach"]["points"][0]["t"]
+    yesterday = today - timedelta(days=1)
+    assert first == int(datetime.combine(yesterday, datetime.min.time(), UTC).timestamp())
+    # A day of conversations isn't in the way.
+    assert METRIC_CONVERSATIONS_DAILY not in body["forecasts"]
+
+
+async def test_the_forecasts_keep_score(db_session):
+    owner, _headers, ci = await _seed(db_session, "-score")
+    account_id = owner.account.id
+    today = _today_noon()
+    await _conversations(db_session, ci, today, {d: 2 for d in range(1, 40)})
+
+    # Three nights: the first two write down their tomorrow, and by the
+    # third both days are known.
+    for days_before in (3, 2, 0):
+        await compute_all(
+            db_session,
+            account_ids=[account_id],
+            runner=_FakeModel(),
+            now=today - timedelta(days=days_before),
+        )
+    daily = (await _rows(db_session, account_id))[METRIC_CONVERSATIONS_DAILY]
+    two_ago = (today - timedelta(days=2)).date().isoformat()
+    assert two_ago in daily.track and daily.track[two_ago]["p50"] == 2.0
+    # 2 a day, predicted 2 (band 1 to 3): both known days inside, no error.
+    assert daily.accuracy == {"days": 2, "in_band": 2, "model_error": 0.0, "baseline_error": 0.0}

@@ -172,3 +172,71 @@ describe("PublicationsAnalyticsView", () => {
     expect(requested!.searchParams.get("to")).toBe(to.toISOString());
   });
 });
+
+describe("PublicationsAnalyticsView forecasts (F18)", () => {
+  function isoDaysAgo(n: number): string {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  it("adds the channel's coming days and how its forecasts did", async () => {
+    const todayUtc = Date.UTC(
+      new Date().getFullYear(),
+      new Date().getMonth(),
+      new Date().getDate(),
+    );
+    server.use(
+      http.get("*/api/v1/accounts/1/publications/analytics", () =>
+        HttpResponse.json({
+          ...ANALYTICS_DATA,
+          channels: [
+            {
+              ...ANALYTICS_DATA.channels[0],
+              series: [
+                { date: isoDaysAgo(2), reach: 3100, views: 4000 },
+                { date: isoDaysAgo(1), reach: 2900, views: 3800 },
+              ],
+            },
+          ],
+        }),
+      ),
+      http.get("*/api/v1/accounts/1/forecasts", () =>
+        HttpResponse.json({
+          enabled: true,
+          forecasts: {},
+          channels: {
+            "10": {
+              reach: {
+                metric: "channel_reach",
+                subject: "10",
+                status: "ready",
+                step: "day",
+                timezone: "UTC",
+                computed_at: new Date().toISOString(),
+                history_points: 60,
+                min_history_days: 28,
+                model_error: 120,
+                baseline_error: 180,
+                accuracy: { days: 20, in_band: 17, model_error: 120.4, baseline_error: 181 },
+                points: [0, 1, 2].map((d) => ({
+                  t: todayUtc / 1000 + d * 86_400,
+                  p10: 2500,
+                  p50: 3000,
+                  p90: 3500,
+                })),
+              },
+            },
+          },
+        }),
+      ),
+    );
+    const { container } = renderAnalytics();
+    expect(
+      await screen.findByText(
+        "Aciertos del último mes: lo real cayó dentro de la banda 17 de 20 días · error medio 120,4 por día (repetir la semana anterior: 181).",
+      ),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(3);
+  });
+});

@@ -69,6 +69,10 @@ export const reports: Strings<typeof es> = {
     lowVolume: "確かな予測には、まだ会話が少なすぎます。",
     baselineBetter: "今週の予測は前週の繰り返しを上回らなかったため、表示していません。",
     stale: "予測が最新ではありません。次の夜間計算で戻ります。",
+    accuracy: "先月の的中: 実績が帯に入ったのは{days}日中{inBand}日 · 平均誤差 1日あたり{model}（前週の繰り返し: {baseline}）。",
+    accuracyNoBaseline: "先月の的中: 実績が帯に入ったのは{days}日中{inBand}日 · 平均誤差 1日あたり{model}。",
+    notEnoughHistoryChannel: "予測はチャンネルのデータが4週間分たまると表示されます（あと{days}日）。",
+    lowVolumeChannel: "このチャンネルはまだ活動が少なく、確かな予測ができません。",
   },
   chart: {
     peak: "最大",

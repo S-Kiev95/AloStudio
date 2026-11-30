@@ -69,6 +69,10 @@ export const reports: Strings<typeof es> = {
     lowVolume: "Es gibt noch zu wenige Konversationen für eine verlässliche Prognose.",
     baselineBetter: "Diese Woche war die Prognose nicht besser als die Wiederholung der Vorwoche, daher wird sie nicht angezeigt.",
     stale: "Die Prognose ist nicht aktuell: Sie kommt mit der nächsten nächtlichen Berechnung zurück.",
+    accuracy: "Letzter Monat: Der echte Wert lag an {inBand} von {days} Tagen im Band · mittlerer Fehler {model} pro Tag (Vorwoche wiederholen: {baseline}).",
+    accuracyNoBaseline: "Letzter Monat: Der echte Wert lag an {inBand} von {days} Tagen im Band · mittlerer Fehler {model} pro Tag.",
+    notEnoughHistoryChannel: "Die Prognose erscheint nach 4 Wochen Kanaldaten: noch {days} Tage.",
+    lowVolumeChannel: "Auf diesem Kanal gibt es noch zu wenig Aktivität für eine verlässliche Prognose.",
   },
   chart: {
     peak: "Max.",

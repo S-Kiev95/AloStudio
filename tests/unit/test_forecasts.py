@@ -17,11 +17,12 @@ from app.domains.forecasts.models import (
 from app.domains.forecasts.series import (
     backtest_origins,
     bucket_starts,
+    channel_series,
     mean_absolute_error,
     seasonal_naive,
     valid_zone,
 )
-from app.domains.forecasts.service import _evaluate, _Plan, present
+from app.domains.forecasts.service import _evaluate, _Plan, accuracy_of, present, tracked
 
 
 def test_the_baseline_repeats_the_week_before():
@@ -79,12 +80,12 @@ def test_shown_only_when_it_beats_the_baseline():
     history = [2.0] * 28
     history[18] = 9.0
     plan = _plan(history, origins=[21])
-    good = {"1:conversations_daily:test21": {"p10": [1] * 7, "p50": [2] * 7, "p90": [3] * 7}}
+    good = {"1:conversations_daily::test21": {"p10": [1] * 7, "p50": [2] * 7, "p90": [3] * 7}}
     status, model_error, baseline_error = _evaluate(plan, good)
     assert status == STATUS_READY
     assert model_error == 0 and baseline_error == 1.0
 
-    bad = {"1:conversations_daily:test21": {"p10": [5] * 7, "p50": [6] * 7, "p90": [7] * 7}}
+    bad = {"1:conversations_daily::test21": {"p10": [5] * 7, "p50": [6] * 7, "p90": [7] * 7}}
     status, model_error, baseline_error = _evaluate(plan, bad)
     assert status == STATUS_BASELINE_BETTER
     assert model_error == 4.0
@@ -129,3 +130,63 @@ def test_the_panel_gets_today_on_and_nothing_stale():
 
     worse = present(_row(STATUS_BASELINE_BETTER, now, points), now)
     assert worse["points"] == []
+
+
+# --- What was predicted, and how it did (accuracy) ------------------------
+
+
+def _daily_plan(history: list[float], start: date, first_day: date) -> _Plan:
+    plan = _plan(history, origins=[])
+    plan.history_start = start
+    plan.first_day = first_day
+    return plan
+
+
+def test_each_night_writes_down_tomorrow():
+    start = date(2026, 7, 1)
+    history = [float(i % 7) for i in range(28)]  # 1 Jul to 28 Jul
+    plan = _daily_plan(history, start, first_day=date(2026, 7, 29))
+    predicted = {"p10": [0, 1, 0], "p50": [2, 3.456, 2], "p90": [4, 6, 4]}
+    old = {"2026-06-01": {"p10": 0, "p50": 1, "p90": 2, "base": 1}}
+    track = tracked(plan, old, predicted)
+    # The day after the first predicted one, with what repeating the week
+    # before says for it (23 Jul, a week before 30 Jul).
+    assert track == {"2026-07-30": {"p10": 1, "p50": 3.46, "p90": 6, "base": history[22]}}
+
+
+def test_accuracy_counts_the_known_days_of_the_last_four_weeks():
+    start = date(2026, 7, 1)
+    history = [2.0] * 30  # 1 Jul to 30 Jul
+    history[28] = 7.0  # 29 Jul: a busy day
+    plan = _daily_plan(history, start, first_day=date(2026, 7, 31))
+    track = {
+        "2026-07-28": {"p10": 0.6, "p50": 2.2, "p90": 3.4, "base": 2.0},  # inside
+        "2026-07-29": {"p10": 1.0, "p50": 2.0, "p90": 4.0, "base": 2.0},  # 7: outside
+        "2026-07-31": {"p10": 1.0, "p50": 2.0, "p90": 3.0, "base": 2.0},  # not known yet
+        "2026-06-01": {"p10": 1.0, "p50": 2.0, "p90": 3.0, "base": 2.0},  # too old
+    }
+    assert accuracy_of(plan, track) == {
+        "days": 2,
+        "in_band": 1,
+        "model_error": round((0.2 + 5.0) / 2, 2),
+        "baseline_error": round((0 + 5.0) / 2, 2),
+    }
+    assert accuracy_of(plan, {}) is None
+
+
+def test_a_channel_gap_repeats_the_day_before():
+    end = date(2026, 7, 10)
+    snapshots = [
+        (date(2026, 7, 5), {"reach": 10, "views": 30}),
+        (date(2026, 7, 6), {"reach": 12}),
+        # 7 and 8 Jul: the snapshot job didn't run.
+        (date(2026, 7, 9), {"reach": 0}),
+        (date(2026, 7, 10), {"reach": 5, "followers": True}),
+    ]
+    start, values, missing = channel_series(snapshots, "reach", end)
+    assert start == date(2026, 7, 5)
+    assert values == [10, 12, 12, 12, 0, 5]
+    assert missing == 2
+    assert channel_series(snapshots, "follows", end) == (None, [], 0)
+    # Views stop being reported: carried, and the missing days counted.
+    assert channel_series(snapshots, "views", end)[2] == 5

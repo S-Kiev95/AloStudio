@@ -13,8 +13,20 @@ export type ForecastStatus =
 
 export type ForecastBucket = { t: number; p10: number; p50: number; p90: number };
 
+/** How the forecasts of the last four weeks did, once the days were known:
+ *  how many fell inside the band, and the mean error per day of the
+ *  forecast and of repeating the week before. */
+export type ForecastAccuracy = {
+  days: number;
+  in_band: number;
+  model_error: number;
+  baseline_error: number | null;
+};
+
 export type Forecast = {
   metric: string;
+  /** ``""`` for the account itself; the channel id for a network's figures. */
+  subject?: string;
   status: ForecastStatus;
   step: "day" | "hour";
   timezone: string;
@@ -23,13 +35,20 @@ export type Forecast = {
   min_history_days: number;
   model_error: number | null;
   baseline_error: number | null;
+  /** Null until a week of its days is known. */
+  accuracy?: ForecastAccuracy | null;
   points: ForecastBucket[];
 };
+
+/** A channel's daily figures the analytics chart offers. */
+export type ChannelFigure = "reach" | "views" | "accounts_engaged" | "follows";
 
 export type ForecastsResponse = {
   /** False without the model on the server or without it in the plan. */
   enabled: boolean;
   forecasts: Record<string, Forecast>;
+  /** Social network channels, by channel id and figure. */
+  channels?: Record<string, Partial<Record<ChannelFigure, Forecast>>>;
 };
 
 /** What `MetricChart` draws after the last real day. */
@@ -69,16 +88,34 @@ function sameCalendarDay(unixSeconds: number, timeZone: string): number {
   return new Date(y, m - 1, d).getTime() / 1000;
 }
 
-/** The daily forecast's buckets, for the chart; none unless it is shown. */
-export function dailyForecast(data: ForecastsResponse | undefined): ForecastPoint[] {
-  const daily = data?.enabled ? data.forecasts[DAILY_METRIC] : undefined;
-  if (!daily || daily.status !== "ready") return [];
-  return daily.points.map((p) => ({
-    timestamp: sameCalendarDay(p.t, daily.timezone),
+/** A daily forecast's buckets for the chart; none unless it is shown. */
+export function chartPoints(forecast: Forecast | undefined): ForecastPoint[] {
+  if (!forecast || forecast.status !== "ready") return [];
+  return forecast.points.map((p) => ({
+    timestamp: sameCalendarDay(p.t, forecast.timezone),
     p10: p.p10,
     p50: p.p50,
     p90: p.p90,
   }));
+}
+
+/** The account's daily conversations forecast. */
+export function dailyForecastOf(data: ForecastsResponse | undefined): Forecast | undefined {
+  return data?.enabled ? data.forecasts[DAILY_METRIC] : undefined;
+}
+
+/** The daily conversations forecast's buckets, for the chart. */
+export function dailyForecast(data: ForecastsResponse | undefined): ForecastPoint[] {
+  return chartPoints(dailyForecastOf(data));
+}
+
+/** A social network channel's forecast of one daily figure. */
+export function channelForecastOf(
+  data: ForecastsResponse | undefined,
+  channelId: number,
+  figure: ChannelFigure,
+): Forecast | undefined {
+  return data?.enabled ? data.channels?.[String(channelId)]?.[figure] : undefined;
 }
 
 function localDate(unixSeconds: number): string {

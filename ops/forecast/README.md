@@ -2,19 +2,36 @@
 
 Qué hace: cada noche (06:13 UTC, 03:13 en Uruguay) el worker predice, por
 cuenta, las conversaciones de los próximos 14 días y, si la cuenta tiene
-movimiento, las de cada hora de la próxima semana. El panel las muestra en
-**Inicio** y **Reportes** como una banda (lo más probable y el rango donde
-cae 8 de cada 10 veces).
+movimiento, las de cada hora de la próxima semana; y, por cada canal de
+redes, el alcance, las vistas, las cuentas que interactuaron y los
+seguidores ganados de cada día de las próximas dos semanas. El panel las
+muestra como una banda (lo más probable y el rango donde cae 8 de cada 10
+veces): las conversaciones en **Inicio** y **Reportes**, las redes en la
+gráfica de cada canal de **Estadísticas**.
 
 ## Cómo decide qué mostrar
 
-- **Historia:** hace falta al menos 4 semanas desde la primera conversación.
-- **Volumen:** al menos 14 conversaciones en los últimos 28 días para la
-  previsión por día, y 140 (5 por día) para la de cada hora.
+- **Historia:** hace falta al menos 4 semanas desde la primera conversación
+  (o desde el primer día que la red informó la cifra).
+- **Volumen:** al menos 14 en los últimos 28 días para la previsión por día
+  (conversaciones, o la cifra del canal), y 140 conversaciones (5 por día)
+  para la de cada hora.
 - **Que sirva:** antes de mostrarla se prueba con el pasado reciente (se
   corta la historia dos semanas antes, se predice y se compara con lo que
   pasó) contra repetir la misma semana anterior. Solo se muestra si le gana.
 - **Que esté al día:** una previsión de hace más de 3 días no se muestra.
+- **Redes:** las redes informan un día uno o dos días después; la previsión
+  de un canal empieza en el primer día que todavía no informaron. Un canal
+  al que le faltan más de 7 días en las últimas 4 semanas (no corrió el
+  resumen diario) no se predice.
+
+## Aciertos
+
+Cada noche, cada previsión por día anota lo que predice para el día
+siguiente. Cuando ese día se conoce, se mide sobre las últimas 4 semanas
+cuántos días cayó lo real dentro de la banda y el error medio de la
+previsión y de repetir la semana anterior. Aparece debajo de la gráfica con
+al menos 7 días medidos.
 
 ## Modelo y licencia
 
