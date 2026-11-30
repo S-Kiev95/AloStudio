@@ -21,6 +21,7 @@ from app.core.config import get_settings
 from app.domains.accounts.models import Account
 from app.domains.conversations.models import Conversation
 from app.domains.inboxes.models import Inbox
+from app.domains.publishing.models import ChannelMetricSnapshot
 
 DAY_SEASON = 7
 HOUR_SEASON = 7 * 24
@@ -150,6 +151,53 @@ async def hourly_counts(
             out.append(float(by_hour.get(datetime.combine(day, time(hour)), 0)))
         day += timedelta(days=1)
     return out
+
+
+async def channel_snapshots(
+    session: AsyncSession, channel_id: int, start: date, end: date
+) -> list[tuple[date, dict[str, Any]]]:
+    """A social network channel's daily figures, ``start`` to ``end``."""
+    rows = (
+        await session.exec(
+            select(ChannelMetricSnapshot.date, ChannelMetricSnapshot.metrics)
+            .where(
+                ChannelMetricSnapshot.channel_id == channel_id,
+                ChannelMetricSnapshot.date >= start,
+                ChannelMetricSnapshot.date <= end,
+            )
+            .order_by(ChannelMetricSnapshot.date)  # type: ignore[arg-type]
+        )
+    ).all()
+    return [(row[0], row[1] or {}) for row in rows]
+
+
+def channel_series(
+    snapshots: list[tuple[date, dict[str, Any]]], key: str, end: date
+) -> tuple[date | None, list[float], int]:
+    """One figure per day from the first day the network reported ``key`` to
+    ``end``: ``(first day, values, days missing in the last four weeks)``.
+    A day without a value (the snapshot job didn't run) repeats the day
+    before, so a gap doesn't read as a day with nobody."""
+    known = {
+        day: float(metrics[key])
+        for day, metrics in snapshots
+        if isinstance(metrics.get(key), int | float) and not isinstance(metrics.get(key), bool)
+    }
+    if not known:
+        return None, [], 0
+    start = min(known)
+    values: list[float] = []
+    missing_recent = 0
+    last = 0.0
+    day = start
+    while day <= end:
+        if day in known:
+            last = known[day]
+        elif (end - day).days < 28:
+            missing_recent += 1
+        values.append(last)
+        day += timedelta(days=1)
+    return start, values, missing_recent
 
 
 def bucket_starts(first_day: date, zone_name: str, count: int, step_hours: int) -> list[int]:

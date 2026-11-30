@@ -1,24 +1,31 @@
 """Computes and keeps each account's forecasts (the nightly job).
 
-For every account with conversations: the conversations per day of up to
-two years, and per hour of the last six weeks, predicted for the next two
-weeks and the next week. Before showing a forecast it is tested on the
-recent past (cut the history two weeks earlier, predict, compare with what
-happened) against the baseline of repeating the same week before; only the
-forecasts that beat it are shown. Too little history or too few
-conversations: nothing is shown, and the panel says why.
+For every account: the conversations per day of up to two years, and per
+hour of the last six weeks, predicted for the next two weeks and the next
+week; and each social network channel's daily reach, views, accounts
+engaged and follows, for the next two weeks. Before showing a forecast it
+is tested on the recent past (cut the history two weeks earlier, predict,
+compare with what happened) against the baseline of repeating the same week
+before; only the forecasts that beat it are shown. Too little history or too
+little activity: nothing is shown, and the panel says why.
+
+Every night each daily forecast also writes down what it predicts for the
+next day; once that day is known, the accuracy over the last four weeks
+(how often the real value fell inside the band, and the errors) goes with
+the forecast to the panel.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import exists
+from sqlalchemy import exists, or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -26,6 +33,8 @@ from app.domains.accounts.models import ACCOUNT_STATUS_ACTIVE, Account
 from app.domains.billing.service import plan_allows_forecasts
 from app.domains.conversations.models import Conversation
 from app.domains.forecasts.models import (
+    CHANNEL_METRIC_PREFIX,
+    CHANNEL_SERIES_KEYS,
     METRIC_CONVERSATIONS_DAILY,
     METRIC_CONVERSATIONS_HOURLY,
     STATUS_BASELINE_BETTER,
@@ -44,6 +53,8 @@ from app.domains.forecasts.series import (
     account_timezone,
     backtest_origins,
     bucket_starts,
+    channel_series,
+    channel_snapshots,
     daily_counts,
     first_conversation_day,
     hourly_counts,
@@ -51,6 +62,7 @@ from app.domains.forecasts.series import (
     mean_absolute_error,
     seasonal_naive,
 )
+from app.domains.publishing.models import ChannelMetricSnapshot, PublishingChannel
 
 log = logging.getLogger(__name__)
 
@@ -64,8 +76,8 @@ HOURLY_HORIZON = 7 * 24
 MIN_HISTORY_DAYS = 28
 DAILY_HISTORY_MAX_DAYS = 730
 HOURLY_HISTORY_DAYS = 42
-# Conversations in the last 28 days below which a forecast is noise: one
-# every other day for the daily one, five a day for the hourly one.
+# Activity in the last 28 days below which a forecast is noise: one a day
+# every other day for the daily ones, five a day for the hourly one.
 MIN_RECENT_DAILY = 14
 MIN_RECENT_HOURLY = 140
 # Learn from at least three weeks of days, or two weeks of hours.
@@ -75,27 +87,41 @@ MIN_TRAIN_HOURS = 14 * 24
 BATCH_SERIES = 200
 # A forecast older than this is not shown (the job stopped running).
 STALE_AFTER = timedelta(days=3)
+# Networks report a day's figures a day or two later: the last two days are
+# not known yet, and a channel's forecast starts on the first of them.
+NETWORK_LAG_DAYS = 2
+# A channel that missed more days than this in the last four weeks (the
+# snapshot job didn't run) is not predicted: the gaps would be guesses.
+MAX_MISSING_RECENT = 7
+# What the track keeps, the window of the accuracy, and the known days it
+# needs before the panel shows it.
+TRACK_KEEP_DAYS = 45
+ACCURACY_WINDOW_DAYS = 28
+MIN_ACCURACY_DAYS = 7
 
 
 @dataclass
 class _Plan:
-    """One metric of one account: what to predict and how to test it."""
+    """One metric of one account (or channel): what to predict and how to
+    test it."""
 
     account_id: int
     metric: str
     step: str
     zone: str
-    first_day: Any  # date: the first predicted day (the day the job runs)
+    first_day: date  # the first predicted day
     history: list[float]
     horizon: int
     test_horizon: int
     season: int
+    subject: str = ""
+    history_start: date | None = None  # the day of ``history[0]`` (daily)
     status: str | None = None  # decided without the model
     origins: list[int] = field(default_factory=list)
 
     @property
     def key(self) -> str:
-        return f"{self.account_id}:{self.metric}"
+        return f"{self.account_id}:{self.metric}:{self.subject}"
 
     def requests(self) -> list[dict[str, Any]]:
         if self.status is not None:
@@ -112,7 +138,21 @@ class _Plan:
         return out
 
 
-async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> list[_Plan]:
+def _decide_daily(plan: _Plan) -> None:
+    """Too little history or activity, or where to test it."""
+    length = len(plan.history)
+    plan.test_horizon = DAILY_TEST_DAYS if length >= MIN_TRAIN_DAYS + DAILY_TEST_DAYS else 7
+    if length < MIN_HISTORY_DAYS:
+        plan.status = STATUS_NOT_ENOUGH_HISTORY
+    elif sum(plan.history[-28:]) < MIN_RECENT_DAILY:
+        plan.status = STATUS_LOW_VOLUME
+    else:
+        plan.origins = backtest_origins(length, plan.test_horizon, MIN_TRAIN_DAYS)
+
+
+async def _conversation_plans(
+    session: AsyncSession, account: Account, now: datetime
+) -> list[_Plan]:
     assert account.id is not None
     zone_name = await account_timezone(session, account)
     today = now.astimezone(ZoneInfo(zone_name)).date()
@@ -127,7 +167,6 @@ async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> 
         if start <= yesterday
         else []
     )
-    recent = sum(daily[-28:])
     day_plan = _Plan(
         account_id=account.id,
         metric=METRIC_CONVERSATIONS_DAILY,
@@ -136,17 +175,12 @@ async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> 
         first_day=today,
         history=daily,
         horizon=DAILY_HORIZON,
-        test_horizon=DAILY_TEST_DAYS if len(daily) >= MIN_TRAIN_DAYS + DAILY_TEST_DAYS else 7,
+        test_horizon=7,
         season=DAY_SEASON,
+        history_start=start,
     )
-    if len(daily) < MIN_HISTORY_DAYS:
-        day_plan.status = STATUS_NOT_ENOUGH_HISTORY
-    elif recent < MIN_RECENT_DAILY:
-        day_plan.status = STATUS_LOW_VOLUME
-    else:
-        day_plan.origins = backtest_origins(len(daily), day_plan.test_horizon, MIN_TRAIN_DAYS)
+    _decide_daily(day_plan)
 
-    hour_start = max(first, today - timedelta(days=HOURLY_HISTORY_DAYS))
     hour_plan = _Plan(
         account_id=account.id,
         metric=METRIC_CONVERSATIONS_HOURLY,
@@ -160,9 +194,10 @@ async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> 
     )
     if len(daily) < MIN_HISTORY_DAYS:
         hour_plan.status = STATUS_NOT_ENOUGH_HISTORY
-    elif recent < MIN_RECENT_HOURLY:
+    elif sum(daily[-28:]) < MIN_RECENT_HOURLY:
         hour_plan.status = STATUS_LOW_VOLUME
     else:
+        hour_start = max(first, today - timedelta(days=HOURLY_HISTORY_DAYS))
         hour_plan.history = await hourly_counts(
             session, account.id, zone_name, hour_start, yesterday
         )
@@ -170,6 +205,60 @@ async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> 
             len(hour_plan.history), HOURLY_HORIZON, MIN_TRAIN_HOURS
         )
     return [day_plan, hour_plan]
+
+
+async def _channel_plans(session: AsyncSession, account_id: int, now: datetime) -> list[_Plan]:
+    """Each social network channel's daily figures. Their days are the ones
+    the analytics chart shows (UTC), and the last two are not known yet."""
+    today = now.astimezone(UTC).date()
+    last_known = today - timedelta(days=NETWORK_LAG_DAYS)
+    channels = (
+        await session.exec(
+            select(PublishingChannel)
+            .where(PublishingChannel.account_id == account_id)
+            .order_by(PublishingChannel.id)  # type: ignore[arg-type]
+        )
+    ).all()
+    plans: list[_Plan] = []
+    for channel in channels:
+        assert channel.id is not None
+        snapshots = await channel_snapshots(
+            session, channel.id, last_known - timedelta(days=DAILY_HISTORY_MAX_DAYS), last_known
+        )
+        if not snapshots:
+            continue
+        for key in CHANNEL_SERIES_KEYS:
+            start, values, missing_recent = channel_series(snapshots, key, last_known)
+            if start is None:
+                continue
+            plan = _Plan(
+                account_id=account_id,
+                metric=CHANNEL_METRIC_PREFIX + key,
+                subject=str(channel.id),
+                step=STEP_DAY,
+                zone="UTC",
+                first_day=last_known + timedelta(days=1),
+                history=values,
+                # From the first unknown day to 14 days after today.
+                horizon=DAILY_HORIZON + NETWORK_LAG_DAYS - 1,
+                test_horizon=7,
+                season=DAY_SEASON,
+                history_start=start,
+            )
+            _decide_daily(plan)
+            if plan.status is None and missing_recent > MAX_MISSING_RECENT:
+                plan.status = STATUS_NOT_ENOUGH_HISTORY
+                plan.origins = []
+            plans.append(plan)
+    return plans
+
+
+async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> list[_Plan]:
+    assert account.id is not None
+    return [
+        *await _conversation_plans(session, account, now),
+        *await _channel_plans(session, account.id, now),
+    ]
 
 
 def _evaluate(
@@ -213,6 +302,71 @@ def _points(plan: _Plan, predicted: dict[str, list[float]] | None) -> list[dict[
     ]
 
 
+def _day(key: str) -> date | None:
+    try:
+        return date.fromisoformat(key)
+    except ValueError:
+        return None
+
+
+def _baseline_for(plan: _Plan, day: date) -> float | None:
+    """What repeating the week before says for ``day``, if the history has it."""
+    if plan.history_start is None:
+        return None
+    index = (day - timedelta(days=7) - plan.history_start).days
+    return plan.history[index] if 0 <= index < len(plan.history) else None
+
+
+def tracked(
+    plan: _Plan, previous: dict[str, Any], predicted: dict[str, list[float]] | None
+) -> dict[str, Any]:
+    """The track with tonight's forecast for the day after the first
+    predicted one (tomorrow, for conversations), and without old days."""
+    oldest = plan.first_day - timedelta(days=TRACK_KEEP_DAYS)
+    track = {k: v for k, v in previous.items() if (d := _day(k)) is not None and d >= oldest}
+    if predicted is not None and len(predicted["p50"]) > 1:
+        target = plan.first_day + timedelta(days=1)
+        track[target.isoformat()] = {
+            "p10": round(predicted["p10"][1], 2),
+            "p50": round(predicted["p50"][1], 2),
+            "p90": round(predicted["p90"][1], 2),
+            "base": _baseline_for(plan, target),
+        }
+    return track
+
+
+def accuracy_of(plan: _Plan, track: dict[str, Any]) -> dict[str, Any] | None:
+    """How the forecasts of the track did on the days already known, over the
+    last four weeks: inside the band (whole numbers around it, as the panel
+    shows it), and the mean absolute error of the forecast and the baseline."""
+    if plan.history_start is None or not plan.history:
+        return None
+    last_known = plan.history_start + timedelta(days=len(plan.history) - 1)
+    since = last_known - timedelta(days=ACCURACY_WINDOW_DAYS - 1)
+    days = in_band = baseline_days = 0
+    model_total = baseline_total = 0.0
+    for key, record in track.items():
+        day = _day(key)
+        if day is None or not since <= day <= last_known:
+            continue
+        actual = plan.history[(day - plan.history_start).days]
+        days += 1
+        if math.floor(record["p10"]) <= actual <= math.ceil(record["p90"]):
+            in_band += 1
+        model_total += abs(record["p50"] - actual)
+        if record.get("base") is not None:
+            baseline_total += abs(record["base"] - actual)
+            baseline_days += 1
+    if not days:
+        return None
+    return {
+        "days": days,
+        "in_band": in_band,
+        "model_error": round(model_total / days, 2),
+        "baseline_error": round(baseline_total / baseline_days, 2) if baseline_days else None,
+    }
+
+
 async def _store(
     session: AsyncSession,
     plan: _Plan,
@@ -223,18 +377,24 @@ async def _store(
     row = (
         await session.exec(
             select(Forecast).where(
-                Forecast.account_id == plan.account_id, Forecast.metric == plan.metric
+                Forecast.account_id == plan.account_id,
+                Forecast.metric == plan.metric,
+                Forecast.subject == plan.subject,
             )
         )
-    ).first() or Forecast(account_id=plan.account_id, metric=plan.metric)
+    ).first() or Forecast(account_id=plan.account_id, metric=plan.metric, subject=plan.subject)
+    predicted = results.get(f"{plan.key}:next")
     row.status = status
     row.step = plan.step
     row.timezone = plan.zone
-    row.points = _points(plan, results.get(f"{plan.key}:next"))
+    row.points = _points(plan, predicted)
     row.history_points = len(plan.history)
     row.model_error = model_error
     row.baseline_error = baseline_error
     row.model = MODEL_NAME if plan.requests() else None
+    if plan.step == STEP_DAY:
+        row.track = tracked(plan, row.track or {}, predicted)
+        row.accuracy = accuracy_of(plan, row.track)
     row.computed_at = computed_at
     session.add(row)
     return status
@@ -242,7 +402,10 @@ async def _store(
 
 async def _accounts(session: AsyncSession, account_ids: list[int] | None) -> list[Account]:
     has_conversations = exists().where(Conversation.account_id == Account.id)
-    stmt = select(Account).where(Account.status == ACCOUNT_STATUS_ACTIVE, has_conversations)
+    has_channel_days = exists().where(ChannelMetricSnapshot.account_id == Account.id)
+    stmt = select(Account).where(
+        Account.status == ACCOUNT_STATUS_ACTIVE, or_(has_conversations, has_channel_days)
+    )
     if account_ids:
         stmt = stmt.where(Account.id.in_(account_ids))  # type: ignore[union-attr]
     return list((await session.exec(stmt.order_by(Account.id))).all())
@@ -289,17 +452,23 @@ async def compute_all(
 
 
 def present(row: Forecast, now: datetime | None = None) -> dict[str, Any]:
-    """What the panel gets: the buckets from the start of today on, only for
-    a forecast that beat the baseline and is recent."""
+    """What the panel gets: the buckets not known yet (from today on; from
+    yesterday on for a social network, which reports a day late), only for a
+    forecast that beat the baseline and is recent, and how it did."""
     now = now or datetime.now(UTC)
     status = row.status
     if status == STATUS_READY and now - row.computed_at > STALE_AFTER:
         status = STATUS_STALE
     zone = ZoneInfo(row.timezone)
-    today_start = local_midnight(now.astimezone(zone).date(), zone).timestamp()
-    points = [p for p in row.points if p["t"] >= today_start] if status == STATUS_READY else []
+    first_unknown = now.astimezone(zone).date()
+    if row.subject:
+        first_unknown -= timedelta(days=NETWORK_LAG_DAYS - 1)
+    cutoff = local_midnight(first_unknown, zone).timestamp()
+    points = [p for p in row.points if p["t"] >= cutoff] if status == STATUS_READY else []
+    accuracy = row.accuracy if row.accuracy and row.accuracy["days"] >= MIN_ACCURACY_DAYS else None
     return {
         "metric": row.metric,
+        "subject": row.subject,
         "status": status,
         "step": row.step,
         "timezone": row.timezone,
@@ -308,5 +477,6 @@ def present(row: Forecast, now: datetime | None = None) -> dict[str, Any]:
         "min_history_days": MIN_HISTORY_DAYS,
         "model_error": row.model_error,
         "baseline_error": row.baseline_error,
+        "accuracy": accuracy,
         "points": points,
     }
