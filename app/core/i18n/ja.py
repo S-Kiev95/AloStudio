@@ -91,6 +91,8 @@ MESSAGES: dict[str, str] = {
     "calls.ai.disclaimer": "私はAIアシスタントです。私の回答は参考情報であり、拘束力はありません。",
     "calls.speaker.ai": "音声AI",
     "calls.ai.handoff_note": "音声AIが通話を担当者に引き継ぎました。\n理由: {reason}\n要約: {summary}",
+    "calls.ai.transfer_live": "ただいまチームの担当者におつなぎします。そのまま少々お待ちください。",
+    "calls.ai.transfer_later": "チームの担当者がこのWhatsAppでできるだけ早くご連絡します。",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "問い合わせに回答",

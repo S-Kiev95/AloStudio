@@ -2,6 +2,8 @@
 
 * ``POST /calls``              — a call the AI answers: Meta's offer and the
   AI's instructions in, our WebRTC answer out (``sdp_answer``)
+* ``POST /calls/{id}/agent``   — an agent's browser answer for a call the
+  AI passes on: joins them to the customer on hold
 * ``POST /calls/{id}/end``     — drop a call (Meta ended it, or it failed)
 * ``GET  /health``             — calls under way
 """
@@ -74,6 +76,10 @@ class CallSpec(BaseModel):
     opening_delay: float = Field(default=0, ge=0, le=20)
 
 
+class AgentAnswer(BaseModel):
+    sdp: str = Field(min_length=10, max_length=20000)
+
+
 def _auth(authorization: Annotated[str | None, Header()] = None) -> None:
     token = get_settings().voice_service_token
     given = (authorization or "").removeprefix("Bearer ").strip()
@@ -103,6 +109,19 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
     _calls[spec.provider_call_id] = call
     log.info("voice.call.started call_id=%s", spec.call_id)
     return {"sdp_answer": call.sdp_answer}
+
+
+@app.post("/calls/{provider_call_id}/agent", dependencies=[Depends(_auth)])
+async def agent_answer(provider_call_id: str, body: AgentAnswer) -> dict[str, bool]:
+    call = _calls.get(provider_call_id)
+    if call is None or call.bridge is None:
+        raise HTTPException(status_code=404)
+    try:
+        await call.bridge.answer(body.sdp)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409) from exc
+    log.info("voice.transfer.agent_answered provider_call_id=%s", provider_call_id)
+    return {"ok": True}
 
 
 @app.post("/calls/{provider_call_id}/end", dependencies=[Depends(_auth)])

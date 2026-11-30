@@ -89,6 +89,8 @@ MESSAGES: dict[str, str] = {
     "calls.ai.disclaimer": "저는 인공지능 어시스턴트입니다. 제 안내는 참고용이며 구속력이 없습니다.",
     "calls.speaker.ai": "음성 AI",
     "calls.ai.handoff_note": "음성 AI가 통화를 상담원에게 넘겼습니다.\n사유: {reason}\n요약: {summary}",
+    "calls.ai.transfer_live": "지금 팀 담당자에게 연결해 드리겠습니다. 잠시만 기다려 주세요.",
+    "calls.ai.transfer_later": "팀 담당자가 이 WhatsApp으로 최대한 빨리 연락드리겠습니다.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "문의 답변 완료",
