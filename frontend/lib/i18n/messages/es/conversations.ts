@@ -135,6 +135,7 @@ export const conversations = {
     priority: "Prioridad: {level}",
     privateNote: "Nota privada",
     related: "Relacionado",
+    voiceNote: "Nota de voz",
   },
   participants: {
     addFailed: "No se pudo agregar.",
@@ -230,6 +231,7 @@ export const conversations = {
     zoomedImage: "Imagen ampliada",
     pause: "Pausar",
     play: "Reproducir",
+    transcript: "Transcripción automática",
     location: "Ubicación",
     map: "Mapa",
     openInMaps: "Abrir en Google Maps · © OpenStreetMap",

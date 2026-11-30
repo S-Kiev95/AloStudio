@@ -138,6 +138,7 @@ export const conversations: Strings<typeof es> = {
     priority: "優先度: {level}",
     privateNote: "非公開メモ",
     related: "関連",
+    voiceNote: "ボイスメッセージ",
   },
   participants: {
     addFailed: "追加できませんでした。",
@@ -233,6 +234,7 @@ export const conversations: Strings<typeof es> = {
     zoomedImage: "拡大画像",
     pause: "一時停止",
     play: "再生",
+    transcript: "自動文字起こし",
     location: "位置情報",
     map: "地図",
     openInMaps: "Google マップで開く · © OpenStreetMap",

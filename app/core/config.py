@@ -119,6 +119,15 @@ class Settings(BaseSettings):
     # service (a worker batch holds the model for a few seconds) costs a few
     # seconds instead of 15 (audit of 2026-11-26, H4).
     embeddings_service_query_timeout: float = 4.0
+
+    # --- voice-note transcription (F8)
+    # Read by the transcription worker only (``arq app.workers.transcription
+    # .WorkerSettings``, dependency group ``transcription``); without that
+    # worker running nothing is transcribed. Measured on the VPS
+    # (docs/operacion/transcripcion.md): large-v3-turbo, int8, greedy, ~0.7x
+    # real time on 4 threads, 1.7 GB while loaded.
+    transcription_model: str = "large-v3-turbo"
+    transcription_threads: int = 4
     # Which model answers when an account has no override in
     # ``accounts.internal_attributes["embedding_read_model"]``. While both
     # providers are configured, every save writes both vectors, so flipping

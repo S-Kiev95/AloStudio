@@ -855,6 +855,19 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
 - Audios e imágenes. El dueño no quiere servicios pagos para esto
   (2026-11-15): opciones gratis, Whisper local (transcribe, 1-2 GB más) o
   Gemma completo (audio e imagen, ~4,4 GB).
+- **Audios: hecho el 2026-11-30 (rama `feat/transcripcion`), aprobado por
+  el dueño «con un worker que lo haga en segundo plano».** Worker aparte
+  (`arq app.workers.transcription.WorkerSettings`, cola `arq:transcription`,
+  un trabajo a la vez, unidad `ops/transcription/`), cron cada 2 minutos con
+  faster-whisper `large-v3-turbo` int8 beam 1: de la nota más nueva a la más
+  vieja, carga el modelo solo cuando hay notas. El texto va a
+  `attachments.meta.transcribed_text` (lo muestra el panel debajo del audio)
+  y a `messages.transcript` (migración `d6e8f0a2b4c6`, con sus dos índices),
+  que leen el buscador (marca «Nota de voz») y los vectores de significado.
+  Avisa al panel con `message.updated`; webhooks, automatizaciones y bots no
+  reciben ese evento. Operación y medición: `docs/operacion/transcripcion.md`.
+  **Para CTC:** migración, `uv sync --no-dev --inexact --group
+  transcription`, la unidad y `TRANSCRIPTION_THREADS=2` o 3 (4 núcleos).
 - **Audios: faster-whisper medido en staging el 2026-11-29** (pedido del
   dueño: sumar las notas de voz al buscador). 12 notas de voz reales de
   staging (5 min 38 s en total, de 7 a 62 s cada una), int8 en CPU, 4 hilos,
@@ -883,9 +896,7 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
   - Ojo al instalar: faster-whisper 1.2.1 no funciona con PyAV 15 o más
     nuevo (`metadata_errors`); fijar `av==14.2.0` (la 14.4 no tiene rueda
     para la VPS).
-  - Falta diseñar dónde va el texto (el campo `transcribed_text` de los
-    adjuntos ya existe en la API y nadie lo llena) y sumarlo al índice de
-    búsqueda. Las copias de las notas, los resultados y los modelos se
+  - Las copias de las notas, los resultados y los modelos de la medición se
     borraron del servidor.
 - **Imágenes:** sin decidir (OCR liviano para capturas o Gemma completo). El servicio carga EmbeddingGemma 2 *sólo texto* (~2 GB);
   el modelo completo con imagen y audio pide ~4,4 GB. Medir en staging con

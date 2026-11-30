@@ -899,7 +899,7 @@ function MessageHitRow({
             </span>
           ) : null}
         </div>
-        {hit.private || hit.match === "meaning" ? (
+        {hit.private || hit.match === "meaning" || hit.in_audio ? (
           <div className="mt-1 flex gap-1">
             {hit.match === "meaning" ? (
               // Found by what it is about, with none of the words typed —
@@ -911,6 +911,12 @@ function MessageHitRow({
             {hit.private ? (
               <span className="rounded-pill bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-muted">
                 {t("conversations.list.privateNote")}
+              </span>
+            ) : null}
+            {hit.in_audio ? (
+              // The words are in what a voice note says, not in any text.
+              <span className="rounded-pill bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-muted">
+                {t("conversations.list.voiceNote")}
               </span>
             ) : null}
           </div>
