@@ -17,6 +17,7 @@ from sqlalchemy import func as sa_func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.config import get_settings
 from app.domains.accounts.models import Account
 from app.domains.conversations.models import Conversation
 from app.domains.inboxes.models import Inbox
@@ -37,7 +38,7 @@ def valid_zone(name: Any) -> bool:
 
 async def account_timezone(session: AsyncSession, account: Account) -> str:
     """The account's own zone if it set one; else the one most of its inboxes
-    use (working hours); else UTC."""
+    use (working hours); else the installation's (``FORECAST_DEFAULT_TIMEZONE``)."""
     own = (account.custom_attributes or {}).get("timezone")
     if valid_zone(own):
         return str(own)
@@ -52,7 +53,8 @@ async def account_timezone(session: AsyncSession, account: Account) -> str:
     for name, _count in rows:
         if name and name != "UTC" and valid_zone(name):
             return str(name)
-    return "UTC"
+    default = get_settings().forecast_default_timezone
+    return default if valid_zone(default) else "UTC"
 
 
 def local_midnight(day: date, zone: ZoneInfo) -> datetime:

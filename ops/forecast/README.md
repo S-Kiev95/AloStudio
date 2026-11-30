@@ -27,8 +27,14 @@ cae 8 de cada 10 veces).
 ```bash
 cd ~/AloStudio
 bash ops/forecast/instalar.sh      # .venv-forecast + pesos + prueba
-# Agregar la línea que imprime (FORECAST_PYTHON=...) al .env y reiniciar el worker.
+# Agregar al .env la línea que imprime (FORECAST_PYTHON=...) y, en Uruguay,
+# FORECAST_DEFAULT_TIMEZONE=America/Montevideo; reiniciar backend y worker.
 ```
+
+**Zona horaria:** los días son los de la cuenta (su zona, o la de la mayoría
+de sus bandejas). Si la cuenta no eligió ninguna y sus bandejas están en UTC
+(como CTC), se usa `FORECAST_DEFAULT_TIMEZONE`; sin ella, UTC, y en Uruguay
+cada día empezaría a las 21:00.
 
 Para calcular ya, sin esperar a la noche:
 

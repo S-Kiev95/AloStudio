@@ -58,3 +58,17 @@ describe("forecast helpers", () => {
     expect(rows[1].hours[0]).toBe(1);
   });
 });
+
+describe("forecast days in the account's zone", () => {
+  it("puts a UTC day on its calendar date, whatever the browser's zone", () => {
+    const utcMidnight = Date.UTC(2026, 11, 2) / 1000; // 2 Dec, 00:00 UTC
+    const data = response("ready");
+    data.forecasts.conversations_daily.timezone = "UTC";
+    data.forecasts.conversations_daily.points = [{ t: utcMidnight, p10: 1, p50: 2, p90: 3 }];
+    const [point] = dailyForecast(data);
+    const shown = new Date(point.timestamp * 1000);
+    expect([shown.getFullYear(), shown.getMonth(), shown.getDate(), shown.getHours()]).toEqual([
+      2026, 11, 2, 0,
+    ]);
+  });
+});

@@ -128,6 +128,9 @@ class Settings(BaseSettings):
     forecast_python: str = ""
     forecast_threads: int = 2
     forecast_timeout_seconds: float = 1800.0
+    # The days of an account that set no time zone and whose inboxes are all
+    # on UTC (CTC, for one): their days are the installation's.
+    forecast_default_timezone: str = "UTC"
 
     # --- voice-note transcription (F8)
     # Read by the transcription worker only (``arq app.workers.transcription

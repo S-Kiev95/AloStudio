@@ -28,3 +28,4 @@ echo '{"series":[{"id":"a","values":[1,2,3,4,5,6,7,1,2,3,4,5,6,7],"horizon":7}]}
 
 echo "Listo. Agregar al .env de AloStudio y reiniciar el worker:"
 echo "FORECAST_PYTHON=$PWD/.venv-forecast/bin/python"
+echo "FORECAST_DEFAULT_TIMEZONE=America/Montevideo   # la zona de la instalación"

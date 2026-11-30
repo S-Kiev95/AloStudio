@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -228,3 +229,17 @@ async def test_without_the_model_the_panel_shows_only_the_past(client, db_sessio
     owner, headers, _ci = await _seed(db_session, "-off")
     resp = await client.get(f"/api/v1/accounts/{owner.account.id}/forecasts", headers=headers)
     assert resp.json() == {"enabled": False, "forecasts": {}}
+
+
+async def test_without_a_zone_the_days_are_the_installations(db_session, monkeypatch):
+    # The account set none and its inbox is on UTC (like CTC): Uruguay's days.
+    monkeypatch.setattr(get_settings(), "forecast_default_timezone", "America/Montevideo")
+    owner, _headers, ci = await _seed(db_session, "-zone")
+    per_day = {d: 2 for d in range(1, 36)}
+    per_day[17] = 8
+    await _conversations(db_session, ci, _today_noon(), per_day)
+    await compute_all(db_session, account_ids=[owner.account.id], runner=_FakeModel())
+    daily = (await _rows(db_session, owner.account.id))[METRIC_CONVERSATIONS_DAILY]
+    assert daily.timezone == "America/Montevideo"
+    first = datetime.fromtimestamp(daily.points[0]["t"], ZoneInfo("America/Montevideo"))
+    assert (first.hour, first.minute) == (0, 0)

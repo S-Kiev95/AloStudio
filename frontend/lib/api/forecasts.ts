@@ -48,11 +48,37 @@ export function useForecasts(accountId: string) {
   });
 }
 
+/** The local midnight (of whoever looks) of the calendar day ``unixSeconds``
+ *  falls on in ``timeZone``: a day predicted for "2 Dec" in the account's
+ *  zone goes on the 2 Dec column, whatever the browser's zone. */
+function sameCalendarDay(unixSeconds: number, timeZone: string): number {
+  let parts: string[];
+  try {
+    parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    })
+      .format(new Date(unixSeconds * 1000))
+      .split("-");
+  } catch {
+    return unixSeconds;
+  }
+  const [y, m, d] = parts.map(Number);
+  return new Date(y, m - 1, d).getTime() / 1000;
+}
+
 /** The daily forecast's buckets, for the chart; none unless it is shown. */
 export function dailyForecast(data: ForecastsResponse | undefined): ForecastPoint[] {
   const daily = data?.enabled ? data.forecasts[DAILY_METRIC] : undefined;
   if (!daily || daily.status !== "ready") return [];
-  return daily.points.map((p) => ({ timestamp: p.t, p10: p.p10, p50: p.p50, p90: p.p90 }));
+  return daily.points.map((p) => ({
+    timestamp: sameCalendarDay(p.t, daily.timezone),
+    p10: p.p10,
+    p50: p.p50,
+    p90: p.p90,
+  }));
 }
 
 function localDate(unixSeconds: number): string {
