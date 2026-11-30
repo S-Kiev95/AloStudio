@@ -390,10 +390,19 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      en el cliente «AloStudio web» de Google Cloud, cargar en CTC el cliente de
      Google y `PUBLISHING_OAUTH_REDIRECT_URI`, y desplegar una noche (pasar
      `develop` a `main`).
-  4. **Publicar la app en Google** (Google Auth Platform → Público): mientras esté
-     en prueba, el acceso al canal vence cada 7 días y solo entran los usuarios de
-     prueba. Con permisos sensibles (`youtube.upload`, `youtube.force-ssl`) Google
-     pide verificar la app.
+  4. ~~Publicar la app en Google~~: **en producción desde el 2026-11-30**
+     (agente B, con Chrome). Información de la marca: página principal,
+     privacidad y términos en `https://vmi3426238.tail34088e.ts.net/`
+     (`/privacidad`, `/terminos`), dominio autorizado `tail34088e.ts.net`, sin
+     logo (un logo obliga a verificar). Ya no vence a los 7 días el acceso que
+     se dé desde ahora; el canal de staging se reconectó ese mismo día con los 4
+     permisos (pasa por el aviso «app no verificada» → Configuración avanzada).
+     Cualquier cuenta de Google puede conectar, pero ve «app no
+     verificada» y hay un tope de 100 usuarios en toda la vida del proyecto.
+  5. **Verificar la app en Google** (Centro de verificación), con el dominio
+     definitivo: verificar el dominio en Search Console, publicar la marca y
+     pedir la verificación de los permisos sensibles (justificación y video de
+     uso). Para CTC además: sumar `ctcsalto.edu.uy` como dominio autorizado.
 
 ## F4. Herramientas que le faltan al MCP
 
