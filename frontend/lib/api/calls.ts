@@ -35,6 +35,8 @@ export type Call = {
   answered_by: { id: number; name: string } | null;
   /** Still ringing and with the caller's offer: an agent can take it. */
   can_answer: boolean;
+  /** The voice AI passes it on, live: the customer waits on hold. */
+  transferred?: boolean;
   /** Whose panel rings for it: the people free, or everybody when nobody is. */
   ring_user_ids?: number[];
   created_at: string;
@@ -165,6 +167,8 @@ export type CallSettings = {
   ai_instructions: string;
   ai_voice: string;
   ai_voices: string[];
+  /** When the customer asks for a person, pass the call live (in hours). */
+  ai_transfer: boolean;
 };
 
 export type CallAiMode = "off" | "always" | "after_hours" | "no_answer";
@@ -189,6 +193,7 @@ export type CallSettingsInput = {
   ai_greeting?: string;
   ai_instructions?: string;
   ai_voice?: string;
+  ai_transfer?: boolean;
 };
 
 /** Languages Meta can read the recording notice in. */
