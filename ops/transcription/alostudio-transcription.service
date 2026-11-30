@@ -1,0 +1,23 @@
+# Worker de transcripción de notas de voz (F8, faster-whisper). Unidad de usuario:
+#   ~/.config/systemd/user/alostudio-transcription.service
+# Instalación y medición: docs/operacion/transcripcion.md.
+[Unit]
+Description=AloStudio transcription worker (faster-whisper, queue arq:transcription)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/AloStudio
+Environment=HF_HUB_DISABLE_PROGRESS_BARS=1
+ExecStart=%h/AloStudio/.venv/bin/arq app.workers.transcription.WorkerSettings
+# Medido: ~1,7 GB con large-v3-turbo cargado; lo libera cuando no hay notas.
+MemoryMax=3072M
+# Por debajo del panel, el backend y el worker principal.
+CPUWeight=20
+Nice=10
+Restart=always
+RestartSec=10
+StandardOutput=append:%h/logs/transcription.log
+StandardError=append:%h/logs/transcription.log
+
+[Install]
+WantedBy=default.target

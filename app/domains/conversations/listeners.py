@@ -30,6 +30,7 @@ Covered events in 4b.1 (subset of Ruby listener's 18):
   * ``CONVERSATION_UPDATED``
   * ``CONVERSATION_STATUS_CHANGED``
   * ``MESSAGE_CREATED``
+  * ``MESSAGE_UPDATED`` (a voice note got its text, F8)
   * ``FIRST_REPLY_CREATED``
 
 The other events (assignee_changed/team_changed/typing/read/mentioned/
@@ -170,6 +171,27 @@ class ActionCableListener:
             message.account_id,
             tokens,
             ev.MESSAGE_CREATED,
+            present_message_push_event(message),
+        )
+
+    async def _message_updated(self, *, message: Message) -> None:
+        """A message changed after it was sent — today, a voice note got its
+        text (F8). Same audience and payload as ``message.created``, under
+        Chatwoot's ``message.updated`` name; the panel refetches the thread."""
+        conversation = message.conversation
+        if conversation is None:
+            return
+        await self._session.refresh(message)
+        # Raised by the transcription worker, where nothing loaded the
+        # conversation's messages (the unread count) or its contact inbox;
+        # async code cannot load them later, inside the presenter.
+        await self._session.refresh(conversation, ["messages", "contact_inbox"])
+        user_tokens = await self._user_tokens(conversation)
+        contact_tokens = await self._contact_tokens(conversation, message)
+        await self._broadcast(
+            message.account_id,
+            list({*user_tokens, *contact_tokens}),
+            ev.MESSAGE_UPDATED,
             present_message_push_event(message),
         )
 
@@ -453,6 +475,7 @@ _HANDLERS: dict[str, Callable[..., Awaitable[None]]] = {
     ev.CONVERSATION_TYPING_ON: ActionCableListener._conversation_typing_on,
     ev.CONVERSATION_TYPING_OFF: ActionCableListener._conversation_typing_off,
     ev.MESSAGE_CREATED: ActionCableListener._message_created,
+    ev.MESSAGE_UPDATED: ActionCableListener._message_updated,
     ev.FIRST_REPLY_CREATED: ActionCableListener._first_reply_created,
 }
 

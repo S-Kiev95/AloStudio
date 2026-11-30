@@ -10,6 +10,10 @@ Only the local model, never OpenAI: vectorising every message is a cost per
 message that F6 has not measured yet, and the local one is free and won its
 comparison in F9.
 
+A message is read with what its voice notes say (``messages.transcript``):
+when the transcription worker adds that, it drops the old vector and this
+loop makes a new one.
+
 Not every message is worth a vector. "ok", "gracias", "👍" carry no topic
 and would only crowd the neighbours of every query, so messages shorter
 than :data:`MIN_LENGTH` are skipped — and filtered in the query, so they
@@ -58,13 +62,19 @@ class MessageEmbedding(SQLModel, table=True):
     )
 
 
+def searchable_text():  # type: ignore[no-untyped-def]
+    """The message's text and what its voice notes say (either may be
+    missing)."""
+    return func.concat_ws(" ", Message.content, Message.transcript)
+
+
 def eligible(stmt):  # type: ignore[no-untyped-def]
     """The messages worth a vector — shared by the writer and the tests."""
     return stmt.where(
         Message.message_type.in_(  # type: ignore[attr-defined]
             [MESSAGE_TYPE_INCOMING, MESSAGE_TYPE_OUTGOING]
         ),
-        func.length(func.trim(Message.content)) >= MIN_LENGTH,
+        func.length(func.trim(searchable_text())) >= MIN_LENGTH,
     )
 
 
@@ -77,7 +87,7 @@ async def embed_pending(
     fresh install becomes useful long before the backfill reaches 2023.
     """
     stmt = eligible(
-        select(Message.id, Message.account_id, Message.content)
+        select(Message.id, Message.account_id, searchable_text())
         .outerjoin(MessageEmbedding, MessageEmbedding.message_id == Message.id)
         .where(MessageEmbedding.message_id.is_(None))  # type: ignore[union-attr]
     )

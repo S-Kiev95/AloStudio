@@ -717,6 +717,10 @@ class Message(TimestampMixin, table=True):
     )
 
     content: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    # What its voice notes say, written by the transcription worker (F8): the
+    # text the search and the meaning vectors read alongside ``content``.
+    # Each audio keeps its own in ``attachments.meta["transcribed_text"]``.
+    transcript: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     processed_message_content: str | None = Field(
         default=None, sa_column=Column(Text, nullable=True)
     )
