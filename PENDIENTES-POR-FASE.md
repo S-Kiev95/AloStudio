@@ -268,6 +268,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   se pasa a producción: crear los productos de nuevo en Polar producción
   (los IDs cambian), token y webhook de producción y `POLAR_SERVER=production`.
 - **Paso 4:** límites de uso por cuenta en el worker y la API.
+- **Usuarios por plan (decidido 2026-11-30):** cada plan incluye algunos
+  usuarios y los extra se cobran por mes, con un precio por unidad en
+  Polar junto al fijo del plan. Faltan los números (ejemplo: Basic 2,
+  Pro 5, Max 10, extra USD 3 a 5) y la implementación. Detalle en
+  `PLAN.multitenant.md` → «Usuarios por plan».
 - **Paso 5:** panel interno de cuentas, métricas por cliente, borrado y
   exportación de los datos de una cuenta.
 - **Paso 6:** script para desplegar una instalación dedicada (Enterprise),

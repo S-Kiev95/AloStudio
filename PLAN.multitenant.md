@@ -308,6 +308,42 @@ Todos recurrentes mensuales, en USD, precio fijo.
   de pago único en Polar); todavía no creados.
 - Son IDs de sandbox: en producción hay que crearlos de nuevo y cambian.
 
+### Usuarios por plan (decidido 2026-11-30, a implementar)
+
+El dueño aprobó cobrar **los planes más usuarios**: cada plan incluye una
+cantidad de usuarios y cada usuario extra se cobra aparte, por mes.
+
+- **Por qué:** los costos de AloStudio son por cuenta (la IA, que ya tiene
+  topes y créditos; el almacenamiento; la CPU de voz y transcripción;
+  WhatsApp lo cobra Meta directo al cliente). Pero un equipo más grande es
+  un negocio más grande que aprovecha más la herramienta. El precio fijo
+  del plan asegura un mínimo por cuenta; los usuarios extra lo hacen crecer
+  con el equipo.
+- **Quién cuenta como usuario:** las personas de la cuenta
+  (administradores y operadores), incluidas las invitaciones pendientes. No
+  cuentan la IA, los bots, los tokens de API o MCP ni el superadmin de la
+  instalación cuando entra por soporte.
+- **Números:** los define el dueño. Ejemplo para pensar: Basic con 2
+  usuarios, Pro con 5, Max con 10; cada extra, USD 3 a 5 por mes.
+- **En Polar:** a cada plan se le suma un precio **por unidad**
+  (`unit_based`) junto al fijo, y las unidades son los usuarios extra.
+  Cuando el dueño invita a alguien por encima de lo incluido, el panel le
+  muestra cuánto suma por mes y, si acepta, se actualiza `units` por API
+  con prorrateo; al sacar a alguien, baja en el ciclo siguiente. La otra
+  opción de Polar, el precio **por asiento** (`seat_based`), sirve para
+  que Polar invite y asigne a cada persona; acá no hace falta, porque las
+  invitaciones son de AloStudio.
+- **Si una cuenta tiene más usuarios que los que paga** (bajó de plan): no
+  se borra a nadie; no se puede invitar a más hasta sumar usuarios o subir
+  de plan, y el panel lo avisa.
+- **CTC y las instalaciones propias (Enterprise) no cambian:** sin
+  `MULTITENANT` no hay límite de usuarios.
+- **Pasos:** precios nuevos en Polar sandbox; `included_users` en la
+  metadata de cada plan; contar usuarios y frenar la invitación de más;
+  en Facturación, usuarios usados / incluidos / extra y su costo;
+  actualizar las unidades por API con prorrateo y leerlas de los webhooks;
+  tests; y al final, lo mismo en producción.
+
 ### Topes por plan (hecho 2026-11-16)
 
 Decisiones del dueño: correo, chat web y API vienen en todos los planes;
