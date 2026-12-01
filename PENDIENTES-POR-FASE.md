@@ -578,6 +578,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 
 ## F6. Gastos por uso
 
+- **Para el agente A (2026-12-01, Carbon + Claude, rama `feat/gastos-sidebar`):**
+  Gastos pasó a la barra lateral (`/accounts/{id}/costs`, ícono de moneda) con
+  desglose por plantilla, tipo de cobro, uso, proveedor/modelo, día y mes
+  anterior. Se tocó `app/domains/usage/` (service, ai, whatsapp, models) y se
+  registran usos que antes no: modelos gratuitos y local (costo 0), fotos y
+  audios de la Ayuda y del Agente, Jev, voz con Gemini y transcripción (con
+  `audio_seconds`, migración `c7e9a1b3d5f2`). El proveedor de IA va en
+  `pricing_type`. Detalle en `docs/estudios/gastos-desglose.md`.
+
 - **Hecho el 2026-11-14, en develop:** Estadísticas → pestaña **Gastos**
   (solo administradores), mes a mes:
   - **WhatsApp:** lo que Meta cobra, tomado de `pricing_analytics` de la
