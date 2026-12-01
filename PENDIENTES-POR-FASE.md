@@ -568,6 +568,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   Arreglado de paso: sin etiquetas, el formulario decía «se envía a toda la
   base» pero mandaba un público vacío y no le llegaba a nadie; ahora va a
   todos los que escribieron a la bandeja.
+  **En CTC desde el 2026-12-01 00:20 UY** (`33cab28` en main, llevada sola
+  sobre main; migración después de `c0b2a4e6f8a1`; respaldo
+  `~/backups/alostudio-antes-lista-negra-20261201-0318.dump`).
 
 ## F6. Gastos por uso
 
