@@ -73,6 +73,12 @@ export const reports: Strings<typeof es> = {
     accuracyNoBaseline: "Acertos do último mês: o real caiu dentro da faixa em {inBand} de {days} dias · erro médio {model} por dia.",
     notEnoughHistoryChannel: "A previsão aparece com 4 semanas de dados do canal: faltam {days} dias.",
     lowVolumeChannel: "Ainda há pouca atividade neste canal para prever com confiança.",
+    noRecentData: "Este canal deixou de informar seus números há vários dias: a previsão volta quando chegarem dados novos.",
+    spendProjection: "Neste ritmo, o mês termina em ~{projected} (entre {low} e {high}).",
+    spendCapDay: "Chega ao limite de {cap} em {date}.",
+    spendUnderCap: "Não chega ao limite de {cap}.",
+    notEnoughHistorySpend: "A projeção aparece com 4 semanas de gastos: faltam {days} dias.",
+    lowVolumeSpend: "Ainda há poucos dias com gasto para projetar com confiança.",
   },
   chart: {
     peak: "Máx.",

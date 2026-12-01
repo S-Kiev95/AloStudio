@@ -163,3 +163,81 @@ describe("Gastos", () => {
     expect(await screen.findByText(/Solo los administradores/)).toBeInTheDocument();
   });
 });
+
+describe("Gastos: proyección a fin de mes (F18)", () => {
+  it("tells where the month is heading and the day it reaches the cap", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/forecasts", () =>
+        HttpResponse.json({
+          enabled: true,
+          forecasts: {},
+          channels: {},
+          spend: {
+            whatsapp: {
+              status: "ready",
+              spent: 9.5,
+              projected: 14.2,
+              low: 11.1,
+              high: 18.4,
+              cap: 12,
+              cap_day: "2026-12-21",
+              month_end: "2026-12-31",
+              days_left: 30,
+              accuracy: null,
+            },
+            ai: {
+              status: "ready",
+              spent: 0.02,
+              projected: 0.3,
+              low: 0.2,
+              high: 0.4,
+              cap: 5,
+              cap_day: null,
+              month_end: "2026-12-31",
+              days_left: 30,
+              accuracy: { days: 12, in_band: 11, model_error: 0.01, baseline_error: 0.02 },
+            },
+          },
+        }),
+      ),
+    );
+    renderView();
+    expect(
+      await screen.findByText("A este ritmo, fin de mes: ~US$ 14,20 (entre US$ 11,10 y US$ 18,40)."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Llega al tope de US\$ 12,00 el 21 dic/)).toBeInTheDocument();
+    expect(screen.getByText("No llega al tope de US$ 5,00.")).toBeInTheDocument();
+    expect(screen.getByText(/lo real cayó dentro de la banda 11 de 12 días/)).toBeInTheDocument();
+  });
+
+  it("says why there is no projection for AI yet", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/forecasts", () =>
+        HttpResponse.json({
+          enabled: true,
+          forecasts: {
+            spend_ai_daily: {
+              metric: "spend_ai_daily",
+              status: "low_volume",
+              step: "day",
+              timezone: "UTC",
+              computed_at: new Date().toISOString(),
+              history_points: 40,
+              min_history_days: 28,
+              model_error: null,
+              baseline_error: null,
+              accuracy: null,
+              points: [],
+            },
+          },
+          channels: {},
+          spend: { ai: { status: "low_volume" } },
+        }),
+      ),
+    );
+    renderView();
+    expect(
+      await screen.findByText("Todavía hay pocos días con gasto para proyectar con confianza."),
+    ).toBeInTheDocument();
+  });
+});

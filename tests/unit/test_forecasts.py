@@ -183,10 +183,22 @@ def test_a_channel_gap_repeats_the_day_before():
         (date(2026, 7, 9), {"reach": 0}),
         (date(2026, 7, 10), {"reach": 5, "followers": True}),
     ]
-    start, values, missing = channel_series(snapshots, "reach", end)
-    assert start == date(2026, 7, 5)
-    assert values == [10, 12, 12, 12, 0, 5]
-    assert missing == 2
-    assert channel_series(snapshots, "follows", end) == (None, [], 0)
-    # Views stop being reported: carried, and the missing days counted.
-    assert channel_series(snapshots, "views", end)[2] == 5
+    reach = channel_series(snapshots, "reach", end)
+    assert reach.start == date(2026, 7, 5)
+    assert reach.values == [10, 12, 12, 12, 0, 5]
+    assert reach.missing_recent == 2 and reach.silent_days == 0
+    assert channel_series(snapshots, "follows", end) == (None, [], 0, 0)
+
+
+def test_a_channel_that_stopped_reporting_is_not_carried_for_days():
+    end = date(2026, 7, 10)
+    snapshots = [(date(2026, 7, d), {"views": 30 + d}) for d in range(1, 6)]
+    # Five days without views (the channel was disconnected): the series
+    # stops at its last real day instead of repeating it.
+    views = channel_series(snapshots, "views", end, max_trailing_fill=2)
+    assert views.values == [31, 32, 33, 34, 35]
+    assert views.silent_days == 5
+    # Two days late is normal: carried to the end.
+    late = channel_series(snapshots, "views", date(2026, 7, 7), max_trailing_fill=2)
+    assert late.values == [31, 32, 33, 34, 35, 35, 35]
+    assert late.silent_days == 2 and late.missing_recent == 2

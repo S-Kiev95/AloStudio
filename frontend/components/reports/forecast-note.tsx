@@ -6,8 +6,8 @@ import { useIntlTag, useT } from "@/lib/i18n/provider";
 /**
  * What goes under a chart with a forecast (F18): how to read the band and
  * how the forecasts of the last month did; or, when there is none to show,
- * why. ``kind`` picks the words: an account's conversations or a social
- * network channel's figures.
+ * why. ``kind`` picks the words: an account's conversations, a social
+ * network channel's figures or its spend.
  */
 export function ForecastNote({
   forecast,
@@ -17,7 +17,7 @@ export function ForecastNote({
   forecast: Forecast | undefined;
   /** Whether the chart drew the forecast. */
   shown: boolean;
-  kind?: "conversations" | "channel";
+  kind?: "conversations" | "channel" | "spend";
 }) {
   const t = useT();
   const intlTag = useIntlTag();
@@ -49,25 +49,35 @@ export function ForecastNote({
     );
   }
 
-  const channel = kind === "channel";
   let note: string | null = null;
   switch (forecast.status) {
     case "not_enough_history":
       note = t(
-        channel
+        kind === "channel"
           ? "reports.forecast.notEnoughHistoryChannel"
-          : "reports.forecast.notEnoughHistory",
+          : kind === "spend"
+            ? "reports.forecast.notEnoughHistorySpend"
+            : "reports.forecast.notEnoughHistory",
         { days: Math.max(1, forecast.min_history_days - forecast.history_points) },
       );
       break;
     case "low_volume":
-      note = t(channel ? "reports.forecast.lowVolumeChannel" : "reports.forecast.lowVolume");
+      note = t(
+        kind === "channel"
+          ? "reports.forecast.lowVolumeChannel"
+          : kind === "spend"
+            ? "reports.forecast.lowVolumeSpend"
+            : "reports.forecast.lowVolume",
+      );
       break;
     case "baseline_better":
       note = t("reports.forecast.baselineBetter");
       break;
     case "stale":
       note = t("reports.forecast.stale");
+      break;
+    case "no_recent_data":
+      note = t("reports.forecast.noRecentData");
       break;
     default:
       note = null;

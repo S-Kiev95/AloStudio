@@ -39,12 +39,14 @@ from app.domains.forecasts.models import (
     METRIC_CONVERSATIONS_HOURLY,
     STATUS_BASELINE_BETTER,
     STATUS_LOW_VOLUME,
+    STATUS_NO_RECENT_DATA,
     STATUS_NOT_ENOUGH_HISTORY,
     STATUS_READY,
     STATUS_STALE,
     STEP_DAY,
     STEP_HOUR,
     Forecast,
+    spend_metric,
 )
 from app.domains.forecasts.runner import ForecastUnavailable, Runner, run_timesfm
 from app.domains.forecasts.series import (
@@ -56,13 +58,16 @@ from app.domains.forecasts.series import (
     channel_series,
     channel_snapshots,
     daily_counts,
+    daily_spend,
     first_conversation_day,
     hourly_counts,
     local_midnight,
     mean_absolute_error,
     seasonal_naive,
+    spend_days,
 )
 from app.domains.publishing.models import ChannelMetricSnapshot, PublishingChannel
+from app.domains.usage.models import KIND_AI, KIND_WHATSAPP, UsageRecord
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +95,8 @@ STALE_AFTER = timedelta(days=3)
 # Networks report a day's figures a day or two later: the last two days are
 # not known yet, and a channel's forecast starts on the first of them.
 NETWORK_LAG_DAYS = 2
+# Days more a network may be late before its channel counts as silent.
+NETWORK_LATE_DAYS = 2
 # A channel that missed more days than this in the last four weeks (the
 # snapshot job didn't run) is not predicted: the gaps would be guesses.
 MAX_MISSING_RECENT = 7
@@ -98,6 +105,9 @@ MAX_MISSING_RECENT = 7
 TRACK_KEEP_DAYS = 45
 ACCURACY_WINDOW_DAYS = 28
 MIN_ACCURACY_DAYS = 7
+# Spend (F6): what is predicted, and how many of the last 28 days need any.
+SPEND_KINDS = (KIND_WHATSAPP, KIND_AI)
+MIN_ACTIVE_SPEND_DAYS = 7
 
 
 @dataclass
@@ -138,13 +148,22 @@ class _Plan:
         return out
 
 
-def _decide_daily(plan: _Plan) -> None:
-    """Too little history or activity, or where to test it."""
+def _decide_daily(plan: _Plan, *, min_active_days: int | None = None) -> None:
+    """Too little history or activity, or where to test it. Activity is a
+    total in the last 28 days (conversations, a channel's figures) or, with
+    ``min_active_days``, how many of them had any (money: a few cents a day
+    is activity)."""
     length = len(plan.history)
     plan.test_horizon = DAILY_TEST_DAYS if length >= MIN_TRAIN_DAYS + DAILY_TEST_DAYS else 7
+    recent = plan.history[-28:]
+    quiet = (
+        sum(1 for v in recent if v > 0) < min_active_days
+        if min_active_days is not None
+        else sum(recent) < MIN_RECENT_DAILY
+    )
     if length < MIN_HISTORY_DAYS:
         plan.status = STATUS_NOT_ENOUGH_HISTORY
-    elif sum(plan.history[-28:]) < MIN_RECENT_DAILY:
+    elif quiet:
         plan.status = STATUS_LOW_VOLUME
     else:
         plan.origins = backtest_origins(length, plan.test_horizon, MIN_TRAIN_DAYS)
@@ -228,8 +247,8 @@ async def _channel_plans(session: AsyncSession, account_id: int, now: datetime) 
         if not snapshots:
             continue
         for key in CHANNEL_SERIES_KEYS:
-            start, values, missing_recent = channel_series(snapshots, key, last_known)
-            if start is None:
+            series = channel_series(snapshots, key, last_known, NETWORK_LATE_DAYS)
+            if series.start is None:
                 continue
             plan = _Plan(
                 account_id=account_id,
@@ -238,18 +257,65 @@ async def _channel_plans(session: AsyncSession, account_id: int, now: datetime) 
                 step=STEP_DAY,
                 zone="UTC",
                 first_day=last_known + timedelta(days=1),
-                history=values,
+                history=series.values,
                 # From the first unknown day to 14 days after today.
                 horizon=DAILY_HORIZON + NETWORK_LAG_DAYS - 1,
                 test_horizon=7,
                 season=DAY_SEASON,
-                history_start=start,
+                history_start=series.start,
             )
-            _decide_daily(plan)
-            if plan.status is None and missing_recent > MAX_MISSING_RECENT:
-                plan.status = STATUS_NOT_ENOUGH_HISTORY
-                plan.origins = []
+            if series.silent_days > NETWORK_LATE_DAYS:
+                # Stopped reporting (disconnected, say): its last days would
+                # be guesses, and so would a forecast.
+                plan.status = STATUS_NO_RECENT_DATA
+            else:
+                _decide_daily(plan)
+                if plan.status is None and series.missing_recent > MAX_MISSING_RECENT:
+                    plan.status = STATUS_NOT_ENOUGH_HISTORY
+                    plan.origins = []
             plans.append(plan)
+    return plans
+
+
+def month_end(day: date) -> date:
+    first_next = (day.replace(day=1) + timedelta(days=32)).replace(day=1)
+    return first_next - timedelta(days=1)
+
+
+async def _spend_plans(session: AsyncSession, account_id: int, now: datetime) -> list[_Plan]:
+    """What WhatsApp and AI cost a day (F6), from the first day not known to
+    the end of the month (at least two weeks), for the projection against
+    the cap. UTC days; WhatsApp's last known day is Meta's last report."""
+    today = now.astimezone(UTC).date()
+    plans: list[_Plan] = []
+    for kind in SPEND_KINDS:
+        first, last_reported = await spend_days(session, account_id, kind)
+        if first is None or last_reported is None:
+            continue
+        last_known = today - timedelta(days=1)
+        if kind == KIND_WHATSAPP:
+            last_known = min(last_known, last_reported)
+        start = max(first, last_known - timedelta(days=DAILY_HISTORY_MAX_DAYS))
+        history = (
+            await daily_spend(session, account_id, kind, start, last_known)
+            if start <= last_known
+            else []
+        )
+        first_day = last_known + timedelta(days=1)
+        plan = _Plan(
+            account_id=account_id,
+            metric=spend_metric(kind),
+            step=STEP_DAY,
+            zone="UTC",
+            first_day=first_day,
+            history=history,
+            horizon=max(DAILY_HORIZON, (month_end(today) - first_day).days + 1),
+            test_horizon=7,
+            season=DAY_SEASON,
+            history_start=start,
+        )
+        _decide_daily(plan, min_active_days=MIN_ACTIVE_SPEND_DAYS)
+        plans.append(plan)
     return plans
 
 
@@ -258,6 +324,7 @@ async def _plans_for(session: AsyncSession, account: Account, now: datetime) -> 
     return [
         *await _conversation_plans(session, account, now),
         *await _channel_plans(session, account.id, now),
+        *await _spend_plans(session, account.id, now),
     ]
 
 
@@ -403,8 +470,9 @@ async def _store(
 async def _accounts(session: AsyncSession, account_ids: list[int] | None) -> list[Account]:
     has_conversations = exists().where(Conversation.account_id == Account.id)
     has_channel_days = exists().where(ChannelMetricSnapshot.account_id == Account.id)
+    has_spend = exists().where(UsageRecord.account_id == Account.id)
     stmt = select(Account).where(
-        Account.status == ACCOUNT_STATUS_ACTIVE, or_(has_conversations, has_channel_days)
+        Account.status == ACCOUNT_STATUS_ACTIVE, or_(has_conversations, has_channel_days, has_spend)
     )
     if account_ids:
         stmt = stmt.where(Account.id.in_(account_ids))  # type: ignore[union-attr]
@@ -463,6 +531,9 @@ def present(row: Forecast, now: datetime | None = None) -> dict[str, Any]:
     first_unknown = now.astimezone(zone).date()
     if row.subject:
         first_unknown -= timedelta(days=NETWORK_LAG_DAYS - 1)
+    elif row.metric.startswith("spend_"):
+        # Meta reports WhatsApp's cost a day or two late.
+        first_unknown -= timedelta(days=NETWORK_LAG_DAYS)
     cutoff = local_midnight(first_unknown, zone).timestamp()
     points = [p for p in row.points if p["t"] >= cutoff] if status == STATUS_READY else []
     accuracy = row.accuracy if row.accuracy and row.accuracy["days"] >= MIN_ACCURACY_DAYS else None
@@ -479,4 +550,45 @@ def present(row: Forecast, now: datetime | None = None) -> dict[str, Any]:
         "baseline_error": row.baseline_error,
         "accuracy": accuracy,
         "points": points,
+    }
+
+
+async def spend_projection(
+    session: AsyncSession, account_id: int, kind: str, row: Forecast, now: datetime | None = None
+) -> dict[str, Any]:
+    """Where the month's spend of ``kind`` is heading: what was spent so far
+    (as the Costs page counts it) plus what the forecast expects for each day
+    left, and the day it would reach the cap. The range adds up the days'
+    low and high ends, so it is wider than one in eight out of ten."""
+    from app.domains.usage.limits import get_limit, month_spend
+
+    now = now or datetime.now(UTC)
+    shown = present(row, now)
+    if shown["status"] != STATUS_READY:
+        return {"status": shown["status"]}
+    today = now.astimezone(UTC).date()
+    end = month_end(today)
+    left = [p for p in row.points if today < datetime.fromtimestamp(p["t"], UTC).date() <= end]
+    spent = float(await month_spend(session, account_id, kind))
+    limit = await get_limit(session, account_id, kind)
+    cap = float(limit.monthly_limit) if limit is not None and limit.monthly_limit > 0 else None
+    cap_day: str | None = None
+    if cap is not None and spent < cap:
+        running = spent
+        for p in left:
+            running += p["p50"]
+            if running >= cap:
+                cap_day = datetime.fromtimestamp(p["t"], UTC).date().isoformat()
+                break
+    return {
+        "status": STATUS_READY,
+        "spent": round(spent, 4),
+        "projected": round(spent + sum(p["p50"] for p in left), 4),
+        "low": round(spent + sum(p["p10"] for p in left), 4),
+        "high": round(spent + sum(p["p90"] for p in left), 4),
+        "cap": cap,
+        "cap_day": cap_day,
+        "month_end": end.isoformat(),
+        "days_left": len(left),
+        "accuracy": shown["accuracy"],
     }
