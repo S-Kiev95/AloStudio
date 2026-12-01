@@ -24,6 +24,7 @@ export const core: Strings<typeof es> = {
     helpCenter: "도움말 센터",
     campaigns: "캠페인",
     reports: "보고서",
+    costs: "비용",
     settings: "설정",
     notifications: "알림",
   },

@@ -164,7 +164,12 @@ export function DashboardShell({
   const signCtx = useMemo(() => ({ setSignTitle: setCustomSign }), []);
   const t = useT();
   const hasWhatsapp = useHasWhatsappInbox(accountId);
-  const hiddenNavKeys = hasWhatsapp ? [] : ["whatsapp"];
+  const currentAccount = profile.accounts.find((a) => String(a.id) === accountId);
+  const isAdmin =
+    currentAccount?.role === 1 || currentAccount?.role === "administrator";
+  const hiddenNavKeys: string[] = [];
+  if (!hasWhatsapp) hiddenNavKeys.push("whatsapp");
+  if (!isAdmin) hiddenNavKeys.push("costs");
   const signTitle = customSign ?? t(resolveDefaultSign(pathname, accountId));
   const homeHref = navHref(accountId, "");
   const toggleLabel = sidebarCollapsed

@@ -25,7 +25,7 @@ SCREENS: dict[str, Screen] = {
     "calendario": Screen("Calendario", "publications"),
     "agente": Screen("Agente", "agent"),
     "estadisticas": Screen("Estadísticas", "publications/analytics"),
-    "gastos": Screen("Estadísticas → Gastos", "publications/analytics/costs", admin=True),
+    "gastos": Screen("Gastos", "costs", admin=True),
     "medios": Screen("Medios", "publications/media"),
     "bandeja": Screen("Bandeja", "conversations"),
     "bandeja_reportes": Screen("Bandeja → Reportes", "conversations/reports"),

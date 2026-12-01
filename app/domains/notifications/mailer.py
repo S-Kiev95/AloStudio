@@ -69,7 +69,7 @@ def build_notification_email(
     link = (
         f"{base}/tasks"
         if notification.primary_actor_type == "CrmActivity"
-        else f"{base}/publications/analytics/costs"
+        else f"{base}/costs"
         if notification.primary_actor_type == "UsageLimit"
         else f"{base}/settings/billing"
         if notification.primary_actor_type == "AccountSubscription"

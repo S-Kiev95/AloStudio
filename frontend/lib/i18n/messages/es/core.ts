@@ -22,6 +22,7 @@ export const core = {
     helpCenter: "Centro de ayuda",
     campaigns: "Campañas",
     reports: "Reportes",
+    costs: "Gastos",
     settings: "Ajustes",
     notifications: "Notificaciones",
   },

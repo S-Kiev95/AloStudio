@@ -11,6 +11,7 @@ import {
   BookIcon,
   CalendarIcon,
   ClockIcon,
+  CoinIcon,
   HomeIcon,
   HourglassIcon,
   InboxIcon,
@@ -118,6 +119,15 @@ const ICON_ENTRIES: IconShowcaseEntry[] = [
     where: "Menú lateral e Inicio",
     motion: "Las tres barras suben en cascada desde la base.",
     icon: BarsIcon,
+  },
+  {
+    id: "coin",
+    name: "CoinIcon",
+    label: "Gastos",
+    mode: "hover",
+    where: "Menú lateral (administradores)",
+    motion: "La moneda gira en el aire con destello y rebote suave al caer.",
+    icon: CoinIcon,
   },
   {
     id: "media",

@@ -1494,8 +1494,7 @@ async def _maybe_send_outbound_whatsapp(
 
                 attrs = dict(message.content_attributes or {})
                 attrs["external_error"] = (
-                    "Se llegó al tope mensual de gasto de WhatsApp "
-                    "(Estadísticas → Gastos)."
+                    "Se llegó al tope mensual de gasto de WhatsApp (Gastos)."
                 )
                 message.content_attributes = attrs
                 message.status = MESSAGE_STATUS_FAILED

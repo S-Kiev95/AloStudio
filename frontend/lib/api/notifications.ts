@@ -97,7 +97,7 @@ export function notificationHref(
 ): string | undefined {
   if (n.primary_actor_type === "CrmActivity") return `/accounts/${accountId}/tasks`;
   if (n.primary_actor_type === "UsageLimit") {
-    return `/accounts/${accountId}/publications/analytics/costs`;
+    return `/accounts/${accountId}/costs`;
   }
   // The plan's AI cap (F2): what to do about it is in Facturación.
   if (n.primary_actor_type === "AccountSubscription") return `/accounts/${accountId}/settings/billing`;
