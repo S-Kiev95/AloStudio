@@ -417,9 +417,10 @@ async def _answer_free(
 
     locale = user_locale(ctx.user)
     try:
-        reply = await help_assistant.ask(
-            text, page=page, is_admin=ctx.is_administrator, mode=help_assistant.FREE
-        )
+        with ai_usage(session, ctx.account.id, "agent"):
+            reply = await help_assistant.ask(
+                text, page=page, is_admin=ctx.is_administrator, mode=help_assistant.FREE
+            )
     except ValueError as exc:
         raise ChatwootHTTPException(
             status_code=502, detail={"message": t(locale, "agent.free.failed")}

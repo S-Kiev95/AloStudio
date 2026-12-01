@@ -369,6 +369,7 @@ async def store(
             kind=KIND_AI,
             occurred_at=_now(),
             category=USAGE_CATEGORY,
+            pricing_type=result.provider or ("local" if prepared.provider == PROVIDER_LOCAL else "jev"),
             model=model,
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,

@@ -153,7 +153,7 @@ async def ask(
         code = "unreachable" if exc.code in ("unreachable", "timeout") else "refused"
         raise DecisionsError(code, str(exc)) from exc
     return Decisions(
-        model=model_name(),
+        model=str(timings.get("model") or model_name()),
         answers={
             key: Answer(choice=reply[key], confidence=None, probabilities={})
             for key, question in questions.items()
@@ -162,6 +162,7 @@ async def ask(
         input_tokens=int(timings.get("prompt_n") or 0) + int(timings.get("cache_n") or 0),
         output_tokens=int(timings.get("predicted_n") or 0),
         reason=_reason(reply.get(REASON_KEY)),
+        provider=str(timings.get("provider") or "local"),
     )
 
 

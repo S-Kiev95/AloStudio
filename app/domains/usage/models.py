@@ -64,9 +64,12 @@ class UsageRecord(TimestampMixin, table=True):
     input_tokens: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     cached_tokens: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     output_tokens: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+    audio_seconds: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
     # Estimated, in ``currency`` (AI: USD list prices). None = unknown.
     cost: Decimal | None = Field(default=None, sa_column=Column(Numeric(14, 6), nullable=True))
     currency: str | None = Field(default=None, sa_column=Column(String(8), nullable=True))
+    # WhatsApp: the template name when sent from a template, if any.
+    template_name: str | None = Field(default=None, sa_column=Column(String(128), nullable=True))
     # WhatsApp: the WAMID (one row per message, however many statuses).
     source_id: str | None = Field(default=None, sa_column=Column(String, nullable=True))
 

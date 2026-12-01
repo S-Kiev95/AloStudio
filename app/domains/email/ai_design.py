@@ -252,7 +252,8 @@ async def generate_email_design(
         try:
             mime, data = _parse_data_url(image_raw)
             media_ai.check("image", mime, data)
-            seen = await media_ai.describe(data, mime)
+            with ai_usage(session, account.id, PURPOSE):
+                seen = await media_ai.describe(data, mime)
         except media_ai.MediaRejected as exc:
             msg = (
                 "La imagen supera el tamaño máximo permitido (5 MB)."
@@ -300,12 +301,13 @@ async def generate_email_design(
         if not has_free:
             raise EmailAiError("ai_down", AI_DOWN_MESSAGE, 503)
         try:
-            raw_reply, _ = await local_llm.chat(
-                messages,
-                max_tokens=2400,
-                temperature=0.3,
-                json_schema=_RESPONSE_SCHEMA,
-            )
+            with ai_usage(session, account.id, PURPOSE):
+                raw_reply, _ = await local_llm.chat(
+                    messages,
+                    max_tokens=2400,
+                    temperature=0.3,
+                    json_schema=_RESPONSE_SCHEMA,
+                )
             used_mode = "free"
         except local_llm.LocalLlmError as exc:
             log.warning("email.ai_design.free_failed code=%s", exc.code)

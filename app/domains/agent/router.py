@@ -88,9 +88,10 @@ async def create_thread_endpoint(
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
-    content = await svc.media_question(
-        ctx, payload.content, image=payload.image, audio=payload.audio
-    )
+    with svc.ai_usage(session, ctx.account.id, "agent"):
+        content = await svc.media_question(
+            ctx, payload.content, image=payload.image, audio=payload.audio
+        )
     thread = await svc.start_thread(
         session,
         ctx,
@@ -131,9 +132,10 @@ async def send_message_endpoint(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     thread = await svc.get_thread(session, ctx, thread_id)
-    content = await svc.media_question(
-        ctx, payload.content, image=payload.image, audio=payload.audio
-    )
+    with svc.ai_usage(session, ctx.account.id, "agent"):
+        content = await svc.media_question(
+            ctx, payload.content, image=payload.image, audio=payload.audio
+        )
     await svc.send_message(
         session,
         ctx,
