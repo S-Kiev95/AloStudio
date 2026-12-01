@@ -241,3 +241,127 @@ describe("Gastos: proyección a fin de mes (F18)", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("Gastos: desglose profundo, usos gratuitos y comparación mensual", () => {
+  it("muestra plantillas de WhatsApp, tipos de cobro, IA por uso y modelo (incluyendo Jev/Free a US$ 0 y audio) y mes anterior", async () => {
+    const deep: UsageSummary = {
+      ...SUMMARY,
+      whatsapp: {
+        ...SUMMARY.whatsapp,
+        by_inbox: [
+          { inbox_id: 7, name: "WA Ventas", phone_number: "+59899000111", volume: 50, cost: 0.8 },
+        ],
+        service_messages: { volume: 40, billable_volume: 0, free_volume: 40, cost: 0 },
+        by_pricing_type: [
+          { pricing_type: "REGULAR", volume: 10, cost: 0.8 },
+          { pricing_type: "FREE_CUSTOMER_SERVICE", volume: 40, cost: 0 },
+        ],
+        by_template: [
+          {
+            template_name: "promo_verano",
+            category: "MARKETING",
+            messages: 10,
+            billable_messages: 10,
+            estimated_cost: 0.8,
+            complete: true,
+          },
+        ],
+        by_day: [{ day: `${currentMonth()}-01`, cost: 0.8 }],
+      },
+      ai: {
+        currency: "USD",
+        total_cost: 0.18,
+        requests: 28,
+        input_tokens: 18500,
+        output_tokens: 2400,
+        audio_seconds: 135,
+        prices_checked_on: "2026-11-14",
+        by_day: [{ day: `${currentMonth()}-01`, requests: 28, cost: 0.18 }],
+        by_purpose: [
+          {
+            purpose: "voice_call",
+            requests: 2,
+            input_tokens: 4000,
+            output_tokens: 1500,
+            audio_seconds: 90,
+            cost: 0.18,
+          },
+          {
+            purpose: "decisions",
+            requests: 20,
+            input_tokens: 12000,
+            output_tokens: 600,
+            audio_seconds: 0,
+            cost: 0,
+          },
+          {
+            purpose: "voice_transcription",
+            requests: 6,
+            input_tokens: 0,
+            output_tokens: 0,
+            audio_seconds: 45,
+            cost: 0,
+          },
+        ],
+        by_provider: [
+          {
+            provider: "gemini",
+            models: ["gemini-3.8-live"],
+            requests: 2,
+            input_tokens: 4000,
+            output_tokens: 1500,
+            audio_seconds: 90,
+            cost: 0.18,
+          },
+          {
+            provider: "groq_nvidia",
+            models: ["openai/gpt-oss-20b"],
+            requests: 20,
+            input_tokens: 12000,
+            output_tokens: 600,
+            audio_seconds: 0,
+            cost: 0,
+          },
+          {
+            provider: "local",
+            models: ["large-v3-turbo"],
+            requests: 6,
+            input_tokens: 0,
+            output_tokens: 0,
+            audio_seconds: 45,
+            cost: 0,
+          },
+        ],
+        items: [],
+      },
+      previous_month: {
+        month: shiftMonth(currentMonth(), -1),
+        whatsapp: { currency: "USD", total_cost: 0.4, messages: 25, billable_messages: 5 },
+        campaigns: { count: 1, estimated_cost: 0.12 },
+        ai: { currency: "USD", total_cost: 0.09, requests: 10 },
+      },
+    };
+    server.use(http.get("*/api/v1/accounts/1/usage", () => HttpResponse.json(deep)));
+
+    renderView();
+
+    expect(await screen.findByText("+59899000111")).toBeInTheDocument();
+    expect(screen.getByText("Ventana de 24 h (gratis)")).toBeInTheDocument();
+    expect(screen.getByText("promo_verano")).toBeInTheDocument();
+    expect(screen.getByText(/Servicio y atención: 40 mensajes/)).toBeInTheDocument();
+
+    expect(screen.getByText("Llamadas de voz (Gemini)")).toBeInTheDocument();
+    expect(screen.getByText("Clasificación (Jev / F10)")).toBeInTheDocument();
+    expect(screen.getByText("Transcripción de notas de voz")).toBeInTheDocument();
+    expect(screen.getByText("Groq / NVIDIA (Free)")).toBeInTheDocument();
+    expect(screen.getByText("Modelo local (Free)")).toBeInTheDocument();
+    expect(screen.getByText("gemini-3.8-live")).toBeInTheDocument();
+    expect(screen.getByText("openai/gpt-oss-20b")).toBeInTheDocument();
+    expect(screen.getByText("large-v3-turbo")).toBeInTheDocument();
+    expect(screen.getAllByText(/2m 15s|1m 30s|45 s/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Gratis/).length).toBeGreaterThan(0);
+
+    // Comparación con el mes anterior (+100 %)
+    expect(screen.getAllByText(/Mes ant\.:.*\+100 %/).length).toBeGreaterThan(0);
+  });
+});

@@ -48,6 +48,12 @@ async def record_message_pricing(
     try:
         attrs = message.additional_attributes or {}
         campaign_id = attrs.get("campaign_id") if isinstance(attrs, dict) else None
+        tpl_params = attrs.get("template_params") if isinstance(attrs, dict) else None
+        template_name = (
+            str(tpl_params.get("name") or "").strip()[:128] or None
+            if isinstance(tpl_params, dict)
+            else None
+        )
         ts = status.get("timestamp")
         occurred = (
             datetime.fromtimestamp(int(ts), tz=UTC) if str(ts or "").isdigit() else datetime.now(UTC)
@@ -65,6 +71,7 @@ async def record_message_pricing(
             "model": str(pricing.get("pricing_model") or "") or None,
             "cost": Decimal(str(cost["amount"])) if cost.get("amount") is not None else None,
             "currency": cost.get("currency"),
+            "template_name": template_name,
             "source_id": message.source_id,
         }
         stmt = insert(UsageRecord.__table__).values(  # type: ignore[attr-defined]
@@ -72,6 +79,8 @@ async def record_message_pricing(
         )
         refresh = {k: stmt.excluded[k] for k in ("category", "pricing_type", "billable", "model")}
         refresh["updated_at"] = stmt.excluded.updated_at
+        if values["template_name"] is not None:
+            refresh["template_name"] = stmt.excluded.template_name
         if values["cost"] is not None:
             refresh["cost"] = stmt.excluded.cost
             refresh["currency"] = stmt.excluded.currency

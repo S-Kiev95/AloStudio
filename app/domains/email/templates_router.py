@@ -184,6 +184,7 @@ async def generate_template_or_signature(
             status_code=exc.status_code,
             detail={"message": exc.message, "code": f"email_ai.{exc.code}"},
         ) from exc
+    await session.flush()
     return {
         "html": result.html,
         "notes": result.notes,

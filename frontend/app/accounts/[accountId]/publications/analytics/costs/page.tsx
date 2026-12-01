@@ -1,10 +1,10 @@
-import { CostsView } from "@/components/usage/costs-view";
+import { redirect } from "next/navigation";
 
-export default async function CostsPage({
+export default async function LegacyCostsRedirectPage({
   params,
 }: {
   params: Promise<{ accountId: string }>;
 }) {
   const { accountId } = await params;
-  return <CostsView accountId={accountId} />;
+  redirect(`/accounts/${accountId}/costs`);
 }

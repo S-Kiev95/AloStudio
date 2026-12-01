@@ -31,6 +31,7 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.help_assistant import service
+from app.domains.usage.ai import ai_usage
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/help_assistant", tags=["help_assistant"])
 
@@ -98,41 +99,43 @@ async def ask(
     if mode not in modes:
         raise _fail("mode")
     question, heard, seen = body.question, None, None
-    if body.image or body.audio:
-        if not media_ai.available():
-            raise _fail("media_off")
+    with ai_usage(session, ctx.account.id, service.PURPOSE):
+        if body.image or body.audio:
+            if not media_ai.available():
+                raise _fail("media_off")
+            try:
+                if body.audio:
+                    mime, data = media_ai.from_data_url(body.audio)
+                    media_ai.check("audio", mime, data)
+                    heard = await media_ai.transcribe(data, mime)
+                    question = f"{heard} {question}".strip()
+                if body.image:
+                    mime, data = media_ai.from_data_url(body.image)
+                    media_ai.check("image", mime, data)
+                    seen = await media_ai.describe(data, mime)
+                    question = f"{question}\n(Captura de la pantalla de la persona: {seen})".strip()
+            except media_ai.MediaRejected as exc:
+                raise _fail(f"media_{exc.code}") from exc
+            except media_ai.MediaAiDown as exc:
+                raise _fail("ai_down", 503) from exc
         try:
-            if body.audio:
-                mime, data = media_ai.from_data_url(body.audio)
-                media_ai.check("audio", mime, data)
-                heard = await media_ai.transcribe(data, mime)
-                question = f"{heard} {question}".strip()
-            if body.image:
-                mime, data = media_ai.from_data_url(body.image)
-                media_ai.check("image", mime, data)
-                seen = await media_ai.describe(data, mime)
-                question = f"{question}\n(Captura de la pantalla de la persona: {seen})".strip()
-        except media_ai.MediaRejected as exc:
-            raise _fail(f"media_{exc.code}") from exc
-        except media_ai.MediaAiDown as exc:
-            raise _fail("ai_down", 503) from exc
-    try:
-        answer = await service.ask(
-            question,
-            page=body.page,
-            is_admin=ctx.is_administrator,
-            mode=mode,
-            session=session,
-            account_id=ctx.account.id,
-        )
-    except ValueError as exc:
-        raise _fail(str(exc)) from exc
-    except local_llm.LocalLlmError as exc:
-        if local_llm.hosted():
-            # Every free provider was asked and none could answer.
-            raise _fail("ai_down", 503) from exc
-        code = {"timeout": "busy", "rate_limited": "limit"}.get(exc.code, "failed")
-        raise _fail(code, 503) from exc
-    except llm.LlmError as exc:
-        raise _fail("failed", 503) from exc
+            answer = await service.ask(
+                question,
+                page=body.page,
+                is_admin=ctx.is_administrator,
+                mode=mode,
+                session=session,
+                account_id=ctx.account.id,
+            )
+        except ValueError as exc:
+            raise _fail(str(exc)) from exc
+        except local_llm.LocalLlmError as exc:
+            if local_llm.hosted():
+                # Every free provider was asked and none could answer.
+                raise _fail("ai_down", 503) from exc
+            code = {"timeout": "busy", "rate_limited": "limit"}.get(exc.code, "failed")
+            raise _fail(code, 503) from exc
+        except llm.LlmError as exc:
+            raise _fail("failed", 503) from exc
+    await session.flush()
     return {**answer, "heard": heard, "seen": seen}

@@ -9,6 +9,7 @@ import {
   BarsIcon,
   BookIcon,
   CalendarIcon,
+  CoinIcon,
   HomeIcon,
   InboxIcon,
   InstagramNavIcon,
@@ -88,6 +89,7 @@ export const NAV_ITEMS: NavItem[] = [
     segment: "campaigns",
   },
   { key: "reports", label: "nav.reports", icon: BarsIcon, segment: "reports" },
+  { key: "costs", label: "nav.costs", icon: CoinIcon, segment: "costs" },
   { key: "settings", label: "nav.settings", icon: SettingsNavIcon, segment: "settings" },
 ];
 
@@ -110,6 +112,7 @@ export const NAV_GROUPS: NavGroup[] = [
       "help-center",
       "campaigns",
       "reports",
+      "costs",
     ],
   },
   { label: null, keys: ["settings"] },

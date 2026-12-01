@@ -594,8 +594,8 @@ async def test_free_answers_from_the_help_without_tools(client, db_session, open
         asked.append({"question": question, **kwargs})
         return {
             "known": True,
-            "answer": "Entrá a Estadísticas → Gastos.",
-            "screen": {"key": "gastos", "label": "Estadísticas → Gastos", "path": "publications/analytics/costs"},
+            "answer": "Entrá a Gastos.",
+            "screen": {"key": "gastos", "label": "Gastos", "path": "costs"},
             "note": None,
             "seconds": 1.0,
             "mode": "free",
@@ -617,10 +617,10 @@ async def test_free_answers_from_the_help_without_tools(client, db_session, open
     assert asked[0]["page"] == "/accounts/1/agenda"
     assert asked[0]["is_admin"] is False
     answer = r.json()["items"][-1]
-    assert answer["content"].startswith("Entrá a Estadísticas → Gastos.\n[[pantalla:gastos]]")
+    assert answer["content"].startswith("Entrá a Gastos.\n[[pantalla:gastos]]")
     assert "cambiá a Fast" in answer["content"]
     # An administrators' screen: named, not linked, for an agent.
-    assert answer["screens"] == [{"key": "gastos", "label": "Estadísticas → Gastos", "path": None}]
+    assert answer["screens"] == [{"key": "gastos", "label": "Gastos", "path": None}]
 
 
 async def test_a_voice_question_with_a_screenshot(client, db_session, openai, monkeypatch):

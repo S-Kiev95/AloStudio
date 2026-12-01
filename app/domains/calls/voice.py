@@ -759,6 +759,11 @@ def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
     name = model.removeprefix("models/")
     prices = _PRICES.get(name)
     if prices is None:
+        prices = next(
+            (p for key, p in _PRICES.items() if name.startswith(f"{key}-")),
+            None,
+        )
+    if prices is None:
         return None
     text_in, audio_in, text_out, audio_out = prices
     a_in = usage.get("input_audio_tokens", 0)
@@ -785,18 +790,32 @@ async def ai_call_over(
     call = await calls.by_provider_id(session, provider_call_id)
     if call is None:
         return
-    if any(usage.values()):
+    if any(usage.values()) or segments:
+        audio_secs = int(usage.get("audio_seconds") or 0)
+        if audio_secs <= 0 and call.duration_seconds:
+            audio_secs = int(call.duration_seconds)
+        elif audio_secs <= 0:
+            audio_tokens = max(
+                int(usage.get("input_audio_tokens", 0)),
+                int(usage.get("output_audio_tokens", 0)),
+            )
+            if audio_tokens > 0:
+                audio_secs = max(1, round(audio_tokens / 25))
         session.add(
             UsageRecord(
                 account_id=call.account_id,
                 kind=KIND_AI,
                 occurred_at=_now(),
+                inbox_id=call.inbox_id,
                 category=USAGE_PURPOSE,
+                pricing_type="gemini",
                 model=model.removeprefix("models/"),
                 input_tokens=int(usage.get("input_tokens", 0)),
                 cached_tokens=int(usage.get("cached_tokens", 0)),
                 output_tokens=int(usage.get("output_tokens", 0)),
+                audio_seconds=audio_secs,
                 cost=cost_of(model, usage),
+                currency="USD",
             )
         )
         await session.flush()

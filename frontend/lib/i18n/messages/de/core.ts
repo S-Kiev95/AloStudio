@@ -24,6 +24,7 @@ export const core: Strings<typeof es> = {
     helpCenter: "Hilfecenter",
     campaigns: "Kampagnen",
     reports: "Berichte",
+    costs: "Kosten",
     settings: "Einstellungen",
     notifications: "Benachrichtigungen",
   },

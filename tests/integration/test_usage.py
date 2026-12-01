@@ -242,6 +242,16 @@ async def test_month_summary_with_meta_costs_and_campaigns(client, db_session):
 
         record_ai_call("text-embedding-3-small", {"prompt_tokens": 1_000_000})
     await db_session.flush()
+    ai_row = (
+        await db_session.exec(
+            select(UsageRecord).where(
+                UsageRecord.account_id == owner.account.id, UsageRecord.kind == KIND_AI
+            )
+        )
+    ).one()
+    ai_row.occurred_at = datetime(2026, 11, 5, tzinfo=UTC)
+    db_session.add(ai_row)
+    await db_session.flush()
 
     analytics = {
         "currency": "USD",
@@ -426,3 +436,374 @@ async def test_admins_are_told_once_per_level(db_session):
     assert len(first) == 1
     assert again == []
     assert rows[0].meta["level"] == 80
+
+
+async def test_deep_breakdown_whatsapp_templates_service_and_previous_month(client, db_session):
+    from datetime import UTC, date, datetime
+
+    from app.domains.decisions.models import DecisionSettings
+    from app.domains.usage.models import WhatsappCostDay
+
+    owner, inbox, channel, headers = await _seed(db_session, "-deep")
+    contact = Contact(account_id=owner.account.id, name="Sol", phone_number="+59899111222")
+    db_session.add(contact)
+    await db_session.flush()
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id="+59899111222"
+    ).perform()
+    conv = await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
+
+    # 1) Template recorded via status webhook (stores template_name on UsageRecord)
+    db_session.add(
+        Message(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            conversation_id=conv.id,
+            message_type=MESSAGE_TYPE_OUTGOING,
+            content="Promo cursos",
+            source_id="wamid.tpl.new",
+            additional_attributes={"template_params": {"name": "promo_verano", "language": "es"}},
+        )
+    )
+    # 2) Historical UsageRecord without template_name, resolved via Message fallback
+    db_session.add(
+        Message(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            conversation_id=conv.id,
+            message_type=MESSAGE_TYPE_OUTGOING,
+            content="Recordatorio",
+            source_id="wamid.tpl.old",
+            additional_attributes={"template_params": {"name": "aviso_cita", "language": "es"}},
+        )
+    )
+    await db_session.flush()
+
+    webhook_payload = {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "WABA-USE",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {"phone_number_id": "PNUSE"},
+                            "statuses": [
+                                {
+                                    "id": "wamid.tpl.new",
+                                    "status": "delivered",
+                                    "timestamp": str(
+                                        int(datetime(2026, 11, 10, 12, tzinfo=UTC).timestamp())
+                                    ),
+                                    "recipient_id": "59899111222",
+                                    "pricing": {
+                                        "billable": True,
+                                        "pricing_model": "PMP",
+                                        "category": "marketing",
+                                        "type": "regular",
+                                    },
+                                }
+                            ],
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+    await process_cloud_webhook(db_session, channel=channel, inbox=inbox, payload=webhook_payload)
+    db_session.add(
+        UsageRecord(
+            account_id=owner.account.id,
+            kind=KIND_WHATSAPP,
+            occurred_at=datetime(2026, 11, 12, tzinfo=UTC),
+            inbox_id=inbox.id,
+            category="utility",
+            pricing_type="regular",
+            billable=True,
+            source_id="wamid.tpl.old",
+        )
+    )
+
+    # Meta daily figures for November 2026 + October 2026 (previous month)
+    now = datetime.now(UTC)
+    for row in (
+        WhatsappCostDay(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            day=date(2026, 10, 15),
+            pricing_category="MARKETING",
+            pricing_type="REGULAR",
+            country="UY",
+            volume=5,
+            cost=Decimal("0.40"),
+            currency="USD",
+            synced_at=now,
+        ),
+        WhatsappCostDay(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            day=date(2026, 11, 10),
+            pricing_category="MARKETING",
+            pricing_type="REGULAR",
+            country="UY",
+            volume=10,
+            cost=Decimal("0.80"),
+            currency="USD",
+            synced_at=now,
+        ),
+        WhatsappCostDay(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            day=date(2026, 11, 12),
+            pricing_category="UTILITY",
+            pricing_type="REGULAR",
+            country="UY",
+            volume=4,
+            cost=Decimal("0.12"),
+            currency="USD",
+            synced_at=now,
+        ),
+        WhatsappCostDay(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            day=date(2026, 11, 12),
+            pricing_category="SERVICE",
+            pricing_type="FREE_CUSTOMER_SERVICE",
+            country="UY",
+            volume=35,
+            cost=Decimal("0"),
+            currency="USD",
+            synced_at=now,
+        ),
+    ):
+        db_session.add(row)
+
+    # Previous-month AI spend + enabled F10 classification with 0 calls in November
+    db_session.add(
+        UsageRecord(
+            account_id=owner.account.id,
+            kind=KIND_AI,
+            occurred_at=datetime(2026, 10, 20, tzinfo=UTC),
+            category="agent",
+            pricing_type="openai",
+            model="gpt-5.4-mini",
+            input_tokens=100_000,
+            output_tokens=10_000,
+            cost=Decimal("0.12"),
+            currency="USD",
+        )
+    )
+    db_session.add(DecisionSettings(account_id=owner.account.id, enabled=True, provider="local"))
+    await db_session.flush()
+
+    resp = await client.get(
+        f"/api/v1/accounts/{owner.account.id}/usage",
+        params={"month": "2026-11"},
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+
+    wa = body["whatsapp"]
+    assert wa["by_inbox"][0]["phone_number"] == "+59899000111"
+    assert wa["service_messages"] == {
+        "volume": 35,
+        "billable_volume": 0,
+        "free_volume": 35,
+        "cost": 0.0,
+    }
+    assert {r["pricing_type"]: r["volume"] for r in wa["by_pricing_type"]} == {
+        "REGULAR": 14,
+        "FREE_CUSTOMER_SERVICE": 35,
+    }
+    assert wa["by_template"] == [
+        {
+            "template_name": "promo_verano",
+            "category": "MARKETING",
+            "messages": 1,
+            "billable_messages": 1,
+            "estimated_cost": 0.08,
+            "complete": True,
+        },
+        {
+            "template_name": "aviso_cita",
+            "category": "UTILITY",
+            "messages": 1,
+            "billable_messages": 1,
+            "estimated_cost": 0.03,
+            "complete": True,
+        },
+    ]
+
+    # Previous month totals (2026-10)
+    prev = body["previous_month"]
+    assert prev["month"] == "2026-10"
+    assert prev["whatsapp"]["total_cost"] == 0.4
+    assert prev["ai"]["total_cost"] == 0.12
+
+    # F10 classification surfaces in by_purpose even with 0 calls in the month
+    assert any(p["purpose"] == "decisions" and p["requests"] == 0 for p in body["ai"]["by_purpose"])
+
+
+async def test_new_ai_usages_free_llm_media_voice_and_transcription_are_counted(
+    client, db_session, monkeypatch
+):
+    from app.core import local_llm, media_ai
+    from app.core.config import get_settings
+    from app.domains.calls import voice as calls_voice
+    from app.domains.calls.models import Call
+    from app.domains.conversations import transcription as conv_tr
+    from app.domains.conversations.models import FILE_TYPE_AUDIO, Attachment
+
+    owner, inbox, _, headers = await _seed(db_session, "-allai")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "local_llm_url", "https://api.groq.com/openai")
+    monkeypatch.setattr(settings, "local_llm_api_key", "groq-key")
+    monkeypatch.setattr(settings, "local_llm_model", "openai/gpt-oss-20b")
+
+    # 1) Free hosted LLM (Groq) + media_ai audio transcription inside ai_usage
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post("https://api.groq.com/openai/v1/chat/completions").mock(
+            return_value=httpx.Response(
+                200,
+                json={
+                    "choices": [{"message": {"content": '{"sabe": false}'}}],
+                    "usage": {"prompt_tokens": 640, "completion_tokens": 18},
+                },
+            )
+        )
+        mock.post("https://api.groq.com/openai/v1/audio/transcriptions").mock(
+            return_value=httpx.Response(200, json={"text": "cómo cargo un contacto"})
+        )
+        with ai_usage(db_session, owner.account.id, "help_assistant"):
+            await media_ai.transcribe(b"OggS-audio", "audio/ogg")
+            await local_llm.chat(
+                [{"role": "user", "content": "hola"}],
+                max_tokens=50,
+            )
+
+    # 2) Voice-note transcription F8 (faster-whisper local, $0 + audio_seconds)
+    contact = Contact(account_id=owner.account.id, name="Luis", phone_number="+59899333444")
+    db_session.add(contact)
+    await db_session.flush()
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id="+59899333444"
+    ).perform()
+    conv = await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
+    msg = Message(
+        account_id=owner.account.id,
+        inbox_id=inbox.id,
+        conversation_id=conv.id,
+        message_type=MESSAGE_TYPE_OUTGOING,
+        content="",
+    )
+    db_session.add(msg)
+    await db_session.flush()
+    att = Attachment(
+        account_id=owner.account.id,
+        message_id=msg.id,
+        file_type=FILE_TYPE_AUDIO,
+        external_url="https://files.test/nota.ogg",
+    )
+    db_session.add(att)
+    await db_session.flush()
+    await conv_tr.save_transcript(
+        db_session,
+        att,
+        text="Hola equipo, necesito presupuesto",
+        language="es",
+        seconds=42.4,
+        model="large-v3-turbo",
+    )
+    # Re-saving is idempotent on uniq_usage_records_source
+    await conv_tr.save_transcript(
+        db_session,
+        att,
+        text="Hola equipo, necesito presupuesto",
+        language="es",
+        seconds=42.4,
+        model="large-v3-turbo",
+    )
+
+    # 3) Gemini Live voice call (priced + audio_seconds)
+    call = Call(
+        account_id=owner.account.id,
+        inbox_id=inbox.id,
+        conversation_id=conv.id,
+        contact_id=contact.id,
+        provider_call_id="wacid.gemini.1",
+        from_number="59899333444",
+        to_number="59899000111",
+    )
+    db_session.add(call)
+    await db_session.flush()
+    await calls_voice.ai_call_over(
+        db_session,
+        provider_call_id=call.provider_call_id,
+        model="models/gemini-3.8-live",
+        usage={
+            "input_tokens": 2_000,
+            "output_tokens": 1_000,
+            "cached_tokens": 0,
+            "input_audio_tokens": 1_800,
+            "output_audio_tokens": 900,
+            "audio_seconds": 75,
+        },
+        segments=[{"speaker": "business", "text": "Hola"}],
+    )
+    await db_session.flush()
+
+    resp = await client.get(
+        f"/api/v1/accounts/{owner.account.id}/usage",
+        headers=headers,
+    )
+    assert resp.status_code == 200, resp.text
+    ai = resp.json()["ai"]
+    assert ai["requests"] == 4
+    assert ai["audio_seconds"] == 42 + 75
+    assert len(ai["by_day"]) == 1 and ai["by_day"][0]["requests"] == 4
+
+    by_purpose = {r["purpose"]: r for r in ai["by_purpose"]}
+    assert by_purpose["help_assistant"]["requests"] == 2
+    assert by_purpose["help_assistant"]["input_tokens"] == 640
+    assert by_purpose["help_assistant"]["cost"] == 0.0
+    assert by_purpose["voice_transcription"]["requests"] == 1
+    assert by_purpose["voice_transcription"]["audio_seconds"] == 42
+    assert by_purpose["voice_transcription"]["cost"] == 0.0
+    assert by_purpose["voice_call"]["requests"] == 1
+    assert by_purpose["voice_call"]["audio_seconds"] == 75
+    assert by_purpose["voice_call"]["cost"] > 0
+
+    by_provider = {r["provider"]: r for r in ai["by_provider"]}
+    assert set(by_provider) == {"gemini", "groq_nvidia", "local"}
+    assert "openai/gpt-oss-20b" in by_provider["groq_nvidia"]["models"]
+    assert "whisper-large-v3-turbo" in by_provider["groq_nvidia"]["models"]
+    assert by_provider["groq_nvidia"]["cost"] == 0.0
+    assert by_provider["local"]["models"] == ["large-v3-turbo"]
+    assert by_provider["gemini"]["models"] == ["gemini-3.8-live"]
+
+
+async def test_usage_limit_mail_and_push_point_to_new_costs_route(db_session):
+    import json
+
+    from app.domains.notifications.mailer import build_notification_email
+    from app.domains.notifications.models import Notification
+    from app.domains.notifications.push import _push_payload
+    from app.domains.usage.limits import notify_limits, set_limit
+
+    owner, inbox, _, _ = await _seed(db_session, "-route")
+    await set_limit(db_session, owner.account.id, "whatsapp", 10)
+    await _spend_whatsapp(db_session, owner, inbox, "8.50")
+    ids = await notify_limits(db_session)
+    assert len(ids) == 1
+    notif = await db_session.get(Notification, ids[0])
+    assert notif is not None
+
+    mail = build_notification_email(notification=notif, user=owner.user, conversation=None)
+    assert f"/accounts/{owner.account.id}/costs" in mail.get_content()
+    assert "/publications/analytics/costs" not in mail.get_content()
+
+    push = json.loads(_push_payload(notification=notif, conversation=None))
+    assert push["url"].endswith(f"/accounts/{owner.account.id}/costs")

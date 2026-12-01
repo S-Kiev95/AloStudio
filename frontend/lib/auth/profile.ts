@@ -8,7 +8,8 @@ const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
 export type ProfileAccount = {
   id: number;
   name: string;
-  role: string | null;
+  /** Backend emits an int (0 = agent, 1 = administrator); tests may pass the name. */
+  role: number | string | null;
   availability?: string | null;
 };
 
@@ -51,7 +52,7 @@ export async function getProfile(): Promise<Profile | null> {
           ? data.ui_settings.locale
           : null,
       accounts: (data.accounts ?? []).map(
-        (a: { id: number; name: string; role?: string; availability?: string }) => ({
+        (a: { id: number; name: string; role?: number | string; availability?: string }) => ({
           id: a.id,
           name: a.name,
           role: a.role ?? null,

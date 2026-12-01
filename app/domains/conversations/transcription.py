@@ -145,9 +145,62 @@ async def save_transcript(
     await session.exec(
         delete(MessageEmbedding).where(MessageEmbedding.message_id == message.id)  # type: ignore[arg-type]
     )
+    await _record_transcription_usage(
+        session, attachment=attachment, message=message, seconds=seconds, model=model
+    )
     await session.flush()
     await dispatcher.dispatch(session, MESSAGE_UPDATED, message=message)
     return message
+
+
+async def _record_transcription_usage(
+    session: AsyncSession,
+    *,
+    attachment: Attachment,
+    message: Message,
+    seconds: float,
+    model: str,
+) -> None:
+    if attachment.id is None:
+        return
+    try:
+        from datetime import UTC, datetime
+        from decimal import Decimal
+
+        from sqlalchemy.dialects.postgresql import insert
+
+        from app.domains.usage.models import KIND_AI, UsageRecord
+
+        now = datetime.now(UTC)
+        values = {
+            "account_id": message.account_id,
+            "kind": KIND_AI,
+            "occurred_at": now,
+            "inbox_id": message.inbox_id,
+            "category": "voice_transcription",
+            "pricing_type": "local",
+            "model": model or "whisper",
+            "audio_seconds": max(1, round(seconds)) if seconds > 0 else 0,
+            "cost": Decimal("0"),
+            "currency": "USD",
+            "source_id": f"attachment:{attachment.id}",
+        }
+        stmt = insert(UsageRecord.__table__).values(  # type: ignore[attr-defined]
+            **values, created_at=now, updated_at=now
+        )
+        async with session.begin_nested():
+            await session.exec(  # type: ignore[call-overload]
+                stmt.on_conflict_do_update(
+                    constraint="uniq_usage_records_source",
+                    set_={
+                        "model": stmt.excluded.model,
+                        "audio_seconds": stmt.excluded.audio_seconds,
+                        "updated_at": stmt.excluded.updated_at,
+                    },
+                )
+            )
+    except Exception:
+        log.exception("transcription.usage_record_failed attachment_id=%s", attachment.id)
 
 
 async def mark_failed(session: AsyncSession, attachment: Attachment, *, reason: str) -> None:

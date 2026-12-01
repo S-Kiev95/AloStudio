@@ -50,6 +50,7 @@ class Decisions:
     # What the customer wants, in a few words, when the model says it (the
     # local one does, before it picks; it goes into the priority's line).
     reason: str = ""
+    provider: str | None = None
 
 
 def configured() -> bool:

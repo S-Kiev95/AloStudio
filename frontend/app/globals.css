@@ -928,7 +928,8 @@
   .app-icon-inbox-letter,
   .app-icon-megaphone-wave-2,
   .app-icon-msg-dot,
-  .app-icon-hg-stream {
+  .app-icon-hg-stream,
+  .app-icon-coin-glint {
     opacity: 0;
   }
 
@@ -971,6 +972,8 @@
   .app-icon-cal-day,
   .app-icon-msg-dot,
   .app-icon-home-smoke,
+  .app-icon-coin-body,
+  .app-icon-coin-glint,
   .app-icon-brand path {
     transform-box: fill-box;
     transform-origin: center;
@@ -1239,6 +1242,31 @@
     animation-delay: 180ms;
   }
   .app-icon-bars.app-icon-loop .app-icon-bar {
+    animation-duration: 2.2s;
+    animation-iteration-count: infinite;
+  }
+
+  /* ── Coin (Gastos): crisp coin flip + glint ── */
+  :is(
+      .group:hover,
+      .group:focus-visible,
+      [data-icon-preview="true"]
+    ) .app-icon-coin.app-icon-hover .app-icon-coin-body,
+  .app-icon-coin.app-icon-hover:is(:hover, :focus-visible) .app-icon-coin-body,
+  .app-icon-coin.app-icon-loop .app-icon-coin-body {
+    animation: app-icon-coin-flip 0.78s cubic-bezier(0.22, 1, 0.36, 1) 1;
+  }
+  :is(
+      .group:hover,
+      .group:focus-visible,
+      [data-icon-preview="true"]
+    ) .app-icon-coin.app-icon-hover .app-icon-coin-glint,
+  .app-icon-coin.app-icon-hover:is(:hover, :focus-visible) .app-icon-coin-glint,
+  .app-icon-coin.app-icon-loop .app-icon-coin-glint {
+    animation: app-icon-coin-glint 0.78s ease-in-out 1;
+  }
+  .app-icon-coin.app-icon-loop .app-icon-coin-body,
+  .app-icon-coin.app-icon-loop .app-icon-coin-glint {
     animation-duration: 2.2s;
     animation-iteration-count: infinite;
   }
@@ -2146,6 +2174,38 @@
   }
   45% {
     transform: scaleX(1.2);
+  }
+}
+
+@keyframes app-icon-coin-flip {
+  0% {
+    transform: translateY(0) scaleX(1);
+  }
+  38% {
+    transform: translateY(-1.8px) scaleX(0.14);
+  }
+  72% {
+    transform: translateY(0.4px) scaleX(1.03);
+  }
+  100% {
+    transform: translateY(0) scaleX(1);
+  }
+}
+
+@keyframes app-icon-coin-glint {
+  0%,
+  20%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5) rotate(-18deg);
+  }
+  52% {
+    opacity: 1;
+    transform: scale(1.08) rotate(0deg);
+  }
+  80% {
+    opacity: 0;
+    transform: scale(0.75) rotate(14deg);
   }
 }
 

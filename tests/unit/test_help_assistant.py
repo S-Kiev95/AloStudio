@@ -56,7 +56,7 @@ def test_the_prefix_is_always_the_same():
     ("answer", "invented"),
     [
         ('Entrá a Ajustes → Notas de cierre y marcá "Obligatorio".', []),
-        ("Andá a Estadísticas → Gastos.", []),
+        ("Andá a Bandeja → Reportes.", []),
         ("Ajustes → Bandejas de entrada, entrando a la de WhatsApp.", []),
         (
             "Andá a Ajustes → Exportaciones y bajá el archivo.",
@@ -64,7 +64,7 @@ def test_the_prefix_is_always_the_same():
         ),
         ("En CRM → Reportes de ventas.", ["CRM → Reportes de ventas"]),
         ("Tocá Respuestas rápidas → Nueva respuesta.", ["… → Nueva respuesta"]),
-        ("Andá a Estadísticas → Notificaciones → Reportes.", ["Estadísticas → Notificaciones"]),
+        ("Andá a Bandeja → Notificaciones → Reportes.", ["Bandeja → Notificaciones"]),
         ("Entrá a Ajustes → Instalación → Llamadas y prendelo.", []),
         ("En Campañas → Nueva campaña elegí WhatsApp.", []),
         ("Andá a Reportes → Motivos de cierre.", []),
@@ -79,7 +79,7 @@ def test_menus_the_panel_does_not_have_are_caught(answer, invented):
     [
         ("/accounts/1/settings/lifecycle", "ajustes_etapas"),
         ("/accounts/1/conversations/42", "bandeja"),
-        ("/accounts/1/publications/analytics/costs", "gastos"),
+        ("/accounts/1/costs", "gastos"),
         ("/accounts/1/publications/analytics", "estadisticas"),
         ("/accounts/1", "inicio"),
         ("/accounts/1/algo-que-no-existe", None),
