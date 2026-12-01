@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-import sqlalchemy as sa
-
 from alembic import op
 
 revision: str = "a3c5e7f9b1d4"
@@ -20,9 +18,12 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "contacts",
-        sa.Column("campaigns_opted_out_at", sa.DateTime(timezone=True), nullable=True),
+    # CTC got this column first through main, on top of c0b2a4e6f8a1; when
+    # develop reached it, its base is stamped back there and every migration
+    # in between runs, this one again: it must not fail on the column.
+    op.execute(
+        "ALTER TABLE contacts ADD COLUMN IF NOT EXISTS campaigns_opted_out_at "
+        "TIMESTAMP WITH TIME ZONE"
     )
 
 
