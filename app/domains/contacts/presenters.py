@@ -77,6 +77,8 @@ def present_contact(
         "name": contact.name,
         "phone_number": contact.phone_number,
         "blocked": contact.blocked,
+        # «No recibir campañas» (unix time, or null).
+        "campaigns_opted_out_at": _unix(contact.campaigns_opted_out_at),
         "identifier": contact.identifier,
         "thumbnail": contact_thumbnail(contact),
         "custom_attributes": contact.custom_attributes or {},

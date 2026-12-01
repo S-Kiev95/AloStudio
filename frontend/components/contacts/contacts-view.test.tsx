@@ -64,6 +64,8 @@ const contactSegments = [
   },
 ];
 
+let lastOptedOut: string | null = null;
+
 const server = setupServer(
   http.get("*/contacts/companies", () =>
     HttpResponse.json([
@@ -92,6 +94,7 @@ const server = setupServer(
   http.get("*/contacts", ({ request }) => {
     lastCompany = new URL(request.url).searchParams.get("company");
     lastStage = new URL(request.url).searchParams.get("stage");
+    lastOptedOut = new URL(request.url).searchParams.get("campaigns_opted_out");
     return HttpResponse.json({
       meta: { count: 2, current_page: 1 },
       payload: contacts,
@@ -104,6 +107,7 @@ afterEach(() => {
   server.resetHandlers();
   lastCompany = null;
   lastStage = null;
+  lastOptedOut = null;
   filterPayload = null;
 });
 afterAll(() => server.close());
@@ -116,6 +120,14 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe("ContactsView", () => {
+  it("lists the contacts that get no campaigns", async () => {
+    renderWithQuery(<ContactsView accountId="1" />);
+    expect(await screen.findByText("Ana Lovelace")).toBeInTheDocument();
+    expect(lastOptedOut).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sin campañas" }));
+    await waitFor(() => expect(lastOptedOut).toBe("true"));
+  });
+
   it("lists contacts and falls back to phone/identifier when name is empty", async () => {
     renderWithQuery(<ContactsView accountId="1" />);
     expect(await screen.findByText("Ana Lovelace")).toBeInTheDocument();

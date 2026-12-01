@@ -28,8 +28,9 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.campaigns.presenters import present_campaign
-from app.domains.campaigns.schemas import CampaignEnvelope
+from app.domains.campaigns.schemas import AudienceSummaryBody, CampaignEnvelope
 from app.domains.campaigns.service import (
+    audience_summary,
     campaign_analytics,
     campaign_recipients,
     create_campaign,
@@ -38,6 +39,7 @@ from app.domains.campaigns.service import (
     list_campaigns,
     update_campaign,
 )
+from app.domains.inboxes.models import Inbox
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/campaigns",
@@ -81,6 +83,25 @@ async def create_campaign_endpoint(
         session, account_id=ctx.account.id, payload=body
     )
     return present_campaign(campaign)
+
+
+@router.post("/audience_summary")
+async def audience_summary_endpoint(
+    body: AudienceSummaryBody,
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, int]:
+    """How many contacts the audience reaches, and how many stay out
+    (blocked, or asked for no campaigns)."""
+    assert ctx.account.id is not None
+    inbox = await session.get(Inbox, body.inbox_id)
+    if inbox is None or inbox.account_id != ctx.account.id:
+        raise ChatwootHTTPException(
+            status_code=404, detail={"error": "Resource could not be found"}
+        )
+    return await audience_summary(
+        session, account_id=ctx.account.id, inbox_id=body.inbox_id, audience=body.audience
+    )
 
 
 @router.get("/{display_id}")

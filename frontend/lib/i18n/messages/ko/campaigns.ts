@@ -35,6 +35,8 @@ export const campaigns: Strings<typeof es> = {
     scheduledAt: "예약 날짜",
     audience: "대상 (라벨)",
     noLabelsAll: "라벨을 선택하지 않으면 전체 연락처에 발송됩니다.",
+    reaches: "{n}명의 연락처에 전달됩니다.",
+    leftOut: "제외: 차단 {blocked}명, 캠페인 수신 거부 {out}명.",
     triggerRules: "트리거 규칙",
     urlPattern: "URL 패턴",
     timeOnPage: "페이지 체류 시간 (초)",

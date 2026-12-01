@@ -1,0 +1,78 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import type { Campaign } from "@/lib/api/campaigns";
+
+import { CampaignForm } from "./campaign-form";
+
+const oneOff = {
+  id: 3,
+  display_id: 3,
+  title: "Inscripciones 2027",
+  description: null,
+  message: "Abrimos inscripciones",
+  sender_id: null,
+  enabled: true,
+  account_id: 1,
+  inbox_id: 5,
+  trigger_rules: {},
+  campaign_type: "one_off",
+  campaign_status: "active",
+  audience: [],
+  scheduled_at: "2026-12-10T13:00:00Z",
+  trigger_only_during_business_hours: null,
+  template_params: null,
+  created_at: 1_700_000_000,
+} as unknown as Campaign;
+
+let asked: { inbox_id: number; audience: unknown[] } | null = null;
+
+const server = setupServer(
+  http.get("*/inboxes", () =>
+    HttpResponse.json({
+      payload: [{ id: 5, channel_id: 1, name: "API", channel_type: "Channel::Api" }],
+    }),
+  ),
+  http.get("*/labels", () => HttpResponse.json({ payload: [] })),
+  http.post("*/campaigns/audience_summary", async ({ request }) => {
+    asked = (await request.json()) as typeof asked;
+    return HttpResponse.json({ recipients: 40, blocked: 2, opted_out: 3 });
+  }),
+);
+
+beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
+afterEach(() => {
+  server.resetHandlers();
+  asked = null;
+});
+afterAll(() => server.close());
+
+function renderForm(onSubmit = vi.fn()) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <CampaignForm accountId="1" initial={oneOff} onSubmit={onSubmit} onCancel={vi.fn()} />
+    </QueryClientProvider>,
+  );
+  return onSubmit;
+}
+
+describe("CampaignForm — a quién le llega", () => {
+  it("sin etiquetas va a todos los de la bandeja y avisa quiénes quedan afuera", async () => {
+    const onSubmit = renderForm();
+
+    expect(
+      await screen.findByText(
+        "Le llega a 40 contactos. Quedan afuera 2 bloqueados y 3 que pidieron no recibir campañas.",
+      ),
+    ).toBeInTheDocument();
+    expect(asked).toEqual({ inbox_id: 5, audience: [{ type: "Inbox" }] });
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].audience).toEqual([{ type: "Inbox" }]);
+  });
+});

@@ -56,6 +56,27 @@ function base(accountId: string): string {
   return `/api/v1/accounts/${accountId}/campaigns`;
 }
 
+/** Who a campaign would reach: blocked contacts and the ones that asked
+ *  for no campaigns stay out. */
+export type AudienceSummary = { recipients: number; blocked: number; opted_out: number };
+
+export function useAudienceSummary(
+  accountId: string,
+  inboxId: number | null,
+  audience: AudienceEntry[],
+) {
+  return useQuery({
+    queryKey: ["campaigns", accountId, "audience", inboxId, audience],
+    queryFn: () =>
+      apiFetch<AudienceSummary>(`${base(accountId)}/audience_summary`, {
+        method: "POST",
+        body: JSON.stringify({ inbox_id: inboxId, audience }),
+      }),
+    enabled: inboxId !== null && Number.isFinite(inboxId),
+    staleTime: 30_000,
+  });
+}
+
 export function useCampaigns(accountId: string) {
   return useQuery({
     queryKey: ["campaigns", accountId],

@@ -185,6 +185,13 @@ class Contact(TimestampMixin, table=True):
         default=False,
         sa_column=Column(Boolean, nullable=False, server_default="false"),
     )
+    # «No recibir campañas»: since when this contact gets no campaigns (a
+    # person ticked it, the customer wrote BAJA or Meta said they stopped
+    # marketing messages). ``app.domains.campaigns.opt_out``.
+    campaigns_opted_out_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
     contact_type: int = Field(
         default=CONTACT_TYPE_VISITOR,
         sa_column=Column(Integer, nullable=True, server_default="0"),

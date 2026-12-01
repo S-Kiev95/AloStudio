@@ -365,6 +365,15 @@ async def _process_status(
             msg.content_attributes = ca
     session.add(msg)
     await session.flush()
+    if new_status == MESSAGE_STATUS_FAILED:
+        errors = status.get("errors") or []
+        if errors and isinstance(errors[0], dict):
+            from app.domains.campaigns.opt_out import mark_from_meta
+
+            try:
+                await mark_from_meta(session, msg, str(errors[0].get("code")))
+            except Exception:
+                log.exception("whatsapp.status.opt_out_failed message=%s", msg.id)
     if status.get("pricing"):
         from app.domains.usage.whatsapp import record_message_pricing
 

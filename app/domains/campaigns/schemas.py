@@ -25,6 +25,15 @@ class CampaignBody(BaseModel):
     template_params: dict[str, Any] | None = None
 
 
+class AudienceSummaryBody(BaseModel):
+    """What the campaign form is about to send to."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    inbox_id: int
+    audience: list[dict[str, Any]] = []
+
+
 class CampaignEnvelope(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
