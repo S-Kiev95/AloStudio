@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isVoiceCallMessage, useVoiceCallPreview } from "@/components/calls/voice-call-message";
 import { Avatar } from "@/components/ui/avatar";
-import { selectClassName } from "@/components/ui/select";
+import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
 import {
   type Conversation,
@@ -431,40 +431,35 @@ export function ConversationList({ accountId }: { accountId: string }) {
           data-testid="conversation-filter-selects"
           className="grid grid-cols-2 gap-1.5"
         >
-          <select
+          <Listbox
+            size="sm"
+            className="w-full min-w-0"
             aria-label={t("conversations.filters.attr.channel")}
             value={channelType ?? ""}
-            onChange={(e) => {
-              const v = e.target.value;
+            onChange={(v) => {
               setParams({ channel: v || null, inbox_id: null, page: null }, true);
               clearSelected();
             }}
-            className={cn(selectClassName("sm"), "w-full min-w-0")}
-          >
-            <option value="">{t("conversations.list.allChannels")}</option>
-            {channelOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <select
+            options={[
+              { value: "", label: t("conversations.list.allChannels") },
+              ...channelOptions.map((option) => ({ value: option.value, label: option.label })),
+            ]}
+          />
+          <Listbox
+            size="sm"
+            align="end"
+            className="w-full min-w-0"
             aria-label={t("conversations.list.inboxLabel")}
             value={inboxId != null ? String(inboxId) : ""}
-            onChange={(e) => {
-              const v = e.target.value;
+            onChange={(v) => {
               setParams({ inbox_id: v || null, page: null }, true);
               clearSelected();
             }}
-            className={cn(selectClassName("sm"), "w-full min-w-0")}
-          >
-            <option value="">{t("conversations.list.allInboxes")}</option>
-            {channelInboxes.map((inbox) => (
-              <option key={inbox.id} value={String(inbox.id)}>
-                {inbox.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: "", label: t("conversations.list.allInboxes") },
+              ...channelInboxes.map((inbox) => ({ value: String(inbox.id), label: inbox.name })),
+            ]}
+          />
         </div>
 
         {!searching &&
@@ -540,46 +535,32 @@ export function ConversationList({ accountId }: { accountId: string }) {
               >
                 {t("conversations.status.pending")}
               </FilterButton>
-              <select
+              <Listbox
+                size="sm"
                 aria-label={t("conversations.list.assignTo")}
                 value=""
+                placeholder={t("conversations.list.assignToPlaceholder")}
                 disabled={bulk.isPending}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (!v) return;
-                  void bulkAssign(v === "none" ? null : Number(v));
-                  e.currentTarget.value = "";
+                onChange={(v) => {
+                  if (v) void bulkAssign(v === "none" ? null : Number(v));
                 }}
-                className={selectClassName("sm")}
-              >
-                <option value="">{t("conversations.list.assignToPlaceholder")}</option>
-                <option value="none">{t("conversations.actions.unassigned")}</option>
-                {(agents.data ?? []).map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "none", label: t("conversations.actions.unassigned") },
+                  ...(agents.data ?? []).map((a) => ({ value: String(a.id), label: a.name })),
+                ]}
+              />
               {(labels.data?.length ?? 0) > 0 ? (
-                <select
+                <Listbox
+                  size="sm"
                   aria-label={t("conversations.list.tag")}
                   value=""
+                  placeholder={t("conversations.list.tagPlaceholder")}
                   disabled={bulk.isPending}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (!v) return;
-                    void bulkAddLabel(v);
-                    e.currentTarget.value = "";
+                  onChange={(v) => {
+                    if (v) void bulkAddLabel(v);
                   }}
-                  className={selectClassName("sm")}
-                >
-                  <option value="">{t("conversations.list.tagPlaceholder")}</option>
-                  {labels.data!.map((l) => (
-                    <option key={l.id} value={l.title}>
-                      {l.title}
-                    </option>
-                  ))}
-                </select>
+                  options={labels.data!.map((l) => ({ value: l.title, label: l.title }))}
+                />
               ) : null}
             </div>
           </div>
@@ -918,7 +899,7 @@ function MessageHitRow({
             </span>
           ) : null}
         </div>
-        {hit.private || hit.match === "meaning" ? (
+        {hit.private || hit.match === "meaning" || hit.in_audio ? (
           <div className="mt-1 flex gap-1">
             {hit.match === "meaning" ? (
               // Found by what it is about, with none of the words typed —
@@ -930,6 +911,12 @@ function MessageHitRow({
             {hit.private ? (
               <span className="rounded-pill bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-muted">
                 {t("conversations.list.privateNote")}
+              </span>
+            ) : null}
+            {hit.in_audio ? (
+              // The words are in what a voice note says, not in any text.
+              <span className="rounded-pill bg-surface-2 px-1.5 py-0.5 text-[10px] text-fg-muted">
+                {t("conversations.list.voiceNote")}
               </span>
             ) : null}
           </div>

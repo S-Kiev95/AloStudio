@@ -1,12 +1,16 @@
 "use client";
 
+import { QueryClientContext } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 
 import { Input } from "@/components/ui/input";
 import { selectClassName } from "@/components/ui/select";
+import { ROLE_ADMINISTRATOR } from "@/lib/api/account";
+import { usePublicInstallation } from "@/lib/api/installation";
+import { useProfile } from "@/lib/api/profile";
 import { useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
@@ -26,6 +30,8 @@ export type SettingsItem = {
   milestone: string;
   done: boolean;
   group: SettingsGroupKey;
+  /** Only on a multitenant install (F2): paid plans. */
+  multitenantOnly?: boolean;
 };
 
 export const SETTINGS_GROUP_ORDER: readonly {
@@ -43,10 +49,12 @@ export const SETTINGS_GROUP_ORDER: readonly {
 export const SETTINGS_ITEMS: SettingsItem[] = [
   // Cuenta y equipo
   { segment: "profile", label: "settings.items.profile", milestone: "fe.14c", done: true, group: "account" },
+  { segment: "business", label: "settings.items.business", milestone: "F7", done: true, group: "account" },
   { segment: "security", label: "settings.items.security", milestone: "fe.14c", done: true, group: "account" },
   { segment: "notifications", label: "settings.items.notifications", milestone: "fe.14d", done: true, group: "account" },
   { segment: "agents", label: "settings.items.agents", milestone: "fe.14c", done: true, group: "account" },
   { segment: "teams", label: "settings.items.teams", milestone: "F.9b", done: true, group: "account" },
+  { segment: "billing", label: "settings.items.billing", milestone: "F2", done: true, group: "account", multitenantOnly: true },
   // Canales y bandeja
   { segment: "inboxes", label: "settings.items.inboxes", milestone: "v2", done: true, group: "inbox" },
   { segment: "assignment_policies", label: "settings.items.assignment_policies", milestone: "v2", done: true, group: "inbox" },
@@ -60,6 +68,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { segment: "macros", label: "settings.items.macros", milestone: "F.9c", done: true, group: "automation" },
   { segment: "agent_bots", label: "settings.items.agent_bots", milestone: "F.9f", done: true, group: "automation" },
   { segment: "decisions", label: "settings.items.decisions", milestone: "F10", done: true, group: "automation" },
+  { segment: "handoff", label: "settings.items.handoff", milestone: "F7", done: true, group: "automation" },
   // CRM y ventas
   { segment: "lifecycle", label: "settings.items.lifecycle", milestone: "F17", done: true, group: "crm" },
   { segment: "custom_attributes", label: "settings.items.custom_attributes", milestone: "F.9d", done: true, group: "crm" },
@@ -132,19 +141,55 @@ function SidebarRow({
   );
 }
 
+function ProfileScopedSidebar({ accountId }: { accountId: string }) {
+  const profile = useProfile();
+  const entry = profile.data?.accounts?.find(
+    (a) => a.id === Number(accountId),
+  );
+  const hideMcpTokens =
+    entry !== undefined && entry.role !== ROLE_ADMINISTRATOR;
+  return (
+    <SettingsSidebarInner accountId={accountId} hideMcpTokens={hideMcpTokens} />
+  );
+}
+
 export function SettingsSidebar({ accountId }: { accountId: string }) {
+  const qc = useContext(QueryClientContext);
+  if (!qc) {
+    return <SettingsSidebarInner accountId={accountId} hideMcpTokens={false} />;
+  }
+  return <ProfileScopedSidebar accountId={accountId} />;
+}
+
+function SettingsSidebarInner({
+  accountId,
+  hideMcpTokens,
+}: {
+  accountId: string;
+  hideMcpTokens: boolean;
+}) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const baseHref = `/accounts/${accountId}/settings`;
   const t = useT();
   const [query, setQuery] = useState("");
+  const multitenant = Boolean(usePublicInstallation().data?.multitenant);
+  const items = useMemo(
+    () =>
+      SETTINGS_ITEMS.filter(
+        (i) =>
+          (multitenant || !i.multitenantOnly) &&
+          (!hideMcpTokens || i.segment !== "mcp_tokens"),
+      ),
+    [multitenant, hideMcpTokens],
+  );
 
   const needle = normalizeSearch(query);
 
   const grouped = useMemo(
     () =>
       SETTINGS_GROUP_ORDER.map((group) => {
-        const items = SETTINGS_ITEMS.filter((item) => {
+        const groupItems = items.filter((item) => {
           if (item.group !== group.key) return false;
           if (!needle) return true;
           return (
@@ -152,13 +197,13 @@ export function SettingsSidebar({ accountId }: { accountId: string }) {
             normalizeSearch(t(group.label)).includes(needle)
           );
         });
-        return { ...group, items };
+        return { ...group, items: groupItems };
       }).filter((g) => g.items.length > 0),
-    [needle, t],
+    [items, needle, t],
   );
 
   const activeSegment =
-    SETTINGS_ITEMS.find((item) => {
+    items.find((item) => {
       const href = `${baseHref}/${item.segment}`;
       return pathname === href || pathname.startsWith(`${href}/`);
     })?.segment ?? "";
@@ -224,13 +269,13 @@ export function SettingsSidebar({ accountId }: { accountId: string }) {
           className={cn(selectClassName("md"), "w-full font-medium")}
         >
           {SETTINGS_GROUP_ORDER.map((group) => {
-            const items = SETTINGS_ITEMS.filter(
+            const groupItems = items.filter(
               (item) => item.group === group.key && item.done,
             );
-            if (items.length === 0) return null;
+            if (groupItems.length === 0) return null;
             return (
               <optgroup key={group.key} label={t(group.label)}>
-                {items.map((item) => (
+                {groupItems.map((item) => (
                   <option
                     key={item.segment}
                     value={item.segment}

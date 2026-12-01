@@ -382,6 +382,11 @@ export function CallDock({ accountId }: { accountId: string }) {
                   <p className="truncate text-xs text-fg-muted">
                     {t("calls.incomingFrom", { inbox: call.inbox_name ?? "WhatsApp" })}
                   </p>
+                  {call.transferred ? (
+                    <p className="truncate text-xs font-medium text-lit">
+                      {t("calls.transferredByAi")}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <div className="flex gap-2">

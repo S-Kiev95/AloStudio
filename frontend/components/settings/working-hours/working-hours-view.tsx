@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { selectClassName } from "@/components/ui/select";
-import { useInboxes } from "@/lib/api/inboxes";
+import { useInbox, useInboxes, useUpdateInbox } from "@/lib/api/inboxes";
 import {
   type WorkingHour,
   type WorkingHourInput,
@@ -16,6 +16,16 @@ import { cn } from "@/lib/utils";
 import { useLocale, useT } from "@/lib/i18n/provider";
 import { weekdayName } from "@/components/agenda/week-utils";
 import type { Locale } from "@/lib/i18n/config";
+
+/** The IANA zones the browser knows, plus the inbox's own (Chatwoot's
+ *  default "UTC" is not always in that list). */
+function timeZones(current: string): string[] {
+  const supported =
+    (
+      Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
+    ).supportedValuesOf?.("timeZone") ?? [];
+  return Array.from(new Set([current, "UTC", ...supported])).sort();
+}
 
 /** Day name for the backend's day_of_week (0 = Sunday). 2024-01-07 was a Sunday. */
 function dayName(dayOfWeek: number, locale: Locale): string {
@@ -86,10 +96,22 @@ function Schedule({
   const t = useT();
   const { data, isLoading, isError } = useInboxWorkingHours(accountId, inboxId);
   const bulkUpdate = useBulkUpdateWorkingHours(accountId, inboxId);
+  const inbox = useInbox(accountId, inboxId);
+  const updateInbox = useUpdateInbox(accountId);
 
   const [schedule, setSchedule] = useState<WorkingHourInput[]>([]);
+  const [enabled, setEnabled] = useState(false);
+  const [zone, setZone] = useState("UTC");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+
+  // Whether the inbox follows these hours, and in which zone.
+  useEffect(() => {
+    if (!inbox.data) return;
+    setEnabled(inbox.data.working_hours_enabled === true);
+    setZone(inbox.data.timezone || "UTC");
+  }, [inbox.data]);
+  const zones = useMemo(() => timeZones(zone), [zone]);
 
   // Hydrate the editor when the server data loads / changes inbox.
   useEffect(() => {
@@ -112,6 +134,16 @@ function Schedule({
     setError(null);
     setSaved(false);
     try {
+      if (
+        inbox.data &&
+        (enabled !== (inbox.data.working_hours_enabled === true) ||
+          zone !== (inbox.data.timezone || "UTC"))
+      ) {
+        await updateInbox.mutateAsync({
+          id: inboxId,
+          patch: { working_hours_enabled: enabled, timezone: zone },
+        });
+      }
       await bulkUpdate.mutateAsync(schedule);
       setSaved(true);
     } catch (e) {
@@ -147,6 +179,49 @@ function Schedule({
           <p className="text-sm text-success">{t("common.changesSaved")}</p>
         ) : null}
 
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={!inbox.data}
+            onChange={(e) => {
+              setSaved(false);
+              setEnabled(e.target.checked);
+            }}
+            className="mt-0.5 h-4 w-4 rounded border-glass accent-neon"
+          />
+          <span>
+            <span className="block text-sm font-medium text-fg">
+              {t("settingsHours.useHours")}
+            </span>
+            <span className="block text-xs text-fg-muted">
+              {t("settingsHours.useHoursHint")}
+            </span>
+          </span>
+        </label>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label htmlFor={`wh-zone-${inboxId}`} className="text-sm text-fg-muted">
+            {t("settingsHours.timezone")}
+          </label>
+          <select
+            id={`wh-zone-${inboxId}`}
+            value={zone}
+            disabled={!inbox.data}
+            onChange={(e) => {
+              setSaved(false);
+              setZone(e.target.value);
+            }}
+            className={cn(selectClassName, "w-auto min-w-[14rem]")}
+          >
+            {zones.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="space-y-2">
           {schedule.map((row) => (
             <DayRow
@@ -158,7 +233,7 @@ function Schedule({
         </div>
 
         <div className="flex justify-end">
-          <Button onClick={save} loading={bulkUpdate.isPending}>
+          <Button onClick={save} loading={bulkUpdate.isPending || updateInbox.isPending}>
             {t("actions.save")}
           </Button>
         </div>

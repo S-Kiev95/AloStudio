@@ -47,7 +47,48 @@ export const RANDOM_BEAT_PULSE_MS = 400;
 export const RANDOM_BEAT_DOUBLE_CHANCE = 0.25;
 export const RANDOM_BEAT_PEAK_MS = 400;
 
-type TubeState = "off" | "lit" | "peak" | "last-o";
+/** A scene that lights the tubes one by one (`sequential`, `random-beat`):
+ *  when each letter lights up and when they all peak, in ms from the start
+ *  of the scene. CSS runs the whole choreography from these numbers, so
+ *  React renders once per scene instead of every 200-400 ms (audit of
+ *  2026-11-26, H6). */
+interface TubePlan {
+  onMs: readonly number[];
+  peakAtMs: number;
+}
+
+interface SceneState {
+  name: NeonScene;
+  tubes?: TubePlan;
+}
+
+const SEQUENTIAL_PLAN: TubePlan = {
+  onMs: LETTERS.map((_, i) => SEQUENTIAL_DIM_MS + i * SEQUENTIAL_STEP_MS),
+  peakAtMs: SEQUENTIAL_DIM_MS + LETTERS.length * SEQUENTIAL_STEP_MS,
+};
+
+/** Random order, one or two letters per pulse, every letter exactly once;
+ *  the whole sign peaks one pulse after the last one. */
+export function planRandomBeat(): TubePlan {
+  const onMs: number[] = LETTERS.map(() => 0);
+  const remaining = LETTERS.map((_, i) => i);
+  let pulse = 0;
+  while (remaining.length > 0) {
+    const count =
+      remaining.length >= 2 && Math.random() < RANDOM_BEAT_DOUBLE_CHANCE ? 2 : 1;
+    for (let step = 0; step < count && remaining.length > 0; step += 1) {
+      const [letterIdx] = remaining.splice(
+        Math.floor(Math.random() * remaining.length),
+        1,
+      );
+      if (letterIdx !== undefined) {
+        onMs[letterIdx] = RANDOM_BEAT_DIM_MS + pulse * RANDOM_BEAT_PULSE_MS;
+      }
+    }
+    pulse += 1;
+  }
+  return { onMs, peakAtMs: RANDOM_BEAT_DIM_MS + pulse * RANDOM_BEAT_PULSE_MS };
+}
 
 export interface NeonWordmarkProps {
   className?: string;
@@ -74,16 +115,13 @@ export function NeonWordmark({
   collapsed = false,
 }: NeonWordmarkProps) {
   const [igniting, setIgniting] = useState(!collapsed);
-  const [activeScene, setActiveScene] = useState<NeonScene | null>(null);
-  const [tubeStates, setTubeStates] = useState<ReadonlyMap<number, TubeState>>(
-    () => new Map(),
-  );
+  const [scene, setScene] = useState<SceneState | null>(null);
+  const activeScene = scene?.name ?? null;
 
   useEffect(() => {
     if (collapsed) {
       setIgniting(false);
-      setActiveScene(null);
-      setTubeStates((prev) => (prev.size === 0 ? prev : new Map()));
+      setScene(null);
       return;
     }
 
@@ -140,8 +178,7 @@ export function NeonWordmark({
     }
 
     const resetStates = () => {
-      setActiveScene((prev) => (prev === null ? prev : null));
-      setTubeStates((prev) => (prev.size === 0 ? prev : new Map()));
+      setScene((prev) => (prev === null ? prev : null));
       setIgniting((prev) => (prev ? false : prev));
     };
 
@@ -150,95 +187,32 @@ export function NeonWordmark({
       startNextScene();
     };
 
-    const runScene = (scene: NeonScene) => {
-      setActiveScene(scene);
-
-      if (scene === "breathe") {
-        setTubeStates(new Map());
-        schedule(finishScene, BREATHE_DURATION_MS);
+    // One timer per scene: the letters' flicker is CSS (`data-tube="beat"`).
+    const runScene = (name: NeonScene) => {
+      if (name === "sequential" || name === "random-beat") {
+        const tubes = name === "sequential" ? SEQUENTIAL_PLAN : planRandomBeat();
+        setScene({ name, tubes });
+        const peakMs =
+          name === "sequential" ? SEQUENTIAL_PEAK_MS : RANDOM_BEAT_PEAK_MS;
+        schedule(finishScene, tubes.peakAtMs + peakMs);
         return;
       }
-
-      if (scene === "normal") {
-        setTubeStates(new Map());
-        schedule(finishScene, NORMAL_DURATION_MS);
-        return;
-      }
-
-      if (scene === "sequential") {
-        setTubeStates(new Map(LETTERS.map((_, i) => [i, "off"])));
-        for (let i = 0; i < LETTERS.length; i += 1) {
-          schedule(
-            () => {
-              setTubeStates((prev) => {
-                const next = new Map(prev);
-                next.set(i, "lit");
-                return next;
-              });
-            },
-            SEQUENTIAL_DIM_MS + i * SEQUENTIAL_STEP_MS,
-          );
-        }
-        schedule(
-          () => {
-            setTubeStates(new Map(LETTERS.map((_, i) => [i, "peak"])));
-          },
-          SEQUENTIAL_DIM_MS + LETTERS.length * SEQUENTIAL_STEP_MS,
-        );
-        schedule(finishScene, SEQUENTIAL_DURATION_MS);
-        return;
-      }
-
-      if (scene === "last-o") {
-        setTubeStates(new Map([[LAST_LETTER_INDEX, "last-o"]]));
-        schedule(finishScene, LAST_O_DURATION_MS);
-        return;
-      }
-
-      // scene === "random-beat"
-      setTubeStates(new Map(LETTERS.map((_, i) => [i, "off"])));
-      const remaining = LETTERS.map((_, i) => i);
-
-      const stepPulse = () => {
-        if (isReduced() || isLight() || isHidden()) return;
-        const count =
-          remaining.length >= 2 && Math.random() < RANDOM_BEAT_DOUBLE_CHANCE
-            ? 2
-            : 1;
-        const picked: number[] = [];
-        for (let step = 0; step < count && remaining.length > 0; step += 1) {
-          const randomIdx = Math.floor(Math.random() * remaining.length);
-          const [letterIdx] = remaining.splice(randomIdx, 1);
-          if (letterIdx !== undefined) {
-            picked.push(letterIdx);
-          }
-        }
-        setTubeStates((prev) => {
-          const next = new Map(prev);
-          for (const idx of picked) {
-            next.set(idx, "lit");
-          }
-          return next;
-        });
-
-        if (remaining.length > 0) {
-          schedule(stepPulse, RANDOM_BEAT_PULSE_MS);
-        } else {
-          schedule(() => {
-            setTubeStates(new Map(LETTERS.map((_, i) => [i, "peak"])));
-            schedule(finishScene, RANDOM_BEAT_PEAK_MS);
-          }, RANDOM_BEAT_PULSE_MS);
-        }
-      };
-
-      schedule(stepPulse, RANDOM_BEAT_DIM_MS);
+      setScene({ name });
+      schedule(
+        finishScene,
+        name === "breathe"
+          ? BREATHE_DURATION_MS
+          : name === "last-o"
+            ? LAST_O_DURATION_MS
+            : NORMAL_DURATION_MS,
+      );
     };
 
     function startNextScene() {
       if (isReduced() || isLight() || isHidden()) return;
-      const scene = SCENE_ORDER[nextSceneIndex];
+      const next = SCENE_ORDER[nextSceneIndex];
       nextSceneIndex = (nextSceneIndex + 1) % SCENE_ORDER.length;
-      runScene(scene);
+      runScene(next);
     }
 
     const resetAndReschedule = () => {
@@ -295,6 +269,9 @@ export function NeonWordmark({
               ? RANDOM_BEAT_PEAK_MS
               : SEQUENTIAL_PEAK_MS
           }ms`,
+          ...(scene?.tubes
+            ? { "--tube-peak": `${scene.tubes.peakAtMs}ms` }
+            : {}),
         } as CSSProperties)
       : undefined;
 
@@ -304,9 +281,14 @@ export function NeonWordmark({
     </span>
   ) : (
     LETTERS.map((char, index) => {
-      const tubeState = tubeStates.get(index);
+      const tubeState = scene?.tubes
+        ? "beat"
+        : activeScene === "last-o" && index === LAST_LETTER_INDEX
+          ? "last-o"
+          : undefined;
       const style = {
         "--letter-delay": `${index * LETTER_STAGGER_MS}ms`,
+        ...(scene?.tubes ? { "--tube-on": `${scene.tubes.onMs[index]}ms` } : {}),
       } as CSSProperties;
 
       return (

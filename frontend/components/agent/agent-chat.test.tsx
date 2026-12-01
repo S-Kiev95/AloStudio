@@ -417,6 +417,50 @@ describe("Agente — enviar un mensaje, burbuja optimista, 'Pensando…' y compo
   });
 });
 
+describe("Agente — captura y voz (las del «?»)", () => {
+  it("adjunta una captura, la muestra y la manda aunque no haya texto", async () => {
+    let receivedPayload: { content?: string; image?: string } | null = null;
+    server.use(
+      http.get("*/api/v1/accounts/1/agent", () =>
+        HttpResponse.json({ ...DEFAULT_STATUS, media: true }),
+      ),
+      http.post("*/api/v1/accounts/1/agent/threads", async ({ request }) => {
+        receivedPayload = (await request.json()) as typeof receivedPayload;
+        return HttpResponse.json(THREAD_5);
+      }),
+    );
+
+    const { container } = renderAgentScreen(null);
+    await screen.findByText(/Hola, soy el agente de AloStudio/i);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input).not.toBeNull();
+
+    // A GIF is not read: it says why and attaches nothing.
+    const gif = new File([new Uint8Array([71, 73, 70])], "anim.gif", { type: "image/gif" });
+    fireEvent.change(input!, { target: { files: [gif] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ese archivo no sirve");
+
+    const png = new File([new Uint8Array([137, 80, 78, 71])], "pantalla.png", {
+      type: "image/png",
+    });
+    fireEvent.change(input!, { target: { files: [png] } });
+    expect(await screen.findByText("pantalla.png")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    await waitFor(() => expect(receivedPayload).not.toBeNull());
+    expect(receivedPayload!.content).toBe("");
+    expect(receivedPayload!.image).toMatch(/^data:image\/png;base64,/);
+    await waitFor(() => expect(screen.queryByText("pantalla.png")).not.toBeInTheDocument());
+  });
+
+  it("sin IA para leerlas no muestra los botones", async () => {
+    const { container } = renderAgentScreen(null);
+    await screen.findByText(/Hola, soy el agente de AloStudio/i);
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: "Preguntar con la voz" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
   it("renderiza la vista previa y al confirmar pega a /actions/{id}/confirm, actualiza el chat e invalida publicaciones", async () => {
     let confirmedUrl = "";
@@ -612,6 +656,38 @@ describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
     expect(
       within(immediateCard).getByRole("button", { name: "Publicar ahora" }),
     ).toBeInTheDocument();
+  });
+
+  it("cualquier otra acción muestra sus datos con nombres y se confirma igual", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/agent/threads/7", () =>
+        HttpResponse.json({
+          ...THREAD_7_PENDING,
+          pending_action: {
+            id: "call_msg_1",
+            tool: "send_message",
+            title: "Confirmá esta acción",
+            confirm_label: "Confirmar",
+            publication: null,
+            details: [
+              { label: "Conversación", value: "#12 · Ana" },
+              { label: "Mensaje", value: "¡Hola Ana! Te confirmo el turno." },
+            ],
+          },
+        }),
+      ),
+    );
+
+    renderAgentScreen(7);
+
+    const card = await screen.findByTestId("agent-pending-action-card");
+    expect(within(card).getByText("Confirmá esta acción")).toBeInTheDocument();
+    expect(within(card).getByText("#12 · Ana")).toBeInTheDocument();
+    expect(
+      within(card).getByText("¡Hola Ana! Te confirmo el turno."),
+    ).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Confirmar" })).toBeInTheDocument();
+    expect(within(card).queryByText("Sale en los próximos minutos")).toBeNull();
   });
 });
 
@@ -862,13 +938,14 @@ describe("Agente — enabled: false y can_write: false", () => {
     expect(screen.getByLabelText("Mensaje para el agente")).toBeDisabled();
   });
 
-  it("con can_write: false muestra la nota de solo lectura bajo el encabezado y oculta la sugerencia de armar publicación", async () => {
+  it("a un agente le muestra hasta dónde llega y oculta la sugerencia de armar publicación", async () => {
     server.use(
       http.get("*/api/v1/accounts/1/agent", () =>
         HttpResponse.json({
           enabled: true,
           model: "gpt-5.4-mini",
-          can_write: false,
+          can_write: true,
+          is_administrator: false,
         }),
       ),
     );
@@ -877,8 +954,13 @@ describe("Agente — enabled: false y can_write: false", () => {
 
     expect(
       await screen.findByText(
-        "Podés consultar publicaciones y estadísticas. Crear o borrar publicaciones lo hace un administrador.",
+        "Ves y hacés lo mismo que en la Bandeja: las conversaciones de tus bandejas. La configuración de la cuenta la cambia un administrador.",
       ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "¿Qué conversaciones abiertas tengo sin responder?",
+      }),
     ).toBeInTheDocument();
 
     expect(

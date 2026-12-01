@@ -214,7 +214,7 @@ async def test_mcp_create_requires_write_scope(mcp_session):
     _owner, inbox = await _seed(mcp_session, suffix="-ro", scope="read")
 
     async with Client(build_server()) as client:
-        with pytest.raises(Exception, match="requires 'write'"):
+        with pytest.raises(Exception, match="requires 'admin_write'"):
             await client.call_tool(
                 "create_publication",
                 {"channel_ids": [await channel_id_of(mcp_session, inbox)], "content": "no"},

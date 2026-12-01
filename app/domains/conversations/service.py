@@ -56,6 +56,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.current import current_user_ctx
 from app.core.errors import ChatwootHTTPException
+from app.domains.ai_agent.gate import taker_for
 from app.domains.conversations.activities import (
     assignee_change_activity_content,
     create_activity_message,
@@ -82,10 +83,12 @@ from app.domains.conversations.events import (
 from app.domains.conversations.models import (
     CONTENT_TYPE_TEXT,
     CONVERSATION_STATUS_OPEN,
+    CONVERSATION_STATUS_PENDING,
     CONVERSATION_STATUS_RESOLVED,
     CONVERSATION_STATUS_SNOOZED,
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
+    SENDER_TYPE_AGENT_BOT,
     SENDER_TYPE_CONTACT,
     SENDER_TYPE_USER,
     Attachment,
@@ -98,6 +101,7 @@ from app.domains.conversations.models import (
     message_status_from_str,
     message_type_from_str,
 )
+from app.domains.handoff.service import activity_text, resolve_target
 from app.domains.inboxes.models import (
     CHANNEL_TYPE_API,
     CHANNEL_TYPE_EMAIL,
@@ -219,6 +223,14 @@ async def create_conversation(
     status_int: int = CONVERSATION_STATUS_OPEN
     if params.status is not None:
         status_int = conversation_status_from_str(params.status)
+    # AloStudio's AI (PLAN.agente-ia.md, 2b): a live AI bot on the inbox
+    # takes the new conversation as ``pending``, which auto-assignment skips.
+    # Not one a person starts from the panel (they are on it).
+    ai_bot = None
+    if params.status is None and params.assignee_id is None and current_user_ctx.get() is None:
+        ai_bot = await taker_for(session, inbox)
+        if ai_bot is not None:
+            status_int = CONVERSATION_STATUS_PENDING
 
     conv = Conversation(
         account_id=inbox.account_id,
@@ -230,6 +242,7 @@ async def create_conversation(
         status=status_int,
         snoozed_until=params.snoozed_until,
         assignee_id=params.assignee_id,
+        assignee_agent_bot_id=ai_bot.id if ai_bot is not None else None,
         team_id=params.team_id,
         last_activity_at=_utcnow(),
         waiting_since=_utcnow(),  # mirrors ``ensure_waiting_since`` before_create
@@ -306,7 +319,7 @@ async def toggle_status(
 
     session.add(conversation)
     await session.flush()
-    await session.refresh(conversation)
+    await session.refresh(conversation, ["updated_at"])
 
     changed = prev_status != new_status
     if changed:
@@ -375,7 +388,7 @@ async def toggle_priority(
     conversation.priority = conversation_priority_from_str(priority)
     session.add(conversation)
     await session.flush()
-    await session.refresh(conversation)
+    await session.refresh(conversation, ["updated_at"])
     if prev != conversation.priority:
         from app.domains.conversations.models import (
             conversation_priority_to_str,
@@ -407,23 +420,33 @@ async def toggle_priority(
 
 
 async def bot_handoff(
-    session: AsyncSession, *, conversation: Conversation
+    session: AsyncSession, *, conversation: Conversation, allow_ai: bool = False
 ) -> Conversation:
     """Port of ``Conversation#bot_handoff!``.
 
     Opens the conversation and stamps ``waiting_since`` if blank. When
-    nobody is assigned and the inbox names a handoff assignee (AloStudio),
-    the conversation goes to that person first, so the handoff notice
-    reaches them.
+    nobody is assigned, the handoff responsible (AloStudio: chat, label,
+    inbox or account, see :mod:`app.domains.handoff`) takes it first, so
+    the handoff notice reaches them, with a line saying which rule chose.
+    With ``allow_ai`` (Meta's agent hands off, not AloStudio's AI) the
+    responsible may be AloStudio's AI, which then holds it as ``pending``.
     """
     if conversation.assignee_id is None:
-        inbox = await session.get(Inbox, conversation.inbox_id)
-        if inbox is not None and inbox.handoff_assignee_id is not None:
-            await update_assignee(
-                session,
-                conversation=conversation,
-                assignee_id=inbox.handoff_assignee_id,
+        target = await resolve_target(session, conversation, allow_ai=allow_ai)
+        if target is not None and target.to_ai:
+            from app.domains.ai_agent.service import hand_to_ai
+
+            if await hand_to_ai(session, conversation, reason=activity_text(target)):
+                return conversation
+        if target is not None and target.user_id is not None:
+            assigned = await update_assignee(
+                session, conversation=conversation, assignee_id=target.user_id
             )
+            reason = activity_text(target)
+            if assigned is not None and reason:
+                await create_activity_message(
+                    session, conversation=conversation, content=reason
+                )
     if conversation.waiting_since is None:
         conversation.waiting_since = _utcnow()
     conversation.status = CONVERSATION_STATUS_OPEN
@@ -481,6 +504,11 @@ async def update_assignee(
     from app.domains.users.models import User
 
     prev_id = conversation.assignee_id
+    # AloStudio's AI held it (agente-ia, 2b): now the team does.
+    ai_held = (
+        conversation.assignee_agent_bot_id is not None
+        and conversation.status == CONVERSATION_STATUS_PENDING
+    )
 
     new_user: User | None = None
     if assignee_id is not None:
@@ -531,6 +559,8 @@ async def update_assignee(
             await create_activity_message(
                 session, conversation=conversation, content=content
             )
+    if ai_held:
+        await toggle_status(session, conversation=conversation, status="open")
     return new_user
 
 
@@ -746,7 +776,7 @@ async def update_labels(
     conversation.cached_label_list = ",".join(new_titles) if new_titles else None
     session.add(conversation)
     await session.flush()
-    await session.refresh(conversation)
+    await session.refresh(conversation, ["updated_at"])
 
     added = [t for t in new_titles if t not in prev_set]
     removed = [t for t in prev_titles if t not in next_set]
@@ -1022,6 +1052,7 @@ async def create_message(
     conversation: Conversation,
     params: MessageBuilderParams,
     user_id: int | None,
+    agent_bot_id: int | None = None,
 ) -> Message:
     """Port of ``Messages::MessageBuilder#perform`` + the subset of
     ``Message``'s post-create callbacks listed in the module docstring.
@@ -1038,6 +1069,9 @@ async def create_message(
         message_type_str=params.message_type,
         user_id=user_id,
     )
+    if agent_bot_id is not None and params.message_type == "outgoing":
+        # AloStudio's AI writes as its bot (PLAN.agente-ia.md, 2b).
+        sender_type, sender_id = SENDER_TYPE_AGENT_BOT, agent_bot_id
 
     content_type_int = (
         content_type_from_str(params.content_type)
@@ -1147,10 +1181,12 @@ async def store_imported_message(
     source_id: str,
     at: datetime,
     attachments: list[_AttachmentSpec] | None = None,
+    status: int | None = None,
 ) -> Message | None:
     """One message of an imported history, with its original date and
     no events (see :func:`quiet_conversation`). ``external_echo`` keeps it
-    from ever being sent. ``None`` when another request stored it first."""
+    from ever being sent; ``status`` is the delivery state the network
+    reported, when it did. ``None`` when another request stored it first."""
     message = Message(
         account_id=conversation.account_id,
         inbox_id=conversation.inbox_id,
@@ -1166,6 +1202,8 @@ async def store_imported_message(
         created_at=at,
         updated_at=at,
     )
+    if status is not None:
+        message.status = status
     try:
         async with session.begin_nested():
             session.add(message)
@@ -1210,8 +1248,11 @@ async def _attach_resolved_sender(
         user = await session.get(User, message.sender_id)
         message._resolved_sender = user
         return
-    # AgentBot arrives with Phase 8 — leave resolved=None so the presenter
-    # drops the sender block rather than crashing.
+    if message.sender_type == SENDER_TYPE_AGENT_BOT:
+        from app.domains.agent_bots.models import AgentBot
+
+        message._resolved_sender = await session.get(AgentBot, message.sender_id)
+        return
     message._resolved_sender = None
 
 
@@ -1229,10 +1270,21 @@ async def _apply_message_post_create(
             conversation.status = CONVERSATION_STATUS_OPEN
             conversation.snoozed_until = None
         elif conversation.status == CONVERSATION_STATUS_RESOLVED:
-            # Rails chooses between ``pending`` (bot inbox) and ``open``
-            # (API/other). ``Inbox.active_bot?`` is Phase 8 material, so
-            # route everything to ``open`` in 4a.
-            conversation.status = CONVERSATION_STATUS_OPEN
+            # Rails chooses between ``pending`` (bot inbox) and ``open``.
+            # AloStudio's live AI takes it back when nobody owns it
+            # (PLAN.agente-ia.md, 2b); everything else opens.
+            ai_bot = (
+                await taker_for(session, conversation.inbox)
+                if conversation.assignee_id is None
+                and not conversation.ai_mode
+                and conversation.inbox is not None
+                else None
+            )
+            if ai_bot is not None:
+                conversation.status = CONVERSATION_STATUS_PENDING
+                conversation.assignee_agent_bot_id = ai_bot.id
+            else:
+                conversation.status = CONVERSATION_STATUS_OPEN
 
     # 2. set_conversation_activity -------------------------------------
     conversation.last_activity_at = message.created_at or _utcnow()
@@ -1251,12 +1303,9 @@ async def _apply_message_post_create(
     else:
         await _update_waiting_since(session, message=message, conversation=conversation)
 
-    # 4. SMTP outbound (Phase 5b.3) ----------------------------------
-    # Mirrors Rails' ``ConversationReplyEmailWorker`` — fired for
-    # outgoing messages on ``Channel::Email`` inboxes. The Rails worker
-    # batches replies via a Sidekiq job; we send synchronously inline
-    # for simplicity. ARQ-backed retries land alongside the IMAP fetch
-    # job in 5b.4.
+    # 4. Outbound to the channel --------------------------------------
+    # Email goes to the worker after commit, like Rails'
+    # ``ConversationReplyEmailWorker``; the other channels still send here.
     # ``external_echo``: another responder on the number already sent it.
     if (
         message.message_type == MESSAGE_TYPE_OUTGOING
@@ -1292,37 +1341,57 @@ async def _maybe_send_outbound_email(
     message: Message,
     conversation: Conversation,
 ) -> None:
-    """Route the message through the email channel when applicable.
+    """Queue the email for the worker when the inbox sends by SMTP.
 
-    Defensive: the inbox might not be Email at all, the channel row
-    might be missing (orphaned inbox), SMTP might be disabled. Each
-    gate short-circuits without raising.
+    The worker sends it once this transaction commits
+    (:func:`deliver_email_reply`): an SMTP server can take up to 20 s, and
+    the request used to wait for it (audit of 2026-11-26, H7). Defensive:
+    the inbox might not be Email, the channel row might be missing, SMTP
+    might be off — each gate returns without raising.
     """
     inbox = conversation.inbox
     if inbox is None or inbox.channel_type != CHANNEL_TYPE_EMAIL:
         return
-    from app.domains.email.mailer import send_email_reply
+    from app.domains.email.mailer import send_email_reply_after_commit
     from app.domains.inboxes.models import EmailChannel
 
     channel = await session.get(EmailChannel, inbox.channel_id)
     if channel is None or not channel.smtp_enabled:
         return
-    try:
-        await send_email_reply(
-            session,
-            message=message,
-            conversation=conversation,
-            channel=channel,
-        )
-    except Exception:
-        # ``send_email_reply`` already swallows transport errors; any
-        # remaining exception here is a programmer bug we want to
-        # capture in logs without breaking the request.
-        import logging
+    if message.id is not None:
+        send_email_reply_after_commit(session, message_id=message.id)
 
-        logging.getLogger(__name__).exception(
-            "email.reply.dispatch_error message_id=%s", message.id
-        )
+
+async def deliver_email_reply(session: AsyncSession, *, message_id: int) -> str:
+    """Send one queued email reply (``send_email_reply_task``).
+
+    Checks again what the request checked: while it waited the message may
+    have been deleted, already sent by an earlier try, or the mailbox's
+    SMTP switched off. Returns the mailer's outcome (``sent``, ``skipped``
+    or ``failed``)."""
+    from app.domains.email.mailer import send_email_reply
+    from app.domains.inboxes.models import EmailChannel
+
+    message = await session.get(Message, message_id)
+    if (
+        message is None
+        or message.private
+        or message.message_type != MESSAGE_TYPE_OUTGOING
+        or message.source_id
+        or (message.content_attributes or {}).get("deleted")
+    ):
+        return "skipped"
+    conversation = message.conversation
+    inbox = conversation.inbox if conversation is not None else None
+    if inbox is None or inbox.channel_type != CHANNEL_TYPE_EMAIL:
+        return "skipped"
+    channel = await session.get(EmailChannel, inbox.channel_id)
+    if channel is None:
+        return "skipped"
+    await _attach_resolved_sender(session, message=message, conversation=conversation)
+    return await send_email_reply(
+        session, message=message, conversation=conversation, channel=channel
+    )
 
 
 async def _maybe_send_outbound_whatsapp(

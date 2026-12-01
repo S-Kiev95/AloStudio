@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  type BarTone,
+  HorizontalBarList,
+  KpiCard,
+} from "@/components/ui/chart-primitives";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type CsatMetrics,
@@ -134,40 +139,31 @@ function MetricsCards({ data }: { data: CsatMetrics }) {
     avg = sum / data.total_count;
   }
 
+  const avgTone: BarTone =
+    avg === null ? "muted" : avg >= 4 ? "ok" : avg >= 3 ? "warn" : "danger";
+
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      <Card className="p-4">
-        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-          {t("settingsCsat.surveysSent")}
-        </p>
-        <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-          {totalSent}
-        </p>
-      </Card>
-      <Card className="p-4">
-        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-          {t("settingsCsat.responses")}
-        </p>
-        <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-          {data.total_count}
-        </p>
-      </Card>
-      <Card className="p-4">
-        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-          {t("settingsCsat.responseRate")}
-        </p>
-        <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-          {responseRate}%
-        </p>
-      </Card>
-      <Card className="p-4">
-        <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-          {t("settingsCsat.average")}
-        </p>
-        <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-          {avg !== null ? `${avg.toFixed(1)} / 5` : "—"}
-        </p>
-      </Card>
+      <KpiCard
+        label={t("settingsCsat.surveysSent")}
+        value={String(totalSent)}
+      />
+      <KpiCard
+        label={t("settingsCsat.responses")}
+        value={String(data.total_count)}
+      />
+      <KpiCard
+        label={t("settingsCsat.responseRate")}
+        value={`${responseRate}%`}
+        meterPercent={responseRate}
+        meterTone="cobalt"
+      />
+      <KpiCard
+        label={t("settingsCsat.average")}
+        value={avg !== null ? `${avg.toFixed(1)} / 5` : "—"}
+        meterPercent={avg !== null ? (avg / 5) * 100 : null}
+        meterTone={avgTone}
+      />
     </div>
   );
 }
@@ -178,7 +174,15 @@ function RatingBreakdown({ data }: { data: CsatMetrics }) {
   const buckets = [5, 4, 3, 2, 1].map((rating) => {
     const count = Number(data.ratings_count[String(rating)] ?? 0);
     const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-    return { rating, count, pct };
+    const tone: BarTone =
+      count === 0
+        ? "muted"
+        : rating >= 4
+          ? "cobalt"
+          : rating === 3
+            ? "warn"
+            : "danger";
+    return { rating, count, pct, tone };
   });
 
   return (
@@ -186,23 +190,25 @@ function RatingBreakdown({ data }: { data: CsatMetrics }) {
       <CardHeader>
         <CardTitle>{t("settingsCsat.distribution")}</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
-        {buckets.map((b) => (
-          <div key={b.rating} className="flex items-center gap-3">
-            <span className="w-12 shrink-0 font-numeric text-sm tabular-nums text-fg-muted">
-              {b.rating} ★
-            </span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-              <div
-                className="h-full bg-neon"
-                style={{ width: `${b.pct}%` }}
-              />
-            </div>
-            <span className="w-16 shrink-0 text-right font-numeric text-xs tabular-nums text-fg-muted">
-              {b.count} · {b.pct}%
-            </span>
-          </div>
-        ))}
+      <CardContent>
+        <HorizontalBarList
+          compact
+          items={buckets.map((b) => {
+            const detail = `${b.count} · ${b.pct}%`;
+            return {
+              key: String(b.rating),
+              label: (
+                <span className="font-numeric tabular-nums">{b.rating} ★</span>
+              ),
+              meta: detail,
+              percent: b.pct,
+              nonZero: b.count > 0,
+              tone: b.tone,
+              mutedLabel: b.count === 0,
+              tooltip: { title: `${b.rating} ★`, detail },
+            };
+          })}
+        />
       </CardContent>
     </Card>
   );

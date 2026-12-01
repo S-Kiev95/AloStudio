@@ -22,7 +22,9 @@ import {
 } from "@/lib/api/inboxes";
 
 import { HandoffAssigneePanel } from "./handoff-assignee-panel";
+import { InboxBotPanel } from "./inbox-bot-panel";
 import { InboxMembersPanel } from "./inbox-members-panel";
+import { WhatsappCoexistenceCard } from "./whatsapp-coexistence-card";
 import { useT } from "@/lib/i18n/provider";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
@@ -105,6 +107,9 @@ export function InboxDetailView({
         </div>
       </div>
 
+      {/* First: a disconnected number stops receiving messages. */}
+      {inbox.coexistence ? <WhatsappCoexistenceCard state={inbox.coexistence} /> : null}
+
       <Card>
         <CardHeader>
           <CardTitle className="text-base">{t("settingsInboxes.general")}</CardTitle>
@@ -144,6 +149,15 @@ export function InboxDetailView({
         </CardHeader>
         <CardContent>
           <InboxMembersPanel accountId={accountId} inboxId={inboxId} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("aiAgent.inboxBot")}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <InboxBotPanel accountId={accountId} inboxId={inboxId} />
         </CardContent>
       </Card>
 

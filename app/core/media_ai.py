@@ -17,7 +17,9 @@ nvidia.com or groq.com. When neither answers, :class:`MediaAiDown`.
 from __future__ import annotations
 
 import base64
+import binascii
 import logging
+import re
 
 import httpx
 
@@ -82,6 +84,19 @@ def _keys() -> tuple[str | None, str | None]:
 
 def available() -> bool:
     return any(_keys())
+
+
+def from_data_url(value: str) -> tuple[str, bytes]:
+    """``data:<type>;base64,…`` → its type and bytes; anything else is
+    :class:`MediaRejected` (``type``)."""
+    match = re.fullmatch(r"data:([\w/+.-]+(?:;[\w=.-]+)*);base64,(.+)", value.strip(), re.S)
+    if match is None:
+        raise MediaRejected("type")
+    mime = match.group(1).split(";")[0]
+    try:
+        return mime, base64.b64decode(match.group(2), validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise MediaRejected("type") from exc
 
 
 def check(kind: str, mime: str, data: bytes) -> None:

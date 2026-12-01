@@ -21,7 +21,6 @@ from app.core.config import get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.agent.models import AgentThread
-from app.domains.agent.service import READ_TOOLS, WRITE_TOOLS
 from app.domains.conversations import models as _conversations  # noqa: F401
 from app.domains.publishing import service as publishing_svc
 from app.domains.publishing.models import Publication, PublishingChannel
@@ -98,6 +97,8 @@ def openai(monkeypatch) -> AsyncIterator[FakeOpenAI]:
     settings = get_settings()
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
     monkeypatch.setattr(settings, "openai_base_url", "https://api.openai.com")
+    # An administrator allowed Fast (test_fast_needs_an_administrators_yes).
+    monkeypatch.setattr("app.domains.help_assistant.service.fast_allowed", lambda account: True)
     fake = FakeOpenAI()
     with respx.mock(assert_all_called=False) as mock:
         mock.post(OPENAI).mock(side_effect=fake)
@@ -185,9 +186,22 @@ async def test_status_follows_the_key_and_the_role(client, db_session, monkeypat
     settings = get_settings()
 
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
+    monkeypatch.setattr(settings, "local_llm_url", "")
+    monkeypatch.setattr("app.domains.help_assistant.service.fast_allowed", lambda account: True)
     status = (await client.get(base, headers=h)).json()
-    assert status == {"enabled": True, "model": settings.openai_agent_model, "can_write": True}
-    assert (await client.get(base, headers=agent_h)).json()["can_write"] is False
+    assert status == {
+        "enabled": True,
+        "modes": ["fast"],
+        "fast_possible": True,
+        "fast_allowed": True,
+        "model": settings.openai_agent_model,
+        "can_write": True,
+        "is_administrator": True,
+        # No NVIDIA or Groq key in the tests: no screenshots or voice.
+        "media": False,
+    }
+    # Agents confirm what their role allows (test_agent_roles.py).
+    assert (await client.get(base, headers=agent_h)).json()["is_administrator"] is False
 
     monkeypatch.setattr(settings, "openai_api_key", "")
     monkeypatch.setattr(settings, "local_llm_url", "")
@@ -227,7 +241,8 @@ async def test_without_openai_the_free_help_model_answers(client, db_session, mo
     assert r.status_code == 200, r.text
     items = r.json()["items"]
     assert asked == ["¿Cómo cambio mi contraseña?"]
-    assert items[-1]["content"] == "Entrá a tu perfil y cambiala ahí.\n\nDónde: Perfil"
+    # Free (the unified assistant): the screen goes as a link.
+    assert items[-1]["content"] == "Entrá a tu perfil y cambiala ahí.\n[[pantalla:perfil]]"
 
     async def down(question, **kwargs):
         raise local_llm.LocalLlmError("rate_limited")
@@ -271,7 +286,9 @@ async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai
     assert chat["items"][2]["content"] == "Tenés un canal: Mi Threads."
 
     first, second = openai.requests
-    assert _tool_names(first) == list(READ_TOOLS + WRITE_TOOLS)
+    names = _tool_names(first)
+    assert names == sorted(names)
+    assert {"list_publication_channels", "create_publication", "send_message"} <= set(names)
     assert first["parallel_tool_calls"] is False
     assert first["model"] == get_settings().openai_agent_model
     system = first["messages"][0]
@@ -458,7 +475,7 @@ async def test_rejecting_or_writing_drops_the_proposal(client, db_session, opena
     assert await _publications(db_session, owner.account.id) == []
 
 
-async def test_agents_only_get_read_tools(client, db_session, openai):
+async def test_agents_dont_get_publishing_writes(client, db_session, openai):
     owner, _ = await _seed(db_session, "-ag")
     channel = await _channel(db_session, owner.account)
     agent_h = await _seed_agent(db_session, owner.account.id, "-ag")
@@ -471,8 +488,9 @@ async def test_agents_only_get_read_tools(client, db_session, openai):
     chat = (
         await client.post(f"{base}/threads", headers=agent_h, json={"content": "Publicá hola"})
     ).json()
-    assert _tool_names(openai.requests[0]) == list(READ_TOOLS)
-    assert "no es administrador" in openai.requests[0]["messages"][0]["content"]
+    names = _tool_names(openai.requests[0])
+    assert "list_publications" in names and "create_publication" not in names
+    assert "Es agente" in openai.requests[0]["messages"][0]["content"]
     assert chat["pending_action"] is None
     tool = next(i for i in chat["items"] if i["kind"] == "tool")
     assert tool["status"] == "error"
@@ -537,3 +555,192 @@ async def test_the_message_is_validated(client, db_session, openai):
         assert r.status_code == 422, payload
         assert r.json()["message"]
     assert openai.requests == []
+
+
+
+# ---------------------------------------------------------------------------
+# One assistant: Free (the help on the local model) and Fast (this agent)
+# ---------------------------------------------------------------------------
+async def test_fast_knows_the_help_and_the_screen_the_person_is_on(client, db_session, openai):
+    owner, h = await _seed(db_session, "-help")
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    openai.queue(say("Entrá a CRM → Agenda y tocá \"Nueva cita\". [[pantalla:agenda]]"))
+
+    r = await client.post(
+        f"{base}/threads",
+        headers=h,
+        json={"content": "¿Cómo agendo?", "timezone": ZONE, "page": f"/accounts/{owner.account.id}/contacts"},
+    )
+
+    assert r.status_code == 200, r.text
+    system = openai.requests[0]["messages"][0]["content"]
+    # The fixed help first (cached by OpenAI), what changes after.
+    assert system.startswith("PANTALLAS:")
+    assert "AYUDA DE ALOSTUDIO:" in system
+    assert "La persona está en la pantalla CRM → Contactos (contactos)." in system
+    answer = r.json()["items"][-1]
+    assert answer["screens"] == [{"key": "agenda", "label": "CRM → Agenda", "path": "agenda"}]
+
+
+async def test_free_answers_from_the_help_without_tools(client, db_session, openai, monkeypatch):
+    from app.domains.help_assistant import service as help_assistant
+
+    owner, h = await _seed(db_session, "-free")
+    agent_h = await _seed_agent(db_session, owner.account.id, "-free")
+    monkeypatch.setattr(get_settings(), "local_llm_url", "http://llama.test")
+    asked: list[dict[str, Any]] = []
+
+    async def fake_ask(question, **kwargs):
+        asked.append({"question": question, **kwargs})
+        return {
+            "known": True,
+            "answer": "Entrá a Estadísticas → Gastos.",
+            "screen": {"key": "gastos", "label": "Estadísticas → Gastos", "path": "publications/analytics/costs"},
+            "note": None,
+            "seconds": 1.0,
+            "mode": "free",
+        }
+
+    monkeypatch.setattr(help_assistant, "ask", fake_ask)
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    assert (await client.get(base, headers=h)).json()["modes"] == ["fast", "free"]
+
+    r = await client.post(
+        f"{base}/threads",
+        headers=agent_h,
+        json={"content": "¿Dónde veo los gastos?", "mode": "free", "page": "/accounts/1/agenda"},
+    )
+
+    assert r.status_code == 200, r.text
+    assert openai.requests == []  # no OpenAI, no tools
+    assert asked[0]["question"] == "¿Dónde veo los gastos?"
+    assert asked[0]["page"] == "/accounts/1/agenda"
+    assert asked[0]["is_admin"] is False
+    answer = r.json()["items"][-1]
+    assert answer["content"].startswith("Entrá a Estadísticas → Gastos.\n[[pantalla:gastos]]")
+    assert "cambiá a Fast" in answer["content"]
+    # An administrators' screen: named, not linked, for an agent.
+    assert answer["screens"] == [{"key": "gastos", "label": "Estadísticas → Gastos", "path": None}]
+
+
+async def test_a_voice_question_with_a_screenshot(client, db_session, openai, monkeypatch):
+    """What the «?» read before it opened the Agent: the voice and the
+    screenshot become text before either mode answers."""
+    from app.core import media_ai
+    from app.domains.help_assistant import service as help_assistant
+
+    owner, h = await _seed(db_session, "-media")
+    monkeypatch.setattr(get_settings(), "local_llm_url", "http://llama.test")
+    monkeypatch.setattr(media_ai, "available", lambda: True)
+    read: list[tuple[str, str]] = []
+
+    async def transcribe(data, mime):
+        read.append(("audio", mime))
+        return "cómo cambio mi contraseña"
+
+    async def describe(data, mime):
+        read.append(("image", mime))
+        return "La pantalla de Perfil."
+
+    monkeypatch.setattr(media_ai, "transcribe", transcribe)
+    monkeypatch.setattr(media_ai, "describe", describe)
+    asked: list[str] = []
+
+    async def fake_ask(question, **kwargs):
+        asked.append(question)
+        return {"known": True, "answer": "Entrá a tu perfil.", "screen": None, "note": None}
+
+    monkeypatch.setattr(help_assistant, "ask", fake_ask)
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    assert (await client.get(base, headers=h)).json()["media"] is True
+
+    r = await client.post(
+        f"{base}/threads",
+        headers=h,
+        json={
+            "content": "",
+            "mode": "free",
+            "audio": "data:audio/webm;codecs=opus;base64,T2dnUw==",
+            "image": "data:image/png;base64,iVBORw0KGgo=",
+        },
+    )
+
+    assert r.status_code == 200, r.text
+    assert openai.requests == []
+    assert read == [("audio", "audio/webm"), ("image", "image/png")]
+    question = "«cómo cambio mi contraseña»\n(En la captura: La pantalla de Perfil.)"
+    assert asked == [question]
+    assert r.json()["items"][0]["content"] == question
+
+    thread_url = f"{base}/threads/{r.json()['id']}/messages"
+    gif = await client.post(
+        thread_url,
+        headers=h,
+        json={"content": "¿y esto?", "mode": "free", "image": "data:image/gif;base64,R0lGOD=="},
+    )
+    assert gif.status_code == 422
+    assert "PNG" in gif.json()["message"]
+
+    async def down(data, mime):
+        raise media_ai.MediaAiDown("nvidia and groq")
+
+    monkeypatch.setattr(media_ai, "transcribe", down)
+    r = await client.post(
+        thread_url,
+        headers=h,
+        json={"content": "", "mode": "free", "audio": "data:audio/webm;base64,T2dnUw=="},
+    )
+    assert r.status_code == 503
+    assert r.json()["message"] == "Servicios de AI temporalmente fuera, intenta mañana."
+    assert len(asked) == 1  # nothing was asked without the question
+
+
+async def test_an_unknown_mode_is_refused(client, db_session, openai, monkeypatch):
+    owner, h = await _seed(db_session, "-mode")
+    monkeypatch.setattr(get_settings(), "local_llm_url", "")
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    r = await client.post(f"{base}/threads", headers=h, json={"content": "Hola", "mode": "free"})
+    assert r.status_code == 422
+
+
+async def test_a_free_failure_keeps_the_message_once(client, db_session, openai, monkeypatch):
+    from app.core import local_llm
+    from app.domains.help_assistant import service as help_assistant
+
+    owner, h = await _seed(db_session, "-free-down")
+    monkeypatch.setattr(get_settings(), "local_llm_url", "http://llama.test")
+
+    async def down(question, **kwargs):
+        raise local_llm.LocalLlmError("timeout")
+
+    monkeypatch.setattr(help_assistant, "ask", down)
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    r = await client.post(f"{base}/threads", headers=h, json={"content": "¿Cómo exporto?", "mode": "free"})
+
+    # 502 like any model failure: the chat and the message are saved.
+    assert r.status_code == 502
+    assert "ocupado" in r.json()["message"]
+    thread_id = r.json()["thread_id"]
+    items = (await client.get(f"{base}/threads/{thread_id}", headers=h)).json()["items"]
+    assert [i["content"] for i in items] == ["¿Cómo exporto?"]
+
+
+async def test_fast_needs_an_administrators_yes(client, db_session, monkeypatch):
+    owner, h = await _seed(db_session, "-fast-yes")
+    agent_h = await _seed_agent(db_session, owner.account.id, "-fast-yes")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", "sk-test")
+    monkeypatch.setattr(settings, "local_llm_url", "")
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+
+    status = (await client.get(base, headers=h)).json()
+    assert status["modes"] == [] and status["fast_possible"] is True and status["fast_allowed"] is False
+    r = await client.post(f"{base}/threads", headers=h, json={"content": "Hola"})
+    assert r.status_code == 403
+    assert r.json()["code"] == "agent.fast_not_allowed"
+
+    # Only an administrator gives the yes.
+    put = f"/api/v1/accounts/{owner.account.id}/help_assistant/settings"
+    assert (await client.put(put, headers=agent_h, json={"fast": True})).status_code in (401, 403)
+    assert (await client.put(put, headers=h, json={"fast": True})).status_code == 200
+    assert (await client.get(base, headers=agent_h)).json()["modes"] == ["fast"]

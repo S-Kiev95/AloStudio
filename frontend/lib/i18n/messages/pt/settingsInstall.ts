@@ -180,7 +180,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "Ajuda de IA para escrever",
-      description: "Adiciona à caixa de texto um botão de IA que melhora, corrige, muda o tom, encurta ou traduz o que o agente escreve, e resume a conversa. Usa a chave e o modelo do agente; o gasto aparece em Gastos de cada conta.",
+      description: "Adiciona à caixa de texto um botão de IA que melhora, corrige, muda o tom, encurta ou traduz o que o operador escreve, e resume a conversa. Usa a chave e o modelo do agente; o gasto aparece em Gastos de cada conta.",
     },
   },
 };

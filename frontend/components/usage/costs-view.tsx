@@ -1,12 +1,22 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import { ForecastNote } from "@/components/reports/forecast-note";
+import { MetricChart } from "@/components/reports/metric-chart";
+import { SpendProjection } from "@/components/reports/spend-projection";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { KpiCard } from "@/components/ui/chart-primitives";
 import { ApiError } from "@/lib/api/errors";
+import {
+  type ForecastsResponse,
+  chartPoints,
+  spendForecastOf,
+  useForecasts,
+} from "@/lib/api/forecasts";
 import {
   currentMonth,
   shiftMonth,
@@ -44,59 +54,124 @@ function useMoney() {
       : amount.toLocaleString(tag, { maximumFractionDigits: 4 });
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function localDayUnix(ymd: string): number {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return 0;
+  return Math.floor(new Date(y, m - 1, d).getTime() / 1000);
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
   return (
-    <Card className="p-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">{label}</p>
-      <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-fg-muted">{hint}</p> : null}
-    </Card>
+    <KpiCard
+      label={label}
+      value={value}
+      footer={
+        hint ? <p className="mt-1.5 text-xs text-fg-muted">{hint}</p> : undefined
+      }
+    />
   );
 }
 
 function Table({
   head,
   rows,
+  shares,
   compact = false,
 }: {
   head: string[];
   rows: Array<Array<string | number>>;
+  /** Optional 0..100 bar percentage per row, rendered beneath/next to the final column. */
+  shares?: number[];
   /** Fits a narrow column (no minimum width, no sideways scroll). */
   compact?: boolean;
 }) {
+  const maxShare = shares && shares.length ? Math.max(0, ...shares) : 0;
   return (
     <div className={compact ? undefined : "overflow-x-auto"}>
-      <table className={compact ? "w-full text-left text-sm" : "w-full min-w-[420px] text-left text-sm"}>
+      <table
+        className={
+          compact
+            ? "w-full text-left text-sm"
+            : "w-full min-w-[420px] text-left text-sm"
+        }
+      >
         <thead className="text-xs text-fg-muted">
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={i === 0 ? "py-1.5 pr-3 font-medium" : "py-1.5 pl-3 text-right font-medium"}>
+              <th
+                key={h}
+                className={
+                  i === 0
+                    ? "py-1.5 pr-3 font-medium"
+                    : "py-1.5 pl-3 text-right font-medium"
+                }
+              >
                 {h}
               </th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y divide-glass">
-          {rows.map((row, r) => (
-            <tr key={r}>
-              {row.map((cell, i) => (
-                <td
-                  key={i}
-                  className={
-                    i === 0
-                      ? "py-2 pr-3 text-fg"
-                      : "py-2 pl-3 text-right font-numeric tabular-nums text-fg"
-                  }
-                >
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.map((row, r) => {
+            const pct = shares?.[r] ?? 0;
+            const hasShare = shares !== undefined;
+            const isPeak = maxShare > 0 && pct === maxShare;
+            return (
+              <tr key={r} className="transition-colors hover:bg-hover-glass">
+                {row.map((cell, i) => {
+                  const isLast = i === row.length - 1;
+                  return (
+                    <td
+                      key={i}
+                      className={
+                        i === 0
+                          ? "py-2 pr-3 text-fg"
+                          : "py-2 pl-3 text-right font-numeric tabular-nums text-fg"
+                      }
+                    >
+                      {isLast && hasShare ? (
+                        <div className="space-y-1">
+                          <div>{cell}</div>
+                          <div
+                            aria-hidden
+                            className="chart-track ml-auto h-1.5 w-20 overflow-hidden rounded-pill"
+                          >
+                            <div
+                              data-tone={pct > 0 ? "cobalt" : "muted"}
+                              data-peak={isPeak ? "true" : undefined}
+                              className="chart-hbar h-full rounded-pill"
+                              style={{
+                                width: `${pct > 0 ? Math.max(pct, 4) : 0}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        cell
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
+}
+
+function monthKey(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function WhatsappCard({
@@ -104,16 +179,27 @@ function WhatsappCard({
   accountId,
   limit,
   showLimit,
+  month,
+  forecasts,
 }: {
   data: UsageSummary["whatsapp"];
   accountId: string;
   limit: UsageLimit | undefined;
   showLimit: boolean;
+  month: string;
+  /** The forecasts (F18), on the current month only. */
+  forecasts?: ForecastsResponse;
 }) {
   const t = useT();
   const money = useMoney();
   const tag = useIntlTag();
   const cur = data.currency;
+  // The rest of this month's days, after the last one Meta reported.
+  const spendRow = spendForecastOf(forecasts, "whatsapp");
+  const forecast = useMemo(
+    () => chartPoints(spendRow).filter((p) => monthKey(p.timestamp) === month),
+    [spendRow, month],
+  );
   const category = (c: string) =>
     CATEGORY_KEYS.has(c) ? t(`usage.categories.${c}` as MessageKey) : c;
   const empty = data.messages === 0;
@@ -139,45 +225,92 @@ function WhatsappCard({
             currency={cur ?? "USD"}
           />
         ) : null}
+        <SpendProjection
+          projection={forecasts?.spend?.whatsapp}
+          money={(v) => money(v, cur ?? "USD")}
+        />
         {empty ? (
           <p className="text-sm text-fg-muted">{t("usage.noWhatsapp")}</p>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-fg">{t("usage.byNumber")}</h3>
-              <Table
-                compact
-                head={["", t("usage.messages"), t("usage.cost")]}
-                rows={data.by_inbox.map((r) => [
-                  r.name ?? `#${r.inbox_id}`,
-                  r.volume.toLocaleString(tag),
-                  money(r.cost, cur),
-                ])}
-              />
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-fg">{t("usage.byCategory")}</h3>
-              <Table
-                compact
-                head={["", t("usage.messages"), t("usage.cost")]}
-                rows={data.by_category.map((r) => [
-                  category(r.category),
-                  r.volume.toLocaleString(tag),
-                  money(r.cost, cur),
-                ])}
-              />
-            </div>
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-fg">{t("usage.byCountry")}</h3>
-              <Table
-                compact
-                head={["", t("usage.messages"), t("usage.cost")]}
-                rows={data.by_country.map((r) => [
-                  r.country,
-                  r.volume.toLocaleString(tag),
-                  money(r.cost, cur),
-                ])}
-              />
+          <div className="space-y-6">
+            {data.by_day.length > 0 ? (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-fg">
+                  {t("usage.byDay")}
+                </h3>
+                <MetricChart
+                  data={data.by_day.map((d) => ({
+                    timestamp: localDayUnix(d.day),
+                    value: d.cost,
+                  }))}
+                  formatValue={(v) => money(v, cur)}
+                  forecast={forecast}
+                />
+                <ForecastNote forecast={spendRow} shown={forecast.length > 0} kind="spend" />
+              </div>
+            ) : null}
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-fg">{t("usage.byNumber")}</h3>
+                <Table
+                  compact
+                  head={["", t("usage.messages"), t("usage.cost")]}
+                  rows={data.by_inbox.map((r) => [
+                    r.name ?? `#${r.inbox_id}`,
+                    r.volume.toLocaleString(tag),
+                    money(r.cost, cur),
+                  ])}
+                  shares={(() => {
+                    const max = Math.max(0, ...data.by_inbox.map((r) => r.cost));
+                    return max > 0
+                      ? data.by_inbox.map((r) => (r.cost / max) * 100)
+                      : undefined;
+                  })()}
+                />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-fg">{t("usage.byCategory")}</h3>
+                <Table
+                  compact
+                  head={["", t("usage.messages"), t("usage.cost")]}
+                  rows={data.by_category.map((r) => [
+                    category(r.category),
+                    r.volume.toLocaleString(tag),
+                    money(r.cost, cur),
+                  ])}
+                  shares={(() => {
+                    const max = Math.max(
+                      0,
+                      ...data.by_category.map((r) => r.cost),
+                    );
+                    return max > 0
+                      ? data.by_category.map((r) => (r.cost / max) * 100)
+                      : undefined;
+                  })()}
+                />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-fg">{t("usage.byCountry")}</h3>
+                <Table
+                  compact
+                  head={["", t("usage.messages"), t("usage.cost")]}
+                  rows={data.by_country.map((r) => [
+                    r.country,
+                    r.volume.toLocaleString(tag),
+                    money(r.cost, cur),
+                  ])}
+                  shares={(() => {
+                    const max = Math.max(
+                      0,
+                      ...data.by_country.map((r) => r.cost),
+                    );
+                    return max > 0
+                      ? data.by_country.map((r) => (r.cost / max) * 100)
+                      : undefined;
+                  })()}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -195,6 +328,8 @@ export function CostsView({ accountId }: { accountId: string }) {
   const limitsQ = useUsageLimits(accountId);
   const limitOf = (kind: "whatsapp" | "ai") => limitsQ.data?.find((l) => l.kind === kind);
   const sync = useSyncWhatsappCosts(accountId, month);
+  // F18: where this month's spend is heading (only for the current month).
+  const forecasts = useForecasts(accountId);
   const data = sync.data?.month === month ? { ...q.data, ...sync.data } : q.data;
   const label = new Date(`${month}-15T12:00:00Z`).toLocaleDateString(tag, {
     month: "long",
@@ -299,6 +434,8 @@ export function CostsView({ accountId }: { accountId: string }) {
             accountId={accountId}
             limit={limitOf("whatsapp")}
             showLimit={isCurrent}
+            month={month}
+            forecasts={isCurrent ? forecasts.data : undefined}
           />
 
           <Card>
@@ -332,12 +469,26 @@ export function CostsView({ accountId }: { accountId: string }) {
             </CardHeader>
             <CardContent className="space-y-4">
               {isCurrent ? (
-                <LimitEditor
-                  accountId={accountId}
-                  kind="ai"
-                  limit={limitOf("ai")}
-                  currency="USD"
-                />
+                <>
+                  <LimitEditor
+                    accountId={accountId}
+                    kind="ai"
+                    limit={limitOf("ai")}
+                    currency="USD"
+                  />
+                  <SpendProjection
+                    projection={forecasts.data?.spend?.ai}
+                    money={(v) => money(v, data.ai.currency)}
+                    showAccuracy
+                  />
+                  {forecasts.data?.spend?.ai?.status !== "ready" ? (
+                    <ForecastNote
+                      forecast={spendForecastOf(forecasts.data, "ai")}
+                      shown={false}
+                      kind="spend"
+                    />
+                  ) : null}
+                </>
               ) : null}
               {data.ai.items.length === 0 ? (
                 <p className="text-sm text-fg-muted">{t("usage.noAi")}</p>
@@ -359,6 +510,12 @@ export function CostsView({ accountId }: { accountId: string }) {
                     i.output_tokens.toLocaleString(tag),
                     money(i.cost, data.ai.currency),
                   ])}
+                  shares={(() => {
+                    const max = Math.max(0, ...data.ai.items.map((i) => i.cost));
+                    return max > 0
+                      ? data.ai.items.map((i) => (i.cost / max) * 100)
+                      : undefined;
+                  })()}
                 />
               )}
             </CardContent>

@@ -1,13 +1,18 @@
-import { DEFAULT_LOCALE, type Locale } from "./config";
-import { de } from "./messages/de";
-import { en } from "./messages/en";
+import type { Locale } from "./config";
 import { es, type Messages } from "./messages/es";
-import { fr } from "./messages/fr";
-import { ja } from "./messages/ja";
-import { ko } from "./messages/ko";
-import { pt } from "./messages/pt";
 
-export const MESSAGES: Record<Locale, Messages> = { es, en, pt, fr, de, ja, ko };
+/**
+ * The dictionaries this bundle has. Spanish always (it is the source and the
+ * fallback); the server registers the other six (`dictionaries.ts`), and in
+ * the browser the root layout hands over just the page's language
+ * (`I18nProvider`'s `messages`). Only Spanish is imported here so the other
+ * languages stay out of the client bundle.
+ */
+const loaded: Partial<Record<Locale, Messages>> = { es };
+
+export function registerMessages(locale: Locale, messages: Messages): void {
+  loaded[locale] = messages;
+}
 
 /** Every dotted path to a text: `"nav.home"`, `"auth.login.title"`… */
 type Paths<T> = {
@@ -33,10 +38,9 @@ function lookup(messages: Messages, key: string): string | undefined {
  * itself, so a gap shows up on screen instead of breaking the page.
  */
 export function createTranslate(locale: Locale): Translate {
-  const messages = MESSAGES[locale];
+  const messages = loaded[locale] ?? es;
   return (key, vars) => {
-    const text =
-      lookup(messages, key) ?? lookup(MESSAGES[DEFAULT_LOCALE], key) ?? key;
+    const text = lookup(messages, key) ?? lookup(es, key) ?? key;
     if (!vars) return text;
     return text.replace(/\{(\w+)\}/g, (match, name: string) =>
       name in vars ? String(vars[name]) : match,

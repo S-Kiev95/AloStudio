@@ -22,6 +22,7 @@ dependencies = [
     "python-multipart>=0.0.19",
     "email-validator>=2.2",
     "structlog>=24.4",
+    "sentry-sdk>=2.74,<2.75",
     "orjson>=3.10",
     "tenacity>=9.0",
     "aiosmtplib>=5.1.0",
@@ -47,6 +48,17 @@ dev = [
     "respx>=0.22",
     "asgi-lifespan>=2.1",
     "psycopg[binary]>=3.2",
+]
+# The voice process (F7 paso 3, ``python -m app.voice``): only the host
+# that answers calls with the voice AI needs it.
+voice = [
+    "pipecat-ai[google,webrtc]>=1.17",
+]
+# The voice-note transcription worker (F8, ``arq app.workers.transcription
+# .WorkerSettings``): only the host that transcribes needs it. Measured on
+# the VPS in docs/operacion/transcripcion.md.
+transcription = [
+    "faster-whisper>=1.2.1",
 ]
 
 [tool.uv]

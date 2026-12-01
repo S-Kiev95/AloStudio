@@ -103,10 +103,13 @@ async def embed_gemma(
         {"text": text, "title": (titles[i] if titles else None)}
         for i, text in enumerate(texts)
     ]
+    timeout = (
+        settings.embeddings_service_query_timeout
+        if task == TASK_QUERY
+        else settings.embeddings_service_timeout
+    )
     try:
-        async with httpx.AsyncClient(
-            timeout=settings.embeddings_service_timeout
-        ) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(
                 f"{settings.embeddings_service_url.rstrip('/')}/embed",
                 json={"task": task, "inputs": inputs},

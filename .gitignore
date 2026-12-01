@@ -6,6 +6,7 @@ __pycache__/
 .Python
 .venv/
 .venv-embeddings/
+.venv-forecast/
 venv/
 .pytest_cache/
 .ruff_cache/

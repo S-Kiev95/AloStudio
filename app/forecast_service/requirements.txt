@@ -1,0 +1,4 @@
+# Entorno aparte (.venv-forecast) para las previsiones de F18: torch no entra
+# al .venv de la app. Lo instala ops/forecast/instalar.sh (torch solo CPU).
+# Código y pesos de TimesFM 2.5: Apache-2.0 (verificado el 2026-11-30).
+timesfm[torch]==3.0.2

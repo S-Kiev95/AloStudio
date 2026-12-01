@@ -25,6 +25,10 @@ from app.domains.publishing.presenters import (
 )
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
+from app.mcp.scopes import (
+    ensure_plan_allows_publication,
+    ensure_plan_allows_publishing_channels,
+)
 
 
 def _as_value_error(exc: ChatwootHTTPException) -> ValueError:
@@ -124,7 +128,7 @@ def register(mcp: FastMCP) -> None:
         return {"publications": await present_publications(ctx.session, rows)}
 
     @mcp.tool(name="create_publication")
-    @requires("write")
+    @requires("write", panel_admin=True)
     async def create_publication(
         channel_ids: list[int],
         content: str | None = None,
@@ -143,6 +147,9 @@ def register(mcp: FastMCP) -> None:
         """
         ctx = current_mcp_context()
         assert ctx.account.id is not None
+        await ensure_plan_allows_publishing_channels(
+            ctx.session, account_id=ctx.account.id, channel_ids=channel_ids
+        )
         per_channel = settings or {}
         try:
             publication = await svc.create_publication(
@@ -222,7 +229,7 @@ def register(mcp: FastMCP) -> None:
         return await present_one_publication(ctx.session, publication)
 
     @mcp.tool(name="update_publication")
-    @requires("write")
+    @requires("write", panel_admin=True)
     async def update_publication(
         publication_id: int,
         content: str | None = None,
@@ -234,7 +241,16 @@ def register(mcp: FastMCP) -> None:
         as create_publication), date (ISO 8601) or channels. Fields left out
         stay as they are. A date in the past sends it now."""
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
         publication = await _publication(publication_id, for_update=True)
+        if channel_ids is not None:
+            await ensure_plan_allows_publishing_channels(
+                ctx.session, account_id=ctx.account.id, channel_ids=channel_ids
+            )
+        else:
+            await ensure_plan_allows_publication(
+                ctx.session, account_id=ctx.account.id, publication=publication
+            )
         payload: dict[str, Any] = {}
         if content is not None:
             payload["content"] = content
@@ -253,12 +269,16 @@ def register(mcp: FastMCP) -> None:
         return await present_one_publication(ctx.session, updated)
 
     @mcp.tool(name="retry_publication")
-    @requires("write")
+    @requires("write", panel_admin=True)
     async def retry_publication(publication_id: int) -> dict[str, Any]:
         """Send again the channels that failed in a publication (the ones
         already published stay). It goes out right away."""
         ctx = current_mcp_context()
+        assert ctx.account.id is not None
         publication = await _publication(publication_id, for_update=True)
+        await ensure_plan_allows_publication(
+            ctx.session, account_id=ctx.account.id, publication=publication
+        )
         updated = await svc.retry_publication(ctx.session, publication=publication)
         await svc.publish_now_if_due(ctx.session, updated)
         return await present_one_publication(ctx.session, updated)
@@ -286,7 +306,7 @@ def register(mcp: FastMCP) -> None:
         return present_asset(asset)
 
     @mcp.tool(name="refresh_publication_metrics")
-    @requires("write")
+    @requires("write", panel_admin=True)
     async def refresh_publication_metrics(publication_id: int) -> dict[str, Any]:
         """Read the figures of a published post now instead of waiting for
         the hourly refresh (channels read in the last minutes are skipped,
@@ -330,7 +350,7 @@ def register(mcp: FastMCP) -> None:
         return {"sets": await present_sets(ctx.session, rows)}
 
     @mcp.tool(name="cancel_publication")
-    @requires("write")
+    @requires("write", panel_admin=True)
     async def cancel_publication(publication_id: int) -> dict[str, Any]:
         """Delete a publication that has not gone out (draft, scheduled or failed)."""
         ctx = current_mcp_context()

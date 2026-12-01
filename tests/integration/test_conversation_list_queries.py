@@ -215,6 +215,84 @@ async def test_the_payload_is_unchanged_by_the_explicit_loading(
         assert row["unread_count"] == 2, "los mensajes no se cargaron"
 
 
+
+async def test_the_page_shows_what_the_whole_history_shows(db_session):
+    """The list no longer loads every message of each row (audit of
+    2026-11-26): only the last one, the last non-activity one and up to 10
+    unread incoming. What it presents must be exactly what the whole
+    history gave, in the cases that decide those three fields."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.domains.conversations.finder import _list_loaders
+    from app.domains.conversations.models import (
+        MESSAGE_TYPE_ACTIVITY,
+        MESSAGE_TYPE_OUTGOING,
+    )
+    from app.domains.conversations.presenters import present_conversation
+
+    owner = await _seed(db_session, conversations=4, messages_each=0)
+    convs = (
+        await db_session.exec(
+            select(Conversation)
+            .where(Conversation.account_id == owner.account.id)
+            .order_by(Conversation.display_id)
+        )
+    ).all()
+    start = datetime(2026, 11, 1, tzinfo=UTC)
+    kinds = {
+        # 15 incoming, never seen: the count stops at 10.
+        0: [MESSAGE_TYPE_INCOMING] * 15,
+        # Ends with an activity note: the last message and the last
+        # non-activity one differ.
+        1: [MESSAGE_TYPE_INCOMING, MESSAGE_TYPE_OUTGOING, MESSAGE_TYPE_ACTIVITY],
+        # Seen after the 5th: 3 unread.
+        2: [MESSAGE_TYPE_INCOMING] * 8,
+        # 3: no messages at all.
+    }
+    for index, conv in enumerate(convs):
+        for j, kind in enumerate(kinds.get(index, [])):
+            db_session.add(
+                Message(
+                    account_id=conv.account_id,
+                    inbox_id=conv.inbox_id,
+                    conversation_id=conv.id,
+                    message_type=kind,
+                    content=f"m{j}",
+                    created_at=start + timedelta(minutes=j),
+                    updated_at=start + timedelta(minutes=j),
+                )
+            )
+    convs[2].agent_last_seen_at = start + timedelta(minutes=4, seconds=30)
+    db_session.add(convs[2])
+    await db_session.flush()
+
+    db_session.expunge_all()
+    result = await conversation_finder(
+        db_session,
+        account_id=owner.account.id,
+        current_user_id=owner.user.id,
+        params={"status": "all"},
+        page=1,
+        per_page=25,
+    )
+    now = {c.display_id: present_conversation(c) for c in result["conversations"]}
+
+    db_session.expunge_all()
+    whole = (
+        await db_session.exec(
+            select(Conversation)
+            .where(Conversation.account_id == owner.account.id)
+            .options(*_list_loaders())
+        )
+    ).all()
+    before = {c.display_id: present_conversation(c) for c in whole}
+
+    assert now == before
+    assert [now[i]["unread_count"] for i in (1, 2, 3, 4)] == [10, 1, 3, 0]
+    assert now[2]["messages"][0]["message_type"] == MESSAGE_TYPE_ACTIVITY
+    assert now[2]["last_non_activity_message"]["message_type"] == MESSAGE_TYPE_OUTGOING
+    assert now[4]["messages"] == [] and now[4]["last_non_activity_message"] is None
+
 @pytest.fixture
 async def client(db_session) -> AsyncIterator[AsyncClient]:
     async def _override() -> AsyncIterator:
@@ -272,3 +350,62 @@ async def test_the_message_list_costs_a_bounded_number_of_queries(
         f"la lista de mensajes emitió {counter.total} consultas "
         f"(tope {MAX_QUERIES})."
     )
+
+
+async def test_show_last_seen_and_toggle_status_keep_bounded_queries(
+    client, db_session, counter
+):
+    """Opening, marking seen, and resolving a conversation must not pull the
+    whole account/user/access_token graph."""
+    owner = await _seed(db_session, conversations=1, messages_each=15)
+    headers, new_tokens = create_new_auth_token(
+        user_tokens=owner.user.tokens, uid=owner.user.uid
+    )
+    owner.user.tokens = new_tokens
+    db_session.add(owner.user)
+    await db_session.flush()
+    auth = headers.as_response_headers()
+
+    conv = (
+        await db_session.exec(
+            select(Conversation).where(
+                Conversation.account_id == owner.account.id
+            )
+        )
+    ).first()
+    base = f"/api/v1/accounts/{owner.account.id}/conversations/{conv.display_id}"
+
+    db_session.expunge_all()
+    counter.total = 0
+    r_show = await client.get(base, headers=auth)
+    assert r_show.status_code == 200, r_show.text
+    show_queries = counter.total
+    print(f"\n  show_conversation costó {show_queries} consultas")
+    assert show_queries <= MAX_QUERIES
+
+    db_session.expunge_all()
+    counter.total = 0
+    r_seen = await client.post(f"{base}/update_last_seen", headers=auth)
+    assert r_seen.status_code == 200, r_seen.text
+    seen_queries = counter.total
+    print(f"\n  update_last_seen costó {seen_queries} consultas")
+    assert seen_queries <= 10
+
+    db_session.expunge_all()
+    counter.total = 0
+    r_toggle = await client.post(
+        f"{base}/toggle_status", json={"status": "resolved"}, headers=auth
+    )
+    assert r_toggle.status_code == 200, r_toggle.text
+    assert r_toggle.json()["payload"]["current_status"] == "resolved"
+    toggle_queries = counter.total
+    print(f"\n  toggle_status costó {toggle_queries} consultas")
+    assert toggle_queries <= 35
+
+    db_session.expunge_all()
+    counter.total = 0
+    r_profile = await client.get("/api/v1/profile", headers=auth)
+    assert r_profile.status_code == 200, r_profile.text
+    profile_queries = counter.total
+    print(f"\n  show_profile costó {profile_queries} consultas")
+    assert profile_queries <= 6

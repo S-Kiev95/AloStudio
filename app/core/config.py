@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     app_name: str = "alostudio"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     secret_key: str = Field(min_length=16)
+    # GlitchTip (Sentry-compatible) project DSN. Empty: errors are only logged.
+    sentry_dsn: str = ""
 
     # --- db
     database_url: str
@@ -112,6 +114,32 @@ class Settings(BaseSettings):
     # (if configured) is used. Measurements: docs/experimentos/embeddinggemma.md.
     embeddings_service_url: str = ""
     embeddings_service_timeout: float = 15.0
+    # What a person typed in a search (``task=query``): they are waiting, and
+    # every such search already falls back to plain text. Short, so a busy
+    # service (a worker batch holds the model for a few seconds) costs a few
+    # seconds instead of 15 (audit of 2026-11-26, H4).
+    embeddings_service_query_timeout: float = 4.0
+
+    # --- forecasts (F18, TimesFM 2.5)
+    # Python of the separate environment with torch and timesfm
+    # (``.venv-forecast``, installed by ops/forecast/instalar.sh). The worker
+    # runs it at night as a child process that loads the model (~2 GB),
+    # predicts and exits. Empty → no forecasts: the panel shows only the past.
+    forecast_python: str = ""
+    forecast_threads: int = 2
+    forecast_timeout_seconds: float = 1800.0
+    # The days of an account that set no time zone and whose inboxes are all
+    # on UTC (CTC, for one): their days are the installation's.
+    forecast_default_timezone: str = "UTC"
+
+    # --- voice-note transcription (F8)
+    # Read by the transcription worker only (``arq app.workers.transcription
+    # .WorkerSettings``, dependency group ``transcription``); without that
+    # worker running nothing is transcribed. Measured on the VPS
+    # (docs/operacion/transcripcion.md): large-v3-turbo, int8, greedy, ~0.7x
+    # real time on 4 threads, 1.7 GB while loaded.
+    transcription_model: str = "large-v3-turbo"
+    transcription_threads: int = 4
     # Which model answers when an account has no override in
     # ``accounts.internal_attributes["embedding_read_model"]``. While both
     # providers are configured, every save writes both vectors, so flipping
@@ -196,6 +224,14 @@ class Settings(BaseSettings):
     # AI summary of each transcribed call (F17), written into the call's
     # bubble. Off until the operator turns it on: it spends AI credits.
     ai_call_summary_enabled: bool = False
+    # Voice AI for calls (F7 paso 3): Gemini Live behind the voice process
+    # (``python -m app.voice``), which listens on ``voice_service_url``
+    # (localhost) and only takes requests carrying ``voice_service_token``.
+    # No key or no URL: the AI never answers and calls ring as always.
+    gemini_api_key: str = ""
+    voice_ai_model: str = "gemini-3.8-live"
+    voice_service_url: str = ""
+    voice_service_token: str = ""
     # Decisions service (F10): intent, sentiment, urgency and team of each
     # conversation. TypeSafe's Jev today; a local Laya later answers the same
     # ``POST /v1/systemone``, so switching is changing these three.
@@ -207,6 +243,25 @@ class Settings(BaseSettings):
     # session — no captcha, no email check. The operator turns it on from
     # Ajustes → Instalación if the deployment really is self-serve.
     enable_account_signup: bool = False
+    # F2 multitenant (branch ``feat/multitenant``): one installation, many
+    # client accounts. When on, Meta channels (WhatsApp, Instagram,
+    # Facebook) are connected only through Embedded Signup / OAuth, never
+    # typed in by hand; the installation settings need a super admin; and
+    # signup confirms the email before the account can sign in. Off for a
+    # dedicated install such as CTC's. Environment only: it is a property
+    # of the deployment, not something to toggle from the dashboard.
+    multitenant: bool = False
+    # WhatsApp Embedded Signup: the "Facebook Login for Business"
+    # configuration that opens the WhatsApp onboarding popup.
+    whatsapp_embedded_signup_config_id: str = ""
+    # Verify token of the app-level WhatsApp webhook (``/webhooks/whatsapp``),
+    # where Embedded Signup points every connected number.
+    whatsapp_verify_token: str = ""
+    # F2 paso 3: subscriptions charged through Polar (Merchant of Record).
+    # ``polar_server`` is ``sandbox`` while testing, ``production`` live.
+    polar_access_token: str = ""
+    polar_webhook_secret: str = ""
+    polar_server: str = "sandbox"
     # Outbound requests to user-supplied URLs (webhooks, bot endpoints,
     # attachment fetches) refuse loopback, private, link-local and
     # carrier-grade (Tailscale) addresses. Local development pointing a

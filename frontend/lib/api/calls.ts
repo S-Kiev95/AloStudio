@@ -35,6 +35,8 @@ export type Call = {
   answered_by: { id: number; name: string } | null;
   /** Still ringing and with the caller's offer: an agent can take it. */
   can_answer: boolean;
+  /** The voice AI passes it on, live: the customer waits on hold. */
+  transferred?: boolean;
   /** Whose panel rings for it: the people free, or everybody when nobody is. */
   ring_user_ids?: number[];
   created_at: string;
@@ -155,7 +157,29 @@ export type CallSettings = {
   missed_call_reply: boolean;
   /** What they read (ours until the inbox writes its own). */
   missed_call_text: string;
+  /** The installation has the voice AI set up (F7 paso 3). */
+  ai_available: boolean;
+  /** Who answers: the people, or the voice AI always / out of hours / if nobody does. */
+  ai_mode: CallAiMode;
+  /** What the AI says first (it always adds that it is an AI, not binding). */
+  ai_greeting: string;
+  /** What the AI must know about the business. */
+  ai_instructions: string;
+  ai_voice: string;
+  ai_voices: string[];
+  /** When the customer asks for a person, pass the call live (in hours). */
+  ai_transfer: boolean;
+  /** The voice AI books in the Agenda (appointments of ``ai_slot_minutes``). */
+  ai_can_book?: boolean;
+  ai_slot_minutes?: number;
+  /** The voice AI writes the caller's data, stage, labels and opportunities. */
+  ai_can_update_crm?: boolean;
 };
+
+export type CallAiMode = "off" | "always" | "after_hours" | "no_answer";
+export const CALL_AI_MODES: CallAiMode[] = ["off", "no_answer", "after_hours", "always"];
+export const AI_GREETING_MAX = 500;
+export const AI_INSTRUCTIONS_MAX = 4000;
 
 /** What the card sends. The recording fields are left out while the
  *  installation does not allow recording (the backend keeps them as they are). */
@@ -170,6 +194,14 @@ export type CallSettingsInput = {
   announcement_language?: string;
   missed_call_reply?: boolean;
   missed_call_text?: string;
+  ai_mode?: CallAiMode;
+  ai_greeting?: string;
+  ai_instructions?: string;
+  ai_voice?: string;
+  ai_transfer?: boolean;
+  ai_can_book?: boolean;
+  ai_slot_minutes?: number;
+  ai_can_update_crm?: boolean;
 };
 
 /** Languages Meta can read the recording notice in. */

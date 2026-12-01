@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -99,5 +99,84 @@ describe("ReportsView", () => {
     );
     expect(csv.getAttribute("href")).toContain("format=csv");
     expect(excel.getAttribute("href")).toContain("format=xlsx");
+  });
+});
+
+describe("ReportsView forecasts (F18)", () => {
+  const DAY = 86_400;
+  // The chart fills the range up to the real today: forecasts come after it.
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const lastReal = today.getTime() / 1000;
+
+  function forecastsResponse(dailyStatus: string, hourly: boolean) {
+    return {
+      enabled: true,
+      forecasts: {
+        conversations_daily: {
+          metric: "conversations_daily",
+          status: dailyStatus,
+          step: "day",
+          timezone: "UTC",
+          computed_at: "2023-11-16T06:13:00Z",
+          history_points: 20,
+          min_history_days: 28,
+          model_error: 1,
+          baseline_error: 2,
+          points:
+            dailyStatus === "ready"
+              ? [1, 2, 3].map((d) => ({ t: lastReal + d * DAY, p10: 8, p50: 12, p90: 16 }))
+              : [],
+        },
+        conversations_hourly: {
+          metric: "conversations_hourly",
+          status: hourly ? "ready" : "low_volume",
+          step: "hour",
+          timezone: "UTC",
+          computed_at: "2023-11-16T06:13:00Z",
+          history_points: 1008,
+          min_history_days: 28,
+          model_error: 1,
+          baseline_error: 2,
+          points: hourly
+            ? Array.from({ length: 168 }, (_, h) => ({
+                t: lastReal + DAY + h * 3600,
+                p10: 0,
+                p50: 0.5,
+                p90: 1,
+              }))
+            : [],
+        },
+      },
+    };
+  }
+
+  it("adds the coming days to the conversations chart and next week by hour", async () => {
+    server.use(
+      http.get("*/forecasts", () => HttpResponse.json(forecastsResponse("ready", true))),
+    );
+    const { container } = renderWithQuery(<ReportsView accountId="1" />);
+    expect(await screen.findByText("Próxima semana, hora por hora")).toBeInTheDocument();
+    // The chart waits for the real series too.
+    await waitFor(() =>
+      expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(3),
+    );
+    expect(screen.getByText("Próximos 3 días: ~36")).toBeInTheDocument();
+  });
+
+  it("says why there is no forecast yet", async () => {
+    server.use(
+      http.get("*/forecasts", () =>
+        HttpResponse.json(forecastsResponse("not_enough_history", false)),
+      ),
+    );
+    const { container } = renderWithQuery(<ReportsView accountId="1" />);
+    expect(
+      await screen.findByText(
+        "La previsión aparece con 4 semanas de conversaciones: faltan 8 días.",
+      ),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(0);
+    expect(screen.queryByText("Próxima semana, hora por hora")).not.toBeInTheDocument();
   });
 });

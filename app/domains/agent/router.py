@@ -23,6 +23,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import media_ai
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
@@ -48,10 +49,22 @@ async def _thread_response(
 async def agent_status(
     ctx: Annotated[AccountContext, Depends(account_context)],
 ) -> dict[str, Any]:
+    modes = svc.assistant_modes(ctx.account)
     return {
-        "enabled": svc.agent_enabled(),
+        "enabled": bool(modes),
+        # Fast first (the default), then Free.
+        "modes": modes,
+        # Fast needs the OpenAI key and an administrator's yes, which they
+        # give or take back with PUT /help_assistant/settings.
+        "fast_possible": svc.agent_enabled(),
+        "fast_allowed": svc.fast_allowed(ctx.account),
         "model": get_settings().openai_agent_model,
-        "can_write": ctx.is_administrator,
+        # Every member confirms the changes their role allows (an agent:
+        # replies, notes, labels... in their inboxes).
+        "can_write": True,
+        "is_administrator": ctx.is_administrator,
+        # Screenshots and voice questions (NVIDIA or Groq keys set).
+        "media": media_ai.available(),
     }
 
 
@@ -75,8 +88,16 @@ async def create_thread_endpoint(
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
+    content = await svc.media_question(
+        ctx, payload.content, image=payload.image, audio=payload.audio
+    )
     thread = await svc.start_thread(
-        session, ctx, content=payload.content, timezone=payload.timezone
+        session,
+        ctx,
+        content=content,
+        timezone=payload.timezone,
+        mode=payload.mode,
+        page=payload.page,
     )
     return await _thread_response(session, ctx, thread)
 
@@ -110,8 +131,17 @@ async def send_message_endpoint(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     thread = await svc.get_thread(session, ctx, thread_id)
+    content = await svc.media_question(
+        ctx, payload.content, image=payload.image, audio=payload.audio
+    )
     await svc.send_message(
-        session, ctx, thread, content=payload.content, timezone=payload.timezone
+        session,
+        ctx,
+        thread,
+        content=content,
+        timezone=payload.timezone,
+        mode=payload.mode,
+        page=payload.page,
     )
     return await _thread_response(session, ctx, thread)
 

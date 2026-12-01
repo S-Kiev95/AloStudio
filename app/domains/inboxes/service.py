@@ -25,6 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -32,6 +33,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.errors import ChatwootHTTPException
 from app.core.tokens import base58_token
 from app.domains.accounts.models import Account
+from app.domains.accounts.service import require_account_users
 from app.domains.inboxes.models import (
     CHANNEL_TYPE_API,
     CHANNEL_TYPE_EMAIL,
@@ -537,6 +539,25 @@ class InboxBuilder:
                 },
             )
         user_token = params.get("user_access_token") or page_token
+        # Inbound events are routed by page_id alone, so a page in two
+        # accounts would hand one account's messages to the other. The
+        # OAuth connect flow refuses this too (``facebook.connect_service``).
+        elsewhere = (
+            await self._session.exec(
+                select(FacebookPage.id).where(
+                    FacebookPage.page_id == str(page_id),
+                    FacebookPage.account_id != self._params.account.id,
+                )
+            )
+        ).first()
+        if elsewhere is not None:
+            raise ChatwootHTTPException(
+                status_code=422,
+                detail={
+                    "message": "Page id is already taken",
+                    "attributes": ["page_id"],
+                },
+            )
 
         ch = FacebookPage(
             account_id=self._params.account.id,
@@ -973,6 +994,17 @@ _INBOX_EDITABLE_FIELDS = (
     "business_name",
 )
 
+def known_timezone(name: Any) -> bool:
+    """An IANA zone this server knows (``America/Montevideo``, ``UTC``)."""
+    if not isinstance(name, str) or not name.strip():
+        return False
+    try:
+        ZoneInfo(name)
+    except (ZoneInfoNotFoundError, ValueError):
+        return False
+    return True
+
+
 # ``Channel::Api::EDITABLE_ATTRS`` — the Ruby constant.
 API_CHANNEL_EDITABLE_FIELDS = ("webhook_url", "hmac_mandatory", "additional_attributes")
 
@@ -1031,6 +1063,17 @@ async def update_inbox(
     ``sender_name_type`` is the string form (``"friendly"``); it's
     translated to the integer backing enum here.
     """
+    zone = inbox_updates.get("timezone")
+    if zone is not None and not known_timezone(zone):
+        # Chatwoot's ``inclusion`` validation on Inbox#timezone. Unknown,
+        # the hours and the AIs' bookings fell back to UTC without a word.
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={
+                "message": "Timezone is not included in the list",
+                "attributes": ["timezone"],
+            },
+        )
     for field in _INBOX_EDITABLE_FIELDS:
         if field in inbox_updates and inbox_updates[field] is not None:
             setattr(inbox, field, inbox_updates[field])
@@ -1120,6 +1163,9 @@ async def add_members(
         return []
     existing = set(await list_member_ids(session, inbox.id))
     new_ids = [uid for uid in user_ids if uid not in existing]
+    await require_account_users(
+        session, account_id=inbox.account_id, user_ids=new_ids
+    )
     members = [InboxMember(inbox_id=inbox.id, user_id=uid) for uid in new_ids]
     for m in members:
         session.add(m)

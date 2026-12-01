@@ -36,6 +36,7 @@ from datetime import UTC, datetime
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.errors import ChatwootHTTPException
 from app.core.security import hash_password
 from app.core.tokens import base58_token
 from app.domains.accounts.email_validator import validate_signup_email
@@ -50,6 +51,60 @@ from app.domains.users.models import (
     AccountUser,
     User,
 )
+
+# What the business is, said once for every AI that talks for it (the voice
+# agent, the decisions model, the chat agent): ``settings.business_profile``.
+BUSINESS_PROFILE_KEY = "business_profile"
+BUSINESS_PROFILE_MAX = 8000
+
+
+def business_profile(account: Account | None) -> str:
+    """The account's own description of the business, or ""."""
+    if account is None:
+        return ""
+    value = (account.settings or {}).get(BUSINESS_PROFILE_KEY)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def set_business_profile(account: Account, text: str) -> None:
+    text = (text or "").strip()
+    if len(text) > BUSINESS_PROFILE_MAX:
+        raise ValueError("business_profile")
+    settings = dict(account.settings or {})
+    if text:
+        settings[BUSINESS_PROFILE_KEY] = text
+    else:
+        settings.pop(BUSINESS_PROFILE_KEY, None)
+    account.settings = settings
+
+
+async def require_account_users(
+    session: AsyncSession, *, account_id: int, user_ids: list[int]
+) -> None:
+    """422 unless every id is a user of ``account_id``.
+
+    Guards the endpoints that take user ids in the body (inbox and team
+    members, assignee): an id from another account would show that user's
+    name and email to this account.
+    """
+    wanted = set(user_ids)
+    if not wanted:
+        return
+    found = set(
+        (
+            await session.exec(
+                select(AccountUser.user_id).where(
+                    AccountUser.account_id == account_id,
+                    AccountUser.user_id.in_(wanted),  # type: ignore[union-attr]
+                )
+            )
+        ).all()
+    )
+    if found != wanted:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "Hay usuarios que no pertenecen a la cuenta."},
+        )
 
 
 @dataclass(slots=True)
@@ -136,11 +191,12 @@ class AccountBuilder:
             raise UserExists(payload={"email": self.params.email})
 
     async def _create_account(self) -> Account:
-        """`Account.create!(name:, locale:)` in Ruby."""
+        """`Account.create!(name:, locale:)` in Ruby, with safe external-agent defaults."""
         locale_int = ACCOUNT_LOCALE_CODE_TO_INT.get(self.params.locale or "en", 0)
         account = Account(
             name=self.params.account_name or "",
             locale=locale_int,
+            settings={"external_agents": {"allow_operators": False, "draft_mode": True}},
         )
         self.session.add(account)
         await self.session.flush()  # populate account.id for subsequent inserts

@@ -13,6 +13,7 @@ import {
 } from "vitest";
 
 import { ConversationList } from "./conversation-list";
+import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 
 // The list drives its state off the URL; stub the App Router hooks so the
 // component renders outside a Next.js router (empty params → defaults).
@@ -105,13 +106,12 @@ describe("ConversationList", () => {
       ),
     );
     renderWithQuery(<ConversationList accountId="1" />);
-    const select = screen.getByRole("combobox", { name: "Canal" });
+    fireEvent.click(await screen.findByRole("combobox", { name: "Canal" }));
     await waitFor(() =>
       expect(
-        Array.from(select.querySelectorAll("option")).map((o) => [
-          o.textContent,
-          o.value,
-        ]),
+        screen
+          .getAllByRole("option")
+          .map((o) => [o.textContent, o.getAttribute("data-value")]),
       ).toEqual([
         ["Todos los canales", ""],
         ["SMS", "Channel::Sms,Channel::TwilioSms"],
@@ -290,9 +290,7 @@ describe("ConversationList", () => {
 
     // Select the conversation, then pick an agent in the bulk toolbar.
     fireEvent.click(await screen.findByLabelText("Seleccionar Diana"));
-    fireEvent.change(await screen.findByLabelText("Asignar a"), {
-      target: { value: "9" },
-    });
+    await chooseListboxOption("Asignar a", "9");
 
     await waitFor(() => expect(assignBody).not.toBeNull());
     expect(assignBody).toEqual({
@@ -316,9 +314,7 @@ describe("ConversationList", () => {
     renderWithQuery(<ConversationList accountId="1" />);
 
     fireEvent.click(await screen.findByLabelText("Seleccionar Diana"));
-    fireEvent.change(await screen.findByLabelText("Etiquetar"), {
-      target: { value: "urgent" },
-    });
+    await chooseListboxOption("Etiquetar", "urgent");
 
     await waitFor(() => expect(labelBody).not.toBeNull());
     expect(labelBody).toEqual({

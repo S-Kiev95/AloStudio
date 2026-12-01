@@ -4,7 +4,7 @@ import type { Strings } from "../types";
 export const closing: Strings<typeof es> = {
   settings: {
     title: "Closing notes",
-    intro: "When resolving a conversation from the panel, the agent says why it closes. The reports count how many closed for each reason.",
+    intro: "When resolving a conversation from the panel, the operator says why it closes. The reports count how many closed for each reason.",
     enabled: "Ask for the reason when resolving",
     enabledHint: "A window shows the reasons and an optional note. Automations and bulk actions resolve without asking.",
     required: "Make the reason required",

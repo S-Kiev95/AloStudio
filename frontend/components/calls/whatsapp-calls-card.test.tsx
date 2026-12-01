@@ -65,6 +65,7 @@ describe("WhatsappCallsCard", () => {
       business_hours: true,
       missed_call_reply: true,
       missed_call_text: off.missed_call_text,
+      ai_mode: "off",
     });
   });
 
@@ -124,6 +125,112 @@ describe("WhatsappCallsCard", () => {
       announcement_language: "es",
       missed_call_reply: true,
       missed_call_text: off.missed_call_text,
+      ai_mode: "off",
+    });
+  });
+
+  it("says the voice AI needs the installation set up", async () => {
+    server.use(http.get("*/calls/settings/3", () => HttpResponse.json({ ...off, enabled: true })));
+    renderCard();
+    expect(await screen.findByText(/no está configurado en esta instalación/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Saludo")).not.toBeInTheDocument();
+  });
+
+  it("gives the calls to the voice AI with its greeting, what it knows and its voice", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({
+          ...off,
+          enabled: true,
+          ai_available: true,
+          ai_mode: "off",
+          ai_greeting: "",
+          ai_instructions: "",
+          ai_voice: "Charon",
+          ai_voices: ["Charon", "Kore"],
+        }),
+      ),
+    );
+    renderCard();
+    fireEvent.change(await screen.findByLabelText("Atiende"), {
+      target: { value: "no_answer" },
+    });
+    expect(screen.getByText(/lo que te diga es orientativo y no es vinculante/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Saludo"), { target: { value: "Hola, CTC Salto." } });
+    fireEvent.change(screen.getByLabelText("Indicaciones solo para las llamadas (opcional)"), {
+      target: { value: "Las inscripciones abren en marzo." },
+    });
+    fireEvent.change(screen.getByLabelText("Voz"), { target: { value: "Kore" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(sent).toMatchObject({
+      ai_mode: "no_answer",
+      ai_greeting: "Hola, CTC Salto.",
+      ai_instructions: "Las inscripciones abren en marzo.",
+      ai_voice: "Kore",
+      ai_transfer: false,
+    });
+  });
+
+  it("lets the voice AI pass the call to a person live", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({
+          ...off,
+          enabled: true,
+          ai_available: true,
+          ai_mode: "always",
+          ai_greeting: "",
+          ai_instructions: "",
+          ai_voice: "Charon",
+          ai_voices: ["Charon"],
+          ai_transfer: false,
+        }),
+      ),
+    );
+    renderCard();
+    fireEvent.click(
+      await screen.findByRole("checkbox", {
+        name: /Si piden una persona, pasar la llamada en vivo/,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(sent).toMatchObject({ ai_mode: "always", ai_transfer: true });
+  });
+
+  it("lets the voice AI book in the Agenda and write the CRM", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({
+          ...off,
+          enabled: true,
+          ai_available: true,
+          ai_mode: "always",
+          ai_greeting: "",
+          ai_instructions: "",
+          ai_voice: "Charon",
+          ai_voices: ["Charon"],
+          ai_transfer: false,
+          ai_can_book: false,
+          ai_slot_minutes: 60,
+          ai_can_update_crm: false,
+        }),
+      ),
+    );
+    renderCard();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Agendar citas en la Agenda/ }));
+    fireEvent.change(screen.getByLabelText("Duración de cada cita"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Guardar datos en el CRM/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(sent).toMatchObject({
+      ai_can_book: true,
+      ai_slot_minutes: 30,
+      ai_can_update_crm: true,
     });
   });
 

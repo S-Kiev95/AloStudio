@@ -8,10 +8,11 @@ import {
   renderTemplateText,
 } from "@/components/whatsapp/templates-panel";
 import { ProductPicker } from "@/components/whatsapp/product-picker";
+import { AiSuggestion } from "@/components/conversations/ai-suggestion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { selectClassName } from "@/components/ui/select";
+import { Listbox } from "@/components/ui/listbox";
 import { Textarea } from "@/components/ui/textarea";
 import { WritingAssist } from "@/components/conversations/writing-assist";
 import { useCannedResponses } from "@/lib/api/canned-responses";
@@ -72,6 +73,9 @@ export function MessageComposer({
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(false);
+  // The AI suggestion the draft started from (shadow mode): sent along, so
+  // the AI learns whether it went out as is or edited.
+  const [aiReplyId, setAiReplyId] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -79,6 +83,10 @@ export function MessageComposer({
   const send = useSendMessage(accountId, displayId);
   const canned = useCannedResponses(accountId);
   const conv = useConversation(accountId, displayId);
+
+  useEffect(() => {
+    setAiReplyId(null);
+  }, [displayId]);
 
   const channel = channelProp ?? conv.data?.meta?.channel ?? null;
   const inboxId = inboxIdProp ?? conv.data?.inbox_id ?? null;
@@ -216,6 +224,7 @@ export function MessageComposer({
     send.mutate({
       content: text || undefined,
       isPrivate,
+      aiReplyId: !isPrivate && aiReplyId ? aiReplyId : undefined,
       attachments: attachments.length
         ? attachments.map((a) => ({
             external_url: a.external_url,
@@ -224,6 +233,7 @@ export function MessageComposer({
         : undefined,
     });
     setContent("");
+    if (!isPrivate) setAiReplyId(null);
     setPickerOpen(false);
     attachments.forEach(
       (a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl),
@@ -289,6 +299,21 @@ export function MessageComposer({
         </ul>
       ) : null}
 
+      {!windowClosed ? (
+        <AiSuggestion
+          key={displayId}
+          accountId={accountId}
+          displayId={displayId}
+          inUseId={aiReplyId}
+          onUse={(text, id) => {
+            setContent(text);
+            setAiReplyId(id);
+            setIsPrivate(false);
+            requestAnimationFrame(() => textareaRef.current?.focus());
+          }}
+        />
+      ) : null}
+
       {isWhatsapp && productsOpen && !windowClosed ? (
         <ProductPicker
           accountId={accountId}
@@ -328,25 +353,21 @@ export function MessageComposer({
               <div className="space-y-2">
                 <div className="space-y-1">
                   <Label htmlFor="composer-wa-template">Elegir plantilla</Label>
-                  <select
+                  <Listbox
                     id="composer-wa-template"
-                    className={selectClassName("sm")}
+                    size="sm"
+                    className="w-full"
                     value={selectedTemplateName}
-                    onChange={(e) => {
-                      setSelectedTemplateName(e.target.value);
+                    placeholder="Elegí una plantilla…"
+                    onChange={(v) => {
+                      setSelectedTemplateName(v);
                       setTemplateVars({});
                     }}
-                  >
-                    <option value="">Elegí una plantilla…</option>
-                    {approvedTemplates.map((tpl) => (
-                      <option
-                        key={`${tpl.name}:${tpl.language ?? ""}`}
-                        value={tpl.name}
-                      >
-                        {tpl.name} ({tpl.language ?? "es"})
-                      </option>
-                    ))}
-                  </select>
+                    options={approvedTemplates.map((tpl) => ({
+                      value: tpl.name,
+                      label: `${tpl.name} (${tpl.language ?? "es"})`,
+                    }))}
+                  />
                 </div>
 
                 {(selectedTemplate?.variables ?? []).map((n) => (
@@ -463,7 +484,11 @@ export function MessageComposer({
         ref={textareaRef}
         value={content}
         disabled={windowClosed && !isPrivate}
-        onChange={(e) => setContent(e.target.value)}
+        onChange={(e) => {
+          setContent(e.target.value);
+          // Emptied: what comes next is not the AI's suggestion any more.
+          if (!e.target.value.trim()) setAiReplyId(null);
+        }}
         onKeyDown={(e) => {
           // Enter sends, or takes the first quick reply while they are
           // listed; Shift+Enter is a new line.

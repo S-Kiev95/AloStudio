@@ -427,12 +427,18 @@ class WorkerSettings:
     def _functions() -> list:
         from arq import func
 
+        from app.domains.calls.voice import voice_answer_call_task
+        from app.domains.email.mailer import (
+            EMAIL_REPLY_MAX_TRIES,
+            send_email_reply_task,
+        )
         from app.domains.notifications.mailer import send_notification_email_task
         from app.domains.notifications.push import send_notification_push_task
         from app.domains.notifications.whatsapp import (
             send_notification_whatsapp_task,
         )
         from app.domains.portals.embeddings import reindex_article_task
+        from app.workers.ai_agent import ai_reply_task
         from app.workers.business_agent import release_to_ai_task
         from app.workers.contact_avatars import (
             refresh_contact_avatar_task,
@@ -470,6 +476,15 @@ class WorkerSettings:
             # Enqueued on resolve: hands a WhatsApp conversation the team
             # owned back to Meta Business Agent.
             release_to_ai_task,
+            # Enqueued on each customer message on an inbox with
+            # AloStudio's AI: it answers, or proposes the answer.
+            func(ai_reply_task, max_tries=1),
+            # Enqueued by a WhatsApp call the inbox's voice AI answers
+            # (F7 paso 3), right away or after the no-answer wait.
+            voice_answer_call_task,
+            # Enqueued when a reply on an email inbox commits; retries a
+            # server that failed it.
+            func(send_email_reply_task, max_tries=EMAIL_REPLY_MAX_TRIES),
             # Enqueued on-demand by the NotificationListener when an in-app
             # notification is created and the recipient wants it by email / push.
             send_notification_email_task,
@@ -530,6 +545,10 @@ class WorkerSettings:
 
         from app.workers.contact_avatars import refresh_stale_avatars_task
         from app.workers.email_poll import fetch_imap_inboxes_task
+        from app.workers.forecasts import (
+            FORECASTS_JOB_TIMEOUT_SECONDS,
+            compute_forecasts_task,
+        )
         from app.workers.help_assistant import warm_help_assistant_task
         from app.workers.message_embeddings import embed_messages_task
         from app.workers.publishing import (
@@ -604,6 +623,15 @@ class WorkerSettings:
                 hour={1, 7, 13, 19},
                 minute={41},
                 timeout=METRICS_JOB_TIMEOUT_SECONDS,
+            ),
+            # Forecasts (F18), once a night when the previous day is
+            # complete in the Americas (06:13 UTC, 03:13 in Uruguay) and
+            # before the 03:30 backup. A no-op until FORECAST_PYTHON is set.
+            cron(
+                compute_forecasts_task,
+                hour={6},
+                minute={13},
+                timeout=FORECASTS_JOB_TIMEOUT_SECONDS,
             ),
         ]
 

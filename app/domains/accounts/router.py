@@ -24,15 +24,16 @@ Ruby controller) are queued background work; deferred until ARQ jobs land.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import throttle
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
-from app.core.deps import AccountContext, current_user, require_admin
+from app.core.deps import AccountContext, account_context, current_user, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.accounts.exceptions import (
     AccountSignupError,
@@ -41,7 +42,13 @@ from app.domains.accounts.exceptions import (
 from app.domains.accounts.models import Account
 from app.domains.accounts.presenters import present_account_show
 from app.domains.accounts.schemas import AccountCreateRequest
-from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.accounts.service import (
+    BUSINESS_PROFILE_MAX,
+    AccountBuilder,
+    AccountBuilderParams,
+    business_profile,
+    set_business_profile,
+)
 from app.domains.agents.schemas import (
     AgentCreateRequest,
     AgentUpdateRequest,
@@ -52,6 +59,7 @@ from app.domains.agents.service import (
     remove_account_user,
     update_account_user_role,
 )
+from app.domains.auth.confirmation import issue_confirmation_token
 from app.domains.users.models import AccountUser, User
 from app.domains.users.presenters import (
     _availability_status,
@@ -66,6 +74,7 @@ router = APIRouter(prefix="/api/v1/accounts", tags=["accounts"])
 @router.post("", status_code=status.HTTP_200_OK)
 async def create_account(
     payload: AccountCreateRequest,
+    request: Request,
     response: Response,
     session: AsyncSession = Depends(get_session),
 ) -> dict:
@@ -80,10 +89,22 @@ async def create_account(
     # Off by default — this endpoint hands anyone who can reach it a
     # confirmed administrator session, and on a public URL that was the
     # first link of a chain into the server's own network.
-    if not get_settings().enable_account_signup:
+    settings = get_settings()
+    if not settings.enable_account_signup:
         raise ChatwootHTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"error": "Not Found"},
+        )
+    # Self-serve signup on a multitenant install (F2): the email has to be
+    # confirmed before the account can sign in, and one address can only
+    # open a few accounts per hour (each one sends an email).
+    confirm_by_email = settings.multitenant
+    if confirm_by_email and not await throttle.allow_signup(
+        throttle.client_address(request)
+    ):
+        raise ChatwootHTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"message": "Demasiados registros seguidos. Probá más tarde."},
         )
 
     # ensure_account_name before_action
@@ -102,14 +123,20 @@ async def create_account(
                 user_password=payload.password,
                 locale=payload.locale,
                 # Web-signup flow in Chatwoot does NOT confirm the email until
-                # the user clicks the link. Phase 1 is API-only so we behave
-                # like ``api_only_signup?`` — set ``confirmed=True`` to skip
-                # confirmable gating on subsequent /auth/sign_in.
-                confirmed=True,
+                # the user clicks the link. A dedicated install behaves like
+                # ``api_only_signup?`` (confirmed at once); a multitenant one
+                # confirms by email.
+                confirmed=not confirm_by_email,
             ),
         ).perform()
     except AccountSignupError as e:
         raise _to_http(e) from e
+
+    if confirm_by_email:
+        # No session yet: Chatwoot's web signup answers with the email only,
+        # and the sign-in refuses the user until the link is followed.
+        await issue_confirmation_token(session, result.user)
+        return {"email": result.user.email}
 
     # send_auth_headers: mint new devise-token-auth session for this user.
     headers, new_tokens = create_new_auth_token(
@@ -264,6 +291,37 @@ async def update_account(
     await session.flush()
 
     return present_account_show(account)
+
+
+class BusinessProfileBody(BaseModel):
+    text: str
+
+
+@router.get("/{account_id}/business_profile")
+async def show_business_profile(
+    ctx: AccountContext = Depends(account_context),
+) -> dict:
+    """Ajustes → Sobre el negocio: what every AI of the account reads about
+    the business (AloStudio)."""
+    return {"text": business_profile(ctx.account), "max": BUSINESS_PROFILE_MAX}
+
+
+@router.put("/{account_id}/business_profile")
+async def update_business_profile(
+    body: BusinessProfileBody,
+    ctx: AccountContext = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    try:
+        set_business_profile(ctx.account, body.text)
+    except ValueError as exc:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "business_profile", "code": "accounts.business_profile_too_long"},
+        ) from exc
+    session.add(ctx.account)
+    await session.flush()
+    return {"text": business_profile(ctx.account), "max": BUSINESS_PROFILE_MAX}
 
 
 @router.get("/{account_id}/agents")

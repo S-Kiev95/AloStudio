@@ -11,7 +11,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-MCPScopeLiteral = Literal["read", "write", "admin"]
+MCPScopeLiteral = Literal["read", "operate", "write", "admin"]
 
 
 class MCPTokenCreate(BaseModel):
@@ -32,4 +32,18 @@ class MCPTokenUpdate(BaseModel):
     scope: MCPScopeLiteral | None = None
 
 
-__all__ = ["MCPScopeLiteral", "MCPTokenCreate", "MCPTokenUpdate"]
+class ExternalAgentsSettingsUpdate(BaseModel):
+    """Body for ``PUT /external_agents``."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    allow_operators: bool | None = None
+    draft_mode: bool | None = None
+
+
+__all__ = [
+    "ExternalAgentsSettingsUpdate",
+    "MCPScopeLiteral",
+    "MCPTokenCreate",
+    "MCPTokenUpdate",
+]

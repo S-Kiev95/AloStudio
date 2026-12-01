@@ -34,7 +34,7 @@ En WhatsApp se puede escribir libremente hasta 24 horas después del último men
 
 ## Asignar una conversación
 pantallas: bandeja
-En la conversación, arriba, el campo Asignado elige el agente y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas.
+En la conversación, arriba, el campo Asignado elige el operador y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas.
 
 ## Etiquetas y prioridad
 pantallas: bandeja, ajustes_etiquetas
@@ -55,6 +55,18 @@ La lupa arriba en la conversación busca palabras dentro de ese chat.
 ## Llamadas de WhatsApp
 pantallas: bandeja, ajustes_bandejas
 Cuando un cliente llama al número de WhatsApp, suena y aparece un aviso abajo a la derecha con el botón "Atender"; se habla con el micrófono de la computadora y recibir llamadas es gratis. Para llamar vos a un cliente, el teléfono arriba en la conversación primero le pide permiso. Las llamadas se prenden en Ajustes → Bandejas de entrada, entrando a la bandeja de WhatsApp (horarios, grabación si la instalación lo permite y el mensaje para llamadas perdidas).
+
+## IA de voz en las llamadas
+pantallas: ajustes_bandejas
+En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entre las personas o la IA de voz (siempre, fuera de horario o si nadie atiende). La IA dice que es una IA y usa "Sobre el negocio" y las indicaciones de la bandeja. Ahí mismo se le permite pasar la llamada en vivo a una persona, agendar citas en la Agenda y guardar datos en el CRM.
+
+## IA que atiende a los clientes por chat
+pantallas: ajustes_bots, ajustes_bandejas
+Un administrador crea un bot de tipo IA en Ajustes → Bots y lo conecta a una bandeja. En modo sombra propone cada respuesta para que una persona la mande; en vivo contesta sola. Si se lo permiten, agenda citas y guarda datos en el CRM, y pasa la conversación a una persona con un resumen.
+
+## Derivación
+pantallas: ajustes_derivacion
+Cuando el agente de Meta o la IA pasan una conversación al equipo y nadie la tiene, la toma el responsable: el del chat (se elige en el panel del contacto), el de la primera etiqueta, el de la bandeja y por último el general. Se configura en Ajustes → Derivación.
 
 ## Resumen de llamadas con IA
 pantallas: ajustes_instalacion
@@ -88,6 +100,14 @@ En CRM → Tareas, Crear tarea agrega una con fecha y responsable. Cuando vence 
 pantallas: oportunidades
 En CRM → Oportunidades se siguen las ventas posibles por etapa. Crear oportunidad agrega una.
 
+## Cobranzas
+pantallas: cobranzas, oportunidades, contactos
+En CRM → Cobranzas se siguen las cuotas pendientes, vencidas y cobradas de las oportunidades. Con "Registrar pago" asentás un cobro de un contacto y se imputa a sus cuotas; desde la ficha del contacto o la oportunidad también ves su estado de cuenta.
+
+## Empresas
+pantallas: empresas, contactos
+En CRM → Empresas agrupás contactos de una misma organización con razón social, CUIT o notas. "Nueva empresa" crea una y en la ficha del contacto elegís a qué empresa pertenece.
+
 ## Google Calendar
 pantallas: ajustes_perfil
 Cada persona lo conecta en Ajustes → Mi perfil con "Conectar Google Calendar". Sus citas de la Agenda y sus tareas con fecha aparecen en su calendario y se actualizan cada 5 minutos; se editan en AloStudio.
@@ -104,17 +124,17 @@ El menú Reportes, a la izquierda (no está dentro de Estadísticas), muestra c�
 pantallas: campanas
 En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una. Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista.
 
-## Agentes y roles
+## Operadores y roles
 pantallas: ajustes_agentes
-Un administrador invita gente en Ajustes → Agentes con "Invitar agente". El administrador configura la cuenta; el agente atiende las conversaciones de sus bandejas.
+Un administrador invita gente en Ajustes → Operadores con "Invitar operador". El administrador configura la cuenta; el operador atiende las conversaciones de sus bandejas.
 
 ## Equipos y reparto automático
 pantallas: ajustes_equipos, ajustes_asignacion
-Los equipos se arman en Ajustes → Equipos. El reparto automático de conversaciones entre agentes de una bandeja se configura en Ajustes → Políticas de asignación.
+Los equipos se arman en Ajustes → Equipos. El reparto automático de conversaciones entre operadores de una bandeja se configura en Ajustes → Políticas de asignación.
 
 ## Horarios laborales
 pantallas: ajustes_horarios
-En Ajustes → Horarios laborales un administrador define los días y horas de atención.
+En Ajustes → Horarios laborales un administrador elige la bandeja, prende «Usar este horario en la bandeja», elige la zona horaria y define los días y horas de atención. Sin el horario prendido, la IA no ofrece citas.
 
 ## Mi perfil, idioma y contraseña
 pantallas: ajustes_perfil, ajustes_seguridad
@@ -131,6 +151,14 @@ Calendario programa publicaciones en las redes conectadas. Agente es un chat con
 ## Conversions API de Meta
 pantallas: ajustes_conversions
 En Ajustes → Conversions API un administrador elige qué avisarle a Meta cuando una conversación que vino de un anuncio termina en interesado o venta. Necesita que Meta apruebe el permiso de la app.
+
+## Conectar asistentes externos (MCP y Apps OAuth)
+pantallas: ajustes_oauth, ajustes_mcp
+En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Antigravity o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token".
+
+## Facturación y planes
+pantallas: ajustes_facturacion
+En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago.
 
 ## Cambiar de cuenta y de tema
 pantallas: inicio

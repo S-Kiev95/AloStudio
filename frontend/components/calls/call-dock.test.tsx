@@ -211,6 +211,17 @@ describe("CallDock", () => {
     expect(screen.queryByText("Pedro Gómez")).not.toBeInTheDocument();
   });
 
+  it("says when the voice AI is the one passing the call", async () => {
+    server.use(
+      http.get("*/calls/active", () =>
+        HttpResponse.json({ payload: [{ ...ringing, transferred: true }] }),
+      ),
+    );
+    renderDock();
+    expect(await screen.findByText("Lucía Pereira")).toBeInTheDocument();
+    expect(screen.getByText("La IA te pasa esta llamada")).toBeInTheDocument();
+  });
+
   it("rings softly while I am on a call and nobody else is free", async () => {
     const qc = renderDock();
     fireEvent.click(await screen.findByRole("button", { name: "Atender" }));

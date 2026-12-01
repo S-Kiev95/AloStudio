@@ -6,8 +6,15 @@ import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChartSkeleton, KpiCard } from "@/components/ui/chart-primitives";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
+import {
+  chartPoints,
+  dailyForecastOf,
+  hourlyForecastRows,
+  useForecasts,
+} from "@/lib/api/forecasts";
 import {
   type MetricKey,
   SUMMARY_SCOPES,
@@ -24,8 +31,9 @@ import {
 import { formatDuration } from "@/lib/time";
 
 import { BotMetricsCards } from "./bot-metrics-cards";
+import { ForecastNote } from "./forecast-note";
 import { MetricChart } from "./metric-chart";
-import { SummaryCards } from "./summary-cards";
+import { SummaryCards, SummaryCardsSkeleton } from "./summary-cards";
 import { SummaryTable } from "./summary-table";
 import { ClosingReportCard } from "@/components/closing/closing-report-card";
 import { LifecycleReportCard } from "@/components/lifecycle/lifecycle-report-card";
@@ -45,7 +53,6 @@ const LIVE_CARDS = [
   { key: "pending", label: "overview.live.pending" },
 ] as const;
 
-
 export function ReportsView({ accountId }: { accountId: string }) {
   const intlTag = useIntlTag();
   const t = useT();
@@ -59,11 +66,22 @@ export function ReportsView({ accountId }: { accountId: string }) {
   const series = useReportTimeseries(accountId, metric, range);
   const traffic = useConversationTraffic(accountId, range);
   const bot = useBotMetrics(accountId, range);
+  const forecasts = useForecasts(accountId);
 
   const isAvg =
     TIMESERIES_METRICS.find((m) => m.key === metric)?.kind === "avg";
   const formatValue = (v: number) =>
     isAvg ? formatDuration(v) : v.toLocaleString(intlTag);
+
+  // Next 7 days on a week, 14 on longer ranges; the first point is today,
+  // which the chart already shows as a real bar.
+  const isConversations = metric === "conversations_count";
+  const dailyRow = isConversations ? dailyForecastOf(forecasts.data) : undefined;
+  const daily = useMemo(() => chartPoints(dailyRow), [dailyRow]);
+  const forecast = isConversations ? daily.slice(0, (days >= 30 ? 14 : 7) + 1) : undefined;
+  const nextWeek = useMemo(() => hourlyForecastRows(forecasts.data), [forecasts.data]);
+  const weekday = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString(intlTag, { weekday: "short", day: "numeric" });
 
   return (
     <div className="space-y-5">
@@ -83,20 +101,21 @@ export function ReportsView({ accountId }: { accountId: string }) {
       {/* Live snapshot */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {LIVE_CARDS.map((c) => (
-          <Card key={c.key} className="p-4">
-            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-              {t(c.label)}
-            </p>
-            <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-              {live.isLoading ? "…" : (live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
-            </p>
-          </Card>
+          <KpiCard
+            key={c.key}
+            label={t(c.label)}
+            value={(live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
+            loading={live.isLoading}
+          />
         ))}
       </div>
 
       {/* Summary cards */}
       {summary.isLoading ? (
-        <p className="text-sm text-fg-muted">{t("reports.loadingMetrics")}</p>
+        <div role="status">
+          <span className="sr-only">{t("reports.loadingMetrics")}</span>
+          <SummaryCardsSkeleton />
+        </div>
       ) : summary.isError ? (
         <p role="alert" className="text-sm text-danger">
           {t("reports.metricsFailed")}
@@ -126,16 +145,48 @@ export function ReportsView({ accountId }: { accountId: string }) {
         </CardHeader>
         <CardContent>
           {series.isLoading ? (
-            <p className="py-12 text-center text-sm text-fg-muted">{t("common.loading")}</p>
+            <div role="status">
+              <span className="sr-only">{t("common.loading")}</span>
+              <ChartSkeleton />
+            </div>
           ) : series.isError ? (
             <p role="alert" className="py-12 text-center text-sm text-danger">
               {t("reports.seriesFailed")}
             </p>
           ) : (
-            <MetricChart data={series.data ?? []} formatValue={formatValue} />
+            <>
+              <MetricChart
+                data={series.data ?? []}
+                formatValue={formatValue}
+                forecast={forecast}
+              />
+              {/* The first point is today, already a real bar. */}
+              <ForecastNote forecast={dailyRow} shown={(forecast?.length ?? 0) > 1} />
+            </>
           )}
         </CardContent>
       </Card>
+
+      {/* Forecast (F18): next week, hour by hour */}
+      {nextWeek.length ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("reports.forecast.week")}</CardTitle>
+            <p className="text-xs text-fg-muted">{t("reports.forecast.weekHint")}</p>
+          </CardHeader>
+          <CardContent>
+            <TrafficHeatmap
+              data={nextWeek}
+              dateLabel={weekday}
+              describe={(v) =>
+                t("reports.forecast.about", {
+                  count: v.toLocaleString(intlTag, { maximumFractionDigits: 1 }),
+                })
+              }
+            />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Conversation-traffic heatmap */}
       <Card>
@@ -144,7 +195,10 @@ export function ReportsView({ accountId }: { accountId: string }) {
         </CardHeader>
         <CardContent>
           {traffic.isLoading ? (
-            <p className="py-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
+            <div role="status" className="space-y-2">
+              <span className="sr-only">{t("common.loading")}</span>
+              <div className="h-56 animate-pulse rounded-md chart-track" />
+            </div>
           ) : traffic.isError ? (
             <p role="alert" className="py-8 text-center text-sm text-danger">
               {t("reports.trafficFailed")}

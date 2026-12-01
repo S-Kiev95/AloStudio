@@ -19,11 +19,12 @@ from app.domains.contacts.models import Contact
 from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
+from app.mcp.scopes import ensure_plan_allows_inbox
 
 
 def register(mcp: FastMCP) -> None:
     @mcp.tool(name="list_campaigns")
-    @requires("read")
+    @requires("read", panel_admin=True)
     async def list_campaigns() -> dict[str, Any]:
         """The account's campaigns with their state (pending / completed),
         inbox, audience and schedule. ``id`` is the one the other campaign
@@ -34,7 +35,7 @@ def register(mcp: FastMCP) -> None:
         return {"campaigns": [present_campaign(c) for c in rows]}
 
     @mcp.tool(name="create_campaign")
-    @requires("write")
+    @requires("write", panel_admin=True)
     async def create_campaign(
         title: str,
         inbox_id: int,
@@ -59,6 +60,7 @@ def register(mcp: FastMCP) -> None:
         inbox = await ctx.session.get(Inbox, inbox_id)
         if inbox is None or inbox.account_id != ctx.account.id:
             raise ValueError(f"inbox {inbox_id} not found in this account")
+        await ensure_plan_allows_inbox(ctx.session, account_id=ctx.account.id, inbox=inbox)
         wanted = set(contact_ids)
         rows = (
             await ctx.session.exec(
@@ -106,7 +108,7 @@ def register(mcp: FastMCP) -> None:
         return present_campaign(campaign)
 
     @mcp.tool(name="get_campaign_result")
-    @requires("read")
+    @requires("read", panel_admin=True)
     async def get_campaign_result(campaign_id: int) -> dict[str, Any]:
         """Delivery figures of a campaign: messages sent, delivered, read,
         failed and replies."""

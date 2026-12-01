@@ -52,10 +52,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
 from app.core.errors import ChatwootHTTPException
+from app.domains.accounts.service import require_account_users
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.filter import conversation_filter
-from app.domains.conversations.finder import conversation_finder
+from app.domains.conversations.finder import _list_loaders, conversation_finder
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_OPEN,
     MESSAGE_TYPE_INCOMING,
@@ -557,6 +558,28 @@ async def create_conversation_endpoint(
             detail={"message": "Contact inbox could not be resolved"},
         )
 
+    # Ids from the body must belong to this account: a foreign user or team
+    # would be shown (and notified) on this account's conversation.
+    if payload.assignee_id is not None:
+        await require_account_users(
+            session, account_id=ctx.account.id, user_ids=[payload.assignee_id]
+        )
+    if payload.team_id is not None:
+        from app.domains.teams.models import Team
+
+        team = (
+            await session.exec(
+                select(Team.id).where(
+                    Team.id == payload.team_id, Team.account_id == ctx.account.id
+                )
+            )
+        ).first()
+        if team is None:
+            raise ChatwootHTTPException(
+                status_code=422,
+                detail={"message": "El equipo no pertenece a la cuenta."},
+            )
+
     params = ConversationBuilderParams(
         additional_attributes=payload.additional_attributes,
         custom_attributes=payload.custom_attributes,
@@ -606,7 +629,7 @@ async def show_conversation(
 ) -> dict[str, Any]:
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
+        session, ctx=ctx, display_id=display_id, options=_list_loaders()
     )
     body = present_conversation_show(conv)
     if conv.inbox is not None and conv.inbox.channel_type == CHANNEL_TYPE_WHATSAPP:
@@ -648,11 +671,13 @@ async def update_conversation(
     """
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
+        session, ctx=ctx, display_id=display_id, options=_list_loaders()
     )
     if payload.priority is not None:
         await toggle_priority(session, conversation=conv, priority=payload.priority)
-    return present_conversation_show(conv)
+    body = present_conversation_show(conv)
+    await session.commit()
+    return body
 
 
 @router.post("/{display_id}/toggle_status")
@@ -670,7 +695,7 @@ async def toggle_status_endpoint(
     """
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
+        session, ctx=ctx, display_id=display_id, options=_list_loaders()
     )
     snoozed_until = _parse_iso(payload.snoozed_until, field="snoozed_until")
     await toggle_status(
@@ -679,7 +704,9 @@ async def toggle_status_endpoint(
         status=payload.status,
         snoozed_until=snoozed_until,
     )
-    return present_conversation_toggle_status(conv, success=True)
+    body = present_conversation_toggle_status(conv, success=True)
+    await session.commit()
+    return body
 
 
 @router.post("/{display_id}/toggle_priority")
@@ -692,10 +719,44 @@ async def toggle_priority_endpoint(
     """``POST /conversations/:id/toggle_priority`` — Rails returns ``head :ok``."""
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
+        session, ctx=ctx, display_id=display_id, options=_list_loaders()
     )
     await toggle_priority(session, conversation=conv, priority=payload.priority)
+    await session.commit()
     return Response(status_code=status.HTTP_200_OK)
+
+
+@router.delete("/{display_id}/draft", status_code=status.HTTP_200_OK)
+async def discard_conversation_draft_endpoint(
+    display_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """``DELETE /conversations/:id/draft`` — discard a pending MCP draft."""
+    from sqlalchemy.orm.attributes import flag_modified
+
+    from app.domains.conversations.events import CONVERSATION_UPDATED, dispatcher
+
+    assert ctx.account.id is not None
+    conv = await _load_conversation_by_display_id(
+        session, ctx=ctx, display_id=display_id, options=_list_loaders()
+    )
+    additional = dict(conv.additional_attributes or {})
+    if "mcp_draft" in additional:
+        additional.pop("mcp_draft", None)
+        conv.additional_attributes = additional
+        flag_modified(conv, "additional_attributes")
+        session.add(conv)
+        await session.flush()
+        await session.refresh(conv)
+        await dispatcher.dispatch(
+            session,
+            CONVERSATION_UPDATED,
+            conversation=conv,
+            changed_attributes={"additional_attributes": [None, additional]},
+        )
+        await session.commit()
+    return {}
 
 
 @router.post("/{display_id}/mute")
@@ -1013,7 +1074,7 @@ async def list_labels(
     """
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
+        session, ctx=ctx, display_id=display_id, options=(lazyload("*"),)
     )
     return {"payload": _parse_label_csv(conv.cached_label_list)}
 
@@ -1033,7 +1094,7 @@ async def set_labels(
     """
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
+        session, ctx=ctx, display_id=display_id, options=_list_loaders()
     )
     raw = payload.get("labels") or []
     if not isinstance(raw, list):
@@ -1045,6 +1106,7 @@ async def set_labels(
     new_titles = await update_labels(
         session, conversation=conv, titles=titles
     )
+    await session.commit()
     return {"payload": new_titles}
 
 
@@ -1063,7 +1125,7 @@ async def update_last_seen_endpoint(
     """
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
+        session, ctx=ctx, display_id=display_id, options=(lazyload("*"),)
     )
     now = datetime.now(UTC)
     conv.agent_last_seen_at = now
@@ -1071,6 +1133,7 @@ async def update_last_seen_endpoint(
         conv.assignee_last_seen_at = now
     session.add(conv)
     await session.flush()
+    await session.commit()
     return Response(status_code=status.HTTP_200_OK)
 
 
@@ -1268,6 +1331,20 @@ async def create_message_endpoint(
         params=msg_params,
         user_id=ctx.user.id,
     )
+    if (
+        not payload.private
+        and payload.message_type == "outgoing"
+        and isinstance(conv.additional_attributes, dict)
+        and "mcp_draft" in conv.additional_attributes
+    ):
+        from sqlalchemy.orm.attributes import flag_modified
+
+        cleaned_attrs = dict(conv.additional_attributes)
+        cleaned_attrs.pop("mcp_draft", None)
+        conv.additional_attributes = cleaned_attrs
+        flag_modified(conv, "additional_attributes")
+        session.add(conv)
+        await session.flush()
     body = present_message_create(msg, echo_id=payload.echo_id)
     # The client refetches as soon as it has this answer, so what the send
     # changed (the message, who owns the thread) must be readable by then.

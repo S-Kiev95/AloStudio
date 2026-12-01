@@ -3,109 +3,32 @@ none (the contact's switch, the customer's «BAJA», Meta's 131050)."""
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
-
 import pytest
-from httpx import ASGITransport, AsyncClient
-from sqlmodel import select
 
-from app.core.auth.devise_token_auth import create_new_auth_token
-from app.core.db import get_session
-from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.campaigns import opt_out
 from app.domains.campaigns.models import Campaign
 from app.domains.campaigns.service import audience_summary, resolve_audience_contact_ids
 from app.domains.contacts.models import Contact
-from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.models import (
     MESSAGE_TYPE_ACTIVITY,
     MESSAGE_TYPE_OUTGOING,
-    Message,
 )
-from app.domains.conversations.service import (
-    ConversationBuilderParams,
-    MessageBuilderParams,
-    create_conversation,
-    create_message,
-)
-from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.conversations.service import MessageBuilderParams, create_message
 from app.domains.whatsapp.incoming_cloud import _process_status
-from app.main import app
+from tests.integration import test_ai_agent as ai_tests
+from tests.integration.test_ai_agent import (
+    _ai_bot,
+    _conversation,
+    _inbox,
+    _incoming,
+    _messages,
+    _seed_user,
+)
 
 pytestmark = pytest.mark.integration
 
-
-@pytest.fixture
-async def client(db_session) -> AsyncIterator[AsyncClient]:
-    async def _override() -> AsyncIterator:
-        yield db_session
-
-    app.dependency_overrides[get_session] = _override
-    try:
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-            yield ac
-    finally:
-        app.dependency_overrides.pop(get_session, None)
-
-
-async def _seed_user(db_session, suffix: str):
-    owner = await AccountBuilder(
-        db_session,
-        AccountBuilderParams(
-            email=f"u{suffix}@opt-out.example.com",
-            account_name=f"Negocio{suffix}",
-            user_full_name=f"U{suffix}",
-            user_password="Password123!",
-            confirmed=True,
-        ),
-    ).perform()
-    headers, new_tokens = create_new_auth_token(user_tokens=owner.user.tokens, uid=owner.user.uid)
-    owner.user.tokens = new_tokens
-    db_session.add(owner.user)
-    await db_session.flush()
-    return owner, headers.as_response_headers()
-
-
-async def _inbox(db_session, owner):
-    result = await InboxBuilder(
-        db_session,
-        InboxBuilderParams(
-            account=owner.account,
-            name="API",
-            channel_type="api",
-            channel_params={"webhook_url": "https://x.example.com"},
-        ),
-    ).perform()
-    return result.inbox
-
-
-async def _conversation(db_session, owner, inbox):
-    contact = Contact(account_id=owner.account.id, name="Ana")
-    db_session.add(contact)
-    await db_session.flush()
-    ci = await ContactInboxBuilder(
-        session=db_session, contact=contact, inbox=inbox, source_id=f"api-{contact.id}"
-    ).perform()
-    return await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
-
-
-async def _incoming(db_session, conv, text: str) -> Message:
-    return await create_message(
-        db_session,
-        conversation=conv,
-        params=MessageBuilderParams(content=text, message_type="incoming"),
-        user_id=None,
-    )
-
-
-async def _messages(db_session, conv) -> list[Message]:
-    return list(
-        (
-            await db_session.exec(
-                select(Message).where(Message.conversation_id == conv.id).order_by(Message.id)
-            )
-        ).all()
-    )
+client = ai_tests.client
+queued = ai_tests.queued
 
 
 def test_the_words_are_read_loosely():
@@ -116,19 +39,20 @@ def test_the_words_are_read_loosely():
     assert opt_out.normalize("la presión está baja") not in opt_out.OPT_OUT_WORDS
 
 
-async def test_baja_marks_the_contact_and_confirms_once(db_session):
+async def test_baja_marks_the_contact_confirms_once_and_the_ai_stays_quiet(db_session, queued):
     owner, _ = await _seed_user(db_session, "baja")
-    inbox = await _inbox(db_session, owner)
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    await _ai_bot(db_session, owner, inbox)
     conv = await _conversation(db_session, owner, inbox)
     contact = await db_session.get(Contact, conv.contact_id)
 
     await _incoming(db_session, conv, "Hola, ¿precios?")
-    await db_session.refresh(contact)
-    assert contact.campaigns_opted_out_at is None
+    assert len(queued) == 1  # a normal message goes to the AI
 
     await _incoming(db_session, conv, "¡BAJA!")
     await db_session.refresh(contact)
     assert contact.campaigns_opted_out_at is not None
+    assert len(queued) == 1  # «BAJA» doesn't
     rows = await _messages(db_session, conv)
     assert rows[-2].message_type == MESSAGE_TYPE_ACTIVITY
     assert rows[-2].content == "El contacto pidió no recibir más campañas."

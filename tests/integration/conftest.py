@@ -42,8 +42,23 @@ async def _reset_broadcaster_per_test() -> AsyncIterator[None]:
     """
     yield
     from app.core.realtime import reset_broadcaster
+    from app.mcp.context import dispose_mcp_engines
 
+    await dispose_mcp_engines()
     await reset_broadcaster()
+
+
+@pytest.fixture
+def no_arq_queue(monkeypatch):
+    """No worker queue reachable, which the inline fallbacks under test
+    assume (``enqueue_delivery`` delivers in place when ``create_pool``
+    fails). Without this, those tests passed or failed depending on whether
+    the Redis of whoever ran them answered."""
+
+    async def _unreachable(*_args, **_kwargs):
+        raise ConnectionError("no ARQ queue in this test")
+
+    monkeypatch.setattr("arq.create_pool", _unreachable)
 
 
 @pytest.fixture

@@ -9,13 +9,16 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import {
   type AgentItem,
+  type AgentMode,
   type AgentPendingAction,
+  type AgentTextItem,
   type AgentToolItem,
   getAgentErrorMessage,
   getAgentErrorThreadId,
   getBrowserTimezone,
   isAgentErrorStatus,
   useAgentStatus,
+  useAllowFast,
   useAgentThread,
   useConfirmAgentAction,
   useCreateAgentThread,
@@ -24,7 +27,7 @@ import {
 } from "@/lib/api/agent";
 import { cn } from "@/lib/utils";
 
-import { AgentComposer } from "./agent-composer";
+import { AgentComposer, type AgentMedia } from "./agent-composer";
 import { useAgentShell } from "./agent-shell";
 import { formatLocalClock } from "./agent-time";
 import { PendingActionCard } from "./pending-action-card";
@@ -40,11 +43,13 @@ const READ_SUGGESTIONS = [
   "agent.suggestions.lastMonth",
 ] as const;
 
+const INBOX_SUGGESTION: MessageKey = "agent.suggestions.inbox";
+
 const UNCONFIGURED_NOTICE: MessageKey =
   "agent.unconfigured";
 
-const READ_ONLY_NOTICE: MessageKey =
-  "agent.readOnly";
+const ROLE_NOTE: MessageKey =
+  "agent.roleNote";
 
 const EMPTY_GREETING: MessageKey =
   "agent.greeting";
@@ -135,6 +140,42 @@ function ToolActivityRow({
   );
 }
 
+const SCREEN_TOKEN = /\[\[pantalla:([a-z_]+)\]\]/g;
+
+/** An answer's text with its ``[[pantalla:clave]]`` as links to the
+ *  screen (or its name, when the user can't open it). */
+function AnswerText({ accountId, item }: { accountId: string; item: AgentTextItem }) {
+  const t = useT();
+  const screens = new Map((item.screens ?? []).map((s) => [s.key, s]));
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  for (const match of item.content.matchAll(SCREEN_TOKEN)) {
+    const index = match.index ?? 0;
+    parts.push(item.content.slice(last, index));
+    const screen = screens.get(match[1] ?? "");
+    if (screen?.label) {
+      parts.push(
+        screen.path !== null ? (
+          <Link
+            key={index}
+            href={`/accounts/${accountId}/${screen.path}`.replace(/\/$/, "")}
+            className="font-medium text-lit underline-offset-2 hover:underline"
+          >
+            {t("helpAssistant.goTo", { screen: screen.label })}
+          </Link>
+        ) : (
+          <span key={index} className="font-medium">
+            {screen.label}
+          </span>
+        ),
+      );
+    }
+    last = index + match[0].length;
+  }
+  parts.push(item.content.slice(last));
+  return <p className="whitespace-pre-wrap break-words">{parts}</p>;
+}
+
 function AgentItemRow({
   accountId,
   item,
@@ -164,7 +205,11 @@ function AgentItemRow({
             : "rounded-panel rounded-bl-sm border border-glass bg-surface-2 text-fg",
         )}
       >
-        <p className="whitespace-pre-wrap break-words">{item.content}</p>
+        {isUser ? (
+          <p className="whitespace-pre-wrap break-words">{item.content}</p>
+        ) : (
+          <AnswerText accountId={accountId} item={item} />
+        )}
       </div>
       {time ? (
         <span
@@ -180,20 +225,42 @@ function AgentItemRow({
   );
 }
 
+const MODE_KEY = "alostudio:help-mode";
+
+function readMode(): AgentMode | null {
+  try {
+    const value = window.localStorage.getItem(MODE_KEY);
+    return value === "free" || value === "fast" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AgentChatView({
   accountId,
   threadId,
+  page,
+  embedded = false,
+  defaultMode,
 }: {
   accountId: string;
   threadId: number | null;
+  /** The screen the person is on, when the chat opens over it (the «?»). */
+  page?: string;
+  /** Inside the «?» panel: a new chat stays here instead of opening its page. */
+  embedded?: boolean;
+  /** The mode when the person never picked one (the «?»: Free, no cost). */
+  defaultMode?: AgentMode;
 }) {
   const t = useT();
   const router = useRouter();
   const shell = useAgentShell();
+  const [pickedMode, setPickedMode] = useState<AgentMode | null>(() => readMode());
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const [createdThreadId, setCreatedThreadId] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
+  const [media, setMedia] = useState<AgentMedia>({});
   const [optimisticUserMessage, setOptimisticUserMessage] = useState<
     string | null
   >(null);
@@ -205,6 +272,7 @@ export function AgentChatView({
   useEffect(() => {
     setCreatedThreadId(null);
     setDraft("");
+    setMedia({});
     setOptimisticUserMessage(null);
     setComposerError(null);
     setActionError(null);
@@ -221,11 +289,28 @@ export function AgentChatView({
   const sendMessage = useSendAgentMessage(accountId);
   const confirmAction = useConfirmAgentAction(accountId);
   const rejectAction = useRejectAgentAction(accountId);
+  const allowFast = useAllowFast(accountId);
 
   const agentDisabled =
     statusQuery.data?.enabled === false || statusQuery.isError;
   const canWrite = statusQuery.data ? statusQuery.data.can_write : true;
-  const showReadOnlyBanner = statusQuery.data?.can_write === false;
+  const isAdministrator = statusQuery.data?.is_administrator !== false;
+  // Agents get a note about what they can reach: their own inboxes.
+  const showRoleNote = statusQuery.data?.is_administrator === false;
+
+  const modes = statusQuery.data?.modes ?? [];
+  const wantedMode = pickedMode ?? defaultMode;
+  const mode: AgentMode | undefined =
+    wantedMode && modes.includes(wantedMode) ? wantedMode : modes[0];
+
+  function pickMode(next: AgentMode) {
+    setPickedMode(next);
+    try {
+      window.localStorage.setItem(MODE_KEY, next);
+    } catch {
+      // No storage: the choice lasts while the chat is open.
+    }
+  }
 
   const isSending = createThread.isPending || sendMessage.isPending;
   const isActing = confirmAction.isPending || rejectAction.isPending;
@@ -279,30 +364,43 @@ export function AgentChatView({
   async function sendContent(rawText: string) {
     const text = rawText.trim();
     const charLen = Array.from(rawText).length;
-    if (!text || charLen > 4000 || isBusy || agentDisabled) {
+    const sent = media;
+    const hasMedia = Boolean(sent.image || sent.audio);
+    if ((!text && !hasMedia) || charLen > 4000 || isBusy || agentDisabled) {
       return;
     }
 
     const timezone = getBrowserTimezone();
     setComposerError(null);
     setActionError(null);
-    setOptimisticUserMessage(text);
+    setOptimisticUserMessage(
+      [sent.audio?.label, text, sent.image?.label].filter(Boolean).join(" · "),
+    );
     setDraft("");
+    setMedia({});
 
     try {
       if (effectiveThreadId === null) {
         const created = await createThread.mutateAsync({
           content: text,
           timezone,
+          mode,
+          page,
+          image: sent.image?.dataUrl,
+          audio: sent.audio?.dataUrl,
         });
         setCreatedThreadId(created.id);
         setOptimisticUserMessage(null);
-        router.push(`/accounts/${accountId}/agent/${created.id}`);
+        if (!embedded) router.push(`/accounts/${accountId}/agent/${created.id}`);
       } else {
         await sendMessage.mutateAsync({
           threadId: effectiveThreadId,
           content: text,
           timezone,
+          mode,
+          page,
+          image: sent.image?.dataUrl,
+          audio: sent.audio?.dataUrl,
         });
         setOptimisticUserMessage(null);
       }
@@ -313,6 +411,7 @@ export function AgentChatView({
       // refetches the thread, so do not put the text back into the composer.
       if (!isAgentErrorStatus(err, 502)) {
         setDraft((curr) => (curr ? curr : rawText));
+        setMedia((curr) => (curr.image || curr.audio ? curr : sent));
       }
       // A new chat whose first answer failed is saved anyway: show it, with
       // the error, so the next message continues it.
@@ -332,7 +431,7 @@ export function AgentChatView({
       await confirmAction.mutateAsync({
         threadId: effectiveThreadId,
         actionId: action.id,
-        publicationId: action.publication.id,
+        publicationId: action.publication?.id ?? null,
       });
     } catch (err) {
       setActionError(getAgentErrorMessage(err));
@@ -347,7 +446,7 @@ export function AgentChatView({
       await rejectAction.mutateAsync({
         threadId: effectiveThreadId,
         actionId: action.id,
-        publicationId: action.publication.id,
+        publicationId: action.publication?.id ?? null,
       });
     } catch (err) {
       setActionError(getAgentErrorMessage(err));
@@ -360,9 +459,10 @@ export function AgentChatView({
       : (threadQuery.data?.title ??
         (threadQuery.isLoading ? t("common.loading") : t("agent.chat")));
 
-  const suggestions = statusQuery.data?.can_write
-    ? [t(WRITE_SUGGESTION), ...READ_SUGGESTIONS.map((s) => t(s))]
-    : READ_SUGGESTIONS.map((s) => t(s));
+  // Publishing is administrators' (the panel's rule); the inbox, everyone's.
+  const suggestions = isAdministrator
+    ? [t(INBOX_SUGGESTION), t(WRITE_SUGGESTION), ...READ_SUGGESTIONS.map((s) => t(s))]
+    : [t(INBOX_SUGGESTION), ...READ_SUGGESTIONS.map((s) => t(s))];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -383,15 +483,51 @@ export function AgentChatView({
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">
           {headerTitle}
         </h2>
+        {modes.length > 1 ? (
+          <div role="radiogroup" aria-label={t("helpAssistant.modeLabel")} className="flex shrink-0 gap-1">
+            {modes.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                aria-checked={mode === m}
+                title={m === "fast" ? t("agent.modeFastHint") : t("agent.modeFreeHint")}
+                onClick={() => pickMode(m)}
+                className={cn(
+                  "rounded-control border px-2 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon",
+                  mode === m
+                    ? "border-neon bg-focused text-fg"
+                    : "border-glass text-fg-muted hover:bg-hover-glass",
+                )}
+              >
+                {m === "fast" ? t("helpAssistant.modeFast") : t("helpAssistant.modeFree")}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </header>
 
-      {/* Fixed read-only note for non-admin agents */}
-      {showReadOnlyBanner ? (
+      {/* Fast spends: an administrator allows it for the account */}
+      {statusQuery.data?.is_administrator && statusQuery.data.fast_possible ? (
+        <label className="flex shrink-0 items-center gap-2 border-b border-glass px-4 py-2 text-xs text-fg-muted">
+          <input
+            type="checkbox"
+            checked={statusQuery.data.fast_allowed === true}
+            disabled={allowFast.isPending}
+            onChange={(e) => allowFast.mutate(e.target.checked)}
+            className="h-4 w-4 rounded border-glass accent-neon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {t("helpAssistant.allowFast")}
+        </label>
+      ) : null}
+
+      {/* What an agent reaches: their own inboxes */}
+      {showRoleNote ? (
         <div
           role="note"
           className="shrink-0 border-b border-glass bg-surface-2 px-4 py-2 text-xs text-fg-muted"
         >
-          {t(READ_ONLY_NOTICE)}
+          {t(ROLE_NOTE)}
         </div>
       ) : null}
 
@@ -561,6 +697,9 @@ export function AgentChatView({
         disabled={agentDisabled}
         isBusy={isBusy}
         error={composerError}
+        media={media}
+        onMediaChange={setMedia}
+        mediaEnabled={statusQuery.data?.media === true}
       />
     </div>
   );

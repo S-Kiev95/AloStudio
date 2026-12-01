@@ -124,6 +124,9 @@ async def present_call(session: AsyncSession, call: Call) -> dict[str, Any]:
             if answered_by is not None
             else None
         ),
+        "ai_answered": call.ai_answered,
+        # The voice AI passes it to a person, live (the customer is on hold).
+        "transferred": call.transferred_at is not None,
         "can_answer": (
             call.direction == DIRECTION_INBOUND
             and call.status == CALL_RINGING
@@ -153,6 +156,8 @@ def _message_data(call: Call, answered_by: User | None) -> dict[str, Any]:
             if answered_by is not None
             else None
         ),
+        # Answered by the voice AI (F7 paso 3) instead of a person.
+        "ai": call.ai_answered,
         "duration": call.duration_seconds,
         "meta": {"created_at": started, "ringing_at": started},
         # "pending" while Meta prepares the file, "ready" once it is ours.
@@ -519,19 +524,61 @@ async def claim(session: AsyncSession, *, call: Call, user_id: int) -> bool:
     return won
 
 
+async def claim_for_ai(session: AsyncSession, *, call: Call) -> bool:
+    """Take a ringing call for the voice AI (F7 paso 3), the way
+    :func:`claim` takes it for an agent: it stops ringing for everybody."""
+    result = await session.exec(
+        update(Call)  # type: ignore[call-overload]
+        .where(
+            Call.id == call.id,  # type: ignore[arg-type]
+            Call.status == CALL_RINGING,  # type: ignore[arg-type]
+            Call.direction == DIRECTION_INBOUND,  # type: ignore[arg-type]
+        )
+        .values(status=CALL_CONNECTING, ai_answered=True, answered_by_id=None, updated_at=_now())
+        .returning(Call.id)
+    )
+    won = result.first() is not None
+    await session.refresh(call)
+    if won:
+        await _sync_message(session, call)
+        await broadcast_call(session, call)
+    return won
+
+
 async def release(session: AsyncSession, *, call: Call) -> None:
     """Give a call back to the others when taking it failed before Meta
-    heard of it."""
+    heard of it (an agent's browser, or the voice AI)."""
     await _lock(session, call)
     if call.status != CALL_CONNECTING:
         return
     call.status = CALL_RINGING
     call.answered_by_id = None
+    # A call the AI is passing on stays the AI's until a person has it.
+    if call.transferred_at is None:
+        call.ai_answered = False
     session.add(call)
     await session.flush()
     await _sync_message(session, call)
     await broadcast_call(session, call)
     await _ring_again(session, call)
+
+
+async def hand_to_agents(session: AsyncSession, *, call: Call, sdp_offer: str) -> bool:
+    """The voice AI puts the customer on hold for a person (F7): the call
+    rings again for the inbox, with the voice process's offer to answer.
+    Only a call the AI has under way."""
+    await _lock(session, call)
+    if not call.ai_answered or call.status != CALL_IN_PROGRESS:
+        return False
+    call.status = CALL_RINGING
+    call.answered_by_id = None
+    call.sdp_offer = sdp_offer
+    call.transferred_at = _now()
+    session.add(call)
+    await session.flush()
+    await _sync_message(session, call)
+    await broadcast_call(session, call)
+    return True
 
 
 async def mark_in_progress(
@@ -545,7 +592,8 @@ async def mark_in_progress(
     call.recording_requested = record
     call.transcription_requested = transcribe
     call.status = CALL_IN_PROGRESS
-    call.answered_at = _now()
+    # A call the AI passed on keeps the moment the AI answered it.
+    call.answered_at = call.answered_at or _now()
     session.add(call)
     await session.flush()
     await _sync_message(session, call)

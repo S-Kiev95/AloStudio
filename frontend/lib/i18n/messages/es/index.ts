@@ -14,10 +14,14 @@ import { activities } from "./activities";
 import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
 import { closing } from "./closing";
+import { handoff } from "./handoff";
+import { aiAgent } from "./aiAgent";
 import { conversions } from "./conversions";
 import { lifecycle } from "./lifecycle";
 import { decisions } from "./decisions";
+import { businessProfile } from "./businessProfile";
 import { usage } from "./usage";
+import { billing } from "./billing";
 import { helpAssistant } from "./helpAssistant";
 import { googleCalendar } from "./googleCalendar";
 import { writingAssist } from "./writingAssist";
@@ -80,10 +84,14 @@ export const es = {
   metaCatalog,
   calls,
   decisions,
+  businessProfile,
   closing,
+  handoff,
+  aiAgent,
   conversions,
   lifecycle,
   usage,
+  billing,
   helpAssistant,
   googleCalendar,
   writingAssist,

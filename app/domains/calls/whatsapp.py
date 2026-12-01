@@ -24,6 +24,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.i18n import DEFAULT_LOCALE, t
+from app.domains.billing.service import plan_allows_calls
 from app.domains.calls import service as calls
 from app.domains.calls.models import (
     CALL_COMPLETED,
@@ -235,6 +236,21 @@ async def _on_connect(
         return
     if await calls.by_provider_id(session, str(call_id)) is not None:
         return
+    if not await plan_allows_calls(session, channel.account_id):
+        # F2 multitenant: the plan went down from Max with calling still on
+        # at Meta. Agents can't answer (403), so the customer would hear it
+        # ring for nothing: turn it down now.
+        log.info("calls.whatsapp.rejected reason=plan account_id=%s call_id=%s", channel.account_id, call_id)
+        try:
+            await _graph(
+                channel,
+                "POST",
+                "calls",
+                json={"messaging_product": "whatsapp", "call_id": str(call_id), "action": "reject"},
+            )
+        except CallError:
+            log.warning("calls.whatsapp.reject_failed call_id=%s", call_id)
+        return
     # The same contact and conversation a message from this number lands in.
     from app.domains.whatsapp.incoming_cloud import (
         _find_or_create_contact,
@@ -255,7 +271,7 @@ async def _on_connect(
     offer = None
     if isinstance(session_block, dict) and session_block.get("sdp_type") == "offer":
         offer = str(session_block.get("sdp") or "") or None
-    await calls.start_inbound(
+    call = await calls.start_inbound(
         session,
         conversation=conversation,
         contact=contact,
@@ -265,6 +281,11 @@ async def _on_connect(
         to_number=str(item.get("to") or "") or channel.phone_number,
         sdp_offer=offer,
     )
+    if call is not None:
+        # The inbox may want its voice AI on this call (F7 paso 3).
+        from app.domains.calls import voice
+
+        await voice.on_ringing(session, call)
 
 
 def _timestamp(value: Any) -> datetime | None:
@@ -314,6 +335,10 @@ async def _on_terminate(
         duration_seconds=duration_seconds,
         reason=reason,
     )
+    if call.ai_answered:
+        from app.domains.calls import voice
+
+        await voice.end_ai_call(call.provider_call_id)
 
 
 # Meta's reference says ``call_transcription_available``; what it really
