@@ -73,6 +73,7 @@ export const reports: Strings<typeof es> = {
     accuracyNoBaseline: "先月の的中: 実績が帯に入ったのは{days}日中{inBand}日 · 平均誤差 1日あたり{model}。",
     notEnoughHistoryChannel: "予測はチャンネルのデータが4週間分たまると表示されます（あと{days}日）。",
     lowVolumeChannel: "このチャンネルはまだ活動が少なく、確かな予測ができません。",
+    noRecentData: "このチャンネルは数日前から数値が届いていません。新しいデータが届くと予測が戻ります。",
   },
   chart: {
     peak: "最大",

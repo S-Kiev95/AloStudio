@@ -61,3 +61,16 @@ describe("ForecastNote", () => {
     expect(container).toBeEmptyDOMElement();
   });
 });
+
+describe("ForecastNote for a silent channel", () => {
+  it("says the channel stopped reporting", () => {
+    render(
+      <ForecastNote
+        forecast={forecast({ status: "no_recent_data" })}
+        shown={false}
+        kind="channel"
+      />,
+    );
+    expect(screen.getByText(/dejó de informar sus cifras/)).toBeInTheDocument();
+  });
+});

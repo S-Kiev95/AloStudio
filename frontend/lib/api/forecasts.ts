@@ -9,7 +9,9 @@ export type ForecastStatus =
   | "not_enough_history"
   | "low_volume"
   | "baseline_better"
-  | "stale";
+  | "stale"
+  /** A social network channel that stopped reporting its figures. */
+  | "no_recent_data";
 
 export type ForecastBucket = { t: number; p10: number; p50: number; p90: number };
 

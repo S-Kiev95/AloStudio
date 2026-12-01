@@ -329,3 +329,28 @@ async def test_the_forecasts_keep_score(db_session):
     assert two_ago in daily.track and daily.track[two_ago]["p50"] == 2.0
     # 2 a day, predicted 2 (band 1 to 3): both known days inside, no error.
     assert daily.accuracy == {"days": 2, "in_band": 2, "model_error": 0.0, "baseline_error": 0.0}
+
+
+async def test_a_channel_that_stopped_reporting_is_not_predicted(db_session):
+    owner, _headers, _ci = await _seed(db_session, "-silent")
+    account_id = owner.account.id
+    today = datetime.now(UTC).date()
+    # 35 days of figures, the last one 8 days ago: the channel was
+    # disconnected, so the days since are not known.
+    channel = await _channel_with_days(db_session, account_id, 35, today - timedelta(days=6))
+    model = _FakeModel(30.0)
+    await compute_all(db_session, account_ids=[account_id], runner=model)
+    assert not any(f":{channel.id}:" in s["id"] for s in model.asked)
+    rows = (
+        await db_session.exec(
+            select(Forecast).where(
+                Forecast.account_id == account_id, Forecast.subject == str(channel.id)
+            )
+        )
+    ).all()
+    assert {r.metric: r.status for r in rows} == {
+        "channel_reach": "no_recent_data",
+        "channel_views": "no_recent_data",
+    }
+    # The history stops at its last real day.
+    assert all(r.history_points == 35 for r in rows)

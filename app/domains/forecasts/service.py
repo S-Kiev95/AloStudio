@@ -39,6 +39,7 @@ from app.domains.forecasts.models import (
     METRIC_CONVERSATIONS_HOURLY,
     STATUS_BASELINE_BETTER,
     STATUS_LOW_VOLUME,
+    STATUS_NO_RECENT_DATA,
     STATUS_NOT_ENOUGH_HISTORY,
     STATUS_READY,
     STATUS_STALE,
@@ -90,6 +91,8 @@ STALE_AFTER = timedelta(days=3)
 # Networks report a day's figures a day or two later: the last two days are
 # not known yet, and a channel's forecast starts on the first of them.
 NETWORK_LAG_DAYS = 2
+# Days more a network may be late before its channel counts as silent.
+NETWORK_LATE_DAYS = 2
 # A channel that missed more days than this in the last four weeks (the
 # snapshot job didn't run) is not predicted: the gaps would be guesses.
 MAX_MISSING_RECENT = 7
@@ -228,8 +231,8 @@ async def _channel_plans(session: AsyncSession, account_id: int, now: datetime) 
         if not snapshots:
             continue
         for key in CHANNEL_SERIES_KEYS:
-            start, values, missing_recent = channel_series(snapshots, key, last_known)
-            if start is None:
+            series = channel_series(snapshots, key, last_known, NETWORK_LATE_DAYS)
+            if series.start is None:
                 continue
             plan = _Plan(
                 account_id=account_id,
@@ -238,17 +241,22 @@ async def _channel_plans(session: AsyncSession, account_id: int, now: datetime) 
                 step=STEP_DAY,
                 zone="UTC",
                 first_day=last_known + timedelta(days=1),
-                history=values,
+                history=series.values,
                 # From the first unknown day to 14 days after today.
                 horizon=DAILY_HORIZON + NETWORK_LAG_DAYS - 1,
                 test_horizon=7,
                 season=DAY_SEASON,
-                history_start=start,
+                history_start=series.start,
             )
-            _decide_daily(plan)
-            if plan.status is None and missing_recent > MAX_MISSING_RECENT:
-                plan.status = STATUS_NOT_ENOUGH_HISTORY
-                plan.origins = []
+            if series.silent_days > NETWORK_LATE_DAYS:
+                # Stopped reporting (disconnected, say): its last days would
+                # be guesses, and so would a forecast.
+                plan.status = STATUS_NO_RECENT_DATA
+            else:
+                _decide_daily(plan)
+                if plan.status is None and series.missing_recent > MAX_MISSING_RECENT:
+                    plan.status = STATUS_NOT_ENOUGH_HISTORY
+                    plan.origins = []
             plans.append(plan)
     return plans
 

@@ -73,6 +73,7 @@ export const reports: Strings<typeof es> = {
     accuracyNoBaseline: "Letzter Monat: Der echte Wert lag an {inBand} von {days} Tagen im Band · mittlerer Fehler {model} pro Tag.",
     notEnoughHistoryChannel: "Die Prognose erscheint nach 4 Wochen Kanaldaten: noch {days} Tage.",
     lowVolumeChannel: "Auf diesem Kanal gibt es noch zu wenig Aktivität für eine verlässliche Prognose.",
+    noRecentData: "Dieser Kanal liefert seit mehreren Tagen keine Zahlen mehr: Die Prognose kommt zurück, sobald neue Daten eintreffen.",
   },
   chart: {
     peak: "Max.",

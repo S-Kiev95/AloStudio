@@ -9,7 +9,7 @@ the job runs is the first one predicted.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
+from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import Date
@@ -171,33 +171,54 @@ async def channel_snapshots(
     return [(row[0], row[1] or {}) for row in rows]
 
 
+class ChannelSeries(NamedTuple):
+    """One daily figure of a channel: from ``start``, the values; the days
+    missing in its last four weeks; and how many days before ``end`` the
+    network last reported it."""
+
+    start: date | None
+    values: list[float]
+    missing_recent: int
+    silent_days: int
+
+
 def channel_series(
-    snapshots: list[tuple[date, dict[str, Any]]], key: str, end: date
-) -> tuple[date | None, list[float], int]:
-    """One figure per day from the first day the network reported ``key`` to
-    ``end``: ``(first day, values, days missing in the last four weeks)``.
-    A day without a value (the snapshot job didn't run) repeats the day
-    before, so a gap doesn't read as a day with nobody."""
+    snapshots: list[tuple[date, dict[str, Any]]],
+    key: str,
+    end: date,
+    max_trailing_fill: int = 2,
+) -> ChannelSeries:
+    """One figure per day from the first day the network reported ``key``.
+
+    A day without a value inside the series (the snapshot job didn't run)
+    repeats the day before, so a gap doesn't read as a day with nobody. At
+    the end, up to ``max_trailing_fill`` days the network is late with are
+    filled the same way, so the series reaches ``end``; a channel silent for
+    longer (disconnected, say) stops at its last real day instead of
+    repeating it for days."""
     known = {
         day: float(metrics[key])
         for day, metrics in snapshots
         if isinstance(metrics.get(key), int | float) and not isinstance(metrics.get(key), bool)
     }
     if not known:
-        return None, [], 0
+        return ChannelSeries(None, [], 0, 0)
     start = min(known)
+    last_reported = max(known)
+    silent_days = max((end - last_reported).days, 0)
+    stop = end if silent_days <= max_trailing_fill else last_reported
     values: list[float] = []
     missing_recent = 0
     last = 0.0
     day = start
-    while day <= end:
+    while day <= stop:
         if day in known:
             last = known[day]
-        elif (end - day).days < 28:
+        elif (stop - day).days < 28:
             missing_recent += 1
         values.append(last)
         day += timedelta(days=1)
-    return start, values, missing_recent
+    return ChannelSeries(start, values, missing_recent, silent_days)
 
 
 def bucket_starts(first_day: date, zone_name: str, count: int, step_hours: int) -> list[int]:

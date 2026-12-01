@@ -73,6 +73,7 @@ export const reports: Strings<typeof es> = {
     accuracyNoBaseline: "지난달: 실제 값이 {days}일 중 {inBand}일 띠 안에 들어왔습니다 · 평균 오차 하루 {model}.",
     notEnoughHistoryChannel: "예측은 채널 데이터가 4주 쌓이면 표시됩니다: {days}일 남았습니다.",
     lowVolumeChannel: "이 채널은 아직 활동이 적어 신뢰할 만한 예측을 할 수 없습니다.",
+    noRecentData: "이 채널은 며칠 전부터 수치를 보내지 않습니다. 새 데이터가 들어오면 예측이 다시 표시됩니다.",
   },
   chart: {
     peak: "최고",

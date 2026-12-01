@@ -69,6 +69,9 @@ export function ForecastNote({
     case "stale":
       note = t("reports.forecast.stale");
       break;
+    case "no_recent_data":
+      note = t("reports.forecast.noRecentData");
+      break;
     default:
       note = null;
   }

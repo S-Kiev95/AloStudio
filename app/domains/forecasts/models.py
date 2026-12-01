@@ -49,6 +49,8 @@ STATUS_LOW_VOLUME = "low_volume"
 STATUS_BASELINE_BETTER = "baseline_better"
 # Computed long ago (the job stopped running): shown as not available.
 STATUS_STALE = "stale"
+# A social network channel that stopped reporting its figures days ago.
+STATUS_NO_RECENT_DATA = "no_recent_data"
 
 STEP_DAY = "day"
 STEP_HOUR = "hour"
