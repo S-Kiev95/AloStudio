@@ -102,7 +102,7 @@ El menú Reportes, a la izquierda (no está dentro de Estadísticas), muestra c�
 
 ## Campañas
 pantallas: campanas
-En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una.
+En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una. Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista.
 
 ## Agentes y roles
 pantallas: ajustes_agentes

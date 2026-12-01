@@ -364,6 +364,19 @@ dentro de la rama.
   contacto y `{{2}}` la fecha de su turno en la Agenda, o datos del CRM) y
   un filtro de público más fino (combinar etiquetas, atributos del
   contacto, etapa del embudo, última actividad, etc.).
+- **Lista negra de campañas — hecha el 2026-11-30 (pedido del dueño, antes
+  de la primera campaña de CTC).** Las campañas no le llegan a los
+  contactos bloqueados ni a los que tienen «No recibir campañas»
+  (`contacts.campaigns_opted_out_at`, migración `a3c5e7f9b1d4`). La marca
+  se pone en la ficha del contacto, sola cuando el cliente escribe solo
+  BAJA / STOP / «no me manden más» (se le confirma una vez y la IA no lo
+  contesta; ALTA / START la saca) y cuando Meta rechaza un mensaje con el
+  error 131050 (dejó de aceptar promociones). En Contactos hay un filtro
+  «Sin campañas», y el formulario de una campaña puntual dice a cuántos les
+  llega y cuántos quedan afuera (`POST /campaigns/audience_summary`).
+  Arreglado de paso: sin etiquetas, el formulario decía «se envía a toda la
+  base» pero mandaba un público vacío y no le llegaba a nadie; ahora va a
+  todos los que escribieron a la bandeja.
 
 ## F6. Gastos por uso
 

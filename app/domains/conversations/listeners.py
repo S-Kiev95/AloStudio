@@ -435,6 +435,14 @@ async def broadcast_event(
         await fan_out_to_agent_bots(session, name, **payload)
     except Exception:
         log.exception("agent_bot_listener.error event=%s", name)
+    # «BAJA» / «ALTA» for campaigns (the contact gets no campaigns).
+    if name == ev.MESSAGE_CREATED and isinstance(payload.get("message"), Message):
+        from app.domains.campaigns import opt_out
+
+        try:
+            await opt_out.on_message_created(session, payload["message"])
+        except Exception:
+            log.exception("campaigns_opt_out_listener.error event=%s", name)
     # In-app notifications inbox (v2.5) — inserts a Notification row
     # per recipient (inbox members on create, assignee on assign /
     # new incoming message) and broadcasts ``notification.created``

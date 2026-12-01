@@ -569,6 +569,10 @@ async def update_contact(
     # name is non-nullable-string in the ORM, guard against clobbering to None
     if contact.name is None:
         contact.name = ""
+    if data.get("campaigns_opt_out") is not None:
+        from app.domains.campaigns.opt_out import set_opt_out
+
+        set_opt_out(contact, bool(data["campaigns_opt_out"]))
     if "additional_attributes" in data:
         contact.additional_attributes = _deep_merge_base_wins(
             contact.additional_attributes or {},

@@ -110,6 +110,11 @@ export function ContactDetailView({
                 {t("conversations.contact.blocked")}
               </span>
             ) : null}
+            {contact.campaigns_opted_out_at != null ? (
+              <span className="rounded-pill border border-glass px-2 py-0.5 text-xs font-medium text-fg-muted">
+                {t("contacts.optedOutBadge")}
+              </span>
+            ) : null}
             <div className="w-56 shrink-0">
               <ContactStage accountId={accountId} contactId={contact.id} compact />
             </div>

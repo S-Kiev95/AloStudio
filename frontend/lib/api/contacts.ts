@@ -24,6 +24,8 @@ export type Contact = {
   email: string | null;
   phone_number: string | null;
   blocked: boolean;
+  /** «No recibir campañas»: since when (unix), or null. */
+  campaigns_opted_out_at?: number | null;
   identifier: string | null;
   thumbnail: string;
   availability_status: "online" | "offline";
@@ -52,6 +54,8 @@ export type ContactInput = {
   phone_number?: string | null;
   identifier?: string | null;
   blocked?: boolean;
+  /** «No recibir campañas» (only when editing). */
+  campaigns_opt_out?: boolean;
   additional_attributes?: Record<string, unknown>;
   custom_attributes?: Record<string, unknown>;
   /** Optional — create-only — bind to an inbox at the same time. */
@@ -94,13 +98,21 @@ export type Company = { name: string; count: number };
 
 /** ``GET /contacts`` — paginated, optionally filtered by company or by
  *  lifecycle stage (its key). */
-export function useContacts(accountId: string, page = 1, company?: string, stage?: string) {
+export function useContacts(
+  accountId: string,
+  page = 1,
+  company?: string,
+  stage?: string,
+  /** Only the contacts that get no campaigns. */
+  optedOut = false,
+) {
   return useQuery({
-    queryKey: ["contacts", accountId, "list", page, company ?? null, stage ?? null],
+    queryKey: ["contacts", accountId, "list", page, company ?? null, stage ?? null, optedOut],
     queryFn: () => {
       const sp = new URLSearchParams({ page: String(page) });
       if (company) sp.set("company", company);
       if (stage) sp.set("stage", stage);
+      if (optedOut) sp.set("campaigns_opted_out", "true");
       return apiFetch<ContactsPage>(`${base(accountId)}?${sp}`);
     },
     placeholderData: (prev) => prev,

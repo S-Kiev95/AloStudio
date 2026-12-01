@@ -14,6 +14,7 @@ import {
   type CampaignInput,
   type CampaignType,
   CAMPAIGN_TYPES,
+  useAudienceSummary,
 } from "@/lib/api/campaigns";
 import { useInboxes } from "@/lib/api/inboxes";
 import { useLabels } from "@/lib/api/labels";
@@ -25,6 +26,13 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 
 const selectClass = selectClassName();
+
+/** One-off audience: the chosen labels, or everyone who wrote to the
+ *  inbox when none is chosen (as the form says). */
+function audienceFor(labelIds: Set<number>): AudienceEntry[] {
+  if (labelIds.size === 0) return [{ type: "Inbox" }];
+  return Array.from(labelIds).map((id) => ({ type: "Label", id }));
+}
 
 export function CampaignForm({
   accountId,
@@ -78,6 +86,11 @@ export function CampaignForm({
       (initial?.audience ?? [])
         .flatMap((a) => (a.type === "Label" ? [a.id] : []))
     ),
+  );
+  const summary = useAudienceSummary(
+    accountId,
+    campaignType === "one_off" && inboxId ? Number(inboxId) : null,
+    audienceFor(audienceLabels),
   );
   const [error, setError] = useState<string | null>(null);
 
@@ -151,10 +164,7 @@ export function CampaignForm({
       };
     }
 
-    const audience: AudienceEntry[] = Array.from(audienceLabels).map((id) => ({
-      type: "Label",
-      id,
-    }));
+    const audience = audienceFor(audienceLabels);
 
     const triggerRules: Record<string, unknown> = {};
     if (urlPattern.trim()) triggerRules.url = urlPattern.trim();
@@ -403,6 +413,17 @@ export function CampaignForm({
                 {t("campaigns.form.noLabelsAll")}
               </p>
             </div>
+          ) : null}
+          {summary.data ? (
+            <p role="status" className="mt-2 text-xs text-fg">
+              {t("campaigns.form.reaches", { n: summary.data.recipients })}
+              {summary.data.blocked || summary.data.opted_out
+                ? ` ${t("campaigns.form.leftOut", {
+                    blocked: summary.data.blocked,
+                    out: summary.data.opted_out,
+                  })}`
+                : ""}
+            </p>
           ) : null}
         </div>
       ) : (

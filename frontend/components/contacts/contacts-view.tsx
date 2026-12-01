@@ -40,6 +40,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
   const [q, setQ] = useState("");
   const [company, setCompany] = useState<string | null>(null);
   const [stage, setStage] = useState<string | null>(null);
+  const [optedOut, setOptedOut] = useState(false);
   const [filters, setFilters] = useState<FilterCondition[]>([]);
   const [filterMatch, setFilterMatch] = useState<"AND" | "OR">("AND");
   const [showFilters, setShowFilters] = useState(false);
@@ -54,7 +55,13 @@ export function ContactsView({ accountId }: { accountId: string }) {
   const deleteSegment = useDeleteCustomView(accountId);
 
   // Priority: search > advanced filter > company/index — one at a time.
-  const indexQ = useContacts(accountId, page, company ?? undefined, stage ?? undefined);
+  const indexQ = useContacts(
+    accountId,
+    page,
+    company ?? undefined,
+    stage ?? undefined,
+    optedOut,
+  );
   const stages = useLifecycleReport(accountId, 30);
   const searchQ = useSearchContacts(accountId, trimmed, page);
   const filterQ = useFilterContacts(accountId, filters, page);
@@ -66,6 +73,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
     setQ("");
     setCompany(null);
     setStage(null);
+    setOptedOut(false);
     setPage(1);
     setShowFilters(false);
   }
@@ -193,6 +201,29 @@ export function ContactsView({ accountId }: { accountId: string }) {
         </div>
       ) : null}
 
+      {!searching && !filtering ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={optedOut}
+            onClick={() => {
+              setOptedOut((v) => !v);
+              setPage(1);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-xs transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              optedOut
+                ? "border-neon bg-focused font-medium text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass",
+            )}
+          >
+            {t("contacts.optedOutFilter")}
+            {optedOut ? <X className="h-3 w-3" aria-hidden /> : null}
+          </button>
+        </div>
+      ) : null}
+
       {!searching && !filtering && stages.data?.enabled ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-fg-muted">{t("lifecycle.stages")}</span>
@@ -274,7 +305,9 @@ export function ContactsView({ accountId }: { accountId: string }) {
                   ? t("contacts.noneInCompany", { company })
                   : stage
                     ? t("contacts.noneInStage")
-                    : t("contacts.empty")}
+                    : optedOut
+                      ? t("contacts.noneOptedOut")
+                      : t("contacts.empty")}
           </p>
         ) : (
           <ul className="divide-y divide-glass">
@@ -370,6 +403,11 @@ function ContactRow({
             {contact.blocked ? (
               <span className="ml-2 rounded-sm bg-danger/10 px-1.5 py-0.5 text-[10px] font-medium uppercase text-danger">
                 {t("conversations.contact.blocked")}
+              </span>
+            ) : null}
+            {contact.campaigns_opted_out_at != null ? (
+              <span className="ml-2 rounded-sm border border-glass px-1.5 py-0.5 text-[10px] font-medium uppercase text-fg-muted">
+                {t("contacts.optedOutBadge")}
               </span>
             ) : null}
           </p>
