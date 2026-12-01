@@ -4,10 +4,15 @@ Qué hace: cada noche (06:13 UTC, 03:13 en Uruguay) el worker predice, por
 cuenta, las conversaciones de los próximos 14 días y, si la cuenta tiene
 movimiento, las de cada hora de la próxima semana; y, por cada canal de
 redes, el alcance, las vistas, las cuentas que interactuaron y los
-seguidores ganados de cada día de las próximas dos semanas. El panel las
-muestra como una banda (lo más probable y el rango donde cae 8 de cada 10
-veces): las conversaciones en **Inicio** y **Reportes**, las redes en la
-gráfica de cada canal de **Estadísticas**.
+seguidores ganados de cada día de las próximas dos semanas; y lo que cuestan
+WhatsApp e IA cada día hasta fin de mes. El panel las muestra como una banda
+(lo más probable y el rango donde cae 8 de cada 10 veces): las
+conversaciones en **Inicio** y **Reportes**, las redes en la gráfica de cada
+canal de **Estadísticas**, y el gasto en **Gastos** como «a este ritmo, fin
+de mes: ~X» y el día en que llegaría al tope (solo administradores).
+
+Un canal de redes que dejó de informar (desconectado) más de dos días además
+del atraso normal no se predice: la gráfica dice que dejó de informar.
 
 ## Cómo decide qué mostrar
 

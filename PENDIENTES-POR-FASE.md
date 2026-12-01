@@ -216,9 +216,13 @@ anota en esta sección y lo decide el dueño.
   GlitchTip en `:8446`, **solo tailnet**; claves en `~/observabilidad/.env`.
   Panel «AloStudio · Salud» (17 consultas probadas) y 11 alertas.
   - El backend y el worker mandan sus errores a GlitchTip con `SENTRY_DSN`
-    (sin datos personales; `app/core/error_tracking.py`). Ya está en el `.env`
-    de staging; empieza a mandar cuando staging corra `develop` (hoy está en
-    `feat/voz-gemini` del agente A).
+    (sin datos personales; `app/core/error_tracking.py`). Andando en staging
+    desde el 2026-11-30 (probado el 2026-12-01 con el código real).
+  - **Para el agente A (2026-12-01):** GlitchTip ya juntó errores reales de
+    staging: un `TimeoutError` en `imap_fetch._fetch_unseen_uids` (correo) y
+    un `ReadTimeout` de httpx. Y el worker registra ~260 por hora
+    `embed_messages_task … service unavailable`: el servicio de embeddings
+    responde, pero algo lo hace fallar seguido. Ver en GlitchTip y en Grafana.
 - **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
   `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `~/observabilidad/.env`; sin eso
   las alertas solo se ven en Grafana.
@@ -1656,12 +1660,22 @@ Detalle en `PLAN.i18n.md`.
   - Medido en staging el 2026-11-30 antes de esta etapa (cuenta 1, 8 semanas
     hacia atrás): 91 % de los días dentro de la banda; error 0,95 por día
     contra 1,32 de repetir la semana anterior.
-- **Faltan (etapas siguientes del plan):** gasto de IA y WhatsApp a fin de
-  mes contra el tope (F6), mejor hora para publicar (necesita unas 30
-  publicaciones por canal; hoy CTC tiene 11), cuánto rendirá una publicación
-  nueva, turnos de la agenda, campañas de Meta Ads (con regresión aparte),
-  avisos de picos raros en la campana, contactos que se enfrían y el resumen
-  en palabras.
+- **Etapa 3, gasto a fin de mes (2026-12-01), rama `fix/f18-canal-sin-datos`:**
+  - Cada noche se predice lo que cuestan WhatsApp (los días que Meta ya
+    informó) e IA por día hasta fin de mes. En **Gastos**, junto a cada tope:
+    «A este ritmo, fin de mes: ~X (entre L y H)» y, si lo alcanza, el día en
+    rojo; la gráfica diaria de WhatsApp suma la banda. Solo administradores.
+  - Arreglo: un canal de redes que dejó de informar (en staging, el Instagram
+    2 desde el 23/11) repetía su último día y su previsión parecía muy buena;
+    ahora queda en `no_recent_data` y no se predice.
+  - **Para el agente A (F6, notificaciones):** el aviso en la campana («a este
+    ritmo llegás al tope el día X») necesita un tipo de notificación nuevo:
+    hoy `usage_limit` dice «Se llegó a un tope de gasto», que no corresponde.
+- **Faltan (etapas siguientes del plan):** el aviso anterior en la campana,
+  mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
+  tiene 11), cuánto rendirá una publicación nueva, turnos de la agenda,
+  campañas de Meta Ads (con regresión aparte), avisos de picos raros en la
+  campana, contactos que se enfrían y el resumen en palabras.
 
 ---
 
