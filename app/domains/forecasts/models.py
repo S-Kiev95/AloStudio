@@ -40,6 +40,13 @@ METRIC_CONVERSATIONS_HOURLY = "conversations_hourly"
 CHANNEL_SERIES_KEYS: tuple[str, ...] = ("reach", "views", "accounts_engaged", "follows")
 CHANNEL_METRIC_PREFIX = "channel_"
 
+
+def spend_metric(kind: str) -> str:
+    """What an account spends a day on ``kind`` (``whatsapp`` or ``ai``, F6),
+    predicted to the end of the month against its cap."""
+    return f"spend_{kind}_daily"
+
+
 STATUS_READY = "ready"
 # Less than four weeks since the account's first conversation.
 STATUS_NOT_ENOUGH_HISTORY = "not_enough_history"

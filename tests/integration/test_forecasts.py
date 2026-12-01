@@ -232,7 +232,7 @@ async def test_the_panel_reads_them(client, db_session, model_installed):
 async def test_without_the_model_the_panel_shows_only_the_past(client, db_session):
     owner, headers, _ci = await _seed(db_session, "-off")
     resp = await client.get(f"/api/v1/accounts/{owner.account.id}/forecasts", headers=headers)
-    assert resp.json() == {"enabled": False, "forecasts": {}, "channels": {}}
+    assert resp.json() == {"enabled": False, "forecasts": {}, "channels": {}, "spend": {}}
 
 
 async def test_without_a_zone_the_days_are_the_installations(db_session, monkeypatch):
@@ -354,3 +354,95 @@ async def test_a_channel_that_stopped_reporting_is_not_predicted(db_session):
     }
     # The history stops at its last real day.
     assert all(r.history_points == 35 for r in rows)
+
+
+# --- Spend (F6) to the end of the month ---------------------------------------
+
+
+async def test_ai_spend_is_projected_to_the_end_of_the_month(client, db_session, model_installed):
+    from decimal import Decimal
+
+    from app.domains.forecasts.service import month_end
+    from app.domains.usage.limits import set_limit
+    from app.domains.usage.models import UsageRecord, WhatsappCostDay
+
+    owner, headers, _ci = await _seed(db_session, "-spend")
+    account_id = owner.account.id
+    now = datetime.now(UTC)
+    today = now.date()
+    # Half a dollar of AI a day for five weeks (a dollar in the week the
+    # baseline repeats), and a cent spent today.
+    for d in range(1, 36):
+        db_session.add(
+            UsageRecord(
+                account_id=account_id,
+                kind="ai",
+                occurred_at=now - timedelta(days=d),
+                cost=Decimal("1.0" if d == 17 else "0.5"),
+                currency="USD",
+                source_id=f"ai-{d}",
+            )
+        )
+    db_session.add(
+        UsageRecord(
+            account_id=account_id,
+            kind="ai",
+            occurred_at=now,
+            cost=Decimal("0.01"),
+            currency="USD",
+            source_id="ai-today",
+        )
+    )
+    # WhatsApp as Meta reports it: up to three days ago.
+    for d in range(3, 38):
+        db_session.add(
+            WhatsappCostDay(
+                account_id=account_id,
+                inbox_id=1,
+                day=today - timedelta(days=d),
+                pricing_category="MARKETING",
+                pricing_type="REGULAR",
+                country="UY",
+                volume=10,
+                cost=Decimal("2.0" if d == 19 else "1.2"),
+                currency="USD",
+                synced_at=now,
+            )
+        )
+    await db_session.flush()
+    days_left = (month_end(today) - today).days
+    # What this month already spent (the Costs page's figure): today's cent
+    # and the seeded days that fall in this month.
+    month_start = today.replace(day=1)
+    spent = 0.01 + sum(
+        1.0 if d == 17 else 0.5
+        for d in range(1, 36)
+        if (now - timedelta(days=d)).date() >= month_start
+    )
+    # A cap the forecast (0.5 a day) reaches halfway through what is left.
+    halfway = max(days_left // 2, 1)
+    cap = round(spent + 0.5 * halfway - 0.01, 2)  # caps keep 2 decimals
+    await set_limit(db_session, account_id, "ai", cap)
+
+    model = _FakeModel(0.5)
+    await compute_all(db_session, account_ids=[account_id], runner=model)
+    asked = {s["id"]: s for s in model.asked}
+    ai = asked[f"{account_id}:spend_ai_daily::next"]
+    assert len(ai["values"]) == 35
+    assert ai["horizon"] == max(15, days_left + 1)
+    wa = asked[f"{account_id}:spend_whatsapp_daily::next"]
+    # From the day after Meta's last report to the end of the month.
+    assert len(wa["values"]) == 35
+    assert wa["horizon"] == max(15, (month_end(today) - (today - timedelta(days=2))).days + 1)
+
+    body = (await client.get(f"/api/v1/accounts/{account_id}/forecasts", headers=headers)).json()
+    projection = body["spend"]["ai"]
+    assert projection["status"] == STATUS_READY
+    assert projection["spent"] == round(spent, 4)
+    assert projection["days_left"] == days_left
+    assert projection["projected"] == round(spent + 0.5 * days_left, 4)
+    assert projection["low"] <= projection["projected"] <= projection["high"]
+    assert projection["cap"] == cap
+    if days_left >= 1:
+        assert projection["cap_day"] == (today + timedelta(days=halfway)).isoformat()
+    assert "spend_ai_daily" in body["forecasts"]

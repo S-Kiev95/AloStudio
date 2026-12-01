@@ -22,6 +22,7 @@ from app.domains.accounts.models import Account
 from app.domains.conversations.models import Conversation
 from app.domains.inboxes.models import Inbox
 from app.domains.publishing.models import ChannelMetricSnapshot
+from app.domains.usage.models import KIND_AI, KIND_WHATSAPP, UsageRecord, WhatsappCostDay
 
 DAY_SEASON = 7
 HOUR_SEASON = 7 * 24
@@ -219,6 +220,71 @@ def channel_series(
         values.append(last)
         day += timedelta(days=1)
     return ChannelSeries(start, values, missing_recent, silent_days)
+
+
+async def spend_days(
+    session: AsyncSession, account_id: int, kind: str
+) -> tuple[date | None, date | None]:
+    """The first and last day with spend of ``kind`` (UTC days). WhatsApp's
+    are the days Meta reported (it reports a day or two late)."""
+    if kind == KIND_WHATSAPP:
+        row = (
+            await session.exec(
+                select(sa_func.min(WhatsappCostDay.day), sa_func.max(WhatsappCostDay.day)).where(
+                    WhatsappCostDay.account_id == account_id
+                )
+            )
+        ).one()
+        return row[0], row[1]
+    utc_day = sa_func.cast(sa_func.timezone("UTC", UsageRecord.occurred_at), Date)
+    row = (
+        await session.exec(
+            select(sa_func.min(utc_day), sa_func.max(utc_day)).where(
+                UsageRecord.account_id == account_id,
+                UsageRecord.kind == KIND_AI,
+                UsageRecord.cost.is_not(None),  # type: ignore[union-attr]
+            )
+        )
+    ).one()
+    return row[0], row[1]
+
+
+async def daily_spend(
+    session: AsyncSession, account_id: int, kind: str, start: date, end: date
+) -> list[float]:
+    """What ``kind`` cost each UTC day, ``start`` to ``end``, zero on the days
+    without any: Meta's own figures for WhatsApp, the priced calls for AI."""
+    if kind == KIND_WHATSAPP:
+        rows = (
+            await session.exec(
+                select(WhatsappCostDay.day, sa_func.sum(WhatsappCostDay.cost))
+                .where(
+                    WhatsappCostDay.account_id == account_id,
+                    WhatsappCostDay.day >= start,
+                    WhatsappCostDay.day <= end,
+                )
+                .group_by(WhatsappCostDay.day)
+            )
+        ).all()
+    else:
+        utc_day = sa_func.cast(sa_func.timezone("UTC", UsageRecord.occurred_at), Date)
+        rows = (
+            await session.exec(
+                select(utc_day, sa_func.sum(UsageRecord.cost))
+                .where(
+                    UsageRecord.account_id == account_id,
+                    UsageRecord.kind == KIND_AI,
+                    UsageRecord.cost.is_not(None),  # type: ignore[union-attr]
+                    UsageRecord.occurred_at >= datetime.combine(start, time(), tzinfo=UTC),
+                    UsageRecord.occurred_at
+                    < datetime.combine(end + timedelta(days=1), time(), tzinfo=UTC),
+                )
+                .group_by(utc_day)
+            )
+        ).all()
+    by_day = {row[0]: float(row[1] or 0) for row in rows}
+    days = (end - start).days + 1
+    return [by_day.get(start + timedelta(days=i), 0.0) for i in range(max(days, 0))]
 
 
 def bucket_starts(first_day: date, zone_name: str, count: int, step_hours: int) -> list[int]:
