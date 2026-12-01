@@ -32,6 +32,8 @@ export const campaigns = {
     scheduledAt: "Fecha programada",
     audience: "Audiencia (etiquetas)",
     noLabelsAll: "Sin etiquetas seleccionadas la campaña se envía a toda la base.",
+    reaches: "Le llega a {n} contactos.",
+    leftOut: "Quedan afuera {blocked} bloqueados y {out} que pidieron no recibir campañas.",
     triggerRules: "Reglas del trigger",
     urlPattern: "Patrón de URL",
     timeOnPage: "Tiempo en página (segundos)",

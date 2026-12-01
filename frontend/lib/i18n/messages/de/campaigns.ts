@@ -35,6 +35,8 @@ export const campaigns: Strings<typeof es> = {
     scheduledAt: "Geplantes Datum",
     audience: "Zielgruppe (Labels)",
     noLabelsAll: "Ohne ausgewählte Labels geht die Kampagne an den ganzen Bestand.",
+    reaches: "Sie erreicht {n} Kontakte.",
+    leftOut: "Ausgeschlossen: {blocked} blockiert und {out}, die keine Kampagnen wollen.",
     triggerRules: "Auslöseregeln",
     urlPattern: "URL-Muster",
     timeOnPage: "Zeit auf der Seite (Sekunden)",

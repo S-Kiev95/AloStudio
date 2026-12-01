@@ -146,8 +146,11 @@ async def index_contacts(
     include_contact_inboxes: bool = Query(True),
     company: str | None = Query(None),
     stage: str | None = Query(None),
+    campaigns_opted_out: bool = Query(False),
 ) -> dict[str, Any]:
     """``GET /contacts`` — paginated list, optionally filtered by company.
+
+    ``?campaigns_opted_out=true`` lists the contacts that get no campaigns.
 
     ``?stage=`` narrows to the contacts in that lifecycle stage (F17), by
     its key.
@@ -174,6 +177,8 @@ async def index_contacts(
                 )
             )
         )
+    if campaigns_opted_out:
+        conds.append(col(Contact.campaigns_opted_out_at).is_not(None))
     total = (
         await session.exec(
             select(func.count()).select_from(Contact).where(*conds)

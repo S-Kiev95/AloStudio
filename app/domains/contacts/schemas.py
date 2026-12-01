@@ -71,6 +71,8 @@ class ContactUpdateRequest(BaseModel):
     email: str | None = None
     phone_number: str | None = None
     blocked: bool | None = None
+    # «No recibir campañas».
+    campaigns_opt_out: bool | None = None
     avatar_url: str | None = None
     additional_attributes: dict[str, Any] | None = None
     custom_attributes: dict[str, Any] | None = None

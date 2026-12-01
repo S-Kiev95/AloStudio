@@ -554,9 +554,17 @@ async def broadcast_event(
     # answer; a person's reply makes it step aside.
     if name == ev.MESSAGE_CREATED and isinstance(payload.get("message"), Message):
         from app.domains.ai_agent.service import on_message_created
+        from app.domains.campaigns import opt_out
 
+        # «BAJA» / «ALTA» for campaigns: handled, the AI doesn't answer it.
         try:
-            await on_message_created(session, payload["message"])
+            handled = await opt_out.on_message_created(session, payload["message"])
+        except Exception:
+            handled = False
+            log.exception("campaigns_opt_out_listener.error event=%s", name)
+        try:
+            if not handled:
+                await on_message_created(session, payload["message"])
         except Exception:
             log.exception("ai_agent_listener.error event=%s", name)
     # In-app notifications inbox (v2.5) — inserts a Notification row

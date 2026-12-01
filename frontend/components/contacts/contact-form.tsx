@@ -32,6 +32,7 @@ export function ContactForm({
   const [phone, setPhone] = useState(initial?.phone_number ?? "");
   const [identifier, setIdentifier] = useState(initial?.identifier ?? "");
   const [blocked, setBlocked] = useState(initial?.blocked ?? false);
+  const [optedOut, setOptedOut] = useState(initial?.campaigns_opted_out_at != null);
   const [customValues, setCustomValues] = useState<Record<string, unknown>>(
     initial?.custom_attributes ?? {},
   );
@@ -65,6 +66,7 @@ export function ContactForm({
         phone_number: phone.trim() || null,
         identifier: identifier.trim() || null,
         blocked,
+        ...(initial ? { campaigns_opt_out: optedOut } : {}),
         custom_attributes: customValues,
       });
     } catch (e) {
@@ -134,6 +136,23 @@ export function ContactForm({
         />
         {t("contacts.form.blocked")}
       </label>
+
+      {initial ? (
+        <label className="flex items-start gap-2 text-sm text-fg">
+          <input
+            type="checkbox"
+            checked={optedOut}
+            onChange={(e) => setOptedOut(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            <span className="block">{t("contacts.form.campaignsOptOut")}</span>
+            <span className="block text-xs text-fg-muted">
+              {t("contacts.form.campaignsOptOutHint")}
+            </span>
+          </span>
+        </label>
+      ) : null}
 
       {customAttrs.data?.length ? (
         <div className="space-y-3 rounded-md border border-border bg-surface p-3">

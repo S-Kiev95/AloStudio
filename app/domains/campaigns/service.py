@@ -11,7 +11,8 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func as sa_func
-from sqlmodel import select
+from sqlalchemy import or_
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
@@ -276,7 +277,55 @@ async def destroy_campaign(
 async def resolve_audience_contact_ids(
     session: AsyncSession, *, campaign: Campaign
 ) -> list[int]:
-    """Who a one-off campaign goes to, without repeats, in audience order:
+    """Who a one-off campaign goes to: its audience minus the blocked
+    contacts and the ones that asked for no campaigns."""
+    ids = await _audience_contact_ids(session, campaign=campaign)
+    left_out = await _left_out(session, account_id=campaign.account_id, ids=ids)
+    return [i for i in ids if i not in left_out]
+
+
+async def audience_summary(
+    session: AsyncSession, *, account_id: int, inbox_id: int, audience: list[Any]
+) -> dict[str, int]:
+    """For the campaign form: how many it reaches and how many stay out."""
+    probe = Campaign(account_id=account_id, inbox_id=inbox_id, audience=audience, title="")
+    ids = await _audience_contact_ids(session, campaign=probe)
+    left_out = await _left_out(session, account_id=account_id, ids=ids)
+    blocked = sum(1 for why in left_out.values() if why == "blocked")
+    return {
+        "recipients": len(ids) - len(left_out),
+        "blocked": blocked,
+        "opted_out": len(left_out) - blocked,
+    }
+
+
+async def _left_out(
+    session: AsyncSession, *, account_id: int, ids: list[int]
+) -> dict[int, str]:
+    """``{contact_id: "blocked" | "opted_out"}`` among ``ids``."""
+    from app.domains.contacts.models import Contact
+
+    if not ids:
+        return {}
+    rows = (
+        await session.exec(
+            select(Contact.id, Contact.blocked, Contact.campaigns_opted_out_at).where(
+                Contact.account_id == account_id,
+                col(Contact.id).in_(ids),
+                or_(
+                    col(Contact.blocked).is_(True),
+                    col(Contact.campaigns_opted_out_at).is_not(None),
+                ),
+            )
+        )
+    ).all()
+    return {cid: "blocked" if blocked else "opted_out" for cid, blocked, _ in rows}
+
+
+async def _audience_contact_ids(
+    session: AsyncSession, *, campaign: Campaign
+) -> list[int]:
+    """The audience, without repeats, in audience order:
 
     * ``{type: "Contact", id}`` — that contact;
     * ``{type: "Label", id}`` — contacts with a conversation carrying that
@@ -418,6 +467,7 @@ async def campaign_analytics(
 
 __all__ = [
     "CAMPAIGN_TYPE_ONE_OFF",
+    "audience_summary",
     "campaign_analytics",
     "campaign_recipients",
     "create_campaign",
