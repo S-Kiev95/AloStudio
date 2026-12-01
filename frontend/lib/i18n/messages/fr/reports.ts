@@ -74,6 +74,11 @@ export const reports: Strings<typeof es> = {
     notEnoughHistoryChannel: "La prévision apparaît après 4 semaines de données du canal : encore {days} jours.",
     lowVolumeChannel: "Il y a encore trop peu d’activité sur ce canal pour prévoir avec confiance.",
     noRecentData: "Ce canal ne transmet plus ses chiffres depuis plusieurs jours : la prévision revient dès que de nouvelles données arrivent.",
+    spendProjection: "À ce rythme, le mois se termine à ~{projected} (entre {low} et {high}).",
+    spendCapDay: "Le plafond de {cap} est atteint le {date}.",
+    spendUnderCap: "Le plafond de {cap} n’est pas atteint.",
+    notEnoughHistorySpend: "La projection apparaît après 4 semaines de dépenses : encore {days} jours.",
+    lowVolumeSpend: "Il y a encore trop peu de jours avec des dépenses pour projeter avec confiance.",
   },
   chart: {
     peak: "Max.",

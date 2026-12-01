@@ -74,6 +74,11 @@ export const reports: Strings<typeof es> = {
     notEnoughHistoryChannel: "The forecast appears after 4 weeks of channel data: {days} days to go.",
     lowVolumeChannel: "There is still too little activity on this channel to forecast with confidence.",
     noRecentData: "This channel stopped reporting its figures several days ago: the forecast comes back when new data arrives.",
+    spendProjection: "At this pace, the month ends at ~{projected} (between {low} and {high}).",
+    spendCapDay: "It reaches the {cap} cap on {date}.",
+    spendUnderCap: "It stays under the {cap} cap.",
+    notEnoughHistorySpend: "The projection appears after 4 weeks of spend: {days} days to go.",
+    lowVolumeSpend: "There are still too few days with spend to project with confidence.",
   },
   chart: {
     peak: "Peak",

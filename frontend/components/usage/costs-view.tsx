@@ -1,14 +1,22 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
+import { ForecastNote } from "@/components/reports/forecast-note";
 import { MetricChart } from "@/components/reports/metric-chart";
+import { SpendProjection } from "@/components/reports/spend-projection";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { KpiCard } from "@/components/ui/chart-primitives";
 import { ApiError } from "@/lib/api/errors";
+import {
+  type ForecastsResponse,
+  chartPoints,
+  spendForecastOf,
+  useForecasts,
+} from "@/lib/api/forecasts";
 import {
   currentMonth,
   shiftMonth,
@@ -161,21 +169,37 @@ function Table({
   );
 }
 
+function monthKey(unixSeconds: number): string {
+  const d = new Date(unixSeconds * 1000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 function WhatsappCard({
   data,
   accountId,
   limit,
   showLimit,
+  month,
+  forecasts,
 }: {
   data: UsageSummary["whatsapp"];
   accountId: string;
   limit: UsageLimit | undefined;
   showLimit: boolean;
+  month: string;
+  /** The forecasts (F18), on the current month only. */
+  forecasts?: ForecastsResponse;
 }) {
   const t = useT();
   const money = useMoney();
   const tag = useIntlTag();
   const cur = data.currency;
+  // The rest of this month's days, after the last one Meta reported.
+  const spendRow = spendForecastOf(forecasts, "whatsapp");
+  const forecast = useMemo(
+    () => chartPoints(spendRow).filter((p) => monthKey(p.timestamp) === month),
+    [spendRow, month],
+  );
   const category = (c: string) =>
     CATEGORY_KEYS.has(c) ? t(`usage.categories.${c}` as MessageKey) : c;
   const empty = data.messages === 0;
@@ -201,6 +225,10 @@ function WhatsappCard({
             currency={cur ?? "USD"}
           />
         ) : null}
+        <SpendProjection
+          projection={forecasts?.spend?.whatsapp}
+          money={(v) => money(v, cur ?? "USD")}
+        />
         {empty ? (
           <p className="text-sm text-fg-muted">{t("usage.noWhatsapp")}</p>
         ) : (
@@ -216,7 +244,9 @@ function WhatsappCard({
                     value: d.cost,
                   }))}
                   formatValue={(v) => money(v, cur)}
+                  forecast={forecast}
                 />
+                <ForecastNote forecast={spendRow} shown={forecast.length > 0} kind="spend" />
               </div>
             ) : null}
 
@@ -298,6 +328,8 @@ export function CostsView({ accountId }: { accountId: string }) {
   const limitsQ = useUsageLimits(accountId);
   const limitOf = (kind: "whatsapp" | "ai") => limitsQ.data?.find((l) => l.kind === kind);
   const sync = useSyncWhatsappCosts(accountId, month);
+  // F18: where this month's spend is heading (only for the current month).
+  const forecasts = useForecasts(accountId);
   const data = sync.data?.month === month ? { ...q.data, ...sync.data } : q.data;
   const label = new Date(`${month}-15T12:00:00Z`).toLocaleDateString(tag, {
     month: "long",
@@ -402,6 +434,8 @@ export function CostsView({ accountId }: { accountId: string }) {
             accountId={accountId}
             limit={limitOf("whatsapp")}
             showLimit={isCurrent}
+            month={month}
+            forecasts={isCurrent ? forecasts.data : undefined}
           />
 
           <Card>
@@ -435,12 +469,26 @@ export function CostsView({ accountId }: { accountId: string }) {
             </CardHeader>
             <CardContent className="space-y-4">
               {isCurrent ? (
-                <LimitEditor
-                  accountId={accountId}
-                  kind="ai"
-                  limit={limitOf("ai")}
-                  currency="USD"
-                />
+                <>
+                  <LimitEditor
+                    accountId={accountId}
+                    kind="ai"
+                    limit={limitOf("ai")}
+                    currency="USD"
+                  />
+                  <SpendProjection
+                    projection={forecasts.data?.spend?.ai}
+                    money={(v) => money(v, data.ai.currency)}
+                    showAccuracy
+                  />
+                  {forecasts.data?.spend?.ai?.status !== "ready" ? (
+                    <ForecastNote
+                      forecast={spendForecastOf(forecasts.data, "ai")}
+                      shown={false}
+                      kind="spend"
+                    />
+                  ) : null}
+                </>
               ) : null}
               {data.ai.items.length === 0 ? (
                 <p className="text-sm text-fg-muted">{t("usage.noAi")}</p>

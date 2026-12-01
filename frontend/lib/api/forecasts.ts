@@ -45,13 +45,41 @@ export type Forecast = {
 /** A channel's daily figures the analytics chart offers. */
 export type ChannelFigure = "reach" | "views" | "accounts_engaged" | "follows";
 
+/** Where the month's spend is heading (F6): spent so far plus what the
+ *  forecast expects for each day left, and the day it reaches the cap. */
+export type SpendProjection = {
+  status: ForecastStatus;
+  spent?: number;
+  projected?: number;
+  low?: number;
+  high?: number;
+  cap?: number | null;
+  /** ``YYYY-MM-DD``; null when it doesn't reach the cap this month. */
+  cap_day?: string | null;
+  month_end?: string;
+  days_left?: number;
+  accuracy?: ForecastAccuracy | null;
+};
+
+export type SpendKind = "whatsapp" | "ai";
+
 export type ForecastsResponse = {
   /** False without the model on the server or without it in the plan. */
   enabled: boolean;
   forecasts: Record<string, Forecast>;
   /** Social network channels, by channel id and figure. */
   channels?: Record<string, Partial<Record<ChannelFigure, Forecast>>>;
+  /** Administrators only, like the Costs page. */
+  spend?: Partial<Record<SpendKind, SpendProjection>>;
 };
+
+/** The daily spend forecast of ``kind``, for the chart. */
+export function spendForecastOf(
+  data: ForecastsResponse | undefined,
+  kind: SpendKind,
+): Forecast | undefined {
+  return data?.enabled ? data.forecasts[`spend_${kind}_daily`] : undefined;
+}
 
 /** What `MetricChart` draws after the last real day. */
 export type ForecastPoint = { timestamp: number; p10: number; p50: number; p90: number };

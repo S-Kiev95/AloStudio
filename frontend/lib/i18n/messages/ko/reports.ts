@@ -74,6 +74,11 @@ export const reports: Strings<typeof es> = {
     notEnoughHistoryChannel: "예측은 채널 데이터가 4주 쌓이면 표시됩니다: {days}일 남았습니다.",
     lowVolumeChannel: "이 채널은 아직 활동이 적어 신뢰할 만한 예측을 할 수 없습니다.",
     noRecentData: "이 채널은 며칠 전부터 수치를 보내지 않습니다. 새 데이터가 들어오면 예측이 다시 표시됩니다.",
+    spendProjection: "이 속도라면 월말에는 약 {projected} ({low}~{high})입니다.",
+    spendCapDay: "{date}에 한도 {cap}에 도달합니다.",
+    spendUnderCap: "한도 {cap}에 도달하지 않습니다.",
+    notEnoughHistorySpend: "예상치는 지출이 4주 쌓이면 표시됩니다: {days}일 남았습니다.",
+    lowVolumeSpend: "아직 지출이 있는 날이 적어 신뢰할 만한 예상을 할 수 없습니다.",
   },
   chart: {
     peak: "최고",
