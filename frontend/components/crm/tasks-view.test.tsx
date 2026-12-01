@@ -79,4 +79,10 @@ describe("notificationHref", () => {
       notificationHref({ primary_actor_type: "CrmActivity", primary_actor: undefined }, "2"),
     ).toBe("/accounts/2/tasks");
   });
+
+  it("sends a usage limit alert to the new Gastos route", () => {
+    expect(
+      notificationHref({ primary_actor_type: "UsageLimit", primary_actor: undefined }, "2"),
+    ).toBe("/accounts/2/costs");
+  });
 });

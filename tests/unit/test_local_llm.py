@@ -44,7 +44,9 @@ async def test_a_hosted_provider_gets_plain_openai(hosted):
             json_schema={"type": "object"},
             slot=local_llm.HELP_SLOT,
         )
-    assert text == '{"sabe": false}' and timings == {}
+    # Which model answered goes with the timings (the spend breakdown and Jev use it).
+    assert text == '{"sabe": false}'
+    assert timings == {"model": "openai/gpt-oss-20b", "provider": "groq"}
     request = route.calls[0].request
     sent = json.loads(request.content)
     assert request.headers["Authorization"] == "Bearer gsk-test"
