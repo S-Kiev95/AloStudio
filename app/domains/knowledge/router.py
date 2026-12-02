@@ -52,7 +52,9 @@ def _unix(value: Any) -> int | None:
     return int(value.timestamp()) if value is not None else None
 
 
-def present(document: KnowledgeDocument, grants: dict[str, list[int]]) -> dict[str, Any]:
+def present(
+    document: KnowledgeDocument, grants: dict[str, list[int]], contact_name: str | None = None
+) -> dict[str, Any]:
     return {
         "id": document.id,
         "title": document.title,
@@ -62,6 +64,7 @@ def present(document: KnowledgeDocument, grants: dict[str, list[int]]) -> dict[s
         "error": document.error,
         "customers": document.customers,
         "contact_id": document.contact_id,
+        "contact_name": contact_name,
         "team": document.team,
         "user_ids": grants["user_ids"],
         "team_ids": grants["team_ids"],
@@ -71,9 +74,22 @@ def present(document: KnowledgeDocument, grants: dict[str, list[int]]) -> dict[s
     }
 
 
+async def _contact_names(session: AsyncSession, docs: list[KnowledgeDocument]) -> dict[int, str]:
+    from sqlmodel import col, select
+
+    from app.domains.contacts.models import Contact
+
+    ids = {d.contact_id for d in docs if d.contact_id is not None}
+    if not ids:
+        return {}
+    rows = (await session.exec(select(Contact.id, Contact.name).where(col(Contact.id).in_(ids)))).all()
+    return {cid: name or "" for cid, name in rows}
+
+
 async def _present_one(session: AsyncSession, document: KnowledgeDocument) -> dict[str, Any]:
     grants = await svc.grants_of(session, [document.id])
-    return present(document, grants[document.id])  # type: ignore[index]
+    names = await _contact_names(session, [document])
+    return present(document, grants[document.id], names.get(document.contact_id or 0))  # type: ignore[index]
 
 
 async def _viewer(session: AsyncSession, ctx: AccountContext) -> svc.Viewer:
@@ -89,7 +105,13 @@ async def index(
 ) -> dict[str, Any]:
     docs = await svc.list_documents(session, await _viewer(session, ctx), contact_id=contact_id)
     grants = await svc.grants_of(session, [d.id for d in docs])
-    return {"documents": [present(d, grants[d.id]) for d in docs]}  # type: ignore[index]
+    names = await _contact_names(session, docs)
+    return {
+        "documents": [
+            present(d, grants[d.id], names.get(d.contact_id or 0))  # type: ignore[index]
+            for d in docs
+        ]
+    }
 
 
 @router.post("")

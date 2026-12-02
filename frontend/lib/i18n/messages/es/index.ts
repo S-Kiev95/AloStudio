@@ -15,6 +15,7 @@ import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
 import { closing } from "./closing";
 import { handoff } from "./handoff";
+import { knowledge } from "./knowledge";
 import { aiAgent } from "./aiAgent";
 import { conversions } from "./conversions";
 import { lifecycle } from "./lifecycle";
@@ -87,6 +88,7 @@ export const es = {
   businessProfile,
   closing,
   handoff,
+  knowledge,
   aiAgent,
   conversions,
   lifecycle,

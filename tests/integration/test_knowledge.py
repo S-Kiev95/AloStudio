@@ -228,6 +228,7 @@ async def test_the_panel_lists_and_tests_searches_by_role(client, db_session, li
         "some",
         [library["ventas"].id],
     )
+    assert contract["contact_name"] == "Juan Pérez"
 
     async def as_(payload) -> set[str]:
         r = await client.post(f"{base}/search", json={"q": "cuota mensual", **payload}, headers=admin_h)

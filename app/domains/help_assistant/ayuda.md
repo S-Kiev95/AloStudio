@@ -64,6 +64,10 @@ En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entr
 pantallas: ajustes_bots, ajustes_bandejas
 Un administrador crea un bot de tipo IA en Ajustes → Bots y lo conecta a una bandeja. En modo sombra propone cada respuesta para que una persona la mande; en vivo contesta sola. Si se lo permiten, agenda citas y guarda datos en el CRM, y pasa la conversación a una persona con un resumen.
 
+## Base de conocimiento
+pantallas: ajustes_conocimiento
+En Ajustes → Base de conocimiento un administrador sube los documentos de la cuenta para los agentes de IA (PDF con texto, Word, Excel, CSV, texto o HTML) y elige quién los ve: para los clientes (ninguno, todos o uno solo) y para el equipo (todos, algunos usuarios o equipos, o solo administradores). Ahí mismo se prueba la búsqueda como un usuario o como un cliente.
+
 ## Derivación
 pantallas: ajustes_derivacion
 Cuando el agente de Meta o la IA pasan una conversación al equipo y nadie la tiene, la toma el responsable: el del chat (se elige en el panel del contacto), el de la primera etiqueta, el de la bandeja y por último el general. Se configura en Ajustes → Derivación.
