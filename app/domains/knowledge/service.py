@@ -69,7 +69,13 @@ TITLE_MAX = 255
 EMBED_BATCH = 4  # what the embedding service takes at once
 SEARCH_LIMIT = 8
 CANDIDATES = 60
-MEANING_MAX_DISTANCE = 0.32
+# Measured on staging with EmbeddingGemma (2026-12-01), ten questions over
+# five documents, short and buried in ~250 words of other text: the right
+# document at 0.24-0.36, unrelated questions from 0.354; and a strong match
+# drags in a second document at ~0.35. So: at most 0.35, and no farther than
+# 0.06 from the best piece. Every question then gets its document or nothing.
+MEANING_MAX_DISTANCE = 0.35
+MEANING_MARGIN = 0.06
 MEANING_WEIGHT = 0.8
 RRF_K = 60
 TYPO_THRESHOLD = "0.5"
@@ -539,9 +545,10 @@ def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _base(viewer: Viewer) -> Any:
+def _base(viewer: Viewer, *extra: Any) -> Any:
+    """The pieces this viewer may read: their id (and ``extra`` columns)."""
     return (
-        select(KnowledgeChunk.id)
+        select(KnowledgeChunk.id, *extra)
         .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)  # type: ignore[arg-type]
         .where(KnowledgeDocument.status == STATUS_READY, *_visible(viewer))
     )
@@ -590,12 +597,16 @@ async def _meaning_ids(session: AsyncSession, viewer: Viewer, q: str) -> list[in
     for name, value in (("hnsw.ef_search", "200"), ("hnsw.iterative_scan", "relaxed_order")):
         await session.exec(select(func.set_config(name, value, True)))
     stmt = (
-        _base(viewer)
+        _base(viewer, distance)
         .where(col(KnowledgeChunk.embedding).is_not(None), distance <= MEANING_MAX_DISTANCE)
         .order_by(distance)
         .limit(CANDIDATES)
     )
-    return list((await session.exec(stmt)).all())
+    rows = (await session.exec(stmt)).all()
+    if not rows:
+        return []
+    best = float(rows[0][1])
+    return [chunk_id for chunk_id, d in rows if float(d) <= best + MEANING_MARGIN]
 
 
 def _fuse(text_ids: list[int], meaning_ids: list[int]) -> list[int]:
