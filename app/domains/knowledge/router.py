@@ -118,6 +118,17 @@ async def index(
     }
 
 
+@router.get("/usage")
+async def usage(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Documents, megabytes and this month's minutes of audio and video,
+    with the plan's caps (None: no cap)."""
+    assert ctx.account.id is not None
+    return await svc.usage(session, ctx.account.id)
+
+
 @router.post("")
 async def upload(
     ctx: Annotated[AccountContext, Depends(require_admin)],

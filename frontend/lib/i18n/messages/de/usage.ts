@@ -79,6 +79,8 @@ export const usage: Strings<typeof es> = {
     email_design: "E-Mail-Design",
     decisions: "Klassifizierung (Jev / F10)",
     voice_transcription: "Sprachnotiz-Transkription",
+    knowledge_transcription: "Wissensdatenbank: Audio und Video",
+    knowledge_ocr: "Wissensdatenbank: Bilder und Scans",
   },
   providers: {
     openai: "OpenAI",
