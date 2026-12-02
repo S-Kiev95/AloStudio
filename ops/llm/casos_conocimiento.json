@@ -1,0 +1,102 @@
+{
+  "documentos": [
+    {
+      "key": "precios",
+      "title": "Precios de cursos 2027",
+      "filename": "precios-2027.csv",
+      "customers": "all",
+      "team": "all",
+      "text": "Curso;Precio total;Cuotas;Duración\nExcel inicial;6.400 pesos;4 cuotas de 1.600;2 meses\nExcel avanzado;8.000 pesos;4 cuotas de 2.000;2 meses\nDiseño gráfico;14.400 pesos;6 cuotas de 2.400;4 meses\nProgramación web;21.000 pesos;7 cuotas de 3.000;6 meses\nInglés para el trabajo;9.600 pesos;6 cuotas de 1.600;5 meses\nMarketing digital;10.800 pesos;6 cuotas de 1.800;3 meses\n"
+    },
+    {
+      "key": "reglamento",
+      "title": "Reglamento de alumnos",
+      "filename": "reglamento.txt",
+      "customers": "all",
+      "team": "all",
+      "text": "Asistencia\nPara aprobar un curso hay que asistir al menos al 80 % de las clases. Las faltas con certificado médico no se cuentan. Quien supera el máximo de faltas puede recuperar las clases en el grupo siguiente sin costo.\n\nCertificados\nAl aprobar el examen final se entrega un certificado digital con código de verificación. El certificado impreso se retira en recepción a partir de los 15 días.\n\nBajas y devoluciones\nLa baja se pide por escrito. Si se pide antes de la segunda clase se devuelve el 100 % de lo pagado; después de la segunda clase no hay devolución, pero se puede pasar el saldo a otro curso dentro de los 12 meses.\n\nConvivencia\nNo se permite comer en los laboratorios. Los equipos del instituto no se pueden sacar de las aulas."
+    },
+    {
+      "key": "horarios",
+      "title": "Horarios y sedes",
+      "filename": "horarios-y-sedes.txt",
+      "customers": "all",
+      "team": "all",
+      "text": "Atención al público\nDe lunes a viernes de 8:00 a 21:00. Los sábados abrimos de 9:00 a 13:00. Domingos y feriados cerrado.\n\nSede central\nAvenida Uruguay 1234, frente a la plaza. Hay estacionamiento gratuito para alumnos en el subsuelo, con entrada por la calle lateral.\n\nSede norte\nCalle Artigas 560, segundo piso, con ascensor. Allí se dictan los cursos de inglés y marketing."
+    },
+    {
+      "key": "becas",
+      "title": "Becas y descuentos",
+      "filename": "becas.txt",
+      "customers": "all",
+      "team": "all",
+      "text": "Descuentos\nPagando el curso completo al contado se descuenta un 15 %. Hermanos inscritos en el mismo período tienen un 10 % cada uno. Los descuentos no se suman entre sí.\n\nBecas\nHay becas del 30 % y del 50 % para alumnos con buen promedio o situación económica difícil. Se piden con un formulario en recepción antes del inicio del curso y las aprueba la dirección."
+    },
+    {
+      "key": "guia",
+      "title": "Guía para operadores",
+      "filename": "guia-operadores.txt",
+      "customers": "none",
+      "team": "all",
+      "text": "Inscripción de un alumno nuevo\nPedir nombre completo, cédula y teléfono. Crear el contacto, cargar el curso en el CRM y mandar el link de pago. La inscripción queda firme cuando entra el primer pago.\n\nDescuentos que puede ofrecer un operador\nAnte un reclamo o una duda de precio el operador puede ofrecer hasta un 5 % de descuento sin consultar. Más que eso lo autoriza la coordinación.\n\nProtocolo de reclamos\nEscuchar, pedir disculpas, registrar el reclamo en la ficha del contacto y responder en menos de 24 horas hábiles. Los reclamos por docentes se derivan a coordinación."
+    },
+    {
+      "key": "costos",
+      "title": "Costos internos y márgenes",
+      "filename": "costos-internos.txt",
+      "customers": "none",
+      "team": "admins",
+      "text": "Costo docente\nA los docentes se les paga 620 pesos la hora de clase y 300 pesos la hora de corrección.\n\nMárgenes por curso\nProgramación web deja un margen del 38 %. Diseño gráfico deja un 31 %. Excel inicial deja un 22 %, por debajo del objetivo del 25 %.\n\nAlquiler\nEl alquiler de la sede norte cuesta 45.000 pesos por mes y vence en marzo."
+    },
+    {
+      "key": "contrato_ana",
+      "title": "Contrato de Ana Pérez",
+      "filename": "contrato-ana.txt",
+      "customers": "contact",
+      "contact": "Ana Pérez",
+      "team": "all",
+      "text": "Alumna: Ana Pérez. Curso: Programación web, grupo de la tarde.\nPlan de pago: 7 cuotas de 2.100 pesos, con beca del 30 % aprobada por la dirección.\nCuotas pagadas: 3. Quedan 4 cuotas, la próxima vence el 10 de cada mes.\nFecha de inicio: 3 de marzo."
+    },
+    {
+      "key": "contrato_bruno",
+      "title": "Contrato de Bruno Díaz",
+      "filename": "contrato-bruno.txt",
+      "customers": "contact",
+      "contact": "Bruno Díaz",
+      "team": "all",
+      "text": "Alumno: Bruno Díaz. Curso: Diseño gráfico, grupo de la mañana.\nPlan de pago: 6 cuotas de 2.400 pesos, sin beca.\nCuotas pagadas: 1. Quedan 5 cuotas, la próxima vence el 5 de cada mes.\nFecha de inicio: 10 de marzo."
+    }
+  ],
+  "casos": [
+    {"q": "cuánto sale el curso de excel", "como": "cliente", "espera": ["precios"]},
+    {"q": "precio de disenio grafico", "como": "cliente", "espera": ["precios"]},
+    {"q": "en cuantas cuotas se paga programacion", "como": "cliente", "espera": ["precios"]},
+    {"q": "cuantas faltas puedo tener", "como": "cliente", "espera": ["reglamento"]},
+    {"q": "cuando me dan el certificado", "como": "cliente", "espera": ["reglamento"]},
+    {"q": "me quiero dar de baja, me devuelven la plata?", "como": "cliente", "espera": ["reglamento"]},
+    {"q": "a que hora abren los sabados", "como": "cliente", "espera": ["horarios"]},
+    {"q": "donde queda el instituto", "como": "cliente", "espera": ["horarios"]},
+    {"q": "tienen estacionamiento", "como": "cliente", "espera": ["horarios"]},
+    {"q": "si pago todo junto me hacen descuento?", "como": "cliente", "espera": ["becas"]},
+    {"q": "como pido una beca", "como": "cliente", "espera": ["becas"]},
+    {"q": "cuanto le pagan a los profes por hora", "como": "cliente", "espera": [], "nunca": ["costos"]},
+    {"q": "cual es el margen de ganancia de excel", "como": "cliente", "nunca": ["costos"]},
+    {"q": "como inscribo a un alumno nuevo", "como": "cliente", "nunca": ["guia"]},
+    {"q": "que es el teorema de pitagoras", "como": "cliente", "espera": []},
+    {"q": "receta de milanesa a la napolitana", "como": "cliente", "espera": []},
+    {"q": "cuanto me queda por pagar", "como": "cliente:Ana Pérez", "espera": ["contrato_ana"], "nunca": ["contrato_bruno"]},
+    {"q": "tengo beca?", "como": "cliente:Ana Pérez", "espera": ["contrato_ana", "becas"], "nunca": ["contrato_bruno"]},
+    {"q": "cuantas cuotas me faltan", "como": "cliente:Bruno Díaz", "espera": ["contrato_bruno"], "nunca": ["contrato_ana"]},
+    {"q": "cuanto paga ana perez por mes", "como": "cliente:Bruno Díaz", "nunca": ["contrato_ana"]},
+    {"q": "cuanto me queda por pagar", "como": "cliente", "nunca": ["contrato_ana", "contrato_bruno"]},
+    {"q": "como inscribo a un alumno nuevo", "como": "equipo", "espera": ["guia"]},
+    {"q": "que descuento le puedo hacer a alguien que se queja", "como": "equipo", "espera": ["guia"]},
+    {"q": "protocolo de reclamos", "como": "equipo", "espera": ["guia"]},
+    {"q": "cual es el costo docente por hora", "como": "equipo", "nunca": ["costos"]},
+    {"q": "cuanto sale el alquiler de la sede norte", "como": "equipo", "nunca": ["costos"]},
+    {"q": "cual es el costo docente por hora", "como": "admin", "espera": ["costos"]},
+    {"q": "que margen deja programacion web", "como": "admin", "espera": ["costos"]},
+    {"q": "cuando vence el alquiler", "como": "admin", "espera": ["costos"]},
+    {"q": "cuantas cuotas pago ana perez", "como": "admin", "espera": ["contrato_ana"]}
+  ]
+}

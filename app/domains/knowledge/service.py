@@ -30,6 +30,7 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -89,6 +90,11 @@ EMBED_BATCH = 4  # what the embedding service takes at once
 SEARCH_LIMIT = 8
 # The searches shown for a document in Ajustes.
 QUERIES_SHOWN = 50
+# What the media worker's reading is called in Gastos (F6): the AI usage
+# rows, local and free, with the seconds heard for the plan's cap.
+HEARD_PURPOSE = "knowledge_transcription"
+OCR_PURPOSE = "knowledge_ocr"
+MB = 1024 * 1024
 CANDIDATES = 60
 # Measured on staging with EmbeddingGemma (2026-12-01), ten questions over
 # five documents, short and buried in ~250 words of other text: the right
@@ -276,6 +282,7 @@ async def create_document(
         user_ids=user_ids,
         team_ids=team_ids,
     )
+    await _check_plan(session, account_id, size=len(data), heard=kind in extract.HEARD_KINDS)
     stored = await store_upload_blob(
         account_id, filename=name, content_type=content_type, data=data
     )
@@ -297,6 +304,96 @@ async def create_document(
     await _set_grants(session, document, user_ids, team_ids)
     await session.flush()
     return document
+
+
+async def _stored(session: AsyncSession, account_id: int) -> tuple[int, int]:
+    """How many documents the account has and how many bytes they take."""
+    count, size = (
+        await session.exec(
+            select(func.count(), func.coalesce(func.sum(KnowledgeDocument.size_bytes), 0)).where(
+                KnowledgeDocument.account_id == account_id
+            )
+        )
+    ).one()
+    return int(count), int(size)
+
+
+async def _heard_this_month(session: AsyncSession, account_id: int) -> int:
+    """Seconds of audio and video read this month (Gastos' rows, so a
+    document read again counts again and deleting it gives nothing back)."""
+    from app.domains.usage.models import KIND_AI, UsageRecord
+
+    now = datetime.now(UTC)
+    start = datetime(now.year, now.month, 1, tzinfo=UTC)
+    total = (
+        await session.exec(
+            select(func.coalesce(func.sum(UsageRecord.audio_seconds), 0)).where(
+                UsageRecord.account_id == account_id,
+                UsageRecord.kind == KIND_AI,
+                UsageRecord.category == HEARD_PURPOSE,
+                UsageRecord.occurred_at >= start,
+            )
+        )
+    ).one()
+    return int(total)
+
+
+async def _minutes_problem(session: AsyncSession, account_id: int) -> str | None:
+    """Why the plan can't read one more audio or video this month, or
+    None. A file that starts under the cap is read whole: the cap can be
+    passed by one file, never by more."""
+    from app.domains.billing.service import plan_knowledge_limits
+
+    minutes = (await plan_knowledge_limits(session, account_id))["minutes"]
+    if minutes is None:
+        return None
+    if minutes == 0:
+        return "Tu plan no incluye audios ni videos en la Base de conocimiento."
+    if await _heard_this_month(session, account_id) >= minutes * 60:
+        return (
+            f"Este mes ya se leyeron los {minutes} minutos de audio y video que incluye tu plan. "
+            "Se renuevan a principio de mes."
+        )
+    return None
+
+
+async def _check_plan(session: AsyncSession, account_id: int, *, size: int, heard: bool) -> None:
+    """The plan's caps (multitenant only): documents, megabytes and, for
+    an audio or video, the month's minutes."""
+    from app.domains.billing.service import plan_knowledge_limits
+
+    limits = await plan_knowledge_limits(session, account_id)
+    if limits["documents"] is not None or limits["mb"] is not None:
+        count, used = await _stored(session, account_id)
+        if limits["documents"] is not None and count >= limits["documents"]:
+            raise _fail(
+                f"Tu plan permite hasta {limits['documents']} documentos en la Base de conocimiento. "
+                "Borrá alguno o pasá a un plan mayor."
+            )
+        if limits["mb"] is not None and used + size > limits["mb"] * MB:
+            raise _fail(
+                f"Tu plan permite hasta {limits['mb']} MB en la Base de conocimiento. "
+                "Borrá algún documento o pasá a un plan mayor."
+            )
+    if heard:
+        problem = await _minutes_problem(session, account_id)
+        if problem:
+            raise _fail(problem)
+
+
+async def usage(session: AsyncSession, account_id: int) -> dict[str, Any]:
+    """What the account uses of the knowledge base, with the plan's caps
+    (None: no cap)."""
+    from app.domains.billing.service import plan_knowledge_limits
+
+    count, used = await _stored(session, account_id)
+    seconds = await _heard_this_month(session, account_id)
+    return {
+        "documents": count,
+        "bytes": used,
+        "minutes": -(-seconds // 60),
+        "limits": await plan_knowledge_limits(session, account_id),
+    }
 
 
 def max_bytes(filename: str | None) -> int:
@@ -465,6 +562,10 @@ async def document_text(session: AsyncSession, document: KnowledgeDocument) -> l
 
 
 async def reprocess(session: AsyncSession, document: KnowledgeDocument) -> None:
+    if extract.kind_of(document.filename) in extract.HEARD_KINDS:
+        problem = await _minutes_problem(session, document.account_id)
+        if problem:
+            raise _fail(problem)
     document.status = STATUS_PENDING
     document.error = None
     session.add(document)
@@ -562,6 +663,12 @@ async def process_document(session: AsyncSession, document_id: int, *, hear: Hea
         return document.status
     if (document.reader == READER_MEDIA) != (hear is not None):
         return document.status
+    heard = hear is not None and extract.kind_of(document.filename) in extract.HEARD_KINDS
+    if heard:
+        # Queued before the month's minutes ran out, or read again.
+        problem = await _minutes_problem(session, document.account_id)
+        if problem:
+            return await _failed(session, document, problem)
     document.status = STATUS_PROCESSING
     document.updated_at = datetime.now(UTC)
     session.add(document)
@@ -611,9 +718,38 @@ async def process_document(session: AsyncSession, document_id: int, *, hear: Hea
     document.chunks_count = len(pieces)
     document.processed_at = datetime.now(UTC)
     session.add(document)
+    if hear is not None:
+        await _record_usage(session, document, heard=heard)
     await session.commit()
     log.info("knowledge.ready document=%s chunks=%s", document_id, len(pieces))
     return STATUS_READY
+
+
+async def _record_usage(session: AsyncSession, document: KnowledgeDocument, *, heard: bool) -> None:
+    """One row in Gastos (F6) per read by the media worker: Whisper with
+    the seconds heard (the plan's minutes), or the OCR. Local, so free. A
+    failure here never undoes the reading."""
+    from app.domains.usage.models import KIND_AI, UsageRecord
+
+    when = document.processed_at or datetime.now(UTC)
+    try:
+        async with session.begin_nested():
+            session.add(
+                UsageRecord(
+                    account_id=document.account_id,
+                    kind=KIND_AI,
+                    occurred_at=when,
+                    category=HEARD_PURPOSE if heard else OCR_PURPOSE,
+                    pricing_type="local",
+                    model="whisper" if heard else "tesseract",
+                    audio_seconds=(document.duration_seconds or 0) if heard else 0,
+                    cost=Decimal("0"),
+                    currency="USD",
+                    source_id=f"knowledge:{document.id}:{int(when.timestamp())}",
+                )
+            )
+    except Exception:
+        log.exception("knowledge.usage_record_failed document=%s", document.id)
 
 
 async def _read_media(
@@ -891,9 +1027,11 @@ async def search(
 
 
 __all__ = [
+    "HEARD_PURPOSE",
     "MAX_BYTES",
     "MAX_HEARD_BYTES",
     "MAX_HEARD_SECONDS",
+    "OCR_PURPOSE",
     "QUERIES_SHOWN",
     "TO_MEDIA",
     "Hear",
@@ -919,4 +1057,5 @@ __all__ = [
     "search",
     "search_for_model",
     "update_document",
+    "usage",
 ]

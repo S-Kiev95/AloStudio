@@ -661,6 +661,19 @@ política de privacidad tiene la sección «Base de conocimiento». Queda
 afuera: la exportación de datos de la cuenta, que todavía no existe, y un
 plazo para borrar consultas viejas (hoy duran lo que la cuenta).
 
+**Paso 6 hecho (2026-12-02).** Topes por plan en la metadata de Polar
+(`knowledge_documents`, `knowledge_mb`, `knowledge_minutes`; el dueño
+eligió Basic 50 docs / 200 MB / 60 min al mes, Pro 300 / 1 GB / 300, Max
+1000 / 3 GB / 600, ver `PLAN.multitenant.md`). Sin tope en una instalación
+de un solo cliente (CTC). Los minutos salen de las filas de Gastos, así que
+volver a leer cuenta y borrar no devuelve; el worker revisa antes de
+escuchar. Cada lectura de medios deja una fila en Gastos (local, sin
+costo): «Base de conocimiento: audios y videos» o «imágenes y escaneos».
+Ajustes muestra el uso contra el plan (`GET /knowledge/usage`). Set de
+preguntas en `ops/llm/casos_conocimiento.json` (30 preguntas sobre 8
+documentos de un instituto inventado, como cliente, como un alumno, como
+equipo y como administrador) con `ops/llm/evaluar_conocimiento.py`.
+
 **Pasos:**
 1. Tablas, subida, procesamiento de texto (PDF con texto, Word, Excel, CSV,
    txt), búsqueda con permisos y la pantalla de Ajustes. Pruebas de

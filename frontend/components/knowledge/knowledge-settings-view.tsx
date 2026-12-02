@@ -35,6 +35,7 @@ import {
   useKnowledgeQueries,
   useKnowledgeSearch,
   useKnowledgeText,
+  useKnowledgeUsage,
   knowledgeMaxBytes,
   useReprocessKnowledge,
   useUpdateKnowledge,
@@ -84,6 +85,7 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
             {t("knowledge.title")}
           </CardTitle>
           <p className="mt-1 text-sm text-fg-muted">{t("knowledge.intro")}</p>
+          <UsageLine accountId={accountId} />
         </CardHeader>
         {isAdmin ? (
           <CardContent>
@@ -117,6 +119,36 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
 
       <SearchCard accountId={accountId} isAdmin={isAdmin} />
     </div>
+  );
+}
+
+/** What the account uses of the knowledge base, against the plan's caps
+ *  when it has them. */
+function UsageLine({ accountId }: { accountId: string }) {
+  const t = useT();
+  const usage = useKnowledgeUsage(accountId);
+  if (!usage.data) return null;
+  const { documents, bytes, minutes, limits } = usage.data;
+  const mb = Math.ceil(bytes / (1024 * 1024));
+  const parts = [
+    limits.documents === null
+      ? t("knowledge.usageDocuments", { n: documents })
+      : t("knowledge.usageDocumentsOf", { n: documents, max: limits.documents }),
+    limits.mb === null ? t("knowledge.usageMb", { n: mb }) : t("knowledge.usageMbOf", { n: mb, max: limits.mb }),
+    limits.minutes === 0
+      ? t("knowledge.usageNoMedia")
+      : limits.minutes === null
+        ? t("knowledge.usageMinutes", { n: minutes })
+        : t("knowledge.usageMinutesOf", { n: minutes, max: limits.minutes }),
+  ];
+  const full =
+    (limits.documents !== null && documents >= limits.documents) ||
+    (limits.mb !== null && bytes >= limits.mb * 1024 * 1024) ||
+    (limits.minutes !== null && limits.minutes > 0 && minutes >= limits.minutes);
+  return (
+    <p className={cn("mt-2 text-xs", full ? "text-warning" : "text-fg-muted")} aria-label={t("knowledge.usage")}>
+      {parts.join(" · ")}
+    </p>
   );
 }
 

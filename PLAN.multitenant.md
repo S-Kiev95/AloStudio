@@ -372,6 +372,12 @@ el tope suma IA y WhatsApp; Basic USD 5, Pro USD 15, Max USD 40.
   las respuestas dentro de las 24 h siguen). WhatsApp suma solo si Meta
   factura la cuenta en USD (no hay tipo de cambio); si no, cuenta solo IA
   y queda en el log. Los topes que pone un admin en Gastos siguen además.
+- **Base de conocimiento (F19, 2026-12-02):** `knowledge_documents`,
+  `knowledge_mb` y `knowledge_minutes` (audio y video leídos en el mes,
+  contados de las filas de Gastos). Basic 50 / 200 / 60, Pro 300 / 1024 /
+  300, Max 1000 / 3072 / 600, cargados en sandbox. Sin la clave, sin tope;
+  `0` minutos, sin audios ni videos. Subir de más responde **422** con
+  el motivo; un archivo que empieza bajo el tope de minutos se lee entero.
 - **Pantallas:** el 403 se muestra traducido ("Tu plan no incluye esto…")
   y Facturación muestra el consumo del mes contra el tope.
 - Tests en `test_billing_polar.py` y `billing.test.tsx`; probado en la

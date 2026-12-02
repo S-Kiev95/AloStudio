@@ -61,6 +61,8 @@ const PURPOSE_KEYS = new Set([
   "email_design",
   "decisions",
   "voice_transcription",
+  "knowledge_transcription",
+  "knowledge_ocr",
 ]);
 
 const PROVIDER_KEYS = new Set([

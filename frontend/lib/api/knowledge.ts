@@ -50,6 +50,15 @@ export type KnowledgeResult = {
   content: string;
 };
 
+/** What the account uses, with the plan's caps (null: no cap; 0: not
+ *  included). Minutes are of audio and video read this month. */
+export type KnowledgeUsage = {
+  documents: number;
+  bytes: number;
+  minutes: number;
+  limits: { documents: number | null; mb: number | null; minutes: number | null };
+};
+
 /** Who searched: the chat or voice AI, an MCP client, a test in the panel. */
 export type KnowledgeVia = "chat" | "voice" | "mcp" | "panel";
 
@@ -216,6 +225,15 @@ export function useKnowledgeText(accountId: string, id: number | null) {
     queryFn: async () =>
       (await apiFetch<{ pieces: KnowledgePiece[] }>(`${base(accountId)}/${id}/text`)).pieces,
     enabled: id !== null,
+  });
+}
+
+/** Documents, megabytes and minutes against the plan's caps. Under the
+ *  list's key, so uploading or deleting refreshes it. */
+export function useKnowledgeUsage(accountId: string) {
+  return useQuery({
+    queryKey: [...listKey(accountId), "usage"],
+    queryFn: () => apiFetch<KnowledgeUsage>(`${base(accountId)}/usage`),
   });
 }
 
