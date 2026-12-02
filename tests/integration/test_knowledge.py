@@ -351,9 +351,12 @@ async def test_meaning_finds_it_without_the_words_and_keeps_the_permissions(
     base = f"/api/v1/accounts/{owner.account.id}/knowledge"
     monkeypatch.setattr(get_settings(), "embeddings_service_url", "http://embeddings.test")
     near = [1.0] + [0.0] * 767
+    # Cosine distance 0.1 from ``near``: inside the 0.35 cut, but farther
+    # than 0.06 from the best piece, so it stays out.
+    far = [0.9, (1 - 0.81) ** 0.5] + [0.0] * 766
 
     async def fake_embed(texts, *, task, titles=None):
-        return [near for _ in texts]
+        return [far if "verano" in text else near for text in texts]
 
     async def fake_embed_one(text, *, task, title=None):
         return near
@@ -374,11 +377,14 @@ async def test_meaning_finds_it_without_the_words_and_keeps_the_permissions(
         contact_id=ana.id,
         team="all",
     )
+    await _upload(
+        client, base, h, "verano.txt", b"Cursos de verano en la playa.", customers="all", team="all"
+    )
     await _read_all(db_session)
     chunks = (
         await db_session.exec(select(KnowledgeChunk).where(KnowledgeChunk.account_id == owner.account.id))
     ).all()
-    assert all(c.embedding is not None for c in chunks)
+    assert len(chunks) == 3 and all(c.embedding is not None for c in chunks)
 
     for_luis = await knowledge.search(db_session, Viewer.for_customer(owner.account.id, luis.id), "¿cuándo abren?")
     assert _titles(for_luis) == {"horario"}
