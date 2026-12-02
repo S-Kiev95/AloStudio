@@ -20,6 +20,7 @@ from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field
 
 from app.core.base_model import TimestampMixin
@@ -45,6 +46,15 @@ TEAM_SCOPES = (TEAM_ALL, TEAM_SOME, TEAM_ADMINS)
 # Whisper, low priority; ``app.workers.transcription``).
 READER_TEXT = "text"
 READER_MEDIA = "media"
+
+# Who searched (:class:`KnowledgeQuery`): the AI that chats with customers,
+# the voice one, an MCP client (the panel's Agent, an app, a token) or a
+# person trying it in Ajustes.
+VIA_CHAT = "chat"
+VIA_VOICE = "voice"
+VIA_MCP = "mcp"
+VIA_PANEL = "panel"
+VIAS = (VIA_CHAT, VIA_VOICE, VIA_MCP, VIA_PANEL)
 
 
 class KnowledgeDocument(TimestampMixin, table=True):
@@ -146,6 +156,42 @@ class KnowledgeChunk(TimestampMixin, table=True):
     )
 
 
+class KnowledgeQuery(TimestampMixin, table=True):
+    """A search that found something: who asked, for which customer, what,
+    and which documents it read from. Searches that find nothing are not
+    kept. Goes with the account and with the contact."""
+
+    __tablename__ = "knowledge_queries"
+    __table_args__ = (
+        Index("ix_knowledge_queries_account", "account_id", "created_at"),
+        Index("ix_knowledge_queries_documents", "document_ids", postgresql_using="gin"),
+    )
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    account_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    via: str = Field(sa_column=Column(String(16), nullable=False))
+    # The person who asked (MCP as a person, a test in the panel).
+    user_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
+    )
+    # The customer the answer was for.
+    contact_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=True),
+    )
+    query: str = Field(sa_column=Column(Text, nullable=False))
+    document_ids: list[int] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default="[]")
+    )
+
+
 __all__ = [
     "CUSTOMERS_ALL",
     "CUSTOMERS_CONTACT",
@@ -162,7 +208,13 @@ __all__ = [
     "TEAM_ALL",
     "TEAM_SCOPES",
     "TEAM_SOME",
+    "VIAS",
+    "VIA_CHAT",
+    "VIA_MCP",
+    "VIA_PANEL",
+    "VIA_VOICE",
     "KnowledgeChunk",
     "KnowledgeDocument",
     "KnowledgeGrant",
+    "KnowledgeQuery",
 ]

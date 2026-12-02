@@ -3,6 +3,7 @@
 import {
   BookOpen,
   FileAudio,
+  History,
   FileImage,
   FileText,
   FileVideo,
@@ -25,11 +26,13 @@ import { useAgents } from "@/lib/api/account";
 import {
   KNOWLEDGE_ACCEPT,
   type KnowledgeDocument,
+  type KnowledgeQueryRow,
   type KnowledgeResult,
   type KnowledgeSearchAs,
   type KnowledgeStatus,
   useDeleteKnowledge,
   useKnowledgeDocuments,
+  useKnowledgeQueries,
   useKnowledgeSearch,
   useKnowledgeText,
   knowledgeMaxBytes,
@@ -40,7 +43,8 @@ import {
 import { formatBytes } from "@/lib/api/media";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import { useTeams } from "@/lib/api/teams";
-import { useT } from "@/lib/i18n/provider";
+import { INTL_TAGS } from "@/lib/i18n/config";
+import { useLocale, useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 
@@ -116,13 +120,16 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
   );
 }
 
-function UploadForm({ accountId }: { accountId: string }) {
+/** The upload form; on a contact's card (`contact`) the document is that
+ *  customer's and only the team part is chosen. */
+export function UploadForm({ accountId, contact }: { accountId: string; contact?: PickedContact }) {
   const t = useT();
   const upload = useUploadKnowledge(accountId);
   const fileRef = useRef<HTMLInputElement>(null);
+  const initial: AudienceValue = contact ? { ...EMPTY_AUDIENCE, customers: "contact", contact } : EMPTY_AUDIENCE;
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [audience, setAudience] = useState<AudienceValue>(EMPTY_AUDIENCE);
+  const [audience, setAudience] = useState<AudienceValue>(initial);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
@@ -139,7 +146,7 @@ function UploadForm({ accountId }: { accountId: string }) {
       setDone(true);
       setFile(null);
       setTitle("");
-      setAudience(EMPTY_AUDIENCE);
+      setAudience(initial);
       if (fileRef.current) fileRef.current.value = "";
     } catch (err) {
       setProblem(errorMessage(err, t("knowledge.saveFailed")));
@@ -176,7 +183,13 @@ function UploadForm({ accountId }: { accountId: string }) {
           />
         </div>
       </div>
-      <AudienceFields accountId={accountId} idPrefix="kb-new" value={audience} onChange={setAudience} />
+      <AudienceFields
+        accountId={accountId}
+        idPrefix="kb-new"
+        value={audience}
+        onChange={setAudience}
+        lockCustomer={contact !== undefined}
+      />
       {problem ? (
         <p role="alert" className="text-sm text-danger">
           {problem}
@@ -245,7 +258,7 @@ function DocIcon({ filename }: { filename: string }) {
   return <Icon className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden />;
 }
 
-function DocumentRow({
+export function DocumentRow({
   accountId,
   doc,
   isAdmin,
@@ -260,6 +273,7 @@ function DocumentRow({
   const remove = useDeleteKnowledge(accountId);
   const reprocess = useReprocessKnowledge(accountId);
   const [showText, setShowText] = useState(false);
+  const [showQueries, setShowQueries] = useState(false);
   const [editing, setEditing] = useState<AudienceValue | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const text = useKnowledgeText(accountId, showText ? doc.id : null);
@@ -337,6 +351,16 @@ function DocumentRow({
           ) : null}
           {isAdmin ? (
             <>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowQueries((v) => !v)}
+                aria-expanded={showQueries}
+                aria-label={t("knowledge.queries")}
+                title={t("knowledge.queries")}
+              >
+                <History className="h-4 w-4" aria-hidden />
+              </Button>
               <Button size="sm" variant="ghost" onClick={startEditing}>
                 {t("knowledge.editAudience")}
               </Button>
@@ -389,6 +413,8 @@ function DocumentRow({
         </div>
       ) : null}
 
+      {showQueries ? <QueriesList accountId={accountId} documentId={doc.id} /> : null}
+
       {showText ? (
         <div className="max-h-80 space-y-3 overflow-y-auto rounded-md border border-glass bg-surface-2/40 p-3 text-sm">
           {text.isLoading ? (
@@ -408,6 +434,62 @@ function DocumentRow({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** Who searched what and got this document: the latest ones. */
+function QueriesList({ accountId, documentId }: { accountId: string; documentId: number }) {
+  const t = useT();
+  const locale = useLocale();
+  const agents = useAgents(accountId);
+  const queries = useKnowledgeQueries(accountId, documentId);
+
+  function who(q: KnowledgeQueryRow): string {
+    const parts: string[] = [t(`knowledge.via.${q.via}` as MessageKey)];
+    if (q.user_id !== null) {
+      const agent = agents.data?.find((x) => x.id === q.user_id);
+      if (agent) parts.push(agent.available_name || agent.name);
+    }
+    if (q.contact_id !== null) {
+      parts.push(
+        t("knowledge.forContact", {
+          name: q.contact_name || t("conversations.contact.fallbackName", { id: q.contact_id }),
+        }),
+      );
+    }
+    return parts.join(" · ");
+  }
+
+  return (
+    <div className="space-y-2 rounded-md border border-glass bg-surface-2/40 p-3 text-sm">
+      <p className="text-xs text-fg-muted">{t("knowledge.queriesHint")}</p>
+      {queries.isLoading ? (
+        <p className="text-fg-muted">{t("common.loading")}</p>
+      ) : queries.isError ? (
+        <p role="alert" className="text-danger">
+          {t("knowledge.queriesFailed")}
+        </p>
+      ) : (queries.data ?? []).length === 0 ? (
+        <p className="text-fg-muted">{t("knowledge.queriesEmpty")}</p>
+      ) : (
+        <ul className="max-h-64 space-y-2 overflow-y-auto" aria-label={t("knowledge.queries")}>
+          {(queries.data ?? []).map((q) => (
+            <li key={q.id} className="space-y-0.5">
+              <p className="text-fg">«{q.query}»</p>
+              <p className="text-xs text-fg-muted">
+                {who(q)}
+                {q.created_at
+                  ? ` · ${new Date(q.created_at * 1000).toLocaleString(INTL_TAGS[locale], {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    })}`
+                  : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

@@ -254,6 +254,7 @@ class ContactMergeAction:
 
         await self._merge_contact_inboxes()
         await self._merge_contact_notes()
+        await self._merge_knowledge()
         await self._merge_and_remove_mergee()
         return self.base
 
@@ -283,6 +284,12 @@ class ContactMergeAction:
             )
             .values(contact_id=self.base.id)
         )
+
+    async def _merge_knowledge(self) -> None:
+        # The mergee's documents (its contract…) would go with it (F19).
+        from app.domains.knowledge.service import reassign_contact
+
+        await reassign_contact(self.session, mergee_id=self.mergee.id, base_id=self.base.id)
 
     async def _merge_and_remove_mergee(self) -> None:
         """Deep-merge mergee → base then delete mergee.

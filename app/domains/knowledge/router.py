@@ -29,7 +29,7 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.knowledge import service as svc
-from app.domains.knowledge.models import READER_MEDIA, KnowledgeChunk, KnowledgeDocument
+from app.domains.knowledge.models import READER_MEDIA, VIA_PANEL, KnowledgeChunk, KnowledgeDocument
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/knowledge", tags=["knowledge"])
 
@@ -76,11 +76,14 @@ def present(
 
 
 async def _contact_names(session: AsyncSession, docs: list[KnowledgeDocument]) -> dict[int, str]:
+    return await _names_of(session, {d.contact_id for d in docs if d.contact_id is not None})
+
+
+async def _names_of(session: AsyncSession, ids: set[int]) -> dict[int, str]:
     from sqlmodel import col, select
 
     from app.domains.contacts.models import Contact
 
-    ids = {d.contact_id for d in docs if d.contact_id is not None}
     if not ids:
         return {}
     rows = (await session.exec(select(Contact.id, Contact.name).where(col(Contact.id).in_(ids)))).all()
@@ -195,8 +198,37 @@ async def destroy(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     document = await svc.get_document(session, await _viewer(session, ctx), document_id)
-    await svc.delete_document(session, document)
+    url = await svc.delete_document(session, document)
+    # The file goes once the row is gone for good.
+    await session.commit()
+    await svc.delete_files([url])
     return {"deleted": document_id}
+
+
+@router.get("/{document_id}/queries")
+async def queries(
+    document_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Who searched what and got this document (the latest ones)."""
+    document = await svc.get_document(session, await _viewer(session, ctx), document_id)
+    rows = await svc.queries_of(session, document)
+    names = await _names_of(session, {q.contact_id for q in rows if q.contact_id is not None})
+    return {
+        "queries": [
+            {
+                "id": q.id,
+                "via": q.via,
+                "user_id": q.user_id,
+                "contact_id": q.contact_id,
+                "contact_name": names.get(q.contact_id) if q.contact_id is not None else None,
+                "query": q.query,
+                "created_at": _unix(q.created_at),
+            }
+            for q in rows
+        ]
+    }
 
 
 @router.post("/{document_id}/reprocess")
@@ -282,4 +314,6 @@ async def search(
                     status_code=404, detail={"message": "No se encontró el usuario."}
                 )
             viewer = await svc.Viewer.for_user(session, ctx.account.id, body.as_user_id)  # type: ignore[arg-type]
-    return {"results": await svc.search(session, viewer, body.q)}
+    return {
+        "results": await svc.search(session, viewer, body.q, via=VIA_PANEL, asked_by=ctx.user.id)
+    }

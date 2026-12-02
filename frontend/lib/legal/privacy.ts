@@ -15,7 +15,7 @@ import type { LegalSection } from "./operator";
 
 export { OPERATOR } from "./operator";
 
-export const PRIVACY_LAST_UPDATED = "29 de noviembre de 2026";
+export const PRIVACY_LAST_UPDATED = "2 de diciembre de 2026";
 
 export type PrivacySection = LegalSection;
 
@@ -73,6 +73,14 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
       "Según el permiso otorgado, el asistente puede consultar o modificar conversaciones, notas internas, contactos y empresas (nombre, teléfono, correo, historial comercial y estado de cuenta), turnos, métricas y publicaciones de la cuenta elegida.",
       "Lo que el asistente consulta viaja al proveedor de ese asistente, bajo la cuenta y el acuerdo que la organización o la persona tiene con él, y se rige por sus propias políticas. AloStudio no recibe ni guarda las credenciales de esas suscripciones. Algunos planes personales de esos proveedores usan las conversaciones para entrenar sus modelos salvo que se desactive esa opción: el compromiso de no entrenar modelos de esta política alcanza a AloStudio, no a los asistentes que la organización decide conectar.",
       "AloStudio registra cada herramienta que usa un asistente externo (fecha, persona, aplicación, herramienta y resultado) y marca en la bandeja los mensajes enviados a través de él. En las cuentas nuevas, los mensajes que redacta un asistente quedan como borrador hasta que una persona los envía. El acceso se puede revocar en cualquier momento desde Ajustes → Apps OAuth o Ajustes → API y MCP, con efecto inmediato.",
+    ],
+  },
+  {
+    title: "Base de conocimiento",
+    paragraphs: [
+      "La organización puede subir documentos propios, como listas de precios, reglamentos, contratos o grabaciones, para que sus agentes de inteligencia artificial respondan con ellos. Se leen en el servidor de la instalación: el texto de imágenes y escaneos con reconocimiento de texto, y lo que se dice en audios y videos con un modelo de transcripción que corre en el mismo servidor. Para leerlos no se envían a servicios externos.",
+      "Cada documento indica qué clientes y qué personas del equipo pueden usarlo. Un documento de un cliente sólo se usa al hablar con ese cliente. Los fragmentos que un agente consulta para responder viajan al servicio de inteligencia artificial que la organización activó, igual que el resto de la conversación.",
+      "Se registra cada búsqueda que encuentra algo: qué agente o persona preguntó, para qué cliente, la pregunta y los documentos usados. Ese registro lo ven los administradores de la cuenta. Al borrar un documento se borra su archivo, y al borrar un contacto se borran sus documentos y sus búsquedas.",
     ],
   },
   {

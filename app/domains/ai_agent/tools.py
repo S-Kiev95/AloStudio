@@ -30,6 +30,7 @@ from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.ai_agent.gate import AiConfig
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import Conversation
+from app.domains.knowledge.models import VIA_CHAT
 
 log = logging.getLogger(__name__)
 
@@ -194,6 +195,8 @@ class ToolRun:
     live: bool
     # The account has documents this customer may read (F19).
     knowledge: bool = False
+    # Who searches the documents, for their record: the chat or the voice AI.
+    via: str = VIA_CHAT
     # Writes done (live) or proposed (shadow), as lines for people.
     actions: list[str] = field(default_factory=list)
 
@@ -608,7 +611,7 @@ async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str,
     if not query:
         raise _Refused("Decí qué buscar.")
     viewer = Viewer.for_customer(run.conversation.account_id, run.conversation.contact_id)
-    return await search_for_model(session, viewer, query)
+    return await search_for_model(session, viewer, query, via=run.via)
 
 
 _HANDLERS = {

@@ -5,6 +5,7 @@ export const contacts: Strings<typeof es> = {
   tabs: {
     info: "Informationen",
     notes: "Notizen",
+    documents: "Dokumente",
     inboxes: "Posteingänge",
   },
   back: "Zurück zu den Kontakten",

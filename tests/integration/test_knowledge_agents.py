@@ -8,6 +8,7 @@ import json
 from typing import Any
 
 import pytest
+from sqlmodel import select
 
 from app.core import llm
 from app.core.config import get_settings
@@ -15,6 +16,7 @@ from app.domains.ai_agent import service as ai
 from app.domains.calls import voice
 from app.domains.contacts.models import Contact
 from app.domains.knowledge import service as knowledge
+from app.domains.knowledge.models import KnowledgeQuery
 from tests.integration import test_knowledge as knowledge_tests
 from tests.integration import test_voice_tools as voice_tool_tests
 from tests.integration.test_ai_agent import (
@@ -59,6 +61,16 @@ def recorder(monkeypatch) -> Recorder:
     monkeypatch.setattr(get_settings(), "openai_api_key", "sk-test")
     monkeypatch.setattr(llm, "chat_completion", fake)
     return fake
+
+
+async def _queries(db_session, account_id: int) -> list[KnowledgeQuery]:
+    return list(
+        (
+            await db_session.exec(
+                select(KnowledgeQuery).where(KnowledgeQuery.account_id == account_id).order_by(KnowledgeQuery.id)
+            )
+        ).all()
+    )
 
 
 async def _doc(db_session, account_id: int, filename: str, text: str, **audience: Any):
@@ -114,6 +126,12 @@ async def test_the_chat_ai_searches_only_its_customers_documents(db_session, sto
     result = json.loads(recorder.calls[1][-1]["content"])
     assert [r["document"] for r in result["results"]] == ["Contrato de Ana"]
     assert "9999" not in recorder.calls[1][-1]["content"]
+    # Kept: the chat AI read Ana's contract for Ana (paso 5).
+    [kept] = await _queries(db_session, owner.account.id)
+    ana_doc = (await knowledge.list_documents(db_session, knowledge.Viewer(account_id=owner.account.id, is_admin=True)))
+    ana_id = next(d.id for d in ana_doc if d.title == "Contrato de Ana")
+    assert (kept.via, kept.contact_id, kept.user_id, kept.document_ids) == ("chat", conv.contact_id, None, [ana_id])
+    assert kept.query == "cuota mensual contrato"
 
 
 async def test_without_documents_for_the_customer_the_tool_is_not_offered(
@@ -169,6 +187,8 @@ async def test_the_voice_ai_searches_for_the_caller(db_session, seeded, voice_re
         arguments={"query": "¿a qué hora atienden?"},
     )
     assert [r["document"] for r in result["results"]] == ["Reglamento"]
+    [kept] = await _queries(db_session, account_id)
+    assert (kept.via, kept.contact_id) == ("voice", _call_row.contact_id)
 
 
 async def test_without_documents_the_voice_ai_has_no_such_tool(db_session, seeded, voice_ready, queued, store):
@@ -221,6 +241,14 @@ async def test_mcp_searches_with_the_users_permissions(db_session, store):
     assert await titles(owner.user, user_scoped=True) == {"Horario", "Comisiones", "Márgenes"}
     # An account MCP token keeps the whole account, as every tool does.
     assert await titles(other, user_scoped=False) == {"Horario", "Comisiones", "Márgenes"}
+    # Who asked: the person, or nobody in particular for an account token.
+    kept = await _queries(db_session, account_id)
+    assert [(q.via, q.user_id, q.contact_id) for q in kept] == [
+        ("mcp", seller.id, None),
+        ("mcp", other.id, None),
+        ("mcp", owner.user.id, None),
+        ("mcp", None, None),
+    ]
 
     listed = await _mcp(
         db_session, other, owner.account, user_scoped=True, tool="list_knowledge_documents", args={}

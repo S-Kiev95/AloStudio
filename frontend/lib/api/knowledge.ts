@@ -50,6 +50,20 @@ export type KnowledgeResult = {
   content: string;
 };
 
+/** Who searched: the chat or voice AI, an MCP client, a test in the panel. */
+export type KnowledgeVia = "chat" | "voice" | "mcp" | "panel";
+
+/** A search that read from a document: who asked, for which customer. */
+export type KnowledgeQueryRow = {
+  id: number;
+  via: KnowledgeVia;
+  user_id: number | null;
+  contact_id: number | null;
+  contact_name: string | null;
+  query: string;
+  created_at: number | null;
+};
+
 /** «Probar la búsqueda como…»: yourself, a user, a customer or any customer. */
 export type KnowledgeSearchAs =
   | { kind: "me" }
@@ -105,12 +119,18 @@ function busy(docs: KnowledgeDocument[] | undefined): boolean {
   return (docs ?? []).some((d) => d.status === "pending" || d.status === "processing");
 }
 
-/** The documents the user may read; refreshes while any is being read. */
-export function useKnowledgeDocuments(accountId: string) {
+/** The documents the user may read, or one customer's (the contact's
+ *  card); refreshes while any is being read. */
+export function useKnowledgeDocuments(accountId: string, contactId?: number) {
   return useQuery({
-    queryKey: listKey(accountId),
+    queryKey:
+      contactId === undefined ? listKey(accountId) : [...listKey(accountId), "contact", contactId],
     queryFn: async () =>
-      (await apiFetch<{ documents: KnowledgeDocument[] }>(base(accountId))).documents,
+      (
+        await apiFetch<{ documents: KnowledgeDocument[] }>(
+          contactId === undefined ? base(accountId) : `${base(accountId)}?contact_id=${contactId}`,
+        )
+      ).documents,
     refetchInterval: (query) => (busy(query.state.data) ? 4000 : false),
   });
 }
@@ -195,6 +215,16 @@ export function useKnowledgeText(accountId: string, id: number | null) {
     queryKey: ["knowledge", accountId, "text", id],
     queryFn: async () =>
       (await apiFetch<{ pieces: KnowledgePiece[] }>(`${base(accountId)}/${id}/text`)).pieces,
+    enabled: id !== null,
+  });
+}
+
+/** The latest searches that read from a document (administrators). */
+export function useKnowledgeQueries(accountId: string, id: number | null) {
+  return useQuery({
+    queryKey: ["knowledge", accountId, "queries", id],
+    queryFn: async () =>
+      (await apiFetch<{ queries: KnowledgeQueryRow[] }>(`${base(accountId)}/${id}/queries`)).queries,
     enabled: id !== null,
   });
 }

@@ -527,10 +527,12 @@ async def run_tool(
     conversation = await session.get(Conversation, call.conversation_id)
     if row is None or conversation is None or name not in VOICE_TOOLS:
         return {"error": f"La herramienta {name} no existe."}
+    from app.domains.knowledge.models import VIA_VOICE
+
     # Offered only when there were documents for the caller; who may read
     # what is decided again in the search, from the call's contact.
     run = ai_tools.ToolRun(
-        conversation=conversation, config=tool_config(row), live=True, knowledge=True
+        conversation=conversation, config=tool_config(row), live=True, knowledge=True, via=VIA_VOICE
     )
     result = await ai_tools.run_tool(session, run, name, arguments)
     log.info(
