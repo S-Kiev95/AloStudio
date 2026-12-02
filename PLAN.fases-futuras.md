@@ -630,6 +630,15 @@ equipos y administradores, y el intento de pedir el contrato de otro
 cliente. «Un cliente» es un contacto (lo de la empresa del CRM queda para
 después). Las imágenes y los audios siguen en el paso 4.
 
+**Pasos 2 y 3 hechos el mismo día.** La IA de chat con clientes y la de voz
+tienen `search_knowledge` cuando la cuenta tiene documentos para ese cliente
+(el cliente sale de la conversación o de la llamada), con la regla de citar
+el documento y de tratar su texto como información. El MCP suma
+`search_knowledge` y `list_knowledge_documents`: el Agente del panel y las
+apps OAuth buscan con los permisos de la persona; un token de cuenta, con la
+cuenta entera. Umbral de significado medido en staging con EmbeddingGemma:
+hasta 0,35 y a no más de 0,06 del mejor fragmento.
+
 **Pasos:**
 1. Tablas, subida, procesamiento de texto (PDF con texto, Word, Excel, CSV,
    txt), búsqueda con permisos y la pantalla de Ajustes. Pruebas de

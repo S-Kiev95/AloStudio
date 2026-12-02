@@ -42,6 +42,7 @@ TOOL_CONTACT = "save_contact_details"
 TOOL_STAGE = "set_contact_stage"
 TOOL_LABEL = "add_label"
 TOOL_OPPORTUNITY = "create_opportunity"
+TOOL_KNOWLEDGE = "search_knowledge"
 
 RESULT_LIMIT = 6000
 ARTICLE_TEXT_LIMIT = 1500
@@ -90,6 +91,15 @@ _READ_SPECS = [
         [],
     ),
 ]
+# Offered only when the account has documents this customer may read (F19).
+_KNOWLEDGE_SPEC = _spec(
+    TOOL_KNOWLEDGE,
+    "Busca en los documentos del negocio (listas de precios, reglamentos, condiciones, "
+    "contratos) los fragmentos que este cliente puede ver. Usala para preguntas del "
+    "negocio que no estén en las instrucciones, y al responder decí de qué documento sale.",
+    {"query": {"type": "string", "description": "Qué buscar, con las palabras del cliente."}},
+    ["query"],
+)
 _HANDOFF_SPEC = _spec(
     TOOL_HANDOFF,
     "Pasa la conversación a una persona del equipo. Usala cuando el cliente lo pide, "
@@ -164,9 +174,10 @@ _CRM_SPECS = [
 ]
 
 
-def specs_for(config: AiConfig) -> list[dict[str, Any]]:
-    """The tools this bot offers the model."""
-    specs = [*_READ_SPECS, _HANDOFF_SPEC]
+def specs_for(config: AiConfig, *, knowledge: bool = False) -> list[dict[str, Any]]:
+    """The tools this bot offers the model; ``knowledge``: the account has
+    documents for this customer (F19)."""
+    specs = [*_READ_SPECS, *([_KNOWLEDGE_SPEC] if knowledge else []), _HANDOFF_SPEC]
     if config.can_book:
         specs += _BOOKING_SPECS
     if config.can_update_crm:
@@ -181,6 +192,8 @@ class ToolRun:
     conversation: Conversation
     config: AiConfig
     live: bool
+    # The account has documents this customer may read (F19).
+    knowledge: bool = False
     # Writes done (live) or proposed (shadow), as lines for people.
     actions: list[str] = field(default_factory=list)
 
@@ -200,7 +213,7 @@ async def run_tool(
     """Run one tool inside a savepoint: a failure goes back to the model and
     leaves nothing behind."""
     handler = _HANDLERS.get(name)
-    offered = {s["function"]["name"] for s in specs_for(run.config)}
+    offered = {s["function"]["name"] for s in specs_for(run.config, knowledge=run.knowledge)}
     if handler is None or name not in offered:
         return {"error": f"La herramienta {name} no existe."}
     savepoint = await session.begin_nested()
@@ -586,8 +599,21 @@ async def _create_opportunity(session: AsyncSession, run: ToolRun, args: dict[st
     return {"created": True, "title": title}
 
 
+async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
+    """The account's documents, as this customer may read them (F19): the
+    customer comes from the conversation, never from the model."""
+    from app.domains.knowledge.service import Viewer, search_for_model
+
+    query = str(args.get("query") or "").strip()
+    if not query:
+        raise _Refused("Decí qué buscar.")
+    viewer = Viewer.for_customer(run.conversation.account_id, run.conversation.contact_id)
+    return await search_for_model(session, viewer, query)
+
+
 _HANDLERS = {
     TOOL_SEARCH: _search_help_center,
+    TOOL_KNOWLEDGE: _search_knowledge,
     TOOL_PRODUCTS: _products,
     TOOL_FREE_TIMES: _list_free_times,
     TOOL_BOOK: _book,
@@ -598,4 +624,4 @@ _HANDLERS = {
 }
 
 
-__all__ = ["TOOL_HANDOFF", "ToolRun", "dump", "run_tool", "specs_for"]
+__all__ = ["TOOL_HANDOFF", "TOOL_KNOWLEDGE", "ToolRun", "dump", "run_tool", "specs_for"]
