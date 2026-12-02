@@ -255,6 +255,7 @@ class ContactMergeAction:
         await self._merge_contact_inboxes()
         await self._merge_contact_notes()
         await self._merge_knowledge()
+        await self._merge_owned_rows()
         await self._merge_and_remove_mergee()
         return self.base
 
@@ -290,6 +291,56 @@ class ContactMergeAction:
         from app.domains.knowledge.service import reassign_contact
 
         await reassign_contact(self.session, mergee_id=self.mergee.id, base_id=self.base.id)
+
+    async def _merge_owned_rows(self) -> None:
+        """The mergee's appointments, CRM records, surveys, calls and
+        lifecycle move to the base. Deleting the mergee would otherwise drop
+        them (``ondelete=CASCADE``: appointments, payments, surveys,
+        lifecycle) or leave them without a contact (``SET NULL``: calls,
+        opportunities, activities). Where a contact has at most one (its
+        lifecycle stage, its handoff rule), the base's wins, as with its
+        attributes; the mergee's goes with it."""
+        from app.domains.appointments.models import Appointment
+        from app.domains.calls.models import Call
+        from app.domains.crm.models import CrmActivity, CrmOpportunity, CrmPayment
+        from app.domains.csat.models import CsatSurveyResponse
+        from app.domains.handoff.models import HandoffRule
+        from app.domains.lifecycle.models import ContactLifecycle, LifecycleChange
+
+        for model in (
+            Appointment,
+            Call,
+            CrmActivity,
+            CrmOpportunity,
+            CrmPayment,
+            CsatSurveyResponse,
+            LifecycleChange,
+        ):
+            await self.session.exec(
+                update(model)
+                .where(model.contact_id == self.mergee.id)  # type: ignore[arg-type]
+                .values(contact_id=self.base.id)
+            )
+
+        base_stage = await self.session.get(ContactLifecycle, self.base.id)
+        if base_stage is None:
+            await self.session.exec(
+                update(ContactLifecycle)
+                .where(ContactLifecycle.contact_id == self.mergee.id)  # type: ignore[arg-type]
+                .values(contact_id=self.base.id)
+            )
+
+        base_rule = (
+            await self.session.exec(
+                select(HandoffRule.id).where(HandoffRule.contact_id == self.base.id)
+            )
+        ).first()
+        if base_rule is None:
+            await self.session.exec(
+                update(HandoffRule)
+                .where(HandoffRule.contact_id == self.mergee.id)  # type: ignore[arg-type]
+                .values(contact_id=self.base.id)
+            )
 
     async def _merge_and_remove_mergee(self) -> None:
         """Deep-merge mergee → base then delete mergee.
