@@ -1,6 +1,17 @@
 "use client";
 
-import { BookOpen, FileText, RefreshCw, Search, Trash2, Upload, Users } from "lucide-react";
+import {
+  BookOpen,
+  FileAudio,
+  FileImage,
+  FileText,
+  FileVideo,
+  RefreshCw,
+  Search,
+  Trash2,
+  Upload,
+  Users,
+} from "lucide-react";
 import { useRef, useState } from "react";
 
 import { ContactPicker, type PickedContact } from "@/components/crm/contact-picker";
@@ -13,7 +24,6 @@ import { Select } from "@/components/ui/select";
 import { useAgents } from "@/lib/api/account";
 import {
   KNOWLEDGE_ACCEPT,
-  KNOWLEDGE_MAX_BYTES,
   type KnowledgeDocument,
   type KnowledgeResult,
   type KnowledgeSearchAs,
@@ -22,6 +32,7 @@ import {
   useKnowledgeDocuments,
   useKnowledgeSearch,
   useKnowledgeText,
+  knowledgeMaxBytes,
   useReprocessKnowledge,
   useUpdateKnowledge,
   useUploadKnowledge,
@@ -118,7 +129,8 @@ function UploadForm({ accountId }: { accountId: string }) {
   async function submit() {
     setDone(false);
     if (!file) return setProblem(t("knowledge.needFile"));
-    if (file.size > KNOWLEDGE_MAX_BYTES) return setProblem(t("knowledge.tooBig"));
+    const limit = knowledgeMaxBytes(file.name);
+    if (file.size > limit) return setProblem(t("knowledge.tooBig", { mb: limit / (1024 * 1024) }));
     const missing = audienceProblem(audience);
     if (missing) return setProblem(t(missing as MessageKey));
     setProblem(null);
@@ -220,6 +232,19 @@ function AudienceSummary({ accountId, doc }: { accountId: string; doc: Knowledge
   );
 }
 
+/** The kind of file at a glance: a recording, a picture or a document. */
+function DocIcon({ filename }: { filename: string }) {
+  const name = filename.toLowerCase();
+  const Icon = /\.(mp3|m4a|wav|ogg|oga|opus|aac|flac)$/.test(name)
+    ? FileAudio
+    : /\.(mp4|mov|m4v|webm|mkv|avi)$/.test(name)
+      ? FileVideo
+      : /\.(png|jpe?g|webp|tiff?|bmp)$/.test(name)
+        ? FileImage
+        : FileText;
+  return <Icon className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden />;
+}
+
 function DocumentRow({
   accountId,
   doc,
@@ -283,7 +308,7 @@ function DocumentRow({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
-            <FileText className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden />
+            <DocIcon filename={doc.filename} />
             <span className="truncate">{doc.title}</span>
             <span className={cn("rounded-pill border px-2 py-0.5 text-[11px] font-medium", status.tone)}>
               {t(status.key)}
@@ -291,6 +316,9 @@ function DocumentRow({
           </p>
           <p className="text-xs text-fg-muted">
             {doc.filename} · {formatBytes(doc.size_bytes)}
+            {doc.duration_seconds
+              ? ` · ${t("knowledge.minutes", { n: Math.max(1, Math.round(doc.duration_seconds / 60)) })}`
+              : ""}
             {doc.status === "ready" ? ` · ${t("knowledge.pieces", { n: doc.chunks_count })}` : ""}
           </p>
           <AudienceSummary accountId={accountId} doc={doc} />
@@ -299,6 +327,7 @@ function DocumentRow({
               {doc.error}
             </p>
           ) : null}
+          {doc.status === "ready" && doc.error ? <p className="text-xs text-warning">{doc.error}</p> : null}
         </div>
         <div className="flex flex-wrap gap-1">
           {doc.status === "ready" ? (

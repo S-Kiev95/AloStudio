@@ -55,7 +55,7 @@ def store(monkeypatch) -> dict[str, bytes]:
             raise httpx.HTTPStatusError("missing", request=request, response=httpx.Response(404, request=request))
         return files[url]
 
-    async def no_queue(document_id: int) -> None:
+    async def no_queue(document_id: int, *, media: bool = False) -> None:
         return None
 
     monkeypatch.setattr("app.domains.uploads.service.store_upload_blob", fake_store)
@@ -301,7 +301,7 @@ async def test_uploads_are_checked(client, db_session, store):
         assert r.status_code == 422, r.text
         return r.json()["message"]
 
-    assert "Por ahora se leen" in await message("virus.exe", b"MZ", customers="all", team="all")
+    assert "Se leen PDF" in await message("virus.exe", b"MZ", customers="all", team="all")
     assert "vacío" in await message("vacio.txt", b"", customers="all", team="all")
     assert "cliente" in await message("c.txt", b"hola", customers="contact", team="all")
     assert "cliente" in await message("c.txt", b"hola", customers="contact", contact_id=foreign.id, team="all")

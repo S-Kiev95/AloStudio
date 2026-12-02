@@ -1,9 +1,12 @@
-"""The account's knowledge base: upload, read, search (F19, paso 1).
+"""The account's knowledge base: upload, read, search (F19).
 
 Upload stores the file in the object store and leaves the document
-``pending``; the worker reads it (:func:`process_document`): text by page,
+``pending``; a worker reads it (:func:`process_document`): text by page,
 paragraph or row, pieces of ~600 words and, when EmbeddingGemma is set up,
-a vector per piece. Search is hybrid like the conversation search (F8):
+a vector per piece. Text is read by the main worker; images, scans, audio
+and video by the media worker (``reader == "media"``: OCR and Whisper, low
+priority, one at a time), and a PDF that turns out to have scanned pages
+goes over to it. Search is hybrid like the conversation search (F8):
 words (Spanish full text, fragments and typos) and meaning, fused by rank.
 
 **Who sees what is decided in the query, before ranking** (:func:`_visible`):
@@ -24,6 +27,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -48,6 +52,8 @@ from app.domains.knowledge.models import (
     CUSTOMER_SCOPES,
     CUSTOMERS_ALL,
     CUSTOMERS_CONTACT,
+    READER_MEDIA,
+    READER_TEXT,
     STATUS_FAILED,
     STATUS_PENDING,
     STATUS_PROCESSING,
@@ -63,8 +69,20 @@ from app.domains.knowledge.models import (
 log = logging.getLogger(__name__)
 
 MAX_BYTES = 20 * 1024 * 1024
-# A document «processing» this long was left by a worker that stopped.
+# Audio and video: an hour of a lesson in a phone video is ~100 MB.
+MAX_HEARD_BYTES = 100 * 1024 * 1024
+MAX_HEARD_SECONDS = 60 * 60
+# A document «processing» this long was left by a worker that stopped; the
+# media worker takes longer: Whisper runs at ~0.7x real time on the VPS
+# (docs/operacion/transcripcion.md), so an hour of audio is ~1.5 hours.
 STALE_PROCESSING = timedelta(minutes=20)
+STALE_MEDIA = timedelta(minutes=150)
+# process_document's answer when the file turned out to be for the media
+# worker (a PDF with scanned pages): the caller enqueues it there.
+TO_MEDIA = "media"
+# The media worker's ear: an audio or video's bytes to ``(start second,
+# text)`` pieces and its length in seconds (``app.workers.transcription``).
+Hear = Callable[[bytes], Awaitable[tuple[list[tuple[float, str]], float]]]
 TITLE_MAX = 255
 EMBED_BATCH = 4  # what the embedding service takes at once
 SEARCH_LIMIT = 8
@@ -236,12 +254,16 @@ async def create_document(
     from app.domains.uploads.service import safe_filename, store_upload_blob
 
     name = safe_filename(filename or "documento")
+    kind = extract.kind_of(name)
     if not data:
         raise _fail("El archivo está vacío.")
-    if len(data) > MAX_BYTES:
-        raise _fail(f"El archivo supera los {MAX_BYTES // (1024 * 1024)} MB.")
-    if extract.kind_of(name) is None:
-        raise _fail("Por ahora se leen PDF, Word (.docx), Excel (.xlsx), CSV, texto, Markdown y HTML.")
+    if len(data) > max_bytes(name):
+        raise _fail(f"El archivo supera los {max_bytes(name) // (1024 * 1024)} MB.")
+    if kind is None:
+        raise _fail(
+            "Se leen PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV, texto, "
+            "Markdown, HTML, imágenes, audios y videos."
+        )
     await _check_audience(
         session,
         account_id=account_id,
@@ -265,12 +287,18 @@ async def create_document(
         contact_id=contact_id if customers == CUSTOMERS_CONTACT else None,
         team=team,
         uploaded_by_id=uploaded_by_id,
+        reader=READER_MEDIA if kind in extract.MEDIA_KINDS else READER_TEXT,
     )
     session.add(document)
     await session.flush()
     await _set_grants(session, document, user_ids, team_ids)
     await session.flush()
     return document
+
+
+def max_bytes(filename: str | None) -> int:
+    """How big a file may be: more for audio and video."""
+    return MAX_HEARD_BYTES if extract.kind_of(filename or "") in extract.HEARD_KINDS else MAX_BYTES
 
 
 async def update_document(
@@ -390,23 +418,24 @@ async def _download(stored_url: str) -> bytes:
     return resp.content
 
 
-async def pending_ids(session: AsyncSession, *, limit: int = 5) -> list[int]:
-    """Documents to read: the pending ones, and the ones left «processing»
-    by a worker that stopped half way."""
-    stale = datetime.now(UTC) - STALE_PROCESSING
+async def pending_ids(session: AsyncSession, *, limit: int = 5, reader: str = READER_TEXT) -> list[int]:
+    """Documents for this reader: the pending ones and, for text, the ones
+    left «processing» by a worker that stopped half way (media ones are
+    not retried: see :func:`fail_stale_media`)."""
+    waiting: Any = KnowledgeDocument.status == STATUS_PENDING
+    if reader == READER_TEXT:
+        waiting = or_(
+            waiting,
+            and_(
+                KnowledgeDocument.status == STATUS_PROCESSING,
+                col(KnowledgeDocument.updated_at) < datetime.now(UTC) - STALE_PROCESSING,
+            ),
+        )
     return list(
         (
             await session.exec(
                 select(KnowledgeDocument.id)
-                .where(
-                    or_(
-                        KnowledgeDocument.status == STATUS_PENDING,
-                        and_(
-                            KnowledgeDocument.status == STATUS_PROCESSING,
-                            col(KnowledgeDocument.updated_at) < stale,
-                        ),
-                    )
-                )
+                .where(KnowledgeDocument.reader == reader, waiting)
                 .order_by(col(KnowledgeDocument.id))
                 .limit(limit)
             )
@@ -414,21 +443,80 @@ async def pending_ids(session: AsyncSession, *, limit: int = 5) -> list[int]:
     )  # type: ignore[arg-type]
 
 
-async def process_document(session: AsyncSession, document_id: int) -> str:
-    """Read one pending document into pieces. Returns its new status."""
+CUT_SHORT = (
+    "La lectura se cortó: el servidor se reinició o el archivo es demasiado pesado. "
+    "Tocá «Volver a leer» para intentarlo de nuevo."
+)
+
+
+async def fail_stale_media(session: AsyncSession) -> int:
+    """Media documents left «processing» by a media worker that stopped —
+    a restart, or a file too heavy for its memory — fail instead of being
+    tried again on their own: the same file would stop it again."""
+    stuck = (
+        await session.exec(
+            select(KnowledgeDocument).where(
+                KnowledgeDocument.reader == READER_MEDIA,
+                KnowledgeDocument.status == STATUS_PROCESSING,
+                col(KnowledgeDocument.updated_at) < datetime.now(UTC) - STALE_MEDIA,
+            )
+        )
+    ).all()
+    for document in stuck:
+        document.status = STATUS_FAILED
+        document.error = CUT_SHORT
+        session.add(document)
+    if stuck:
+        await session.commit()
+        log.warning("knowledge.media_cut_short documents=%s", [d.id for d in stuck])
+    return len(stuck)
+
+
+async def mark_unreadable(session: AsyncSession, document_id: int) -> str:
+    """After an unexpected error reading it: failed, for a person to try
+    again («Volver a leer»)."""
+    document = await session.get(KnowledgeDocument, document_id)
+    if document is None:
+        return "gone"
+    return await _failed(
+        session, document, "Algo falló al leerlo. Tocá «Volver a leer» para intentarlo de nuevo."
+    )
+
+
+async def process_document(session: AsyncSession, document_id: int, *, hear: Hear | None = None) -> str:
+    """Read one pending document into pieces. Returns its new status, or
+    :data:`TO_MEDIA` when it goes over to the media worker.
+
+    The main worker reads text; the media worker passes ``hear`` and reads
+    images and scans (OCR), audio and video. Each leaves the other's
+    documents alone."""
     document = await session.get(KnowledgeDocument, document_id)
     if document is None:
         return "gone"
     if document.status not in (STATUS_PENDING, STATUS_PROCESSING):
         return document.status
+    if (document.reader == READER_MEDIA) != (hear is not None):
+        return document.status
     document.status = STATUS_PROCESSING
     document.updated_at = datetime.now(UTC)
     session.add(document)
     await session.commit()
+    note = None
     try:
         data = await _download(document.file_url)
-        found = await run_in_threadpool(extract.sections, data, document.filename)
+        if hear is None:
+            found = await run_in_threadpool(extract.sections, data, document.filename)
+        else:
+            found, note = await _read_media(document, data, hear)
         pieces = extract.chunks(found)
+    except extract.NeedsMedia:
+        # A PDF with scanned pages: the media worker reads it with OCR.
+        document.reader = READER_MEDIA
+        document.status = STATUS_PENDING
+        session.add(document)
+        await session.commit()
+        log.info("knowledge.to_media document=%s", document_id)
+        return TO_MEDIA
     except extract.Unreadable as exc:
         return await _failed(session, document, str(exc))
     except httpx.HTTPStatusError as exc:
@@ -454,13 +542,35 @@ async def process_document(session: AsyncSession, document_id: int) -> str:
             )
         )
     document.status = STATUS_READY
-    document.error = None
+    document.error = note
     document.chunks_count = len(pieces)
     document.processed_at = datetime.now(UTC)
     session.add(document)
     await session.commit()
     log.info("knowledge.ready document=%s chunks=%s", document_id, len(pieces))
     return STATUS_READY
+
+
+async def _read_media(
+    document: KnowledgeDocument, data: bytes, hear: Hear
+) -> tuple[list[extract.Section], str | None]:
+    """The media worker's reading: what is said in an audio or video, the
+    text in an image, a PDF's scanned pages. Also returns a note for the
+    panel when something was left out."""
+    kind = extract.kind_of(document.filename)
+    if kind in extract.HEARD_KINDS:
+        heard, seconds = await hear(data)
+        document.duration_seconds = round(seconds)
+        found = extract.timed_sections(heard)
+        if not found:
+            raise extract.Unreadable("No se escucha nada que se pueda pasar a texto.")
+        return found, None
+    if kind == extract.IMAGE:
+        return await run_in_threadpool(extract.read_image, data), None
+    if kind == extract.PDF:
+        return await run_in_threadpool(extract.read_pdf, data)
+    # Anything else reads as text here too.
+    return await run_in_threadpool(extract.sections, data, document.filename), None
 
 
 async def _failed(session: AsyncSession, document: KnowledgeDocument, why: str) -> str:
@@ -693,15 +803,22 @@ async def search(
 
 __all__ = [
     "MAX_BYTES",
+    "MAX_HEARD_BYTES",
+    "MAX_HEARD_SECONDS",
+    "TO_MEDIA",
+    "Hear",
     "Viewer",
     "any_for_customer",
     "create_document",
     "delete_document",
     "document_text",
     "embed_missing",
+    "fail_stale_media",
     "get_document",
     "grants_of",
     "list_documents",
+    "mark_unreadable",
+    "max_bytes",
     "pending_ids",
     "process_document",
     "reprocess",

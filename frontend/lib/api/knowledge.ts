@@ -17,7 +17,8 @@ export type KnowledgeDocument = {
   filename: string;
   size_bytes: number;
   status: KnowledgeStatus;
-  /** Why it could not be read. */
+  /** Why it could not be read; on a ready one, what was left out
+   *  (scanned pages when the server has no OCR). */
   error: string | null;
   customers: KnowledgeCustomers;
   contact_id: number | null;
@@ -26,6 +27,8 @@ export type KnowledgeDocument = {
   user_ids: number[];
   team_ids: number[];
   chunks_count: number;
+  /** An audio or video's length, once heard. */
+  duration_seconds: number | null;
   created_at: number | null;
   processed_at: number | null;
 };
@@ -54,9 +57,39 @@ export type KnowledgeSearchAs =
   | { kind: "contact"; contactId: number }
   | { kind: "anyCustomer" };
 
-/** What the panel reads: PDF, Word, Excel, CSV, text, Markdown, HTML. */
-export const KNOWLEDGE_ACCEPT = ".pdf,.docx,.xlsx,.xlsm,.csv,.txt,.md,.markdown,.html,.htm";
+/** Audio and video: what is said becomes the text. */
+const HEARD = [
+  ".mp3",
+  ".m4a",
+  ".wav",
+  ".ogg",
+  ".oga",
+  ".opus",
+  ".aac",
+  ".flac",
+  ".mp4",
+  ".mov",
+  ".m4v",
+  ".webm",
+  ".mkv",
+  ".avi",
+];
+
+/** What the server reads: documents as text; images and scans with OCR;
+ *  audio and video by what is said. */
+export const KNOWLEDGE_ACCEPT = [
+  ".pdf,.docx,.pptx,.xlsx,.xlsm,.csv,.txt,.md,.markdown,.html,.htm",
+  ".png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp",
+  HEARD.join(","),
+].join(",");
 export const KNOWLEDGE_MAX_BYTES = 20 * 1024 * 1024;
+export const KNOWLEDGE_MAX_HEARD_BYTES = 100 * 1024 * 1024;
+
+/** How big a file may be: audio and video, more. */
+export function knowledgeMaxBytes(filename: string): number {
+  const name = filename.toLowerCase();
+  return HEARD.some((ext) => name.endsWith(ext)) ? KNOWLEDGE_MAX_HEARD_BYTES : KNOWLEDGE_MAX_BYTES;
+}
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/backend";
 

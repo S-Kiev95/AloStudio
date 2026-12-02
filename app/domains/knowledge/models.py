@@ -41,6 +41,11 @@ TEAM_SOME = "some"
 TEAM_ADMINS = "admins"
 TEAM_SCOPES = (TEAM_ALL, TEAM_SOME, TEAM_ADMINS)
 
+# Who reads the file: the main worker (text) or the media worker (OCR and
+# Whisper, low priority; ``app.workers.transcription``).
+READER_TEXT = "text"
+READER_MEDIA = "media"
+
 
 class KnowledgeDocument(TimestampMixin, table=True):
     __tablename__ = "knowledge_documents"
@@ -62,8 +67,15 @@ class KnowledgeDocument(TimestampMixin, table=True):
     status: str = Field(
         default=STATUS_PENDING, sa_column=Column(String(16), nullable=False, server_default=STATUS_PENDING)
     )
-    # Why it could not be read, in words for the panel.
+    # Why it could not be read, in words for the panel; on a ready one,
+    # what was left out (scanned pages without OCR on the server).
     error: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    reader: str = Field(
+        default=READER_TEXT,
+        sa_column=Column(String(16), nullable=False, server_default=READER_TEXT),
+    )
+    # How long an audio or video is, once heard.
+    duration_seconds: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
     customers: str = Field(
         default=CUSTOMERS_NONE,
         sa_column=Column(String(16), nullable=False, server_default=CUSTOMERS_NONE),
@@ -139,6 +151,8 @@ __all__ = [
     "CUSTOMERS_CONTACT",
     "CUSTOMERS_NONE",
     "CUSTOMER_SCOPES",
+    "READER_MEDIA",
+    "READER_TEXT",
     "STATUSES",
     "STATUS_FAILED",
     "STATUS_PENDING",

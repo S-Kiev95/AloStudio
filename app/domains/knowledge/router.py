@@ -29,7 +29,7 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.knowledge import service as svc
-from app.domains.knowledge.models import KnowledgeChunk, KnowledgeDocument
+from app.domains.knowledge.models import READER_MEDIA, KnowledgeChunk, KnowledgeDocument
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/knowledge", tags=["knowledge"])
 
@@ -69,6 +69,7 @@ def present(
         "user_ids": grants["user_ids"],
         "team_ids": grants["team_ids"],
         "chunks_count": document.chunks_count,
+        "duration_seconds": document.duration_seconds,
         "created_at": _unix(document.created_at),
         "processed_at": _unix(document.processed_at),
     }
@@ -127,10 +128,11 @@ async def upload(
     team_ids: Annotated[str | None, Form()] = None,
 ) -> dict[str, Any]:
     assert ctx.account.id is not None
-    if file.size is not None and file.size > svc.MAX_BYTES:
+    limit = svc.max_bytes(file.filename)
+    if file.size is not None and file.size > limit:
         raise ChatwootHTTPException(
             status_code=422,
-            detail={"message": f"El archivo supera los {svc.MAX_BYTES // (1024 * 1024)} MB."},
+            detail={"message": f"El archivo supera los {limit // (1024 * 1024)} MB."},
         )
     document = await svc.create_document(
         session,
@@ -150,7 +152,7 @@ async def upload(
     await session.commit()
     from app.workers.knowledge import enqueue_processing
 
-    await enqueue_processing(document.id)  # type: ignore[arg-type]
+    await enqueue_processing(document.id, media=document.reader == READER_MEDIA)  # type: ignore[arg-type]
     return body
 
 
@@ -209,7 +211,7 @@ async def reprocess(
     await session.commit()
     from app.workers.knowledge import enqueue_processing
 
-    await enqueue_processing(document_id)
+    await enqueue_processing(document_id, media=document.reader == READER_MEDIA)
     return body
 
 

@@ -4,8 +4,12 @@ Enqueued right after an upload (``process_knowledge_task`` with the
 document) and run every two minutes for whatever is still pending — an
 upload whose enqueue failed, or a download that will work next time.
 One document at a time: text extraction is light, but a big spreadsheet
-and its vectors take a while. Scans and audio (OCR, faster-whisper) come
-in paso 4, in a worker of their own.
+and its vectors take a while.
+
+Images, scans, audio and video go to the media worker instead
+(``process_knowledge_media_task`` in :mod:`app.workers.transcription`, on
+its own queue, low priority): straight from the upload, or from here when
+a PDF turns out to have scanned pages.
 """
 
 from __future__ import annotations
@@ -17,12 +21,15 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
-from app.domains.knowledge.service import embed_missing, pending_ids, process_document
+from app.domains.knowledge.service import TO_MEDIA, embed_missing, pending_ids, process_document
 
 log = logging.getLogger(__name__)
 
 JOB_TIMEOUT_SECONDS = 900
 PER_RUN = 5
+# ``app.workers.transcription.QUEUE``: importing that module starts the
+# media worker, so the name is repeated here (a test checks they match).
+MEDIA_QUEUE = "arq:transcription"
 
 
 async def process_knowledge_task(ctx: dict[str, Any], document_id: int | None = None) -> dict[str, Any]:
@@ -41,6 +48,8 @@ async def process_knowledge_task(ctx: dict[str, Any], document_id: int | None = 
                 await session.rollback()
                 log.exception("knowledge.process_failed document=%s", one)
                 done[str(one)] = "error"
+            if done[str(one)] == TO_MEDIA:
+                await enqueue_processing(one, media=True)
         if document_id is None:
             # Pieces read while the embedding service was down.
             try:
@@ -51,8 +60,9 @@ async def process_knowledge_task(ctx: dict[str, Any], document_id: int | None = 
     return {"documents": done, "embedded": embedded}
 
 
-async def enqueue_processing(document_id: int) -> None:
-    """Best effort: the cron picks it up anyway."""
+async def enqueue_processing(document_id: int, *, media: bool = False) -> None:
+    """Best effort: the cron picks it up anyway. ``media``: for the media
+    worker (the document's ``reader``)."""
     from arq import create_pool
     from arq.connections import RedisSettings
 
@@ -62,11 +72,19 @@ async def enqueue_processing(document_id: int) -> None:
         log.warning("knowledge.enqueue.no_pool document=%s err=%s", document_id, exc)
         return
     try:
-        await pool.enqueue_job(
-            "process_knowledge_task", document_id, _job_id=f"knowledge:{document_id}"
-        )
+        if media:
+            await pool.enqueue_job(
+                "process_knowledge_media_task",
+                document_id,
+                _job_id=f"knowledge-media:{document_id}",
+                _queue_name=MEDIA_QUEUE,
+            )
+        else:
+            await pool.enqueue_job(
+                "process_knowledge_task", document_id, _job_id=f"knowledge:{document_id}"
+            )
     finally:
         await pool.aclose()
 
 
-__all__ = ["JOB_TIMEOUT_SECONDS", "enqueue_processing", "process_knowledge_task"]
+__all__ = ["JOB_TIMEOUT_SECONDS", "MEDIA_QUEUE", "enqueue_processing", "process_knowledge_task"]

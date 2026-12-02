@@ -55,9 +55,187 @@ def test_a_pdf_is_read_page_by_page():
     assert "Cuota mensual 3200" in pieces[0].content
 
 
-def test_a_scanned_pdf_says_why():
-    with pytest.raises(extract.Unreadable, match="escaneado"):
-        extract.sections(_pdf(["", ""]), "escaneo.pdf")
+def _picture_pdf(*labels: str) -> bytes:
+    """A PDF whose pages are only pictures, like a scan: one letter-size
+    page per label (the labels only name them for the reader)."""
+    from PIL import Image
+
+    pages = [Image.new("RGB", (850, 1100), "white") for _ in labels]
+    out = io.BytesIO()
+    pages[0].save(out, "PDF", resolution=100, save_all=True, append_images=pages[1:])
+    return out.getvalue()
+
+
+def _join_pdfs(*pdfs: bytes) -> bytes:
+    from pypdf import PdfReader, PdfWriter
+
+    writer = PdfWriter()
+    for data in pdfs:
+        for page in PdfReader(io.BytesIO(data)).pages:
+            writer.add_page(page)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+@pytest.fixture
+def fake_ocr(monkeypatch) -> list[tuple[int, int]]:
+    """Tesseract «installed»: each picture reads as «texto de la imagen
+    NxM», NxM being the size it was given. Returns those sizes."""
+    seen: list[tuple[int, int]] = []
+
+    def _ocr(image) -> str:
+        seen.append(image.size)
+        return f"texto de la imagen {image.size[0]}x{image.size[1]}"
+
+    monkeypatch.setattr(extract, "ocr_ready", lambda: True)
+    monkeypatch.setattr(extract, "_ocr", _ocr)
+    return seen
+
+
+def test_a_pdf_without_text_or_pictures_says_so():
+    with pytest.raises(extract.Unreadable, match="no tiene texto"):
+        extract.sections(_pdf(["", ""]), "vacio.pdf")
+
+
+def test_a_pdf_with_scanned_pages_goes_to_the_media_worker():
+    with pytest.raises(extract.NeedsMedia):
+        extract.sections(_picture_pdf("escaneo"), "escaneo.pdf")
+    # One scanned page among text pages is enough: OCR reads that one.
+    with pytest.raises(extract.NeedsMedia):
+        extract.sections(_join_pdfs(_pdf(["Cuota mensual 3200"]), _picture_pdf("anexo")), "contrato.pdf")
+    # Images, recordings and videos are always the media worker's.
+    for name in ("foto.jpg", "captura.PNG", "clase.mp3", "nota.ogg", "video.mp4", "escaneo.tiff"):
+        with pytest.raises(extract.NeedsMedia):
+            extract.sections(b"...", name)
+
+
+def test_the_media_worker_reads_scanned_pages_with_ocr(fake_ocr):
+    data = _join_pdfs(_pdf(["Cuota mensual 3200"]), _picture_pdf("anexo"))
+    found, note = extract.read_pdf(data)
+    assert note is None
+    assert [s.source for s in found] == ["página 1", "página 2"]
+    assert found[0].text.strip() == "Cuota mensual 3200"
+    assert found[1].text.startswith("texto de la imagen")
+    # Rendered at 300 dpi: a letter page is 2550 x 3300 pixels (pdfium
+    # rounds the height up).
+    [(width, height)] = fake_ocr
+    assert width == 2550 and abs(height - 3300) <= 1
+
+
+def test_without_ocr_the_text_pages_are_kept_and_the_panel_is_told(monkeypatch):
+    monkeypatch.setattr(extract, "ocr_ready", lambda: False)
+    found, note = extract.read_pdf(_join_pdfs(_pdf(["Cuota mensual 3200"]), _picture_pdf("anexo")))
+    assert [s.source for s in found] == ["página 1"]
+    assert note is not None and "página 2" in note and "Tesseract" in note
+
+    _, note = extract.read_pdf(
+        _join_pdfs(_pdf(["Cuota mensual 3200"]), _picture_pdf("anexo", "firma"))
+    )
+    assert note is not None and note.startswith("2 páginas son imágenes")
+
+    with pytest.raises(extract.Unreadable, match="Tesseract"):
+        extract.read_pdf(_picture_pdf("todo escaneado"))
+
+
+def test_a_page_tesseract_cannot_read_is_left_out_and_said(fake_ocr, monkeypatch):
+    import subprocess
+
+    calls = []
+
+    def _flaky(image) -> str:
+        calls.append(1)
+        if len(calls) == 1:
+            raise subprocess.TimeoutExpired("tesseract", 180)
+        return "segunda hoja"
+
+    monkeypatch.setattr(extract, "_ocr", _flaky)
+    found, note = extract.read_pdf(_picture_pdf("primera", "segunda"))
+    assert [(s.source, s.text) for s in found] == [("página 2", "segunda hoja")]
+    assert note == "La página 1 no se pudo leer."
+
+
+def test_images_are_read_with_ocr(fake_ocr, monkeypatch):
+    from PIL import Image
+
+    photo = io.BytesIO()
+    Image.new("RGB", (640, 480), "white").save(photo, "JPEG")
+    found = extract.read_image(photo.getvalue())
+    assert [(s.source, s.text) for s in found] == [(None, "texto de la imagen 640x480")]
+
+    # A TIFF with several pages: page by page.
+    pages = [Image.new("L", (300, 200), 255), Image.new("L", (300, 200), 255)]
+    tiff = io.BytesIO()
+    pages[0].save(tiff, "TIFF", save_all=True, append_images=pages[1:])
+    assert [s.source for s in extract.read_image(tiff.getvalue())] == ["página 1", "página 2"]
+
+    with pytest.raises(extract.Unreadable, match="dañada"):
+        extract.read_image(b"no es una imagen")
+    monkeypatch.setattr(extract, "_ocr", lambda image: "  \n")
+    with pytest.raises(extract.Unreadable, match="no tiene texto"):
+        extract.read_image(photo.getvalue())
+    monkeypatch.setattr(extract, "ocr_ready", lambda: False)
+    with pytest.raises(extract.Unreadable, match="Tesseract"):
+        extract.read_image(photo.getvalue())
+
+
+def test_ocr_gets_a_clean_picture(monkeypatch):
+    """What Tesseract is given: grey, on white paper where the picture was
+    see-through, and scaled up when small (small text reads badly)."""
+    from PIL import Image
+
+    given = []
+
+    def _tesseract(png: bytes) -> str:
+        given.append(Image.open(io.BytesIO(png)))
+        return "Lista de precios"
+
+    monkeypatch.setattr(extract, "_tesseract", _tesseract)
+    screenshot = Image.new("RGBA", (500, 250), (0, 0, 0, 0))  # all see-through
+    assert extract._ocr(screenshot) == "Lista de precios"
+    picture = given[0]
+    assert picture.mode == "L"
+    assert picture.size == (1500, 750)  # x3 at most
+    assert picture.getpixel((10, 10)) == 255  # white paper, not black
+
+    extract._ocr(Image.new("RGB", (4000, 3000), "white"))
+    assert given[1].size == (4000, 3000)  # big enough: as it is
+
+
+def test_powerpoint_is_read_slide_by_slide():
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    deck = Presentation()
+    first = deck.slides.add_slide(deck.slide_layouts[1])
+    first.shapes.title.text = "Cursos 2027"
+    first.placeholders[1].text = "Inscripciones abiertas hasta marzo"
+    first.notes_slide.notes_text_frame.text = "Recordar el descuento por pago anual"
+    second = deck.slides.add_slide(deck.slide_layouts[5])
+    second.shapes.title.text = "Precios"
+    table = second.shapes.add_table(3, 2, Inches(1), Inches(2), Inches(6), Inches(2)).table
+    for r, (course, price) in enumerate([("Curso", "Precio"), ("Excel", "1500"), ("Python", "2500")]):
+        table.cell(r, 0).text, table.cell(r, 1).text = course, price
+    buffer = io.BytesIO()
+    deck.save(buffer)
+
+    found = extract.sections(buffer.getvalue(), "cursos.pptx")
+    assert [s.source for s in found] == ["diapositiva 1", "diapositiva 2"]
+    assert "Inscripciones abiertas hasta marzo" in found[0].text
+    assert "Notas: Recordar el descuento por pago anual" in found[0].text
+    assert "Curso: Excel; Precio: 1500" in found[1].text
+    assert extract.chunks(found)[0].source == "diapositivas 1 a 2"
+
+
+def test_what_is_heard_goes_minute_by_minute():
+    heard = [(3.2, " Bienvenidos a la clase. "), (45.0, "Hoy vemos tablas dinámicas."), (61.5, " "), (130.0, "Fin.")]
+    found = extract.timed_sections(heard)
+    assert [(s.source, s.text) for s in found] == [
+        ("minuto 0", "Bienvenidos a la clase. Hoy vemos tablas dinámicas."),
+        ("minuto 2", "Fin."),
+    ]
+    assert extract.chunks(found)[0].source == "minutos 0 a 2"
+    assert extract.timed_sections([]) == []
 
 
 def test_a_broken_file_says_so():
