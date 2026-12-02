@@ -466,8 +466,15 @@ async def destroy_contact(
     match.
     """
     contact = await _find_contact_in_account(session, ctx, contact_id)
+    from app.domains.knowledge import service as knowledge
+
+    # Its documents go with it (F19): their files once that is committed.
+    files = await knowledge.contact_files(session, contact_id)
     await session.delete(contact)
     await session.flush()
+    if files:
+        await session.commit()
+        await knowledge.delete_files(files)
     return {}
 
 

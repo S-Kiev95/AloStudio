@@ -112,6 +112,30 @@ const server = setupServer(
   http.get("*/agents", () => HttpResponse.json([{ id: 7, name: "Ana Ventas" }])),
   http.get("*/teams", () => HttpResponse.json([{ id: 3, name: "Ventas", description: null }])),
   http.get("*/knowledge", () => HttpResponse.json({ documents: docs })),
+  http.get("*/knowledge/2/queries", () =>
+    HttpResponse.json({
+      queries: [
+        {
+          id: 11,
+          via: "chat",
+          user_id: null,
+          contact_id: 9,
+          contact_name: "Juan Pérez",
+          query: "cuota mensual",
+          created_at: 1_764_000_000,
+        },
+        {
+          id: 10,
+          via: "panel",
+          user_id: 7,
+          contact_id: null,
+          contact_name: null,
+          query: "contrato de Juan",
+          created_at: 1_763_990_000,
+        },
+      ],
+    }),
+  ),
   http.post("*/knowledge", () => {
     uploads += 1;
     return HttpResponse.json({ ...docs[0], id: 4, status: "pending", title: "Reglamento" });
@@ -253,6 +277,16 @@ describe("KnowledgeSettingsView", () => {
     expect(searched).toEqual({ q: "¿cuánto es la cuota?", as_user_id: 7 });
   });
 
+  it("shows an administrator who looked a document up", async () => {
+    renderView();
+    const contract = (await screen.findByText("Contrato de Juan Pérez")).closest("li")!;
+    fireEvent.click(within(contract).getByRole("button", { name: "Quién lo consultó" }));
+    const list = await within(contract).findByRole("list", { name: "Quién lo consultó" });
+    expect(within(list).getByText("«cuota mensual»")).toBeInTheDocument();
+    expect(within(list).getByText(/IA de chat · para Juan Pérez/)).toBeInTheDocument();
+    expect(await within(list).findByText(/Prueba en el panel · Ana Ventas/)).toBeInTheDocument();
+  });
+
   it("someone who is not an administrator only reads and searches as themselves", async () => {
     role = 0;
     renderView();
@@ -260,5 +294,6 @@ describe("KnowledgeSettingsView", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Subir" })).not.toBeInTheDocument());
     expect(screen.queryByLabelText("Como")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Quién lo ve" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Quién lo consultó" })).not.toBeInTheDocument();
   });
 });

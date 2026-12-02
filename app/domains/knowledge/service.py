@@ -64,6 +64,7 @@ from app.domains.knowledge.models import (
     KnowledgeChunk,
     KnowledgeDocument,
     KnowledgeGrant,
+    KnowledgeQuery,
 )
 
 log = logging.getLogger(__name__)
@@ -86,6 +87,8 @@ Hear = Callable[[bytes], Awaitable[tuple[list[tuple[float, str]], float]]]
 TITLE_MAX = 255
 EMBED_BATCH = 4  # what the embedding service takes at once
 SEARCH_LIMIT = 8
+# The searches shown for a document in Ajustes.
+QUERIES_SHOWN = 50
 CANDIDATES = 60
 # Measured on staging with EmbeddingGemma (2026-12-01), ten questions over
 # five documents, short and buried in ~250 words of other text: the right
@@ -382,9 +385,71 @@ async def grants_of(session: AsyncSession, document_ids: list[Any]) -> dict[int,
     return out
 
 
-async def delete_document(session: AsyncSession, document: KnowledgeDocument) -> None:
+async def delete_document(session: AsyncSession, document: KnowledgeDocument) -> str:
+    """Delete the row and return the stored file's URL, for
+    :func:`delete_files` once the deletion is committed."""
     await session.delete(document)
     await session.flush()
+    return document.file_url
+
+
+async def contact_files(session: AsyncSession, contact_id: int) -> list[str]:
+    """The stored files of a contact's documents, taken before the contact
+    is deleted (its documents go with it in the database)."""
+    return list(
+        (
+            await session.exec(
+                select(KnowledgeDocument.file_url).where(KnowledgeDocument.contact_id == contact_id)
+            )
+        ).all()
+    )
+
+
+async def delete_files(urls: list[str]) -> None:
+    """Remove stored files, after the commit that deleted their rows, so a
+    failed commit never leaves a document pointing at nothing. Best effort
+    (``media_library.delete_object``): a leftover file costs storage."""
+    from app.core.storage import object_url
+    from app.domains.media_library.service import delete_object
+
+    prefix = object_url("").rstrip("/") + "/"
+    for url in urls:
+        if url.startswith(prefix):
+            await delete_object(url.removeprefix(prefix))
+
+
+async def reassign_contact(session: AsyncSession, *, mergee_id: int, base_id: int) -> None:
+    """Merging contacts: the documents and searches of the contact that
+    goes away become the remaining one's (deleting it would take them)."""
+    from sqlalchemy import update
+
+    await session.exec(
+        update(KnowledgeDocument)
+        .where(KnowledgeDocument.contact_id == mergee_id)  # type: ignore[arg-type]
+        .values(contact_id=base_id)
+    )
+    await session.exec(
+        update(KnowledgeQuery)
+        .where(KnowledgeQuery.contact_id == mergee_id)  # type: ignore[arg-type]
+        .values(contact_id=base_id)
+    )
+
+
+async def queries_of(session: AsyncSession, document: KnowledgeDocument) -> list[KnowledgeQuery]:
+    """The latest searches that read from this document."""
+    return list(
+        (
+            await session.exec(
+                select(KnowledgeQuery)
+                .where(
+                    KnowledgeQuery.account_id == document.account_id,
+                    col(KnowledgeQuery.document_ids).contains([document.id]),
+                )
+                .order_by(col(KnowledgeQuery.id).desc())
+                .limit(QUERIES_SHOWN)
+            )
+        ).all()
+    )
 
 
 async def document_text(session: AsyncSession, document: KnowledgeDocument) -> list[KnowledgeChunk]:
@@ -748,10 +813,12 @@ FOR_MODEL_RESULTS = 4
 FOR_MODEL_CHARS = 1400
 
 
-async def search_for_model(session: AsyncSession, viewer: Viewer, q: str) -> dict[str, Any]:
+async def search_for_model(
+    session: AsyncSession, viewer: Viewer, q: str, *, via: str
+) -> dict[str, Any]:
     """What an agent's tool answers: the pieces with their document and
     place, or a note that the documents say nothing about it."""
-    found = await search(session, viewer, q, limit=FOR_MODEL_RESULTS)
+    found = await search(session, viewer, q, limit=FOR_MODEL_RESULTS, via=via)
     if not found:
         return {"results": [], "note": "Los documentos del negocio no dicen nada sobre eso."}
     return {
@@ -767,10 +834,20 @@ async def search_for_model(session: AsyncSession, viewer: Viewer, q: str) -> dic
 
 
 async def search(
-    session: AsyncSession, viewer: Viewer, q: str, *, limit: int = SEARCH_LIMIT
+    session: AsyncSession,
+    viewer: Viewer,
+    q: str,
+    *,
+    limit: int = SEARCH_LIMIT,
+    via: str | None = None,
+    asked_by: int | None = None,
 ) -> list[dict[str, Any]]:
     """The best pieces this viewer may read, with their document and where
-    in it they are."""
+    in it they are.
+
+    ``via`` (``VIA_*``) keeps the search in :class:`KnowledgeQuery` when it
+    found something, with the viewer's customer and ``asked_by`` (or the
+    viewer's user): who read which document. The caller commits."""
     q = " ".join((q or "").split())[:300]
     if not q:
         return []
@@ -798,6 +875,18 @@ async def search(
                 "content": chunk.content,
             }
         )
+    if via is not None and out:
+        session.add(
+            KnowledgeQuery(
+                account_id=viewer.account_id,
+                via=via,
+                user_id=asked_by if asked_by is not None else viewer.user_id,
+                contact_id=viewer.contact_id,
+                query=q,
+                document_ids=list(dict.fromkeys(r["document_id"] for r in out)),
+            )
+        )
+        await session.flush()
     return out
 
 
@@ -805,12 +894,15 @@ __all__ = [
     "MAX_BYTES",
     "MAX_HEARD_BYTES",
     "MAX_HEARD_SECONDS",
+    "QUERIES_SHOWN",
     "TO_MEDIA",
     "Hear",
     "Viewer",
     "any_for_customer",
+    "contact_files",
     "create_document",
     "delete_document",
+    "delete_files",
     "document_text",
     "embed_missing",
     "fail_stale_media",
@@ -821,6 +913,8 @@ __all__ = [
     "max_bytes",
     "pending_ids",
     "process_document",
+    "queries_of",
+    "reassign_contact",
     "reprocess",
     "search",
     "search_for_model",

@@ -55,11 +55,14 @@ export function AudienceFields({
   idPrefix,
   value,
   onChange,
+  lockCustomer = false,
 }: {
   accountId: string;
   idPrefix: string;
   value: AudienceValue;
   onChange: (next: AudienceValue) => void;
+  /** On a contact's card: the document is that customer's, not a choice. */
+  lockCustomer?: boolean;
 }) {
   const t = useT();
   const agents = useAgents(accountId);
@@ -67,30 +70,40 @@ export function AudienceFields({
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="space-y-1.5">
-        <Label htmlFor={`${idPrefix}-customers`}>{t("knowledge.forCustomers")}</Label>
-        <Select
-          id={`${idPrefix}-customers`}
-          value={value.customers}
-          onChange={(e) =>
-            onChange({ ...value, customers: e.target.value as KnowledgeCustomers })
-          }
-        >
-          <option value="none">{t("knowledge.customersNone")}</option>
-          <option value="all">{t("knowledge.customersAll")}</option>
-          <option value="contact">{t("knowledge.customersContact")}</option>
-        </Select>
-        <p className="text-xs text-fg-muted">{t("knowledge.customersHint")}</p>
-        {value.customers === "contact" ? (
-          <ContactPicker
-            accountId={accountId}
-            inputId={`${idPrefix}-contact`}
-            value={value.contact}
-            onChange={(contact) => onChange({ ...value, contact })}
-            pickLabel={t("knowledge.pickContact")}
-          />
-        ) : null}
-      </div>
+      {lockCustomer ? (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium text-fg">{t("knowledge.forCustomers")}</p>
+          <p className="text-sm text-fg">
+            {t("knowledge.summaryCustomersContact", { name: value.contact?.name ?? "" })}
+          </p>
+          <p className="text-xs text-fg-muted">{t("knowledge.contactOnlyHint")}</p>
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${idPrefix}-customers`}>{t("knowledge.forCustomers")}</Label>
+          <Select
+            id={`${idPrefix}-customers`}
+            value={value.customers}
+            onChange={(e) =>
+              onChange({ ...value, customers: e.target.value as KnowledgeCustomers })
+            }
+          >
+            <option value="none">{t("knowledge.customersNone")}</option>
+            <option value="all">{t("knowledge.customersAll")}</option>
+            <option value="contact">{t("knowledge.customersContact")}</option>
+          </Select>
+          <p className="text-xs text-fg-muted">{t("knowledge.customersHint")}</p>
+          {value.customers === "contact" ? (
+            <ContactPicker
+              accountId={accountId}
+              inputId={`${idPrefix}-contact`}
+              value={value.contact}
+              onChange={(contact) => onChange({ ...value, contact })}
+              pickLabel={t("knowledge.pickContact")}
+            />
+          ) : null}
+        </div>
+      )}
 
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-team`}>{t("knowledge.forTeam")}</Label>

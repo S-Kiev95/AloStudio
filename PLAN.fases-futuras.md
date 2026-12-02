@@ -648,6 +648,19 @@ minuto. PowerPoint por diapositiva, con sus notas. Columnas `reader` y
 modelo local queda para decidir. Operación en
 `docs/operacion/transcripcion.md`.
 
+**Paso 5 hecho (2026-12-02).** Pestaña «Documentos» en la ficha del contacto
+(lista y sube los de ese cliente; el cliente queda fijo). Registro de
+consultas en `knowledge_queries` (migración `a1c3e5f7b9d2`): cada búsqueda
+que encuentra algo, con quién preguntó (IA de chat, de voz, MCP o prueba
+del panel), para qué cliente, la pregunta y los documentos; los
+administradores lo ven en cada documento («Quién lo consultó»). Al borrar
+un documento se borra su archivo del almacenamiento, y al borrar un
+contacto, los de sus documentos; al combinar contactos, los documentos y
+las consultas pasan al que queda (antes se perdían en cascada). La
+política de privacidad tiene la sección «Base de conocimiento». Queda
+afuera: la exportación de datos de la cuenta, que todavía no existe, y un
+plazo para borrar consultas viejas (hoy duran lo que la cuenta).
+
 **Pasos:**
 1. Tablas, subida, procesamiento de texto (PDF con texto, Word, Excel, CSV,
    txt), búsqueda con permisos y la pantalla de Ajustes. Pruebas de

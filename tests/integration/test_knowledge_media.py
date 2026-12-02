@@ -217,7 +217,7 @@ async def test_a_recording_is_heard_minute_by_minute(client, db_session, account
 
     owner = account["owner"]
     viewer = Viewer.for_customer(owner.account.id, None)
-    answer = await knowledge.search_for_model(db_session, viewer, "¿cuándo es el examen final?")
+    answer = await knowledge.search_for_model(db_session, viewer, "¿cuándo es el examen final?", via="chat")
     assert answer["results"][0]["where"] == "minutos 0 a 2"
 
     listed = (await client.get(account["base"], headers=account["h"])).json()["documents"]

@@ -14,6 +14,7 @@ import { ContactStatementCard } from "@/components/crm/contact-statement-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ContactDocumentsPanel } from "@/components/knowledge/contact-documents-panel";
 import { ContactStage } from "@/components/lifecycle/contact-stage";
 import {
   type ContactInput,
@@ -29,11 +30,12 @@ import { NotesPanel } from "./notes-panel";
 import { useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
-type Tab = "info" | "notes" | "inboxes";
+type Tab = "info" | "notes" | "documents" | "inboxes";
 
 const TABS: { value: Tab; label: MessageKey }[] = [
   { value: "info", label: "contacts.tabs.info" },
   { value: "notes", label: "contacts.tabs.notes" },
+  { value: "documents", label: "contacts.tabs.documents" },
   { value: "inboxes", label: "contacts.tabs.inboxes" },
 ];
 
@@ -186,6 +188,19 @@ export function ContactDetailView({
               </CardHeader>
               <CardContent>
                 <NotesPanel accountId={accountId} contactId={contactId} />
+              </CardContent>
+            </Card>
+          ) : tab === "documents" ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("knowledge.contactTitle")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ContactDocumentsPanel
+                  accountId={accountId}
+                  contactId={contactId}
+                  contactName={contact.name ?? ""}
+                />
               </CardContent>
             </Card>
           ) : (
