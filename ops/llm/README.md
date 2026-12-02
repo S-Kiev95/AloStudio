@@ -61,3 +61,11 @@ tienen que ser 0 (si no, sale con código 1).
 | Ronda | Búsqueda | hit@1 | hit@3 | Silencios | Fugas |
 |---|---|---|---|---|---|
 | local | solo palabras | 19/21 | 20/21 | 2/3 | 0 |
+| staging | palabras + EmbeddingGemma | 20/21 | 21/21 | 2/3 | 0 |
+
+- 0,5 s por búsqueda en staging. «Donde queda el instituto» trae primero
+  el reglamento y después los horarios.
+- El silencio que falla: «cuánto le pagan a los profes» como cliente no
+  trae los costos (no los ve), pero trae becas y reglamento por las
+  palabras «pagan» y «hora», en vez de nada. El agente igual contesta con
+  lo que dicen, que no responde la pregunta.
