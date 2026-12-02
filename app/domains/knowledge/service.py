@@ -617,6 +617,45 @@ def _fuse(text_ids: list[int], meaning_ids: list[int]) -> list[int]:
     return sorted(scores, key=lambda c: scores[c], reverse=True)
 
 
+async def any_for_customer(session: AsyncSession, account_id: int, contact_id: int | None) -> bool:
+    """Whether the agents talking with this customer have anything to search:
+    without it they are not offered the tool."""
+    found = (
+        await session.exec(
+            select(KnowledgeDocument.id)
+            .where(
+                KnowledgeDocument.status == STATUS_READY,
+                *_visible(Viewer.for_customer(account_id, contact_id)),
+            )
+            .limit(1)
+        )
+    ).first()
+    return found is not None
+
+
+# A model reads a few pieces, each cut short enough that they fit together.
+FOR_MODEL_RESULTS = 4
+FOR_MODEL_CHARS = 1400
+
+
+async def search_for_model(session: AsyncSession, viewer: Viewer, q: str) -> dict[str, Any]:
+    """What an agent's tool answers: the pieces with their document and
+    place, or a note that the documents say nothing about it."""
+    found = await search(session, viewer, q, limit=FOR_MODEL_RESULTS)
+    if not found:
+        return {"results": [], "note": "Los documentos del negocio no dicen nada sobre eso."}
+    return {
+        "results": [
+            {
+                "document": r["title"],
+                "where": r["source"],
+                "text": r["content"][:FOR_MODEL_CHARS],
+            }
+            for r in found
+        ]
+    }
+
+
 async def search(
     session: AsyncSession, viewer: Viewer, q: str, *, limit: int = SEARCH_LIMIT
 ) -> list[dict[str, Any]]:
@@ -655,6 +694,7 @@ async def search(
 __all__ = [
     "MAX_BYTES",
     "Viewer",
+    "any_for_customer",
     "create_document",
     "delete_document",
     "document_text",
@@ -666,5 +706,6 @@ __all__ = [
     "process_document",
     "reprocess",
     "search",
+    "search_for_model",
     "update_document",
 ]

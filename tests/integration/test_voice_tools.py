@@ -203,5 +203,5 @@ def test_the_voice_tools_are_the_chat_ais():
     everything = AiConfig(
         instructions="", mode="live", respond_when="always", can_book=True, can_update_crm=True
     )
-    names = {spec["function"]["name"] for spec in ai_tools.specs_for(everything)}
+    names = {spec["function"]["name"] for spec in ai_tools.specs_for(everything, knowledge=True)}
     assert names >= voice.VOICE_TOOLS
