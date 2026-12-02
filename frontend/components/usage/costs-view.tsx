@@ -574,10 +574,12 @@ export function CostsView({ accountId }: { accountId: string }) {
   // F18: where this month's spend is heading (only for the current month).
   const forecasts = useForecasts(accountId);
   const data = sync.data?.month === month ? { ...q.data, ...sync.data } : q.data;
-  const label = new Date(`${month}-15T12:00:00Z`).toLocaleDateString(tag, {
+  // Only the first letter up: `capitalize` made it "Diciembre De 2026".
+  const rawLabel = new Date(`${month}-15T12:00:00Z`).toLocaleDateString(tag, {
     month: "long",
     year: "numeric",
   });
+  const label = rawLabel.charAt(0).toLocaleUpperCase(tag) + rawLabel.slice(1);
   const forbidden = q.error instanceof ApiError && [401, 403].includes(q.error.status);
   const isCurrent = month >= currentMonth();
   const wa = data?.whatsapp;
@@ -636,7 +638,7 @@ export function CostsView({ accountId }: { accountId: string }) {
             >
               <ChevronLeft className="h-4 w-4" aria-hidden />
             </Button>
-            <span className="min-w-[9rem] text-center text-sm font-medium capitalize text-fg">
+            <span className="min-w-[9rem] text-center text-sm font-medium text-fg">
               {label}
             </span>
             <Button

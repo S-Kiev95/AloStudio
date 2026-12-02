@@ -223,11 +223,22 @@ anota en esta sección y lo decide el dueño.
     un `ReadTimeout` de httpx. Y el worker registra ~260 por hora
     `embed_messages_task … service unavailable`: el servicio de embeddings
     responde, pero algo lo hace fallar seguido. Ver en GlitchTip y en Grafana.
+- **Etapa 1 hecha en CTC (agente B, 2026-12-02):** la misma pila en
+  `/opt/observabilidad` (dueño root, red del host, todo en 127.0.0.1, ~0,8 GB).
+  Grafana en `127.0.0.1:3300` y GlitchTip en `127.0.0.1:8300`; CTC no tiene
+  Tailscale, así que se entra por túnel SSH:
+  `ssh -L 3300:127.0.0.1:3300 -L 8300:127.0.0.1:8300 alostudio-ctc` y abrir
+  `http://localhost:3300` / `http://localhost:8300`. Claves en
+  `/opt/observabilidad/.env`. Todos los objetivos de Prometheus arriba, Loki
+  con backend, worker, fail2ban, ssh y Redis; las 11 alertas en verde.
+  `SENTRY_DSN` agregado al `.env` de AloStudio en CTC (probado con el código
+  real: llegó a GlitchTip); el backend y el worker lo toman en el próximo
+  reinicio o despliegue nocturno.
 - **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
-  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `~/observabilidad/.env`; sin eso
-  las alertas solo se ven en Grafana.
-- **Falta:** errores del panel (Next.js) a GlitchTip; llevarlo a CTC (de noche);
-  etapas 3 a 5 (el Guardián y el Soporte).
+  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el `.env` de observabilidad
+  (staging y CTC); sin eso las alertas solo se ven en Grafana.
+- **Falta:** errores del panel (Next.js) a GlitchTip; etapas 3 a 5 (el
+  Guardián y el Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 

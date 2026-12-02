@@ -365,3 +365,13 @@ describe("Gastos: desglose profundo, usos gratuitos y comparación mensual", () 
     expect(screen.getAllByText(/Mes ant\.:.*\+100 %/).length).toBeGreaterThan(0);
   });
 });
+
+describe("Gastos: el nombre del mes", () => {
+  it("only capitalizes its first letter", async () => {
+    renderView();
+    const label = await screen.findByText(/\d{4}$/, { selector: "span" });
+    expect(label.textContent).toMatch(/^\p{Lu}/u);
+    expect(label.textContent).not.toMatch(/ De /);
+    expect(label.className).not.toContain("capitalize");
+  });
+});
