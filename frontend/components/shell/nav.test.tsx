@@ -76,8 +76,32 @@ describe("Navigation and CRM tabs", () => {
       "Centro de ayuda",
       "Campañas",
       "Reportes",
+      "Gastos",
       "Ajustes",
     ]);
+  });
+
+  it("muestra Gastos con ícono de moneda solo a administradores y activa /costs", () => {
+    expect(activeNavItemKey("/accounts/1/costs", "1")).toBe("costs");
+
+    mockPathname = "/accounts/1/costs";
+    const { unmount } = render(
+      <DashboardShell accountId="1" profile={{ ...MOCK_PROFILE, accounts: [{ id: 1, name: "Demo", role: 1 }] }}>
+        <div>Gastos</div>
+      </DashboardShell>,
+    );
+    const costsLink = screen.getByRole("link", { name: "Gastos" });
+    expect(costsLink).toHaveAttribute("href", "/accounts/1/costs");
+    expect(costsLink).toHaveAttribute("aria-current", "page");
+    expect(costsLink.querySelector("svg[data-icon-name='coin']")).not.toBeNull();
+    unmount();
+
+    render(
+      <DashboardShell accountId="1" profile={{ ...MOCK_PROFILE, accounts: [{ id: 1, name: "Demo", role: 0 }] }}>
+        <div>Operador</div>
+      </DashboardShell>,
+    );
+    expect(screen.queryByRole("link", { name: "Gastos" })).toBeNull();
   });
 
   it("renders Agente link and activates it on /agent and /agent/[threadId]", () => {

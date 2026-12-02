@@ -65,7 +65,7 @@ def _push_payload(
         # A spend cap: how far it got, and the Gastos page.
         body = str((notification.meta or {}).get("title", ""))
         base = get_settings().app_base_url.rstrip("/")
-        url = f"{base}/accounts/{notification.account_id}/publications/analytics/costs"
+        url = f"{base}/accounts/{notification.account_id}/costs"
     elif notification.primary_actor_type == "AccountSubscription":
         # The plan's AI cap (F2): how far it got, and Facturación.
         body = str((notification.meta or {}).get("title", ""))

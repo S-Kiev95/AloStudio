@@ -282,6 +282,26 @@ export const BarsIcon: AppIconComponent = (props) => (
   </AppSvg>
 );
 
+export const CoinIcon: AppIconComponent = (props) => (
+  <AppSvg name="coin" {...props}>
+    <g className="app-icon-coin-body">
+      <circle
+        cx="12"
+        cy="12.5"
+        r="8"
+        fill="currentColor"
+        fillOpacity={0.2}
+        stroke="none"
+      />
+      <circle cx="12" cy="12.5" r="8" />
+      <path d="M12 8.2v8.6M14.1 10.1c0-1-.95-1.7-2.1-1.7s-2.1.65-2.1 1.6c0 1.95 4.2 1.25 4.2 3.3 0 1-.95 1.7-2.1 1.7s-2.1-.7-2.1-1.7" />
+    </g>
+    <g className="app-icon-coin-glint">
+      <path d="M19.2 3.8v2.6M17.9 5.1h2.6" strokeWidth={1.5} />
+    </g>
+  </AppSvg>
+);
+
 export const ClockIcon: AppIconComponent = (props) => (
   <AppSvg name="clock" {...props}>
     <g fill="currentColor" fillOpacity={0.2} stroke="none">

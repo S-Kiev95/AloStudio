@@ -143,6 +143,7 @@ class _Notes(BaseObserver):
         super().__init__(observe_every_push=False)
         self.speaking = False
         self.stopped_speaking_at = 0.0
+        self.connected_at: float | None = None
         self.segments: list[dict[str, Any]] = []
         self.usage = {
             "input_tokens": 0,
@@ -392,6 +393,7 @@ async def start_call(
 
     @transport.event_handler("on_client_connected")
     async def _connected(_transport: Any, _client: Any) -> None:
+        notes.connected_at = time.monotonic()
         if opening_delay:
             # Meta is reading its recording notice to both sides.
             await asyncio.sleep(opening_delay)
@@ -408,11 +410,14 @@ async def start_call(
         except Exception:
             log.exception("voice.call.crashed provider_call_id=%s", provider_call_id)
         finally:
+            usage = dict(notes.usage)
+            if notes.connected_at is not None:
+                usage["audio_seconds"] = max(1, round(time.monotonic() - notes.connected_at))
             await _in_session(
                 calls_voice.ai_call_over,
                 provider_call_id=provider_call_id,
                 model=model,
-                usage=dict(notes.usage),
+                usage=usage,
                 segments=list(notes.segments),
             )
             log.info(

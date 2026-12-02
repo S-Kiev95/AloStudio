@@ -30,6 +30,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 import httpx
@@ -204,8 +205,46 @@ async def _ask(
         raise LocalLlmError("bad_response", "no message") from exc
     if not isinstance(content, str):
         raise LocalLlmError("bad_response", "no text")
-    timings = data.get("timings") if isinstance(data.get("timings"), dict) else {}
+    timings = dict(data.get("timings")) if isinstance(data.get("timings"), dict) else {}
+    usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    if "prompt_n" not in timings and usage:
+        timings["prompt_n"] = int(usage.get("prompt_tokens") or usage.get("input_tokens") or 0)
+        timings["predicted_n"] = int(
+            usage.get("completion_tokens") or usage.get("output_tokens") or 0
+        )
+        details = usage.get("prompt_tokens_details") or usage.get("input_tokens_details") or {}
+        if isinstance(details, dict) and details.get("cached_tokens"):
+            cached = int(details["cached_tokens"])
+            timings["cache_n"] = cached
+            timings["prompt_n"] = max(int(timings["prompt_n"]) - cached, 0)
+    resolved_model = str(provider.model or data.get("model") or "local")
+    prov_tag = _provider_tag(provider)
+    timings["model"] = resolved_model
+    timings["provider"] = prov_tag
+    from app.domains.usage.ai import record_ai_call
+
+    cached_tokens = int(timings.get("cache_n") or 0)
+    record_ai_call(
+        resolved_model,
+        {
+            "prompt_tokens": int(timings.get("prompt_n") or 0) + cached_tokens,
+            "completion_tokens": int(timings.get("predicted_n") or 0),
+            "prompt_tokens_details": {"cached_tokens": cached_tokens},
+        },
+        provider=prov_tag,
+        cost=Decimal("0"),
+    )
     return content, timings
+
+
+def _provider_tag(provider: Provider) -> str:
+    if not provider.hosted:
+        return "local"
+    if "groq.com" in provider.url:
+        return "groq"
+    if "nvidia.com" in provider.url:
+        return "nvidia"
+    return "groq_nvidia"
 
 
 def _say_json(messages: list[dict[str, str]]) -> list[dict[str, str]]:

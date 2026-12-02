@@ -114,7 +114,7 @@ Cada persona lo conecta en Ajustes → Mi perfil con "Conectar Google Calendar".
 
 ## Gastos y topes
 pantallas: gastos
-Estadísticas → Gastos muestra lo que costaron WhatsApp y la inteligencia artificial cada mes. Solo lo ven los administradores, y ahí ponen un tope mensual; avisa al 80 % y al 100 %.
+El menú Gastos, a la izquierda (no está dentro de Estadísticas), muestra lo que costaron WhatsApp y la inteligencia artificial cada mes. Solo lo ven los administradores, y ahí ponen un tope mensual; avisa al 80 % y al 100 %.
 
 ## Reportes
 pantallas: reportes, bandeja_reportes

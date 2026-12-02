@@ -20,6 +20,7 @@ import base64
 import binascii
 import logging
 import re
+from decimal import Decimal
 
 import httpx
 
@@ -185,12 +186,16 @@ async def _chat(name: str, key: str, model: str, content: list) -> str:
     if resp.status_code >= 400:
         raise _Failed(f"HTTP {resp.status_code}")
     try:
-        text = resp.json()["choices"][0]["message"].get("content") or ""
+        body = resp.json()
+        text = body["choices"][0]["message"].get("content") or ""
     except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise _Failed("no message") from exc
     text = text.strip()
     if not text:
         raise _Failed("empty")
+    from app.domains.usage.ai import record_ai_call
+
+    record_ai_call(model, body.get("usage") or {}, provider=name, cost=Decimal("0"))
     return text[:1000]
 
 
@@ -213,6 +218,9 @@ async def _whisper(key: str, data: bytes, mime: str, fmt: str) -> str:
         raise _Failed("no text") from exc
     if not text:
         raise _Failed("empty")
+    from app.domains.usage.ai import record_ai_call
+
+    record_ai_call(GROQ_AUDIO_MODEL, {}, provider="groq", cost=Decimal("0"))
     return text[:1000]
 
 

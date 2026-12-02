@@ -12,6 +12,7 @@ import {
   BookIcon,
   CalendarIcon,
   ClockIcon,
+  CoinIcon,
   HomeIcon,
   HourglassIcon,
   InboxIcon,
@@ -38,6 +39,7 @@ const ALL_ICONS: { name: string; component: AppIconComponent }[] = [
   { name: "book", component: BookIcon },
   { name: "megaphone", component: MegaphoneIcon },
   { name: "bars", component: BarsIcon },
+  { name: "coin", component: CoinIcon },
   { name: "clock", component: ClockIcon },
   { name: "unassigned", component: UnassignedIcon },
   { name: "hourglass", component: HourglassIcon },
@@ -102,6 +104,12 @@ describe("app-icons — set de íconos animados", () => {
     const { container } = render(<ClockIcon animate="loop" aria-hidden />);
     expect(container.querySelector(".app-icon-clock-min")).not.toBeNull();
     expect(container.querySelector(".app-icon-clock-hour")).not.toBeNull();
+  });
+
+  it("separa el cuerpo giratorio y el destello en CoinIcon", () => {
+    const { container } = render(<CoinIcon animate="hover" aria-hidden />);
+    expect(container.querySelector(".app-icon-coin-body")).not.toBeNull();
+    expect(container.querySelector(".app-icon-coin-glint")).not.toBeNull();
   });
 
   it("desactiva todas las animaciones de .app-icon bajo prefers-reduced-motion: reduce", () => {

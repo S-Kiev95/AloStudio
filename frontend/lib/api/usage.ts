@@ -3,9 +3,49 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "./fetcher";
 
 /** The month's spend of an account (F6): WhatsApp per Meta, split by
- *  number, category, country and mass send; and the AI calls. */
+ *  number, category, pricing type, country, template and mass send; the AI
+ *  calls by purpose, provider/model and day; and the previous month's totals. */
 
 type Bucket = { volume: number; cost: number };
+
+export type WhatsappTemplateRow = {
+  template_name: string;
+  category: string | null;
+  messages: number;
+  billable_messages: number;
+  estimated_cost: number;
+  complete: boolean;
+};
+
+export type AiPurposeRow = {
+  purpose: string;
+  requests: number;
+  input_tokens: number;
+  output_tokens: number;
+  audio_seconds?: number;
+  cost: number;
+};
+
+export type AiProviderRow = {
+  provider: string;
+  models: string[];
+  requests: number;
+  input_tokens: number;
+  output_tokens: number;
+  audio_seconds?: number;
+  cost: number;
+};
+
+export type AiItemRow = {
+  purpose: string | null;
+  model: string | null;
+  provider?: string;
+  requests: number;
+  input_tokens: number;
+  output_tokens: number;
+  audio_seconds?: number;
+  cost: number;
+};
 
 export type UsageSummary = {
   month: string;
@@ -15,8 +55,30 @@ export type UsageSummary = {
     messages: number;
     billable_messages: number;
     by_category: Array<Bucket & { category: string }>;
+    template_categories?: Array<{
+      category: string;
+      volume: number;
+      billable_volume: number;
+      free_volume: number;
+      cost: number;
+    }>;
+    service_messages?: {
+      volume: number;
+      billable_volume: number;
+      free_volume: number;
+      cost: number;
+    };
+    by_pricing_type?: Array<Bucket & { pricing_type: string }>;
     by_country: Array<Bucket & { country: string }>;
-    by_inbox: Array<Bucket & { inbox_id: number; name: string | null }>;
+    by_inbox: Array<
+      Bucket & {
+        inbox_id: number;
+        name: string | null;
+        phone_number?: string | null;
+        billable_volume?: number;
+      }
+    >;
+    by_template?: WhatsappTemplateRow[];
     by_day: Array<{ day: string; cost: number }>;
     last_synced_at: number | null;
   };
@@ -33,15 +95,35 @@ export type UsageSummary = {
     currency: string;
     total_cost: number;
     requests: number;
+    input_tokens?: number;
+    output_tokens?: number;
+    audio_seconds?: number;
     prices_checked_on: string;
-    items: Array<{
-      purpose: string | null;
-      model: string | null;
+    by_day?: Array<{ day: string; requests: number; cost: number }>;
+    by_purpose?: AiPurposeRow[];
+    by_provider?: AiProviderRow[];
+    items: AiItemRow[];
+  };
+  previous_month?: {
+    month: string;
+    whatsapp: {
+      currency: string | null;
+      total_cost: number;
+      messages: number;
+      billable_messages: number;
+    };
+    campaigns: {
+      count: number;
+      estimated_cost: number;
+    };
+    ai: {
+      currency: string;
+      total_cost: number;
       requests: number;
-      input_tokens: number;
-      output_tokens: number;
-      cost: number;
-    }>;
+      input_tokens?: number;
+      output_tokens?: number;
+      audio_seconds?: number;
+    };
   };
   sync_errors?: Array<{ inbox_id: number; name: string; message: string | null }>;
 };
