@@ -639,6 +639,15 @@ apps OAuth buscan con los permisos de la persona; un token de cuenta, con la
 cuenta entera. Umbral de significado medido en staging con EmbeddingGemma:
 hasta 0,35 y a no más de 0,06 del mejor fragmento.
 
+**Paso 4 hecho (2026-12-02).** El worker de transcripción es también el de
+medios de la base: OCR con Tesseract para imágenes y páginas escaneadas
+(pypdfium2 las dibuja a 300 ppp) y Whisper para audios y videos, minuto a
+minuto. PowerPoint por diapositiva, con sus notas. Columnas `reader` y
+`duration_seconds` (migración `e4a6c8e0b2d5`). Audios y videos hasta
+100 MB y 60 minutos. Imágenes: solo el texto (OCR); la descripción con un
+modelo local queda para decidir. Operación en
+`docs/operacion/transcripcion.md`.
+
 **Pasos:**
 1. Tablas, subida, procesamiento de texto (PDF con texto, Word, Excel, CSV,
    txt), búsqueda con permisos y la pantalla de Ajustes. Pruebas de
