@@ -1,0 +1,154 @@
+"""The account's documents, who may read them, and their searchable pieces
+(F19, ``PLAN.fases-futuras.md``).
+
+Who sees a document is two choices made when it is uploaded:
+
+* **customers** — what the agents that talk to customers may use:
+  ``none`` (internal), ``all`` (any customer: prices, rules, FAQ) or
+  ``contact`` (only when talking with ``contact_id``: their contract);
+* **team** — what the people of the account (and the agents that work
+  for them) may use: ``all``, ``some`` (the users and teams in
+  :class:`KnowledgeGrant`) or ``admins``. Administrators see everything.
+
+The permission is applied in the query, before ranking, with the customer
+or the user taken from the context — never from what a model says.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlmodel import Field
+
+from app.core.base_model import TimestampMixin
+from app.core.embeddings import GEMMA_DIM
+
+STATUS_PENDING = "pending"
+STATUS_PROCESSING = "processing"
+STATUS_READY = "ready"
+STATUS_FAILED = "failed"
+STATUSES = (STATUS_PENDING, STATUS_PROCESSING, STATUS_READY, STATUS_FAILED)
+
+CUSTOMERS_NONE = "none"
+CUSTOMERS_ALL = "all"
+CUSTOMERS_CONTACT = "contact"
+CUSTOMER_SCOPES = (CUSTOMERS_NONE, CUSTOMERS_ALL, CUSTOMERS_CONTACT)
+
+TEAM_ALL = "all"
+TEAM_SOME = "some"
+TEAM_ADMINS = "admins"
+TEAM_SCOPES = (TEAM_ALL, TEAM_SOME, TEAM_ADMINS)
+
+
+class KnowledgeDocument(TimestampMixin, table=True):
+    __tablename__ = "knowledge_documents"
+    __table_args__ = (Index("ix_knowledge_documents_account", "account_id", "id"),)
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    account_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    title: str = Field(sa_column=Column(String(255), nullable=False))
+    filename: str = Field(sa_column=Column(String(255), nullable=False))
+    content_type: str | None = Field(default=None, sa_column=Column(String(255), nullable=True))
+    size_bytes: int = Field(default=0, sa_column=Column(BigInteger, nullable=False))
+    file_url: str = Field(sa_column=Column(Text, nullable=False))
+    status: str = Field(
+        default=STATUS_PENDING, sa_column=Column(String(16), nullable=False, server_default=STATUS_PENDING)
+    )
+    # Why it could not be read, in words for the panel.
+    error: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    customers: str = Field(
+        default=CUSTOMERS_NONE,
+        sa_column=Column(String(16), nullable=False, server_default=CUSTOMERS_NONE),
+    )
+    # For ``customers == "contact"``; the document goes with the contact.
+    contact_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("contacts.id", ondelete="CASCADE"), nullable=True),
+    )
+    team: str = Field(
+        default=TEAM_ALL, sa_column=Column(String(16), nullable=False, server_default=TEAM_ALL)
+    )
+    uploaded_by_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
+    )
+    chunks_count: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+    processed_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
+class KnowledgeGrant(TimestampMixin, table=True):
+    """``team == "some"``: a user or a team that may read the document."""
+
+    __tablename__ = "knowledge_grants"
+    __table_args__ = (Index("ix_knowledge_grants_document", "document_id"),)
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    document_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    user_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
+    )
+    team_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("teams.id", ondelete="CASCADE"), nullable=True),
+    )
+
+
+class KnowledgeChunk(TimestampMixin, table=True):
+    """A piece of a document: its text, where it comes from and its vector."""
+
+    __tablename__ = "knowledge_chunks"
+    __table_args__ = (Index("ix_knowledge_chunks_document", "document_id", "position"),)
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    document_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    account_id: int = Field(sa_column=Column(BigInteger, nullable=False, index=True))
+    position: int = Field(sa_column=Column(Integer, nullable=False))
+    content: str = Field(sa_column=Column(Text, nullable=False))
+    # «página 3», «hoja Precios, filas 2 a 40».
+    source: str | None = Field(default=None, sa_column=Column(String(255), nullable=True))
+    embedding: list[float] | None = Field(
+        default=None, sa_column=Column(Vector(GEMMA_DIM), nullable=True)
+    )
+
+
+__all__ = [
+    "CUSTOMERS_ALL",
+    "CUSTOMERS_CONTACT",
+    "CUSTOMERS_NONE",
+    "CUSTOMER_SCOPES",
+    "STATUSES",
+    "STATUS_FAILED",
+    "STATUS_PENDING",
+    "STATUS_PROCESSING",
+    "STATUS_READY",
+    "TEAM_ADMINS",
+    "TEAM_ALL",
+    "TEAM_SCOPES",
+    "TEAM_SOME",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
+    "KnowledgeGrant",
+]

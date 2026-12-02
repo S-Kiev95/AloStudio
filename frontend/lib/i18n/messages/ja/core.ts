@@ -169,6 +169,7 @@ export const core: Strings<typeof es> = {
       decisions: "分類",
       closing_notes: "クローズメモ",
       handoff: "引き継ぎ",
+      knowledge: "ナレッジベース",
       conversions: "Conversions API",
       lifecycle: "連絡先のステージ",
       custom_attributes: "カスタム属性",

@@ -1,0 +1,283 @@
+"""The knowledge base in the panel (F19).
+
+Route map, under ``/api/v1/accounts/{account_id}/knowledge``:
+
+* ``GET    ""``            — the documents the user may read (an
+  administrator: all), ``?contact_id=`` for one customer's;
+* ``POST   ""``            — upload (administrators): multipart ``file``,
+  ``title``, ``customers`` (``none``/``all``/``contact``), ``contact_id``,
+  ``team`` (``all``/``some``/``admins``), ``user_ids`` and ``team_ids``
+  (comma separated);
+* ``PATCH  /{id}``         — rename or change who sees it (administrators);
+* ``DELETE /{id}``         — delete it and its pieces (administrators);
+* ``POST   /{id}/reprocess`` — read it again (administrators);
+* ``GET    /{id}/text``    — the text that was read, piece by piece;
+* ``POST   /search``       — ``{q, as_user_id?, as_contact_id?}``: the best
+  pieces for the user, or (administrators) as another user or as a
+  customer — «Probar la búsqueda como…».
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, File, Form, Path, UploadFile
+from pydantic import BaseModel, ConfigDict
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.core.db import get_session
+from app.core.deps import AccountContext, account_context, require_admin
+from app.core.errors import ChatwootHTTPException
+from app.domains.knowledge import service as svc
+from app.domains.knowledge.models import KnowledgeChunk, KnowledgeDocument
+
+router = APIRouter(prefix="/api/v1/accounts/{account_id}/knowledge", tags=["knowledge"])
+
+
+def _ids(raw: str | None) -> list[int]:
+    out = []
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if part:
+            try:
+                out.append(int(part))
+            except ValueError as exc:
+                raise ChatwootHTTPException(
+                    status_code=422, detail={"message": "Lista de ids inválida."}
+                ) from exc
+    return out
+
+
+def _unix(value: Any) -> int | None:
+    return int(value.timestamp()) if value is not None else None
+
+
+def present(
+    document: KnowledgeDocument, grants: dict[str, list[int]], contact_name: str | None = None
+) -> dict[str, Any]:
+    return {
+        "id": document.id,
+        "title": document.title,
+        "filename": document.filename,
+        "size_bytes": document.size_bytes,
+        "status": document.status,
+        "error": document.error,
+        "customers": document.customers,
+        "contact_id": document.contact_id,
+        "contact_name": contact_name,
+        "team": document.team,
+        "user_ids": grants["user_ids"],
+        "team_ids": grants["team_ids"],
+        "chunks_count": document.chunks_count,
+        "created_at": _unix(document.created_at),
+        "processed_at": _unix(document.processed_at),
+    }
+
+
+async def _contact_names(session: AsyncSession, docs: list[KnowledgeDocument]) -> dict[int, str]:
+    from sqlmodel import col, select
+
+    from app.domains.contacts.models import Contact
+
+    ids = {d.contact_id for d in docs if d.contact_id is not None}
+    if not ids:
+        return {}
+    rows = (await session.exec(select(Contact.id, Contact.name).where(col(Contact.id).in_(ids)))).all()
+    return {cid: name or "" for cid, name in rows}
+
+
+async def _present_one(session: AsyncSession, document: KnowledgeDocument) -> dict[str, Any]:
+    grants = await svc.grants_of(session, [document.id])
+    names = await _contact_names(session, [document])
+    return present(document, grants[document.id], names.get(document.contact_id or 0))  # type: ignore[index]
+
+
+async def _viewer(session: AsyncSession, ctx: AccountContext) -> svc.Viewer:
+    assert ctx.account.id is not None and ctx.user.id is not None
+    return await svc.Viewer.for_user(session, ctx.account.id, ctx.user.id)
+
+
+@router.get("")
+async def index(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    contact_id: int | None = None,
+) -> dict[str, Any]:
+    docs = await svc.list_documents(session, await _viewer(session, ctx), contact_id=contact_id)
+    grants = await svc.grants_of(session, [d.id for d in docs])
+    names = await _contact_names(session, docs)
+    return {
+        "documents": [
+            present(d, grants[d.id], names.get(d.contact_id or 0))  # type: ignore[index]
+            for d in docs
+        ]
+    }
+
+
+@router.post("")
+async def upload(
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    file: Annotated[UploadFile, File()],
+    title: Annotated[str | None, Form()] = None,
+    customers: Annotated[str, Form()] = "none",
+    contact_id: Annotated[int | None, Form()] = None,
+    team: Annotated[str, Form()] = "all",
+    user_ids: Annotated[str | None, Form()] = None,
+    team_ids: Annotated[str | None, Form()] = None,
+) -> dict[str, Any]:
+    assert ctx.account.id is not None
+    if file.size is not None and file.size > svc.MAX_BYTES:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": f"El archivo supera los {svc.MAX_BYTES // (1024 * 1024)} MB."},
+        )
+    document = await svc.create_document(
+        session,
+        account_id=ctx.account.id,
+        filename=file.filename,
+        content_type=file.content_type,
+        data=await file.read(),
+        title=title,
+        customers=customers,
+        contact_id=contact_id,
+        team=team,
+        user_ids=_ids(user_ids),
+        team_ids=_ids(team_ids),
+        uploaded_by_id=ctx.user.id,
+    )
+    body = await _present_one(session, document)
+    await session.commit()
+    from app.workers.knowledge import enqueue_processing
+
+    await enqueue_processing(document.id)  # type: ignore[arg-type]
+    return body
+
+
+class UpdateBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    title: str | None = None
+    customers: str | None = None
+    contact_id: int | None = None
+    team: str | None = None
+    user_ids: list[int] | None = None
+    team_ids: list[int] | None = None
+
+
+@router.patch("/{document_id}")
+async def update(
+    document_id: Annotated[int, Path()],
+    body: UpdateBody,
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    document = await svc.get_document(session, await _viewer(session, ctx), document_id)
+    await svc.update_document(
+        session,
+        document,
+        title=body.title,
+        customers=body.customers,
+        contact_id=body.contact_id,
+        team=body.team,
+        user_ids=body.user_ids,
+        team_ids=body.team_ids,
+    )
+    return await _present_one(session, document)
+
+
+@router.delete("/{document_id}")
+async def destroy(
+    document_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    document = await svc.get_document(session, await _viewer(session, ctx), document_id)
+    await svc.delete_document(session, document)
+    return {"deleted": document_id}
+
+
+@router.post("/{document_id}/reprocess")
+async def reprocess(
+    document_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    document = await svc.get_document(session, await _viewer(session, ctx), document_id)
+    await svc.reprocess(session, document)
+    body = await _present_one(session, document)
+    await session.commit()
+    from app.workers.knowledge import enqueue_processing
+
+    await enqueue_processing(document_id)
+    return body
+
+
+def _piece(chunk: KnowledgeChunk) -> dict[str, Any]:
+    return {"position": chunk.position, "source": chunk.source, "content": chunk.content}
+
+
+@router.get("/{document_id}/text")
+async def text(
+    document_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    document = await svc.get_document(session, await _viewer(session, ctx), document_id)
+    return {"pieces": [_piece(c) for c in await svc.document_text(session, document)]}
+
+
+class SearchBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    q: str
+    # «Probar la búsqueda como…» (administrators): another user, or a
+    # customer as the agents that talk to customers see them.
+    as_user_id: int | None = None
+    as_contact_id: int | None = None
+    as_any_customer: bool = False
+
+
+@router.post("/search")
+async def search(
+    body: SearchBody,
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    assert ctx.account.id is not None
+    viewer = await _viewer(session, ctx)
+    acting = body.as_user_id is not None or body.as_contact_id is not None or body.as_any_customer
+    if acting:
+        if not ctx.is_administrator:
+            raise ChatwootHTTPException(
+                status_code=403, detail={"message": "Solo un administrador prueba como otro."}
+            )
+        if body.as_contact_id is not None or body.as_any_customer:
+            from app.domains.contacts.models import Contact
+
+            if body.as_contact_id is not None:
+                contact = await session.get(Contact, body.as_contact_id)
+                if contact is None or contact.account_id != ctx.account.id:
+                    raise ChatwootHTTPException(
+                        status_code=404, detail={"message": "No se encontró el cliente."}
+                    )
+            viewer = svc.Viewer.for_customer(ctx.account.id, body.as_contact_id)
+        else:
+            from sqlmodel import select
+
+            from app.domains.users.models import AccountUser
+
+            member = (
+                await session.exec(
+                    select(AccountUser).where(
+                        AccountUser.account_id == ctx.account.id,
+                        AccountUser.user_id == body.as_user_id,
+                    )
+                )
+            ).first()
+            if member is None:
+                raise ChatwootHTTPException(
+                    status_code=404, detail={"message": "No se encontró el usuario."}
+                )
+            viewer = await svc.Viewer.for_user(session, ctx.account.id, body.as_user_id)  # type: ignore[arg-type]
+    return {"results": await svc.search(session, viewer, body.q)}

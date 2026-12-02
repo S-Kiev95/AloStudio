@@ -169,6 +169,7 @@ export const core: Strings<typeof es> = {
       decisions: "분류",
       closing_notes: "종료 메모",
       handoff: "인계",
+      knowledge: "지식 베이스",
       conversions: "Conversions API",
       lifecycle: "연락처 단계",
       custom_attributes: "사용자 지정 속성",

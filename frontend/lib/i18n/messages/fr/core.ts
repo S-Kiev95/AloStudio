@@ -171,6 +171,7 @@ export const core: Strings<typeof es> = {
       decisions: "Classement",
       closing_notes: "Notes de clôture",
       handoff: "Transfert",
+      knowledge: "Base de connaissances",
       conversions: "Conversions API",
       lifecycle: "Étapes du contact",
       custom_attributes: "Attributs personnalisés",

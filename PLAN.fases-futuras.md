@@ -620,6 +620,16 @@ CTC (4 núcleos, 8 GB) entra con el servicio de vectores que ya corre; el OCR
 suma poca memoria. Con muchas cuentas, el worker de procesamiento es lo
 primero que conviene llevar a una máquina aparte.
 
+**Estado (2026-12-01): paso 1 hecho, en develop y staging.** Tablas
+`knowledge_documents`, `knowledge_grants` y `knowledge_chunks` (migración
+`d8f0a2c4e6b9`), dominio `app/domains/knowledge/` (lectura en `extract.py`,
+permisos y búsqueda en `service.py`), worker `app/workers/knowledge.py` (al
+subir y cada dos minutos) y Ajustes → Base de conocimiento con «Probar la
+búsqueda como…». Las pruebas de aislamiento cubren clientes, usuarios,
+equipos y administradores, y el intento de pedir el contrato de otro
+cliente. «Un cliente» es un contacto (lo de la empresa del CRM queda para
+después). Las imágenes y los audios siguen en el paso 4.
+
 **Pasos:**
 1. Tablas, subida, procesamiento de texto (PDF con texto, Word, Excel, CSV,
    txt), búsqueda con permisos y la pantalla de Ajustes. Pruebas de

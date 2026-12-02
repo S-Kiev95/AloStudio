@@ -457,6 +457,8 @@ class WorkerSettings:
             send_comment_autoreply_task,
         )
         from app.workers.instagram_history import import_instagram_history_task
+        from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
+        from app.workers.knowledge import process_knowledge_task
         from app.workers.meta_catalog import sync_meta_catalog_task
         from app.workers.publishing import (
             JOB_TIMEOUT_SECONDS as PUBLICATION_JOB_TIMEOUT_SECONDS,
@@ -524,6 +526,10 @@ class WorkerSettings:
             # the next message after a decision must schedule another.
             # Retries itself while the local model decides another one.
             func(decide_conversation_task, keep_result=0, max_tries=DECIDE_MAX_TRIES),
+            # Enqueued after a knowledge base upload (F19), and every two
+            # minutes below for whatever is still pending. Keeps no result:
+            # reading a document again must not hit the old job id.
+            func(process_knowledge_task, keep_result=0, timeout=KNOWLEDGE_TIMEOUT, max_tries=2),
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not
@@ -550,6 +556,8 @@ class WorkerSettings:
             compute_forecasts_task,
         )
         from app.workers.help_assistant import warm_help_assistant_task
+        from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
+        from app.workers.knowledge import process_knowledge_task
         from app.workers.message_embeddings import embed_messages_task
         from app.workers.publishing import (
             METRICS_JOB_TIMEOUT_SECONDS,
@@ -605,6 +613,8 @@ class WorkerSettings:
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.
             cron(embed_messages_task, minute=set(range(2, 60, 3))),
+            # Knowledge base documents still pending (F19), every two minutes.
+            cron(process_knowledge_task, minute=set(range(1, 60, 2)), timeout=KNOWLEDGE_TIMEOUT),
             # The help assistant's fixed beginning stays read in the local
             # model (after a restart it takes minutes). A no-op until
             # LOCAL_LLM_URL is set.
