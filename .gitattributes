@@ -1,3 +1,7 @@
 # Shell scripts run inside Linux containers: always LF, whatever
 # core.autocrlf says on the machine that builds the image.
 *.sh text eol=lf
+
+# Server configs copied by hand to Linux hosts (ops/): always LF, or .env
+# and YAML arrive with CR and break on the server.
+ops/** text eol=lf
