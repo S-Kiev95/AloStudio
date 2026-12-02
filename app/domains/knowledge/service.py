@@ -1,0 +1,659 @@
+"""The account's knowledge base: upload, read, search (F19, paso 1).
+
+Upload stores the file in the object store and leaves the document
+``pending``; the worker reads it (:func:`process_document`): text by page,
+paragraph or row, pieces of ~600 words and, when EmbeddingGemma is set up,
+a vector per piece. Search is hybrid like the conversation search (F8):
+words (Spanish full text, fragments and typos) and meaning, fused by rank.
+
+**Who sees what is decided in the query, before ranking** (:func:`_visible`):
+
+* a customer-facing agent passes the customer it is talking with
+  (:meth:`Viewer.for_customer`): documents for every customer, plus the
+  ones for that very contact;
+* a person (or an agent working for them) passes the user
+  (:meth:`Viewer.for_user`): administrators see every document; anyone
+  else the ones for the whole team and the ones granted to them or to one
+  of their teams.
+
+A piece of another customer's document never reaches a model, so no prompt
+can make it say it.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+from sqlalchemy import Float, and_, cast, delete, func, literal, literal_column, or_
+from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+from starlette.concurrency import run_in_threadpool
+
+from app.core.embeddings import (
+    TASK_DOCUMENT,
+    TASK_QUERY,
+    EmbeddingServiceError,
+    embed_gemma,
+    embed_gemma_one,
+    gemma_enabled,
+)
+from app.core.errors import ChatwootHTTPException
+from app.domains.knowledge import extract
+from app.domains.knowledge.models import (
+    CUSTOMER_SCOPES,
+    CUSTOMERS_ALL,
+    CUSTOMERS_CONTACT,
+    STATUS_FAILED,
+    STATUS_PENDING,
+    STATUS_PROCESSING,
+    STATUS_READY,
+    TEAM_ALL,
+    TEAM_SCOPES,
+    TEAM_SOME,
+    KnowledgeChunk,
+    KnowledgeDocument,
+    KnowledgeGrant,
+)
+
+log = logging.getLogger(__name__)
+
+MAX_BYTES = 20 * 1024 * 1024
+# A document «processing» this long was left by a worker that stopped.
+STALE_PROCESSING = timedelta(minutes=20)
+TITLE_MAX = 255
+EMBED_BATCH = 4  # what the embedding service takes at once
+SEARCH_LIMIT = 8
+CANDIDATES = 60
+MEANING_MAX_DISTANCE = 0.32
+MEANING_WEIGHT = 0.8
+RRF_K = 60
+TYPO_THRESHOLD = "0.5"
+_SPANISH = literal_column("'spanish'::regconfig")
+
+
+# ---------------------------------------------------------------------------
+# Who is asking
+# ---------------------------------------------------------------------------
+@dataclass(frozen=True, slots=True)
+class Viewer:
+    """Taken from the context (the call, the conversation, the session, the
+    token), never from a model's words."""
+
+    account_id: int
+    # A customer-facing agent: the customer it talks with (None: unknown).
+    customer: bool = False
+    contact_id: int | None = None
+    # A person of the account.
+    user_id: int | None = None
+    is_admin: bool = False
+    team_ids: tuple[int, ...] = field(default_factory=tuple)
+
+    @classmethod
+    def for_customer(cls, account_id: int, contact_id: int | None) -> Viewer:
+        return cls(account_id=account_id, customer=True, contact_id=contact_id)
+
+    @classmethod
+    async def for_user(cls, session: AsyncSession, account_id: int, user_id: int) -> Viewer:
+        from app.domains.conversations.permission import is_administrator
+        from app.domains.teams.models import Team, TeamMember
+
+        admin = await is_administrator(session, account_id=account_id, user_id=user_id)
+        teams = (
+            await session.exec(
+                select(TeamMember.team_id)
+                .join(Team, Team.id == TeamMember.team_id)  # type: ignore[arg-type]
+                .where(TeamMember.user_id == user_id, Team.account_id == account_id)
+            )
+        ).all()
+        return cls(account_id=account_id, user_id=user_id, is_admin=admin, team_ids=tuple(teams))
+
+
+def _visible(viewer: Viewer) -> list[Any]:
+    """The conditions on :class:`KnowledgeDocument` for this viewer."""
+    conds: list[Any] = [KnowledgeDocument.account_id == viewer.account_id]
+    if viewer.customer:
+        mine = (
+            and_(
+                KnowledgeDocument.customers == CUSTOMERS_CONTACT,
+                KnowledgeDocument.contact_id == viewer.contact_id,
+            )
+            if viewer.contact_id is not None
+            else literal(False)
+        )
+        conds.append(or_(KnowledgeDocument.customers == CUSTOMERS_ALL, mine))
+        return conds
+    if viewer.is_admin:
+        return conds
+    if viewer.user_id is None:
+        conds.append(literal(False))
+        return conds
+    granted = select(KnowledgeGrant.document_id).where(
+        or_(
+            KnowledgeGrant.user_id == viewer.user_id,
+            col(KnowledgeGrant.team_id).in_(viewer.team_ids or (-1,)),
+        )
+    )
+    conds.append(
+        or_(
+            KnowledgeDocument.team == TEAM_ALL,
+            and_(KnowledgeDocument.team == TEAM_SOME, col(KnowledgeDocument.id).in_(granted)),
+        )
+    )
+    return conds
+
+
+# ---------------------------------------------------------------------------
+# Documents
+# ---------------------------------------------------------------------------
+def _fail(message: str, status: int = 422) -> ChatwootHTTPException:
+    return ChatwootHTTPException(status_code=status, detail={"message": message})
+
+
+async def _check_audience(
+    session: AsyncSession,
+    *,
+    account_id: int,
+    customers: str,
+    contact_id: int | None,
+    team: str,
+    user_ids: list[int],
+    team_ids: list[int],
+) -> None:
+    from app.domains.contacts.models import Contact
+    from app.domains.teams.models import Team
+    from app.domains.users.models import AccountUser
+
+    if customers not in CUSTOMER_SCOPES:
+        raise _fail("Elegí para qué clientes es el documento.")
+    if team not in TEAM_SCOPES:
+        raise _fail("Elegí qué parte del equipo lo ve.")
+    if customers == CUSTOMERS_CONTACT:
+        contact = await session.get(Contact, contact_id) if contact_id else None
+        if contact is None or contact.account_id != account_id:
+            raise _fail("Elegí el cliente del documento.")
+    if team == TEAM_SOME:
+        if not user_ids and not team_ids:
+            raise _fail("Elegí qué usuarios o equipos lo ven.")
+        if user_ids:
+            found = (
+                await session.exec(
+                    select(AccountUser.user_id).where(
+                        AccountUser.account_id == account_id,
+                        col(AccountUser.user_id).in_(user_ids),
+                    )
+                )
+            ).all()
+            if set(found) != set(user_ids):
+                raise _fail("Alguno de esos usuarios no es de la cuenta.")
+        if team_ids:
+            found = (
+                await session.exec(
+                    select(Team.id).where(Team.account_id == account_id, col(Team.id).in_(team_ids))
+                )
+            ).all()
+            if set(found) != set(team_ids):
+                raise _fail("Alguno de esos equipos no es de la cuenta.")
+
+
+async def _set_grants(
+    session: AsyncSession, document: KnowledgeDocument, user_ids: list[int], team_ids: list[int]
+) -> None:
+    await session.exec(delete(KnowledgeGrant).where(KnowledgeGrant.document_id == document.id))  # type: ignore[call-overload]
+    if document.team != TEAM_SOME:
+        return
+    for uid in dict.fromkeys(user_ids):
+        session.add(KnowledgeGrant(document_id=document.id, user_id=uid))  # type: ignore[arg-type]
+    for tid in dict.fromkeys(team_ids):
+        session.add(KnowledgeGrant(document_id=document.id, team_id=tid))  # type: ignore[arg-type]
+
+
+async def create_document(
+    session: AsyncSession,
+    *,
+    account_id: int,
+    filename: str | None,
+    content_type: str | None,
+    data: bytes,
+    title: str | None,
+    customers: str,
+    contact_id: int | None,
+    team: str,
+    user_ids: list[int],
+    team_ids: list[int],
+    uploaded_by_id: int | None,
+) -> KnowledgeDocument:
+    from app.domains.uploads.service import safe_filename, store_upload_blob
+
+    name = safe_filename(filename or "documento")
+    if not data:
+        raise _fail("El archivo está vacío.")
+    if len(data) > MAX_BYTES:
+        raise _fail(f"El archivo supera los {MAX_BYTES // (1024 * 1024)} MB.")
+    if extract.kind_of(name) is None:
+        raise _fail("Por ahora se leen PDF, Word (.docx), Excel (.xlsx), CSV, texto, Markdown y HTML.")
+    await _check_audience(
+        session,
+        account_id=account_id,
+        customers=customers,
+        contact_id=contact_id,
+        team=team,
+        user_ids=user_ids,
+        team_ids=team_ids,
+    )
+    stored = await store_upload_blob(
+        account_id, filename=name, content_type=content_type, data=data
+    )
+    document = KnowledgeDocument(
+        account_id=account_id,
+        title=((title or "").strip() or name.rsplit(".", 1)[0])[:TITLE_MAX],
+        filename=name,
+        content_type=content_type,
+        size_bytes=len(data),
+        file_url=stored["file_url"],
+        customers=customers,
+        contact_id=contact_id if customers == CUSTOMERS_CONTACT else None,
+        team=team,
+        uploaded_by_id=uploaded_by_id,
+    )
+    session.add(document)
+    await session.flush()
+    await _set_grants(session, document, user_ids, team_ids)
+    await session.flush()
+    return document
+
+
+async def update_document(
+    session: AsyncSession,
+    document: KnowledgeDocument,
+    *,
+    title: str | None,
+    customers: str | None,
+    contact_id: int | None,
+    team: str | None,
+    user_ids: list[int] | None,
+    team_ids: list[int] | None,
+) -> KnowledgeDocument:
+    """Rename it or change who sees it (the pieces stay)."""
+    customers = customers or document.customers
+    team = team or document.team
+    if user_ids is None or team_ids is None:
+        grants = (await grants_of(session, [document.id]))[document.id]  # type: ignore[index]
+        user_ids = grants["user_ids"] if user_ids is None else user_ids
+        team_ids = grants["team_ids"] if team_ids is None else team_ids
+    if customers == CUSTOMERS_CONTACT and contact_id is None:
+        contact_id = document.contact_id
+    await _check_audience(
+        session,
+        account_id=document.account_id,
+        customers=customers,
+        contact_id=contact_id,
+        team=team,
+        user_ids=user_ids,
+        team_ids=team_ids,
+    )
+    if title is not None and title.strip():
+        document.title = title.strip()[:TITLE_MAX]
+    document.customers = customers
+    document.contact_id = contact_id if customers == CUSTOMERS_CONTACT else None
+    document.team = team
+    session.add(document)
+    await _set_grants(session, document, user_ids, team_ids)
+    await session.flush()
+    return document
+
+
+async def get_document(session: AsyncSession, viewer: Viewer, document_id: int) -> KnowledgeDocument:
+    document = (
+        await session.exec(
+            select(KnowledgeDocument).where(
+                KnowledgeDocument.id == document_id, *_visible(viewer)
+            )
+        )
+    ).first()
+    if document is None:
+        raise _fail("No se encontró el documento.", 404)
+    return document
+
+
+async def list_documents(
+    session: AsyncSession, viewer: Viewer, *, contact_id: int | None = None
+) -> list[KnowledgeDocument]:
+    stmt = select(KnowledgeDocument).where(*_visible(viewer))
+    if contact_id is not None:
+        stmt = stmt.where(KnowledgeDocument.contact_id == contact_id)
+    return list((await session.exec(stmt.order_by(col(KnowledgeDocument.id).desc()))).all())
+
+
+async def grants_of(session: AsyncSession, document_ids: list[Any]) -> dict[int, dict[str, list[int]]]:
+    out: dict[int, dict[str, list[int]]] = {
+        i: {"user_ids": [], "team_ids": []} for i in document_ids
+    }
+    if not document_ids:
+        return out
+    rows = (
+        await session.exec(
+            select(KnowledgeGrant).where(col(KnowledgeGrant.document_id).in_(document_ids))
+        )
+    ).all()
+    for grant in rows:
+        if grant.user_id is not None:
+            out[grant.document_id]["user_ids"].append(grant.user_id)
+        if grant.team_id is not None:
+            out[grant.document_id]["team_ids"].append(grant.team_id)
+    return out
+
+
+async def delete_document(session: AsyncSession, document: KnowledgeDocument) -> None:
+    await session.delete(document)
+    await session.flush()
+
+
+async def document_text(session: AsyncSession, document: KnowledgeDocument) -> list[KnowledgeChunk]:
+    return list(
+        (
+            await session.exec(
+                select(KnowledgeChunk)
+                .where(KnowledgeChunk.document_id == document.id)
+                .order_by(col(KnowledgeChunk.position))
+            )
+        ).all()
+    )
+
+
+async def reprocess(session: AsyncSession, document: KnowledgeDocument) -> None:
+    document.status = STATUS_PENDING
+    document.error = None
+    session.add(document)
+    await session.flush()
+
+
+# ---------------------------------------------------------------------------
+# Reading (the worker)
+# ---------------------------------------------------------------------------
+async def _download(stored_url: str) -> bytes:
+    from app.core.storage import signed_read_url
+
+    async with httpx.AsyncClient(timeout=120) as client:
+        resp = await client.get(signed_read_url(stored_url))
+        resp.raise_for_status()
+    return resp.content
+
+
+async def pending_ids(session: AsyncSession, *, limit: int = 5) -> list[int]:
+    """Documents to read: the pending ones, and the ones left «processing»
+    by a worker that stopped half way."""
+    stale = datetime.now(UTC) - STALE_PROCESSING
+    return list(
+        (
+            await session.exec(
+                select(KnowledgeDocument.id)
+                .where(
+                    or_(
+                        KnowledgeDocument.status == STATUS_PENDING,
+                        and_(
+                            KnowledgeDocument.status == STATUS_PROCESSING,
+                            col(KnowledgeDocument.updated_at) < stale,
+                        ),
+                    )
+                )
+                .order_by(col(KnowledgeDocument.id))
+                .limit(limit)
+            )
+        ).all()
+    )  # type: ignore[arg-type]
+
+
+async def process_document(session: AsyncSession, document_id: int) -> str:
+    """Read one pending document into pieces. Returns its new status."""
+    document = await session.get(KnowledgeDocument, document_id)
+    if document is None:
+        return "gone"
+    if document.status not in (STATUS_PENDING, STATUS_PROCESSING):
+        return document.status
+    document.status = STATUS_PROCESSING
+    document.updated_at = datetime.now(UTC)
+    session.add(document)
+    await session.commit()
+    try:
+        data = await _download(document.file_url)
+        found = await run_in_threadpool(extract.sections, data, document.filename)
+        pieces = extract.chunks(found)
+    except extract.Unreadable as exc:
+        return await _failed(session, document, str(exc))
+    except httpx.HTTPStatusError as exc:
+        if exc.response.status_code < 500:
+            # The file is not there any more: trying again won't bring it.
+            log.warning("knowledge.file_missing document=%s status=%s", document_id, exc.response.status_code)
+            return await _failed(session, document, "No se encontró el archivo guardado. Subilo de nuevo.")
+        return await _later(session, document, exc)
+    except httpx.HTTPError as exc:
+        return await _later(session, document, exc)
+
+    vectors = await _vectors(document.title, [p.content for p in pieces])
+    await session.exec(delete(KnowledgeChunk).where(KnowledgeChunk.document_id == document.id))  # type: ignore[call-overload]
+    for piece, vector in zip(pieces, vectors, strict=True):
+        session.add(
+            KnowledgeChunk(
+                document_id=document.id,  # type: ignore[arg-type]
+                account_id=document.account_id,
+                position=piece.position,
+                content=piece.content,
+                source=piece.source,
+                embedding=vector,
+            )
+        )
+    document.status = STATUS_READY
+    document.error = None
+    document.chunks_count = len(pieces)
+    document.processed_at = datetime.now(UTC)
+    session.add(document)
+    await session.commit()
+    log.info("knowledge.ready document=%s chunks=%s", document_id, len(pieces))
+    return STATUS_READY
+
+
+async def _failed(session: AsyncSession, document: KnowledgeDocument, why: str) -> str:
+    document.status = STATUS_FAILED
+    document.error = why
+    session.add(document)
+    await session.commit()
+    return STATUS_FAILED
+
+
+async def _later(session: AsyncSession, document: KnowledgeDocument, exc: Exception) -> str:
+    """The object store did not answer: the next run tries again."""
+    log.warning("knowledge.download_failed document=%s err=%s", document.id, exc)
+    document.status = STATUS_PENDING
+    session.add(document)
+    await session.commit()
+    return STATUS_PENDING
+
+
+async def embed_missing(session: AsyncSession, *, limit: int = 40) -> int:
+    """Vectors for pieces read while the embedding service was down.
+    Returns how many got one."""
+    if not gemma_enabled():
+        return 0
+    rows = (
+        await session.exec(
+            select(KnowledgeChunk, KnowledgeDocument.title)
+            .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)  # type: ignore[arg-type]
+            .where(
+                col(KnowledgeChunk.embedding).is_(None),
+                KnowledgeDocument.status == STATUS_READY,
+            )
+            .order_by(col(KnowledgeChunk.id))
+            .limit(limit)
+        )
+    ).all()
+    done = 0
+    for start in range(0, len(rows), EMBED_BATCH):
+        batch = rows[start : start + EMBED_BATCH]
+        try:
+            vectors = await embed_gemma(
+                [chunk.content for chunk, _ in batch],
+                task=TASK_DOCUMENT,
+                titles=[title for _, title in batch],
+            )
+        except EmbeddingServiceError as exc:
+            log.warning("knowledge.embed_missing.unavailable err=%s", exc)
+            break
+        for (chunk, _), vector in zip(batch, vectors, strict=True):
+            chunk.embedding = vector
+            session.add(chunk)
+            done += 1
+        await session.commit()
+    return done
+
+
+async def _vectors(title: str, texts: list[str]) -> list[list[float] | None]:
+    """A vector per piece, or None for all when the local model is not set
+    up or does not answer: the words still find them."""
+    if not texts or not gemma_enabled():
+        return [None] * len(texts)
+    out: list[list[float] | None] = []
+    try:
+        for start in range(0, len(texts), EMBED_BATCH):
+            batch = texts[start : start + EMBED_BATCH]
+            out.extend(await embed_gemma(batch, task=TASK_DOCUMENT, titles=[title] * len(batch)))
+    except EmbeddingServiceError as exc:
+        log.warning("knowledge.embed_failed err=%s", exc)
+        return [None] * len(texts)
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Search
+# ---------------------------------------------------------------------------
+def _norm(expr: Any) -> Any:
+    # Byte-identical to the index expression (see the migration).
+    return func.alo_search_text(expr)
+
+
+def _escape_like(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _base(viewer: Viewer) -> Any:
+    return (
+        select(KnowledgeChunk.id)
+        .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)  # type: ignore[arg-type]
+        .where(KnowledgeDocument.status == STATUS_READY, *_visible(viewer))
+    )
+
+
+_WORD = re.compile(r"\w{2,}")
+
+
+async def _text_ids(session: AsyncSession, viewer: Viewer, q: str) -> list[int]:
+    """Pieces with the words. A question comes as a sentence («¿cuánto
+    sale el curso de Excel?»), so any of its words counts and the ones
+    with more of them rank first."""
+    q_norm = _norm(literal(q))
+    text = _norm(KnowledgeChunk.content)
+    tsvector = func.to_tsvector(_SPANISH, text)
+    words = _WORD.findall(q)
+    matches = [text.like(func.concat("%", _norm(literal(_escape_like(q))), "%"))]
+    rank: Any = literal(0.0)
+    if words:
+        any_word = func.to_tsquery(_SPANISH, _norm(literal(" | ".join(words))))
+        matches.append(tsvector.op("@@")(any_word))
+        rank = func.ts_rank(tsvector, any_word)
+    if len(q) >= 4:
+        await session.exec(
+            select(func.set_config("pg_trgm.word_similarity_threshold", TYPO_THRESHOLD, True))
+        )
+        matches.append(text.op("%>")(q_norm))
+    stmt = (
+        _base(viewer)
+        .where(or_(*matches))
+        .order_by(rank.desc(), cast(func.word_similarity(q_norm, text), Float).desc())
+        .limit(CANDIDATES)
+    )
+    return list((await session.exec(stmt)).all())
+
+
+async def _meaning_ids(session: AsyncSession, viewer: Viewer, q: str) -> list[int]:
+    if len(q) < 4 or not gemma_enabled():
+        return []
+    try:
+        vector = await embed_gemma_one(q, task=TASK_QUERY)
+    except EmbeddingServiceError as exc:
+        log.warning("knowledge.search.meaning_unavailable err=%s", exc)
+        return []
+    distance = KnowledgeChunk.embedding.cosine_distance(vector)  # type: ignore[union-attr]
+    for name, value in (("hnsw.ef_search", "200"), ("hnsw.iterative_scan", "relaxed_order")):
+        await session.exec(select(func.set_config(name, value, True)))
+    stmt = (
+        _base(viewer)
+        .where(col(KnowledgeChunk.embedding).is_not(None), distance <= MEANING_MAX_DISTANCE)
+        .order_by(distance)
+        .limit(CANDIDATES)
+    )
+    return list((await session.exec(stmt)).all())
+
+
+def _fuse(text_ids: list[int], meaning_ids: list[int]) -> list[int]:
+    scores: dict[int, float] = {}
+    for weight, ids in ((1.0, text_ids), (MEANING_WEIGHT, meaning_ids)):
+        for rank, chunk_id in enumerate(ids):
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + weight / (RRF_K + rank + 1)
+    return sorted(scores, key=lambda c: scores[c], reverse=True)
+
+
+async def search(
+    session: AsyncSession, viewer: Viewer, q: str, *, limit: int = SEARCH_LIMIT
+) -> list[dict[str, Any]]:
+    """The best pieces this viewer may read, with their document and where
+    in it they are."""
+    q = " ".join((q or "").split())[:300]
+    if not q:
+        return []
+    ids = _fuse(await _text_ids(session, viewer, q), await _meaning_ids(session, viewer, q))[:limit]
+    if not ids:
+        return []
+    rows = (
+        await session.exec(
+            select(KnowledgeChunk, KnowledgeDocument)
+            .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)  # type: ignore[arg-type]
+            .where(col(KnowledgeChunk.id).in_(ids))
+        )
+    ).all()
+    by_id = {chunk.id: (chunk, doc) for chunk, doc in rows}
+    out = []
+    for chunk_id in ids:
+        if chunk_id not in by_id:
+            continue
+        chunk, doc = by_id[chunk_id]
+        out.append(
+            {
+                "document_id": doc.id,
+                "title": doc.title,
+                "source": chunk.source,
+                "content": chunk.content,
+            }
+        )
+    return out
+
+
+__all__ = [
+    "MAX_BYTES",
+    "Viewer",
+    "create_document",
+    "delete_document",
+    "document_text",
+    "embed_missing",
+    "get_document",
+    "grants_of",
+    "list_documents",
+    "pending_ids",
+    "process_document",
+    "reprocess",
+    "search",
+    "update_document",
+]

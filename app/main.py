@@ -85,6 +85,7 @@ from app.domains.instagram.publishing_router import router as instagram_publishi
 from app.domains.instagram.router import router as instagram_webhook_router
 from app.domains.installation.router import router as installation_router
 from app.domains.integrations.router import router as integrations_router
+from app.domains.knowledge.router import router as knowledge_router
 from app.domains.labels.router import router as labels_router
 from app.domains.lifecycle.router import router as lifecycle_router
 from app.domains.macros.router import router as macros_router
@@ -390,6 +391,7 @@ def create_app() -> FastAPI:
     # Who takes a handed-off conversation: chat, label, inbox or account
     # (agente-ia, paso 2a).
     app.include_router(handoff_router)
+    app.include_router(knowledge_router)
     app.include_router(ai_agent_router)
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.
