@@ -66,7 +66,7 @@ Un administrador crea un bot de tipo IA en Ajustes → Bots y lo conecta a una b
 
 ## Base de conocimiento
 pantallas: ajustes_conocimiento
-En Ajustes → Base de conocimiento un administrador sube los documentos de la cuenta para los agentes de IA (PDF con texto, Word, Excel, CSV, texto o HTML) y elige quién los ve: para los clientes (ninguno, todos o uno solo) y para el equipo (todos, algunos usuarios o equipos, o solo administradores). Ahí mismo se prueba la búsqueda como un usuario o como un cliente.
+En Ajustes → Base de conocimiento un administrador sube los documentos de la cuenta para los agentes de IA (PDF, Word, PowerPoint, Excel, CSV, texto o HTML, hasta 20 MB; imágenes y escaneos, de los que se lee el texto; audios y videos de hasta 100 MB y 60 minutos, de los que se pasa a texto lo que se dice) y elige quién los ve: para los clientes (ninguno, todos o uno solo) y para el equipo (todos, algunos usuarios o equipos, o solo administradores). Ahí mismo se prueba la búsqueda como un usuario o como un cliente. Los audios y videos tardan en leerse más o menos una vez y media lo que duran. Si un archivo no se pudo leer, el panel dice por qué y se puede tocar «Volver a leer».
 
 ## Derivación
 pantallas: ajustes_derivacion

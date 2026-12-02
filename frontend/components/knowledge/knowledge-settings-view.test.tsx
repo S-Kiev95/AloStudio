@@ -23,6 +23,7 @@ const docs: KnowledgeDocument[] = [
     user_ids: [],
     team_ids: [],
     chunks_count: 3,
+    duration_seconds: null,
     created_at: 1_764_000_000,
     processed_at: 1_764_000_060,
   },
@@ -40,16 +41,17 @@ const docs: KnowledgeDocument[] = [
     user_ids: [7],
     team_ids: [3],
     chunks_count: 1,
+    duration_seconds: null,
     created_at: 1_764_000_000,
     processed_at: 1_764_000_060,
   },
   {
     id: 3,
     title: "Escaneo",
-    filename: "escaneo.pdf",
+    filename: "escaneo.jpg",
     size_bytes: 900,
     status: "failed",
-    error: "El PDF no tiene texto (parece escaneado).",
+    error: "Este servidor todavía no lee texto en imágenes: falta instalar el OCR (Tesseract).",
     customers: "none",
     contact_id: null,
     contact_name: null,
@@ -57,8 +59,45 @@ const docs: KnowledgeDocument[] = [
     user_ids: [],
     team_ids: [],
     chunks_count: 0,
+    duration_seconds: null,
     created_at: 1_764_000_000,
     processed_at: null,
+  },
+  {
+    id: 5,
+    title: "Clase grabada",
+    filename: "clase.mp3",
+    size_bytes: 4194304,
+    status: "ready",
+    error: null,
+    customers: "all",
+    contact_id: null,
+    contact_name: null,
+    team: "all",
+    user_ids: [],
+    team_ids: [],
+    chunks_count: 4,
+    duration_seconds: 1500,
+    created_at: 1_764_000_000,
+    processed_at: 1_764_000_900,
+  },
+  {
+    id: 6,
+    title: "Contrato firmado",
+    filename: "firmado.pdf",
+    size_bytes: 2048,
+    status: "ready",
+    error: "La página 3 es una imagen y no se leyó. Falta instalar el OCR (Tesseract) en el servidor.",
+    customers: "none",
+    contact_id: null,
+    contact_name: null,
+    team: "admins",
+    user_ids: [],
+    team_ids: [],
+    chunks_count: 2,
+    duration_seconds: null,
+    created_at: 1_764_000_000,
+    processed_at: 1_764_000_060,
   },
 ];
 
@@ -125,13 +164,45 @@ describe("KnowledgeSettingsView", () => {
 
     const scan = screen.getByText("Escaneo").closest("li")!;
     expect(within(scan).getByText("No se pudo leer")).toBeInTheDocument();
-    expect(within(scan).getByRole("alert")).toHaveTextContent("parece escaneado");
+    expect(within(scan).getByRole("alert")).toHaveTextContent("falta instalar el OCR");
+
+    // A recording shows how long it is.
+    const lesson = screen.getByText("Clase grabada").closest("li")!;
+    expect(within(lesson).getByText(/clase\.mp3 · 4\.0 MB · 25 min · 4 fragmentos/)).toBeInTheDocument();
+
+    // Ready, with what was left out said quietly (not as an error).
+    const signed = screen.getByText("Contrato firmado").closest("li")!;
+    expect(within(signed).getByText(/La página 3 es una imagen/)).toBeInTheDocument();
+    expect(within(signed).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("lets audio and video be bigger than documents", async () => {
+    renderView();
+    const input = await screen.findByLabelText("Archivo");
+    const big = (name: string) => {
+      const file = new File(["..."], name);
+      Object.defineProperty(file, "size", { value: 30 * 1024 * 1024 });
+      return file;
+    };
+    fireEvent.change(input, { target: { files: [big("manual.pdf")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Subir" }));
+    expect(await screen.findByText("El archivo supera los 20 MB.")).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { files: [big("clase.mp4")] } });
+    fireEvent.click(screen.getByRole("button", { name: "Subir" }));
+    expect(await screen.findByText(/Subido\. Se está leyendo/)).toBeInTheDocument();
+    expect(uploads).toBe(1);
   });
 
   it("uploads a file with who may see it", async () => {
     // What the form puts in the upload (the fake server can't read it back).
     const sent: Record<string, FormDataEntryValue> = {};
-    const append = FormData.prototype.append;
+    const append = FormData.prototype.append as (
+      this: FormData,
+      name: string,
+      value: string | Blob,
+      filename?: string,
+    ) => void;
     vi.spyOn(FormData.prototype, "append").mockImplementation(function (
       this: FormData,
       name: string,
@@ -139,9 +210,7 @@ describe("KnowledgeSettingsView", () => {
       filename?: string,
     ) {
       sent[name] = value as FormDataEntryValue;
-      return filename === undefined
-        ? append.call(this, name, value as string)
-        : append.call(this, name, value as Blob, filename);
+      return filename === undefined ? append.call(this, name, value) : append.call(this, name, value, filename);
     });
     renderView();
     fireEvent.click(await screen.findByRole("button", { name: "Subir" }));
