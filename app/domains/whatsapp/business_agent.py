@@ -21,6 +21,11 @@ Control moves through four doors:
   * Resolving a conversation the team owned hands it back to the agent,
     from a job queued by the whatsapp listener
     (:func:`release_resolved_conversation`).
+  * A conversation the team owns with no message either way for 24 hours
+    goes back to the agent too, from the 5-minute tick
+    (:func:`release_idle_conversations`). Teams that never resolve kept
+    them forever, and the agent stayed silent when the customer came back
+    (CTC, 2026-12-03: 75 open with the team, 70 idle for over a day).
 
 The owner lives in ``conversation.additional_attributes["thread_control"]``
 (no migration; the conversation presenter already ships the blob to the
@@ -30,6 +35,8 @@ dashboard). The channel opts in through ``provider_config``:
     responder. Set by hand or by the first parsed handover webhook.
   * ``meta_business_agent_return_on_resolve`` — hand the conversation
     back on resolve (default ``True``).
+  * ``meta_business_agent_return_after_idle_hours`` — hand it back after
+    this many hours without messages (default 24; 0 turns it off).
 
 The WhatsApp shape of ``messaging_handovers`` is ``type`` plus a
 ``control_passed`` / ``control_taken`` object with ``new_owner_role``.
@@ -50,10 +57,11 @@ import logging
 import os
 import re
 import time
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -63,8 +71,13 @@ from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.events import CONVERSATION_UPDATED, dispatcher
 from app.domains.conversations.models import (
+    CONVERSATION_STATUS_OPEN,
+    CONVERSATION_STATUS_PENDING,
     CONVERSATION_STATUS_RESOLVED,
+    MESSAGE_TYPE_INCOMING,
+    MESSAGE_TYPE_OUTGOING,
     Conversation,
+    Message,
 )
 from app.domains.conversations.service import bot_handoff, toggle_status
 from app.domains.inboxes.models import (
@@ -81,6 +94,10 @@ OWNER_APP = "app"
 
 FLAG_ENABLED = "meta_business_agent"
 FLAG_RETURN_ON_RESOLVE = "meta_business_agent_return_on_resolve"
+FLAG_IDLE_HOURS = "meta_business_agent_return_after_idle_hours"
+DEFAULT_IDLE_HOURS = 24
+# Hand-backs per tick, so a first run on a big backlog spreads out.
+IDLE_RELEASE_BATCH = 50
 
 _STATE_KEY = "thread_control"
 _HANDOVER_KEYS = (
@@ -443,6 +460,97 @@ async def release_resolved_conversation(
         activity="Conversation resolved and returned to Meta Business Agent",
     )
     return "released"
+
+
+def _idle_hours(channel: WhatsappChannel) -> int:
+    value = (channel.provider_config or {}).get(FLAG_IDLE_HOURS, DEFAULT_IDLE_HOURS)
+    try:
+        return max(int(value), 0)
+    except (TypeError, ValueError):
+        return DEFAULT_IDLE_HOURS
+
+
+async def release_idle_conversations(
+    session: AsyncSession, now: datetime | None = None
+) -> dict[str, int]:
+    """Hand back to Meta Business Agent the open conversations the team
+    owns with no message (from the customer or the team) for the channel's
+    idle hours. Snoozed ones stay: someone chose to wait. A refusal is
+    noted on the conversation and tried again after the same idle hours.
+    Never raises."""
+    now = now or datetime.now(UTC)
+    counts = {"released": 0, "refused": 0}
+    channels = (
+        await session.exec(
+            select(Inbox, WhatsappChannel)
+            .join(WhatsappChannel, WhatsappChannel.id == Inbox.channel_id)  # type: ignore[arg-type]
+            .where(Inbox.channel_type == CHANNEL_TYPE_WHATSAPP)
+        )
+    ).all()
+    for inbox, channel in channels:
+        hours = _idle_hours(channel)
+        if not business_agent_enabled(channel) or hours == 0:
+            continue
+        cutoff = now - timedelta(hours=hours)
+        recent = (
+            select(Message.id)
+            .where(
+                Message.conversation_id == Conversation.id,
+                col(Message.message_type).in_((MESSAGE_TYPE_INCOMING, MESSAGE_TYPE_OUTGOING)),
+                Message.created_at >= cutoff,
+            )
+            .exists()
+        )
+        conversations = (
+            await session.exec(
+                select(Conversation)
+                .where(
+                    Conversation.inbox_id == inbox.id,
+                    col(Conversation.status).in_(
+                        (CONVERSATION_STATUS_OPEN, CONVERSATION_STATUS_PENDING)
+                    ),
+                    Conversation.additional_attributes[_STATE_KEY]["owner"].astext  # type: ignore[index]
+                    == OWNER_APP,
+                    ~recent,
+                )
+                .limit(IDLE_RELEASE_BATCH)
+            )
+        ).all()
+        for conversation in conversations:
+            state = (conversation.additional_attributes or {}).get(_STATE_KEY) or {}
+            if int(state.get("idle_release_refused") or 0) >= cutoff.timestamp():
+                continue
+            contact = await _contact_of(session, conversation)
+            if contact is None or not contact.phone_number or contact.blocked:
+                continue
+            error = await request_thread_control(
+                channel, to_phone=contact.phone_number, action="release"
+            )
+            if error:
+                conversation.additional_attributes = {
+                    **(conversation.additional_attributes or {}),
+                    _STATE_KEY: {**state, "idle_release_refused": int(now.timestamp())},
+                }
+                session.add(conversation)
+                await create_activity_message(
+                    session,
+                    conversation=conversation,
+                    content=f"No se pudo devolver la conversación a Meta Business Agent: {error}",
+                )
+                counts["refused"] += 1
+                continue
+            await _set_owner(
+                session,
+                conversation=conversation,
+                owner=OWNER_AI_AGENT,
+                activity=(
+                    f"Sin mensajes por {hours} h: la conversación volvió a Meta Business Agent"
+                ),
+            )
+            counts["released"] += 1
+    if counts["released"] or counts["refused"]:
+        log.info("whatsapp.thread_control.idle_release %s", counts)
+    return counts
 
 
 # ---------------------------------------------------------------------------
