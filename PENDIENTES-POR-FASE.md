@@ -1733,6 +1733,18 @@ Detalle en `PLAN.i18n.md`.
   conversaciones. Con los datos de CTC del 2026-12-03 dice: «46
   conversaciones, 21 % menos que la anterior (58)» y «Domingo, 47 % más
   que un día promedio»; la semana que viene daba 0–64 y no se muestra.
+- **Etapa 6, espera de la primera respuesta (agente B, 2026-12-03, rama
+  `feat/f18-espera-respuesta`):** el resumen «En pocas palabras» suma cuánto
+  se suele esperar la primera respuesta de una persona
+  (`first_reply_created_at`, mediana de las últimas 4 semanas, desde 20
+  conversaciones respondidas). Si de lunes a viernes de 9 a 18 y fuera de ese
+  horario hay 10 o más cada uno y fuera se espera 1,5 veces más, lo dice por
+  separado. Con los datos de CTC del 2026-12-03: «unas 4 h … de lunes a
+  viernes de 9 a 18 h, y unas 11 h fuera de ese horario» (66 respondidas; 105
+  de 172 sin respuesta de una persona). Antes se midió lo que faltaba del plan
+  y no alcanza: 11 publicaciones (3-4 por canal), 0 citas, 0 anuncios; la
+  previsión hora por hora de CTC espera 0 en cada hora, así que «mañana» no
+  diría nada todavía.
 - **Contactos que se enfrían, medido en CTC (2026-12-03): todavía no.** En
   28 días, 131 de 169 contactos escribieron un solo día y solo 9 escribieron
   3 días o más; para saber el ritmo de cada cliente hacen falta meses.

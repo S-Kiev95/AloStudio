@@ -618,3 +618,23 @@ async def test_the_summary_says_what_stands_out_and_waits_for_two_weeks(client, 
     assert kinds["busiest_hours"]["percent"] == 100
     # Forecasts are off on this server: no next week.
     assert "next_week" not in kinds
+    # Nobody answered yet: nothing about the wait.
+    assert "first_reply" not in kinds
+
+    # A person answers 25 of them an hour and a half later.
+    from sqlmodel import select
+
+    from app.domains.conversations.models import Conversation
+
+    replied = (
+        await db_session.exec(
+            select(Conversation).where(Conversation.account_id == account_id).limit(25)
+        )
+    ).all()
+    for conv in replied:
+        conv.first_reply_created_at = conv.created_at + timedelta(minutes=90)
+        db_session.add(conv)
+    await db_session.flush()
+    body = (await client.get(url, headers=headers)).json()
+    wait = next(f for f in body["facts"] if f["kind"] == "first_reply")
+    assert (wait["minutes"], wait["count"]) == (90, 25)

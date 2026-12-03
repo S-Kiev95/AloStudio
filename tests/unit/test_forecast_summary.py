@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 
-from app.domains.forecasts.summary import _hours, _trend, _weekdays
+from app.domains.forecasts.summary import _first_reply, _hours, _trend, _weekdays
 
 
 def test_a_week_is_compared_with_the_one_before_only_when_it_changed_enough():
@@ -37,3 +37,32 @@ def test_three_hours_in_a_row_are_named_when_they_bring_a_third():
     night = [0.0] * 24
     night[23], night[0], night[1] = 4, 4, 4
     assert _hours(night)["from"] == 23 and _hours(night)["to"] == 2
+
+
+def _waits(office: list[float], after: list[float]) -> list[tuple[datetime, float]]:
+    # 2026-11-30 is a Monday: 10:00 is office hours, Saturday 22:00 is not.
+    monday = datetime(2026, 11, 30, 10, tzinfo=UTC)
+    saturday = datetime(2026, 12, 5, 22, tzinfo=UTC)
+    return [(monday, m) for m in office] + [(saturday, m) for m in after]
+
+
+def test_the_first_reply_wait_needs_enough_replied_conversations():
+    assert _first_reply(_waits([30] * 10, [600] * 9)) is None
+
+
+def test_the_first_reply_wait_is_split_when_after_hours_wait_much_longer():
+    fact = _first_reply(_waits([30] * 12, [600] * 12))
+    assert fact == {
+        "kind": "first_reply",
+        "minutes": 315,
+        "count": 24,
+        "office": 30,
+        "after": 600,
+        "from": 9,
+        "to": 18,
+    }
+
+
+def test_the_first_reply_wait_is_not_split_when_both_are_alike():
+    fact = _first_reply(_waits([60] * 12, [80] * 12))
+    assert fact == {"kind": "first_reply", "minutes": 70, "count": 24}

@@ -21,6 +21,12 @@ function useSentence() {
   const t = useT();
   const tag = useIntlTag();
   const n = (v: number) => v.toLocaleString(tag);
+  /** Minutes under an hour, hours up to two days, then days. */
+  const wait = (minutes: number): string => {
+    if (minutes < 60) return t("reports.inWords.waitMinutes", { n: n(Math.max(minutes, 1)) });
+    if (minutes < 48 * 60) return t("reports.inWords.waitHours", { n: n(Math.round(minutes / 60)) });
+    return t("reports.inWords.waitDays", { n: n(Math.round(minutes / 1440)) });
+  };
   return (fact: SummaryFact): string => {
     switch (fact.kind) {
       case "trend":
@@ -52,6 +58,15 @@ function useSentence() {
           high: n(fact.high),
           last: n(fact.last),
         });
+      case "first_reply":
+        return fact.office != null && fact.after != null
+          ? t("reports.inWords.firstReplySplit", {
+              office: wait(fact.office),
+              after: wait(fact.after),
+              from: n(fact.from ?? 9),
+              to: n(fact.to ?? 18),
+            })
+          : t("reports.inWords.firstReply", { wait: wait(fact.minutes) });
     }
   };
 }

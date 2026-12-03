@@ -39,6 +39,28 @@ describe("SummaryInWords", () => {
     expect(screen.getByText(/unas 50 conversaciones \(entre 40 y 62\)/)).toBeInTheDocument();
   });
 
+  it("says how long a first reply takes, in and out of office hours", () => {
+    state.data = summary({
+      facts: [
+        { kind: "first_reply", minutes: 410, count: 67, office: 256, after: 603, from: 9, to: 18 },
+      ],
+    });
+    const { rerender } = render(<SummaryInWords accountId="1" />);
+    expect(
+      screen.getByText(
+        "Lo normal es esperar unas 4 h hasta la primera respuesta de una persona si se escribe de lunes a viernes de 9 a 18 h, y unas 10 h fuera de ese horario.",
+      ),
+    ).toBeInTheDocument();
+
+    state.data = summary({ facts: [{ kind: "first_reply", minutes: 35, count: 30 }] });
+    rerender(<SummaryInWords accountId="1" />);
+    expect(screen.getByText(/esperar unas 35 min hasta/)).toBeInTheDocument();
+
+    state.data = summary({ facts: [{ kind: "first_reply", minutes: 4355, count: 30 }] });
+    rerender(<SummaryInWords accountId="1" />);
+    expect(screen.getByText(/esperar unas 3 días hasta/)).toBeInTheDocument();
+  });
+
   it("says why there is nothing yet, and stays out of the way while loading", () => {
     const { container, rerender } = render(<SummaryInWords accountId="1" />);
     expect(container).toBeEmptyDOMElement();

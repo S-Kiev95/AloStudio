@@ -178,7 +178,18 @@ export type SummaryFact =
   | { kind: "busiest_weekday"; weekday: number; percent: number }
   | { kind: "quietest_weekday"; weekday: number; percent: number }
   | { kind: "busiest_hours"; from: number; to: number; percent: number }
-  | { kind: "next_week"; low: number; expected: number; high: number; last: number };
+  | { kind: "next_week"; low: number; expected: number; high: number; last: number }
+  /** Minutes to a first reply from a person; split into office hours
+   *  (Monday to Friday, `from`–`to`) and the rest when they differ. */
+  | {
+      kind: "first_reply";
+      minutes: number;
+      count: number;
+      office?: number;
+      after?: number;
+      from?: number;
+      to?: number;
+    };
 
 export type ForecastSummary = {
   status: "ready" | "not_enough_history" | "low_volume";
