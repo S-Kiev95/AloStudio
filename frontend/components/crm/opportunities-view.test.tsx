@@ -125,4 +125,38 @@ describe("OpportunitiesView", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(patched).toEqual({ id: 100, body: { stage_id: 12 } });
   });
+
+  it("moves the card at once, before the server answers, and back if it refuses", async () => {
+    let answer: (status: number) => void = () => {};
+    server.use(
+      http.patch("*/crm/opportunities/:id", async () => {
+        const status = await new Promise<number>((resolve) => {
+          answer = resolve;
+        });
+        return status === 200
+          ? HttpResponse.json({ ...opportunities[0], stage_id: 12 })
+          : HttpResponse.json({ error: "no" }, { status });
+      }),
+    );
+    renderWithQuery(<OpportunitiesView accountId="1" />);
+    await screen.findByRole("button", { name: /Curso de inglés/ });
+    fireEvent.change(screen.getByLabelText("Etapa: Curso de inglés"), {
+      target: { value: "12" },
+    });
+    // The server hasn't answered yet: the card is already in Ganada.
+    const won = screen.getByRole("region", { name: "Ganada" });
+    expect(await within(won).findByText("Curso de inglés")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Nueva" })).queryByText("Curso de inglés")).toBeNull();
+
+    answer(500);
+    const fresh = screen.getByRole("region", { name: "Nueva" });
+    expect(await within(fresh).findByText("Curso de inglés")).toBeInTheDocument();
+  });
+
+  it("shares the width so every column fits", async () => {
+    renderWithQuery(<OpportunitiesView accountId="1" />);
+    const fresh = await screen.findByRole("region", { name: "Nueva" });
+    expect(fresh).toHaveClass("flex-1", "min-w-56");
+    expect(fresh).not.toHaveClass("w-72");
+  });
 });

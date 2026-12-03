@@ -1791,6 +1791,12 @@ Detalle en `PLAN.i18n.md`.
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Tablero de Oportunidades (F11, agente B, 2026-12-03, rama
+  `fix/crm-tablero-instantaneo`, pedido del dueño):** mover una tarjeta de
+  columna se ve al instante (la lista guardada cambia antes de que conteste
+  el servidor y vuelve si lo rechaza; antes tardaba ~1 s), y las columnas
+  reparten el ancho (mínimo 14rem) para que entren las seis etapas; con
+  más, el tablero se desplaza de costado.
 - **Relevo de Meta Business Agent tras 24 h sin mensajes (agente B,
   2026-12-03, rama `feat/meta-relevo-24h`, pedido del dueño):** una
   conversación de WhatsApp que tiene el equipo (`thread_control.owner =

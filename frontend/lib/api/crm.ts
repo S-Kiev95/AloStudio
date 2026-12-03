@@ -139,6 +139,8 @@ export function useCreateOpportunity(accountId: string) {
   });
 }
 
+/** Moving a card to another stage shows at once: the board's cached lists
+ *  change before the server answers, and go back if it refuses. */
 export function useUpdateOpportunity(accountId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -147,7 +149,28 @@ export function useUpdateOpportunity(accountId: string) {
         method: "PATCH",
         body: JSON.stringify(input.patch),
       }),
-    onSuccess: () => invalidate(qc, accountId),
+    onMutate: async (input) => {
+      const stageId = input.patch.stage_id;
+      if (stageId == null) return { previous: [] };
+      const key = ["crm-opportunities", accountId];
+      await qc.cancelQueries({ queryKey: key });
+      const previous = qc.getQueriesData<Opportunity[]>({ queryKey: key });
+      const now = Math.floor(Date.now() / 1000);
+      qc.setQueriesData<Opportunity[]>({ queryKey: key }, (list) =>
+        Array.isArray(list)
+          ? list.map((o) =>
+              o.id === input.id && o.stage_id !== stageId
+                ? { ...o, stage_id: stageId, stage_changed_at: now }
+                : o,
+            )
+          : list,
+      );
+      return { previous };
+    },
+    onError: (_err, _input, context) => {
+      for (const [key, data] of context?.previous ?? []) qc.setQueryData(key, data);
+    },
+    onSettled: () => invalidate(qc, accountId),
   });
 }
 
