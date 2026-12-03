@@ -197,6 +197,9 @@ export type SummaryFact =
   | { kind: "quietest_weekday"; weekday: number; percent: number }
   | { kind: "busiest_hours"; from: number; to: number; percent: number }
   | { kind: "next_week"; low: number; expected: number; high: number; last: number }
+  /** `from`/`to`: tomorrow's busiest three hours, when clear. */
+  | { kind: "tomorrow"; low: number; expected: number; high: number; from?: number; to?: number }
+  | { kind: "weekend"; low: number; expected: number; high: number }
   /** Minutes to a first reply from a person; split into office hours
    *  (Monday to Friday, `from`–`to`) and the rest when they differ. */
   | {

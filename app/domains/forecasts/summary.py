@@ -19,7 +19,12 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.accounts.models import Account
 from app.domains.conversations.models import Conversation
-from app.domains.forecasts.models import METRIC_CONVERSATIONS_DAILY, STATUS_READY, Forecast
+from app.domains.forecasts.models import (
+    METRIC_CONVERSATIONS_DAILY,
+    METRIC_CONVERSATIONS_HOURLY,
+    STATUS_READY,
+    Forecast,
+)
 from app.domains.forecasts.series import (
     account_timezone,
     daily_counts,
@@ -44,6 +49,14 @@ HOURS_MIN_SHARE = 0.3
 # The next week is said only when its range is narrow enough to help: the
 # low end at least this share of the expected (CTC, 2026-12-03: «0 to 64»).
 NEXT_WEEK_MIN_LOW_SHARE = 0.5
+# Tomorrow is said with at least this many expected; its busiest three
+# hours when they bring this many (staging, 2026-12-03: a peak of 0.9 from
+# hours of 0.3 each is not worth saying). The weekend, from Wednesday to
+# Friday, with at least this many.
+TOMORROW_MIN_EXPECTED = 3
+PEAK_MIN_EXPECTED = 3
+WEEKEND_MIN_EXPECTED = 5
+WEEKEND_TOLD_ON = (2, 3, 4)
 # How long a first reply from a person takes, from this many replied
 # conversations; split into office hours (Monday to Friday, 9 to 18) and the
 # rest when each side has ``WAIT_MIN_SIDE`` and the rest waits this much more
@@ -171,43 +184,99 @@ async def _waits(
     return out
 
 
-async def _next_week(
-    session: AsyncSession, account_id: int, zone: ZoneInfo, today: date, last: float, now: datetime
+def _between(
+    points: list[dict[str, Any]], zone: ZoneInfo, first: date, days: int
+) -> list[dict[str, Any]]:
+    start = local_midnight(first, zone).timestamp()
+    end = local_midnight(first + timedelta(days=days), zone).timestamp()
+    return [p for p in points if start <= p["t"] < end]
+
+
+def _band(points: list[dict[str, Any]], min_expected: float) -> dict[str, int] | None:
+    """The summed range, when it says something: enough expected and a low
+    end at least ``NEXT_WEEK_MIN_LOW_SHARE`` of it."""
+    low, mid = sum(p["p10"] for p in points), sum(p["p50"] for p in points)
+    if mid < max(min_expected, 1e-9) or low < mid * NEXT_WEEK_MIN_LOW_SHARE:
+        return None
+    return {"low": round(low), "expected": round(mid), "high": round(sum(p["p90"] for p in points))}
+
+
+def _next_week(
+    daily: list[dict[str, Any]], zone: ZoneInfo, today: date, last: float
 ) -> dict[str, Any] | None:
+    week = _between(daily, zone, today, 7)
+    if len(week) < 7 or not (band := _band(week, 0)):
+        return None
+    return {"kind": "next_week", **band, "last": int(last)}
+
+
+def _tomorrow(
+    daily: list[dict[str, Any]], hourly: list[dict[str, Any]], zone: ZoneInfo, today: date
+) -> dict[str, Any] | None:
+    """Tomorrow's range and, when the hour-by-hour forecast is shown and
+    clear, its busiest three hours."""
+    day = _between(daily, zone, today + timedelta(days=1), 1)
+    if len(day) != 1 or not (band := _band(day, TOMORROW_MIN_EXPECTED)):
+        return None
+    fact: dict[str, Any] = {"kind": "tomorrow", **band}
+    hours = _between(hourly, zone, today + timedelta(days=1), 1)
+    if len(hours) == 24:
+        by_hour = [0.0] * 24
+        for p in hours:
+            by_hour[datetime.fromtimestamp(p["t"], zone).hour] += p["p50"]
+        total = sum(by_hour)
+        best = max(range(24 - HOURS_WINDOW + 1), key=lambda h: sum(by_hour[h : h + HOURS_WINDOW]))
+        peak = sum(by_hour[best : best + HOURS_WINDOW])
+        if peak >= PEAK_MIN_EXPECTED and peak >= total * HOURS_MIN_SHARE:
+            fact |= {"from": best, "to": best + HOURS_WINDOW}
+    return fact
+
+
+def _weekend(daily: list[dict[str, Any]], zone: ZoneInfo, today: date) -> dict[str, Any] | None:
+    """Saturday and Sunday, said from Wednesday to Friday."""
+    if today.weekday() not in WEEKEND_TOLD_ON:
+        return None
+    saturday = today + timedelta(days=5 - today.weekday())
+    days = _between(daily, zone, saturday, 2)
+    if len(days) != 2 or not (band := _band(days, WEEKEND_MIN_EXPECTED)):
+        return None
+    return {"kind": "weekend", **band}
+
+
+async def _ahead(
+    session: AsyncSession, account_id: int, zone: ZoneInfo, today: date, last: float, now: datetime
+) -> list[dict[str, Any]]:
+    """What the shown forecasts say about tomorrow, the weekend and the
+    week ahead."""
     from app.domains.forecasts.runner import forecasts_enabled
     from app.domains.forecasts.service import present
 
     if not forecasts_enabled():
-        return None
-    row = (
+        return []
+    rows = (
         await session.exec(
             select(Forecast).where(
                 Forecast.account_id == account_id,
-                Forecast.metric == METRIC_CONVERSATIONS_DAILY,
+                col(Forecast.metric).in_((METRIC_CONVERSATIONS_DAILY, METRIC_CONVERSATIONS_HOURLY)),
                 Forecast.subject == "",
             )
         )
-    ).first()
-    if row is None:
-        return None
-    shown = present(row, now)
-    if shown["status"] != STATUS_READY:
-        return None
-    start = local_midnight(today, zone).timestamp()
-    end = local_midnight(today + timedelta(days=7), zone).timestamp()
-    week = [p for p in shown["points"] if start <= p["t"] < end]
-    if len(week) < 7:
-        return None
-    low, mid = sum(p["p10"] for p in week), sum(p["p50"] for p in week)
-    if mid <= 0 or low < mid * NEXT_WEEK_MIN_LOW_SHARE:
-        return None
-    return {
-        "kind": "next_week",
-        "low": round(low),
-        "expected": round(mid),
-        "high": round(sum(p["p90"] for p in week)),
-        "last": int(last),
-    }
+    ).all()
+    points: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        shown = present(row, now)
+        if shown["status"] == STATUS_READY:
+            points[row.metric] = shown["points"]
+    daily = points.get(METRIC_CONVERSATIONS_DAILY)
+    if not daily:
+        return []
+    hourly = points.get(METRIC_CONVERSATIONS_HOURLY, [])
+    facts = [
+        _tomorrow(daily, hourly, zone, today),
+        _weekend(daily, zone, today),
+        _next_week(daily, zone, today, last),
+    ]
+    return [f for f in facts if f]
 
 
 async def summary(
@@ -241,10 +310,8 @@ async def summary(
         facts.append(hours)
     if wait := _first_reply(await _waits(session, account.id, zone, start, today)):
         facts.append(wait)
-    if await plan_allows_forecasts(session, account.id) and (
-        ahead := await _next_week(session, account.id, zone, today, sum(daily[-7:]), now)
-    ):
-        facts.append(ahead)
+    if await plan_allows_forecasts(session, account.id):
+        facts.extend(await _ahead(session, account.id, zone, today, sum(daily[-7:]), now))
     return {**base, "status": "ready", "facts": facts}
 
 
