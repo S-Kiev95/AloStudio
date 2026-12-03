@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -322,24 +323,41 @@ async def _products(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -
     }
 
 
+def _folded(name: str) -> str:
+    """A product name as people say it: no accents, no «(…)», no case."""
+    plain = unicodedata.normalize("NFKD", re.sub(r"\([^)]*\)", " ", name))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    return " ".join(plain.lower().split())
+
+
 async def _product_named(session: AsyncSession, account_id: int, name: Any) -> Any:
-    """An enabled product of the account by its name, or None."""
+    """An enabled product of the account by its name, or None.
+
+    The voice AI says names the way people do («el curso de Excel» for
+    «Curso de Excel (prueba)») and has no list_products to look them up
+    (staging, 2026-12-03): one product that matches loosely is taken, and
+    a miss names the products there are."""
     from app.domains.products.models import Product
 
     if not isinstance(name, str) or not name.strip():
         return None
-    product = (
+    rows = (
         await session.exec(
             select(Product).where(
-                Product.account_id == account_id,
-                col(Product.enabled).is_(True),
-                func.lower(Product.name) == name.strip().lower(),
+                Product.account_id == account_id, col(Product.enabled).is_(True)
             )
         )
-    ).first()
-    if product is None:
-        raise _Refused(f"No hay un producto llamado {name}. Consultá list_products.")
-    return product
+    ).all()
+    wanted = name.strip().lower()
+    exact = [p for p in rows if p.name.lower() == wanted]
+    if exact:
+        return exact[0]
+    said = _folded(name)
+    loose = [p for p in rows if said and (_folded(p.name) in said or said in _folded(p.name))]
+    if len(loose) == 1:
+        return loose[0]
+    names = ", ".join(p.name for p in rows[:20])
+    raise _Refused(f"No hay un producto llamado {name}. Los que hay: {names}.")
 
 
 # ---------------------------------------------------------------------------

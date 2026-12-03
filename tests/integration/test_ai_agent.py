@@ -1096,3 +1096,25 @@ async def test_stage_moves_live_and_only_proposes_in_shadow(db_session, queued, 
     row2 = await db_session.get(ContactLifecycle, conv2.contact_id)
     assert row2 is None or row2.stage_key != "payment"
     assert ai.present_suggestion(shadow)["actions"][0].startswith("Etapa:")
+
+
+async def test_a_product_said_loosely_is_found_and_a_miss_names_the_products(db_session):
+    """The voice AI said «Curso de Excel» for «Curso de Excel (prueba)» and
+    the booking failed (staging, 2026-12-03)."""
+    owner, _ = await _seed_user(db_session, "product-loose")
+    other, _ = await _seed_user(db_session, "product-loose-other")
+    account_id = owner.account.id
+    for name in ("Curso de Excel (prueba)", "Curso de Inglés A1 (prueba)", "Taller de Marketing"):
+        db_session.add(Product(account_id=account_id, name=name, price=1, currency="UYU"))
+    db_session.add(Product(account_id=other.account.id, name="Curso de Excel", price=1, currency="UYU"))
+    await db_session.flush()
+
+    found = await ai_tools._product_named(db_session, account_id, "curso de excel")
+    assert found.name == "Curso de Excel (prueba)"
+    found = await ai_tools._product_named(db_session, account_id, "Curso de ingles A1")
+    assert found.name == "Curso de Inglés A1 (prueba)"
+    # «Curso» alone is two products: not a guess.
+    with pytest.raises(ai_tools._Refused) as missed:
+        await ai_tools._product_named(db_session, account_id, "Curso")
+    assert "Taller de Marketing" in str(missed.value)
+    assert "Curso de Excel," not in str(missed.value)  # the other account's

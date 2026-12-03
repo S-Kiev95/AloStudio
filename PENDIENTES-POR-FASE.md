@@ -636,6 +636,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 
 ## F7. Llamadas y voz
 
+- **Gemini 4 Live en staging (agente B, 2026-12-03):** `VOICE_AI_MODEL=gemini-4-live`
+  desde el panel de instalación; mismo precio que 3.8, empieza a hablar en
+  ~0,47 s (3.8: ~0,72 s) pero con respuestas ~50 % más largas. En la primera
+  llamada de prueba la agenda falló: la IA dijo «Curso de Excel» y el producto
+  se llama «Curso de Excel (prueba)»; la voz no tiene `list_products`, así que
+  derivó a una persona. **Para el agente A:** `_product_named`
+  (`ai_agent/tools.py`) ahora acepta un único producto que coincida sin
+  acentos ni «(…)», y si no encuentra nombra los que hay. CTC sigue sin IA de voz.
+
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los
   requisitos (Cloud API, límite de 2.000, calidad verde); faltan activar
