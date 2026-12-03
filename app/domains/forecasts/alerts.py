@@ -20,13 +20,11 @@ from datetime import UTC, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.domains.conversations.models import Conversation
 from app.domains.forecasts.models import METRIC_CONVERSATIONS_HOURLY, STATUS_READY, Forecast
-from app.domains.forecasts.series import local_midnight
+from app.domains.forecasts.series import customer_conversations_between, local_midnight
 
 log = logging.getLogger(__name__)
 
@@ -52,22 +50,6 @@ def judge(actual: int, low: float, mid: float, high: float) -> str | None:
     return None
 
 
-async def _today_so_far(
-    session: AsyncSession, account_id: int, start: datetime, end: datetime
-) -> int:
-    return int(
-        (
-            await session.exec(
-                select(func.count()).where(
-                    Conversation.account_id == account_id,
-                    col(Conversation.created_at) >= start,
-                    col(Conversation.created_at) < end,
-                )
-            )
-        ).one()
-    )
-
-
 async def _already_told(
     session: AsyncSession, account_id: int, day: str, direction: str, since: datetime
 ) -> bool:
@@ -86,7 +68,9 @@ async def _already_told(
             )
         )
     ).all()
-    return any((m or {}).get("day") == day and (m or {}).get("direction") == direction for m in rows)
+    return any(
+        (m or {}).get("day") == day and (m or {}).get("direction") == direction for m in rows
+    )
 
 
 async def notify_volume_alerts(session: AsyncSession, now: datetime | None = None) -> list[int]:
@@ -117,17 +101,13 @@ async def notify_volume_alerts(session: AsyncSession, now: datetime | None = Non
         local_now = now.astimezone(zone)
         day_start = local_midnight(local_now.date(), zone)
         until = local_now.replace(minute=0, second=0, microsecond=0)
-        hours = [
-            p
-            for p in row.points
-            if day_start.timestamp() <= p["t"] < until.timestamp()
-        ]
+        hours = [p for p in row.points if day_start.timestamp() <= p["t"] < until.timestamp()]
         if len(hours) < MIN_HOURS:
             continue
         low = sum(p["p10"] for p in hours)
         mid = sum(p["p50"] for p in hours)
         high = sum(p["p90"] for p in hours)
-        actual = await _today_so_far(session, row.account_id, day_start, until)
+        actual = await customer_conversations_between(session, row.account_id, day_start, until)
         direction = judge(actual, low, mid, high)
         if direction is None:
             continue

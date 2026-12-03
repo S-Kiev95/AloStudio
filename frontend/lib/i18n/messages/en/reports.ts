@@ -82,6 +82,7 @@ export const reports: Strings<typeof es> = {
     week: "Next week, hour by hour",
     weekHint: "Conversations expected in each hour of the next 7 days.",
     legend: "The band is the range it falls in 8 times out of 10; the line, the most likely value.",
+    counts: "With the forecast, each day counts the conversations a customer wrote in, new or not.",
     notEnoughHistory: "The forecast appears after 4 weeks of conversations: {days} days to go.",
     lowVolume: "There are still too few conversations to forecast with confidence.",
     baselineBetter: "This week the forecast did not beat repeating the previous week, so it is not shown.",

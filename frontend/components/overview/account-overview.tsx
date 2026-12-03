@@ -26,7 +26,12 @@ import { PageSignContext } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
-import { dailyForecast, useForecasts } from "@/lib/api/forecasts";
+import {
+  dailyForecast,
+  dailyForecastOf,
+  useForecasts,
+  withForecastActuals,
+} from "@/lib/api/forecasts";
 import { useProfile } from "@/lib/api/profile";
 import {
   type LiveMetrics,
@@ -330,7 +335,11 @@ export function AccountOverview({ accountId }: { accountId: string }) {
             />
           ) : (
             <MetricChart
-              data={series.data ?? []}
+              data={
+                forecast.length > 1
+                  ? withForecastActuals(series.data ?? [], dailyForecastOf(forecasts.data))
+                  : (series.data ?? [])
+              }
               formatValue={(v) => v.toLocaleString(intlTag)}
               forecast={forecast}
             />

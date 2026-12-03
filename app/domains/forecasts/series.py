@@ -1,7 +1,10 @@
 """The series the model predicts, and how good a prediction is.
 
 Pure helpers (filling the gaps, the baseline, the error) plus the queries
-that count an account's conversations per local day and hour. Days and
+that count an account's conversations per local day and hour: the ones a
+customer wrote in that day or hour, new or not. Counting only new ones
+missed the replies to a mass send, which come back into old conversations
+(CTC, 2026-12-01: 2 new, 25 with a customer writing). Days and
 hours are the account's own (its time zone), complete ones only: the day
 the job runs is the first one predicted.
 """
@@ -19,7 +22,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.domains.accounts.models import Account
-from app.domains.conversations.models import Conversation
+from app.domains.conversations.models import MESSAGE_TYPE_INCOMING, Conversation, Message
 from app.domains.inboxes.models import Inbox
 from app.domains.publishing.models import ChannelMetricSnapshot
 from app.domains.usage.models import KIND_AI, KIND_WHATSAPP, UsageRecord, WhatsappCostDay
@@ -101,20 +104,44 @@ async def first_conversation_day(
     return first.astimezone(ZoneInfo(zone_name)).date()
 
 
+def _customer_messages(account_id: int) -> list[Any]:
+    return [
+        Message.account_id == account_id,
+        Message.message_type == MESSAGE_TYPE_INCOMING,
+    ]
+
+
+async def customer_conversations_between(
+    session: AsyncSession, account_id: int, start: datetime, end: datetime
+) -> int:
+    """Conversations a customer wrote in between ``start`` and ``end``."""
+    return int(
+        (
+            await session.exec(
+                select(sa_func.count(sa_func.distinct(Message.conversation_id))).where(
+                    *_customer_messages(account_id),
+                    Message.created_at >= start,
+                    Message.created_at < end,
+                )
+            )
+        ).one()
+    )
+
+
 async def daily_counts(
     session: AsyncSession, account_id: int, zone_name: str, start: date, end: date
 ) -> list[float]:
-    """Conversations created per local day, ``start`` to ``end`` inclusive,
-    zero on the days without any."""
+    """Conversations a customer wrote in, per local day, ``start`` to ``end``
+    inclusive, zero on the days without any."""
     zone = ZoneInfo(zone_name)
-    local_day = sa_func.cast(sa_func.timezone(zone_name, Conversation.created_at), Date)
+    local_day = sa_func.cast(sa_func.timezone(zone_name, Message.created_at), Date)
     rows = (
         await session.exec(
-            select(local_day, sa_func.count())
+            select(local_day, sa_func.count(sa_func.distinct(Message.conversation_id)))
             .where(
-                Conversation.account_id == account_id,
-                Conversation.created_at >= local_midnight(start, zone),
-                Conversation.created_at < local_midnight(end + timedelta(days=1), zone),
+                *_customer_messages(account_id),
+                Message.created_at >= local_midnight(start, zone),
+                Message.created_at < local_midnight(end + timedelta(days=1), zone),
             )
             .group_by(local_day)
         )
@@ -127,19 +154,19 @@ async def daily_counts(
 async def hourly_counts(
     session: AsyncSession, account_id: int, zone_name: str, start: date, end: date
 ) -> list[float]:
-    """Conversations created per local hour, from ``start`` 00:00 to ``end``
-    23:00 inclusive (24 per day; a daylight-saving change reads as a missing
-    or doubled hour, which a week-long pattern absorbs)."""
+    """Conversations a customer wrote in, per local hour, from ``start``
+    00:00 to ``end`` 23:00 inclusive (24 per day; a daylight-saving change
+    reads as a missing or doubled hour, which a week-long pattern absorbs)."""
     zone = ZoneInfo(zone_name)
-    local = sa_func.timezone(zone_name, Conversation.created_at)
+    local = sa_func.timezone(zone_name, Message.created_at)
     local_hour = sa_func.date_trunc("hour", local)
     rows = (
         await session.exec(
-            select(local_hour, sa_func.count())
+            select(local_hour, sa_func.count(sa_func.distinct(Message.conversation_id)))
             .where(
-                Conversation.account_id == account_id,
-                Conversation.created_at >= local_midnight(start, zone),
-                Conversation.created_at < local_midnight(end + timedelta(days=1), zone),
+                *_customer_messages(account_id),
+                Message.created_at >= local_midnight(start, zone),
+                Message.created_at < local_midnight(end + timedelta(days=1), zone),
             )
             .group_by(local_hour)
         )

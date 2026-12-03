@@ -82,6 +82,7 @@ export const reports: Strings<typeof es> = {
     week: "Nächste Woche, Stunde für Stunde",
     weekHint: "Erwartete Konversationen in jeder Stunde der nächsten 7 Tage.",
     legend: "Das Band ist der Bereich, in dem der Wert 8 von 10 Mal liegt; die Linie der wahrscheinlichste Wert.",
+    counts: "Mit der Prognose zählt jeder Tag die Unterhaltungen, in denen ein Kunde geschrieben hat, ob neu oder nicht.",
     notEnoughHistory: "Die Prognose erscheint nach 4 Wochen Konversationen: noch {days} Tage.",
     lowVolume: "Es gibt noch zu wenige Konversationen für eine verlässliche Prognose.",
     baselineBetter: "Diese Woche war die Prognose nicht besser als die Wiederholung der Vorwoche, daher wird sie nicht angezeigt.",
