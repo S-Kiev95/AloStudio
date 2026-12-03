@@ -465,3 +465,14 @@ async def test_the_voice_ai_reads_the_business_and_waits_for_metas_notice(
     assert "Sobre el negocio:\nCTC Salto: cursos de inglés y Excel." in sent["instructions"]
     # Meta reads its transcription notice first: the AI greets after it.
     assert sent["opening_delay"] == voice.NOTICE_WAIT_SECONDS
+
+
+def test_gemini_4_live_costs_the_same_as_3_8():
+    usage = {
+        "input_tokens": 2_000,
+        "output_tokens": 1_000,
+        "input_audio_tokens": 1_500,
+        "output_audio_tokens": 800,
+    }
+    assert voice.cost_of("models/gemini-4-live", usage) == voice.cost_of("gemini-3.8-live", usage)
+    assert voice.cost_of("gemini-4-live", usage) is not None
