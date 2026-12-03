@@ -12,6 +12,7 @@ import { selectClassName } from "@/components/ui/select";
 import {
   chartPoints,
   dailyForecastOf,
+  withForecastActuals,
   hourlyForecastRows,
   useForecasts,
 } from "@/lib/api/forecasts";
@@ -160,7 +161,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
           ) : (
             <>
               <MetricChart
-                data={series.data ?? []}
+                data={
+                  (forecast?.length ?? 0) > 1
+                    ? withForecastActuals(series.data ?? [], dailyRow)
+                    : (series.data ?? [])
+                }
                 formatValue={formatValue}
                 forecast={forecast}
               />

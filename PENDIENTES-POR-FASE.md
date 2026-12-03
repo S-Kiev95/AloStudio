@@ -1745,6 +1745,19 @@ Detalle en `PLAN.i18n.md`.
   y no alcanza: 11 publicaciones (3-4 por canal), 0 citas, 0 anuncios; la
   previsión hora por hora de CTC espera 0 en cada hora, así que «mañana» no
   diría nada todavía.
+- **Qué cuentan las previsiones (agente B, 2026-12-03, rama
+  `fix/f18-conversaciones-activas`, decidido por el dueño):** ya no las
+  conversaciones nuevas sino las conversaciones en las que escribió un
+  cliente ese día u hora, nuevas o no. Motivo: después del envío masivo del
+  1/12 en CTC la gente contestó en conversaciones viejas (2 nuevas, 25 con
+  cliente escribiendo); el resumen decía «−21 %» y con la cuenta nueva es
+  +18 % (77 contra 65). Cambia `daily_counts` / `hourly_counts`
+  (`forecasts/series.py`), con eso la previsión de cada noche, el aviso de
+  día fuera de lo normal y el resumen. `GET /forecasts` suma `actual` (92
+  días) a la previsión diaria y la gráfica de Conversaciones de Reportes e
+  Inicio usa esos números cuando dibuja la banda, con una línea debajo que
+  lo explica (7 idiomas). Sin la banda, la gráfica sigue contando las
+  nuevas. Hasta el 30/11 las dos cuentas casi no difieren en CTC.
 - **Contactos que se enfrían, medido en CTC (2026-12-03): todavía no.** En
   28 días, 131 de 169 contactos escribieron un solo día y solo 9 escribieron
   3 días o más; para saber el ritmo de cada cliente hacen falta meses.

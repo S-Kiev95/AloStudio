@@ -79,6 +79,7 @@ export const reports = {
     week: "Próxima semana, hora por hora",
     weekHint: "Conversaciones que se esperan en cada hora de los próximos 7 días.",
     legend: "La banda es el rango donde cae 8 de cada 10 veces; la línea, lo más probable.",
+    counts: "Con la previsión, cada día cuenta las conversaciones en las que escribió un cliente, nuevas o no.",
     notEnoughHistory: "La previsión aparece con 4 semanas de conversaciones: faltan {days} días.",
     lowVolume: "Todavía hay pocas conversaciones para prever con confianza.",
     baselineBetter: "Esta semana la previsión no le ganó a repetir la semana anterior, así que no se muestra.",

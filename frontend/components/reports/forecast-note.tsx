@@ -29,6 +29,7 @@ export function ForecastNote({
     return (
       <div className="mt-3 space-y-1 text-[11px] text-fg-muted">
         <p>{t("reports.forecast.legend")}</p>
+        {kind === "conversations" ? <p>{t("reports.forecast.counts")}</p> : null}
         {accuracy ? (
           <p data-forecast-accuracy="">
             {accuracy.baseline_error != null

@@ -22,6 +22,7 @@ from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
+from app.domains.conversations.models import Conversation
 from app.domains.conversations.service import ConversationBuilderParams, create_conversation
 from app.domains.forecasts.models import (
     METRIC_CONVERSATIONS_DAILY,
@@ -96,8 +97,24 @@ async def _seed(db_session, suffix: str):
     return owner, headers.as_response_headers(), ci
 
 
+async def _customer_writes(db_session, conv, at: datetime) -> None:
+    """What the forecasts count: a message from the customer."""
+    from app.domains.conversations.models import MESSAGE_TYPE_INCOMING, Message
+
+    message = Message(
+        account_id=conv.account_id,
+        inbox_id=conv.inbox_id,
+        conversation_id=conv.id,
+        message_type=MESSAGE_TYPE_INCOMING,
+        content="hola",
+    )
+    message.created_at = at
+    db_session.add(message)
+
+
 async def _conversations(db_session, ci, today: datetime, per_day: dict[int, int]) -> None:
-    """``per_day[k]`` conversations ``k`` days before ``today`` (at noon UTC)."""
+    """``per_day[k]`` conversations ``k`` days before ``today`` (at noon UTC),
+    each with the customer's first message."""
     for days_ago, count in per_day.items():
         for i in range(count):
             conv = await create_conversation(
@@ -105,6 +122,7 @@ async def _conversations(db_session, ci, today: datetime, per_day: dict[int, int
             )
             conv.created_at = today - timedelta(days=days_ago) + timedelta(minutes=i)
             db_session.add(conv)
+            await _customer_writes(db_session, conv, conv.created_at)
     await db_session.flush()
 
 
@@ -226,6 +244,10 @@ async def test_the_panel_reads_them(client, db_session, model_installed):
     daily = body["forecasts"][METRIC_CONVERSATIONS_DAILY]
     assert daily["status"] == STATUS_READY and daily["step"] == "day"
     assert len(daily["points"]) == 15 and daily["points"][0]["p50"] == 2.0
+    # What the band counts, for the chart under it: 92 days up to today.
+    actual = {a["date"]: a["value"] for a in daily["actual"]}
+    assert len(actual) == 92
+    assert sorted(actual.values())[-1] == 8 and list(actual.values())[-1] == 0
     assert body["forecasts"][METRIC_CONVERSATIONS_HOURLY]["points"] == []
 
 
@@ -545,7 +567,34 @@ async def _conversations_between(db_session, ci, start: datetime, count: int) ->
         )
         conv.created_at = start + timedelta(minutes=5 * i)
         db_session.add(conv)
+        await _customer_writes(db_session, conv, conv.created_at)
     await db_session.flush()
+
+
+async def test_an_old_conversation_counts_the_day_its_customer_writes_again(db_session):
+    """After a mass send, replies come back into old conversations (CTC,
+    2026-12-01: 2 new, 25 with a customer writing): they count that day."""
+    from app.domains.forecasts.series import daily_counts
+
+    owner, _headers, ci = await _seed(db_session, "-reopened")
+    account_id = owner.account.id
+    today = _today_noon()
+    await _conversations(db_session, ci, today, {10: 3})
+    old = (
+        await db_session.exec(
+            select(Conversation).where(Conversation.account_id == account_id).limit(2)
+        )
+    ).all()
+    for conv in old:
+        await _customer_writes(db_session, conv, today - timedelta(days=1))
+        # Twice the same day is still one conversation.
+        await _customer_writes(db_session, conv, today - timedelta(days=1, minutes=-5))
+    await db_session.flush()
+    start = (today - timedelta(days=10)).date()
+    counts = await daily_counts(
+        db_session, account_id, "UTC", start, (today - timedelta(days=1)).date()
+    )
+    assert counts[0] == 3 and counts[-1] == 2 and sum(counts) == 5
 
 
 @pytest.mark.parametrize(("count", "direction"), [(70, "spike"), (3, "drop"), (30, None)])
@@ -622,10 +671,6 @@ async def test_the_summary_says_what_stands_out_and_waits_for_two_weeks(client, 
     assert "first_reply" not in kinds
 
     # A person answers 25 of them an hour and a half later.
-    from sqlmodel import select
-
-    from app.domains.conversations.models import Conversation
-
     replied = (
         await db_session.exec(
             select(Conversation).where(Conversation.account_id == account_id).limit(25)

@@ -82,6 +82,7 @@ export const reports: Strings<typeof es> = {
     week: "다음 주 시간대별 예측",
     weekHint: "다음 7일 동안 시간대별로 예상되는 대화 수입니다.",
     legend: "띠는 10번 중 8번 들어가는 범위이고, 선은 가장 가능성 높은 값입니다.",
+    counts: "예측이 표시될 때는 새 대화인지와 관계없이 그날 고객이 메시지를 보낸 대화를 셉니다.",
     notEnoughHistory: "예측은 대화가 4주 쌓이면 표시됩니다: {days}일 남았습니다.",
     lowVolume: "아직 대화가 적어 신뢰할 만한 예측을 할 수 없습니다.",
     baselineBetter: "이번 주 예측이 지난주를 반복한 것보다 낫지 않아 표시하지 않습니다.",

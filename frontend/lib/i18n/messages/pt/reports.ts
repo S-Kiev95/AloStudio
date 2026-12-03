@@ -82,6 +82,7 @@ export const reports: Strings<typeof es> = {
     week: "Próxima semana, hora a hora",
     weekHint: "Conversas esperadas em cada hora dos próximos 7 dias.",
     legend: "A faixa é o intervalo em que cai 8 de cada 10 vezes; a linha, o valor mais provável.",
+    counts: "Com a previsão, cada dia conta as conversas em que um cliente escreveu, novas ou não.",
     notEnoughHistory: "A previsão aparece com 4 semanas de conversas: faltam {days} dias.",
     lowVolume: "Ainda há poucas conversas para prever com confiança.",
     baselineBetter: "Nesta semana a previsão não superou repetir a semana anterior, por isso não é mostrada.",

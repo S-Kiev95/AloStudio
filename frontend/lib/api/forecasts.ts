@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiFetch } from "./fetcher";
-import type { TrafficRow } from "./reports";
+import type { TimeseriesPoint, TrafficRow } from "./reports";
 
 /** Why a forecast is shown or not (F18). */
 export type ForecastStatus =
@@ -40,6 +40,9 @@ export type Forecast = {
   /** Null until a week of its days is known. */
   accuracy?: ForecastAccuracy | null;
   points: ForecastBucket[];
+  /** Daily conversations only: what the forecast counts (conversations a
+   *  customer wrote in) on each recent local day, today included. */
+  actual?: { date: string; value: number }[];
 };
 
 /** A channel's daily figures the analytics chart offers. */
@@ -153,6 +156,21 @@ function localDate(unixSeconds: number): string {
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+/** The chart's bars counted like the band over them (F18): conversations a
+ *  customer wrote in that day, new or not, instead of only new ones. Days
+ *  the forecast doesn't know keep their value. */
+export function withForecastActuals(
+  points: TimeseriesPoint[],
+  forecast: Forecast | undefined,
+): TimeseriesPoint[] {
+  if (!forecast?.actual?.length) return points;
+  const byDay = new Map(forecast.actual.map((a) => [a.date, a.value]));
+  return points.map((p) => {
+    const value = byDay.get(localDate(p.timestamp));
+    return value === undefined ? p : { ...p, value };
+  });
 }
 
 /** The hourly forecast as heatmap rows (one per local day, 24 hours). */
