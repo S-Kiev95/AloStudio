@@ -53,6 +53,7 @@ export const core: Strings<typeof es> = {
     loadFailed: "Impossible de charger les notifications.",
     seeAll: "Tout voir",
     fallback: "Notification",
+    volumeDetail: "{actual} jusqu'à {until} · habituel : {low}–{high}",
     delete: "Supprimer la notification",
     types: {
       conversation_creation: "Conversation créée",
@@ -69,6 +70,9 @@ export const core: Strings<typeof es> = {
       crm_activity_due: "Une tâche du CRM est échue",
       usage_limit: "Un plafond de dépenses a été atteint",
       usage_limit_forecast: "En route vers un plafond de dépenses",
+      conversation_volume: "Nombre inhabituel de conversations",
+      conversation_volume_spike: "Plus de conversations que d'habitude aujourd'hui",
+      conversation_volume_drop: "Moins de conversations que d'habitude aujourd'hui",
     },
   },
   validation: {

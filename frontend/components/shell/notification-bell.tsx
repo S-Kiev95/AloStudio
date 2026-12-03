@@ -173,7 +173,7 @@ function NotificationRow({
   const locale = useLocale();
   const label = t(notificationLabelKey(n));
   const href = notificationHref(n, accountId);
-  const taskTitle = notificationDetail(n);
+  const taskTitle = notificationDetail(n, t);
 
   const body = (
     <div className="flex items-start gap-2">

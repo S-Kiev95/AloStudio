@@ -53,6 +53,7 @@ export const core: Strings<typeof es> = {
     loadFailed: "알림을 불러올 수 없습니다.",
     seeAll: "모두 보기",
     fallback: "알림",
+    volumeDetail: "{until}까지 {actual}건 · 평소: {low}~{high}",
     delete: "알림 삭제",
     types: {
       conversation_creation: "대화가 생성되었습니다",
@@ -67,6 +68,9 @@ export const core: Strings<typeof es> = {
       crm_activity_due: "CRM 작업의 기한이 되었습니다",
       usage_limit: "지출 한도에 도달했습니다",
       usage_limit_forecast: "지출 한도를 넘을 것으로 예상됩니다",
+      conversation_volume: "평소와 다른 대화 수",
+      conversation_volume_spike: "오늘은 평소보다 대화가 많습니다",
+      conversation_volume_drop: "오늘은 평소보다 대화가 적습니다",
     },
   },
   validation: {

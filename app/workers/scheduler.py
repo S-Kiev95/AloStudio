@@ -255,12 +255,15 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
 
     # Spend caps (F6): admins hear about 80 % and 100 %, once per month;
     # and earlier (F18) when the forecast says the month ends past a cap.
+    from app.domains.forecasts.alerts import notify_volume_alerts
     from app.domains.forecasts.service import notify_spend_forecasts
     from app.domains.usage.limits import notify_limits
 
     async with sessionmaker() as usage_session:
         cap_alerts = await notify_limits(usage_session)
         cap_alerts += await notify_spend_forecasts(usage_session)
+        # F18: today's conversations far above or below the forecast.
+        cap_alerts += await notify_volume_alerts(usage_session)
         await usage_session.commit()
     for notification_id in cap_alerts:
         await enqueue_notification_email(notification_id)

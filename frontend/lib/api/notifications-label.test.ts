@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { notificationDetail, notificationLabelKey } from "./notifications";
+import { notificationDetail, notificationHref, notificationLabelKey } from "./notifications";
 
 describe("notificationLabelKey", () => {
   it("names a cap the forecast says the month will reach apart from one reached", () => {
@@ -24,5 +24,26 @@ describe("notificationDetail", () => {
       notificationDetail({ primary_actor_type: "CrmActivity", meta: { title: "Llamar" } }),
     ).toBe("Llamar");
     expect(notificationDetail({ primary_actor_type: "Conversation", meta: { title } })).toBeNull();
+  });
+});
+
+describe("an unusual day (F18)", () => {
+  const spike = {
+    notification_type: "conversation_volume" as const,
+    primary_actor_type: "Account",
+    meta: { direction: "spike", actual: 70, low: 15, high: 45, until: "15:00" },
+  };
+
+  it("says which way it went, with the figures, and leads to Reportes", () => {
+    expect(notificationLabelKey(spike)).toBe("notifications.types.conversation_volume_spike");
+    expect(
+      notificationLabelKey({ ...spike, meta: { ...spike.meta, direction: "drop" } }),
+    ).toBe("notifications.types.conversation_volume_drop");
+    const t = (key: string, vars?: Record<string, string | number>) =>
+      `${key}:${JSON.stringify(vars)}`;
+    expect(notificationDetail(spike, t)).toBe(
+      'notifications.volumeDetail:{"actual":70,"until":"15:00","low":15,"high":45}',
+    );
+    expect(notificationHref(spike, "7")).toBe("/accounts/7/reports");
   });
 });

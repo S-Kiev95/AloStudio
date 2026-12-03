@@ -509,3 +509,86 @@ async def test_admins_hear_once_when_the_forecast_heads_past_a_cap(db_session, m
     push = json.loads(_push_payload(notification=notification, conversation=None))
     assert push["title"] in ("Vas camino a pasar un tope", "Heading past a spend cap")
     assert push["url"].endswith(f"/accounts/{account_id}/costs")
+
+
+# --- Unusual days: today against the hourly forecast -----------------------
+
+
+async def _hourly_forecast(db_session, account_id: int, zone: str, day) -> None:
+    """A shown hour-by-hour forecast for ``day``: 1 to 3 an hour (2 expected)."""
+    from zoneinfo import ZoneInfo
+
+    from app.domains.forecasts.series import local_midnight
+
+    start = local_midnight(day, ZoneInfo(zone))
+    db_session.add(
+        Forecast(
+            account_id=account_id,
+            metric=METRIC_CONVERSATIONS_HOURLY,
+            status=STATUS_READY,
+            step="hour",
+            timezone=zone,
+            points=[
+                {"t": int((start + timedelta(hours=h)).timestamp()), "p10": 1, "p50": 2, "p90": 3}
+                for h in range(24)
+            ],
+            computed_at=start.astimezone(UTC),
+        )
+    )
+    await db_session.flush()
+
+
+async def _conversations_between(db_session, ci, start: datetime, count: int) -> None:
+    for i in range(count):
+        conv = await create_conversation(
+            db_session, contact_inbox=ci, params=ConversationBuilderParams()
+        )
+        conv.created_at = start + timedelta(minutes=5 * i)
+        db_session.add(conv)
+    await db_session.flush()
+
+
+@pytest.mark.parametrize(("count", "direction"), [(70, "spike"), (3, "drop"), (30, None)])
+async def test_admins_hear_once_a_day_when_today_is_far_from_the_forecast(
+    db_session, model_installed, count, direction
+):
+    import json
+    from zoneinfo import ZoneInfo
+
+    from app.domains.forecasts.alerts import notify_volume_alerts
+    from app.domains.notifications.mailer import build_notification_email
+    from app.domains.notifications.models import Notification
+    from app.domains.notifications.push import _push_payload
+
+    zone = "America/Montevideo"
+    owner, _headers, ci = await _seed(db_session, f"-volume-{count}")
+    account_id = owner.account.id
+    day = datetime.now(UTC).astimezone(ZoneInfo(zone)).date()
+    await _hourly_forecast(db_session, account_id, zone, day)
+    midnight = datetime.combine(day, datetime.min.time(), tzinfo=ZoneInfo(zone))
+    # Fifteen hours gone: usual is 15 to 45, 30 expected.
+    now = midnight + timedelta(hours=15, minutes=30)
+    await _conversations_between(db_session, ci, midnight + timedelta(hours=1), count)
+
+    ids = await notify_volume_alerts(db_session, now)
+    if direction is None:
+        assert ids == []
+        return
+    assert len(ids) == 1
+    notification = await db_session.get(Notification, ids[0])
+    assert notification.user_id == owner.user.id
+    assert notification.primary_actor_type == "Account"
+    assert notification.meta["direction"] == direction
+    assert notification.meta["actual"] == count
+    assert (notification.meta["low"], notification.meta["high"]) == (15, 45)
+    assert notification.meta["until"] == "15:00"
+    # Once a day per direction.
+    assert await notify_volume_alerts(db_session, now + timedelta(hours=2)) == []
+
+    mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
+    body = mail.get_content()
+    assert str(count) in body and "15" in body and "45" in body
+    assert body.count("/reports") == 1
+    push = json.loads(_push_payload(notification=notification, conversation=None))
+    assert push["url"].endswith(f"/accounts/{account_id}/reports")
+    assert push["title"] != ""
