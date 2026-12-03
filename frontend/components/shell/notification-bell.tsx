@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { ErrorState } from "@/components/ui/error-state";
 import {
-  NOTIFICATION_TYPE_LABELS,
+  notificationDetail,
   notificationHref,
+  notificationLabelKey,
   type Notification,
   useDeleteNotification,
   useMarkAllNotificationsRead,
@@ -29,11 +30,6 @@ import { cn } from "@/lib/utils";
  * - Dropdown: ``GET /notifications`` page 1 — lazy, only fetches when open.
  * - Mark read / delete / mark-all-read mutations invalidate both queries.
  */
-/** The backend may add types before the frontend knows them. */
-function isNotificationType(type: string): type is keyof typeof NOTIFICATION_TYPE_LABELS {
-  return type in NOTIFICATION_TYPE_LABELS;
-}
-
 export function NotificationBell({ accountId }: { accountId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -175,14 +171,9 @@ function NotificationRow({
   const isUnread = n.read_at == null;
   const t = useT();
   const locale = useLocale();
-  const label = isNotificationType(n.notification_type)
-    ? t(`notifications.types.${n.notification_type}`)
-    : t("notifications.fallback");
+  const label = t(notificationLabelKey(n));
   const href = notificationHref(n, accountId);
-  const taskTitle =
-    n.primary_actor_type === "CrmActivity" && typeof n.meta?.title === "string"
-      ? n.meta.title
-      : null;
+  const taskTitle = notificationDetail(n);
 
   const body = (
     <div className="flex items-start gap-2">

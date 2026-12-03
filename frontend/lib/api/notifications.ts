@@ -89,6 +89,30 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "usage_limit",
 ];
 
+/** What a notification is called: its type, except a spend cap the
+ *  forecast says the month will reach (F18), which hasn't happened yet. */
+export function notificationLabelKey(
+  n: Pick<Notification, "notification_type" | "meta">,
+): MessageKey {
+  if (n.notification_type === "usage_limit" && n.meta?.source === "forecast") {
+    return "notifications.types.usage_limit_forecast";
+  }
+  return n.notification_type in NOTIFICATION_TYPE_LABELS
+    ? NOTIFICATION_TYPE_LABELS[n.notification_type]
+    : "notifications.fallback";
+}
+
+/** The line under the label for notifications without a conversation: a
+ *  CRM task's title, or a spend cap's figures. */
+export function notificationDetail(
+  n: Pick<Notification, "primary_actor_type" | "meta">,
+): string | null {
+  const shown = ["CrmActivity", "UsageLimit", "AccountSubscription"];
+  return shown.includes(n.primary_actor_type ?? "") && typeof n.meta?.title === "string"
+    ? n.meta.title
+    : null;
+}
+
 /** Where a notification leads: its conversation, or the task list for a CRM
  *  task that fell due. */
 export function notificationHref(

@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  NOTIFICATION_TYPE_LABELS,
+  notificationDetail,
   notificationHref,
-  type NotificationType,
+  notificationLabelKey,
   useDeleteNotification,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -99,10 +99,12 @@ export function NotificationsPage({ accountId }: { accountId: string }) {
             <ul className="divide-y divide-glass">
               {rows.map((n) => {
                 const isUnread = n.read_at == null;
-                const label =
-                  (n.notification_type in NOTIFICATION_TYPE_LABELS
-                    ? t(`notifications.types.${n.notification_type as NotificationType}`)
-                    : t("notifications.fallback"));
+                const label = t(notificationLabelKey(n));
+                const detail =
+                  notificationDetail(n) ??
+                  (n.primary_actor?.display_id != null
+                    ? t("conversations.list.fallbackName", { id: n.primary_actor.display_id })
+                    : null);
                 const href = notificationHref(n, accountId);
                 return (
                   <li
@@ -134,15 +136,8 @@ export function NotificationsPage({ accountId }: { accountId: string }) {
                             {label}
                           </p>
                           <p className="mt-0.5 font-numeric text-xs tabular-nums text-fg-muted">
-                            {n.primary_actor?.display_id != null
-                              ? t("conversations.list.fallbackName", {
-                                  id: n.primary_actor.display_id,
-                                })
-                              : null}
-                            {n.primary_actor?.display_id != null &&
-                            n.last_activity_at
-                              ? " · "
-                              : null}
+                            {detail}
+                            {detail && n.last_activity_at ? " · " : null}
                             {relativeTime(n.last_activity_at, locale)}
                           </p>
                         </Link>
@@ -159,6 +154,8 @@ export function NotificationsPage({ accountId }: { accountId: string }) {
                             {label}
                           </p>
                           <p className="mt-0.5 font-numeric text-xs tabular-nums text-fg-muted">
+                            {detail}
+                            {detail && n.last_activity_at ? " · " : null}
                             {relativeTime(n.last_activity_at, locale)}
                           </p>
                         </>
