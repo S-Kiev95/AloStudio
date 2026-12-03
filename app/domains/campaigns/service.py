@@ -456,12 +456,16 @@ async def campaign_analytics(
     delivery = {"sent": 0, "delivered": 0, "read": 0, "failed": 0}
     for status_int, count in rows:
         delivery[message_status_to_str(status_int)] = count
+    from app.domains.campaigns.replies import campaign_replies
+
     return {
         "campaign_id": campaign.display_id,
         "audience_count": len(campaign.audience or []),
         "conversations_count": conversations_count,
         "messages_count": sum(delivery.values()),
         "delivery": delivery,
+        # F18: who answered it, and how fast.
+        "replies": await campaign_replies(session, campaign),
     }
 
 

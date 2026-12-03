@@ -34,6 +34,14 @@ export function CampaignAnalyticsPanel({
     displayId,
   );
 
+  /** Minutes under an hour, hours up to two days, then days. */
+  const waitText = (minutes: number): string => {
+    const n = (v: number) => v.toLocaleString(intlTag);
+    if (minutes < 60) return t("campaigns.analytics.waitMinutes", { n: n(Math.max(minutes, 1)) });
+    if (minutes < 48 * 60) return t("campaigns.analytics.waitHours", { n: n(Math.round(minutes / 60)) });
+    return t("campaigns.analytics.waitDays", { n: n(Math.round(minutes / 1440)) });
+  };
+
   const denom = Math.max(
     1,
     data ? Math.max(data.delivery.sent, data.messages_count) : 1,
@@ -87,6 +95,21 @@ export function CampaignAnalyticsPanel({
                 );
               })}
             </div>
+            {data.replies && data.replies.sent > 0 ? (
+              <p className="text-sm text-fg" data-campaign-replies="">
+                {t("campaigns.analytics.replies", {
+                  replied: data.replies.replied.toLocaleString(intlTag),
+                  sent: data.replies.sent.toLocaleString(intlTag),
+                  percent: data.replies.percent.toLocaleString(intlTag),
+                })}
+                {data.replies.median_minutes != null
+                  ? ` ${t("campaigns.analytics.repliesHalf", {
+                      wait: waitText(data.replies.median_minutes),
+                    })}`
+                  : ""}
+                {data.replies.complete ? "" : ` ${t("campaigns.analytics.repliesOpen")}`}
+              </p>
+            ) : null}
           </div>
         )}
       </CardContent>

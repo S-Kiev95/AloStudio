@@ -3,6 +3,12 @@ import type { Strings } from "../types";
 
 export const campaigns: Strings<typeof es> = {
   analytics: {
+    replies: "{sent} 件中 {replied} 件が返信しました（{percent} %）。",
+    repliesHalf: "その半数は {wait} 以内です。",
+    repliesOpen: "送信後 72 時間まで集計を続けます。",
+    waitMinutes: "{n} 分",
+    waitHours: "{n} 時間",
+    waitDays: "{n} 日",
     sent: "送信",
     delivered: "配信",
     read: "既読",
@@ -15,6 +21,8 @@ export const campaigns: Strings<typeof es> = {
   loadFailed: "キャンペーンを読み込めませんでした。",
   untitled: "無題のキャンペーン",
   form: {
+    repliesEstimate: "直近 {campaigns} 件のキャンペーンから、約 {expected} 人が返信すると見込まれます（{low}〜{high} 人）。",
+    repliesSoon: "この受信箱のキャンペーンが {needed} 件測定されると返信数の見込みを表示します。現在 {campaigns} 件。",
     pickInbox: "受信トレイを選んでください。",
     needsDate: "単発キャンペーンには予約日時が必要です。",
     pickTemplate: "WhatsApp のテンプレートを選んでください。",

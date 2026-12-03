@@ -54,4 +54,28 @@ describe("CampaignAnalyticsPanel", () => {
     expect(screen.getByText("Fallidos")).toBeInTheDocument();
     expect(screen.getByText("1")).toBeInTheDocument();
   });
+
+  it("says who answered and how fast (F18)", async () => {
+    server.use(
+      http.get("*/campaigns/5/analytics", () =>
+        HttpResponse.json({
+          ...analytics,
+          replies: {
+            sent: 160,
+            replied: 7,
+            percent: 4.4,
+            median_minutes: 231,
+            first_day: 6,
+            complete: false,
+          },
+        }),
+      ),
+    );
+    wrap(<CampaignAnalyticsPanel accountId="1" displayId={5} />);
+    expect(
+      await screen.findByText(
+        "Respondieron 7 de 160 (4,4 %). La mitad, en menos de 4 h. Se sigue contando hasta 72 h después del envío.",
+      ),
+    ).toBeInTheDocument();
+  });
 });

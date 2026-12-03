@@ -3,6 +3,12 @@ import type { Strings } from "../types";
 
 export const campaigns: Strings<typeof es> = {
   analytics: {
+    replies: "{sent}명 중 {replied}명이 답장했습니다({percent}%).",
+    repliesHalf: "그중 절반은 {wait} 이내입니다.",
+    repliesOpen: "발송 후 72시간까지 계속 집계합니다.",
+    waitMinutes: "{n}분",
+    waitHours: "{n}시간",
+    waitDays: "{n}일",
     sent: "발송",
     delivered: "전달",
     read: "읽음",
@@ -15,6 +21,8 @@ export const campaigns: Strings<typeof es> = {
   loadFailed: "캠페인을 불러오지 못했습니다.",
   untitled: "제목 없는 캠페인",
   form: {
+    repliesEstimate: "최근 {campaigns}개 캠페인 기준으로 약 {expected}명이 답장할 것으로 예상됩니다({low}~{high}명).",
+    repliesSoon: "이 받은편지함의 캠페인이 {needed}개 측정되면 예상 답장 수를 보여 드립니다. 현재 {campaigns}개.",
     pickInbox: "받은편지함을 선택하세요.",
     needsDate: "일회성 캠페인에는 예약 날짜가 필요합니다.",
     pickTemplate: "WhatsApp 템플릿을 선택하세요.",
