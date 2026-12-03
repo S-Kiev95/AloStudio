@@ -130,6 +130,11 @@ class UsageLimit(TimestampMixin, table=True):
     # Which month (AAAA-MM) and level (80/100) the admins were last told.
     notified_month: str | None = Field(default=None, sa_column=Column(String(7), nullable=True))
     notified_level: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+    # The month (AAAA-MM) the admins were told the forecast heads past the
+    # cap (F18), once a month.
+    forecast_notified_month: str | None = Field(
+        default=None, sa_column=Column(String(7), nullable=True)
+    )
 
 
 __all__ = ["KIND_AI", "KIND_WHATSAPP", "UsageLimit", "UsageRecord", "WhatsappCostDay"]

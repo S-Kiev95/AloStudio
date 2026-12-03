@@ -1697,11 +1697,18 @@ Detalle en `PLAN.i18n.md`.
   - Arreglo: un canal de redes que dejó de informar (en staging, el Instagram
     2 desde el 23/11) repetía su último día y su previsión parecía muy buena;
     ahora queda en `no_recent_data` y no se predice.
-  - **Para el agente A (F6, notificaciones):** el aviso en la campana («a este
-    ritmo llegás al tope el día X») necesita un tipo de notificación nuevo:
-    hoy `usage_limit` dice «Se llegó a un tope de gasto», que no corresponde.
-- **Faltan (etapas siguientes del plan):** el aviso anterior en la campana,
-  mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
+  - **Aviso en la campana hecho (agente B, 2026-12-03, rama
+    `feat/aviso-gasto-previsto`):** `notify_spend_forecasts` (en el tick de 5
+    min, junto a `notify_limits`) avisa a los administradores, una vez por mes
+    y tope, cuando la previsión llega al tope antes de fin de mes y el gasto
+    real todavía no está en 80 % (desde ahí habla el aviso de siempre). Usa
+    `usage_limit` con `meta.source = "forecast"`: la campana y la página de
+    avisos dicen «Vas camino a pasar un tope de gasto» y muestran las cifras
+    (previsto / tope → día); correo y push con sus propios textos, 7 idiomas.
+    Columna nueva `usage_limits.forecast_notified_month` (migración
+    `b2d4f6a8c0e3`). **Para el agente A (F6):** toca `notifications/mailer.py`,
+    `push.py` y `workers/scheduler.py`, sin cambiar lo que ya hacían.
+- **Faltan (etapas siguientes del plan):** mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
   tiene 11), cuánto rendirá una publicación nueva, turnos de la agenda,
   campañas de Meta Ads (con regresión aparte), avisos de picos raros en la
   campana, contactos que se enfrían y el resumen en palabras.

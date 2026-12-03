@@ -48,7 +48,12 @@ from app.domains.forecasts.models import (
     Forecast,
     spend_metric,
 )
-from app.domains.forecasts.runner import ForecastUnavailable, Runner, run_timesfm
+from app.domains.forecasts.runner import (
+    ForecastUnavailable,
+    Runner,
+    forecasts_enabled,
+    run_timesfm,
+)
 from app.domains.forecasts.series import (
     DAY_SEASON,
     HOUR_SEASON,
@@ -592,3 +597,77 @@ async def spend_projection(
         "days_left": len(left),
         "accuracy": shown["accuracy"],
     }
+
+
+async def notify_spend_forecasts(session: AsyncSession, now: datetime | None = None) -> list[int]:
+    """Tell each account's admins, once a month, when the forecast says the
+    month's spend reaches a cap before the month ends (F18). Quiet once the
+    spend itself is at 80 %: the cap's own alert speaks from there. Returns
+    the notification ids; the caller commits and sends mail and push."""
+    from app.domains.notifications.models import NOTIFICATION_TYPE_USAGE_LIMIT
+    from app.domains.notifications.service import create_notification
+    from app.domains.usage.limits import ALERT_LEVELS, _admin_ids
+    from app.domains.usage.models import UsageLimit
+
+    if not forecasts_enabled():
+        return []
+    now = now or datetime.now(UTC)
+    month = now.strftime("%Y-%m")
+    ids: list[int] = []
+    caps = (
+        await session.exec(
+            select(UsageLimit).where(
+                UsageLimit.monthly_limit > 0,
+                or_(
+                    UsageLimit.forecast_notified_month.is_(None),  # type: ignore[union-attr]
+                    UsageLimit.forecast_notified_month != month,
+                ),
+            )
+        )
+    ).all()
+    for cap in caps:
+        if cap.kind not in SPEND_KINDS or not await plan_allows_forecasts(session, cap.account_id):
+            continue
+        row = (
+            await session.exec(
+                select(Forecast).where(
+                    Forecast.account_id == cap.account_id,
+                    Forecast.metric == spend_metric(cap.kind),
+                    Forecast.subject == "",
+                )
+            )
+        ).first()
+        if row is None:
+            continue
+        seen = await spend_projection(session, cap.account_id, cap.kind, row, now)
+        if seen.get("status") != STATUS_READY or not seen.get("cap_day"):
+            continue
+        if seen["spent"] >= float(cap.monthly_limit) * min(ALERT_LEVELS) / 100:
+            continue
+        label = "WhatsApp" if cap.kind == KIND_WHATSAPP else "IA / AI"
+        title = (
+            f"{label}: ~{seen['projected']:.2f} / {float(cap.monthly_limit):.2f} "
+            f"→ {seen['cap_day']}"
+        )
+        for user_id in await _admin_ids(session, cap.account_id):
+            notification = await create_notification(
+                session,
+                account_id=cap.account_id,
+                user_id=user_id,
+                notification_type=NOTIFICATION_TYPE_USAGE_LIMIT,
+                primary_actor_type="UsageLimit",
+                primary_actor_id=cap.id,  # type: ignore[arg-type]
+                meta={
+                    "title": title,
+                    "kind": cap.kind,
+                    "source": "forecast",
+                    "cap_day": seen["cap_day"],
+                    "projected": seen["projected"],
+                },
+            )
+            assert notification.id is not None
+            ids.append(notification.id)
+        cap.forecast_notified_month = month
+        session.add(cap)
+    await session.flush()
+    return ids

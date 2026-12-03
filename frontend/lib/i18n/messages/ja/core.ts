@@ -66,6 +66,7 @@ export const core: Strings<typeof es> = {
       conversation_bot_handoff: "ボットが会話をチームに引き継ぎました",
       crm_activity_due: "CRM のタスクの期限が来ました",
       usage_limit: "支出上限に達しました",
+      usage_limit_forecast: "支出上限を超える見込みです",
     },
   },
   validation: {

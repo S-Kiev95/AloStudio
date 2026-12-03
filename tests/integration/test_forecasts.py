@@ -446,3 +446,66 @@ async def test_ai_spend_is_projected_to_the_end_of_the_month(client, db_session,
     if days_left >= 1:
         assert projection["cap_day"] == (today + timedelta(days=halfway)).isoformat()
     assert "spend_ai_daily" in body["forecasts"]
+
+
+async def test_admins_hear_once_when_the_forecast_heads_past_a_cap(db_session, model_installed):
+    """F18: before the 80 % alert, the forecast says the month will reach the
+    cap; admins hear it once a month, in the bell, by mail and push."""
+    import json
+    from decimal import Decimal
+
+    from app.domains.forecasts.service import month_end, notify_spend_forecasts
+    from app.domains.notifications.mailer import build_notification_email
+    from app.domains.notifications.models import Notification
+    from app.domains.notifications.push import _push_payload
+    from app.domains.usage.limits import get_limit, month_spend, set_limit
+    from app.domains.usage.models import UsageRecord
+
+    owner, _headers, _ci = await _seed(db_session, "-spend-alert")
+    account_id = owner.account.id
+    now = datetime.now(UTC)
+    days_left = (month_end(now.date()) - now.date()).days
+    if days_left < 3:
+        pytest.skip("the month is almost over: nothing left to forecast")
+    for d in range(1, 36):
+        db_session.add(
+            UsageRecord(
+                account_id=account_id,
+                kind="ai",
+                occurred_at=now - timedelta(days=d),
+                cost=Decimal("1.0" if d == 17 else "0.5"),
+                currency="USD",
+                source_id=f"ai-alert-{d}",
+            )
+        )
+    await db_session.flush()
+    spent = float(await month_spend(db_session, account_id, "ai"))
+    # Far above what the month will reach: no alert.
+    await set_limit(db_session, account_id, "ai", 1000)
+    await compute_all(db_session, account_ids=[account_id], runner=_FakeModel(0.5))
+    assert await notify_spend_forecasts(db_session) == []
+
+    # Reached two days before the month ends, with today's spend far from 80 %.
+    cap = round(spent + 0.5 * (days_left - 2) + 0.01, 2)
+    if spent >= 0.8 * cap:
+        pytest.skip("this late in the month the 80 % alert speaks first")
+    await set_limit(db_session, account_id, "ai", cap)
+    ids = await notify_spend_forecasts(db_session)
+    assert len(ids) == 1
+    notification = await db_session.get(Notification, ids[0])
+    assert notification.user_id == owner.user.id
+    assert notification.meta["source"] == "forecast"
+    assert notification.meta["kind"] == "ai"
+    assert notification.meta["cap_day"] == (now.date() + timedelta(days=days_left - 1)).isoformat()
+    assert f"/ {cap:.2f}" in notification.meta["title"]
+    limit = await get_limit(db_session, account_id, "ai")
+    assert limit.forecast_notified_month == now.strftime("%Y-%m")
+    # Once a month.
+    assert await notify_spend_forecasts(db_session) == []
+
+    mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
+    assert "previsión" in mail.get_content() or "forecast" in mail.get_content()
+    assert mail["Subject"].startswith(("Gasto previsto", "Forecast spend"))
+    push = json.loads(_push_payload(notification=notification, conversation=None))
+    assert push["title"] in ("Vas camino a pasar un tope", "Heading past a spend cap")
+    assert push["url"].endswith(f"/accounts/{account_id}/costs")

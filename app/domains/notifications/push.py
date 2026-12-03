@@ -44,6 +44,8 @@ def _push_payload(
 ) -> bytes:
     type_str = notification_type_to_str(notification.notification_type)
     title_key = f"push.title.{type_str}"
+    if (getattr(notification, "meta", None) or {}).get("source") == "forecast":
+        title_key = f"push.title.{type_str}_forecast"  # F18: not reached yet
     if title_key not in CATALOGS[DEFAULT_LOCALE]:
         title_key = "push.title.default"
     title = t(locale, title_key)

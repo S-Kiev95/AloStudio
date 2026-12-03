@@ -64,6 +64,7 @@ export const core = {
       conversation_bot_handoff: "El bot derivó una conversación al equipo",
       crm_activity_due: "Venció una tarea del CRM",
       usage_limit: "Se llegó a un tope de gasto",
+      usage_limit_forecast: "Vas camino a pasar un tope de gasto",
     },
   },
   validation: {

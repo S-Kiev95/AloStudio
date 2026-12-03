@@ -68,6 +68,7 @@ export const core: Strings<typeof es> = {
       conversation_bot_handoff: "The bot handed a conversation to the team",
       crm_activity_due: "A CRM task is due",
       usage_limit: "A spend cap was reached",
+      usage_limit_forecast: "Heading past a spend cap",
     },
   },
   validation: {

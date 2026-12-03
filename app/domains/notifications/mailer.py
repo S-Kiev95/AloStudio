@@ -59,6 +59,10 @@ def build_notification_email(
         # what to do about it (not "raise the cap in Gastos").
         source = str((notification.meta or {}).get("source") or "plan")
         lead_key = f"notif.lead.{type_str}_{source}"
+    elif (notification.meta or {}).get("source") == "forecast":
+        # F18: not reached yet, the forecast says it will be.
+        lead_key = f"notif.lead.{type_str}_forecast"
+        subject_key = f"notif.subject.{type_str}_forecast"
     if lead_key not in CATALOGS[DEFAULT_LOCALE]:
         lead_key = "notif.lead.default"
     title = str((notification.meta or {}).get("title", ""))
