@@ -102,8 +102,10 @@ VOICE_TOOLS = frozenset(
 )
 _WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 # Gemini Live list prices, USD per 1M tokens (text in, audio in, text out,
-# audio out), read on 2026-11-25 at https://aistudio.google.com/docs/pricing.
+# audio out), read on 2026-11-25 at https://aistudio.google.com/docs/pricing
+# (gemini-4-live checked on 2026-12-03: same prices as 3.8).
 _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
+    "gemini-4-live": (Decimal("0.75"), Decimal("3.00"), Decimal("4.50"), Decimal("12.00")),
     "gemini-3.8-live": (Decimal("0.75"), Decimal("3.00"), Decimal("4.50"), Decimal("12.00")),
     "gemini-3.1-flash-live-preview": (
         Decimal("0.75"),
