@@ -592,3 +592,29 @@ async def test_admins_hear_once_a_day_when_today_is_far_from_the_forecast(
     push = json.loads(_push_payload(notification=notification, conversation=None))
     assert push["url"].endswith(f"/accounts/{account_id}/reports")
     assert push["title"] != ""
+
+
+# --- «Resumen en palabras» -----------------------------------------------------
+
+
+async def test_the_summary_says_what_stands_out_and_waits_for_two_weeks(client, db_session):
+    owner, headers, ci = await _seed(db_session, "-summary")
+    account_id = owner.account.id
+    url = f"/api/v1/accounts/{account_id}/forecasts/summary"
+    today = _today_noon()
+    await _conversations(db_session, ci, today, {3: 5})
+    body = (await client.get(url, headers=headers)).json()
+    assert body["status"] == "not_enough_history" and body["facts"] == []
+
+    # Three more weeks: 2 a day, 6 on one weekday, and twice as many last week.
+    per_day = {d: (6 if d % 7 == 0 else 2) * (2 if d <= 7 else 1) for d in range(1, 22)}
+    await _conversations(db_session, ci, today, per_day)
+    body = (await client.get(url, headers=headers)).json()
+    assert body["status"] == "ready"
+    kinds = {f["kind"]: f for f in body["facts"]}
+    assert kinds["trend"] == {"kind": "trend", "change": 128, "last": 41, "prev": 18}
+    assert kinds["busiest_weekday"]["weekday"] == (today - timedelta(days=7)).weekday()
+    # All at noon UTC: three hours bring the whole day.
+    assert kinds["busiest_hours"]["percent"] == 100
+    # Forecasts are off on this server: no next week.
+    assert "next_week" not in kinds

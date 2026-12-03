@@ -57,6 +57,18 @@ export const reports: Strings<typeof es> = {
     more: "많음",
     peakHour: "피크",
   },
+  inWords: {
+    title: "한마디로",
+    trendUp: "이번 주 대화는 {last}건으로 지난주({prev}건)보다 {change}% 늘었습니다.",
+    trendDown: "이번 주 대화는 {last}건으로 지난주({prev}건)보다 {change}% 줄었습니다.",
+    busiestWeekday: "{weekday}이 가장 바쁜 날입니다. 평균적인 날보다 대화가 {percent}% 많습니다.",
+    quietestWeekday: "{weekday}이 가장 한가한 날입니다. 평균적인 날보다 대화가 {percent}% 적습니다.",
+    busiestHours: "대화의 {percent}%가 {from}시에서 {to}시 사이에 들어옵니다.",
+    nextWeek: "다음 주에는 약 {expected}건의 대화가 예상됩니다({low}~{high}건). 이번 주는 {last}건이었습니다.",
+    notEnoughHistory: "요약은 대화가 2주 쌓이면 나타납니다. {days}일 남았습니다.",
+    lowVolume: "아직 요약할 대화가 너무 적습니다.",
+    nothing: "최근 4주는 고르게 흘러갔습니다. 눈에 띄는 점이 없습니다.",
+  },
   forecast: {
     label: "예측",
     next: "다음 {days}일: 약 {count}건",

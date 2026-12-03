@@ -57,6 +57,18 @@ export const reports: Strings<typeof es> = {
     more: "More",
     peakHour: "Peak",
   },
+  inWords: {
+    title: "In a few words",
+    trendUp: "This week {last} conversations came in, {change}% more than the week before ({prev}).",
+    trendDown: "This week {last} conversations came in, {change}% fewer than the week before ({prev}).",
+    busiestWeekday: "{weekday} is the busiest day: {percent}% more conversations than an average day.",
+    quietestWeekday: "{weekday} is the quietest day: {percent}% fewer conversations than an average day.",
+    busiestHours: "{percent}% of conversations come in between {from}:00 and {to}:00.",
+    nextWeek: "Next week, about {expected} conversations are expected (between {low} and {high}); this week there were {last}.",
+    notEnoughHistory: "The summary appears after 2 weeks of conversations: {days} days to go.",
+    lowVolume: "There are still too few conversations to summarize.",
+    nothing: "The last 4 weeks were even: nothing stands out.",
+  },
   forecast: {
     label: "Forecast",
     next: "Next {days} days: ~{count}",
