@@ -58,6 +58,26 @@ function useSentence() {
           high: n(fact.high),
           last: n(fact.last),
         });
+      case "tomorrow":
+        return fact.from != null && fact.to != null
+          ? t("reports.inWords.tomorrowPeak", {
+              expected: n(fact.expected),
+              low: n(fact.low),
+              high: n(fact.high),
+              from: n(fact.from),
+              to: n(fact.to),
+            })
+          : t("reports.inWords.tomorrow", {
+              expected: n(fact.expected),
+              low: n(fact.low),
+              high: n(fact.high),
+            });
+      case "weekend":
+        return t("reports.inWords.weekend", {
+          expected: n(fact.expected),
+          low: n(fact.low),
+          high: n(fact.high),
+        });
       case "first_reply":
         return fact.office != null && fact.after != null
           ? t("reports.inWords.firstReplySplit", {

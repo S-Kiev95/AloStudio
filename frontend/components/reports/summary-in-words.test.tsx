@@ -39,6 +39,30 @@ describe("SummaryInWords", () => {
     expect(screen.getByText(/unas 50 conversaciones \(entre 40 y 62\)/)).toBeInTheDocument();
   });
 
+  it("says tomorrow, with its busiest hours when they are clear, and the weekend", () => {
+    state.data = summary({
+      facts: [
+        { kind: "tomorrow", low: 6, expected: 10, high: 15, from: 10, to: 13 },
+        { kind: "weekend", low: 5, expected: 9, high: 15 },
+      ],
+    });
+    const { rerender } = render(<SummaryInWords accountId="1" />);
+    expect(
+      screen.getByText(
+        "Mañana se esperan unas 10 conversaciones (entre 6 y 15), con más movimiento entre las 10 y las 13 h.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Este fin de semana se esperan unas 9 conversaciones (entre 5 y 15)."),
+    ).toBeInTheDocument();
+
+    state.data = summary({ facts: [{ kind: "tomorrow", low: 3, expected: 5, high: 9 }] });
+    rerender(<SummaryInWords accountId="1" />);
+    expect(
+      screen.getByText("Mañana se esperan unas 5 conversaciones (entre 3 y 9)."),
+    ).toBeInTheDocument();
+  });
+
   it("says how long a first reply takes, in and out of office hours", () => {
     state.data = summary({
       facts: [

@@ -1758,6 +1758,15 @@ Detalle en `PLAN.i18n.md`.
   Inicio usa esos números cuando dibuja la banda, con una línea debajo que
   lo explica (7 idiomas). Sin la banda, la gráfica sigue contando las
   nuevas. Hasta el 30/11 las dos cuentas casi no difieren en CTC.
+- **Etapa 7, mañana y el fin de semana (agente B, 2026-12-03, rama
+  `feat/f18-manana-finde`):** «En pocas palabras» suma «Mañana se esperan
+  unas N (entre L y H)», con las tres horas de más movimiento si la
+  previsión hora por hora se muestra y esas horas traen 3 o más y un tercio
+  del día; y de miércoles a viernes, el fin de semana. Mismas reglas que la
+  semana que viene: solo con la previsión mostrada y el piso al menos la
+  mitad de lo esperado; mañana desde 3 y el fin de semana desde 5. En
+  staging (2026-12-03): mañana 3 a 9 se dice; el fin de semana (2 a 13) y
+  la hora pico (0,9 en tres horas) no.
 - **Contactos que se enfrían, medido en CTC (2026-12-03): todavía no.** En
   28 días, 131 de 169 contactos escribieron un solo día y solo 9 escribieron
   3 días o más; para saber el ritmo de cada cliente hacen falta meses.
