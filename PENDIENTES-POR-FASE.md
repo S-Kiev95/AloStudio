@@ -1771,6 +1771,29 @@ Detalle en `PLAN.i18n.md`.
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Relevo de Meta Business Agent tras 24 h sin mensajes (agente B,
+  2026-12-03, rama `feat/meta-relevo-24h`, pedido del dueño):** una
+  conversación de WhatsApp que tiene el equipo (`thread_control.owner =
+  app`), abierta o pendiente, sin mensajes del cliente ni del equipo por 24
+  h vuelve sola a Meta Business Agent (tick de 5 min,
+  `release_idle_conversations` en `whatsapp/business_agent.py`), con una
+  actividad en la conversación. Las pospuestas y resueltas no se tocan; un
+  rechazo de Meta queda anotado y se reintenta al día siguiente; hasta 50
+  por tick. Se apaga por canal con
+  `provider_config.meta_business_agent_return_after_idle_hours = 0`.
+  Motivo, medido en CTC: 75 conversaciones abiertas en manos del equipo (70
+  quietas hace más de un día) que nunca volvían a Meta porque casi no se
+  resuelven; si el cliente volvía, la IA de Meta no le contestaba. **Para
+  el agente A:** toca `workers/scheduler.py` (un bloque más en el tick y la
+  clave `released_to_ai`).
+- **Derivaciones de Meta que nadie atendió en CTC (2026-12-03), para el
+  director:** de las 105 conversaciones «sin primera respuesta», 76 las
+  atendió Meta Business Agent (la métrica solo cuenta personas), 7 son de
+  otras bandejas y 22 quedaron con el equipo sin que nadie escribiera; en
+  19 de ellas Meta había derivado a una persona. Números de conversación:
+  15, 17, 44, 64, 69, 74, 83, 84, 90, 92, 93, 94, 97, 110, 117, 119, 121,
+  144, 147 (más 2, 8 y 13 sin derivación registrada). Lo último que
+  recibieron fue el envío masivo del 1/12.
 - **Sofía, en cada dispositivo:** activar el push en Ajustes →
   Notificaciones → Este dispositivo y probar el sonido. Si quiere, el aviso
   por WhatsApp con su número.

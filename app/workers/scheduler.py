@@ -269,6 +269,15 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         await enqueue_notification_email(notification_id)
         await enqueue_notification_push(notification_id)
 
+    # Meta Business Agent: conversations the team holds with no messages
+    # for a day go back to Meta's AI, so it answers when the customer
+    # comes back. Own session: each hand-back calls Meta first.
+    from app.domains.whatsapp.business_agent import release_idle_conversations
+
+    async with sessionmaker() as meta_session:
+        released_to_ai = (await release_idle_conversations(meta_session))["released"]
+        await meta_session.commit()
+
     # Calls (F7): close the ones whose end never reached us, and copy
     # recordings and transcripts a first attempt could not.
     from app.domains.calls.tick import run as calls_tick
@@ -295,7 +304,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
     log.info(
         "scheduler.tick.done campaigns_fired=%s conversations_reopened=%s "
         "instagram_posts_fired=%s publications_fired=%s crm_reminders=%s calls_closed=%s "
-        "conversions_sent=%s google_calendar_writes=%s",
+        "conversions_sent=%s google_calendar_writes=%s released_to_ai=%s",
         campaigns_fired,
         conversations_reopened,
         len(ig_fired),
@@ -304,6 +313,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         calls_closed,
         conversions_sent,
         gcal_writes,
+        released_to_ai,
     )
     return {
         "campaigns_fired": campaigns_fired,
@@ -314,6 +324,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         "calls_closed": calls_closed,
         "conversions_sent": conversions_sent,
         "google_calendar_writes": gcal_writes,
+        "released_to_ai": released_to_ai,
     }
 
 

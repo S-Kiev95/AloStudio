@@ -10,7 +10,9 @@ recorded when an agent replies.
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -25,7 +27,9 @@ from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_OPEN,
     CONVERSATION_STATUS_RESOLVED,
+    CONVERSATION_STATUS_SNOOZED,
     MESSAGE_TYPE_ACTIVITY,
+    MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
     Conversation,
     Message,
@@ -743,3 +747,92 @@ async def test_a_failing_change_does_not_sink_the_batch(
         db_session, channel=channel, inbox=inbox, payload=payload
     )
     assert [m.source_id for m in out] == ["wamid.1"]
+
+
+# ---------------------------------------------------------------------------
+# Back to the AI after a day without messages
+# ---------------------------------------------------------------------------
+async def _team_conversation(db_session):
+    _, channel, inbox = await _seed(db_session)
+    await process_cloud_webhook(
+        db_session, channel=channel, inbox=inbox, payload=_handover_payload("111")
+    )
+    conversation = await _only_conversation(db_session, inbox)
+    assert ba.thread_owner(conversation) == ba.OWNER_APP
+    return channel, inbox, conversation
+
+
+async def _message_at(db_session, conversation, at: datetime, message_type: int) -> None:
+    message = Message(
+        account_id=conversation.account_id,
+        inbox_id=conversation.inbox_id,
+        conversation_id=conversation.id,
+        message_type=message_type,
+        content="hola",
+    )
+    message.created_at = at
+    db_session.add(message)
+    await db_session.flush()
+
+
+@respx.mock
+async def test_a_team_conversation_quiet_for_a_day_goes_back_to_the_ai(db_session):
+    _channel, _inbox, conversation = await _team_conversation(db_session)
+    route = respx.post(_THREAD_CONTROL).mock(
+        return_value=httpx.Response(200, json={"messaging_product": "whatsapp"})
+    )
+    now = datetime.now(UTC)
+    # The customer wrote 23 hours ago: still the team's.
+    await _message_at(db_session, conversation, now - timedelta(hours=23), MESSAGE_TYPE_INCOMING)
+    assert await ba.release_idle_conversations(db_session, now) == {"released": 0, "refused": 0}
+    assert not route.called
+
+    # An hour and a bit later, a whole day without messages.
+    later = now + timedelta(hours=1, minutes=5)
+    assert await ba.release_idle_conversations(db_session, later) == {"released": 1, "refused": 0}
+    assert route.called
+    assert json.loads(route.calls.last.request.content)["action"] == "release"
+    assert ba.thread_owner(conversation) == ba.OWNER_AI_AGENT
+    assert any("24 h" in a for a in await _activities(db_session, conversation))
+    # Nothing left to hand back.
+    assert await ba.release_idle_conversations(db_session, later) == {"released": 0, "refused": 0}
+
+
+async def test_snoozed_resolved_and_opted_out_conversations_stay_with_the_team(db_session):
+    channel, _inbox, conversation = await _team_conversation(db_session)
+    later = datetime.now(UTC) + timedelta(days=2)
+    with respx.mock(assert_all_called=False) as meta:
+        for status in (CONVERSATION_STATUS_SNOOZED, CONVERSATION_STATUS_RESOLVED):
+            conversation.status = status
+            db_session.add(conversation)
+            await db_session.flush()
+            assert await ba.release_idle_conversations(db_session, later) == {
+                "released": 0,
+                "refused": 0,
+            }
+        conversation.status = CONVERSATION_STATUS_OPEN
+        channel.provider_config = {**channel.provider_config, ba.FLAG_IDLE_HOURS: 0}
+        db_session.add_all([conversation, channel])
+        await db_session.flush()
+        assert await ba.release_idle_conversations(db_session, later) == {
+            "released": 0,
+            "refused": 0,
+        }
+        assert not meta.calls
+    assert ba.thread_owner(conversation) == ba.OWNER_APP
+
+
+@respx.mock
+async def test_a_refused_hand_back_is_noted_once_a_day(db_session, monkeypatch):
+    monkeypatch.setattr(ba, "_THREAD_CONTROL_RETRY_SECONDS", (0, 0))
+    _channel, _inbox, conversation = await _team_conversation(db_session)
+    respx.post(_THREAD_CONTROL).mock(
+        return_value=httpx.Response(400, json={"error": {"message": "nope"}})
+    )
+    later = datetime.now(UTC) + timedelta(days=2)
+    assert await ba.release_idle_conversations(db_session, later) == {"released": 0, "refused": 1}
+    assert await ba.release_idle_conversations(
+        db_session, later + timedelta(minutes=5)
+    ) == {"released": 0, "refused": 0}
+    assert ba.thread_owner(conversation) == ba.OWNER_APP
+    assert sum("nope" in a for a in await _activities(db_session, conversation)) == 1
