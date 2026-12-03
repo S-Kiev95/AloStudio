@@ -3,6 +3,12 @@ import type { Strings } from "../types";
 
 export const campaigns: Strings<typeof es> = {
   analytics: {
+    replies: "Responderam {replied} de {sent} ({percent} %).",
+    repliesHalf: "Metade em menos de {wait}.",
+    repliesOpen: "A contagem continua até 72 h após o envio.",
+    waitMinutes: "{n} min",
+    waitHours: "{n} h",
+    waitDays: "{n} dias",
     sent: "Enviados",
     delivered: "Entregues",
     read: "Lidos",
@@ -15,6 +21,8 @@ export const campaigns: Strings<typeof es> = {
   loadFailed: "Não foi possível carregar a campanha.",
   untitled: "Campanha sem título",
   form: {
+    repliesEstimate: "Segundo suas últimas {campaigns} campanhas, responderiam cerca de {expected} pessoas (entre {low} e {high}).",
+    repliesSoon: "Com {needed} campanhas medidas desta caixa você verá quantos responderiam; até agora {campaigns}.",
     pickInbox: "Escolha uma caixa de entrada.",
     needsDate: "Campanhas pontuais precisam de data agendada.",
     pickTemplate: "Escolha um modelo do WhatsApp.",

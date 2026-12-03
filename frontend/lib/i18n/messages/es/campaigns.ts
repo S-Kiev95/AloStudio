@@ -1,5 +1,11 @@
 export const campaigns = {
   analytics: {
+    replies: "Respondieron {replied} de {sent} ({percent} %).",
+    repliesHalf: "La mitad, en menos de {wait}.",
+    repliesOpen: "Se sigue contando hasta 72 h después del envío.",
+    waitMinutes: "{n} min",
+    waitHours: "{n} h",
+    waitDays: "{n} días",
     sent: "Enviados",
     delivered: "Entregados",
     read: "Leídos",
@@ -12,6 +18,8 @@ export const campaigns = {
   loadFailed: "No se pudo cargar la campaña.",
   untitled: "Campaña sin título",
   form: {
+    repliesEstimate: "Según tus últimas {campaigns} campañas, responderían unas {expected} personas (entre {low} y {high}).",
+    repliesSoon: "Con {needed} campañas medidas de esta bandeja te digo cuántos responderían; van {campaigns}.",
     pickInbox: "Elegí una bandeja.",
     needsDate: "Las campañas puntuales necesitan fecha programada.",
     pickTemplate: "Elegí una plantilla de WhatsApp.",

@@ -75,4 +75,38 @@ describe("CampaignForm — a quién le llega", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0].audience).toEqual([{ type: "Inbox" }]);
   });
+
+  it("estima cuántos responderían con 3 campañas medidas (F18)", async () => {
+    server.use(
+      http.post("*/campaigns/audience_summary", () =>
+        HttpResponse.json({
+          recipients: 40,
+          blocked: 0,
+          opted_out: 0,
+          replies: { status: "ready", campaigns: 3, percent: 5, expected: 2, low: 1, high: 4 },
+        }),
+      ),
+    );
+    renderForm();
+    expect(
+      await screen.findByText(
+        "Le llega a 40 contactos. Según tus últimas 3 campañas, responderían unas 2 personas (entre 1 y 4).",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("dice cuántas campañas faltan para estimar (F18)", async () => {
+    server.use(
+      http.post("*/campaigns/audience_summary", () =>
+        HttpResponse.json({
+          recipients: 40,
+          blocked: 0,
+          opted_out: 0,
+          replies: { status: "not_enough", campaigns: 1, needed: 3 },
+        }),
+      ),
+    );
+    renderForm();
+    expect(await screen.findByText(/van 1.$/)).toBeInTheDocument();
+  });
 });

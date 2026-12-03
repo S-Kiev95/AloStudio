@@ -9,6 +9,7 @@ outgoing messages. Not a Chatwoot port — a value-add surface (see
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -24,6 +25,7 @@ from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.models import (
     MESSAGE_STATUS_DELIVERED,
     MESSAGE_STATUS_FAILED,
+    MESSAGE_TYPE_INCOMING,
     Message,
 )
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
@@ -184,3 +186,104 @@ async def test_analytics_404_for_unknown_campaign(client, db_session):
         headers=headers,
     )
     assert resp.status_code == 404
+
+
+# --- F18: who answered, and how many will answer the next one ----------------
+
+
+async def _send(db_session, campaign, inbox, owner, tag: str, at: datetime):
+    """A recipient reached at ``at``; returns their conversation."""
+    conv = await _campaign_conversation(db_session, campaign, inbox, owner, tag)
+    for message in (
+        await db_session.exec(select(Message).where(Message.conversation_id == conv.id))
+    ).all():
+        message.created_at = at
+        db_session.add(message)
+    await db_session.flush()
+    return conv
+
+
+async def _reply(db_session, conv, at: datetime) -> None:
+    message = Message(
+        account_id=conv.account_id,
+        inbox_id=conv.inbox_id,
+        conversation_id=conv.id,
+        message_type=MESSAGE_TYPE_INCOMING,
+        content="me interesa",
+    )
+    message.created_at = at
+    db_session.add(message)
+    await db_session.flush()
+
+
+async def test_analytics_says_who_answered_and_how_fast(client, db_session):
+    owner, headers = await _seed_admin(db_session, "-replies")
+    inbox = await _seed_inbox(db_session, owner)
+    campaign = await _seed_campaign(db_session, owner, inbox, audience_size=4)
+    sent = datetime.now(UTC) - timedelta(days=4)
+    quick = await _send(db_session, campaign, inbox, owner, "a", sent)
+    late = await _send(db_session, campaign, inbox, owner, "b", sent)
+    await _send(db_session, campaign, inbox, owner, "c", sent)
+    await _reply(db_session, quick, sent + timedelta(hours=2))
+    await _reply(db_session, quick, sent + timedelta(hours=5))
+    # Past the 72 hours: not an answer to the campaign.
+    await _reply(db_session, late, sent + timedelta(hours=80))
+
+    body = (
+        await client.get(
+            f"/api/v1/accounts/{owner.account.id}/campaigns/{campaign.display_id}/analytics",
+            headers=headers,
+        )
+    ).json()
+    assert body["replies"] == {
+        "sent": 3,
+        "replied": 1,
+        "percent": 33.3,
+        "median_minutes": 120,
+        "first_day": 1,
+        "complete": True,
+    }
+
+
+async def test_the_next_campaign_is_estimated_from_three_past_ones(
+    client, db_session, monkeypatch
+):
+    from app.domains.campaigns import replies as replies_mod
+    from app.domains.campaigns.models import CAMPAIGN_STATUS_COMPLETED
+
+    monkeypatch.setattr(replies_mod, "MIN_SENT", 4)
+    owner, headers = await _seed_admin(db_session, "-estimate")
+    inbox = await _seed_inbox(db_session, owner)
+    sent = datetime.now(UTC) - timedelta(days=10)
+    url = f"/api/v1/accounts/{owner.account.id}/campaigns/audience_summary"
+    # One of 4, two of 4, one of 4 answer.
+    for number, answering in enumerate((1, 2, 1), start=1):
+        campaign = await _seed_campaign(db_session, owner, inbox, audience_size=4)
+        campaign.display_id = number
+        campaign.campaign_status = CAMPAIGN_STATUS_COMPLETED
+        db_session.add(campaign)
+        for i in range(4):
+            conv = await _send(db_session, campaign, inbox, owner, f"{number}-{i}", sent)
+            if i < answering:
+                await _reply(db_session, conv, sent + timedelta(hours=3))
+        estimate = await replies_mod.reply_estimate(
+            db_session, account_id=owner.account.id, inbox_id=inbox.id, recipients=100
+        )
+        if number < 3:
+            assert estimate == {"status": "not_enough", "campaigns": number, "needed": 3}
+
+    assert estimate == {
+        "status": "ready",
+        "campaigns": 3,
+        "percent": 33.3,
+        "expected": 33,
+        "low": 25,
+        "high": 50,
+    }
+    body = (
+        await client.post(
+            url, headers=headers, json={"inbox_id": inbox.id, "audience": [{"type": "Inbox"}]}
+        )
+    ).json()
+    assert body["replies"]["status"] == "ready"
+    assert body["replies"]["expected"] == round(body["recipients"] / 3)

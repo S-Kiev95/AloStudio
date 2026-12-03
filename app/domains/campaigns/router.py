@@ -90,18 +90,28 @@ async def audience_summary_endpoint(
     body: AudienceSummaryBody,
     ctx: Annotated[AccountContext, Depends(require_admin)],
     session: Annotated[AsyncSession, Depends(get_session)],
-) -> dict[str, int]:
-    """How many contacts the audience reaches, and how many stay out
-    (blocked, or asked for no campaigns)."""
+) -> dict[str, Any]:
+    """How many contacts the audience reaches, how many stay out (blocked,
+    or asked for no campaigns) and, from the inbox's past campaigns, how
+    many may answer (F18)."""
     assert ctx.account.id is not None
     inbox = await session.get(Inbox, body.inbox_id)
     if inbox is None or inbox.account_id != ctx.account.id:
         raise ChatwootHTTPException(
             status_code=404, detail={"error": "Resource could not be found"}
         )
-    return await audience_summary(
+    from app.domains.campaigns.replies import reply_estimate
+
+    summary: dict[str, Any] = await audience_summary(
         session, account_id=ctx.account.id, inbox_id=body.inbox_id, audience=body.audience
     )
+    summary["replies"] = await reply_estimate(
+        session,
+        account_id=ctx.account.id,
+        inbox_id=body.inbox_id,
+        recipients=summary["recipients"],
+    )
+    return summary
 
 
 @router.get("/{display_id}")

@@ -1767,6 +1767,17 @@ Detalle en `PLAN.i18n.md`.
   mitad de lo esperado; mañana desde 3 y el fin de semana desde 5. En
   staging (2026-12-03): mañana 3 a 9 se dice; el fin de semana (2 a 13) y
   la hora pico (0,9 en tres horas) no.
+- **Etapa 8, respuestas a campañas (agente B, 2026-12-03, rama
+  `feat/f18-respuestas-campanas`):** `campaigns/replies.py`. El análisis
+  de cada campaña dice cuántos respondieron (mensaje del cliente en su
+  conversación hasta 72 h después; los envíos fallidos no cuentan) y en
+  cuánto tiempo la mitad; mientras no pasan las 72 h lo aclara. Al armar
+  una campaña, junto a «Le llega a N contactos», con 3 campañas medidas de
+  la misma bandeja (20 envíos o más, 72 h cerradas): «responderían unas X
+  (entre L y H)», con la tasa de todas juntas y el rango de la peor a la
+  mejor; antes dice cuántas faltan. 7 idiomas. CTC (campaña del 1/12): 160
+  enviados, 7 respondieron (4 %), la mitad en menos de 4 h, 6 el primer
+  día.
 - **Contactos que se enfrían, medido en CTC (2026-12-03): todavía no.** En
   28 días, 131 de 169 contactos escribieron un solo día y solo 9 escribieron
   3 días o más; para saber el ritmo de cada cliente hacen falta meses.

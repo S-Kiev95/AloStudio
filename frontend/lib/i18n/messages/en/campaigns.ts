@@ -3,6 +3,12 @@ import type { Strings } from "../types";
 
 export const campaigns: Strings<typeof es> = {
   analytics: {
+    replies: "{replied} of {sent} replied ({percent}%).",
+    repliesHalf: "Half of them within {wait}.",
+    repliesOpen: "Still counting until 72 h after sending.",
+    waitMinutes: "{n} min",
+    waitHours: "{n} h",
+    waitDays: "{n} days",
     sent: "Sent",
     delivered: "Delivered",
     read: "Read",
@@ -15,6 +21,8 @@ export const campaigns: Strings<typeof es> = {
   loadFailed: "Couldn't load the campaign.",
   untitled: "Untitled campaign",
   form: {
+    repliesEstimate: "Based on your last {campaigns} campaigns, about {expected} people would reply (between {low} and {high}).",
+    repliesSoon: "With {needed} measured campaigns from this inbox you'll see how many would reply; {campaigns} so far.",
     pickInbox: "Pick an inbox.",
     needsDate: "One-off campaigns need a scheduled date.",
     pickTemplate: "Pick a WhatsApp template.",

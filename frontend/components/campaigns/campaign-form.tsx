@@ -423,6 +423,19 @@ export function CampaignForm({
                     out: summary.data.opted_out,
                   })}`
                 : ""}
+              {summary.data.replies?.status === "ready"
+                ? ` ${t("campaigns.form.repliesEstimate", {
+                    campaigns: summary.data.replies.campaigns,
+                    expected: summary.data.replies.expected,
+                    low: summary.data.replies.low,
+                    high: summary.data.replies.high,
+                  })}`
+                : summary.data.replies?.status === "not_enough"
+                  ? ` ${t("campaigns.form.repliesSoon", {
+                      needed: summary.data.replies.needed,
+                      campaigns: summary.data.replies.campaigns,
+                    })}`
+                  : ""}
             </p>
           ) : null}
         </div>
