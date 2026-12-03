@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from app.domains.conversations.models import (
@@ -18,8 +18,13 @@ from app.domains.notifications.models import (
 
 
 def _unix(dt: datetime | None) -> int | None:
+    """Notification columns are timestamps without a zone, written in UTC:
+    read as the server's local time they came out shifted by its offset
+    («hace 1h» for a minute-old notice on a CET server, 2026-12-03)."""
     if dt is None:
         return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
     return int(dt.timestamp())
 
 
