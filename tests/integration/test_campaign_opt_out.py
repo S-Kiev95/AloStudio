@@ -112,7 +112,12 @@ async def test_the_panel_marks_lists_and_counts(client, db_session):
         headers=h,
     )
     assert summary.status_code == 200, summary.text
-    assert summary.json() == {"recipients": 1, "blocked": 0, "opted_out": 1}
+    assert summary.json() == {
+        "recipients": 1,
+        "blocked": 0,
+        "opted_out": 1,
+        "replies": {"status": "not_enough", "campaigns": 0, "needed": 3},
+    }
 
     r = await client.patch(
         f"{base}/contacts/{conv_a.contact_id}", json={"campaigns_opt_out": False}, headers=h
