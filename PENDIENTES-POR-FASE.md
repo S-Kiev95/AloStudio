@@ -1721,10 +1721,26 @@ Detalle en `PLAN.i18n.md`.
   tenía sus ajustes lo ve solo en la campana hasta prender correo o push.
   **Para el agente A:** toca `notifications/models.py` (tipo 12),
   `mailer.py`, `push.py` y `workers/scheduler.py`.
+- **Etapa 5, resumen en palabras (agente B, 2026-12-03, rama
+  `feat/f18-resumen`):** `GET /forecasts/summary` (`forecasts/summary.py`):
+  cuentas simples sobre las últimas 4 semanas en la zona de la cuenta, sin
+  modelo de lenguaje. Dice solo lo que se destaca: la semana contra la
+  anterior (±15 %, con 10 o más), el día con más y con menos movimiento
+  (+25 % / −40 % contra un día promedio), tres horas seguidas que traen un
+  tercio o más, y la semana que viene si la previsión se muestra y su rango
+  no es demasiado ancho (el piso al menos la mitad de lo esperado). Tarjeta
+  «En pocas palabras» arriba en Reportes, 7 idiomas. Desde 2 semanas y 30
+  conversaciones. Con los datos de CTC del 2026-12-03 dice: «46
+  conversaciones, 21 % menos que la anterior (58)» y «Domingo, 47 % más
+  que un día promedio»; la semana que viene daba 0–64 y no se muestra.
+- **Contactos que se enfrían, medido en CTC (2026-12-03): todavía no.** En
+  28 días, 131 de 169 contactos escribieron un solo día y solo 9 escribieron
+  3 días o más; para saber el ritmo de cada cliente hacen falta meses.
+  Volver a medir hacia marzo de 2027.
 - **Faltan (etapas siguientes del plan):** mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
   tiene 11), cuánto rendirá una publicación nueva, turnos de la agenda,
-  campañas de Meta Ads (con regresión aparte), contactos que se enfrían y el
-  resumen en palabras.
+  campañas de Meta Ads (con regresión aparte) y contactos que se enfrían
+  (cuando haya historia).
 
 ---
 

@@ -1,0 +1,54 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ForecastSummary } from "@/lib/api/forecasts";
+
+const state: { data: ForecastSummary | undefined } = { data: undefined };
+
+vi.mock("@/lib/api/forecasts", () => ({
+  useForecastSummary: () => ({ data: state.data }),
+}));
+
+import { SummaryInWords } from "./summary-in-words";
+
+function summary(over: Partial<ForecastSummary>): ForecastSummary {
+  return { status: "ready", days: 28, timezone: "America/Montevideo", facts: [], ...over };
+}
+
+describe("SummaryInWords", () => {
+  beforeEach(() => {
+    state.data = undefined;
+  });
+
+  it("says each fact as a sentence", () => {
+    state.data = summary({
+      facts: [
+        { kind: "trend", change: -21, last: 46, prev: 58 },
+        { kind: "busiest_weekday", weekday: 6, percent: 47 },
+        { kind: "busiest_hours", from: 10, to: 13, percent: 35 },
+        { kind: "next_week", low: 40, expected: 50, high: 62, last: 46 },
+      ],
+    });
+    render(<SummaryInWords accountId="1" />);
+    expect(screen.getByText("En pocas palabras")).toBeInTheDocument();
+    expect(
+      screen.getByText("Esta semana entraron 46 conversaciones, 21 % menos que la anterior (58)."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Domingo es el día con más movimiento: 47 %/)).toBeInTheDocument();
+    expect(screen.getByText(/entre las 10 y las 13 h/)).toBeInTheDocument();
+    expect(screen.getByText(/unas 50 conversaciones \(entre 40 y 62\)/)).toBeInTheDocument();
+  });
+
+  it("says why there is nothing yet, and stays out of the way while loading", () => {
+    const { container, rerender } = render(<SummaryInWords accountId="1" />);
+    expect(container).toBeEmptyDOMElement();
+
+    state.data = summary({ status: "not_enough_history", days: 10, min_days: 14 });
+    rerender(<SummaryInWords accountId="1" />);
+    expect(screen.getByText(/faltan 4 días/)).toBeInTheDocument();
+
+    state.data = summary({ facts: [] });
+    rerender(<SummaryInWords accountId="1" />);
+    expect(screen.getByText(/nada que se destaque/)).toBeInTheDocument();
+  });
+});

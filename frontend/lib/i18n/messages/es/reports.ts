@@ -54,6 +54,18 @@ export const reports = {
     more: "Más",
     peakHour: "Pico",
   },
+  inWords: {
+    title: "En pocas palabras",
+    trendUp: "Esta semana entraron {last} conversaciones, {change} % más que la anterior ({prev}).",
+    trendDown: "Esta semana entraron {last} conversaciones, {change} % menos que la anterior ({prev}).",
+    busiestWeekday: "{weekday} es el día con más movimiento: {percent} % más conversaciones que un día promedio.",
+    quietestWeekday: "{weekday} es el día más tranquilo: {percent} % menos conversaciones que un día promedio.",
+    busiestHours: "El {percent} % de las conversaciones llega entre las {from} y las {to} h.",
+    nextWeek: "La semana que viene se esperan unas {expected} conversaciones (entre {low} y {high}); esta semana fueron {last}.",
+    notEnoughHistory: "El resumen aparece con 2 semanas de conversaciones: faltan {days} días.",
+    lowVolume: "Todavía hay pocas conversaciones para resumir.",
+    nothing: "Las últimas 4 semanas fueron parejas: nada que se destaque.",
+  },
   forecast: {
     label: "Previsión",
     next: "Próximos {days} días: ~{count}",

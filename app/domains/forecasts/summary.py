@@ -1,0 +1,184 @@
+"""The account's conversations in a few sentences (F18, «resumen en palabras»).
+
+Plain arithmetic over the last four weeks, in the account's time zone; the
+panel turns each fact into a sentence in the reader's language. A fact is
+only kept when it is clear enough to be worth saying (a weekday a quarter
+busier than the rest, three hours that bring a third of the day…), and the
+next week's range only when the forecast is shown (it beat the baseline).
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.domains.accounts.models import Account
+from app.domains.forecasts.models import METRIC_CONVERSATIONS_DAILY, STATUS_READY, Forecast
+from app.domains.forecasts.series import (
+    account_timezone,
+    daily_counts,
+    first_conversation_day,
+    hourly_counts,
+    local_midnight,
+)
+
+WINDOW_DAYS = 28
+MIN_DAYS = 14
+MIN_CONVERSATIONS = 30
+# Worth saying: a week this much busier or quieter than the one before (with
+# at least ``TREND_MIN`` the week before)…
+TREND_MIN_CHANGE = 15
+TREND_MIN = 10
+# …a weekday this much above or below a usual day (seen at least twice)…
+WEEKDAY_BUSY = 1.25
+WEEKDAY_QUIET = 0.6
+# …and three hours in a row that bring at least this share of the day.
+HOURS_WINDOW = 3
+HOURS_MIN_SHARE = 0.3
+# The next week is said only when its range is narrow enough to help: the
+# low end at least this share of the expected (CTC, 2026-12-03: «0 to 64»).
+NEXT_WEEK_MIN_LOW_SHARE = 0.5
+
+
+def _trend(daily: list[float]) -> dict[str, Any] | None:
+    last, prev = sum(daily[-7:]), sum(daily[-14:-7])
+    if prev < TREND_MIN:
+        return None
+    change = round((last - prev) / prev * 100)
+    if abs(change) < TREND_MIN_CHANGE:
+        return None
+    return {"kind": "trend", "change": change, "last": int(last), "prev": int(prev)}
+
+
+def _weekdays(daily: list[float], start: date) -> list[dict[str, Any]]:
+    sums = [0.0] * 7
+    seen = [0] * 7
+    for i, count in enumerate(daily):
+        weekday = (start + timedelta(days=i)).weekday()
+        sums[weekday] += count
+        seen[weekday] += 1
+    usual = sum(daily) / len(daily)
+    means = {d: sums[d] / seen[d] for d in range(7) if seen[d] >= 2}
+    if not means or usual <= 0:
+        return []
+    out: list[dict[str, Any]] = []
+    busiest = max(means, key=lambda d: means[d])
+    if means[busiest] >= usual * WEEKDAY_BUSY:
+        out.append(
+            {
+                "kind": "busiest_weekday",
+                "weekday": busiest,
+                "percent": round((means[busiest] / usual - 1) * 100),
+            }
+        )
+    quietest = min(means, key=lambda d: means[d])
+    if quietest != busiest and means[quietest] <= usual * WEEKDAY_QUIET:
+        out.append(
+            {
+                "kind": "quietest_weekday",
+                "weekday": quietest,
+                "percent": round((1 - means[quietest] / usual) * 100),
+            }
+        )
+    return out
+
+
+def _hours(hourly: list[float]) -> dict[str, Any] | None:
+    by_hour = [0.0] * 24
+    for i, count in enumerate(hourly):
+        by_hour[i % 24] += count
+    total = sum(by_hour)
+    if total <= 0:
+        return None
+    best = max(range(24), key=lambda h: sum(by_hour[(h + k) % 24] for k in range(HOURS_WINDOW)))
+    share = sum(by_hour[(best + k) % 24] for k in range(HOURS_WINDOW)) / total
+    if share < HOURS_MIN_SHARE:
+        return None
+    return {
+        "kind": "busiest_hours",
+        "from": best,
+        "to": (best + HOURS_WINDOW) % 24,
+        "percent": round(share * 100),
+    }
+
+
+async def _next_week(
+    session: AsyncSession, account_id: int, zone: ZoneInfo, today: date, last: float, now: datetime
+) -> dict[str, Any] | None:
+    from app.domains.forecasts.runner import forecasts_enabled
+    from app.domains.forecasts.service import present
+
+    if not forecasts_enabled():
+        return None
+    row = (
+        await session.exec(
+            select(Forecast).where(
+                Forecast.account_id == account_id,
+                Forecast.metric == METRIC_CONVERSATIONS_DAILY,
+                Forecast.subject == "",
+            )
+        )
+    ).first()
+    if row is None:
+        return None
+    shown = present(row, now)
+    if shown["status"] != STATUS_READY:
+        return None
+    start = local_midnight(today, zone).timestamp()
+    end = local_midnight(today + timedelta(days=7), zone).timestamp()
+    week = [p for p in shown["points"] if start <= p["t"] < end]
+    if len(week) < 7:
+        return None
+    low, mid = sum(p["p10"] for p in week), sum(p["p50"] for p in week)
+    if mid <= 0 or low < mid * NEXT_WEEK_MIN_LOW_SHARE:
+        return None
+    return {
+        "kind": "next_week",
+        "low": round(low),
+        "expected": round(mid),
+        "high": round(sum(p["p90"] for p in week)),
+        "last": int(last),
+    }
+
+
+async def summary(
+    session: AsyncSession, account: Account, now: datetime | None = None
+) -> dict[str, Any]:
+    """``{status, days, timezone, facts}``: ``ready`` with the facts worth
+    saying, or ``not_enough_history`` / ``low_volume`` with none."""
+    from app.domains.billing.service import plan_allows_forecasts
+
+    assert account.id is not None
+    now = now or datetime.now(UTC)
+    zone_name = await account_timezone(session, account)
+    zone = ZoneInfo(zone_name)
+    today = now.astimezone(zone).date()
+    yesterday = today - timedelta(days=1)
+    first = await first_conversation_day(session, account.id, zone_name)
+    start = max(first or today, today - timedelta(days=WINDOW_DAYS))
+    days = (yesterday - start).days + 1
+    base: dict[str, Any] = {"days": max(days, 0), "timezone": zone_name, "facts": []}
+    if first is None or days < MIN_DAYS:
+        return {**base, "status": "not_enough_history", "min_days": MIN_DAYS}
+    daily = await daily_counts(session, account.id, zone_name, start, yesterday)
+    if sum(daily) < MIN_CONVERSATIONS:
+        return {**base, "status": "low_volume"}
+    hourly = await hourly_counts(session, account.id, zone_name, start, yesterday)
+    facts: list[dict[str, Any]] = []
+    if trend := _trend(daily):
+        facts.append(trend)
+    facts.extend(_weekdays(daily, start))
+    if hours := _hours(hourly):
+        facts.append(hours)
+    if await plan_allows_forecasts(session, account.id) and (
+        ahead := await _next_week(session, account.id, zone, today, sum(daily[-7:]), now)
+    ):
+        facts.append(ahead)
+    return {**base, "status": "ready", "facts": facts}
+
+
+__all__ = ["summary"]

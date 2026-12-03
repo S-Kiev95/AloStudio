@@ -54,3 +54,15 @@ async def account_forecasts(
         else:
             forecasts[row.metric] = present(row)
     return {"enabled": True, "forecasts": forecasts, "channels": channels, "spend": spend}
+
+
+@router.get("/summary")
+async def account_summary(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """The last four weeks in a few facts (F18): any member, like Reportes.
+    The next week's range only where forecasts are on."""
+    from app.domains.forecasts.summary import summary
+
+    return await summary(session, ctx.account)

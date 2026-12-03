@@ -170,3 +170,30 @@ export function hourlyForecastRows(data: ForecastsResponse | undefined): Traffic
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, hours]) => ({ date, hours: hours.map((v) => Math.round(v * 10) / 10) }));
 }
+
+/** The last four weeks in a few facts (F18, «resumen en palabras»); the
+ *  panel turns each into a sentence. ``weekday`` is 0 = Monday. */
+export type SummaryFact =
+  | { kind: "trend"; change: number; last: number; prev: number }
+  | { kind: "busiest_weekday"; weekday: number; percent: number }
+  | { kind: "quietest_weekday"; weekday: number; percent: number }
+  | { kind: "busiest_hours"; from: number; to: number; percent: number }
+  | { kind: "next_week"; low: number; expected: number; high: number; last: number };
+
+export type ForecastSummary = {
+  status: "ready" | "not_enough_history" | "low_volume";
+  days: number;
+  min_days?: number;
+  timezone: string;
+  facts: SummaryFact[];
+};
+
+export function useForecastSummary(accountId: string) {
+  return useQuery({
+    queryKey: ["forecasts", accountId, "summary"],
+    queryFn: () =>
+      apiFetch<ForecastSummary>(`/api/v1/accounts/${accountId}/forecasts/summary`),
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+}
