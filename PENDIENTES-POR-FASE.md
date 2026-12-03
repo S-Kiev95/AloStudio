@@ -1708,10 +1708,23 @@ Detalle en `PLAN.i18n.md`.
     Columna nueva `usage_limits.forecast_notified_month` (migración
     `b2d4f6a8c0e3`). **Para el agente A (F6):** toca `notifications/mailer.py`,
     `push.py` y `workers/scheduler.py`, sin cambiar lo que ya hacían.
+- **Etapa 4, días fuera de lo normal (agente B, 2026-12-03, rama
+  `feat/f18-picos-raros`):** `app/domains/forecasts/alerts.py`, en el tick de
+  5 min. Con la previsión hora por hora mostrada y 3 horas de hoy ya
+  pasadas, compara las conversaciones desde medianoche con la banda sumada:
+  **pico** si llegan a 1,5 veces el techo y 10 más; **caída** si se esperaban
+  10 o más y no llegan a la mitad del piso (un canal caído). Un aviso por
+  día y por sentido a los administradores: tipo nuevo `conversation_volume`
+  (12), actor `Account`, lleva a Reportes; campana «Hoy entran más/menos
+  conversaciones de lo normal · 70 hasta las 15:00 · lo normal: 15–45»,
+  correo y push en 7 idiomas. Sale en Ajustes → Notificaciones; quien ya
+  tenía sus ajustes lo ve solo en la campana hasta prender correo o push.
+  **Para el agente A:** toca `notifications/models.py` (tipo 12),
+  `mailer.py`, `push.py` y `workers/scheduler.py`.
 - **Faltan (etapas siguientes del plan):** mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
   tiene 11), cuánto rendirá una publicación nueva, turnos de la agenda,
-  campañas de Meta Ads (con regresión aparte), avisos de picos raros en la
-  campana, contactos que se enfrían y el resumen en palabras.
+  campañas de Meta Ads (con regresión aparte), contactos que se enfrían y el
+  resumen en palabras.
 
 ---
 

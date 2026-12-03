@@ -101,7 +101,7 @@ export function NotificationsPage({ accountId }: { accountId: string }) {
                 const isUnread = n.read_at == null;
                 const label = t(notificationLabelKey(n));
                 const detail =
-                  notificationDetail(n) ??
+                  notificationDetail(n, t) ??
                   (n.primary_actor?.display_id != null
                     ? t("conversations.list.fallbackName", { id: n.primary_actor.display_id })
                     : null);

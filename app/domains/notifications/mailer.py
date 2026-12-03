@@ -63,11 +63,19 @@ def build_notification_email(
         # F18: not reached yet, the forecast says it will be.
         lead_key = f"notif.lead.{type_str}_forecast"
         subject_key = f"notif.subject.{type_str}_forecast"
+    elif notification.primary_actor_type == "Account":
+        # F18: today's conversations, a spike or a drop.
+        direction = str((notification.meta or {}).get("direction") or "spike")
+        lead_key = f"notif.lead.{type_str}_{direction}"
+        subject_key = f"notif.subject.{type_str}_{direction}"
     if lead_key not in CATALOGS[DEFAULT_LOCALE]:
         lead_key = "notif.lead.default"
     title = str((notification.meta or {}).get("title", ""))
     subject = t(locale, subject_key, n=display_id, title=title)
-    lead = t(locale, lead_key, title=title)
+    figures = {
+        k: (notification.meta or {}).get(k, "") for k in ("actual", "low", "high", "until")
+    }
+    lead = t(locale, lead_key, title=title, **figures)
     base = f"{settings.app_base_url.rstrip('/')}/accounts/{notification.account_id}"
     # A CRM task links to the task list; everything else to its conversation.
     link = (
@@ -77,6 +85,8 @@ def build_notification_email(
         if notification.primary_actor_type == "UsageLimit"
         else f"{base}/settings/billing"
         if notification.primary_actor_type == "AccountSubscription"
+        else f"{base}/reports"
+        if notification.primary_actor_type == "Account"
         else f"{base}/conversations/{display_id}"
     )
     greeting = user.name or user.email or ""

@@ -53,6 +53,7 @@ export const core: Strings<typeof es> = {
     loadFailed: "通知を読み込めませんでした。",
     seeAll: "すべて表示",
     fallback: "通知",
+    volumeDetail: "{until} までに {actual} 件 · 通常: {low}〜{high}",
     delete: "通知を削除",
     types: {
       conversation_creation: "会話が作成されました",
@@ -67,6 +68,9 @@ export const core: Strings<typeof es> = {
       crm_activity_due: "CRM のタスクの期限が来ました",
       usage_limit: "支出上限に達しました",
       usage_limit_forecast: "支出上限を超える見込みです",
+      conversation_volume: "会話数がいつもと違います",
+      conversation_volume_spike: "今日はいつもより会話が多くなっています",
+      conversation_volume_drop: "今日はいつもより会話が少なくなっています",
     },
   },
   validation: {

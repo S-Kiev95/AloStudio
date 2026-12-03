@@ -46,6 +46,10 @@ def _push_payload(
     title_key = f"push.title.{type_str}"
     if (getattr(notification, "meta", None) or {}).get("source") == "forecast":
         title_key = f"push.title.{type_str}_forecast"  # F18: not reached yet
+    elif getattr(notification, "primary_actor_type", None) == "Account":
+        # F18: today's conversations, a spike or a drop.
+        direction = (getattr(notification, "meta", None) or {}).get("direction") or "spike"
+        title_key = f"push.title.{type_str}_{direction}"
     if title_key not in CATALOGS[DEFAULT_LOCALE]:
         title_key = "push.title.default"
     title = t(locale, title_key)
@@ -68,6 +72,11 @@ def _push_payload(
         body = str((notification.meta or {}).get("title", ""))
         base = get_settings().app_base_url.rstrip("/")
         url = f"{base}/accounts/{notification.account_id}/costs"
+    elif notification.primary_actor_type == "Account":
+        # F18: today's conversations against the forecast, and Reportes.
+        body = str((notification.meta or {}).get("title", ""))
+        base = get_settings().app_base_url.rstrip("/")
+        url = f"{base}/accounts/{notification.account_id}/reports"
     elif notification.primary_actor_type == "AccountSubscription":
         # The plan's AI cap (F2): how far it got, and Facturación.
         body = str((notification.meta or {}).get("title", ""))
