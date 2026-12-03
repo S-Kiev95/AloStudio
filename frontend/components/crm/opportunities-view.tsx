@@ -188,7 +188,7 @@ export function OpportunitiesView({ accountId }: { accountId: string }) {
             <div
               key={i}
               aria-hidden
-              className="flex w-72 shrink-0 flex-col gap-2 rounded-md border border-glass bg-surface p-3"
+              className="flex min-w-56 flex-1 basis-0 flex-col gap-2 rounded-md border border-glass bg-surface p-3"
             >
               <div className="h-5 w-2/3 animate-pulse rounded bg-surface-2" />
               <div className="h-3 w-1/3 animate-pulse rounded bg-surface-2" />
@@ -295,7 +295,8 @@ function StageColumn({
         if (id) onDropOpportunity(id);
       }}
       className={cn(
-        "glass-card flex w-72 shrink-0 flex-col rounded-md transition-colors",
+        // Share the width so every stage fits; past ~6 the board scrolls.
+        "glass-card flex min-w-56 flex-1 basis-0 flex-col rounded-md transition-colors",
         over && "border-neon",
       )}
     >
