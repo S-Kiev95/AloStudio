@@ -10,13 +10,15 @@ next week's range only when the forecast is shown (it beat the baseline).
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from statistics import median
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.accounts.models import Account
+from app.domains.conversations.models import Conversation
 from app.domains.forecasts.models import METRIC_CONVERSATIONS_DAILY, STATUS_READY, Forecast
 from app.domains.forecasts.series import (
     account_timezone,
@@ -42,6 +44,14 @@ HOURS_MIN_SHARE = 0.3
 # The next week is said only when its range is narrow enough to help: the
 # low end at least this share of the expected (CTC, 2026-12-03: «0 to 64»).
 NEXT_WEEK_MIN_LOW_SHARE = 0.5
+# How long a first reply from a person takes, from this many replied
+# conversations; split into office hours (Monday to Friday, 9 to 18) and the
+# rest when each side has ``WAIT_MIN_SIDE`` and the rest waits this much more
+# (CTC, 2026-12-03: about 4 h in office hours, 10 h outside).
+WAIT_MIN_REPLIES = 20
+WAIT_MIN_SIDE = 10
+WAIT_SPLIT_FACTOR = 1.5
+OFFICE_FROM, OFFICE_TO = 9, 18
 
 
 def _trend(daily: list[float]) -> dict[str, Any] | None:
@@ -104,6 +114,61 @@ def _hours(hourly: list[float]) -> dict[str, Any] | None:
         "to": (best + HOURS_WINDOW) % 24,
         "percent": round(share * 100),
     }
+
+
+def _in_office(local: datetime) -> bool:
+    return local.weekday() < 5 and OFFICE_FROM <= local.hour < OFFICE_TO
+
+
+def _first_reply(waits: list[tuple[datetime, float]]) -> dict[str, Any] | None:
+    """``waits``: (local time the conversation came in, minutes to the first
+    reply from a person)."""
+    if len(waits) < WAIT_MIN_REPLIES:
+        return None
+    fact: dict[str, Any] = {
+        "kind": "first_reply",
+        "minutes": round(median(m for _, m in waits)),
+        "count": len(waits),
+    }
+    office = [m for at, m in waits if _in_office(at)]
+    after = [m for at, m in waits if not _in_office(at)]
+    if len(office) >= WAIT_MIN_SIDE and len(after) >= WAIT_MIN_SIDE:
+        office_mid, after_mid = median(office), median(after)
+        if after_mid >= max(office_mid, 1) * WAIT_SPLIT_FACTOR:
+            fact |= {
+                "office": round(office_mid),
+                "after": round(after_mid),
+                "from": OFFICE_FROM,
+                "to": OFFICE_TO,
+            }
+    return fact
+
+
+async def _waits(
+    session: AsyncSession, account_id: int, zone: ZoneInfo, start: date, end: date
+) -> list[tuple[datetime, float]]:
+    rows = (
+        await session.exec(
+            select(Conversation.created_at, Conversation.first_reply_created_at).where(
+                Conversation.account_id == account_id,
+                col(Conversation.created_at) >= local_midnight(start, zone),
+                col(Conversation.created_at) < local_midnight(end, zone),
+                col(Conversation.first_reply_created_at).is_not(None),
+            )
+        )
+    ).all()
+    out: list[tuple[datetime, float]] = []
+    for created, replied in rows:
+        if created is None or replied is None:
+            continue
+        if created.tzinfo is None:
+            created = created.replace(tzinfo=UTC)
+        if replied.tzinfo is None:
+            replied = replied.replace(tzinfo=UTC)
+        minutes = (replied - created).total_seconds() / 60
+        if minutes >= 0:
+            out.append((created.astimezone(zone), minutes))
+    return out
 
 
 async def _next_week(
@@ -174,6 +239,8 @@ async def summary(
     facts.extend(_weekdays(daily, start))
     if hours := _hours(hourly):
         facts.append(hours)
+    if wait := _first_reply(await _waits(session, account.id, zone, start, today)):
+        facts.append(wait)
     if await plan_allows_forecasts(session, account.id) and (
         ahead := await _next_week(session, account.id, zone, today, sum(daily[-7:]), now)
     ):
