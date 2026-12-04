@@ -1252,6 +1252,13 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
   - Lo que no hay que soltar: #31 y #128 piden que no les manden más
     mensajes (la de #31 enojada); #147 quedó derivada a una persona sin
     respuesta, y #152 y #33 tienen una pregunta sin contestar.
+- **Opción «Modelo local (Qwen)» renombrada (agente B, 2026-12-04, rama
+  `fix/clasificacion-sin-qwen`):** Qwen ya no clasifica (el modo Free usa
+  Groq `openai/gpt-oss-20b` desde el 2026-11-20), pero Ajustes →
+  Clasificación seguía diciendo «Qwen, en este servidor, 10 a 30 segundos».
+  Ahora dice «Modelo gratis (<modelo que usa>)», tarda «unos segundos», y
+  el aviso de falta de configuración nombra la clave de Groq. Solo textos
+  (7 idiomas); el valor `local` y el backend no cambian.
 - **En CTC desde el 2026-11-15** (panel compilado a las 22:05): falta
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la
