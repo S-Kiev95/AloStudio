@@ -253,15 +253,30 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         await enqueue_notification_email(notification_id)
         await enqueue_notification_push(notification_id)
 
-    # Spend caps (F6): admins hear about 80 % and 100 %, once per month.
+    # Spend caps (F6): admins hear about 80 % and 100 %, once per month;
+    # and earlier (F18) when the forecast says the month ends past a cap.
+    from app.domains.forecasts.alerts import notify_volume_alerts
+    from app.domains.forecasts.service import notify_spend_forecasts
     from app.domains.usage.limits import notify_limits
 
     async with sessionmaker() as usage_session:
         cap_alerts = await notify_limits(usage_session)
+        cap_alerts += await notify_spend_forecasts(usage_session)
+        # F18: today's conversations far above or below the forecast.
+        cap_alerts += await notify_volume_alerts(usage_session)
         await usage_session.commit()
     for notification_id in cap_alerts:
         await enqueue_notification_email(notification_id)
         await enqueue_notification_push(notification_id)
+
+    # Meta Business Agent: conversations the team holds with no messages
+    # for a day go back to Meta's AI, so it answers when the customer
+    # comes back. Own session: each hand-back calls Meta first.
+    from app.domains.whatsapp.business_agent import release_idle_conversations
+
+    async with sessionmaker() as meta_session:
+        released_to_ai = (await release_idle_conversations(meta_session))["released"]
+        await meta_session.commit()
 
     # Calls (F7): close the ones whose end never reached us, and copy
     # recordings and transcripts a first attempt could not.
@@ -289,7 +304,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
     log.info(
         "scheduler.tick.done campaigns_fired=%s conversations_reopened=%s "
         "instagram_posts_fired=%s publications_fired=%s crm_reminders=%s calls_closed=%s "
-        "conversions_sent=%s google_calendar_writes=%s",
+        "conversions_sent=%s google_calendar_writes=%s released_to_ai=%s",
         campaigns_fired,
         conversations_reopened,
         len(ig_fired),
@@ -298,6 +313,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         calls_closed,
         conversions_sent,
         gcal_writes,
+        released_to_ai,
     )
     return {
         "campaigns_fired": campaigns_fired,
@@ -308,6 +324,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         "calls_closed": calls_closed,
         "conversions_sent": conversions_sent,
         "google_calendar_writes": gcal_writes,
+        "released_to_ai": released_to_ai,
     }
 
 
@@ -457,6 +474,8 @@ class WorkerSettings:
             send_comment_autoreply_task,
         )
         from app.workers.instagram_history import import_instagram_history_task
+        from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
+        from app.workers.knowledge import process_knowledge_task
         from app.workers.meta_catalog import sync_meta_catalog_task
         from app.workers.publishing import (
             JOB_TIMEOUT_SECONDS as PUBLICATION_JOB_TIMEOUT_SECONDS,
@@ -524,6 +543,10 @@ class WorkerSettings:
             # the next message after a decision must schedule another.
             # Retries itself while the local model decides another one.
             func(decide_conversation_task, keep_result=0, max_tries=DECIDE_MAX_TRIES),
+            # Enqueued after a knowledge base upload (F19), and every two
+            # minutes below for whatever is still pending. Keeps no result:
+            # reading a document again must not hit the old job id.
+            func(process_knowledge_task, keep_result=0, timeout=KNOWLEDGE_TIMEOUT, max_tries=2),
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not
@@ -550,6 +573,8 @@ class WorkerSettings:
             compute_forecasts_task,
         )
         from app.workers.help_assistant import warm_help_assistant_task
+        from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
+        from app.workers.knowledge import process_knowledge_task
         from app.workers.message_embeddings import embed_messages_task
         from app.workers.publishing import (
             METRICS_JOB_TIMEOUT_SECONDS,
@@ -605,6 +630,8 @@ class WorkerSettings:
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.
             cron(embed_messages_task, minute=set(range(2, 60, 3))),
+            # Knowledge base documents still pending (F19), every two minutes.
+            cron(process_knowledge_task, minute=set(range(1, 60, 2)), timeout=KNOWLEDGE_TIMEOUT),
             # The help assistant's fixed beginning stays read in the local
             # model (after a restart it takes minutes). A no-op until
             # LOCAL_LLM_URL is set.

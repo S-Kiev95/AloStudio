@@ -58,7 +58,17 @@ function base(accountId: string): string {
 
 /** Who a campaign would reach: blocked contacts and the ones that asked
  *  for no campaigns stay out. */
-export type AudienceSummary = { recipients: number; blocked: number; opted_out: number };
+/** F18: how many may answer, from the inbox's past campaigns. */
+export type ReplyEstimate =
+  | { status: "ready"; campaigns: number; percent: number; expected: number; low: number; high: number }
+  | { status: "not_enough"; campaigns: number; needed: number };
+
+export type AudienceSummary = {
+  recipients: number;
+  blocked: number;
+  opted_out: number;
+  replies?: ReplyEstimate;
+};
 
 export function useAudienceSummary(
   accountId: string,
@@ -103,6 +113,15 @@ export type CampaignAnalytics = {
     delivered: number;
     read: number;
     failed: number;
+  };
+  /** F18: customers who wrote back within 72 hours of the message. */
+  replies?: {
+    sent: number;
+    replied: number;
+    percent: number;
+    median_minutes: number | null;
+    first_day: number;
+    complete: boolean;
   };
 };
 

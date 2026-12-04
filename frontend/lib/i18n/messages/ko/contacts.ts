@@ -5,6 +5,7 @@ export const contacts: Strings<typeof es> = {
   tabs: {
     info: "정보",
     notes: "메모",
+    documents: "문서",
     inboxes: "받은편지함",
   },
   back: "연락처로 돌아가기",

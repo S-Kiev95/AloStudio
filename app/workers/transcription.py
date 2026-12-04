@@ -14,6 +14,12 @@ transcribing. Needs the ``transcription`` dependency group.
 Measured on the VPS (docs/operacion/transcripcion.md): ~0.7x real time on
 4 threads with greedy decoding, which loses almost nothing on rioplatense
 Spanish against a beam of 5 and is 35 % faster.
+
+It is also the knowledge base's media worker (F19, paso 4):
+``process_knowledge_media_task`` reads the images and scans (OCR with
+Tesseract) and hears the audio and video of each account's documents, one
+at a time, enqueued after the upload and every two minutes for what is
+still pending.
 """
 
 from __future__ import annotations
@@ -41,6 +47,9 @@ from app.domains.conversations.transcription import (
     pending_audio,
     save_transcript,
 )
+from app.domains.knowledge import service as knowledge
+from app.domains.knowledge.extract import Unreadable
+from app.domains.knowledge.models import READER_MEDIA
 from app.workers.scheduler import WorkerSettings as _MainWorkerSettings
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -55,6 +64,9 @@ SAMPLE_RATE = 16000
 RUN_SECONDS = 100
 JOB_TIMEOUT_SECONDS = 20 * 60
 BATCH = 5
+# A knowledge base document: at ~0.7x real time, the longest audio allowed
+# (an hour) takes ~1.5 hours. Below ``knowledge.STALE_MEDIA``.
+KNOWLEDGE_TIMEOUT_SECONDS = 120 * 60
 
 _model: Any = None
 _model_name: str | None = None
@@ -88,9 +100,15 @@ def release_model() -> None:
         log.info("transcription.model_released")
 
 
-def decode_audio(data: bytes) -> np.ndarray:
-    """Any audio PyAV reads (WhatsApp's ogg/opus, mp3, m4a, wav) to 16 kHz
-    mono float32, the input Whisper takes.
+class TooLong(ValueError):
+    """The audio goes on past ``max_seconds``."""
+
+
+def decode_audio(data: bytes, *, max_seconds: float | None = None) -> np.ndarray:
+    """Any audio PyAV reads (WhatsApp's ogg/opus, mp3, m4a, wav, and the
+    sound of a video) to 16 kHz mono float32, the input Whisper takes.
+    With ``max_seconds``, stops with :class:`TooLong` as soon as it is
+    longer, before a long file fills the memory.
 
     faster-whisper's own ``decode_audio`` passes ``metadata_errors`` to
     ``av.open``, which PyAV 15+ no longer accepts; the voice process needs a
@@ -100,12 +118,17 @@ def decode_audio(data: bytes) -> np.ndarray:
 
     resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
     chunks: list[np.ndarray] = []
+    limit = None if max_seconds is None else int(max_seconds * SAMPLE_RATE)
+    samples = 0
     with av.open(io.BytesIO(data), mode="r") as container:
         try:
             for frame in container.decode(audio=0):
                 frame.pts = None
                 for out in resampler.resample(frame):
                     chunks.append(out.to_ndarray().reshape(-1))
+                    samples += len(chunks[-1])
+                if limit is not None and samples > limit:
+                    raise TooLong
         except av.error.InvalidDataError:
             # A truncated tail: keep what decoded, as faster-whisper does.
             pass
@@ -113,7 +136,9 @@ def decode_audio(data: bytes) -> np.ndarray:
             chunks.append(out.to_ndarray().reshape(-1))
     if not chunks:
         return np.zeros(0, dtype=np.float32)
-    return np.concatenate(chunks).astype(np.float32) / 32768.0
+    audio = np.concatenate(chunks).astype(np.float32)
+    audio /= 32768.0
+    return audio
 
 
 def _transcribe(model: Any, audio: np.ndarray) -> tuple[str, str | None]:
@@ -204,6 +229,66 @@ async def transcribe_audio_task(ctx: dict[str, Any]) -> dict[str, Any]:
     return {"transcribed": done}
 
 
+# ---------------------------------------------------------------------------
+# The knowledge base's media (F19, paso 4)
+# ---------------------------------------------------------------------------
+async def hear(data: bytes) -> tuple[list[tuple[float, str]], float]:
+    """What is said in a knowledge base audio or video, ``(start second,
+    text)``, and how long it is."""
+    try:
+        audio = await asyncio.to_thread(
+            decode_audio, data, max_seconds=knowledge.MAX_HEARD_SECONDS
+        )
+    except TooLong as exc:
+        raise Unreadable(
+            f"Dura más de {knowledge.MAX_HEARD_SECONDS // 60} minutos: cortalo en partes."
+        ) from exc
+    except Exception as exc:
+        raise Unreadable("No se pudo abrir: puede estar dañado o no tener sonido.") from exc
+    model, _ = await asyncio.to_thread(_load_model)
+    return await asyncio.to_thread(_timed, model, audio), len(audio) / SAMPLE_RATE
+
+
+def _timed(model: Any, audio: np.ndarray) -> list[tuple[float, str]]:
+    segments, _info = model.transcribe(audio, beam_size=1, vad_filter=True)
+    return [(segment.start, segment.text) for segment in segments]
+
+
+async def process_knowledge_media_task(
+    ctx: dict[str, Any], document_id: int | None = None
+) -> dict[str, Any]:
+    """Reads the knowledge base's images, scans, audio and video: the
+    document enqueued after its upload, or on the cron the oldest pending
+    one. One per run: an hour of audio takes about an hour and a half."""
+    engine = ctx.get("engine") or create_async_engine(
+        get_settings().database_url, pool_pre_ping=True
+    )
+    sessionmaker = async_sessionmaker(
+        bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
+    )
+    done: dict[str, str] = {}
+    async with sessionmaker() as session:
+        if document_id is None:
+            await knowledge.fail_stale_media(session)
+        ids = (
+            [document_id]
+            if document_id is not None
+            else await knowledge.pending_ids(session, limit=1, reader=READER_MEDIA)
+        )
+        for one in ids:
+            try:
+                done[str(one)] = await knowledge.process_document(session, one, hear=hear)
+            except Exception:
+                # Not tried again on its own: the same file would fail the
+                # same way. «Volver a leer» in the panel tries again.
+                await session.rollback()
+                log.exception("knowledge.media_failed document=%s", one)
+                done[str(one)] = await knowledge.mark_unreadable(session, one)
+    if not ids:
+        release_model()
+    return {"documents": done}
+
+
 class WorkerSettings:
     """``arq app.workers.transcription.WorkerSettings``. One job at a time
     on its own queue, so the main worker never runs these and these never
@@ -223,17 +308,34 @@ class WorkerSettings:
 
     @classmethod
     def configure(cls) -> None:
+        from arq import func
         from arq.connections import RedisSettings
         from arq.cron import cron
 
         cls.redis_settings = RedisSettings.from_dsn(get_settings().arq_redis_url)
-        # Odd minutes, off the embeddings cron and the 5-minute tick.
+        # Enqueued after a knowledge upload (``app.workers.knowledge``).
+        # One try: a file that stopped the worker would stop it again.
+        cls.functions = [
+            func(
+                process_knowledge_media_task,
+                timeout=KNOWLEDGE_TIMEOUT_SECONDS,
+                max_tries=1,
+                keep_result=0,
+            )
+        ]
+        # Odd minutes, off the embeddings cron and the 5-minute tick; with
+        # one job at a time, the two take turns.
         cls.cron_jobs = [
             cron(
                 transcribe_audio_task,
                 minute=set(range(1, 60, 2)),
                 timeout=JOB_TIMEOUT_SECONDS,
-            )
+            ),
+            cron(
+                process_knowledge_media_task,
+                minute=set(range(1, 60, 2)),
+                timeout=KNOWLEDGE_TIMEOUT_SECONDS,
+            ),
         ]
 
 
@@ -246,8 +348,11 @@ init_error_tracking("transcription")
 
 __all__ = [
     "QUEUE",
+    "TooLong",
     "WorkerSettings",
     "decode_audio",
+    "hear",
+    "process_knowledge_media_task",
     "release_model",
     "transcribe_audio_task",
     "transcribe_pending",

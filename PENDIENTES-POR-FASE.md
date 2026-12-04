@@ -156,10 +156,10 @@ anota en esta sección y lo decide el dueño.
 | Fase | Agente | Estado |
 |---|---|---|
 | F1 Respaldos | — | Hecha en CTC |
-| F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Falta la prueba real de pago rechazado, la landing de precios y pasar Polar a producción |
+| F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Falta la prueba real de pago rechazado, la landing de precios y pasar Polar a producción (página de precios y producción de Polar: **para Carbon**, decidido por el dueño el 2026-12-01) |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar; falta que el dueño active la API y la URL de retorno en Google Cloud. TikTok espera el correo de empresa |
-| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios |
-| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta) |
+| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios (**más adelante**, dueño 2026-12-01) |
+| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01) |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16) |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13); faltan audios e imágenes |
@@ -171,9 +171,9 @@ anota en esta sección y lo decide el dueño.
 | F14 Foto del contacto | B | Hecha (2026-11-12), en CTC (2026-11-13); falta probarla con Meta real |
 | F15 Canal de aviso por agente | A | Idea; esperando la opinión de los agentes de CTC |
 | F16 Plugins de e-commerce | — | Idea muy a futuro (2026-11-14), detalle en `PLAN.fases-futuras.md` |
-| F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): falta sumar la redirección /google-calendar/callback en el cliente de Google y probarlo con una cuenta real. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
+| F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): la redirección /google-calendar/callback ya está en el cliente «AloStudio web» del proyecto AloStudio (revisado el 2026-12-01); falta probarlo con una cuenta real desde Mi perfil. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
 | F18 Predicciones con ML | B | **Etapa 1 hecha (2026-11-30):** TimesFM 2.5 predice las conversaciones por día (14 días) y por hora (próxima semana), probadas contra repetir la semana anterior; banda en Inicio y Reportes. Faltan gastos a fin de mes, mejor hora para publicar, turnos, Meta Ads y avisos de picos; detalle abajo |
-| F19 Base de conocimiento por cuenta (RAG) | — | Planificada (2026-11-30): cada cuenta sube archivos (PDF, Word, Excel, imágenes, audios) para sus agentes, con dos ejes de permisos (clientes: ninguno / todos / uno; equipo: todos / algunos / admins). Plan y decisiones pendientes en `PLAN.fases-futuras.md` |
+| F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. Falta: cargar los topes en los productos de Polar producción, exportación de datos de la cuenta (no existe todavía) y decidir un plazo para las consultas viejas. Tesseract instalado en staging; en CTC falta al llevarlo. Plan en `PLAN.fases-futuras.md` |
 
 ### Reglas para no pisarse
 
@@ -223,11 +223,22 @@ anota en esta sección y lo decide el dueño.
     un `ReadTimeout` de httpx. Y el worker registra ~260 por hora
     `embed_messages_task … service unavailable`: el servicio de embeddings
     responde, pero algo lo hace fallar seguido. Ver en GlitchTip y en Grafana.
+- **Etapa 1 hecha en CTC (agente B, 2026-12-02):** la misma pila en
+  `/opt/observabilidad` (dueño root, red del host, todo en 127.0.0.1, ~0,8 GB).
+  Grafana en `127.0.0.1:3300` y GlitchTip en `127.0.0.1:8300`; CTC no tiene
+  Tailscale, así que se entra por túnel SSH:
+  `ssh -L 3300:127.0.0.1:3300 -L 8300:127.0.0.1:8300 alostudio-ctc` y abrir
+  `http://localhost:3300` / `http://localhost:8300`. Claves en
+  `/opt/observabilidad/.env`. Todos los objetivos de Prometheus arriba, Loki
+  con backend, worker, fail2ban, ssh y Redis; las 11 alertas en verde.
+  `SENTRY_DSN` agregado al `.env` de AloStudio en CTC (probado con el código
+  real: llegó a GlitchTip); el backend y el worker lo toman en el próximo
+  reinicio o despliegue nocturno.
 - **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
-  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en `~/observabilidad/.env`; sin eso
-  las alertas solo se ven en Grafana.
-- **Falta:** errores del panel (Next.js) a GlitchTip; llevarlo a CTC (de noche);
-  etapas 3 a 5 (el Guardián y el Soporte).
+  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el `.env` de observabilidad
+  (staging y CTC); sin eso las alertas solo se ven en Grafana.
+- **Falta:** errores del panel (Next.js) a GlitchTip; etapas 3 a 5 (el
+  Guardián y el Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 
@@ -298,9 +309,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Paso 4:** límites de uso por cuenta en el worker y la API.
 - **Usuarios por plan (decidido 2026-11-30):** cada plan incluye algunos
   usuarios y los extra se cobran por mes, con un precio por unidad en
-  Polar junto al fijo del plan. Faltan los números (ejemplo: Basic 2,
-  Pro 5, Max 10, extra USD 3 a 5) y la implementación. Detalle en
-  `PLAN.multitenant.md` → «Usuarios por plan».
+  Polar junto al fijo del plan. **El dueño (2026-12-01): cada plan
+  incluye 5 usuarios.** Falta el precio del usuario extra y la
+  implementación. Detalle en `PLAN.multitenant.md` → «Usuarios por plan».
 - **Paso 5:** panel interno de cuentas, métricas por cliente, borrado y
   exportación de los datos de una cuenta.
 - **Paso 6:** script para desplegar una instalación dedicada (Enterprise),
@@ -624,6 +635,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   precios de OpenAI cuando cambie el modelo.
 
 ## F7. Llamadas y voz
+
+- **Gemini 4 Live en staging (agente B, 2026-12-03):** `VOICE_AI_MODEL=gemini-4-live`
+  desde el panel de instalación; mismo precio que 3.8, empieza a hablar en
+  ~0,47 s (3.8: ~0,72 s) pero con respuestas ~50 % más largas. En la primera
+  llamada de prueba la agenda falló: la IA dijo «Curso de Excel» y el producto
+  se llama «Curso de Excel (prueba)»; la voz no tiene `list_products`, así que
+  derivó a una persona. **Para el agente A:** `_product_named`
+  (`ai_agent/tools.py`) ahora acepta un único producto que coincida sin
+  acentos ni «(…)», y si no encuentra nombra los que hay. CTC sigue sin IA de voz.
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los
@@ -1677,19 +1697,129 @@ Detalle en `PLAN.i18n.md`.
   - Arreglo: un canal de redes que dejó de informar (en staging, el Instagram
     2 desde el 23/11) repetía su último día y su previsión parecía muy buena;
     ahora queda en `no_recent_data` y no se predice.
-  - **Para el agente A (F6, notificaciones):** el aviso en la campana («a este
-    ritmo llegás al tope el día X») necesita un tipo de notificación nuevo:
-    hoy `usage_limit` dice «Se llegó a un tope de gasto», que no corresponde.
-- **Faltan (etapas siguientes del plan):** el aviso anterior en la campana,
-  mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
+  - **Aviso en la campana hecho (agente B, 2026-12-03, rama
+    `feat/aviso-gasto-previsto`):** `notify_spend_forecasts` (en el tick de 5
+    min, junto a `notify_limits`) avisa a los administradores, una vez por mes
+    y tope, cuando la previsión llega al tope antes de fin de mes y el gasto
+    real todavía no está en 80 % (desde ahí habla el aviso de siempre). Usa
+    `usage_limit` con `meta.source = "forecast"`: la campana y la página de
+    avisos dicen «Vas camino a pasar un tope de gasto» y muestran las cifras
+    (previsto / tope → día); correo y push con sus propios textos, 7 idiomas.
+    Columna nueva `usage_limits.forecast_notified_month` (migración
+    `b2d4f6a8c0e3`). **Para el agente A (F6):** toca `notifications/mailer.py`,
+    `push.py` y `workers/scheduler.py`, sin cambiar lo que ya hacían.
+- **Etapa 4, días fuera de lo normal (agente B, 2026-12-03, rama
+  `feat/f18-picos-raros`):** `app/domains/forecasts/alerts.py`, en el tick de
+  5 min. Con la previsión hora por hora mostrada y 3 horas de hoy ya
+  pasadas, compara las conversaciones desde medianoche con la banda sumada:
+  **pico** si llegan a 1,5 veces el techo y 10 más; **caída** si se esperaban
+  10 o más y no llegan a la mitad del piso (un canal caído). Un aviso por
+  día y por sentido a los administradores: tipo nuevo `conversation_volume`
+  (12), actor `Account`, lleva a Reportes; campana «Hoy entran más/menos
+  conversaciones de lo normal · 70 hasta las 15:00 · lo normal: 15–45»,
+  correo y push en 7 idiomas. Sale en Ajustes → Notificaciones; quien ya
+  tenía sus ajustes lo ve solo en la campana hasta prender correo o push.
+  **Para el agente A:** toca `notifications/models.py` (tipo 12),
+  `mailer.py`, `push.py` y `workers/scheduler.py`.
+- **Etapa 5, resumen en palabras (agente B, 2026-12-03, rama
+  `feat/f18-resumen`):** `GET /forecasts/summary` (`forecasts/summary.py`):
+  cuentas simples sobre las últimas 4 semanas en la zona de la cuenta, sin
+  modelo de lenguaje. Dice solo lo que se destaca: la semana contra la
+  anterior (±15 %, con 10 o más), el día con más y con menos movimiento
+  (+25 % / −40 % contra un día promedio), tres horas seguidas que traen un
+  tercio o más, y la semana que viene si la previsión se muestra y su rango
+  no es demasiado ancho (el piso al menos la mitad de lo esperado). Tarjeta
+  «En pocas palabras» arriba en Reportes, 7 idiomas. Desde 2 semanas y 30
+  conversaciones. Con los datos de CTC del 2026-12-03 dice: «46
+  conversaciones, 21 % menos que la anterior (58)» y «Domingo, 47 % más
+  que un día promedio»; la semana que viene daba 0–64 y no se muestra.
+- **Etapa 6, espera de la primera respuesta (agente B, 2026-12-03, rama
+  `feat/f18-espera-respuesta`):** el resumen «En pocas palabras» suma cuánto
+  se suele esperar la primera respuesta de una persona
+  (`first_reply_created_at`, mediana de las últimas 4 semanas, desde 20
+  conversaciones respondidas). Si de lunes a viernes de 9 a 18 y fuera de ese
+  horario hay 10 o más cada uno y fuera se espera 1,5 veces más, lo dice por
+  separado. Con los datos de CTC del 2026-12-03: «unas 4 h … de lunes a
+  viernes de 9 a 18 h, y unas 11 h fuera de ese horario» (66 respondidas; 105
+  de 172 sin respuesta de una persona). Antes se midió lo que faltaba del plan
+  y no alcanza: 11 publicaciones (3-4 por canal), 0 citas, 0 anuncios; la
+  previsión hora por hora de CTC espera 0 en cada hora, así que «mañana» no
+  diría nada todavía.
+- **Qué cuentan las previsiones (agente B, 2026-12-03, rama
+  `fix/f18-conversaciones-activas`, decidido por el dueño):** ya no las
+  conversaciones nuevas sino las conversaciones en las que escribió un
+  cliente ese día u hora, nuevas o no. Motivo: después del envío masivo del
+  1/12 en CTC la gente contestó en conversaciones viejas (2 nuevas, 25 con
+  cliente escribiendo); el resumen decía «−21 %» y con la cuenta nueva es
+  +18 % (77 contra 65). Cambia `daily_counts` / `hourly_counts`
+  (`forecasts/series.py`), con eso la previsión de cada noche, el aviso de
+  día fuera de lo normal y el resumen. `GET /forecasts` suma `actual` (92
+  días) a la previsión diaria y la gráfica de Conversaciones de Reportes e
+  Inicio usa esos números cuando dibuja la banda, con una línea debajo que
+  lo explica (7 idiomas). Sin la banda, la gráfica sigue contando las
+  nuevas. Hasta el 30/11 las dos cuentas casi no difieren en CTC.
+- **Etapa 7, mañana y el fin de semana (agente B, 2026-12-03, rama
+  `feat/f18-manana-finde`):** «En pocas palabras» suma «Mañana se esperan
+  unas N (entre L y H)», con las tres horas de más movimiento si la
+  previsión hora por hora se muestra y esas horas traen 3 o más y un tercio
+  del día; y de miércoles a viernes, el fin de semana. Mismas reglas que la
+  semana que viene: solo con la previsión mostrada y el piso al menos la
+  mitad de lo esperado; mañana desde 3 y el fin de semana desde 5. En
+  staging (2026-12-03): mañana 3 a 9 se dice; el fin de semana (2 a 13) y
+  la hora pico (0,9 en tres horas) no.
+- **Etapa 8, respuestas a campañas (agente B, 2026-12-03, rama
+  `feat/f18-respuestas-campanas`):** `campaigns/replies.py`. El análisis
+  de cada campaña dice cuántos respondieron (mensaje del cliente en su
+  conversación hasta 72 h después; los envíos fallidos no cuentan) y en
+  cuánto tiempo la mitad; mientras no pasan las 72 h lo aclara. Al armar
+  una campaña, junto a «Le llega a N contactos», con 3 campañas medidas de
+  la misma bandeja (20 envíos o más, 72 h cerradas): «responderían unas X
+  (entre L y H)», con la tasa de todas juntas y el rango de la peor a la
+  mejor; antes dice cuántas faltan. 7 idiomas. CTC (campaña del 1/12): 160
+  enviados, 7 respondieron (4 %), la mitad en menos de 4 h, 6 el primer
+  día.
+- **Contactos que se enfrían, medido en CTC (2026-12-03): todavía no.** En
+  28 días, 131 de 169 contactos escribieron un solo día y solo 9 escribieron
+  3 días o más; para saber el ritmo de cada cliente hacen falta meses.
+  Volver a medir hacia marzo de 2027.
+- **Faltan (etapas siguientes del plan):** mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
   tiene 11), cuánto rendirá una publicación nueva, turnos de la agenda,
-  campañas de Meta Ads (con regresión aparte), avisos de picos raros en la
-  campana, contactos que se enfrían y el resumen en palabras.
+  campañas de Meta Ads (con regresión aparte) y contactos que se enfrían
+  (cuando haya historia).
 
 ---
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Tablero de Oportunidades (F11, agente B, 2026-12-03, rama
+  `fix/crm-tablero-instantaneo`, pedido del dueño):** mover una tarjeta de
+  columna se ve al instante (la lista guardada cambia antes de que conteste
+  el servidor y vuelve si lo rechaza; antes tardaba ~1 s), y las columnas
+  reparten el ancho (mínimo 14rem) para que entren las seis etapas; con
+  más, el tablero se desplaza de costado.
+- **Relevo de Meta Business Agent tras 24 h sin mensajes (agente B,
+  2026-12-03, rama `feat/meta-relevo-24h`, pedido del dueño):** una
+  conversación de WhatsApp que tiene el equipo (`thread_control.owner =
+  app`), abierta o pendiente, sin mensajes del cliente ni del equipo por 24
+  h vuelve sola a Meta Business Agent (tick de 5 min,
+  `release_idle_conversations` en `whatsapp/business_agent.py`), con una
+  actividad en la conversación. Las pospuestas y resueltas no se tocan; un
+  rechazo de Meta queda anotado y se reintenta al día siguiente; hasta 50
+  por tick. Se apaga por canal con
+  `provider_config.meta_business_agent_return_after_idle_hours = 0`.
+  Motivo, medido en CTC: 75 conversaciones abiertas en manos del equipo (70
+  quietas hace más de un día) que nunca volvían a Meta porque casi no se
+  resuelven; si el cliente volvía, la IA de Meta no le contestaba. **Para
+  el agente A:** toca `workers/scheduler.py` (un bloque más en el tick y la
+  clave `released_to_ai`).
+- **Derivaciones de Meta que nadie atendió en CTC (2026-12-03), para el
+  director:** de las 105 conversaciones «sin primera respuesta», 76 las
+  atendió Meta Business Agent (la métrica solo cuenta personas), 7 son de
+  otras bandejas y 22 quedaron con el equipo sin que nadie escribiera; en
+  19 de ellas Meta había derivado a una persona. Números de conversación:
+  15, 17, 44, 64, 69, 74, 83, 84, 90, 92, 93, 94, 97, 110, 117, 119, 121,
+  144, 147 (más 2, 8 y 13 sin derivación registrada). Lo último que
+  recibieron fue el envío masivo del 1/12.
 - **Sofía, en cada dispositivo:** activar el push en Ajustes →
   Notificaciones → Este dispositivo y probar el sonido. Si quiere, el aviso
   por WhatsApp con su número.

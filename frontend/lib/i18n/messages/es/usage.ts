@@ -76,6 +76,8 @@ export const usage = {
     email_design: "Diseño de correos",
     decisions: "Clasificación (Jev / F10)",
     voice_transcription: "Transcripción de notas de voz",
+    knowledge_transcription: "Base de conocimiento: audios y videos",
+    knowledge_ocr: "Base de conocimiento: imágenes y escaneos",
   },
   providers: {
     openai: "OpenAI",

@@ -22,6 +22,7 @@ from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
+from app.domains.conversations.models import Conversation
 from app.domains.conversations.service import ConversationBuilderParams, create_conversation
 from app.domains.forecasts.models import (
     METRIC_CONVERSATIONS_DAILY,
@@ -96,8 +97,24 @@ async def _seed(db_session, suffix: str):
     return owner, headers.as_response_headers(), ci
 
 
+async def _customer_writes(db_session, conv, at: datetime) -> None:
+    """What the forecasts count: a message from the customer."""
+    from app.domains.conversations.models import MESSAGE_TYPE_INCOMING, Message
+
+    message = Message(
+        account_id=conv.account_id,
+        inbox_id=conv.inbox_id,
+        conversation_id=conv.id,
+        message_type=MESSAGE_TYPE_INCOMING,
+        content="hola",
+    )
+    message.created_at = at
+    db_session.add(message)
+
+
 async def _conversations(db_session, ci, today: datetime, per_day: dict[int, int]) -> None:
-    """``per_day[k]`` conversations ``k`` days before ``today`` (at noon UTC)."""
+    """``per_day[k]`` conversations ``k`` days before ``today`` (at noon UTC),
+    each with the customer's first message."""
     for days_ago, count in per_day.items():
         for i in range(count):
             conv = await create_conversation(
@@ -105,6 +122,7 @@ async def _conversations(db_session, ci, today: datetime, per_day: dict[int, int
             )
             conv.created_at = today - timedelta(days=days_ago) + timedelta(minutes=i)
             db_session.add(conv)
+            await _customer_writes(db_session, conv, conv.created_at)
     await db_session.flush()
 
 
@@ -226,6 +244,10 @@ async def test_the_panel_reads_them(client, db_session, model_installed):
     daily = body["forecasts"][METRIC_CONVERSATIONS_DAILY]
     assert daily["status"] == STATUS_READY and daily["step"] == "day"
     assert len(daily["points"]) == 15 and daily["points"][0]["p50"] == 2.0
+    # What the band counts, for the chart under it: 92 days up to today.
+    actual = {a["date"]: a["value"] for a in daily["actual"]}
+    assert len(actual) == 92
+    assert sorted(actual.values())[-1] == 8 and list(actual.values())[-1] == 0
     assert body["forecasts"][METRIC_CONVERSATIONS_HOURLY]["points"] == []
 
 
@@ -446,3 +468,218 @@ async def test_ai_spend_is_projected_to_the_end_of_the_month(client, db_session,
     if days_left >= 1:
         assert projection["cap_day"] == (today + timedelta(days=halfway)).isoformat()
     assert "spend_ai_daily" in body["forecasts"]
+
+
+async def test_admins_hear_once_when_the_forecast_heads_past_a_cap(db_session, model_installed):
+    """F18: before the 80 % alert, the forecast says the month will reach the
+    cap; admins hear it once a month, in the bell, by mail and push."""
+    import json
+    from decimal import Decimal
+
+    from app.domains.forecasts.service import month_end, notify_spend_forecasts
+    from app.domains.notifications.mailer import build_notification_email
+    from app.domains.notifications.models import Notification
+    from app.domains.notifications.push import _push_payload
+    from app.domains.usage.limits import get_limit, month_spend, set_limit
+    from app.domains.usage.models import UsageRecord
+
+    owner, _headers, _ci = await _seed(db_session, "-spend-alert")
+    account_id = owner.account.id
+    now = datetime.now(UTC)
+    days_left = (month_end(now.date()) - now.date()).days
+    if days_left < 3:
+        pytest.skip("the month is almost over: nothing left to forecast")
+    for d in range(1, 36):
+        db_session.add(
+            UsageRecord(
+                account_id=account_id,
+                kind="ai",
+                occurred_at=now - timedelta(days=d),
+                cost=Decimal("1.0" if d == 17 else "0.5"),
+                currency="USD",
+                source_id=f"ai-alert-{d}",
+            )
+        )
+    await db_session.flush()
+    spent = float(await month_spend(db_session, account_id, "ai"))
+    # Far above what the month will reach: no alert.
+    await set_limit(db_session, account_id, "ai", 1000)
+    await compute_all(db_session, account_ids=[account_id], runner=_FakeModel(0.5))
+    assert await notify_spend_forecasts(db_session) == []
+
+    # Reached two days before the month ends, with today's spend far from 80 %.
+    cap = round(spent + 0.5 * (days_left - 2) + 0.01, 2)
+    if spent >= 0.8 * cap:
+        pytest.skip("this late in the month the 80 % alert speaks first")
+    await set_limit(db_session, account_id, "ai", cap)
+    ids = await notify_spend_forecasts(db_session)
+    assert len(ids) == 1
+    notification = await db_session.get(Notification, ids[0])
+    assert notification.user_id == owner.user.id
+    assert notification.meta["source"] == "forecast"
+    assert notification.meta["kind"] == "ai"
+    assert notification.meta["cap_day"] == (now.date() + timedelta(days=days_left - 1)).isoformat()
+    assert f"/ {cap:.2f}" in notification.meta["title"]
+    limit = await get_limit(db_session, account_id, "ai")
+    assert limit.forecast_notified_month == now.strftime("%Y-%m")
+    # Once a month.
+    assert await notify_spend_forecasts(db_session) == []
+
+    mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
+    assert "previsión" in mail.get_content() or "forecast" in mail.get_content()
+    assert mail["Subject"].startswith(("Gasto previsto", "Forecast spend"))
+    push = json.loads(_push_payload(notification=notification, conversation=None))
+    assert push["title"] in ("Vas camino a pasar un tope", "Heading past a spend cap")
+    assert push["url"].endswith(f"/accounts/{account_id}/costs")
+
+
+# --- Unusual days: today against the hourly forecast -----------------------
+
+
+async def _hourly_forecast(db_session, account_id: int, zone: str, day) -> None:
+    """A shown hour-by-hour forecast for ``day``: 1 to 3 an hour (2 expected)."""
+    from zoneinfo import ZoneInfo
+
+    from app.domains.forecasts.series import local_midnight
+
+    start = local_midnight(day, ZoneInfo(zone))
+    db_session.add(
+        Forecast(
+            account_id=account_id,
+            metric=METRIC_CONVERSATIONS_HOURLY,
+            status=STATUS_READY,
+            step="hour",
+            timezone=zone,
+            points=[
+                {"t": int((start + timedelta(hours=h)).timestamp()), "p10": 1, "p50": 2, "p90": 3}
+                for h in range(24)
+            ],
+            computed_at=start.astimezone(UTC),
+        )
+    )
+    await db_session.flush()
+
+
+async def _conversations_between(db_session, ci, start: datetime, count: int) -> None:
+    for i in range(count):
+        conv = await create_conversation(
+            db_session, contact_inbox=ci, params=ConversationBuilderParams()
+        )
+        conv.created_at = start + timedelta(minutes=5 * i)
+        db_session.add(conv)
+        await _customer_writes(db_session, conv, conv.created_at)
+    await db_session.flush()
+
+
+async def test_an_old_conversation_counts_the_day_its_customer_writes_again(db_session):
+    """After a mass send, replies come back into old conversations (CTC,
+    2026-12-01: 2 new, 25 with a customer writing): they count that day."""
+    from app.domains.forecasts.series import daily_counts
+
+    owner, _headers, ci = await _seed(db_session, "-reopened")
+    account_id = owner.account.id
+    today = _today_noon()
+    await _conversations(db_session, ci, today, {10: 3})
+    old = (
+        await db_session.exec(
+            select(Conversation).where(Conversation.account_id == account_id).limit(2)
+        )
+    ).all()
+    for conv in old:
+        await _customer_writes(db_session, conv, today - timedelta(days=1))
+        # Twice the same day is still one conversation.
+        await _customer_writes(db_session, conv, today - timedelta(days=1, minutes=-5))
+    await db_session.flush()
+    start = (today - timedelta(days=10)).date()
+    counts = await daily_counts(
+        db_session, account_id, "UTC", start, (today - timedelta(days=1)).date()
+    )
+    assert counts[0] == 3 and counts[-1] == 2 and sum(counts) == 5
+
+
+@pytest.mark.parametrize(("count", "direction"), [(70, "spike"), (3, "drop"), (30, None)])
+async def test_admins_hear_once_a_day_when_today_is_far_from_the_forecast(
+    db_session, model_installed, count, direction
+):
+    import json
+    from zoneinfo import ZoneInfo
+
+    from app.domains.forecasts.alerts import notify_volume_alerts
+    from app.domains.notifications.mailer import build_notification_email
+    from app.domains.notifications.models import Notification
+    from app.domains.notifications.push import _push_payload
+
+    zone = "America/Montevideo"
+    owner, _headers, ci = await _seed(db_session, f"-volume-{count}")
+    account_id = owner.account.id
+    day = datetime.now(UTC).astimezone(ZoneInfo(zone)).date()
+    await _hourly_forecast(db_session, account_id, zone, day)
+    midnight = datetime.combine(day, datetime.min.time(), tzinfo=ZoneInfo(zone))
+    # Fifteen hours gone: usual is 15 to 45, 30 expected.
+    now = midnight + timedelta(hours=15, minutes=30)
+    await _conversations_between(db_session, ci, midnight + timedelta(hours=1), count)
+
+    ids = await notify_volume_alerts(db_session, now)
+    if direction is None:
+        assert ids == []
+        return
+    assert len(ids) == 1
+    notification = await db_session.get(Notification, ids[0])
+    assert notification.user_id == owner.user.id
+    assert notification.primary_actor_type == "Account"
+    assert notification.meta["direction"] == direction
+    assert notification.meta["actual"] == count
+    assert (notification.meta["low"], notification.meta["high"]) == (15, 45)
+    assert notification.meta["until"] == "15:00"
+    # Once a day per direction.
+    assert await notify_volume_alerts(db_session, now + timedelta(hours=2)) == []
+
+    mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
+    body = mail.get_content()
+    assert str(count) in body and "15" in body and "45" in body
+    assert body.count("/reports") == 1
+    push = json.loads(_push_payload(notification=notification, conversation=None))
+    assert push["url"].endswith(f"/accounts/{account_id}/reports")
+    assert push["title"] != ""
+
+
+# --- «Resumen en palabras» -----------------------------------------------------
+
+
+async def test_the_summary_says_what_stands_out_and_waits_for_two_weeks(client, db_session):
+    owner, headers, ci = await _seed(db_session, "-summary")
+    account_id = owner.account.id
+    url = f"/api/v1/accounts/{account_id}/forecasts/summary"
+    today = _today_noon()
+    await _conversations(db_session, ci, today, {3: 5})
+    body = (await client.get(url, headers=headers)).json()
+    assert body["status"] == "not_enough_history" and body["facts"] == []
+
+    # Three more weeks: 2 a day, 6 on one weekday, and twice as many last week.
+    per_day = {d: (6 if d % 7 == 0 else 2) * (2 if d <= 7 else 1) for d in range(1, 22)}
+    await _conversations(db_session, ci, today, per_day)
+    body = (await client.get(url, headers=headers)).json()
+    assert body["status"] == "ready"
+    kinds = {f["kind"]: f for f in body["facts"]}
+    assert kinds["trend"] == {"kind": "trend", "change": 128, "last": 41, "prev": 18}
+    assert kinds["busiest_weekday"]["weekday"] == (today - timedelta(days=7)).weekday()
+    # All at noon UTC: three hours bring the whole day.
+    assert kinds["busiest_hours"]["percent"] == 100
+    # Forecasts are off on this server: no next week.
+    assert "next_week" not in kinds
+    # Nobody answered yet: nothing about the wait.
+    assert "first_reply" not in kinds
+
+    # A person answers 25 of them an hour and a half later.
+    replied = (
+        await db_session.exec(
+            select(Conversation).where(Conversation.account_id == account_id).limit(25)
+        )
+    ).all()
+    for conv in replied:
+        conv.first_reply_created_at = conv.created_at + timedelta(minutes=90)
+        db_session.add(conv)
+    await db_session.flush()
+    body = (await client.get(url, headers=headers)).json()
+    wait = next(f for f in body["facts"] if f["kind"] == "first_reply")
+    assert (wait["minutes"], wait["count"]) == (90, 25)

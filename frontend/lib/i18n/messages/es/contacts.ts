@@ -2,6 +2,7 @@ export const contacts = {
   tabs: {
     info: "Información",
     notes: "Notas",
+    documents: "Documentos",
     inboxes: "Bandejas",
   },
   back: "Volver a contactos",

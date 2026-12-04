@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -30,6 +31,7 @@ from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.ai_agent.gate import AiConfig
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import Conversation
+from app.domains.knowledge.models import VIA_CHAT
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +44,7 @@ TOOL_CONTACT = "save_contact_details"
 TOOL_STAGE = "set_contact_stage"
 TOOL_LABEL = "add_label"
 TOOL_OPPORTUNITY = "create_opportunity"
+TOOL_KNOWLEDGE = "search_knowledge"
 
 RESULT_LIMIT = 6000
 ARTICLE_TEXT_LIMIT = 1500
@@ -90,6 +93,15 @@ _READ_SPECS = [
         [],
     ),
 ]
+# Offered only when the account has documents this customer may read (F19).
+_KNOWLEDGE_SPEC = _spec(
+    TOOL_KNOWLEDGE,
+    "Busca en los documentos del negocio (listas de precios, reglamentos, condiciones, "
+    "contratos) los fragmentos que este cliente puede ver. Usala para preguntas del "
+    "negocio que no estén en las instrucciones, y al responder decí de qué documento sale.",
+    {"query": {"type": "string", "description": "Qué buscar, con las palabras del cliente."}},
+    ["query"],
+)
 _HANDOFF_SPEC = _spec(
     TOOL_HANDOFF,
     "Pasa la conversación a una persona del equipo. Usala cuando el cliente lo pide, "
@@ -164,9 +176,10 @@ _CRM_SPECS = [
 ]
 
 
-def specs_for(config: AiConfig) -> list[dict[str, Any]]:
-    """The tools this bot offers the model."""
-    specs = [*_READ_SPECS, _HANDOFF_SPEC]
+def specs_for(config: AiConfig, *, knowledge: bool = False) -> list[dict[str, Any]]:
+    """The tools this bot offers the model; ``knowledge``: the account has
+    documents for this customer (F19)."""
+    specs = [*_READ_SPECS, *([_KNOWLEDGE_SPEC] if knowledge else []), _HANDOFF_SPEC]
     if config.can_book:
         specs += _BOOKING_SPECS
     if config.can_update_crm:
@@ -181,6 +194,10 @@ class ToolRun:
     conversation: Conversation
     config: AiConfig
     live: bool
+    # The account has documents this customer may read (F19).
+    knowledge: bool = False
+    # Who searches the documents, for their record: the chat or the voice AI.
+    via: str = VIA_CHAT
     # Writes done (live) or proposed (shadow), as lines for people.
     actions: list[str] = field(default_factory=list)
 
@@ -200,7 +217,7 @@ async def run_tool(
     """Run one tool inside a savepoint: a failure goes back to the model and
     leaves nothing behind."""
     handler = _HANDLERS.get(name)
-    offered = {s["function"]["name"] for s in specs_for(run.config)}
+    offered = {s["function"]["name"] for s in specs_for(run.config, knowledge=run.knowledge)}
     if handler is None or name not in offered:
         return {"error": f"La herramienta {name} no existe."}
     savepoint = await session.begin_nested()
@@ -306,24 +323,41 @@ async def _products(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -
     }
 
 
+def _folded(name: str) -> str:
+    """A product name as people say it: no accents, no «(…)», no case."""
+    plain = unicodedata.normalize("NFKD", re.sub(r"\([^)]*\)", " ", name))
+    plain = "".join(c for c in plain if not unicodedata.combining(c))
+    return " ".join(plain.lower().split())
+
+
 async def _product_named(session: AsyncSession, account_id: int, name: Any) -> Any:
-    """An enabled product of the account by its name, or None."""
+    """An enabled product of the account by its name, or None.
+
+    The voice AI says names the way people do («el curso de Excel» for
+    «Curso de Excel (prueba)») and has no list_products to look them up
+    (staging, 2026-12-03): one product that matches loosely is taken, and
+    a miss names the products there are."""
     from app.domains.products.models import Product
 
     if not isinstance(name, str) or not name.strip():
         return None
-    product = (
+    rows = (
         await session.exec(
             select(Product).where(
-                Product.account_id == account_id,
-                col(Product.enabled).is_(True),
-                func.lower(Product.name) == name.strip().lower(),
+                Product.account_id == account_id, col(Product.enabled).is_(True)
             )
         )
-    ).first()
-    if product is None:
-        raise _Refused(f"No hay un producto llamado {name}. Consultá list_products.")
-    return product
+    ).all()
+    wanted = name.strip().lower()
+    exact = [p for p in rows if p.name.lower() == wanted]
+    if exact:
+        return exact[0]
+    said = _folded(name)
+    loose = [p for p in rows if said and (_folded(p.name) in said or said in _folded(p.name))]
+    if len(loose) == 1:
+        return loose[0]
+    names = ", ".join(p.name for p in rows[:20])
+    raise _Refused(f"No hay un producto llamado {name}. Los que hay: {names}.")
 
 
 # ---------------------------------------------------------------------------
@@ -586,8 +620,21 @@ async def _create_opportunity(session: AsyncSession, run: ToolRun, args: dict[st
     return {"created": True, "title": title}
 
 
+async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
+    """The account's documents, as this customer may read them (F19): the
+    customer comes from the conversation, never from the model."""
+    from app.domains.knowledge.service import Viewer, search_for_model
+
+    query = str(args.get("query") or "").strip()
+    if not query:
+        raise _Refused("Decí qué buscar.")
+    viewer = Viewer.for_customer(run.conversation.account_id, run.conversation.contact_id)
+    return await search_for_model(session, viewer, query, via=run.via)
+
+
 _HANDLERS = {
     TOOL_SEARCH: _search_help_center,
+    TOOL_KNOWLEDGE: _search_knowledge,
     TOOL_PRODUCTS: _products,
     TOOL_FREE_TIMES: _list_free_times,
     TOOL_BOOK: _book,
@@ -598,4 +645,4 @@ _HANDLERS = {
 }
 
 
-__all__ = ["TOOL_HANDOFF", "ToolRun", "dump", "run_tool", "specs_for"]
+__all__ = ["TOOL_HANDOFF", "TOOL_KNOWLEDGE", "ToolRun", "dump", "run_tool", "specs_for"]

@@ -12,6 +12,7 @@ import { selectClassName } from "@/components/ui/select";
 import {
   chartPoints,
   dailyForecastOf,
+  withForecastActuals,
   hourlyForecastRows,
   useForecasts,
 } from "@/lib/api/forecasts";
@@ -32,6 +33,7 @@ import { formatDuration } from "@/lib/time";
 
 import { BotMetricsCards } from "./bot-metrics-cards";
 import { ForecastNote } from "./forecast-note";
+import { SummaryInWords } from "./summary-in-words";
 import { MetricChart } from "./metric-chart";
 import { SummaryCards, SummaryCardsSkeleton } from "./summary-cards";
 import { SummaryTable } from "./summary-table";
@@ -110,6 +112,9 @@ export function ReportsView({ accountId }: { accountId: string }) {
         ))}
       </div>
 
+      {/* F18: the last four weeks in a few sentences */}
+      <SummaryInWords accountId={accountId} />
+
       {/* Summary cards */}
       {summary.isLoading ? (
         <div role="status">
@@ -156,7 +161,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
           ) : (
             <>
               <MetricChart
-                data={series.data ?? []}
+                data={
+                  (forecast?.length ?? 0) > 1
+                    ? withForecastActuals(series.data ?? [], dailyRow)
+                    : (series.data ?? [])
+                }
                 formatValue={formatValue}
                 forecast={forecast}
               />

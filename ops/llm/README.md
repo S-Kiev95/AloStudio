@@ -40,3 +40,32 @@ Un servidor arrancado con un solo lugar sigue sirviendo a la Ayuda; la
 clasificación local se niega enseguida (consulta `GET /props`,
 `total_slots`) hasta volver a correr `levantar.sh`, en vez de quedar
 esperando detrás de la Ayuda.
+
+## Base de conocimiento (F19, 2026-12-02, agente A)
+
+`casos_conocimiento.json` trae 8 documentos de un instituto inventado
+(precios, reglamento, horarios, becas, una guía para operadores, costos
+internos solo para administradores y el contrato de dos alumnos) y 30
+preguntas, cada una con quién pregunta (`cliente`, `cliente:<contacto>`,
+`equipo`, `admin`), los documentos que la contestan (`espera`; `[]`: no
+debe volver nada) y los que nunca puede recibir (`nunca`).
+
+    PYTHONPATH=. .venv/bin/python ops/llm/evaluar_conocimiento.py staging
+
+Carga los documentos en una cuenta temporal con los pedazos y vectores
+reales (EmbeddingGemma si está `EMBEDDINGS_SERVICE_URL`; si no, solo
+palabras), busca con `service.search` como cada uno y borra todo al
+terminar. Cuenta hit@1, hit@3, los silencios correctos y las fugas, que
+tienen que ser 0 (si no, sale con código 1).
+
+| Ronda | Búsqueda | hit@1 | hit@3 | Silencios | Fugas |
+|---|---|---|---|---|---|
+| local | solo palabras | 19/21 | 20/21 | 2/3 | 0 |
+| staging | palabras + EmbeddingGemma | 20/21 | 21/21 | 2/3 | 0 |
+
+- 0,5 s por búsqueda en staging. «Donde queda el instituto» trae primero
+  el reglamento y después los horarios.
+- El silencio que falla: «cuánto le pagan a los profes» como cliente no
+  trae los costos (no los ve), pero trae becas y reglamento por las
+  palabras «pagan» y «hora», en vez de nada. El agente igual contesta con
+  lo que dicen, que no responde la pregunta.

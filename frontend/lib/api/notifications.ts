@@ -17,7 +17,8 @@ export type NotificationType =
   | "sla_missed_resolution"
   | "conversation_bot_handoff"
   | "crm_activity_due"
-  | "usage_limit";
+  | "usage_limit"
+  | "conversation_volume";
 
 export type NotificationActor = {
   id: number;
@@ -76,6 +77,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   conversation_bot_handoff: "notifications.types.conversation_bot_handoff",
   crm_activity_due: "notifications.types.crm_activity_due",
   usage_limit: "notifications.types.usage_limit",
+  conversation_volume: "notifications.types.conversation_volume",
 };
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
@@ -87,7 +89,48 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "participating_conversation_new_message",
   "crm_activity_due",
   "usage_limit",
+  "conversation_volume",
 ];
+
+/** What a notification is called: its type, except a spend cap the
+ *  forecast says the month will reach (F18), which hasn't happened yet. */
+export function notificationLabelKey(
+  n: Pick<Notification, "notification_type" | "meta">,
+): MessageKey {
+  if (n.notification_type === "usage_limit" && n.meta?.source === "forecast") {
+    return "notifications.types.usage_limit_forecast";
+  }
+  // F18: today's conversations far above or below the forecast.
+  if (n.notification_type === "conversation_volume") {
+    return n.meta?.direction === "drop"
+      ? "notifications.types.conversation_volume_drop"
+      : "notifications.types.conversation_volume_spike";
+  }
+  return n.notification_type in NOTIFICATION_TYPE_LABELS
+    ? NOTIFICATION_TYPE_LABELS[n.notification_type]
+    : "notifications.fallback";
+}
+
+/** The line under the label for notifications without a conversation: a
+ *  CRM task's title, a spend cap's figures, or today's conversations
+ *  against what is usual (F18). */
+export function notificationDetail(
+  n: Pick<Notification, "primary_actor_type" | "meta">,
+  t?: (key: MessageKey, vars?: Record<string, string | number>) => string,
+): string | null {
+  if (n.primary_actor_type === "Account" && t && typeof n.meta?.actual === "number") {
+    return t("notifications.volumeDetail", {
+      actual: n.meta.actual,
+      until: String(n.meta.until ?? ""),
+      low: Number(n.meta.low ?? 0),
+      high: Number(n.meta.high ?? 0),
+    });
+  }
+  const shown = ["CrmActivity", "UsageLimit", "AccountSubscription"];
+  return shown.includes(n.primary_actor_type ?? "") && typeof n.meta?.title === "string"
+    ? n.meta.title
+    : null;
+}
 
 /** Where a notification leads: its conversation, or the task list for a CRM
  *  task that fell due. */
@@ -101,6 +144,8 @@ export function notificationHref(
   }
   // The plan's AI cap (F2): what to do about it is in Facturación.
   if (n.primary_actor_type === "AccountSubscription") return `/accounts/${accountId}/settings/billing`;
+  // F18: unusual day, the hour-by-hour forecast is in Reportes.
+  if (n.primary_actor_type === "Account") return `/accounts/${accountId}/reports`;
   return n.primary_actor?.display_id != null
     ? `/accounts/${accountId}/conversations/${n.primary_actor.display_id}`
     : undefined;

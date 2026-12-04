@@ -54,6 +54,7 @@ export const core: Strings<typeof es> = {
     loadFailed: "Could not load notifications.",
     seeAll: "See all",
     fallback: "Notification",
+    volumeDetail: "{actual} by {until} · usual: {low}–{high}",
     delete: "Delete notification",
     types: {
       conversation_creation: "Conversation created",
@@ -68,6 +69,10 @@ export const core: Strings<typeof es> = {
       conversation_bot_handoff: "The bot handed a conversation to the team",
       crm_activity_due: "A CRM task is due",
       usage_limit: "A spend cap was reached",
+      usage_limit_forecast: "Heading past a spend cap",
+      conversation_volume: "Unusual number of conversations",
+      conversation_volume_spike: "More conversations than usual today",
+      conversation_volume_drop: "Fewer conversations than usual today",
     },
   },
   validation: {
@@ -171,6 +176,7 @@ export const core: Strings<typeof es> = {
       decisions: "Classification",
       closing_notes: "Closing notes",
       handoff: "Handoff",
+      knowledge: "Knowledge base",
       conversions: "Conversions API",
       lifecycle: "Contact stages",
       custom_attributes: "Custom attributes",

@@ -51,6 +51,7 @@ export const core = {
     loadFailed: "No se pudieron cargar las notificaciones.",
     seeAll: "Ver todas",
     fallback: "Notificación",
+    volumeDetail: "{actual} hasta las {until} · lo normal: {low}–{high}",
     delete: "Borrar notificación",
     types: {
       conversation_creation: "Conversación creada",
@@ -64,6 +65,10 @@ export const core = {
       conversation_bot_handoff: "El bot derivó una conversación al equipo",
       crm_activity_due: "Venció una tarea del CRM",
       usage_limit: "Se llegó a un tope de gasto",
+      usage_limit_forecast: "Vas camino a pasar un tope de gasto",
+      conversation_volume: "Conversaciones fuera de lo normal",
+      conversation_volume_spike: "Hoy entran más conversaciones de lo normal",
+      conversation_volume_drop: "Hoy entran menos conversaciones de lo normal",
     },
   },
   validation: {
@@ -167,6 +172,7 @@ export const core = {
       decisions: "Clasificación",
       closing_notes: "Notas de cierre",
       handoff: "Derivación",
+      knowledge: "Base de conocimiento",
       conversions: "Conversions API",
       lifecycle: "Etapas del contacto",
       custom_attributes: "Atributos personalizados",

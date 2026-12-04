@@ -9,11 +9,17 @@ include forecasts; the panel then shows only the past.
 (``reach``, ``views``, ``accounts_engaged``, ``follows``); ``spend``, for
 administrators only (like the Costs page), where the month's WhatsApp and
 AI spend is heading against its cap.
+
+The daily conversations forecast carries ``actual``: what it counts
+(conversations a customer wrote in) on each of the last ``ACTUAL_DAYS``
+local days, today included, so the chart under its band shows the same.
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 from sqlmodel import select
@@ -22,9 +28,17 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
 from app.domains.billing.service import plan_allows_forecasts
-from app.domains.forecasts.models import CHANNEL_METRIC_PREFIX, Forecast, spend_metric
+from app.domains.forecasts.models import (
+    CHANNEL_METRIC_PREFIX,
+    METRIC_CONVERSATIONS_DAILY,
+    Forecast,
+    spend_metric,
+)
 from app.domains.forecasts.runner import forecasts_enabled
+from app.domains.forecasts.series import daily_counts
 from app.domains.forecasts.service import SPEND_KINDS, present, spend_projection
+
+ACTUAL_DAYS = 92
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/forecasts", tags=["forecasts"])
 
@@ -53,4 +67,24 @@ async def account_forecasts(
                 spend[kind] = await spend_projection(session, ctx.account.id, kind, row)
         else:
             forecasts[row.metric] = present(row)
+            if row.metric == METRIC_CONVERSATIONS_DAILY:
+                today = datetime.now(UTC).astimezone(ZoneInfo(row.timezone)).date()
+                start = today - timedelta(days=ACTUAL_DAYS - 1)
+                counts = await daily_counts(session, ctx.account.id, row.timezone, start, today)
+                forecasts[row.metric]["actual"] = [
+                    {"date": (start + timedelta(days=i)).isoformat(), "value": int(v)}
+                    for i, v in enumerate(counts)
+                ]
     return {"enabled": True, "forecasts": forecasts, "channels": channels, "spend": spend}
+
+
+@router.get("/summary")
+async def account_summary(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """The last four weeks in a few facts (F18): any member, like Reportes.
+    The next week's range only where forecasts are on."""
+    from app.domains.forecasts.summary import summary
+
+    return await summary(session, ctx.account)

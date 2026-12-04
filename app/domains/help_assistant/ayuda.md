@@ -58,11 +58,15 @@ Cuando un cliente llama al número de WhatsApp, suena y aparece un aviso abajo a
 
 ## IA de voz en las llamadas
 pantallas: ajustes_bandejas
-En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entre las personas o la IA de voz (siempre, fuera de horario o si nadie atiende). La IA dice que es una IA y usa "Sobre el negocio" y las indicaciones de la bandeja. Ahí mismo se le permite pasar la llamada en vivo a una persona, agendar citas en la Agenda y guardar datos en el CRM.
+En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entre las personas o la IA de voz (siempre, fuera de horario o si nadie atiende). La IA dice que es una IA y usa "Sobre el negocio" y las indicaciones de la bandeja. Ahí mismo se le permite pasar la llamada en vivo a una persona, agendar citas en la Agenda y guardar datos en el CRM. Si la cuenta tiene documentos en la Base de conocimiento para ese cliente, también los consulta.
 
 ## IA que atiende a los clientes por chat
 pantallas: ajustes_bots, ajustes_bandejas
-Un administrador crea un bot de tipo IA en Ajustes → Bots y lo conecta a una bandeja. En modo sombra propone cada respuesta para que una persona la mande; en vivo contesta sola. Si se lo permiten, agenda citas y guarda datos en el CRM, y pasa la conversación a una persona con un resumen.
+Un administrador crea un bot de tipo IA en Ajustes → Bots y lo conecta a una bandeja. En modo sombra propone cada respuesta para que una persona la mande; en vivo contesta sola. Si se lo permiten, agenda citas y guarda datos en el CRM, y pasa la conversación a una persona con un resumen. Consulta los documentos de la Base de conocimiento que son para ese cliente y dice de cuál sale la respuesta.
+
+## Base de conocimiento
+pantallas: ajustes_conocimiento
+En Ajustes → Base de conocimiento un administrador sube los documentos de la cuenta para los agentes de IA (PDF, Word, PowerPoint, Excel, CSV, texto o HTML, hasta 20 MB; imágenes y escaneos, de los que se lee el texto; audios y videos de hasta 100 MB y 60 minutos, de los que se pasa a texto lo que se dice) y elige quién los ve: para los clientes (ninguno, todos o uno solo) y para el equipo (todos, algunos usuarios o equipos, o solo administradores). Ahí mismo se prueba la búsqueda como un usuario o como un cliente. Los audios y videos tardan en leerse más o menos una vez y media lo que duran. Si un archivo no se pudo leer, el panel dice por qué y se puede tocar «Volver a leer». En la ficha de cada contacto, la pestaña «Documentos» muestra los documentos de ese cliente y sube nuevos, que solo usan los agentes que hablan con él. En cada documento, un administrador ve quién lo consultó: la IA de chat o de voz, un agente o app por MCP o una prueba en el panel, con la pregunta y para qué cliente. Al borrar un documento se borra también su archivo, y al borrar un contacto se borran sus documentos. Al combinar dos contactos, los documentos pasan al que queda. Arriba de la pantalla se ve cuántos documentos, megas y minutos de audio y video del mes se usan, contra lo que incluye el plan; si se llega al tope, hay que borrar documentos o pasar a un plan mayor, y los minutos se renuevan a principio de mes. Leer audios, videos, imágenes y escaneos aparece en Gastos, sin costo.
 
 ## Derivación
 pantallas: ajustes_derivacion

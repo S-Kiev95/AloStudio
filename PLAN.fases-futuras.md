@@ -620,6 +620,60 @@ CTC (4 núcleos, 8 GB) entra con el servicio de vectores que ya corre; el OCR
 suma poca memoria. Con muchas cuentas, el worker de procesamiento es lo
 primero que conviene llevar a una máquina aparte.
 
+**Estado (2026-12-01): paso 1 hecho, en develop y staging.** Tablas
+`knowledge_documents`, `knowledge_grants` y `knowledge_chunks` (migración
+`d8f0a2c4e6b9`), dominio `app/domains/knowledge/` (lectura en `extract.py`,
+permisos y búsqueda en `service.py`), worker `app/workers/knowledge.py` (al
+subir y cada dos minutos) y Ajustes → Base de conocimiento con «Probar la
+búsqueda como…». Las pruebas de aislamiento cubren clientes, usuarios,
+equipos y administradores, y el intento de pedir el contrato de otro
+cliente. «Un cliente» es un contacto (lo de la empresa del CRM queda para
+después). Las imágenes y los audios siguen en el paso 4.
+
+**Pasos 2 y 3 hechos el mismo día.** La IA de chat con clientes y la de voz
+tienen `search_knowledge` cuando la cuenta tiene documentos para ese cliente
+(el cliente sale de la conversación o de la llamada), con la regla de citar
+el documento y de tratar su texto como información. El MCP suma
+`search_knowledge` y `list_knowledge_documents`: el Agente del panel y las
+apps OAuth buscan con los permisos de la persona; un token de cuenta, con la
+cuenta entera. Umbral de significado medido en staging con EmbeddingGemma:
+hasta 0,35 y a no más de 0,06 del mejor fragmento.
+
+**Paso 4 hecho (2026-12-02).** El worker de transcripción es también el de
+medios de la base: OCR con Tesseract para imágenes y páginas escaneadas
+(pypdfium2 las dibuja a 300 ppp) y Whisper para audios y videos, minuto a
+minuto. PowerPoint por diapositiva, con sus notas. Columnas `reader` y
+`duration_seconds` (migración `e4a6c8e0b2d5`). Audios y videos hasta
+100 MB y 60 minutos. Imágenes: solo el texto (OCR); la descripción con un
+modelo local queda para decidir. Operación en
+`docs/operacion/transcripcion.md`.
+
+**Paso 5 hecho (2026-12-02).** Pestaña «Documentos» en la ficha del contacto
+(lista y sube los de ese cliente; el cliente queda fijo). Registro de
+consultas en `knowledge_queries` (migración `a1c3e5f7b9d2`): cada búsqueda
+que encuentra algo, con quién preguntó (IA de chat, de voz, MCP o prueba
+del panel), para qué cliente, la pregunta y los documentos; los
+administradores lo ven en cada documento («Quién lo consultó»). Al borrar
+un documento se borra su archivo del almacenamiento, y al borrar un
+contacto, los de sus documentos; al combinar contactos, los documentos y
+las consultas pasan al que queda (antes se perdían en cascada). La
+política de privacidad tiene la sección «Base de conocimiento». Queda
+afuera: la exportación de datos de la cuenta, que todavía no existe, y un
+plazo para borrar consultas viejas (hoy duran lo que la cuenta).
+
+**Paso 6 hecho (2026-12-02).** Topes por plan en la metadata de Polar
+(`knowledge_documents`, `knowledge_mb`, `knowledge_minutes`; el dueño
+eligió Basic 50 docs / 200 MB / 60 min al mes, Pro 300 / 1 GB / 300, Max
+1000 / 3 GB / 600, ver `PLAN.multitenant.md`). Sin tope en una instalación
+de un solo cliente (CTC). Los minutos salen de las filas de Gastos, así que
+volver a leer cuenta y borrar no devuelve; el worker revisa antes de
+escuchar. Cada lectura de medios deja una fila en Gastos (local, sin
+costo): «Base de conocimiento: audios y videos» o «imágenes y escaneos».
+Ajustes muestra el uso contra el plan (`GET /knowledge/usage`). Set de
+preguntas en `ops/llm/casos_conocimiento.json` (30 preguntas sobre 8
+documentos de un instituto inventado, como cliente, como un alumno, como
+equipo y como administrador) con `ops/llm/evaluar_conocimiento.py`.
+
 **Pasos:**
 1. Tablas, subida, procesamiento de texto (PDF con texto, Word, Excel, CSV,
    txt), búsqueda con permisos y la pantalla de Ajustes. Pruebas de

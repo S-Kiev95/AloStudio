@@ -342,6 +342,37 @@ async def plan_usage_cap(session: AsyncSession, account_id: int) -> Decimal | No
     return (value / 100).quantize(Decimal("0.01"))
 
 
+# The knowledge base's caps (F19 paso 6): documents, megabytes and minutes
+# of audio and video read a month.
+KNOWLEDGE_LIMIT_KEYS = ("knowledge_documents", "knowledge_mb", "knowledge_minutes")
+
+
+def _whole(value: Any) -> int | None:
+    """A cap typed in Polar's metadata: a whole number from 0 up, or None
+    for anything else (no cap)."""
+    if isinstance(value, bool) or not isinstance(value, int | float | str):
+        return None
+    try:
+        number = Decimal(str(value).strip())
+    except ArithmeticError:
+        return None
+    if not number.is_finite() or number < 0:
+        return None
+    return int(number)
+
+
+async def plan_knowledge_limits(session: AsyncSession, account_id: int) -> dict[str, int | None]:
+    """The plan's knowledge base caps, by ``KNOWLEDGE_LIMIT_KEYS`` without
+    the ``knowledge_`` prefix: ``documents``, ``mb`` and ``minutes`` (audio
+    and video read in the month). None: no cap (a single-tenant install, or
+    the key missing in the Polar product); 0: not included."""
+    features = await _plan_features(session, account_id)
+    return {
+        key.removeprefix("knowledge_"): _whole(features.get(key)) if features is not None else None
+        for key in KNOWLEDGE_LIMIT_KEYS
+    }
+
+
 def plan_upgrade_required() -> ChatwootHTTPException:
     """403 for what the account's plan doesn't include (402 is "no plan")."""
     return ChatwootHTTPException(
@@ -374,6 +405,7 @@ def present_subscription(sub: AccountSubscription | None) -> dict[str, Any]:
 __all__ = [
     "CREDIT_MINIMUM_CENTS",
     "CREDIT_TIERS",
+    "KNOWLEDGE_LIMIT_KEYS",
     "PAST_DUE_GRACE",
     "credit_for",
     "credit_left_of",
@@ -384,6 +416,7 @@ __all__ = [
     "plan_allows_calls",
     "plan_allows_inbox_channel",
     "plan_allows_network",
+    "plan_knowledge_limits",
     "plan_upgrade_required",
     "plan_usage_cap",
     "present_subscription",

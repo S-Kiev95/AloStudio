@@ -83,6 +83,31 @@ Ajustes opcionales del `.env`: `TRANSCRIPTION_MODEL` (por defecto
 `large-v3-turbo`) y `TRANSCRIPTION_THREADS` (por defecto 4; en CTC, con 4
 núcleos, conviene dejarlo en 2 o 3).
 
+## Base de conocimiento (F19, paso 4)
+
+El mismo worker lee los archivos pesados de la Base de conocimiento de cada
+cuenta (`process_knowledge_media_task`): imágenes y páginas escaneadas con
+OCR (Tesseract, en el servidor) y audios y videos con Whisper, minuto a
+minuto. Se encola al subir el archivo y una corrida cada 2 minutos toma el
+pendiente más viejo; un PDF con páginas escaneadas pasa del worker principal
+a este. Comparte el turno con las notas de voz (un trabajo a la vez).
+
+- Instalar el OCR una vez, con sudo:
+
+  ```bash
+  sudo apt install -y tesseract-ocr tesseract-ocr-spa
+  tesseract --list-langs   # tiene que aparecer spa
+  ```
+
+  Sin él, las imágenes fallan con un aviso y los PDF guardan solo sus
+  páginas con texto, diciendo cuáles faltaron. Al instalarlo, «Volver a
+  leer» en el panel las lee.
+- Audios y videos: hasta 100 MB y 60 minutos (se corta al decodificar si se
+  pasa, antes de llenar la memoria). A ~0,7× tiempo real, una hora tarda
+  ~1,5 h; el trabajo tiene 2 h de tope.
+- Un archivo que deja al worker colgado o lo tumba no se reintenta solo: a
+  los 150 minutos en «procesando» queda con error y «Volver a leer».
+
 ## Trampas
 
 - faster-whisper 1.2.1 trae una función para leer audio que no anda con

@@ -69,6 +69,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { segment: "agent_bots", label: "settings.items.agent_bots", milestone: "F.9f", done: true, group: "automation" },
   { segment: "decisions", label: "settings.items.decisions", milestone: "F10", done: true, group: "automation" },
   { segment: "handoff", label: "settings.items.handoff", milestone: "F7", done: true, group: "automation" },
+  { segment: "knowledge", label: "settings.items.knowledge", milestone: "F19", done: true, group: "automation" },
   // CRM y ventas
   { segment: "lifecycle", label: "settings.items.lifecycle", milestone: "F17", done: true, group: "crm" },
   { segment: "custom_attributes", label: "settings.items.custom_attributes", milestone: "F.9d", done: true, group: "crm" },
