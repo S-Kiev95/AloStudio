@@ -22,6 +22,9 @@ export const billing = {
     admin: "No pudimos cobrar tu plan. Actualizá la tarjeta antes del {date} para no perder el acceso.",
     agent: "No se pudo cobrar el plan de esta cuenta. Pedile a un administrador que actualice la tarjeta antes del {date}.",
     update: "Actualizar la tarjeta",
+    blockedTitle: "No pudimos cobrar tu plan",
+    blockedAdmin: "La cuenta está en pausa hasta que se pague. Actualizá la tarjeta y se abre sola; tus conversaciones y datos quedan guardados.",
+    blockedAgent: "La cuenta está en pausa porque no se pudo cobrar el plan. Pedile a un administrador que actualice la tarjeta.",
   },
   choose: {
     title: "Elegí un plan",

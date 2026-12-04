@@ -222,9 +222,18 @@ async def handle_webhook(
 
 
 async def trial_used(session: AsyncSession, account_id: int) -> bool:
-    """Whether the account already had its free trial (one per account)."""
+    """Whether the free trial is gone: one per account, and none for an
+    account that already had a subscription in Polar (paid without a trial,
+    or owing a renewal: a new plan must not be a free month)."""
     sub = await subscription_for(session, account_id)
-    return sub is not None and sub.trial_used
+    return sub is not None and (sub.trial_used or bool(sub.external_subscription_id))
+
+
+async def payment_pending(session: AsyncSession, account_id: int) -> bool:
+    """A renewal charge failed and Polar is still retrying it: the way out
+    is the card in Polar's portal, not a second subscription."""
+    sub = await subscription_for(session, account_id)
+    return sub is not None and sub.status == "past_due"
 
 
 # A renewal that failed keeps the account open this long (owner,
@@ -412,6 +421,7 @@ __all__ = [
     "credit_purchases",
     "handle_webhook",
     "has_paid_access",
+    "payment_pending",
     "plan_allows",
     "plan_allows_calls",
     "plan_allows_inbox_channel",

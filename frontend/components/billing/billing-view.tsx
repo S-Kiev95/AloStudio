@@ -89,7 +89,7 @@ export function BillingView({ accountId }: { accountId: string }) {
 
       {notAdmin ? (
         <p className="text-sm text-fg-muted">{t("billing.adminOnly")}</p>
-      ) : status.data && !status.data.has_access ? (
+      ) : status.data && !status.data.has_access && status.data.status !== "past_due" ? (
         <section className="space-y-3">
           <h3 className="text-lg font-medium text-fg">{t("billing.plans.title")}</h3>
           <PlanPicker accountId={accountId} />

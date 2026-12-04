@@ -49,6 +49,7 @@ export function SubscriptionGate({
       </>
     );
   }
+  if (status.data.status === "past_due") return <PastDueBlocked accountId={accountId} />;
   return <ChoosePlan accountId={accountId} />;
 }
 
@@ -74,6 +75,38 @@ function PastDueBanner({ accountId, until }: { accountId: string; until: number 
         <Button
           type="button"
           size="sm"
+          loading={opening}
+          onClick={() => {
+            setOpening(true);
+            void openBillingPortal(accountId).catch(() => setOpening(false));
+          }}
+        >
+          {t("billing.pastDue.update")}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+/** The grace ran out while Polar still retries the renewal: paying it (the
+ *  card in Polar's portal) opens the account again; a new plan would be a
+ *  second subscription, so the plans are not offered. */
+function PastDueBlocked({ accountId }: { accountId: string }) {
+  const t = useT();
+  const isAdmin = useIsAccountAdmin(accountId);
+  const [opening, setOpening] = useState(false);
+
+  return (
+    <div className="mx-auto max-w-xl space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-xl font-medium text-fg">{t("billing.pastDue.blockedTitle")}</h2>
+        <p className="text-sm text-fg-muted">
+          {t(isAdmin ? "billing.pastDue.blockedAdmin" : "billing.pastDue.blockedAgent")}
+        </p>
+      </div>
+      {isAdmin ? (
+        <Button
+          type="button"
           loading={opening}
           onClick={() => {
             setOpening(true);
