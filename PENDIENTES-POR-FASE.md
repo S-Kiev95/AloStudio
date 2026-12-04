@@ -731,6 +731,29 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     últimas frases como resumen (`promised_a_person`, `last_lines`).
   - **Para el agente A:** toqué `app/voice/bot.py` y
     `app/domains/calls/voice.py` (reglas, aviso del correo, las dos funciones).
+- **Cuarta llamada de prueba (2026-12-04, llamada 26):** 120 s, US$ 0,044
+  (0,022 por minuto). Cortó sola cuando el cliente lo pidió y creó la
+  oportunidad. Dijo «te paso con una persona» sin derivar (el cliente
+  después pidió que no). **El correo, otra vez:** lo deletreó bien al final,
+  el cliente confirmó y no usó `save_contact_details` (tercera vez).
+- **A planificar más adelante (pedido del dueño, 2026-12-04): un agente de
+  voz que se adapte.** El correo es solo un caso: en el día a día una
+  llamada toma muchos caminos y tapar cada uno con una regla más no
+  escala. Evaluar una base de agentes que planifique, verifique que hizo
+  lo que dice y se adapte: **Strands Agents**, **LangGraph**, o un agente
+  que escriba su código y cree sus herramientas en el momento. Lo que hay
+  que tener en cuenta, sacado de las cuatro llamadas de prueba:
+  - Fallas típicas: decir que hizo algo sin hacerlo (guardar, inscribir),
+    no usar la herramienta de cortar tras despedirse, prometer contacto
+    sin derivar. Las reglas en el texto no alcanzaron; lo que sí anduvo
+    fue código alrededor del modelo (cortar tras despedida y silencio,
+    derivar si prometió contacto).
+  - Costo y demora: Gemini Live hoy cuesta US$ 0,02–0,03 por minuto y
+    contesta en el momento; lo que se agregue tiene que entrar ahí (una
+    llamada no aguanta segundos de pensar entre turnos).
+  - Riesgo: un agente que crea herramientas en vivo necesita límites
+    claros (qué puede tocar del CRM, la agenda y los mensajes).
+  - Por ahora queda como está: reglas + las dos redes en código.
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los
