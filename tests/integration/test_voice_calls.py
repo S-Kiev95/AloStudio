@@ -248,6 +248,7 @@ async def test_the_voice_process_answers_and_meta_gets_its_sdp(
     assert "una o dos frases cortas" in instructions
     # A goodbye is never put on hold for a person, and nothing is "done" unless a tool did it.
     assert "el_cliente_se_va en true" in instructions
+    assert "terminar_llamada en ese mismo turno" in instructions
     assert "Nunca digas que algo quedó hecho" in instructions
     actions = [json.loads(c.request.content)["action"] for c in meta.calls]
     assert actions == ["pre_accept", "accept"]
@@ -430,9 +431,7 @@ async def test_the_call_keeps_what_was_said_and_what_it_cost(
 # ---------------------------------------------------------------------------
 # Sobre el negocio, said once for every AI of the account
 # ---------------------------------------------------------------------------
-async def test_admins_write_what_the_business_is_and_everybody_reads_it(
-    client, db_session, seeded
-):
+async def test_admins_write_what_the_business_is_and_everybody_reads_it(client, db_session, seeded):
     url = f"/api/v1/accounts/{seeded['account'].id}/business_profile"
     admin_h = await _headers(db_session, seeded["admin"])
     agent_h = await _headers(db_session, seeded["agent"])

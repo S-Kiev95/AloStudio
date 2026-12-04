@@ -712,6 +712,25 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     «ve corta» / «be larga» (por teléfono suenan igual). **Para el agente
     A:** toqué otra vez `app/voice/bot.py` y la regla del CRM en
     `app/domains/calls/voice.py`.
+- **Tercera llamada de prueba (2026-12-04, llamada 25, rama
+  `fix/voz-cierre-y-correo`):** 133 s, US$ 0,073 (0,032 por minuto).
+  - **El deletreo mejoró:** «ve corta», repitió el correo entero corregido y
+    preguntó antes de guardarlo.
+  - **Pero no lo guardó y dijo que sí:** «El correo ya estaba guardado»
+    (el contacto tenía otro correo, mal). Ahora la regla dice que solo diga
+    que guardó un dato si `save_contact_details` respondió bien, y si el
+    contacto ya tiene correo le avisa que puede estar mal y que lo guarde
+    igual (sin pasarle el correo al modelo).
+  - **No cortó tras despedirse:** el cliente tuvo que decir «tenés que colgar».
+    Red en código: si el turno de la IA termina en despedida (sin pregunta) y
+    el cliente queda 4 s callado, corta sola (`said_goodbye`,
+    `watch_goodbye`). La regla ahora pide `terminar_llamada` en el mismo turno.
+  - **Prometió sin derivar:** «una persona del equipo te contactará» sin
+    `derivar_a_persona`, y nadie se enteraba. Red en código: al terminar la
+    llamada, si la IA prometió contacto y no derivó, se deriva con las
+    últimas frases como resumen (`promised_a_person`, `last_lines`).
+  - **Para el agente A:** toqué `app/voice/bot.py` y
+    `app/domains/calls/voice.py` (reglas, aviso del correo, las dos funciones).
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los
