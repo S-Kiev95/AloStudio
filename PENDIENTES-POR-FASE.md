@@ -161,18 +161,18 @@ anota en esta sección y lo decide el dueño.
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios (**más adelante**, dueño 2026-12-01) |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01) |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
-| F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16) |
+| F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13); faltan audios e imágenes |
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC sigue con OpenAI hasta que use autorespuestas o Help Center |
-| F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta. Laya más adelante, solo con etiquetas de personas |
+| F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
 | F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13 (falta WhatsApp, agente A) |
 | F12 Grafos | B | Para más adelante: el dueño prefiere hacerla cuando la app esté lista (2026-11-13) |
 | F13 Multi-idioma | B | Hecha (2026-11-12), en CTC (2026-11-13): 7 idiomas, correos, avisos y errores traducidos. Cerrada (2026-11-22): CTC tiene `aviso_derivacion` aprobada en español y todos sus usuarios usan español; las otras variantes se cargan el día que entre un agente en otro idioma (`docs/whatsapp-aviso-derivacion.md`) |
-| F14 Foto del contacto | B | Hecha (2026-11-12), en CTC (2026-11-13); falta probarla con Meta real |
+| F14 Foto del contacto | B | Hecha (2026-11-12), en CTC (2026-11-13); probada con Meta real el 2026-12-04 |
 | F15 Canal de aviso por agente | A | Idea; esperando la opinión de los agentes de CTC |
 | F16 Plugins de e-commerce | — | Idea muy a futuro (2026-11-14), detalle en `PLAN.fases-futuras.md` |
 | F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): la redirección /google-calendar/callback ya está en el cliente «AloStudio web» del proyecto AloStudio (revisado el 2026-12-01); falta probarlo con una cuenta real desde Mi perfil. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
-| F18 Predicciones con ML | B | **Etapa 1 hecha (2026-11-30):** TimesFM 2.5 predice las conversaciones por día (14 días) y por hora (próxima semana), probadas contra repetir la semana anterior; banda en Inicio y Reportes. Faltan gastos a fin de mes, mejor hora para publicar, turnos, Meta Ads y avisos de picos; detalle abajo |
+| F18 Predicciones con ML | B | **Etapas 1 a 8 hechas (2026-11-30 a 2026-12-03):** conversaciones por día y por hora con TimesFM 2.5, aciertos y redes, gasto a fin de mes, días fuera de lo normal, resumen en palabras, espera de la primera respuesta, mañana y el fin de semana, y respuestas a campañas. Faltan mejor hora para publicar, rendimiento de una publicación, turnos, Meta Ads y contactos que se enfrían (casi todo espera datos de CTC); detalle abajo |
 | F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. Falta: cargar los topes en los productos de Polar producción, exportación de datos de la cuenta (no existe todavía) y decidir un plazo para las consultas viejas. Tesseract instalado en staging; en CTC falta al llevarlo. Plan en `PLAN.fases-futuras.md` |
 
 ### Reglas para no pisarse
@@ -659,7 +659,14 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   1.000 tokens de audio por respuesta (~40 s, `MAX_REPLY_TOKENS` en
   `app/voice/bot.py`) para que un monólogo no se dispare. **Para el agente A:**
   toqué `app/domains/calls/voice.py` (la regla) y `app/voice/bot.py` (el tope).
-  Falta medir en staging cuánto baja el gasto por llamada.
+  Falta medir en staging cuánto baja el gasto por llamada, con una llamada
+  de prueba nueva. **Línea de base (2026-12-03, Gemini 4 Live, antes del
+  cambio):** 109 s → US$ 0,082 (35.938 tokens de entrada, 2.748 de salida)
+  y 85 s → US$ 0,042; ~US$ 0,03–0,045 por minuto. Lo que más pesa es la
+  entrada (~60 %): en cada turno Gemini vuelve a leer las instrucciones
+  (negocio, productos, centro de ayuda) y la charla entera. Si después de
+  medir hace falta bajar más, lo siguiente es acortar esas instrucciones o
+  la compresión de contexto de Gemini Live.
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los
@@ -1151,6 +1158,15 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
 - **Falta:** juntar etiquetas en la pestaña Etiquetar y, con los
   resultados, decidir si las decisiones pasan a hacer algo (sugerir o
   asignar equipo, prioridad). Laya cuando haya suficientes etiquetas.
+- **CTC al 2026-12-04:** 440 decisiones de la IA en 72 conversaciones
+  (desde el 21/11, `openai/gpt-oss-20b` casi todas), ninguna etiqueta de
+  personas. Intención: inscripción 29, otro 10, precios 6, horarios 3.
+  Urgencia: media 88, baja 39, alta 3. La prioridad la puso la IA en 72
+  conversaciones y las personas la cambiaron en 2 (de media a urgente las
+  dos): poca corrección, pero sin etiquetas no se sabe si es acierto o que
+  nadie la mira. No se etiqueta por la gente: Laya se entrena solo con
+  etiquetas de personas. Para medir hacen falta unas 30 conversaciones
+  etiquetadas por Sofía o Yamila (unos 15 minutos).
 - **En CTC desde el 2026-11-15** (panel compilado a las 22:05): falta
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la
@@ -1450,10 +1466,13 @@ Detalle en `PLAN.i18n.md`.
   Bandeja, el panel del contacto y la lista de Contactos, y cae a las
   iniciales si no hay o no carga. Las iniciales ya ignoran símbolos y lo que
   va entre paréntesis ("Lucía Pereira (demo)" da "LP").
-- **Falta probarlo con Meta real** (en develop o CTC): que el Graph devuelva
-  `profile_pic` con los permisos actuales. Antes de la revisión de la app,
-  Meta solo responde por personas con rol en la app; sin foto quedan las
-  iniciales, sin error.
+- **Probado con Meta real en CTC (2026-12-04, solo lectura):** con el
+  token que se renovó el 2026-12-03, el Graph devuelve `profile_pic` para
+  los 2 contactos con rol en la app (uno de Messenger, uno de Instagram);
+  para los otros 3 de Messenger responde «Object … does not exist» (código
+  100/33), lo esperado con acceso estándar. Ninguno tiene foto guardada
+  todavía porque el intento anterior falló y quedó marcado: el cron diario
+  la baja cuando pasen los 7 días desde ese intento.
 - Los contactos viejos reciben foto en la primera corrida del cron después
   de desplegar, si escribieron en los últimos 30 días.
 - WhatsApp sigue con iniciales (la API no da la foto). Gravatar para email:
@@ -1844,13 +1863,20 @@ Detalle en `PLAN.i18n.md`.
   chats); las dos están en las 4 bandejas.
 - **Revisiones de Meta de CTC y de Skiev:** los borradores están listos; los
   envía el dueño. Después, borrar el contenido de prueba en Meta.
+  **CTC (2026-12-04):** la revisión anterior se rechazó entera (faltaba el
+  video en cada permiso). El 2026-12-03 se reconectó Instagram por Facebook
+  Login con la app de CTC (token renovado) y se empezó a grabar el video,
+  pero quedó en pausa por decisión del dueño: primero le pide al director
+  una publicación real, porque publicar o comentar de prueba en la red de
+  la empresa lo ve su público. Recorrido del video (panel en inglés):
+  Instagram → Connection → Facebook Login → «Editar configuración» en Meta
+  (negocio, página, cuentas, permisos) → comentario, mensaje directo de
+  Instagram y de Messenger contestados desde el panel. Detener ffmpeg con
+  `q`, no matándolo (el 2026-12-03 se perdió la grabación por eso).
 - **Bot de CTC:** las frases que nunca debe decir (`never_say_phrases`)
   siguen sin cargar hasta que el dueño lo confirme con el director.
 - **Capacitación del 11/11:** abrir el PPTX en PowerPoint antes, nunca se
   probó ahí.
-- **Tests de webhooks** (`test_webhooks_router.py`): dos fallan cuando hay
-  Redis al alcance, porque la entrega se encola en el worker. Hacer que el
-  test fuerce la entrega inmediata.
 - **Colores con transparencia** (`bg-x/NN` sobre colores del tema) — **resuelto
   en `feat/neon-ux` (2026-11-23):** canales `--*-rgb` en `frontend/app/globals.css`
   y `rgb(var(--*-rgb) / <alpha-value>)` en `frontend/tailwind.config.ts` (repara
