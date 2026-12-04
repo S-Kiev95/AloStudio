@@ -270,10 +270,17 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   2026-11-28)**: la renovación del 2026-11-26 falló, los webhooks de Polar se
   aplicaron y la cuenta "Prueba Polar" quedó en `past_due` desde las 16:39 UTC,
   con acceso hasta el **2026-12-03 16:39 UTC** (13:39 de Uruguay). Polar
-  coincide y sigue reintentando el cobro. **Falta:** después de esa hora,
-  comprobar que la cuenta se bloquee (pantalla de elegir plan); después
-  archivar el producto diario en Polar. El aviso del panel no se vio en
-  pantalla (hay que entrar con esa cuenta).
+  coincide y sigue reintentando el cobro. **Bloqueo comprobado (agente A,
+  2026-12-04):** `past_due_at` no se movió con los webhooks diarios, el
+  acceso venció a la hora prevista, toda ruta del panel responde **402**
+  `subscription_required` y Facturación sigue abierta para el administrador
+  (para pagar). Producto diario archivado en Polar (ya no sale en los planes).
+  Ojo: en `past_due` Polar crea una orden impaga por período (con el plan
+  diario, 9 al 2026-12-04; con uno mensual sería una por mes). **Falta:**
+  (1) ver en pantalla el aviso y la pantalla de elegir plan, entrando con la
+  cuenta «Prueba Polar» (el dueño, con su contraseña); (2) el **2026-12-17**
+  Polar deja de reintentar (21 días) y cancela: comprobar que la cuenta pase
+  a `canceled`, siga en 402 y no pierda datos.
 - Landing con sección de precios: no la hace el agente A; se la pedimos a
   Neon cuando el dueño diga.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
