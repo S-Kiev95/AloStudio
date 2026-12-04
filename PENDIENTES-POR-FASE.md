@@ -692,6 +692,26 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   2026-12-03 en staging no reinició `alostudio-voice`, así que el tope de
   1.000 tokens no estaba activo en esta llamada: al desplegar algo de
   `app/voice/` hay que reiniciar también ese servicio.
+- **Segunda prueba del dueño (2026-12-04, staging, ya con el arreglo y el
+  tope activo, rama `fix/voz-correo-y-despedida`):** dos llamadas.
+  - **Gasto: bajó ~40 %.** 57 s → US$ 0,023 (0,024 por minuto) y 103 s →
+    US$ 0,035 (0,020 por minuto), contra 0,030–0,045 antes. Bajan la salida
+    y también la entrada (13.987 tokens en 103 s contra 35.938 en 109 s):
+    con respuestas cortas hay menos charla que releer en cada turno.
+  - **Cortar: anda.** Con «mejor cuelga la llamada» derivó con
+    `el_cliente_se_va`, no dejó al cliente en espera y cortó sola. En la
+    otra llamada («quiero anotarme»), en horario, pasó la llamada en vivo
+    como corresponde.
+  - **Ya no promete:** dijo «registré tu interés», no la inscripción.
+  - **Faltaba:** (1) cortaba en medio de la despedida: esperaba 3 s fijos
+    después de `terminar_llamada` y la IA suele llamarla mientras habla.
+    Ahora espera a que lleve 1 s callada (como mucho 15 s) y 1,5 s más
+    (`goodbye_said`). (2) No guardó el correo corregido: el cliente corrigió
+    «be larga» por «ve corta» y la IA siguió sin repetirlo ni guardarlo.
+    Ahora repite el correo entero corregido, pregunta y lo guarda, y deletrea
+    «ve corta» / «be larga» (por teléfono suenan igual). **Para el agente
+    A:** toqué otra vez `app/voice/bot.py` y la regla del CRM en
+    `app/domains/calls/voice.py`.
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los

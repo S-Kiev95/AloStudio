@@ -556,8 +556,11 @@ def _tool_rules(row: CallInboxSettings) -> list[str]:
         rules.append(
             "- Si el cliente te dice su nombre o su email, guardalo con "
             "save_contact_details. El email, primero repetilo letra por letra y guardalo "
-            "solo cuando el cliente diga que está bien; si después lo corrige, guardá el "
-            "corregido. «V corta» es la V y «b larga» es la B. "
+            "solo cuando el cliente diga que está bien. Si te corrige una letra, repetí el "
+            "email entero ya corregido, preguntá de nuevo y guardalo cuando diga que sí: "
+            "nunca sigas adelante sin guardarlo. Por teléfono la V y la B suenan igual: "
+            "al deletrear decí «ve corta» o «be larga», y si el cliente dice «ve corta» es "
+            "la V. "
             "Si muestra interés concreto en comprar, creá una oportunidad con "
             "create_opportunity. Podés mover su etapa con set_contact_stage o poner una "
             "etiqueta con add_label cuando corresponda, solo de las que ya existen."
