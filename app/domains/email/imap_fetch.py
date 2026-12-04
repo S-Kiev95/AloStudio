@@ -214,6 +214,15 @@ async def fetch_inbox_once(
                         channel.id,
                         uid,
                     )
+    except (OSError, TimeoutError, aioimaplib.Abort) as exc:
+        # The server stopped answering mid-session (Gmail's SEARCH does,
+        # now and then). Like a failed connect: what is still unread stays
+        # unread and the next poll takes it — not an error worth an alarm.
+        log.warning(
+            "email.imap.session_failed channel_id=%s error=%r",
+            channel.id,
+            exc,
+        )
     finally:
         # Best-effort logout: a dead socket must not sink an otherwise
         # successful poll.
