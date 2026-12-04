@@ -195,7 +195,11 @@ function Setup({ accountId }: { accountId: string }) {
                 />
                 <span>
                   <span className="block text-sm font-medium text-fg">
-                    {p === "api" ? t("decisions.providerApi") : t("decisions.providerLocal")}
+                    {p === "api"
+                      ? t("decisions.providerApi")
+                      : t("decisions.providerLocal", {
+                          model: settings.data?.models?.local ?? "Groq",
+                        })}
                     {settings.data?.providers && !settings.data.providers[p] ? (
                       <span className="ml-2 text-xs font-normal text-warning">
                         {t("decisions.unavailable")}
