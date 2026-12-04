@@ -244,6 +244,8 @@ async def test_the_voice_process_answers_and_meta_gets_its_sdp(
     assert f"«Hola, CTC Salto. {t(DEFAULT_LOCALE, 'calls.ai.disclaimer')}»" in instructions
     assert "Las inscripciones abren en marzo." in instructions
     assert "Lucía Pereira" in instructions
+    # Gemini bills every spoken second: one or two short sentences a turn.
+    assert "una o dos frases cortas" in instructions
     actions = [json.loads(c.request.content)["action"] for c in meta.calls]
     assert actions == ["pre_accept", "accept"]
     assert json.loads(meta.calls.last.request.content)["session"]["sdp"] == ANSWER
