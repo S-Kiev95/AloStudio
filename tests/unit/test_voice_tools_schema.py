@@ -27,3 +27,11 @@ def test_only_the_known_tools_reach_gemini():
     assert [s.name for s in schemas] == ["book_appointment"]
     assert schemas[0].properties == {"starts_at": {"type": "string"}}
     assert schemas[0].required == ["starts_at"]
+
+
+def test_handoff_can_skip_the_live_pass_when_the_customer_leaves():
+    from app.voice.bot import HANDOFF
+
+    assert HANDOFF.properties["el_cliente_se_va"]["type"] == "boolean"
+    # Optional: the AI only sends it when the customer is saying goodbye.
+    assert "el_cliente_se_va" not in HANDOFF.required

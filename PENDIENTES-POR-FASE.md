@@ -668,6 +668,30 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   (negocio, productos, centro de ayuda) y la charla entera. Si después de
   medir hace falta bajar más, lo siguiente es acortar esas instrucciones o
   la compresión de contexto de Gemini Live.
+- **Llamada de prueba del dueño (2026-12-04, staging, agente B, rama
+  `fix/voz-cortar-y-correo`):** 131 s, US$ 0,073 (US$ 0,033 por minuto;
+  las dos anteriores, 0,045 y 0,030): con tres llamadas no alcanza para
+  decir cuánto bajó. Las respuestas ya salieron cortas. Problemas:
+  1. **No cortó.** El cliente dijo «podés colgar», la IA se despidió y
+     recién después usó `derivar_a_persona` (inscripción y pago). Como era
+     horario de atención, la llamada quedó en espera para una persona que
+     nadie atendió, hasta que el cliente cortó. Ahora la regla es derivar
+     antes de despedirse, y `derivar_a_persona` tiene `el_cliente_se_va`: si
+     es true no se pasa en vivo, una persona lo contacta por WhatsApp y la
+     IA corta.
+  2. **Guardó mal el correo.** Lo guardó antes de que el cliente lo
+     confirmara («ezequiel58@…» sin la v) y no guardó la corrección. Ahora
+     lo repite letra por letra, lo guarda solo cuando el cliente dice que
+     está bien y vuelve a guardarlo si lo corrige; «v corta» es la V.
+  3. **Prometió de más:** «ya registré tu inscripción». Ahora no puede
+     decir que algo quedó hecho si no lo hizo una herramienta.
+  4. Tardó ~30 s en atender: es lo esperado con «Atender si nadie contesta»
+     (`ai_mode = no_answer`).
+  **Para el agente A:** toqué `app/voice/bot.py` (el parámetro) y
+  `app/domains/calls/voice.py` (las reglas). Además, el despliegue del
+  2026-12-03 en staging no reinició `alostudio-voice`, así que el tope de
+  1.000 tokens no estaba activo en esta llamada: al desplegar algo de
+  `app/voice/` hay que reiniciar también ese servicio.
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los
@@ -1168,6 +1192,27 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
   nadie la mira. No se etiqueta por la gente: Laya se entrena solo con
   etiquetas de personas. Para medir hacen falta unas 30 conversaciones
   etiquetadas por Sofía o Yamila (unos 15 minutos).
+- **Medición (2026-12-04, agente B, a pedido del dueño):** las chicas no
+  van a etiquetar, así que etiqueté 30 conversaciones de CTC desde el panel
+  con la sesión del dueño (quedan a su nombre; si algún día se entrena Laya
+  con ellas, aprende mi criterio). Coincidencia con la IA (Ajustes →
+  Clasificación → Resultados): **sentimiento 87 %** (26 de 30), **equipo
+  57 %** (17 de 30), **intención 39 %** (7 de 18) y **urgencia 33 %** (10
+  de 30). Por qué tan baja en dos:
+  - **Intención:** falta una opción «información general». La mayoría
+    escribe «Quiero más información» o pregunta qué carreras hay; la IA lo
+    pone como «inscripción» y yo como «otro». Sumar la opción
+    `informacion` («Pide información general de carreras o cursos») en
+    Ajustes → Clasificación lo arreglaría sin tocar código.
+  - **Urgencia:** la IA decide cuando el cliente escribe (todavía sin
+    respuesta: «media») y yo etiqueté el estado de hoy (ya contestada:
+    «baja»). Medida así no es justa; para medirla bien hay que etiquetar
+    conversaciones recién llegadas, antes de que alguien conteste.
+  - **Equipo:** la IA reparte mitad «marketing & ventas» y mitad
+    «ninguno»; casi todas son de gente interesada en cursos (ventas).
+  - Lo que no hay que soltar: #31 y #128 piden que no les manden más
+    mensajes (la de #31 enojada); #147 quedó derivada a una persona sin
+    respuesta, y #152 y #33 tienen una pregunta sin contestar.
 - **En CTC desde el 2026-11-15** (panel compilado a las 22:05): falta
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la

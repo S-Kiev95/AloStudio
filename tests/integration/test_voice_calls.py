@@ -246,6 +246,9 @@ async def test_the_voice_process_answers_and_meta_gets_its_sdp(
     assert "Lucía Pereira" in instructions
     # Gemini bills every spoken second: one or two short sentences a turn.
     assert "una o dos frases cortas" in instructions
+    # A goodbye is never put on hold for a person, and nothing is "done" unless a tool did it.
+    assert "el_cliente_se_va en true" in instructions
+    assert "Nunca digas que algo quedó hecho" in instructions
     actions = [json.loads(c.request.content)["action"] for c in meta.calls]
     assert actions == ["pre_accept", "accept"]
     assert json.loads(meta.calls.last.request.content)["session"]["sdp"] == ANSWER
