@@ -3,13 +3,14 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ThemeProvider } from "next-themes";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ConfirmDialogProvider } from "@/components/ui/confirm-dialog";
 import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages/es";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { makeQueryClient } from "@/lib/query";
+import { listenForClientErrors } from "@/lib/report-error";
 
 /**
  * App-wide client providers. TanStack Query holds all server state;
@@ -27,6 +28,7 @@ export function Providers({
   children: ReactNode;
 }) {
   const [queryClient] = useState(makeQueryClient);
+  useEffect(() => listenForClientErrors(), []);
 
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
