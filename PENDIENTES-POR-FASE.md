@@ -411,10 +411,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      video se agregó sin avisos (y después se quitó), 15 categorías y Analytics.
   2. ~~Verificar el canal por teléfono~~: hecho el 2026-11-28; `thumbnails.set`
      ya acepta la miniatura (probado en el video de prueba).
-  3. **CTC:** sumar `https://alostudio.ctcsalto.edu.uy/api/v1/publishing/oauth/callback`
-     en el cliente «AloStudio web» de Google Cloud, cargar en CTC el cliente de
-     Google y `PUBLISHING_OAUTH_REDIRECT_URI`, y desplegar una noche (pasar
-     `develop` a `main`).
+  3. ~~CTC~~: **CTC no va a tener YouTube por ahora (dueño, 2026-12-04)**; es
+     solo para AloStudio. Si algún día lo tiene: CTC no usa «AloStudio web»
+     sino su propio cliente de Google (`48627373480-…`, el de «Entrar con
+     Google»), en un proyecto de otra cuenta; ahí habría que activar las APIs
+     de YouTube y sumar los permisos.
   4. ~~Publicar la app en Google~~: **en producción desde el 2026-11-30**
      (agente B, con Chrome). Información de la marca: página principal,
      privacidad y términos en `https://vmi3426238.tail34088e.ts.net/`
