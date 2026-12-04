@@ -1192,6 +1192,27 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
   nadie la mira. No se etiqueta por la gente: Laya se entrena solo con
   etiquetas de personas. Para medir hacen falta unas 30 conversaciones
   etiquetadas por Sofía o Yamila (unos 15 minutos).
+- **Medición (2026-12-04, agente B, a pedido del dueño):** las chicas no
+  van a etiquetar, así que etiqueté 30 conversaciones de CTC desde el panel
+  con la sesión del dueño (quedan a su nombre; si algún día se entrena Laya
+  con ellas, aprende mi criterio). Coincidencia con la IA (Ajustes →
+  Clasificación → Resultados): **sentimiento 87 %** (26 de 30), **equipo
+  57 %** (17 de 30), **intención 39 %** (7 de 18) y **urgencia 33 %** (10
+  de 30). Por qué tan baja en dos:
+  - **Intención:** falta una opción «información general». La mayoría
+    escribe «Quiero más información» o pregunta qué carreras hay; la IA lo
+    pone como «inscripción» y yo como «otro». Sumar la opción
+    `informacion` («Pide información general de carreras o cursos») en
+    Ajustes → Clasificación lo arreglaría sin tocar código.
+  - **Urgencia:** la IA decide cuando el cliente escribe (todavía sin
+    respuesta: «media») y yo etiqueté el estado de hoy (ya contestada:
+    «baja»). Medida así no es justa; para medirla bien hay que etiquetar
+    conversaciones recién llegadas, antes de que alguien conteste.
+  - **Equipo:** la IA reparte mitad «marketing & ventas» y mitad
+    «ninguno»; casi todas son de gente interesada en cursos (ventas).
+  - Lo que no hay que soltar: #31 y #128 piden que no les manden más
+    mensajes (la de #31 enojada); #147 quedó derivada a una persona sin
+    respuesta, y #152 y #33 tienen una pregunta sin contestar.
 - **En CTC desde el 2026-11-15** (panel compilado a las 22:05): falta
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la
