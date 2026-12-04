@@ -644,6 +644,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   derivó a una persona. **Para el agente A:** `_product_named`
   (`ai_agent/tools.py`) ahora acepta un único producto que coincida sin
   acentos ni «(…)», y si no encuentra nombra los que hay. CTC sigue sin IA de voz.
+- **Respuestas de voz más cortas (agente B, 2026-12-03, rama
+  `feat/voz-respuestas-cortas`):** Gemini cobra cada segundo que habla y 4 Live
+  contesta ~50 % más largo. La regla de las instrucciones pasa a «una o dos
+  frases cortas (unas 30 palabras como máximo)», decir lo principal y
+  preguntar si sigue, sin repetir lo que dijo el cliente. Además un tope de
+  1.000 tokens de audio por respuesta (~40 s, `MAX_REPLY_TOKENS` en
+  `app/voice/bot.py`) para que un monólogo no se dispare. **Para el agente A:**
+  toqué `app/domains/calls/voice.py` (la regla) y `app/voice/bot.py` (el tope).
+  Falta medir en staging cuánto baja el gasto por llamada.
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los

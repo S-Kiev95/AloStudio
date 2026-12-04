@@ -58,6 +58,10 @@ log = logging.getLogger(__name__)
 
 # Latin American Spanish; the instructions ask for rioplatense.
 LANGUAGE = "es-US"
+# Gemini bills every second it speaks (~25 audio tokens a second), and the
+# Live models ramble (4 Live ~50 % more than 3.8). The instructions ask for
+# one or two sentences; this caps a runaway turn at ~40 s.
+MAX_REPLY_TOKENS = 1000
 # Let the goodbye finish playing before hanging up.
 HANGUP_DELAY_SECONDS = 3.0
 # Before passing the call on: how long the AI may take to say it does.
@@ -286,6 +290,7 @@ async def start_call(
             voice=voice,
             language=LANGUAGE,
             system_instruction=instructions,
+            max_tokens=MAX_REPLY_TOKENS,
         ),
         tools=ToolsSchema(standard_tools=[HANDOFF, HANGUP, *extra]),
     )
