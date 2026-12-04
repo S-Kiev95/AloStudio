@@ -25,6 +25,9 @@ export const billing: Strings<typeof es> = {
     admin: "Não conseguimos cobrar seu plano. Atualize o cartão antes de {date} para não perder o acesso.",
     agent: "Não foi possível cobrar o plano desta conta. Peça a um administrador que atualize o cartão antes de {date}.",
     update: "Atualizar cartão",
+    blockedTitle: "Não conseguimos cobrar seu plano",
+    blockedAdmin: "A conta está pausada até o pagamento. Atualize o cartão e ela volta a abrir; suas conversas e dados ficam guardados.",
+    blockedAgent: "A conta está pausada porque não foi possível cobrar o plano. Peça a um administrador que atualize o cartão.",
   },
   choose: {
     title: "Escolha um plano",

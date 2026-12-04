@@ -25,6 +25,9 @@ export const billing: Strings<typeof es> = {
     admin: "Wir konnten deinen Tarif nicht abbuchen. Aktualisiere die Karte vor dem {date}, um den Zugang zu behalten.",
     agent: "Der Tarif dieses Kontos konnte nicht abgebucht werden. Bitte einen Administrator, die Karte vor dem {date} zu aktualisieren.",
     update: "Karte aktualisieren",
+    blockedTitle: "Wir konnten deinen Tarif nicht abbuchen",
+    blockedAdmin: "Das Konto ist pausiert, bis bezahlt ist. Aktualisiere die Karte, dann öffnet es sich wieder; deine Unterhaltungen und Daten bleiben erhalten.",
+    blockedAgent: "Das Konto ist pausiert, weil der Tarif nicht abgebucht werden konnte. Bitte einen Administrator, die Karte zu aktualisieren.",
   },
   choose: {
     title: "Wähle einen Tarif",

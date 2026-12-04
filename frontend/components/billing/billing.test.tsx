@@ -136,6 +136,15 @@ describe("SubscriptionGate", () => {
     expect(screen.getByRole("button", { name: "Actualizar la tarjeta" })).toBeEnabled();
   });
 
+  it("con el pago atrasado y el plazo vencido pide la tarjeta, no otro plan", async () => {
+    server.use(...handlers({ billing: { status: "past_due", has_access: false, access_until: null } }));
+    renderGate();
+    expect(await screen.findByRole("heading", { name: "No pudimos cobrar tu plan" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Actualizar la tarjeta" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Elegir/ })).toBeNull();
+    expect(screen.queryByText("contenido")).toBeNull();
+  });
+
   it("en una instalación propia no pregunta por el plan", async () => {
     server.use(...handlers({ multitenant: false }));
     renderGate();
