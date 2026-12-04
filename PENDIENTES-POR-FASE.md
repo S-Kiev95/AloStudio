@@ -230,6 +230,10 @@ anota en esta sección y lo decide el dueño.
     una corrida suelta por día (15 s de timeout con la CPU ocupada) y la
     siguiente sigue donde quedó, sin perder mensajes; hoy no hay mensajes
     pendientes. Es un `warning`, no llega a GlitchTip como error.
+    El `TimeoutError` de IMAP era Gmail sin contestar un SEARCH (9 de ~35.700
+    vueltas, sin perder correo: lo no leído entra en la vuelta siguiente).
+    Arreglado el 2026-12-04 (`7a4454f`): a mitad de la sesión se registra como
+    aviso, igual que al conectar, y ya no sube a GlitchTip como error.
 - **Etapa 1 hecha en CTC (agente B, 2026-12-02):** la misma pila en
   `/opt/observabilidad` (dueño root, red del host, todo en 127.0.0.1, ~0,8 GB).
   Grafana en `127.0.0.1:3300` y GlitchTip en `127.0.0.1:8300`; CTC no tiene
