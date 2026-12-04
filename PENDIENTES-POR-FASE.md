@@ -237,8 +237,15 @@ anota en esta sección y lo decide el dueño.
 - **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
   `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el `.env` de observabilidad
   (staging y CTC); sin eso las alertas solo se ven en Grafana.
-- **Falta:** errores del panel (Next.js) a GlitchTip; etapas 3 a 5 (el
-  Guardián y el Soporte).
+- **Hecho (rama `feat/vigilante-errores-panel`):** errores del panel a
+  GlitchTip. El navegador nunca ve el DSN: el panel manda lo que se rompió
+  (pantallas de error, errores sin atrapar y promesas caídas) a
+  `POST /api/v1/client_errors`, y el backend lo reenvía con su propio
+  cliente, etiquetado `component=frontend`. Solo con sesión iniciada, 10 por
+  minuto por persona, una vez cada error por carga de página. Solo viaja la
+  ruta (sin `?…`), y se tapan correos, números largos y credenciales.
+  Archivos nuevos: `app/api/client_errors.py` y `frontend/lib/report-error.ts`.
+- **Falta:** etapas 3 a 5 (el Guardián y el Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 

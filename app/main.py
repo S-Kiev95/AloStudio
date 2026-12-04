@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.routing import Route
 
+from app.api.client_errors import router as client_errors_router
 from app.api.health import router as health_router
 from app.core.cable import router as cable_router
 from app.core.config import get_settings
@@ -222,6 +223,7 @@ def create_app() -> FastAPI:
 
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health_router)
+    app.include_router(client_errors_router)
     app.include_router(accounts_router)
     app.include_router(auth_router)
     # SSO bridge from Postiz (own extension, not a Chatwoot mirror).
