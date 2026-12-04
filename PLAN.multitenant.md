@@ -573,6 +573,9 @@ créditos.
   checkout va con `allow_trial: false`. Para quien abre otra cuenta con el
   mismo correo o la misma tarjeta: prender **Prevent trial abuse** en Polar
   (Ajustes de la organización → Suscripciones), en sandbox y en producción.
+  En sandbox ya está prendido, con «Allow multiple subscriptions» apagado
+  (revisado el 2026-12-04); falta en producción al crear los planes. Además,
+  una cuenta que ya tuvo suscripción no tiene prueba gratis (`f771bd5`).
 - ~~Pago rechazado y renovación en sandbox~~ **Hecho (2026-11-23), con los
   avisos firmados de Polar en pruebas automáticas** (en el sandbox no se
   pueden forzar sin esperar el ciclo). Pago rechazado: Polar pone
