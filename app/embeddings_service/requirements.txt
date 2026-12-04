@@ -4,7 +4,7 @@
 #     --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple \
 #     --index-strategy unsafe-best-match
 # Versions measured on 2026-11-09 (docs/experimentos/embeddinggemma.md).
-fastapi>=0.115
+fastapi>=0.115,<0.163  # 0.165.1 gives 500 on every route (telemetry TypeError), seen on CTC 2026-12-04
 uvicorn>=0.32
 pydantic>=2.9
 torch>=2.15

@@ -163,7 +163,7 @@ anota en esta sección y lo decide el dueño.
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13); faltan audios e imágenes |
-| F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC sigue con OpenAI hasta que use autorespuestas o Help Center |
+| F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
 | F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13 (falta WhatsApp, agente A) |
 | F12 Grafos | B | Para más adelante: el dueño prefiere hacerla cuando la app esté lista (2026-11-13) |
@@ -1198,6 +1198,21 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
   prendida (ahora compara contra OpenAI). La regla 3 de Demo Co (0,55 en
   OpenAI) usa el umbral por defecto de Gemma, 0,15. Volver atrás: `modelo
   <cuenta> openai`.
+- **Hecho en CTC el 2026-12-04:** CTC no tiene clave de OpenAI (su gasto de
+  IA de 30 días es solo Groq/NVIDIA gratis), así que el servicio local quedó
+  instalado para prender la búsqueda por sentido (F8), el Help Center y las
+  autorespuestas. Modelo copiado de staging a
+  `/home/alostudio/models/embeddinggemma-2` (mismo sha256), drop-in
+  `alostudio-embeddings.service.d/modelo-local.conf` con `EMBEDDINGS_MODEL`
+  y `HF_HUB_OFFLINE=1`, y `EMBEDDINGS_SERVICE_URL=http://127.0.0.1:8100` en
+  el `.env`. La cuenta 1 lee con Gemma; backfill de respuestas preparadas
+  (1/1) y el historial de mensajes se carga solo en tandas de 2 min cada 3.
+  Respaldo previo: `~/backups/alostudio-antes-gemma-20261204-1656.dump`.
+- **Trampa:** con FastAPI 0.165.1 el servicio daba 500 en todas las rutas
+  (`TypeError` de telemetría). Quedó fijado a las versiones de staging:
+  fastapi 0.162.2, opentelemetry-api 1.45.2, pydantic 2.14.3,
+  sentence-transformers 6.2.0, transformers 5.22.2, uvicorn 0.54.0.
+  `app/embeddings_service/requirements.txt` ahora limita fastapi a <0.163.
 
 ## F10. Jev y Laya
 
