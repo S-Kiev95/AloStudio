@@ -42,3 +42,28 @@ async def test_gives_up_after_the_longest_wait() -> None:
     started = time.monotonic()
     await bot.goodbye_said(SimpleNamespace(speaking=True), started, step=0.01)
     assert 1.0 <= time.monotonic() - started < 1.3
+
+
+@pytest.mark.parametrize(
+    "turn",
+    [
+        "El correo ya quedó guardado. Un placer ayudarte. Que tengas un buen día.",
+        "Perfecto, chau.",
+        "Gracias por llamar, hasta luego.",
+    ],
+)
+def test_a_goodbye_ends_the_turn(turn: str) -> None:
+    assert bot.said_goodbye(turn)
+
+
+@pytest.mark.parametrize(
+    "turn",
+    [
+        "Buen día, ¿en qué puedo ayudarte?",
+        "Un placer. ¿Necesitás algo más?",
+        "Tenemos el curso de Excel y el de inglés.",
+        "",
+    ],
+)
+def test_a_question_or_an_answer_is_not_a_goodbye(turn: str) -> None:
+    assert not bot.said_goodbye(turn)

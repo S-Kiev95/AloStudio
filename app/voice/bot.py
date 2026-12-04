@@ -21,6 +21,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -68,6 +69,14 @@ MAX_REPLY_TOKENS = 1000
 HANGUP_QUIET_SECONDS = 1.0
 HANGUP_MAX_WAIT_SECONDS = 15.0
 HANGUP_DELAY_SECONDS = 1.5
+# The AI said goodbye but didn't use terminar_llamada (test call 25,
+# 2026-12-04): hang up once the customer stayed quiet this long after it.
+GOODBYE_SILENCE_SECONDS = 4.0
+_GOODBYE = re.compile(
+    r"(que tengas|que est[eé]s|buen d[ií]a|buenas tardes|buenas noches|hasta luego|"
+    r"hasta pronto|chau|adi[oó]s|un placer)",
+    re.IGNORECASE,
+)
 # Before passing the call on: how long the AI may take to say it does.
 TRANSFER_LINE_MAX_SECONDS = 12.0
 # STUN only helps behind NAT; a server with a public IP answers with its own
@@ -124,6 +133,12 @@ async def goodbye_said(notes: Any, asked_at: float, *, step: float = 0.1) -> Non
         await asyncio.sleep(step)
 
 
+def said_goodbye(turn: str) -> bool:
+    """Whether the AI's turn ends in a goodbye, not in a question."""
+    tail = turn.strip()[-160:]
+    return bool(tail) and "?" not in tail and bool(_GOODBYE.search(tail))
+
+
 def business_tools(specs: list[dict[str, Any]]) -> list[FunctionSchema]:
     """The Agenda and CRM tools the backend sent (``calls.voice.tool_specs``),
     for Gemini; the backend's code runs them (``calls.voice.run_tool``)."""
@@ -174,6 +189,9 @@ class _Notes(BaseObserver):
         self.speaking = False
         self.stopped_speaking_at = 0.0
         self.connected_at: float | None = None
+        # When the AI finished a turn that was a goodbye; the customer
+        # speaking again clears it.
+        self.goodbye_at: float | None = None
         self.segments: list[dict[str, Any]] = []
         self.usage = {
             "input_tokens": 0,
@@ -196,11 +214,16 @@ class _Notes(BaseObserver):
         frame = data.frame
         if isinstance(frame, BotStartedSpeakingFrame):
             self.speaking = True
+            self.goodbye_at = None
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self.speaking = False
             self.stopped_speaking_at = time.monotonic()
+            last = self.segments[-1] if self.segments else {}
+            if last.get("speaker") == "business" and said_goodbye(last["text"]):
+                self.goodbye_at = self.stopped_speaking_at
         elif isinstance(frame, TranscriptionFrame):
             self._say("customer", frame.text)
+            self.goodbye_at = None
         elif isinstance(frame, TTSTextFrame):
             self._say("business", frame.text)
         elif isinstance(frame, MetricsFrame):
@@ -227,6 +250,9 @@ class VoiceCall:
     bridge: Bridge | None = None
     # The AI said it passes the call on: no hanging up from here.
     passing_on: bool = False
+    # The conversation already went to a person (derivar_a_persona).
+    handed_off: bool = False
+    hanging_up: bool = False
     done: bool = False
 
     def spawn(self, coro: Any) -> None:
@@ -346,6 +372,7 @@ async def start_call(
             reason=str(params.arguments.get("motivo") or ""),
             summary=str(params.arguments.get("resumen") or ""),
         )
+        call.handed_off = call.handed_off or bool(done)
         # Someone already saying goodbye isn't put on hold for a person.
         leaving = params.arguments.get("el_cliente_se_va") is True
         live = (
@@ -400,18 +427,37 @@ async def start_call(
         await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
         await call.stop()
 
-    async def hangup(params: FunctionCallParams) -> None:
-        await params.result_callback({"ok": True})
-
-        async def later() -> None:
+    async def hang_up(*, wait: bool) -> None:
+        if call.hanging_up:
+            return
+        call.hanging_up = True
+        if wait:
             await goodbye_said(notes, time.monotonic())
             await asyncio.sleep(HANGUP_DELAY_SECONDS)
-            if call.passing_on:
-                return  # a person takes it from here
-            await _in_session(calls_voice.ai_hangup, provider_call_id=provider_call_id)
-            await call.stop()
+        if call.passing_on:
+            return  # a person takes it from here
+        await _in_session(calls_voice.ai_hangup, provider_call_id=provider_call_id)
+        await call.stop()
 
-        call.spawn(later())
+    async def hangup(params: FunctionCallParams) -> None:
+        await params.result_callback({"ok": True})
+        call.spawn(hang_up(wait=True))
+
+    async def watch_goodbye() -> None:
+        """Hang up after a goodbye the customer didn't answer, in case the
+        AI forgot terminar_llamada."""
+        while not call.done and not call.hanging_up:
+            at = notes.goodbye_at
+            if (
+                at is not None
+                and not notes.speaking
+                and not call.passing_on
+                and time.monotonic() - at >= GOODBYE_SILENCE_SECONDS
+            ):
+                log.info("voice.goodbye_hangup provider_call_id=%s", provider_call_id)
+                await hang_up(wait=False)
+                return
+            await asyncio.sleep(0.25)
 
     async def business(params: FunctionCallParams) -> None:
         result = await _in_session(
@@ -432,6 +478,7 @@ async def start_call(
     @transport.event_handler("on_client_connected")
     async def _connected(_transport: Any, _client: Any) -> None:
         notes.connected_at = time.monotonic()
+        call.spawn(watch_goodbye())
         if opening_delay:
             # Meta is reading its recording notice to both sides.
             await asyncio.sleep(opening_delay)
@@ -458,6 +505,15 @@ async def start_call(
                 usage=usage,
                 segments=list(notes.segments),
             )
+            if not call.handed_off and calls_voice.promised_a_person(notes.segments):
+                # It told the customer somebody will get in touch but never
+                # handed over: without this, nobody would know.
+                await _in_session(
+                    calls_voice.ai_handoff,
+                    provider_call_id=provider_call_id,
+                    reason="La IA le dijo al cliente que una persona lo va a contactar.",
+                    summary=calls_voice.last_lines(notes.segments),
+                )
             log.info(
                 "voice.call.over provider_call_id=%s turns=%s passed_on=%s",
                 provider_call_id,

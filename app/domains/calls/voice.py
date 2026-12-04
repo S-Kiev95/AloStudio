@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
@@ -537,9 +538,7 @@ async def run_tool(
         conversation=conversation, config=tool_config(row), live=True, knowledge=True, via=VIA_VOICE
     )
     result = await ai_tools.run_tool(session, run, name, arguments)
-    log.info(
-        "calls.voice.tool call_id=%s tool=%s ok=%s", call.id, name, "error" not in result
-    )
+    log.info("calls.voice.tool call_id=%s tool=%s ok=%s", call.id, name, "error" not in result)
     return result
 
 
@@ -560,7 +559,8 @@ def _tool_rules(row: CallInboxSettings) -> list[str]:
             "email entero ya corregido, preguntá de nuevo y guardalo cuando diga que sí: "
             "nunca sigas adelante sin guardarlo. Por teléfono la V y la B suenan igual: "
             "al deletrear decí «ve corta» o «be larga», y si el cliente dice «ve corta» es "
-            "la V. "
+            "la V. Solo decí que guardaste un dato si save_contact_details respondió bien "
+            "en esta llamada; si no lo usaste, usalo ahora. "
             "Si muestra interés concreto en comprar, creá una oportunidad con "
             "create_opportunity. Podés mover su etapa con set_contact_stage o poner una "
             "etiqueta con add_label cuando corresponda, solo de las que ya existen."
@@ -621,7 +621,7 @@ async def build_instructions(
         "envío) si no lo hizo una herramienta en esta llamada. Una oportunidad en el CRM "
         "no es una inscripción: decí que una persona la confirma.\n"
         "- Cuando el cliente se despide o ya no hay nada más, despedite en una frase y usá "
-        "la herramienta terminar_llamada.",
+        "terminar_llamada en ese mismo turno, sin esperar respuesta.",
     ]
     tool_rules = _tool_rules(row)
     if knowledge:
@@ -636,6 +636,12 @@ async def build_instructions(
         sections.append(f"Ahora es {await _local_now(session, call.inbox_id)}.")
     if contact is not None and contact.name:
         sections.append(f"El cliente se llama {contact.name} (según WhatsApp).")
+    if row.ai_can_update_crm and contact is not None and contact.email:
+        # Not the address itself: only whether there is one to replace.
+        sections.append(
+            "Ya hay un email guardado para este cliente y puede estar mal: si te dice "
+            "uno, guardalo igual con save_contact_details."
+        )
     from app.domains.accounts.models import Account
     from app.domains.accounts.service import business_profile
 
@@ -811,6 +817,35 @@ def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
     t_out = max(usage.get("output_tokens", 0) - a_out, 0)
     total = t_in * text_in + a_in * audio_in + t_out * text_out + a_out * audio_out
     return (total / Decimal(1_000_000)).quantize(Decimal("0.000001"))
+
+
+# The AI told the customer somebody will get in touch.
+_PROMISED_A_PERSON = re.compile(
+    r"\b(una persona|alguien)\b.{0,60}\b(contact|comunic|llam|escrib)", re.IGNORECASE
+)
+_SENTENCE = re.compile(r"[^.?!]+[.?!]?")
+
+
+def promised_a_person(segments: list[dict[str, Any]]) -> bool:
+    """Whether the AI said a person would contact the customer: then the
+    conversation must reach the team even if it never used the handoff.
+    Offering it («¿querés que una persona te contacte?») doesn't count."""
+    for segment in segments:
+        if segment.get("speaker") != "business":
+            continue
+        for sentence in _SENTENCE.findall(str(segment.get("text") or "")):
+            if not sentence.rstrip().endswith("?") and _PROMISED_A_PERSON.search(sentence):
+                return True
+    return False
+
+
+def last_lines(segments: list[dict[str, Any]], *, count: int = 6) -> str:
+    """The end of the call, as a summary for the team."""
+    who = {"business": "IA", "customer": "Cliente"}
+    return "\n".join(
+        f"{who.get(str(s.get('speaker')), '?')}: {str(s.get('text') or '').strip()}"
+        for s in segments[-count:]
+    )[:3000]
 
 
 async def ai_call_over(
