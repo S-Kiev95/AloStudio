@@ -87,6 +87,13 @@ HANDOFF = FunctionSchema(
             "type": "string",
             "description": "Lo que pidió el cliente y lo que ya se le dijo, en 2 a 4 frases.",
         },
+        "el_cliente_se_va": {
+            "type": "boolean",
+            "description": (
+                "true si el cliente ya se despidió o pidió cortar: no se lo pasa en vivo, "
+                "una persona lo contacta después por WhatsApp."
+            ),
+        },
     },
     required=["motivo", "resumen"],
 )
@@ -320,8 +327,14 @@ async def start_call(
             reason=str(params.arguments.get("motivo") or ""),
             summary=str(params.arguments.get("resumen") or ""),
         )
-        live = bool(done) and bool(
-            await _in_session(calls_voice.transfer_plan, provider_call_id=provider_call_id)
+        # Someone already saying goodbye isn't put on hold for a person.
+        leaving = params.arguments.get("el_cliente_se_va") is True
+        live = (
+            bool(done)
+            and not leaving
+            and bool(
+                await _in_session(calls_voice.transfer_plan, provider_call_id=provider_call_id)
+            )
         )
         asked_at = time.monotonic()
         await params.result_callback(

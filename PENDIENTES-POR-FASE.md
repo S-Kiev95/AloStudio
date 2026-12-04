@@ -668,6 +668,30 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   (negocio, productos, centro de ayuda) y la charla entera. Si después de
   medir hace falta bajar más, lo siguiente es acortar esas instrucciones o
   la compresión de contexto de Gemini Live.
+- **Llamada de prueba del dueño (2026-12-04, staging, agente B, rama
+  `fix/voz-cortar-y-correo`):** 131 s, US$ 0,073 (US$ 0,033 por minuto;
+  las dos anteriores, 0,045 y 0,030): con tres llamadas no alcanza para
+  decir cuánto bajó. Las respuestas ya salieron cortas. Problemas:
+  1. **No cortó.** El cliente dijo «podés colgar», la IA se despidió y
+     recién después usó `derivar_a_persona` (inscripción y pago). Como era
+     horario de atención, la llamada quedó en espera para una persona que
+     nadie atendió, hasta que el cliente cortó. Ahora la regla es derivar
+     antes de despedirse, y `derivar_a_persona` tiene `el_cliente_se_va`: si
+     es true no se pasa en vivo, una persona lo contacta por WhatsApp y la
+     IA corta.
+  2. **Guardó mal el correo.** Lo guardó antes de que el cliente lo
+     confirmara («ezequiel58@…» sin la v) y no guardó la corrección. Ahora
+     lo repite letra por letra, lo guarda solo cuando el cliente dice que
+     está bien y vuelve a guardarlo si lo corrige; «v corta» es la V.
+  3. **Prometió de más:** «ya registré tu inscripción». Ahora no puede
+     decir que algo quedó hecho si no lo hizo una herramienta.
+  4. Tardó ~30 s en atender: es lo esperado con «Atender si nadie contesta»
+     (`ai_mode = no_answer`).
+  **Para el agente A:** toqué `app/voice/bot.py` (el parámetro) y
+  `app/domains/calls/voice.py` (las reglas). Además, el despliegue del
+  2026-12-03 en staging no reinició `alostudio-voice`, así que el tope de
+  1.000 tokens no estaba activo en esta llamada: al desplegar algo de
+  `app/voice/` hay que reiniciar también ese servicio.
 
 - **Investigación hecha el 2026-11-14 (agente B):** detalle en
   `docs/experimentos/f7-llamadas-y-voz.md`. El número de CTC cumple los

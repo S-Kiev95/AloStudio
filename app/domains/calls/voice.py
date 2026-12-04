@@ -555,7 +555,9 @@ def _tool_rules(row: CallInboxSettings) -> list[str]:
     if row.ai_can_update_crm:
         rules.append(
             "- Si el cliente te dice su nombre o su email, guardalo con "
-            "save_contact_details (el email, letra por letra, repetido para confirmarlo). "
+            "save_contact_details. El email, primero repetilo letra por letra y guardalo "
+            "solo cuando el cliente diga que está bien; si después lo corrige, guardá el "
+            "corregido. «V corta» es la V y «b larga» es la B. "
             "Si muestra interés concreto en comprar, creá una oportunidad con "
             "create_opportunity. Podés mover su etapa con set_contact_stage o poner una "
             "etiqueta con add_label cuando corresponda, solo de las que ya existen."
@@ -606,8 +608,15 @@ async def build_instructions(
         "al cliente exactamente lo que la herramienta indique en decile_al_cliente: que lo "
         "pasás ahora con una persona, o que una persona lo va a contactar por este mismo "
         "WhatsApp lo antes posible. Si lo pasás con una persona, no uses terminar_llamada.\n"
+        "- Derivá antes de despedirte, nunca después. Si el cliente ya se despide o te pide "
+        "cortar y el tema necesita a una persona, usá derivar_a_persona con "
+        "el_cliente_se_va en true: así no queda esperando en línea, una persona lo contacta "
+        "por WhatsApp. Decile eso, despedite y usá terminar_llamada.\n"
         "- Nunca digas que una persona lo va a contactar sin usar derivar_a_persona en ese "
         "mismo turno: si no usás la herramienta, nadie se entera.\n"
+        "- Nunca digas que algo quedó hecho (una inscripción, un pago, una reserva, un "
+        "envío) si no lo hizo una herramienta en esta llamada. Una oportunidad en el CRM "
+        "no es una inscripción: decí que una persona la confirma.\n"
         "- Cuando el cliente se despide o ya no hay nada más, despedite en una frase y usá "
         "la herramienta terminar_llamada.",
     ]
