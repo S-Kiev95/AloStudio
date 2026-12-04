@@ -277,8 +277,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   (para pagar). Producto diario archivado en Polar (ya no sale en los planes).
   Ojo: en `past_due` Polar crea una orden impaga por período (con el plan
   diario, 9 al 2026-12-04; con uno mensual sería una por mes). **Falta:**
-  (1) ver en pantalla el aviso y la pantalla de elegir plan, entrando con la
-  cuenta «Prueba Polar» (el dueño, con su contraseña); (2) el **2026-12-17**
+  (1) ~~ver la pantalla~~ **hecho (2026-12-04):** bloqueada por un pago
+  pendiente mostraba «Elegí un plan» con 30 días gratis; ahora pide
+  «Actualizar la tarjeta» (portal), Facturación no ofrece planes mientras
+  Polar reintenta, el checkout responde 409 y una cuenta que ya tuvo
+  suscripción no tiene prueba gratis (`f771bd5`, en staging); (2) el **2026-12-17**
   Polar deja de reintentar (21 días) y cancela: comprobar que la cuenta pase
   a `canceled`, siga en 402 y no pierda datos.
 - Landing con sección de precios: no la hace el agente A; se la pedimos a
