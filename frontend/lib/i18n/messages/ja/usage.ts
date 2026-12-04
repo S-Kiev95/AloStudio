@@ -81,6 +81,7 @@ export const usage: Strings<typeof es> = {
     voice_transcription: "音声メモの文字起こし",
     knowledge_transcription: "ナレッジベース：音声と動画",
     knowledge_ocr: "ナレッジベース：画像とスキャン",
+    image_ocr: "チャット画像の文字",
   },
   providers: {
     openai: "OpenAI",

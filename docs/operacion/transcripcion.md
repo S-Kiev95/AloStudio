@@ -1,4 +1,4 @@
-# Transcripción de notas de voz (F8)
+# Transcripción: notas de voz e imágenes (F8)
 
 Aprobada por el dueño el 2026-11-30: que el buscador de conversaciones
 encuentre también lo que dicen las notas de voz, con un worker que lo haga
@@ -82,6 +82,45 @@ notas de voz en 30 días.
 Ajustes opcionales del `.env`: `TRANSCRIPTION_MODEL` (por defecto
 `large-v3-turbo`) y `TRANSCRIPTION_THREADS` (por defecto 4; en CTC, con 4
 núcleos, conviene dejarlo en 2 o 3).
+
+## Texto de las imágenes de los chats (F8)
+
+Elegido por el dueño el 2026-12-04: OCR con Tesseract, el mismo de la Base
+de conocimiento, en vez de Gemma completo (que encuentra fotos por lo que
+muestran pero tarda ~20 s por imagen y pide 1,5 a 2 GB más de RAM;
+`docs/experimentos/embeddinggemma-multimodal.md`).
+
+- El mismo worker corre `read_images_task` cada 2 minutos: lee las imágenes
+  pendientes de los chats (las que llegan y las que se mandan), de la más
+  nueva a la más vieja, durante hasta 60 s por corrida.
+- El texto queda en el adjunto (`attachments.meta.transcribed_text`, `""`
+  si la imagen no tiene texto) y en el mensaje (`messages.image_text`,
+  migración `c4e6a8b0d2f5`, con sus dos índices). El buscador lo lee por
+  palabras y por significado y marca esos resultados con «Imagen». La API
+  no lo manda y el panel no muestra nada nuevo.
+- **Solo lo que Tesseract lee con seguridad** (confianza 60 o más), y solo
+  si hay al menos 3 palabras de 3 letras o más. Las fotos sin texto y los
+  stickers dan ruido que no pasa ese filtro.
+- Gastos lo cuenta como «Texto de imágenes de los chats», sin costo.
+- Borrar un mensaje borra también lo leído (transcripción y texto de
+  imágenes) y su vector, para que el buscador no lo encuentre más.
+- Sin Tesseract la tarea no toca nada; al instalarlo lee todo lo pendiente.
+
+**Medición en staging (2026-12-04),** las 51 imágenes de los chats: 1,6 s
+en promedio por imagen y 9 s la más lenta (4 hilos compartidos, `nice 10`).
+Capturas y comprobantes dan decenas de palabras seguras; las fotos sin
+texto y los stickers, ninguna o una o dos que el filtro descarta. CTC tiene
+42 imágenes en total.
+
+Para ver el avance en la base:
+
+```sql
+select count(*) filter (where meta ? 'transcribed_text') as leidas,
+       count(*) filter (where meta->>'transcribed_text' <> '') as con_texto,
+       count(*) filter (where meta->'transcription'->>'status' = 'failed') as fallidas,
+       count(*) as total
+from attachments where file_type = 0;
+```
 
 ## Base de conocimiento (F19, paso 4)
 

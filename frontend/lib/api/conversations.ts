@@ -313,6 +313,8 @@ export type MessageSearchHit = {
   match: "text" | "meaning" | "both";
   /** The fragment comes from what a voice note says (F8). */
   in_audio?: boolean;
+  /** The fragment comes from the text read in an image (F8). */
+  in_image?: boolean;
   contact: { id: number | null; name: string | null };
   inbox: { id: number; name: string };
 };

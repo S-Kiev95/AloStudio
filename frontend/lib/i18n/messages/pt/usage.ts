@@ -81,6 +81,7 @@ export const usage: Strings<typeof es> = {
     voice_transcription: "Transcrição de notas de voz",
     knowledge_transcription: "Base de conhecimento: áudios e vídeos",
     knowledge_ocr: "Base de conhecimento: imagens e digitalizações",
+    image_ocr: "Texto de imagens dos chats",
   },
   providers: {
     openai: "OpenAI",

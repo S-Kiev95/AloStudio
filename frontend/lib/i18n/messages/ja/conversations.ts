@@ -139,6 +139,7 @@ export const conversations: Strings<typeof es> = {
     privateNote: "非公開メモ",
     related: "関連",
     voiceNote: "ボイスメッセージ",
+    inImage: "画像",
   },
   participants: {
     addFailed: "追加できませんでした。",

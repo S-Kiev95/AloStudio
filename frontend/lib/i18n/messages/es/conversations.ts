@@ -136,6 +136,7 @@ export const conversations = {
     privateNote: "Nota privada",
     related: "Relacionado",
     voiceNote: "Nota de voz",
+    inImage: "Imagen",
   },
   participants: {
     addFailed: "No se pudo agregar.",

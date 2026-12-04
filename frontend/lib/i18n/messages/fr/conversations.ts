@@ -139,6 +139,7 @@ export const conversations: Strings<typeof es> = {
     privateNote: "Note privée",
     related: "Lié",
     voiceNote: "Note vocale",
+    inImage: "Image",
   },
   participants: {
     addFailed: "Ajout impossible.",

@@ -81,6 +81,7 @@ export const usage: Strings<typeof es> = {
     voice_transcription: "음성 메모 전사",
     knowledge_transcription: "지식 베이스: 오디오와 동영상",
     knowledge_ocr: "지식 베이스: 이미지와 스캔",
+    image_ocr: "채팅 이미지의 텍스트",
   },
   providers: {
     openai: "OpenAI",

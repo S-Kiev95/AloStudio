@@ -14,7 +14,8 @@
 Text is read by the main worker (:func:`sections`). Images, scans, audio
 and video are read by the media worker (:mod:`app.workers.transcription`,
 low priority, one file at a time): :func:`read_image`, :func:`read_pdf` and
-:func:`timed_sections` over what Whisper heard.
+:func:`timed_sections` over what Whisper heard. The same worker reads the
+text in chat images for the conversation search (F8): :func:`photo_text`.
 
 Pieces are of about :data:`CHUNK_WORDS` words with :data:`OVERLAP_WORDS`
 repeated between neighbours, so an answer cut in two is still found.
@@ -410,6 +411,12 @@ def _langs() -> str:
 
 def _ocr(image: Any) -> str:
     """One picture or page to text."""
+    return _tesseract(_ocr_png(image))
+
+
+def _ocr_png(image: Any) -> bytes:
+    """A picture or page as Tesseract reads it best: upright, grey, on
+    white, and big enough for small print."""
     from PIL import Image, ImageOps
 
     image = ImageOps.exif_transpose(image)
@@ -428,20 +435,75 @@ def _ocr(image: Any) -> str:
         )
     png = io.BytesIO()
     image.save(png, "PNG")
-    return _tesseract(png.getvalue())
+    return png.getvalue()
 
 
-def _tesseract(png: bytes) -> str:
-    """The text Tesseract reads in a PNG. Runs as a process of the media
-    worker, so it keeps the worker's low priority."""
+def _tesseract(png: bytes, *, words: bool = False) -> str:
+    """The text Tesseract reads in a PNG; with ``words``, its TSV: one row
+    per word, with its line and how sure it is. Runs as a process of the
+    media worker, so it keeps the worker's low priority."""
     done = subprocess.run(
-        ["tesseract", "stdin", "stdout", "-l", _langs()],
+        ["tesseract", "stdin", "stdout", "-l", _langs(), *(["tsv"] if words else [])],
         input=png,
         capture_output=True,
         timeout=OCR_TIMEOUT_SECONDS,
         check=True,
     )
     return done.stdout.decode("utf-8", errors="replace")
+
+
+# Chat images (F8). Unlike a document uploaded to be read, most have no text
+# at all — photos, stickers — and Tesseract reads shadows and fabric as
+# letters. Measured on staging's chat images (2026-12-04): what it is sure of
+# (60 or more) is real text, and photos without text give at most one or two
+# such words. So only sure words are kept, and only when a few are words.
+PHOTO_MIN_CONFIDENCE = 60
+PHOTO_MIN_WORDS = 3
+_LETTERS = re.compile(r"[^\W\d_]{3,}")
+_EDGES = ".,:;!?¡¿()[]\"'«»"
+
+
+def photo_text(data: bytes) -> str:
+    """The text in a chat image (a screenshot, a receipt, a flyer), line by
+    line, or ``""`` when it has none worth searching. Only the first frame
+    of an animated one."""
+    from PIL import Image, UnidentifiedImageError
+
+    if not ocr_ready():
+        raise Unreadable(NO_OCR)
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise Unreadable("No se pudo abrir la imagen: puede estar dañada.") from exc
+    try:
+        return confident_text(_tesseract(_ocr_png(image), words=True))
+    except (subprocess.SubprocessError, OSError) as exc:
+        raise Unreadable("No se pudo leer el texto de la imagen.") from exc
+
+
+def confident_text(tsv: str) -> str:
+    """The words of Tesseract's TSV it is sure of, in their lines; ``""``
+    unless at least :data:`PHOTO_MIN_WORDS` of them are words of three
+    letters or more (not "|", "ee", "1")."""
+    lines: dict[tuple[str, ...], list[str]] = {}
+    for row in tsv.splitlines()[1:]:
+        cols = row.split("\t")
+        if len(cols) != 12 or not cols[11].strip():
+            continue
+        try:
+            sure = float(cols[10]) >= PHOTO_MIN_CONFIDENCE
+        except ValueError:
+            continue
+        if sure:
+            # page, block, paragraph, line: the TSV comes in reading order.
+            lines.setdefault(tuple(cols[1:5]), []).append(cols[11].strip())
+    real = sum(
+        1 for line in lines.values() for word in line if _LETTERS.fullmatch(word.strip(_EDGES))
+    )
+    if real < PHOTO_MIN_WORDS:
+        return ""
+    return "\n".join(" ".join(line) for line in lines.values())
 
 
 def read_image(data: bytes) -> list[Section]:
@@ -556,8 +618,10 @@ __all__ = [
     "Section",
     "Unreadable",
     "chunks",
+    "confident_text",
     "kind_of",
     "ocr_ready",
+    "photo_text",
     "read_image",
     "read_pdf",
     "sections",

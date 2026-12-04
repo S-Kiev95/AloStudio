@@ -1969,11 +1969,14 @@ async def soft_delete_message(
     ``content`` + sets ``content_attributes.deleted = true`` so the
     timeline keeps the activity slot. We do the same.
     """
+    from app.domains.conversations.transcription import forget_text
+
     message.content = deleted_content
     ca = dict(message.content_attributes or {})
     ca["deleted"] = True
     message.content_attributes = ca
     session.add(message)
+    await forget_text(session, message)
     await session.flush()
     await session.refresh(message)
     return message
