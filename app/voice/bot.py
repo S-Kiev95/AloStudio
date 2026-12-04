@@ -62,8 +62,12 @@ LANGUAGE = "es-US"
 # Live models ramble (4 Live ~50 % more than 3.8). The instructions ask for
 # one or two sentences; this caps a runaway turn at ~40 s.
 MAX_REPLY_TOKENS = 1000
-# Let the goodbye finish playing before hanging up.
-HANGUP_DELAY_SECONDS = 3.0
+# Let the goodbye finish playing before hanging up: wait until the AI has
+# been quiet this long (it often calls the tool mid-sentence), at most
+# HANGUP_MAX_WAIT_SECONDS, then this much more for the audio still queued.
+HANGUP_QUIET_SECONDS = 1.0
+HANGUP_MAX_WAIT_SECONDS = 15.0
+HANGUP_DELAY_SECONDS = 1.5
 # Before passing the call on: how long the AI may take to say it does.
 TRANSFER_LINE_MAX_SECONDS = 12.0
 # STUN only helps behind NAT; a server with a public IP answers with its own
@@ -103,6 +107,21 @@ HANGUP = FunctionSchema(
     properties={},
     required=[],
 )
+
+
+async def goodbye_said(notes: Any, asked_at: float, *, step: float = 0.1) -> None:
+    """Return once the AI has been quiet for ``HANGUP_QUIET_SECONDS``, or
+    ``HANGUP_MAX_WAIT_SECONDS`` after ``asked_at``. A fixed wait cut the
+    goodbye short when the AI called terminar_llamada mid-sentence."""
+    quiet_since = asked_at if not notes.speaking else None
+    while time.monotonic() - asked_at < HANGUP_MAX_WAIT_SECONDS:
+        if notes.speaking:
+            quiet_since = None
+        elif quiet_since is None:
+            quiet_since = time.monotonic()
+        elif time.monotonic() - quiet_since >= HANGUP_QUIET_SECONDS:
+            return
+        await asyncio.sleep(step)
 
 
 def business_tools(specs: list[dict[str, Any]]) -> list[FunctionSchema]:
@@ -385,6 +404,7 @@ async def start_call(
         await params.result_callback({"ok": True})
 
         async def later() -> None:
+            await goodbye_said(notes, time.monotonic())
             await asyncio.sleep(HANGUP_DELAY_SECONDS)
             if call.passing_on:
                 return  # a person takes it from here

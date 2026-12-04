@@ -1,0 +1,44 @@
+"""The AI hangs up only once its goodbye has been said."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip("pipecat")
+
+from app.voice import bot
+
+
+@pytest.fixture(autouse=True)
+def _fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bot, "HANGUP_QUIET_SECONDS", 0.05)
+    monkeypatch.setattr(bot, "HANGUP_MAX_WAIT_SECONDS", 1.0)
+
+
+async def test_waits_while_the_ai_is_still_talking() -> None:
+    notes = SimpleNamespace(speaking=True)
+
+    async def stop_talking() -> None:
+        await asyncio.sleep(0.2)
+        notes.speaking = False
+
+    started = time.monotonic()
+    asyncio.get_running_loop().create_task(stop_talking())
+    await bot.goodbye_said(notes, started, step=0.01)
+    assert 0.2 <= time.monotonic() - started < 0.6
+
+
+async def test_returns_soon_when_it_already_finished() -> None:
+    started = time.monotonic()
+    await bot.goodbye_said(SimpleNamespace(speaking=False), started, step=0.01)
+    assert time.monotonic() - started < 0.2
+
+
+async def test_gives_up_after_the_longest_wait() -> None:
+    started = time.monotonic()
+    await bot.goodbye_said(SimpleNamespace(speaking=True), started, step=0.01)
+    assert 1.0 <= time.monotonic() - started < 1.3

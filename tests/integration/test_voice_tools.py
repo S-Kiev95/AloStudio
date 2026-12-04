@@ -139,6 +139,9 @@ async def test_the_voice_ai_fills_in_the_callers_data(db_session, seeded, voice_
         "create_opportunity",
     }
     assert "save_contact_details" in sent["instructions"]
+    # A corrected email is repeated whole and saved; V and B are spelled apart.
+    assert "repetí el email entero ya corregido" in sent["instructions"]
+    assert "«ve corta» o «be larga»" in sent["instructions"]
     saved = await voice.run_tool(
         db_session,
         provider_call_id="wacid.ABC",
