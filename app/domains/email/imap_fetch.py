@@ -173,7 +173,7 @@ async def fetch_inbox_once(
         imap = await _connect_and_select(channel)
     except (RuntimeError, OSError, TimeoutError, aioimaplib.Abort) as exc:
         log.warning(
-            "email.imap.connect_failed channel_id=%s error=%s",
+            "email.imap.connect_failed channel_id=%s error=%r",
             channel.id,
             exc,
         )
