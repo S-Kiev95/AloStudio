@@ -82,3 +82,38 @@ async def test_downloading_a_message_does_not_mark_it_read():
     await _fetch_one(imap, b"7")
     assert "PEEK" in (imap.command or "")
     assert "RFC822" not in (imap.command or "")
+
+
+class _SlowImap:
+    """A server that stops answering SEARCH, as Gmail now and then does."""
+
+    def __init__(self):
+        self.logged_out = False
+
+    async def search(self, criteria: str):
+        raise TimeoutError
+
+    async def logout(self):
+        self.logged_out = True
+
+
+async def test_a_server_that_stops_answering_is_tried_again_next_poll(monkeypatch):
+    """A timeout mid-session is logged and the poll returns, like a failed
+    connect: the unread mail stays unread for the next one. Before, it went
+    up to the worker as an error (GlitchTip) on every slow SEARCH."""
+    from app.domains.email import imap_fetch
+    from app.domains.inboxes.models import CHANNEL_TYPE_EMAIL
+
+    imap = _SlowImap()
+
+    async def connect(channel):
+        return imap
+
+    monkeypatch.setattr(imap_fetch, "_connect_and_select", connect)
+    channel = SimpleNamespace(
+        id=1, imap_enabled=True, imap_address="imap.example.com", imap_port=993,
+        imap_login="desk", imap_fetch_since=None,
+    )
+    inbox = SimpleNamespace(channel_type=CHANNEL_TYPE_EMAIL)
+    assert await imap_fetch.fetch_inbox_once(None, channel=channel, inbox=inbox) == 0
+    assert imap.logged_out
