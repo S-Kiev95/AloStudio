@@ -1194,6 +1194,7 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
   - **Para CTC:** la migración y el worker de transcripción (ver
     `docs/operacion/transcripcion.md`). Tampoco está instalado para las
     notas de voz: al 2026-12-04 CTC tiene 22 audios y ninguno transcripto.
+    **Por ahora no** (dueño, 2026-12-04).
 
 ## F9. EmbeddingGemma 2
 
