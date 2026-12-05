@@ -82,7 +82,9 @@ export type Message = {
 export type ConversationMeta = {
   sender?: { id: number; name: string; thumbnail?: string } | null;
   channel?: string | null;
-  assignee?: { id: number; name: string } | null;
+  /** A bot assignee (``assignee_type`` ``AgentBot``) comes without a name. */
+  assignee?: { id: number; name: string | null } | null;
+  assignee_type?: "User" | "AgentBot" | null;
   team?: { id: number; name: string } | null;
 };
 
@@ -669,9 +671,44 @@ export function useAssignAgent(accountId: string, displayId: number) {
         meta: {
           ...prev.meta,
           assignee: assigneeId === null ? null : { id: assigneeId, name: agent?.name ?? "" },
+          assignee_type: assigneeId === null ? null : "User",
         },
       };
     }),
+  });
+}
+
+export type AssignableBot = { id: number; name: string };
+
+/** The bots «Asignado» can give the conversation to: the inbox's
+ *  AloStudio AI while it answers live (empty otherwise). */
+export function useAssignableBots(accountId: string, displayId: number) {
+  return useQuery({
+    queryKey: ["assignable-bots", accountId, displayId],
+    queryFn: () =>
+      apiFetch<{ payload: AssignableBot[] }>(
+        `${base(accountId)}/${displayId}/assignable_bots`,
+      ).then((r) => r.payload),
+    staleTime: 60_000,
+  });
+}
+
+/** Give the conversation to the inbox's AloStudio AI. It answers the
+ *  customer when they wrote last, and takes the thread from Meta's agent
+ *  if that one had it. */
+export function useAssignBot(accountId: string, displayId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (botId: number) =>
+      apiFetch<unknown>(`${base(accountId)}/${displayId}/assignments`, {
+        method: "POST",
+        body: JSON.stringify({ assignee_type: "AgentBot", assignee_id: botId }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
+      qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] });
+      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+    },
   });
 }
 

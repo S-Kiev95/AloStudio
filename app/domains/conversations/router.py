@@ -845,6 +845,25 @@ async def thread_control(
     return present_conversation_show(conv)
 
 
+@router.get("/{display_id}/assignable_bots")
+async def assignable_bots(
+    display_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """``GET /conversations/:id/assignable_bots`` — the bots «Asignado»
+    can give the conversation to: the inbox's AloStudio AI while it
+    answers live. AloStudio-only."""
+    from app.domains.ai_agent.service import assignable_bot
+
+    assert ctx.account.id is not None
+    conv = await _load_conversation_by_display_id(
+        session, ctx=ctx, display_id=display_id
+    )
+    bot = await assignable_bot(session, conv)
+    return {"payload": [{"id": bot.id, "name": bot.name}] if bot is not None else []}
+
+
 @router.post("/{display_id}/assignments")
 async def create_assignment(
     display_id: Annotated[int, Path()],
@@ -859,8 +878,8 @@ async def create_assignment(
       * ``team_id``     key present  -> set team, render team JSON.
       * neither                       -> ``null``.
 
-    AgentBot assignments (``assignee_type == 'AgentBot'``) are deferred
-    to Phase 8.
+    ``assignee_type == 'AgentBot'`` gives it to the inbox's AloStudio AI
+    (only that bot, while it answers live); 422 otherwise.
     """
     from app.domains.inboxes.presenters import present_agent
     from app.domains.users.models import AccountUser as _AccountUser
@@ -869,6 +888,24 @@ async def create_assignment(
     conv = await _load_conversation_by_display_id(
         session, ctx=ctx, display_id=display_id
     )
+
+    if payload.get("assignee_type") == "AgentBot":
+        from app.domains.ai_agent.service import assign_to_ai
+
+        bot_id_raw = payload.get("assignee_id")
+        bot = (
+            await assign_to_ai(
+                session, conv, bot_id=int(bot_id_raw), user_name=ctx.user.name
+            )
+            if isinstance(bot_id_raw, int | str) and str(bot_id_raw).isdigit()
+            else None
+        )
+        if bot is None:
+            raise ChatwootHTTPException(
+                status_code=422,
+                detail={"message": "La IA de esta bandeja no puede tomar la conversación."},
+            )
+        return {"id": bot.id, "name": bot.name}
 
     if "assignee_id" in payload:
         assignee_id_raw = payload.get("assignee_id")
