@@ -55,6 +55,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { segment: "agents", label: "settings.items.agents", milestone: "fe.14c", done: true, group: "account" },
   { segment: "teams", label: "settings.items.teams", milestone: "F.9b", done: true, group: "account" },
   { segment: "billing", label: "settings.items.billing", milestone: "F2", done: true, group: "account", multitenantOnly: true },
+  { segment: "data_export", label: "settings.items.data_export", milestone: "F19", done: true, group: "account" },
   // Canales y bandeja
   { segment: "inboxes", label: "settings.items.inboxes", milestone: "v2", done: true, group: "inbox" },
   { segment: "assignment_policies", label: "settings.items.assignment_policies", milestone: "v2", done: true, group: "inbox" },

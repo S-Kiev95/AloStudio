@@ -90,6 +90,9 @@ EMBED_BATCH = 4  # what the embedding service takes at once
 SEARCH_LIMIT = 8
 # The searches shown for a document in Ajustes.
 QUERIES_SHOWN = 50
+# How long a search is kept (the owner, 2026-12-05: 12 months); a daily job
+# deletes the older ones (:func:`forget_old_queries`).
+QUERIES_KEPT = timedelta(days=365)
 # What the media worker's reading is called in Gastos (F6): the AI usage
 # rows, local and free, with the seconds heard for the plan's cap.
 HEARD_PURPOSE = "knowledge_transcription"
@@ -547,6 +550,16 @@ async def queries_of(session: AsyncSession, document: KnowledgeDocument) -> list
             )
         ).all()
     )
+
+
+async def forget_old_queries(session: AsyncSession, *, now: datetime | None = None) -> int:
+    """Delete every account's searches older than :data:`QUERIES_KEPT`.
+    Returns how many; the commit is the caller's."""
+    cutoff = (now or datetime.now(UTC)) - QUERIES_KEPT
+    result = await session.exec(
+        delete(KnowledgeQuery).where(col(KnowledgeQuery.created_at) < cutoff)
+    )
+    return result.rowcount or 0
 
 
 async def document_text(session: AsyncSession, document: KnowledgeDocument) -> list[KnowledgeChunk]:
@@ -1032,6 +1045,7 @@ __all__ = [
     "MAX_HEARD_BYTES",
     "MAX_HEARD_SECONDS",
     "OCR_PURPOSE",
+    "QUERIES_KEPT",
     "QUERIES_SHOWN",
     "TO_MEDIA",
     "Hear",
@@ -1044,6 +1058,7 @@ __all__ = [
     "document_text",
     "embed_missing",
     "fail_stale_media",
+    "forget_old_queries",
     "get_document",
     "grants_of",
     "list_documents",

@@ -29,6 +29,8 @@ export const billing: Strings<typeof es> = {
     blockedAdmin: "Das Konto ist pausiert, bis bezahlt ist. Aktualisiere die Karte, dann öffnet es sich wieder; deine Unterhaltungen und Daten bleiben erhalten.",
     blockedAgent: "Das Konto ist pausiert, weil der Tarif nicht abgebucht werden konnte. Bitte einen Administrator, die Karte zu aktualisieren.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "Daten des Kontos herunterladen",
   choose: {
     title: "Wähle einen Tarif",
     subtitle: "Um AloStudio weiter zu nutzen, wähle einen Tarif. Deine Unterhaltungen und Daten bleiben erhalten.",

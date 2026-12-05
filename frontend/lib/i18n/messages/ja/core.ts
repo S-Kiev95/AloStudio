@@ -71,6 +71,8 @@ export const core: Strings<typeof es> = {
       conversation_volume: "会話数がいつもと違います",
       conversation_volume_spike: "今日はいつもより会話が多くなっています",
       conversation_volume_drop: "今日はいつもより会話が少なくなっています",
+      data_export: "データのエクスポート完了",
+      data_export_failed: "データのエクスポートに失敗",
     },
   },
   validation: {
@@ -188,6 +190,7 @@ export const core: Strings<typeof es> = {
       email_templates: "メールテンプレート",
       installation: "インストール",
       billing: "請求",
+      data_export: "データのエクスポート",
       signatures: "署名",
       sets: "セット",
       autoposts: "自動投稿",

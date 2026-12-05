@@ -69,6 +69,8 @@ export const core = {
       conversation_volume: "Conversaciones fuera de lo normal",
       conversation_volume_spike: "Hoy entran más conversaciones de lo normal",
       conversation_volume_drop: "Hoy entran menos conversaciones de lo normal",
+      data_export: "Exportación de datos lista",
+      data_export_failed: "La exportación de datos falló",
     },
   },
   validation: {
@@ -186,6 +188,7 @@ export const core = {
       email_templates: "Plantillas de correo",
       installation: "Instalación",
       billing: "Facturación",
+      data_export: "Exportar datos",
       signatures: "Firmas",
       sets: "Sets",
       autoposts: "Auto post",

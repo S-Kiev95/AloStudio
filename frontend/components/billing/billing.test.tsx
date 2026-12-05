@@ -110,6 +110,11 @@ describe("SubscriptionGate", () => {
     expect(screen.getByText("Sin prueba gratis")).toBeVisible();
     expect(screen.getByRole("button", { name: "Elegir Basic" })).toBeEnabled();
     expect(screen.queryByText("contenido")).toBeNull();
+    // F19: without a plan an administrator can still take the data.
+    expect(screen.getByRole("link", { name: "Descargar los datos de la cuenta" })).toHaveAttribute(
+      "href",
+      "/accounts/1/settings/data_export",
+    );
   });
 
   it("a un agente le dice que le pida el plan al admin", async () => {
@@ -117,6 +122,7 @@ describe("SubscriptionGate", () => {
     renderGate();
     expect(await screen.findByText(/Pedile a un administrador/)).toBeVisible();
     expect(screen.queryByRole("button", { name: /Elegir/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Descargar los datos de la cuenta" })).toBeNull();
   });
 
   it("con el plan en prueba deja ver la página", async () => {
@@ -143,6 +149,7 @@ describe("SubscriptionGate", () => {
     expect(await screen.findByRole("button", { name: "Actualizar la tarjeta" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: /Elegir/ })).toBeNull();
     expect(screen.queryByText("contenido")).toBeNull();
+    expect(screen.getByRole("link", { name: "Descargar los datos de la cuenta" })).toBeVisible();
   });
 
   it("en una instalación propia no pregunta por el plan", async () => {
@@ -153,6 +160,13 @@ describe("SubscriptionGate", () => {
 
   it("Facturación queda abierta para poder pagar", async () => {
     pathname = "/accounts/1/settings/billing";
+    server.use(...handlers());
+    renderGate();
+    expect(await screen.findByText("contenido")).toBeVisible();
+  });
+
+  it("Exportar datos queda abierta para llevarse los datos sin pagar", async () => {
+    pathname = "/accounts/1/settings/data_export";
     server.use(...handlers());
     renderGate();
     expect(await screen.findByText("contenido")).toBeVisible();

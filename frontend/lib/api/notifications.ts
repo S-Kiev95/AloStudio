@@ -18,7 +18,8 @@ export type NotificationType =
   | "conversation_bot_handoff"
   | "crm_activity_due"
   | "usage_limit"
-  | "conversation_volume";
+  | "conversation_volume"
+  | "data_export";
 
 export type NotificationActor = {
   id: number;
@@ -78,6 +79,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   crm_activity_due: "notifications.types.crm_activity_due",
   usage_limit: "notifications.types.usage_limit",
   conversation_volume: "notifications.types.conversation_volume",
+  data_export: "notifications.types.data_export",
 };
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
@@ -90,6 +92,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "crm_activity_due",
   "usage_limit",
   "conversation_volume",
+  "data_export",
 ];
 
 /** What a notification is called: its type, except a spend cap the
@@ -105,6 +108,10 @@ export function notificationLabelKey(
     return n.meta?.direction === "drop"
       ? "notifications.types.conversation_volume_drop"
       : "notifications.types.conversation_volume_spike";
+  }
+  // F19: the account's data export, when it could not be prepared.
+  if (n.notification_type === "data_export" && n.meta?.status === "failed") {
+    return "notifications.types.data_export_failed";
   }
   return n.notification_type in NOTIFICATION_TYPE_LABELS
     ? NOTIFICATION_TYPE_LABELS[n.notification_type]
@@ -126,6 +133,10 @@ export function notificationDetail(
       high: Number(n.meta.high ?? 0),
     });
   }
+  // F19: the ZIP's name, once there is one.
+  if (n.primary_actor_type === "DataExport") {
+    return typeof n.meta?.title === "string" && n.meta.title ? n.meta.title : null;
+  }
   const shown = ["CrmActivity", "UsageLimit", "AccountSubscription"];
   return shown.includes(n.primary_actor_type ?? "") && typeof n.meta?.title === "string"
     ? n.meta.title
@@ -146,6 +157,8 @@ export function notificationHref(
   if (n.primary_actor_type === "AccountSubscription") return `/accounts/${accountId}/settings/billing`;
   // F18: unusual day, the hour-by-hour forecast is in Reportes.
   if (n.primary_actor_type === "Account") return `/accounts/${accountId}/reports`;
+  // F19: the account's data export, to download it or see why it failed.
+  if (n.primary_actor_type === "DataExport") return `/accounts/${accountId}/settings/data_export`;
   return n.primary_actor?.display_id != null
     ? `/accounts/${accountId}/conversations/${n.primary_actor.display_id}`
     : undefined;

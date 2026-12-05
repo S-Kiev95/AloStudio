@@ -47,3 +47,21 @@ describe("an unusual day (F18)", () => {
     expect(notificationHref(spike, "7")).toBe("/accounts/7/reports");
   });
 });
+
+describe("the account's data export (F19)", () => {
+  const ready = {
+    notification_type: "data_export" as const,
+    primary_actor_type: "DataExport",
+    meta: { title: "alostudio-ctc-2026-12-05.zip", status: "ready" },
+  };
+
+  it("says whether it is ready or failed, names the ZIP and leads to Exportar datos", () => {
+    expect(notificationLabelKey(ready)).toBe("notifications.types.data_export");
+    expect(notificationDetail(ready)).toBe("alostudio-ctc-2026-12-05.zip");
+    expect(notificationHref(ready, "7")).toBe("/accounts/7/settings/data_export");
+
+    const failed = { ...ready, meta: { title: "", status: "failed" } };
+    expect(notificationLabelKey(failed)).toBe("notifications.types.data_export_failed");
+    expect(notificationDetail(failed)).toBeNull();
+  });
+});

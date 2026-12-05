@@ -26,6 +26,8 @@ export const billing = {
     blockedAdmin: "La cuenta está en pausa hasta que se pague. Actualizá la tarjeta y se abre sola; tus conversaciones y datos quedan guardados.",
     blockedAgent: "La cuenta está en pausa porque no se pudo cobrar el plan. Pedile a un administrador que actualice la tarjeta.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "Descargar los datos de la cuenta",
   choose: {
     title: "Elegí un plan",
     subtitle: "Para seguir usando AloStudio elegí un plan. Tus conversaciones y datos quedan guardados.",

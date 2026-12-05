@@ -1,0 +1,40 @@
+import type { settingsExport as es } from "../es/settingsExport";
+import type { Strings } from "../types";
+
+export const settingsExport: Strings<typeof es> = {
+  intro: "Baixe uma cópia de todos os dados da conta: contatos, conversas, CRM, Base de conhecimento, Central de ajuda e publicações.",
+  adminOnly: "Somente os administradores da conta podem exportar os dados dela.",
+  whatTables: "É um arquivo ZIP com uma planilha (CSV) por tabela e um README.txt que explica o que há em cada uma.",
+  whatNot: "Não inclui senhas, credenciais dos canais conectados nem o faturamento.",
+  whatKept: "É preparada em segundo plano e avisamos quando estiver pronta. Fica disponível por {days} dias. É possível pedir até {count} por dia.",
+  includeFiles: "Incluir os arquivos (anexos, documentos e mídia)",
+  includeFilesHint: "Com os arquivos demora mais e fica maior, até 4,5 GB.",
+  request: "Preparar exportação",
+  preparing: "Preparando a exportação. Avisamos quando estiver pronta.",
+  busy: "Já há uma exportação em preparação: aguarde até que termine.",
+  tooMany: "Já foram pedidas {count} exportações nas últimas 24 horas. Tente mais tarde.",
+  requestFailed: "Não foi possível pedir a exportação.",
+  loadFailed: "Não foi possível carregar as exportações.",
+  empty: "Nenhuma exportação foi pedida ainda.",
+  history: "Exportações pedidas",
+  download: "Baixar",
+  deleteNow: "Excluir agora",
+  deleteConfirm: "Excluir esta exportação? O arquivo deixará de estar disponível.",
+  withFiles: "Com arquivos",
+  withoutFiles: "Sem arquivos",
+  by: "Pedida por {name}",
+  availableUntil: "Disponível até {date}",
+  missingFiles: "Arquivos que não puderam ser copiados: {count}. A lista está no README.txt.",
+  status: {
+    pending: "Na fila",
+    processing: "Preparando",
+    ready: "Pronta",
+    failed: "Falhou",
+    expired: "Indisponível",
+  },
+  errors: {
+    too_big: "Com os arquivos passa de 4,5 GB: peça sem os arquivos.",
+    stopped: "A preparação foi interrompida: peça novamente.",
+    failed: "Não foi possível preparar: tente novamente mais tarde.",
+  },
+};
