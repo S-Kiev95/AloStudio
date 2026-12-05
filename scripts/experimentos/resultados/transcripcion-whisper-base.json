@@ -1,0 +1,148 @@
+{
+ "sistema": "whisper-base",
+ "audios": {
+  "acceso": {
+   "tiempo_s": 2.88,
+   "wer": 0.083,
+   "texto": "No puedo entrar en la plataforma, me dice que la contrasella es incorrecta y ya la cambie dos veces, no sé qué más hacer."
+  },
+  "baja": {
+   "tiempo_s": 2.46,
+   "wer": 0.269,
+   "texto": "O la quiero dar debajo a su ficción, el mes que viene ya no la voy a seguir usando, así que no me la renoven por favor."
+  },
+  "becas": {
+   "tiempo_s": 2.63,
+   "wer": 0.211,
+   "texto": "unas consultas tienen becas algún descuento para estudiantes, estoy terminando el deseo y me interesa mucho el curso."
+  },
+  "cuotas": {
+   "tiempo_s": 2.95,
+   "wer": 0.25,
+   "texto": "Por las cómodas, quería saber si el puso se puede pagar en cuotas con tarzetas, porque una sola vez se me complica bastante."
+  },
+  "direccion": {
+   "tiempo_s": 2.86,
+   "wer": 0.55,
+   "texto": "Te paso la dirección para el mido. Arnida atribuera a mido 134, Apatamento 3, entre Soca y Jauri."
+  },
+  "doble_cobro": {
+   "tiempo_s": 2.35,
+   "wer": 0.095,
+   "texto": "Me cobraron dos veces este mes en la tarjeta de crédito. Necesito que me devuelan unos de los dos pagos. Gracias."
+  },
+  "envio": {
+   "tiempo_s": 2.51,
+   "wer": 0.182,
+   "texto": "Buenas compé el lunes y todavía no me llegó el paquete, me podrán decir por donde ando cuando me lo tran."
+  },
+  "horario": {
+   "tiempo_s": 5.56,
+   "wer": 1.467,
+   "texto": "hasta que ahora tienden los ados, quería pasar a te tirar un pedido después del medio hasta que ahora tienden los ados, quería pasar a te tirar un pedido después del medio"
+  },
+  "largo_cuotas": {
+   "tiempo_s": 9.0,
+   "wer": 0.22,
+   "texto": "por las cuendidas, pero en la dora. Te cuento que estuve hablando con mi hermana, que hizo el curso del año pasado y le encantó, porque eso me decidía escribirles. Ella me dijo que los profesores son muy buenos y que las clases se pueden ver erradas, que para mí es importante porque trabajo de tarde. Lo que no sé es el tema del pado. Se puede financiar en varias cuotas sin recardo, pa' hay que pagarlo todo junto. Sigue en cuotas nanotosa, ah, y otra cosa, es certificado lo mandan por corregos se te tira en persona. Bueno, espero tu respuesta. Muchas gracias y disculpa el audio tan largo. Es que me cuesta escribirles del celular mientras manejo."
+  },
+  "queja": {
+   "tiempo_s": 2.36,
+   "wer": 0.1,
+   "texto": "Estoy muy molesta, hace tres días que escribo y nadie me responde, es la tasera a vez que pregunto lo mismo."
+  },
+  "saludo": {
+   "tiempo_s": 1.72,
+   "wer": 0.25,
+   "texto": "Dale este efecto, muchas gracias por todo, que tendrás un muy buen día."
+  },
+  "talle": {
+   "tiempo_s": 2.22,
+   "wer": 0.045,
+   "texto": "La campera que me mandaron me quedó chica, la puedo cambiar por un tallo más grande o tengo que hacer otra compra."
+  }
+ },
+ "carga_s": 1.5,
+ "ram_tras_cargar_mb": 185,
+ "wer_medio": 0.31,
+ "ram_pico_mb": 353,
+ "busqueda": {
+  "MRR": 0.917,
+  "acierto_1": "8/9",
+  "detalle": [
+   {
+    "consulta": "pago en cuotas",
+    "puesto": 1,
+    "dist_correcto": [
+     0.193,
+     0.277
+    ],
+    "mejor_mal": 0.261
+   },
+   {
+    "consulta": "dónde está mi pedido",
+    "puesto": 1,
+    "dist_correcto": [
+     0.202
+    ],
+    "mejor_mal": 0.285
+   },
+   {
+    "consulta": "cancelar el servicio",
+    "puesto": 1,
+    "dist_correcto": [
+     0.28
+    ],
+    "mejor_mal": 0.287
+   },
+   {
+    "consulta": "cobro duplicado en la tarjeta",
+    "puesto": 1,
+    "dist_correcto": [
+     0.157
+    ],
+    "mejor_mal": 0.264
+   },
+   {
+    "consulta": "horarios de atención",
+    "puesto": 4,
+    "dist_correcto": [
+     0.346
+    ],
+    "mejor_mal": 0.324
+   },
+   {
+    "consulta": "cambio de talle",
+    "puesto": 1,
+    "dist_correcto": [
+     0.207
+    ],
+    "mejor_mal": 0.273
+   },
+   {
+    "consulta": "problema para iniciar sesión",
+    "puesto": 1,
+    "dist_correcto": [
+     0.18
+    ],
+    "mejor_mal": 0.299
+   },
+   {
+    "consulta": "descuentos para estudiantes",
+    "puesto": 1,
+    "dist_correcto": [
+     0.184
+    ],
+    "mejor_mal": 0.285
+   },
+   {
+    "consulta": "reclamo porque no responden",
+    "puesto": 1,
+    "dist_correcto": [
+     0.216
+    ],
+    "mejor_mal": 0.258
+   }
+  ]
+ }
+}

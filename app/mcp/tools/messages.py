@@ -264,7 +264,9 @@ def register(mcp: FastMCP) -> None:
         Accents and capitals are ignored, a word finds its other forms
         ("cuota" finds "cuotas"), a fragment is enough, and a typo of two
         swapped letters still matches. Accepts quotes for an exact phrase
-        and ``-palabra`` to exclude one. Returns the matching messages with
+        and ``-palabra`` to exclude one. Also finds what voice notes say and
+        the text in images (a screenshot, a receipt): those hits come with
+        ``in_audio`` or ``in_image``. Returns the matching messages with
         a snippet, the conversation, contact and date — 20 per page; ask
         for the next ``page`` while ``has_more`` is true. Then use
         ``list_messages`` on the conversation for the full context.

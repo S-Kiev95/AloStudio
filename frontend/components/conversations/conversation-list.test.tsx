@@ -191,6 +191,42 @@ describe("ConversationList", () => {
     }
   });
 
+  it("labels a hit whose words are in an image", async () => {
+    // F8: the text read in a screenshot or a receipt, not in any message.
+    mockParams = new URLSearchParams("q=transferencia");
+    server.use(
+      http.get("*/api/v1/accounts/1/search/messages", () =>
+        HttpResponse.json({
+          payload: [
+            {
+              message_id: 903,
+              conversation_id: 42,
+              created_at: 1_700_000_000,
+              message_type: "incoming",
+              private: false,
+              snippet: "Transferencia realizada",
+              highlights: [[0, 13]],
+              match: "text",
+              in_audio: false,
+              in_image: true,
+              contact: { id: 1, name: "Diana" },
+              inbox: { id: 1, name: "Ventas" },
+            },
+          ],
+          meta: { page: 1, has_more: false },
+        }),
+      ),
+    );
+    try {
+      renderWithQuery(<ConversationList accountId="1" />);
+      expect(await screen.findByText("Imagen")).toBeInTheDocument();
+      expect(screen.queryByText("Nota de voz")).not.toBeInTheDocument();
+      expect((await screen.findByText("Transferencia")).tagName).toBe("MARK");
+    } finally {
+      mockParams = new URLSearchParams();
+    }
+  });
+
   it("renders conversations returned by the API", async () => {
     renderWithQuery(<ConversationList accountId="1" />);
     expect(await screen.findByText("Diana")).toBeInTheDocument();

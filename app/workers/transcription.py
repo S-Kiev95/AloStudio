@@ -15,6 +15,9 @@ Measured on the VPS (docs/operacion/transcripcion.md): ~0.7x real time on
 4 threads with greedy decoding, which loses almost nothing on rioplatense
 Spanish against a beam of 5 and is 35 % faster.
 
+It also reads the text in chat images with OCR (Tesseract, a process of
+its own): ``read_images_task``, on the same cron, for the search (F8).
+
 It is also the knowledge base's media worker (F19, paso 4):
 ``process_knowledge_media_task`` reads the images and scans (OCR with
 Tesseract) and hears the audio and video of each account's documents, one
@@ -45,8 +48,11 @@ from app.domains.conversations.transcription import (
     mark_failed,
     mark_skipped,
     pending_audio,
+    pending_images,
+    save_image_text,
     save_transcript,
 )
+from app.domains.knowledge import extract
 from app.domains.knowledge import service as knowledge
 from app.domains.knowledge.extract import Unreadable
 from app.domains.knowledge.models import READER_MEDIA
@@ -64,6 +70,10 @@ SAMPLE_RATE = 16000
 RUN_SECONDS = 100
 JOB_TIMEOUT_SECONDS = 20 * 60
 BATCH = 5
+# An image takes 1 to 2 seconds (9 the slowest, measured on staging), so a
+# minute is some thirty of them and leaves the voice notes their turn.
+IMAGE_RUN_SECONDS = 60
+IMAGE_BATCH = 10
 # A knowledge base document: at ~0.7x real time, the longest audio allowed
 # (an hour) takes ~1.5 hours. Below ``knowledge.STALE_MEDIA``.
 KNOWLEDGE_TIMEOUT_SECONDS = 120 * 60
@@ -230,6 +240,59 @@ async def transcribe_audio_task(ctx: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# The text in chat images (F8)
+# ---------------------------------------------------------------------------
+async def read_pending_images(
+    session: AsyncSession, *, seconds: float = IMAGE_RUN_SECONDS
+) -> int:
+    """Read the text in pending images until none is left or ``seconds``
+    pass. Returns how many were read, with text or without; each is
+    committed on its own."""
+    deadline = time.monotonic() + seconds
+    tried: set[int] = set()
+    done = 0
+    while time.monotonic() < deadline:
+        batch = await pending_images(session, limit=IMAGE_BATCH, exclude=tried)
+        if not batch:
+            break
+        for attachment in batch:
+            if time.monotonic() >= deadline:
+                break
+            assert attachment.id is not None
+            tried.add(attachment.id)
+            started = time.monotonic()
+            try:
+                data = await download(attachment.external_url or "")
+                text = await asyncio.to_thread(extract.photo_text, data)
+            except Exception as exc:  # noqa: BLE001 - one bad file never stops the rest
+                await mark_failed(session, attachment, reason=str(exc) or type(exc).__name__)
+                await session.commit()
+                continue
+            await save_image_text(
+                session, attachment, text=text, seconds=time.monotonic() - started
+            )
+            await session.commit()
+            done += 1
+    return done
+
+
+async def read_images_task(ctx: dict[str, Any]) -> dict[str, Any]:
+    """Cron body: one run of :func:`read_pending_images`. Without Tesseract
+    nothing is touched, so installing it later reads them all."""
+    if not extract.ocr_ready():
+        return {"skipped": "tesseract is not installed"}
+    engine = ctx.get("engine") or create_async_engine(
+        get_settings().database_url, pool_pre_ping=True
+    )
+    sessionmaker = async_sessionmaker(
+        bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
+    )
+    async with sessionmaker() as session:
+        done = await read_pending_images(session)
+    return {"read": done}
+
+
+# ---------------------------------------------------------------------------
 # The knowledge base's media (F19, paso 4)
 # ---------------------------------------------------------------------------
 async def hear(data: bytes) -> tuple[list[tuple[float, str]], float]:
@@ -332,6 +395,11 @@ class WorkerSettings:
                 timeout=JOB_TIMEOUT_SECONDS,
             ),
             cron(
+                read_images_task,
+                minute=set(range(1, 60, 2)),
+                timeout=JOB_TIMEOUT_SECONDS,
+            ),
+            cron(
                 process_knowledge_media_task,
                 minute=set(range(1, 60, 2)),
                 timeout=KNOWLEDGE_TIMEOUT_SECONDS,
@@ -353,6 +421,8 @@ __all__ = [
     "decode_audio",
     "hear",
     "process_knowledge_media_task",
+    "read_images_task",
+    "read_pending_images",
     "release_model",
     "transcribe_audio_task",
     "transcribe_pending",

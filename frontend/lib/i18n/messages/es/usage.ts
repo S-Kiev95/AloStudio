@@ -78,6 +78,7 @@ export const usage = {
     voice_transcription: "Transcripción de notas de voz",
     knowledge_transcription: "Base de conocimiento: audios y videos",
     knowledge_ocr: "Base de conocimiento: imágenes y escaneos",
+    image_ocr: "Texto de imágenes de los chats",
   },
   providers: {
     openai: "OpenAI",

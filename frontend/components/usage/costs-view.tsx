@@ -63,6 +63,7 @@ const PURPOSE_KEYS = new Set([
   "voice_transcription",
   "knowledge_transcription",
   "knowledge_ocr",
+  "image_ocr",
 ]);
 
 const PROVIDER_KEYS = new Set([

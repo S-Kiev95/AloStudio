@@ -162,7 +162,7 @@ anota en esta sección y lo decide el dueño.
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01) |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
-| F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13); faltan audios e imágenes |
+| F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC falta el worker de transcripción (`ops/transcription/`), que no está instalado |
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
 | F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13 (falta WhatsApp, agente A) |
@@ -1170,11 +1170,26 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
     para la VPS).
   - Las copias de las notas, los resultados y los modelos de la medición se
     borraron del servidor.
-- **Imágenes:** sin decidir (OCR liviano para capturas o Gemma completo). El servicio carga EmbeddingGemma 2 *sólo texto* (~2 GB);
-  el modelo completo con imagen y audio pide ~4,4 GB. Medir en staging con
-  notas de voz e imágenes antes de decidir: imágenes con Gemma; audios con
-  Gemma, con transcripción o con las dos (un vector dice de qué trata un
-  audio, no qué se dijo).
+- **Imágenes: hecho el 2026-12-04 (rama `feat/f8-imagenes`), con OCR.**
+  El dueño eligió Tesseract (el de F19, ya instalado en staging y en CTC)
+  en vez de Gemma completo, que había elegido el 13/11 sin que esa nota
+  llegara a develop: Gemma encuentra fotos por lo que muestran pero tarda
+  ~20 s por imagen y pide 1,5 a 2 GB más de RAM
+  (`docs/experimentos/embeddinggemma-multimodal.md`, que también llega a
+  develop con esta rama). El worker de transcripción lee cada imagen de los
+  chats y guarda solo las palabras que Tesseract lee con seguridad (60 o
+  más), y solo si hay al menos 3. Va a `messages.image_text` (migración
+  `c4e6a8b0d2f5`), que leen el buscador (marca «Imagen») y los vectores.
+  Medido en staging: 1,6 s por imagen, 9 s la más lenta. Operación:
+  `docs/operacion/transcripcion.md`.
+  - Arreglado de paso: borrar un mensaje dejaba su transcripción y su
+    vector, y el buscador seguía mostrando lo que decía la nota de voz
+    borrada. Ahora se borran con el mensaje.
+  - Más adelante, si hace falta: Gemma para fotos sin texto (productos,
+    lugares), como complemento, cuando haya RAM o un servidor aparte.
+  - **Para CTC:** la migración y el worker de transcripción (ver
+    `docs/operacion/transcripcion.md`). Tampoco está instalado para las
+    notas de voz: al 2026-12-04 CTC tiene 22 audios y ninguno transcripto.
 
 ## F9. EmbeddingGemma 2
 

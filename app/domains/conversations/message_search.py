@@ -17,9 +17,11 @@ Matching, over the normalised text the migration ``0f8e5a1c2b3d`` indexes
 
 Ranked by full-text relevance, then by similarity, then newest first.
 
-What a message's voice notes say (``messages.transcript``, written by the
-transcription worker) is searched the same way, with its own indexes; a hit
-there shows its fragment and comes back with ``in_audio``.
+What a message's voice notes say (``messages.transcript``) and the text
+read in its images (``messages.image_text``), both written by the
+transcription worker, are searched the same way, each with its own indexes;
+a hit there shows its fragment and comes back with ``in_audio`` or
+``in_image``.
 
 Always scoped to the account and, for agents, to the inboxes they belong
 to — the same rule as the conversation list, through
@@ -122,6 +124,7 @@ async def search_messages(
                 or_(
                     Message.content.is_not(None),  # type: ignore[union-attr]
                     Message.transcript.is_not(None),  # type: ignore[union-attr]
+                    Message.image_text.is_not(None),  # type: ignore[union-attr]
                 ),
             )
         )
@@ -155,15 +158,32 @@ async def search_messages(
         row = rows.get(message_id)
         if row is None:
             continue
-        text, transcript, created_at, message_type, private, display_id, contact, inbox = row
+        (
+            text,
+            transcript,
+            image_text,
+            created_at,
+            message_type,
+            private,
+            display_id,
+            contact,
+            inbox,
+        ) = row
         snippet, highlights = make_snippet(text or "", terms)
-        # The fragment comes from the voice note when that is where the
-        # words are, or when the message has no text of its own.
-        in_audio = False
-        if transcript and not highlights:
-            audio_snippet, audio_highlights = make_snippet(transcript, terms)
-            if audio_highlights or not (text or "").strip():
-                snippet, highlights, in_audio = audio_snippet, audio_highlights, True
+        # The fragment comes from a voice note or an image when that is where
+        # the words are, or when the message has no text of its own.
+        source = None
+        if not highlights:
+            found = [
+                (kind, *make_snippet(extra, terms))
+                for kind, extra in (("audio", transcript), ("image", image_text))
+                if extra
+            ]
+            chosen = next((f for f in found if f[2]), None)
+            if chosen is None and found and not (text or "").strip():
+                chosen = found[0]
+            if chosen is not None:
+                source, snippet, highlights = chosen
         payload.append(
             {
                 "message_id": message_id,
@@ -177,7 +197,8 @@ async def search_messages(
                 # about, with no word in common — the UI calls it related.
                 # "both": the two agree, which puts it first.
                 "match": match,
-                "in_audio": in_audio,
+                "in_audio": source == "audio",
+                "in_image": source == "image",
                 "contact": contact,
                 "inbox": inbox,
             }
@@ -193,9 +214,10 @@ async def _text_candidates(session: AsyncSession, stmt: Any, q: str) -> list[int
     matches: list[Any] = []
     ranks: list[Any] = []
     similarities: list[Any] = []
-    # The message's text and what its voice notes say: each matches through
-    # its own indexes, and the better of the two ranks the message.
-    for column in (Message.content, Message.transcript):
+    # The message's text, what its voice notes say and the text in its
+    # images: each matches through its own indexes, and the best ranks the
+    # message.
+    for column in (Message.content, Message.transcript, Message.image_text):
         text = _norm_sql(column)
         tsvector = func.to_tsvector(_SPANISH, text)
         matches += [tsvector.op("@@")(tsquery), text.like(fragment)]
@@ -295,6 +317,7 @@ async def _details(session: AsyncSession, ids: list[int]) -> dict[int, tuple]:
             Message.id,
             Message.content,
             Message.transcript,
+            Message.image_text,
             Message.created_at,
             Message.message_type,
             Message.private,
@@ -311,10 +334,24 @@ async def _details(session: AsyncSession, ids: list[int]) -> dict[int, tuple]:
     )
     out: dict[int, tuple] = {}
     for row in (await session.exec(stmt)).all():
-        mid, text, transcript, created, mtype, private, display_id, cid, cname, iid, iname = row
+        (
+            mid,
+            text,
+            transcript,
+            image_text,
+            created,
+            mtype,
+            private,
+            display_id,
+            cid,
+            cname,
+            iid,
+            iname,
+        ) = row
         out[mid] = (
             text,
             transcript,
+            image_text,
             created,
             mtype,
             private,

@@ -721,6 +721,10 @@ class Message(TimestampMixin, table=True):
     # text the search and the meaning vectors read alongside ``content``.
     # Each audio keeps its own in ``attachments.meta["transcribed_text"]``.
     transcript: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    # The text read in its images (screenshots, receipts, flyers), written by
+    # the same worker with OCR, for the search and the meaning vectors. Each
+    # image keeps its own in ``attachments.meta["transcribed_text"]``.
+    image_text: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     processed_message_content: str | None = Field(
         default=None, sa_column=Column(Text, nullable=True)
     )

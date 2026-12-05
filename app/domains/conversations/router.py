@@ -1372,6 +1372,7 @@ async def destroy_message(
         CONTENT_TYPE_TEXT,
         Attachment,
     )
+    from app.domains.conversations.transcription import forget_text
 
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
@@ -1393,6 +1394,7 @@ async def destroy_message(
     msg.content_type = CONTENT_TYPE_TEXT
     msg.content_attributes = {"deleted": True}
     session.add(msg)
+    await forget_text(session, msg)
     await session.exec(
         delete(Attachment).where(Attachment.message_id == msg.id)
     )

@@ -10,9 +10,10 @@ Only the local model, never OpenAI: vectorising every message is a cost per
 message that F6 has not measured yet, and the local one is free and won its
 comparison in F9.
 
-A message is read with what its voice notes say (``messages.transcript``):
-when the transcription worker adds that, it drops the old vector and this
-loop makes a new one.
+A message is read with what its voice notes say (``messages.transcript``)
+and the text in its images (``messages.image_text``): when the
+transcription worker adds either, it drops the old vector and this loop
+makes a new one.
 
 Not every message is worth a vector. "ok", "gracias", "👍" carry no topic
 and would only crowd the neighbours of every query, so messages shorter
@@ -63,9 +64,9 @@ class MessageEmbedding(SQLModel, table=True):
 
 
 def searchable_text():  # type: ignore[no-untyped-def]
-    """The message's text and what its voice notes say (either may be
-    missing)."""
-    return func.concat_ws(" ", Message.content, Message.transcript)
+    """The message's text, what its voice notes say and the text in its
+    images (any may be missing)."""
+    return func.concat_ws(" ", Message.content, Message.transcript, Message.image_text)
 
 
 def eligible(stmt):  # type: ignore[no-untyped-def]
