@@ -9,9 +9,13 @@ from __future__ import annotations
 import csv
 import io
 import json
+import os
+import subprocess
+import sys
 import zipfile
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -69,6 +73,31 @@ def test_every_table_is_exported_or_left_out_with_a_reason():
     )
     assert not (exported | set(NOT_EXPORTED)) - tables
     assert len({s.path for s in SHEETS}) == len(SHEETS)
+
+
+def test_the_worker_finds_every_table_without_the_web_app():
+    """This module imports ``app.main``; the worker does not, so
+    ``load_tables`` has to reach the tables declared outside
+    ``app/domains/*/models.py`` (staging, 2026-12-05: ``KeyError:
+    'mcp_audit_logs'``). Checked in a fresh interpreter."""
+    code = (
+        "from sqlmodel import SQLModel\n"
+        "from app.domains.data_export import contents, service\n"
+        "service.load_tables()\n"
+        "names = {s.table for s in contents.SHEETS} | set(contents.NOT_EXPORTED)\n"
+        "print(sorted(n for n in names if n not in SQLModel.metadata.tables))\n"
+    )
+    root = Path(__file__).resolve().parents[2]
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=root,
+        env={**os.environ, "PYTHONPATH": str(root)},
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip().splitlines()[-1] == "[]"
 
 
 def test_sheets_name_real_columns_and_never_write_a_secret():
