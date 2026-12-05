@@ -1,0 +1,40 @@
+import type { settingsExport as es } from "../es/settingsExport";
+import type { Strings } from "../types";
+
+export const settingsExport: Strings<typeof es> = {
+  intro: "Téléchargez une copie de toutes les données du compte : contacts, conversations, CRM, Base de connaissances, Centre d’aide et publications.",
+  adminOnly: "Seuls les administrateurs du compte peuvent exporter ses données.",
+  whatTables: "C’est un fichier ZIP avec un tableau (CSV) par table et un README.txt qui explique le contenu de chacun.",
+  whatNot: "Il n’inclut ni les mots de passe, ni les identifiants des canaux connectés, ni la facturation.",
+  whatKept: "Il est préparé en arrière-plan et nous vous prévenons quand il est prêt. Il reste disponible {days} jours. Vous pouvez en demander jusqu’à {count} par jour.",
+  includeFiles: "Inclure les fichiers (pièces jointes, documents et médias)",
+  includeFilesHint: "Avec les fichiers, c’est plus long et plus lourd, jusqu’à 4,5 Go.",
+  request: "Préparer l’export",
+  preparing: "Préparation de l’export. Nous vous prévenons quand il est prêt.",
+  busy: "Un export est déjà en préparation : attendez qu’il se termine.",
+  tooMany: "{count} exports ont déjà été demandés au cours des dernières 24 heures. Réessayez plus tard.",
+  requestFailed: "Impossible de demander l’export.",
+  loadFailed: "Impossible de charger les exports.",
+  empty: "Aucun export n’a encore été demandé.",
+  history: "Exports demandés",
+  download: "Télécharger",
+  deleteNow: "Supprimer maintenant",
+  deleteConfirm: "Supprimer cet export ? Le fichier ne sera plus disponible.",
+  withFiles: "Avec fichiers",
+  withoutFiles: "Sans fichiers",
+  by: "Demandé par {name}",
+  availableUntil: "Disponible jusqu’au {date}",
+  missingFiles: "Fichiers qui n’ont pas pu être copiés : {count}. La liste se trouve dans README.txt.",
+  status: {
+    pending: "En attente",
+    processing: "En préparation",
+    ready: "Prêt",
+    failed: "Échec",
+    expired: "Indisponible",
+  },
+  errors: {
+    too_big: "Avec les fichiers, il dépasse 4,5 Go : demandez-le sans les fichiers.",
+    stopped: "La préparation a été interrompue : demandez-le à nouveau.",
+    failed: "Impossible de le préparer : réessayez plus tard.",
+  },
+};

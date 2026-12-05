@@ -113,7 +113,8 @@ B por cada camino encontrado. Cada hallazgo nuevo suma su caso.
    del webhook de pagos no puede tirar excepciones.
 4. **Límites de uso:** cuotas por cuenta en el worker y la API.
 5. **Operación:** panel interno de cuentas, métricas, borrado y exportación
-   de datos de una cuenta.
+   de datos de una cuenta. La exportación ya está (2026-12-05, con F19:
+   Ajustes → Exportar datos, detalle en `PLAN.fases-futuras.md`).
 6. **Enterprise:** script de despliegue en servidor dedicado, como CTC hoy.
 7. **Legal:** términos, privacidad y acuerdo de tratamiento de datos.
 

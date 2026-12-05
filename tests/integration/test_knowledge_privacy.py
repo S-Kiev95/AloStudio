@@ -1,9 +1,12 @@
 """The knowledge base and privacy (F19, paso 5): each search that found
-something is kept with who asked and for whom; deleting a document, or the
-contact it belongs to, deletes its file too; merging contacts keeps their
-documents; and the contact's card lists and uploads its own."""
+something is kept with who asked and for whom, for twelve months; deleting a
+document, or the contact it belongs to, deletes its file too; merging
+contacts keeps their documents; and the contact's card lists and uploads its
+own."""
 
 from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlmodel import select
@@ -12,6 +15,8 @@ from app.domains.contacts.models import Contact
 from app.domains.knowledge import service as knowledge
 from app.domains.knowledge.models import KnowledgeDocument, KnowledgeQuery
 from app.domains.knowledge.service import Viewer
+from app.workers import knowledge as main_worker
+from app.workers.scheduler import WorkerSettings
 from tests.integration import test_knowledge as knowledge_tests
 
 pytestmark = pytest.mark.integration
@@ -75,6 +80,40 @@ async def test_searches_in_the_panel_are_kept_and_shown_per_document(client, db_
     # Only administrators see who asked what.
     denied = await client.get(f"{base}/{contract_id}/queries", headers=library["seller_h"])
     assert denied.status_code in (401, 403)
+
+
+async def _old_and_new(db_session, account_id: int, now: datetime) -> None:
+    for age, text in ((timedelta(days=366), "hace un año y un día"), (timedelta(days=364), "hace casi un año")):
+        db_session.add(
+            KnowledgeQuery(account_id=account_id, via="panel", query=text, document_ids=[], created_at=now - age)
+        )
+    await db_session.flush()
+
+
+async def test_searches_are_kept_twelve_months(db_session, library):
+    """The owner's choice (2026-12-05): older searches are deleted, every
+    account's."""
+    now = datetime.now(UTC)
+    owner, (other, _) = library["owner"], await knowledge_tests._seed_user(db_session, "kb-old")
+    await _old_and_new(db_session, owner.account.id, now)
+    await _old_and_new(db_session, other.account.id, now)
+
+    assert timedelta(days=365) == knowledge.QUERIES_KEPT
+    assert await knowledge.forget_old_queries(db_session, now=now) == 2
+    for account_id in (owner.account.id, other.account.id):
+        assert [q.query for q in await _queries(db_session, account_id)] == ["hace casi un año"]
+
+
+async def test_the_daily_job_forgets_old_searches(db_session, library):
+    await _old_and_new(db_session, library["owner"].account.id, datetime.now(UTC))
+    connection = db_session.bind
+    async with connection.begin_nested():
+        assert await main_worker.forget_old_queries_task({"engine": connection}) == {"deleted": 1}
+    assert [q.query for q in await _queries(db_session, library["owner"].account.id)] == ["hace casi un año"]
+
+    WorkerSettings.configure()
+    [job] = [c for c in WorkerSettings.cron_jobs if c.coroutine is main_worker.forget_old_queries_task]
+    assert (job.hour, job.minute) == ({5}, {29})
 
 
 async def test_deleting_a_document_deletes_its_file(client, db_session, library, deleted):

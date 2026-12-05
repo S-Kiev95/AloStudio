@@ -659,7 +659,8 @@ contacto, los de sus documentos; al combinar contactos, los documentos y
 las consultas pasan al que queda (antes se perdían en cascada). La
 política de privacidad tiene la sección «Base de conocimiento». Queda
 afuera: la exportación de datos de la cuenta, que todavía no existe, y un
-plazo para borrar consultas viejas (hoy duran lo que la cuenta).
+plazo para borrar consultas viejas (hoy duran lo que la cuenta). Las dos
+se hicieron en el paso 7.
 
 **Paso 6 hecho (2026-12-02).** Topes por plan en la metadata de Polar
 (`knowledge_documents`, `knowledge_mb`, `knowledge_minutes`; el dueño
@@ -674,6 +675,26 @@ preguntas en `ops/llm/casos_conocimiento.json` (30 preguntas sobre 8
 documentos de un instituto inventado, como cliente, como un alumno, como
 equipo y como administrador) con `ops/llm/evaluar_conocimiento.py`.
 
+**Paso 7 hecho (2026-12-05).** Las consultas de la base se borran a los 12
+meses (el plazo lo eligió el dueño): un cron diario a las 5:29 UTC
+(`forget_old_queries_task`). Y la exportación de datos de la cuenta, que es
+también el paso 5 de `PLAN.multitenant.md`: Ajustes → «Exportar datos», solo
+para administradores y también sin plan pago (una cuenta que deja de pagar
+se lleva sus datos; «Elegí un plan» tiene el enlace). Arma un ZIP con una
+planilla CSV por tabla de la cuenta, en una carpeta por área, y un README en
+el idioma de quien la pidió; con los archivos si se piden (adjuntos,
+documentos y medios de nuestro almacenamiento; un enlace externo queda como
+enlace), hasta 4,5 GB. Nunca sale una contraseña, un token, una credencial
+de canal ni un vector: cada tabla de la base figura en
+`app/domains/data_export/contents.py` como hoja o con el motivo por el que
+queda afuera, y una prueba falla si aparece una tabla nueva sin decidir. Un
+texto que una planilla correría como fórmula lleva un apóstrofo adelante. La
+prepara el worker (`export_account_task`, al pedirla y cada 10 minutos),
+avisa por la campana, el correo y el push, se descarga a través de la API
+durante 7 días y después se borra del almacenamiento. Una por vez y hasta 3
+por día. Tabla `data_exports` (migración `d6f8a0c2e4b7`). La política de
+privacidad menciona los 12 meses y la exportación.
+
 **Pasos:**
 1. Tablas, subida, procesamiento de texto (PDF con texto, Word, Excel, CSV,
    txt), búsqueda con permisos y la pantalla de Ajustes. Pruebas de
@@ -685,6 +706,7 @@ equipo y como administrador) con `ops/llm/evaluar_conocimiento.py`.
    borrar el contacto.
 6. Topes por plan, gastos, y un set de preguntas para medir que responde
    bien (como `ops/llm/casos_ayuda.json` de la Ayuda).
+7. Plazo para las consultas viejas y la exportación de datos de la cuenta.
 
 **Para decidir con el dueño antes de empezar:**
 - ~~«Superadmin»~~ **Confirmado por el dueño (2026-11-30): es el dueño de

@@ -73,6 +73,8 @@ export const core: Strings<typeof es> = {
       conversation_volume: "Nombre inhabituel de conversations",
       conversation_volume_spike: "Plus de conversations que d'habitude aujourd'hui",
       conversation_volume_drop: "Moins de conversations que d'habitude aujourd'hui",
+      data_export: "Export des données prêt",
+      data_export_failed: "L’export des données a échoué",
     },
   },
   validation: {
@@ -190,6 +192,7 @@ export const core: Strings<typeof es> = {
       email_templates: "Modèles d’e-mail",
       installation: "Installation",
       billing: "Facturation",
+      data_export: "Exporter les données",
       signatures: "Signatures",
       sets: "Sets",
       autoposts: "Auto post",

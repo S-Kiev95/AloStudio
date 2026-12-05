@@ -71,6 +71,8 @@ export const core: Strings<typeof es> = {
       conversation_volume: "평소와 다른 대화 수",
       conversation_volume_spike: "오늘은 평소보다 대화가 많습니다",
       conversation_volume_drop: "오늘은 평소보다 대화가 적습니다",
+      data_export: "데이터 내보내기 완료",
+      data_export_failed: "데이터 내보내기 실패",
     },
   },
   validation: {
@@ -188,6 +190,7 @@ export const core: Strings<typeof es> = {
       email_templates: "이메일 템플릿",
       installation: "설치",
       billing: "결제",
+      data_export: "데이터 내보내기",
       signatures: "서명",
       sets: "세트",
       autoposts: "자동 게시",

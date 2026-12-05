@@ -29,6 +29,8 @@ export const billing: Strings<typeof es> = {
     blockedAdmin: "결제될 때까지 계정이 일시 중지됩니다. 카드를 업데이트하면 다시 열리며, 대화와 데이터는 보관됩니다.",
     blockedAgent: "요금제를 결제하지 못해 계정이 일시 중지되었습니다. 관리자에게 카드 업데이트를 요청하세요.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "계정 데이터 다운로드",
   choose: {
     title: "요금제 선택",
     subtitle: "AloStudio를 계속 사용하려면 요금제를 선택하세요. 대화와 데이터는 그대로 보관됩니다.",

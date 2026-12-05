@@ -29,6 +29,8 @@ export const billing: Strings<typeof es> = {
     blockedAdmin: "Le compte est en pause jusqu'au paiement. Mettez à jour la carte et il se rouvre ; vos conversations et données sont conservées.",
     blockedAgent: "Le compte est en pause car le forfait n'a pas pu être prélevé. Demandez à un administrateur de mettre à jour la carte.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "Télécharger les données du compte",
   choose: {
     title: "Choisissez un forfait",
     subtitle: "Pour continuer à utiliser AloStudio, choisissez un forfait. Vos conversations et vos données sont conservées.",

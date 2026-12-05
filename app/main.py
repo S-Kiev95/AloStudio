@@ -61,6 +61,7 @@ from app.domains.csat.public_router import router as csat_public_router
 from app.domains.csat.router import router as csat_router
 from app.domains.custom_attributes.router import router as custom_attributes_router
 from app.domains.custom_views.router import router as custom_views_router
+from app.domains.data_export.router import router as data_export_router
 from app.domains.decisions.router import router as decisions_router
 from app.domains.email.signatures_router import router as email_signatures_router
 from app.domains.email.templates_router import router as email_templates_router
@@ -394,6 +395,8 @@ def create_app() -> FastAPI:
     # (agente-ia, paso 2a).
     app.include_router(handoff_router)
     app.include_router(knowledge_router)
+    # An account's data in a ZIP (F19, multitenant paso 5).
+    app.include_router(data_export_router)
     app.include_router(ai_agent_router)
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.

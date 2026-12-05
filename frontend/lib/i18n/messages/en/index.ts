@@ -37,6 +37,7 @@ import { settingsInboxes } from "./settingsInboxes";
 import { settingsWebhooks } from "./settingsWebhooks";
 import { settingsNotif } from "./settingsNotif";
 import { settingsMcp } from "./settingsMcp";
+import { settingsExport } from "./settingsExport";
 import { settingsAssign } from "./settingsAssign";
 import { settingsBots } from "./settingsBots";
 import { settingsHours } from "./settingsHours";
@@ -110,6 +111,7 @@ export const en: Messages = {
   settingsWebhooks,
   settingsNotif,
   settingsMcp,
+  settingsExport,
   settingsAssign,
   settingsBots,
   settingsHours,

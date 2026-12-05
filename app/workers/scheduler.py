@@ -461,6 +461,8 @@ class WorkerSettings:
             refresh_contact_avatar_task,
             refresh_stale_avatars_task,
         )
+        from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
+        from app.workers.data_export import export_account_task
         from app.workers.decisions import MAX_TRIES as DECIDE_MAX_TRIES
         from app.workers.decisions import decide_conversation_task
         from app.workers.deliver_webhook import (
@@ -547,6 +549,10 @@ class WorkerSettings:
             # minutes below for whatever is still pending. Keeps no result:
             # reading a document again must not hit the old job id.
             func(process_knowledge_task, keep_result=0, timeout=KNOWLEDGE_TIMEOUT, max_tries=2),
+            # Enqueued when an administrator asks for the account's data
+            # (F19), and every ten minutes below. Hours at most; never
+            # retried half way: a stopped one fails and is asked again.
+            func(export_account_task, keep_result=0, timeout=EXPORT_TIMEOUT, max_tries=1),
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not
@@ -567,6 +573,8 @@ class WorkerSettings:
         from arq.cron import cron
 
         from app.workers.contact_avatars import refresh_stale_avatars_task
+        from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
+        from app.workers.data_export import export_account_task
         from app.workers.email_poll import fetch_imap_inboxes_task
         from app.workers.forecasts import (
             FORECASTS_JOB_TIMEOUT_SECONDS,
@@ -574,7 +582,7 @@ class WorkerSettings:
         )
         from app.workers.help_assistant import warm_help_assistant_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
-        from app.workers.knowledge import process_knowledge_task
+        from app.workers.knowledge import forget_old_queries_task, process_knowledge_task
         from app.workers.message_embeddings import embed_messages_task
         from app.workers.publishing import (
             METRICS_JOB_TIMEOUT_SECONDS,
@@ -632,6 +640,10 @@ class WorkerSettings:
             cron(embed_messages_task, minute=set(range(2, 60, 3))),
             # Knowledge base documents still pending (F19), every two minutes.
             cron(process_knowledge_task, minute=set(range(1, 60, 2)), timeout=KNOWLEDGE_TIMEOUT),
+            # Its searches older than twelve months, once a day, early UTC.
+            cron(forget_old_queries_task, hour={5}, minute={29}),
+            # Data exports nobody picked up, half done or past their days.
+            cron(export_account_task, minute=set(range(3, 60, 10)), timeout=EXPORT_TIMEOUT),
             # The help assistant's fixed beginning stays read in the local
             # model (after a restart it takes minutes). A no-op until
             # LOCAL_LLM_URL is set.

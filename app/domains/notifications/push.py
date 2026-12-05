@@ -50,6 +50,11 @@ def _push_payload(
         # F18: today's conversations, a spike or a drop.
         direction = (getattr(notification, "meta", None) or {}).get("direction") or "spike"
         title_key = f"push.title.{type_str}_{direction}"
+    elif (
+        getattr(notification, "primary_actor_type", None) == "DataExport"
+        and (getattr(notification, "meta", None) or {}).get("status") == "failed"
+    ):
+        title_key = f"push.title.{type_str}_failed"  # F19: the data export failed
     if title_key not in CATALOGS[DEFAULT_LOCALE]:
         title_key = "push.title.default"
     title = t(locale, title_key)
@@ -82,6 +87,11 @@ def _push_payload(
         body = str((notification.meta or {}).get("title", ""))
         base = get_settings().app_base_url.rstrip("/")
         url = f"{base}/accounts/{notification.account_id}/settings/billing"
+    elif notification.primary_actor_type == "DataExport":
+        # F19: the data export, and where to download it.
+        body = str((notification.meta or {}).get("title", ""))
+        base = get_settings().app_base_url.rstrip("/")
+        url = f"{base}/accounts/{notification.account_id}/settings/data_export"
     return json.dumps(
         {"title": title, "body": body, "url": url}, ensure_ascii=False
     ).encode("utf-8")

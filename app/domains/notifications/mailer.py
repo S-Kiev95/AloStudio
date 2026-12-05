@@ -68,6 +68,13 @@ def build_notification_email(
         direction = str((notification.meta or {}).get("direction") or "spike")
         lead_key = f"notif.lead.{type_str}_{direction}"
         subject_key = f"notif.subject.{type_str}_{direction}"
+    elif (
+        notification.primary_actor_type == "DataExport"
+        and (notification.meta or {}).get("status") == "failed"
+    ):
+        # F19: the data export could not be written.
+        lead_key = f"notif.lead.{type_str}_failed"
+        subject_key = f"notif.subject.{type_str}_failed"
     if lead_key not in CATALOGS[DEFAULT_LOCALE]:
         lead_key = "notif.lead.default"
     title = str((notification.meta or {}).get("title", ""))
@@ -87,6 +94,8 @@ def build_notification_email(
         if notification.primary_actor_type == "AccountSubscription"
         else f"{base}/reports"
         if notification.primary_actor_type == "Account"
+        else f"{base}/settings/data_export"
+        if notification.primary_actor_type == "DataExport"
         else f"{base}/conversations/{display_id}"
     )
     greeting = user.name or user.email or ""

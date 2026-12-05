@@ -15,7 +15,7 @@ import type { LegalSection } from "./operator";
 
 export { OPERATOR } from "./operator";
 
-export const PRIVACY_LAST_UPDATED = "2 de diciembre de 2026";
+export const PRIVACY_LAST_UPDATED = "5 de diciembre de 2026";
 
 export type PrivacySection = LegalSection;
 
@@ -80,7 +80,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     paragraphs: [
       "La organización puede subir documentos propios, como listas de precios, reglamentos, contratos o grabaciones, para que sus agentes de inteligencia artificial respondan con ellos. Se leen en el servidor de la instalación: el texto de imágenes y escaneos con reconocimiento de texto, y lo que se dice en audios y videos con un modelo de transcripción que corre en el mismo servidor. Para leerlos no se envían a servicios externos.",
       "Cada documento indica qué clientes y qué personas del equipo pueden usarlo. Un documento de un cliente sólo se usa al hablar con ese cliente. Los fragmentos que un agente consulta para responder viajan al servicio de inteligencia artificial que la organización activó, igual que el resto de la conversación.",
-      "Se registra cada búsqueda que encuentra algo: qué agente o persona preguntó, para qué cliente, la pregunta y los documentos usados. Ese registro lo ven los administradores de la cuenta. Al borrar un documento se borra su archivo, y al borrar un contacto se borran sus documentos y sus búsquedas.",
+      "Se registra cada búsqueda que encuentra algo: qué agente o persona preguntó, para qué cliente, la pregunta y los documentos usados. Ese registro lo ven los administradores de la cuenta y se borra a los 12 meses. Al borrar un documento se borra su archivo, y al borrar un contacto se borran sus documentos y sus búsquedas.",
     ],
   },
   {
@@ -108,6 +108,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     paragraphs: [
       "Podés solicitar acceder a tus datos, rectificarlos, eliminarlos, oponerte a su tratamiento o pedir una copia en formato legible. La solicitud se atiende en los plazos que fije la normativa aplicable.",
       "Como AloStudio trata los datos por cuenta de la organización con la que te comunicaste, lo más rápido suele ser dirigirse a ella. Si preferís, escribí a la dirección del pie de esta página y la derivamos.",
+      "Los administradores de la organización pueden descargar en cualquier momento una copia de los datos de su cuenta desde Ajustes → Exportar datos: un archivo ZIP con una planilla por tabla y, si la piden, los archivos. No incluye contraseñas ni credenciales de los canales conectados. La copia queda disponible 7 días y después se borra.",
       "Este tratamiento se rige por la Ley N.º 18.331 de Protección de Datos Personales de Uruguay. Si considerás que tu solicitud no fue atendida, podés recurrir a la Unidad Reguladora y de Control de Datos Personales (URCDP).",
       "Para pedir que se borren tus datos, seguí las instrucciones de la página Eliminación de datos, enlazada al pie.",
     ],
