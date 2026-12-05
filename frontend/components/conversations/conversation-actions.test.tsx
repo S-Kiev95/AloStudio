@@ -106,9 +106,9 @@ describe("ConversationActions assignee bots", () => {
 
     expect(await assigneeOptions(4)).toEqual([
       ["Sin asignar", ""],
-      ["Lucía", "3"],
       ["Marcos (IA)", "bot:9"],
       ["Agente de Meta", "meta"],
+      ["Lucía", "3"],
     ]);
     fireEvent.click(document.querySelector<HTMLElement>('[role="option"][data-value="bot:9"]')!);
 
