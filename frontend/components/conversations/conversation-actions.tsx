@@ -136,11 +136,12 @@ export function ConversationActions({
           aria-label={t("conversations.actions.assignAgent")}
           options={[
             { value: "", label: t("conversations.actions.unassigned") },
-            ...(agents.data ?? []).map((a) => ({ value: String(a.id), label: a.name })),
+            // Bots first: the team list can be long.
             ...botOptions,
             ...(threadControl
               ? [{ value: "meta", label: t("conversations.actions.metaAgent") }]
               : []),
+            ...(agents.data ?? []).map((a) => ({ value: String(a.id), label: a.name })),
           ]}
         />
         {assignError ? (
