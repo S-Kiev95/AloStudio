@@ -203,6 +203,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.activity.took": "Handed off to AloStudio AI",
     "ai_agent.note.summary": "AI, summary for the team: {summary}",
     "ai_agent.note.failed": "The AI could not answer and handed the conversation to the team.",
+    "ai_agent.note.loop": "The AI stopped answering: it replied {count} times in {minutes} minutes and the other side may be another bot. Check the conversation before handing it back.",
     "ai_agent.activity.released": "A person replied: the AI stops answering in this conversation",
     "ai_agent.done": "The AI did: {action}",
     "ai_agent.action.book": "Appointment “{title}” on {when}",

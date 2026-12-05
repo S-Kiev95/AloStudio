@@ -203,6 +203,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.activity.took": "AloStudio AIに引き継ぎました",
     "ai_agent.note.summary": "AI、チーム向けの要約: {summary}",
     "ai_agent.note.failed": "AIが応答できなかったため、会話をチームに引き継ぎました。",
+    "ai_agent.note.loop": "AIは応答を停止しました: {minutes}分間に{count}回返信しており、相手も別のボットの可能性があります。戻す前に会話を確認してください。",
     "ai_agent.activity.released": "担当者が返信したため、この会話ではAIは応答しません",
     "ai_agent.done": "AIが実行: {action}",
     "ai_agent.action.book": "予約「{title}」{when}",

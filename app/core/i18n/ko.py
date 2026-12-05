@@ -201,6 +201,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.activity.took": "AloStudio AI에게 넘겼습니다",
     "ai_agent.note.summary": "AI, 팀을 위한 요약: {summary}",
     "ai_agent.note.failed": "AI가 답변하지 못해 대화를 팀에 넘겼습니다.",
+    "ai_agent.note.loop": "AI가 답변을 멈췄습니다: {minutes}분 동안 {count}번 답했고 상대방이 다른 봇일 수 있습니다. 다시 넘기기 전에 대화를 확인하세요.",
     "ai_agent.activity.released": "담당자가 답장하여 이 대화에서 AI가 더 이상 답하지 않습니다",
     "ai_agent.done": "AI가 처리함: {action}",
     "ai_agent.action.book": "예약 「{title}」 {when}",

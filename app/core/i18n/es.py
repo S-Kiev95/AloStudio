@@ -213,6 +213,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.activity.took": "Derivada a la IA de AloStudio",
     "ai_agent.note.summary": "IA, resumen para el equipo: {summary}",
     "ai_agent.note.failed": "La IA no pudo responder y pasó la conversación al equipo.",
+    "ai_agent.note.loop": "La IA dejó de responder: contestó {count} veces en {minutes} minutos y del otro lado puede haber otro bot. Revisá la conversación antes de devolvérsela.",
     "ai_agent.activity.released": "Una persona respondió: la IA deja de contestar en esta conversación",
     "ai_agent.done": "La IA hizo: {action}",
     "ai_agent.action.book": "Cita «{title}» el {when}",

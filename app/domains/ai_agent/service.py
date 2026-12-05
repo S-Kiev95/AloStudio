@@ -76,6 +76,12 @@ MAX_MODEL_CALLS = 5
 HISTORY_LIMIT = 30
 # Runs per conversation per hour: past it, live hands off, shadow stops.
 MAX_RUNS_PER_HOUR = 20
+# Two AIs answering each other (another business's bot, or two numbers of
+# the same installation that write to each other) never stop on their own,
+# and a person can't write every 30 seconds for 5 minutes: that many live
+# answers in the window hand the conversation to the team.
+LOOP_ANSWERS = 10
+LOOP_WINDOW = timedelta(minutes=5)
 SUMMARY_LIMIT = 1000
 REPLY_LIMIT = 2000
 
@@ -339,8 +345,17 @@ async def answer(session: AsyncSession, *, conversation_id: int, message_id: int
         status=STATUS_FAILED,
     )
     # ``embedding_search_enabled`` is the installation's "OpenAI key set".
-    if await _runs_last_hour(session, conversation_id) >= MAX_RUNS_PER_HOUR or not llm.embedding_search_enabled():
+    if await _runs_since(session, conversation_id, timedelta(hours=1)) >= MAX_RUNS_PER_HOUR or not llm.embedding_search_enabled():
         return await _finish_failed(session, conversation, reply)
+    if config.mode == MODE_LIVE and await _runs_since(session, conversation_id, LOOP_WINDOW) >= LOOP_ANSWERS:
+        log.warning("ai_agent: conversation %s looks like a loop with another bot", conversation_id)
+        note = t(
+            DEFAULT_LOCALE,
+            "ai_agent.note.loop",
+            count=LOOP_ANSWERS,
+            minutes=int(LOOP_WINDOW.total_seconds() // 60),
+        )
+        return await _finish_failed(session, conversation, reply, note=note)
     # What the tools write is undone if the answer doesn't go out (the
     # model fails, or the run went stale): no booking the customer never
     # hears about.
@@ -424,8 +439,8 @@ async def _stale(
     return answered is not None
 
 
-async def _runs_last_hour(session: AsyncSession, conversation_id: int) -> int:
-    since = datetime.now(UTC) - timedelta(hours=1)
+async def _runs_since(session: AsyncSession, conversation_id: int, window: timedelta) -> int:
+    since = datetime.now(UTC) - window
     return int(
         (
             await session.exec(
@@ -439,17 +454,18 @@ async def _runs_last_hour(session: AsyncSession, conversation_id: int) -> int:
 
 
 async def _finish_failed(
-    session: AsyncSession, conversation: Conversation, reply: AiReply
+    session: AsyncSession, conversation: Conversation, reply: AiReply, *, note: str | None = None
 ) -> AiReply:
     """Shadow stays quiet; live can't leave the customer waiting on an AI
-    that won't answer, so the team gets the conversation."""
+    that won't answer, so the team gets the conversation (with ``note``
+    saying why, when there is a reason)."""
     reply.status = STATUS_FAILED
     reply.content = None
     session.add(reply)
     await session.flush()
     if reply.mode == MODE_LIVE:
         bot = await session.get(AgentBot, reply.agent_bot_id) if reply.agent_bot_id else None
-        await _hand_to_person(session, conversation, bot, None)
+        await _hand_to_person(session, conversation, bot, None, note=note)
     return reply
 
 
@@ -487,9 +503,12 @@ async def _hand_to_person(
     conversation: Conversation,
     bot: AgentBot | None,
     summary: str | None,
+    *,
+    note: str | None = None,
 ) -> None:
-    """The summary as a private note, then the regular handoff (the rules
-    pick a person, never the AI)."""
+    """The summary (or ``note``, when the AI stopped for a known reason) as
+    a private note, then the regular handoff (the rules pick a person,
+    never the AI)."""
     from app.domains.conversations.service import (
         MessageBuilderParams,
         bot_handoff,
@@ -497,7 +516,7 @@ async def _hand_to_person(
     )
 
     await session.refresh(conversation)
-    note = (
+    note = note or (
         t(DEFAULT_LOCALE, "ai_agent.note.summary", summary=summary)
         if summary
         else t(DEFAULT_LOCALE, "ai_agent.note.failed")
