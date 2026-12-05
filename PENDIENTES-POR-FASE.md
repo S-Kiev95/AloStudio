@@ -1182,6 +1182,10 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
   `c4e6a8b0d2f5`), que leen el buscador (marca «Imagen») y los vectores.
   Medido en staging: 1,6 s por imagen, 9 s la más lenta. Operación:
   `docs/operacion/transcripcion.md`.
+  - **En staging desde el 2026-12-04:** las 51 imágenes se leyeron en dos
+    corridas (28 y 23, ~60 s cada una): 22 con texto, 29 sin texto, 0
+    fallidas. Buscando una palabra de cada una, el buscador encontró las 21
+    probadas y las marcó «Imagen».
   - Arreglado de paso: borrar un mensaje dejaba su transcripción y su
     vector, y el buscador seguía mostrando lo que decía la nota de voz
     borrada. Ahora se borran con el mensaje.
