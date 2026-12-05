@@ -718,6 +718,100 @@ async def test_assigning_a_person_opens_what_the_ai_held(db_session, queued):
     assert conv.assignee_agent_bot_id is None
 
 
+async def _taken_by_a_person(client, db_session, suffix: str, **config):
+    """A conversation the AI held, given to a person; the customer writes."""
+    owner, headers, inbox, bot, conv = await _held(db_session, suffix, **config)
+    member, _ = await _member(db_session, owner, inbox, f"{suffix}-m")
+    await update_assignee(db_session, conversation=conv, assignee_id=member.id)
+    base = f"/api/v1/accounts/{owner.account.id}/conversations/{conv.display_id}"
+    return headers, bot, conv, member, base
+
+
+async def test_a_person_gives_the_conversation_to_the_ai(client, db_session, queued):
+    headers, bot, conv, _member_user, base = await _taken_by_a_person(client, db_session, "give")
+    question = await _incoming(db_session, conv, "¿Cuánto sale?")
+    queued.clear()
+
+    listed = await client.get(f"{base}/assignable_bots", headers=headers)
+    assert listed.json() == {"payload": [{"id": bot.id, "name": "Sofi"}]}
+
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"id": bot.id, "name": "Sofi"}
+    await db_session.refresh(conv)
+    assert conv.assignee_id is None
+    assert conv.assignee_agent_bot_id == bot.id
+    assert conv.status == CONVERSATION_STATUS_PENDING
+    # The customer is waiting: the AI answers them.
+    assert queued == [(conv.id, question.id)]
+
+    # Picking a person again takes it back.
+    again = await client.post(f"{base}/assignments", headers=headers, json={"assignee_id": _member_user.id})
+    assert again.status_code == 200
+    await db_session.refresh(conv)
+    assert conv.assignee_agent_bot_id is None
+    assert conv.status == CONVERSATION_STATUS_OPEN
+
+
+async def test_the_ai_doesnt_repeat_an_answered_message(client, db_session, queued):
+    headers, bot, conv, member, base = await _taken_by_a_person(client, db_session, "answered")
+    await _incoming(db_session, conv, "Hola")
+    await _reply(db_session, conv, member, "Hola, ¿en qué te ayudo?")
+    queued.clear()
+
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 200
+    await db_session.refresh(conv)
+    assert conv.assignee_agent_bot_id == bot.id
+    assert queued == []
+
+
+async def test_only_the_inboxs_live_ai_can_be_assigned(client, db_session, queued):
+    headers, bot, conv, member, base = await _taken_by_a_person(client, db_session, "wrong")
+
+    for body in ({"assignee_type": "AgentBot", "assignee_id": bot.id + 999}, {"assignee_type": "AgentBot"}):
+        resp = await client.post(f"{base}/assignments", headers=headers, json=body)
+        assert resp.status_code == 422
+    bot.bot_config = {**bot.bot_config, "mode": "shadow"}
+    db_session.add(bot)
+    await db_session.flush()
+    assert (await client.get(f"{base}/assignable_bots", headers=headers)).json() == {"payload": []}
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 422
+    await db_session.refresh(conv)
+    assert conv.assignee_id == member.id
+
+
+async def test_giving_it_to_the_ai_takes_the_thread_from_meta(client, db_session, queued, monkeypatch):
+    from app.domains.whatsapp import business_agent
+
+    headers, bot, conv, _m, base = await _taken_by_a_person(client, db_session, "meta-take")
+    conv.additional_attributes = {"thread_control": {"owner": "ai_agent"}}
+    db_session.add(conv)
+    await db_session.flush()
+    taken: list[int] = []
+
+    async def fake_take_over(session, *, conversation, user_name):
+        taken.append(conversation.id)
+        conversation.additional_attributes = {"thread_control": {"owner": "app"}}
+        return conversation
+
+    monkeypatch.setattr(business_agent, "take_over", fake_take_over)
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 200
+    assert taken == [conv.id]
+    await db_session.refresh(conv)
+    assert conv.assignee_agent_bot_id == bot.id
+
+
 async def test_the_replier_keeps_the_conversation_with_auto_assignment_on(db_session, queued):
     owner, _ = await _seed_user(db_session, "replier")
     inbox = await _inbox(db_session, owner, auto_assign=True)
