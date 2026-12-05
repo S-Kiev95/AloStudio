@@ -482,6 +482,58 @@ async def test_a_model_failure_hands_off_live(db_session, queued, model):
     assert any(m.private and "no pudo responder" in (m.content or "") for m in await _messages(db_session, conv))
 
 
+async def test_another_bot_answering_back_stops_the_ai(db_session, queued, model, monkeypatch):
+    # The test writes faster than two real bots: the flooding cap isn't
+    # what's under test.
+    monkeypatch.setattr("app.domains.conversations.service.CONVERSATION_MESSAGE_PER_MINUTE_LIMIT", 1000)
+    owner, _ = await _seed_user(db_session, "loop")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    for i in range(ai.LOOP_ANSWERS):
+        message = await _incoming(db_session, conv, f"¡Hola! Soy el asistente, ¿en qué te ayudo? ({i})")
+        model.replies = [{"content": f"Hola, ¿en qué te puedo ayudar? ({i})"}]
+        reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+        assert reply is not None and reply.status == STATUS_ANSWERED
+
+    message = await _incoming(db_session, conv, "¡Hola! Soy el asistente, ¿en qué te ayudo?")
+    model.replies = []  # the model isn't called again
+    reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+
+    assert reply is not None and reply.status == STATUS_FAILED
+    await db_session.refresh(conv)
+    assert conv.status == CONVERSATION_STATUS_OPEN
+    assert conv.assignee_agent_bot_id is None
+    notes = [m.content or "" for m in await _messages(db_session, conv) if m.private]
+    assert any("otro bot" in n for n in notes)
+
+
+async def test_answers_spread_over_time_dont_look_like_a_loop(db_session, queued, model):
+    owner, _ = await _seed_user(db_session, "no-loop")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    bot = await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    earlier = datetime.now(UTC) - ai.LOOP_WINDOW - timedelta(minutes=1)
+    for _ in range(ai.LOOP_ANSWERS):
+        db_session.add(
+            AiReply(
+                account_id=owner.account.id,
+                conversation_id=conv.id,
+                agent_bot_id=bot.id,
+                mode="live",
+                status=STATUS_ANSWERED,
+                created_at=earlier,
+            )
+        )
+    await db_session.flush()
+    message = await _incoming(db_session, conv, "¿Y los sábados abren?")
+    model.replies = [{"content": "Sí, de 9 a 21."}]
+
+    reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+
+    assert reply is not None and reply.status == STATUS_ANSWERED
+
+
 async def test_only_the_last_message_of_a_burst_is_answered(db_session, queued, model):
     owner, _ = await _seed_user(db_session, "burst")
     inbox = await _inbox(db_session, owner, auto_assign=False)

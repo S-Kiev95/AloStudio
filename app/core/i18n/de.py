@@ -205,6 +205,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.activity.took": "An die AloStudio-KI übergeben",
     "ai_agent.note.summary": "KI, Zusammenfassung für das Team: {summary}",
     "ai_agent.note.failed": "Die KI konnte nicht antworten und hat die Unterhaltung an das Team übergeben.",
+    "ai_agent.note.loop": "Die KI hat aufgehört zu antworten: Sie hat {count} Mal in {minutes} Minuten geantwortet, und auf der anderen Seite könnte ein anderer Bot sein. Prüfe die Unterhaltung, bevor du sie zurückgibst.",
     "ai_agent.activity.released": "Eine Person hat geantwortet: Die KI antwortet in dieser Unterhaltung nicht mehr",
     "ai_agent.done": "Die KI hat erledigt: {action}",
     "ai_agent.action.book": "Termin „{title}“ am {when}",
