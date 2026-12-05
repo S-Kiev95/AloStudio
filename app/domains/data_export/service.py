@@ -399,6 +399,7 @@ async def write_zip(session: AsyncSession, export: DataExport, folder: Path) -> 
     from app.domains.accounts.models import Account
     from app.domains.users.models import User
 
+    load_tables()
     account = await session.get(Account, export.account_id)
     requester = await session.get(User, export.requested_by_id) if export.requested_by_id else None
     made = export.started_at or _now()
@@ -430,6 +431,21 @@ async def write_zip(session: AsyncSession, export: DataExport, folder: Path) -> 
 def _check_size(path: Path) -> None:
     if path.stat().st_size > MAX_BYTES:
         raise TooBig
+
+
+def load_tables() -> None:
+    """Every table the ZIP reads, also in the worker, which does not import
+    the web app. ``import_all_models`` reaches ``app/domains/*/models.py``;
+    these modules declare theirs elsewhere (Alembic imports the MCP ones the
+    same way)."""
+    from app.core.models_registry import import_all_models
+
+    import_all_models()
+    import app.domains.conversations.message_embeddings
+    import app.domains.instagram.autoreply_models
+    import app.domains.instagram.post_autoreply_models
+    import app.mcp.audit
+    import app.mcp.models  # noqa: F401
 
 
 def _table(sheet: Sheet) -> Table:
