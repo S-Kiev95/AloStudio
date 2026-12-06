@@ -1339,6 +1339,13 @@ bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
     pone como «inscripción» y yo como «otro». Sumar la opción
     `informacion` («Pide información general de carreras o cursos») en
     Ajustes → Clasificación lo arreglaría sin tocar código.
+    **Hecho (agente B, 2026-12-06, rama `feat/f10-opcion-informacion`):**
+    CTC nunca guardó sus preguntas (usa las de fábrica), así que se sumó
+    a las de fábrica: `informacion` primero, e `inscripcion` ahora pide que
+    diga que se quiere anotar a un curso concreto. Llega a CTC con el
+    próximo despliegue. Ojo al medir: mis 30 etiquetas pusieron «otro»
+    donde ahora va «información»; para comparar bien, etiquetar
+    conversaciones nuevas después del despliegue.
   - **Urgencia:** la IA decide cuando el cliente escribe (todavía sin
     respuesta: «media») y yo etiqueté el estado de hoy (ya contestada:
     «baja»). Medida así no es justa; para medirla bien hay que etiquetar
