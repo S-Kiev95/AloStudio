@@ -376,6 +376,46 @@ class ChannelMetricSnapshot(TimestampMixin, table=True):
     )
 
 
+class ChannelPost(TimestampMixin, table=True):
+    """A post of the channel as the network lists it, published from
+    AloStudio or not, with its lifetime figures: the history that says how
+    a new post usually does (F18, ``publishing.expected``)."""
+
+    __tablename__ = "publishing_channel_posts"
+    __table_args__ = (
+        UniqueConstraint(
+            "channel_id", "external_id", name="uniq_publishing_channel_posts_external"
+        ),
+        Index("index_publishing_channel_posts_on_channel_kind", "channel_id", "kind"),
+    )
+
+    id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, primary_key=True, autoincrement=True),
+    )
+    account_id: int = Field(
+        sa_column=Column(BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False),
+    )
+    channel_id: int = Field(
+        sa_column=Column(
+            BigInteger,
+            ForeignKey("publishing_channels.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+    )
+    external_id: str = Field(sa_column=Column(String, nullable=False))
+    # ``image``, ``carousel``, ``reel`` or ``video``.
+    kind: str = Field(sa_column=Column(String(16), nullable=False))
+    published_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    metrics: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONB, nullable=False, server_default="{}"),
+    )
+    metrics_updated_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
 class PublishingSignature(TimestampMixin, table=True):
     """A saved text the composer adds to a publication (contact details,
     hashtags…). At most one per account is added on its own to every new
@@ -608,6 +648,7 @@ __all__ = [
     "TARGET_STATE_PUBLISHED",
     "TARGET_STATE_PUBLISHING",
     "ChannelMetricSnapshot",
+    "ChannelPost",
     "Publication",
     "PublicationSet",
     "PublicationTarget",

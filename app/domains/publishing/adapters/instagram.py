@@ -11,6 +11,7 @@ the same post instead of creating a second one.
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -26,6 +27,7 @@ from app.domains.publishing.adapters.base import (
     MetricsResult,
     PublishingAdapter,
     PublishResult,
+    RecentPost,
     channel_inbox,
     target_text,
 )
@@ -34,6 +36,8 @@ from app.domains.publishing.models import (
     PublicationTarget,
     PublishingChannel,
 )
+
+log = logging.getLogger(__name__)
 
 POST_TYPES: tuple[str, ...] = ("feed", "reels", "story")
 CAPTION_MAX = 2200
@@ -77,35 +81,25 @@ class InstagramAdapter(PublishingAdapter):
     def supports(self, inbox: Inbox) -> bool:
         return inbox.channel_type == CHANNEL_TYPE_INSTAGRAM
 
-    def validate(
-        self, publication: Publication, target: PublicationTarget
-    ) -> list[str]:
+    def validate(self, publication: Publication, target: PublicationTarget) -> list[str]:
         errors: list[str] = []
         media = publication.media or []
         post_type = _post_type(target)
         if post_type not in POST_TYPES:
-            errors.append(
-                "Tipo de publicación de Instagram inválido: usá feed, reels o story."
-            )
+            errors.append("Tipo de publicación de Instagram inválido: usá feed, reels o story.")
             return errors
         if len(target_text(publication, target)) > CAPTION_MAX:
-            errors.append(
-                f"El texto para Instagram supera los {CAPTION_MAX} caracteres."
-            )
+            errors.append(f"El texto para Instagram supera los {CAPTION_MAX} caracteres.")
         if not media:
             errors.append("Instagram necesita al menos una imagen o un video.")
         elif post_type == "feed" and len(media) > CAROUSEL_MAX:
             errors.append(
                 f"Un carrusel de Instagram admite hasta {CAROUSEL_MAX} imágenes o videos."
             )
-        elif post_type == "reels" and (
-            len(media) != 1 or media[0]["type"] != "video"
-        ):
+        elif post_type == "reels" and (len(media) != 1 or media[0]["type"] != "video"):
             errors.append("Un reel de Instagram lleva exactamente un video.")
         elif post_type == "story" and len(media) != 1:
-            errors.append(
-                "Una historia de Instagram lleva exactamente una imagen o un video."
-            )
+            errors.append("Una historia de Instagram lleva exactamente una imagen o un video.")
         return errors
 
     async def publish(
@@ -128,9 +122,7 @@ class InstagramAdapter(PublishingAdapter):
         post = None
         existing_id = (target.extra or {}).get("instagram_post_id")
         if existing_id is not None:
-            post = await ig.get_post(
-                session, account_id=target.account_id, post_id=existing_id
-            )
+            post = await ig.get_post(session, account_id=target.account_id, post_id=existing_id)
         if post is None:
             media_type, source = build_instagram_post(publication, target)
             text = target_text(publication, target)
@@ -149,8 +141,7 @@ class InstagramAdapter(PublishingAdapter):
                 return PublishResult(
                     ok=False,
                     error_code="invalid_post",
-                    error_message=detail.get("message")
-                    or "Instagram rechazó la publicación.",
+                    error_message=detail.get("message") or "Instagram rechazó la publicación.",
                 )
         elif post.state == "failed":
             post = await ig.reset_for_retry(session, post=post)
@@ -170,8 +161,7 @@ class InstagramAdapter(PublishingAdapter):
             ok=False,
             extra=extra,
             error_code=post.error_code or "publish_failed",
-            error_message=post.error_message
-            or "Instagram no pudo publicar el contenido.",
+            error_message=post.error_message or "Instagram no pudo publicar el contenido.",
             retryable=is_throttle_error(post.error_code),
         )
 
@@ -219,10 +209,47 @@ class InstagramAdapter(PublishingAdapter):
             error_message=error,
         )
 
+    async def list_recent_posts(
+        self, session: AsyncSession, channel: PublishingChannel, *, since: datetime
+    ) -> list[RecentPost] | None:
+        from app.domains.instagram import insights
+
+        instagram = await self._channel(session, channel.id)  # type: ignore[arg-type]
+        if instagram is None:
+            return None
+        posts, error = await insights.list_media(session, instagram, since=since)
+        if posts is None:
+            log.info(
+                "publishing.history.instagram_unavailable channel_id=%s reason=%s",
+                channel.id,
+                error,
+            )
+            return None
+        return [
+            RecentPost(
+                external_id=p["id"],
+                kind=p["kind"],
+                post_type=p["post_type"],
+                published_at=p["published_at"],
+            )
+            for p in posts
+        ]
+
+    async def fetch_external_metrics(
+        self, session: AsyncSession, channel: PublishingChannel, post: RecentPost
+    ) -> MetricsResult | None:
+        from app.domains.instagram import insights
+
+        instagram = await self._channel(session, channel.id)  # type: ignore[arg-type]
+        if instagram is None:
+            return None
+        metrics, error = await insights.fetch_media_metrics(
+            session, instagram, ig_media_id=post.external_id, post_type=post.post_type
+        )
+        return MetricsResult(ok=error is None, metrics=metrics or {}, error_message=error)
+
     @staticmethod
-    async def _channel(
-        session: AsyncSession, channel_id: int
-    ) -> InstagramChannel | None:
+    async def _channel(session: AsyncSession, channel_id: int) -> InstagramChannel | None:
         inbox = await channel_inbox(session, channel_id)
         if inbox is None:
             return None

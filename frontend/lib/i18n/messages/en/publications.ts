@@ -178,6 +178,20 @@ export const publications: Strings<typeof es> = {
     targets: "Destinations ({count})",
   },
   editor: {
+    expected: {
+      title: {
+        image: "Typical for an image on this account",
+        carousel: "Typical for a carousel on this account",
+        reel: "Typical for a reel on this account",
+        video: "Typical for a video on this account",
+      },
+      reach: "Reach: about {mid} accounts ({low} to {high})",
+      views: "Views: about {mid} ({low} to {high})",
+      interactions: "Interactions: about {mid} ({low} to {high})",
+      basisSame: "From your last {posts} posts of this kind: half land within the range.",
+      basisAll: "From your last {posts} posts of every kind (few of this kind yet).",
+      notReady: "Estimating how it may do needs {needed} measured posts; there are {posts}. They are added daily.",
+    },
     tiktokDisclosure: "Say whether the TikTok content promotes your brand, a third party, or both.",
     setNameRequired: "Enter a name for the set.",
     setNeedsChannel: "Pick at least one channel before saving the set.",

@@ -175,6 +175,20 @@ export const publications = {
     targets: "Destinos ({count})",
   },
   editor: {
+    expected: {
+      title: {
+        image: "Lo habitual para una imagen en esta cuenta",
+        carousel: "Lo habitual para un carrusel en esta cuenta",
+        reel: "Lo habitual para un reel en esta cuenta",
+        video: "Lo habitual para un video en esta cuenta",
+      },
+      reach: "Alcance: unas {mid} cuentas (entre {low} y {high})",
+      views: "Vistas: unas {mid} (entre {low} y {high})",
+      interactions: "Interacciones: unas {mid} (entre {low} y {high})",
+      basisSame: "Según tus últimas {posts} publicaciones de este tipo: la mitad cae dentro del rango.",
+      basisAll: "Según tus últimas {posts} publicaciones de todo tipo (de este tipo hay pocas todavía).",
+      notReady: "Para estimar cuánto puede rendir hacen falta {needed} publicaciones medidas; hay {posts}. Se suman solas cada día.",
+    },
     tiktokDisclosure: "Indicá si el contenido de TikTok promociona tu marca, a un tercero o ambos.",
     setNameRequired: "Indicá un nombre para el set.",
     setNeedsChannel: "Elegí al menos un canal antes de guardar el set.",

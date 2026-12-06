@@ -178,6 +178,20 @@ export const publications: Strings<typeof es> = {
     targets: "Destinations ({count})",
   },
   editor: {
+    expected: {
+      title: {
+        image: "Habituel pour une image sur ce compte",
+        carousel: "Habituel pour un carrousel sur ce compte",
+        reel: "Habituel pour un reel sur ce compte",
+        video: "Habituel pour une vidéo sur ce compte",
+      },
+      reach: "Couverture : environ {mid} comptes (de {low} à {high})",
+      views: "Vues : environ {mid} (de {low} à {high})",
+      interactions: "Interactions : environ {mid} (de {low} à {high})",
+      basisSame: "D'après vos {posts} dernières publications de ce type : la moitié tombe dans la fourchette.",
+      basisAll: "D'après vos {posts} dernières publications de tout type (encore peu de ce type).",
+      notReady: "Pour estimer le résultat, il faut {needed} publications mesurées ; il y en a {posts}. Elles s'ajoutent chaque jour.",
+    },
     tiktokDisclosure: "Indiquez si le contenu TikTok promeut votre marque, un tiers ou les deux.",
     setNameRequired: "Indiquez un nom pour le set.",
     setNeedsChannel: "Choisissez au moins un canal avant d’enregistrer le set.",
