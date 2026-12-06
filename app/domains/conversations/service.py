@@ -1182,11 +1182,13 @@ async def store_imported_message(
     at: datetime,
     attachments: list[_AttachmentSpec] | None = None,
     status: int | None = None,
+    content_attributes: dict[str, Any] | None = None,
 ) -> Message | None:
     """One message of an imported history, with its original date and
     no events (see :func:`quiet_conversation`). ``external_echo`` keeps it
     from ever being sent; ``status`` is the delivery state the network
-    reported, when it did. ``None`` when another request stored it first."""
+    reported, when it did; ``content_attributes`` adds to the import's own.
+    ``None`` when another request stored it first."""
     message = Message(
         account_id=conversation.account_id,
         inbox_id=conversation.inbox_id,
@@ -1197,7 +1199,11 @@ async def store_imported_message(
         content_type=CONTENT_TYPE_TEXT,
         content=content or None,
         processed_message_content=content or None,
-        content_attributes={"external_echo": True, "imported_history": True},
+        content_attributes={
+            "external_echo": True,
+            "imported_history": True,
+            **(content_attributes or {}),
+        },
         source_id=source_id,
         created_at=at,
         updated_at=at,

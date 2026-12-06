@@ -18,12 +18,19 @@ from typing import Any
 import pytest
 from sqlmodel import select
 
+from app.core.storage import object_url
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact, ContactInbox
+from app.domains.conversations import events as ev
+from app.domains.conversations import listeners as listeners_mod
+from app.domains.conversations.listeners import wait_for_pending_broadcasts
 from app.domains.conversations.models import (
+    FILE_TYPE_CONTACT,
+    FILE_TYPE_FILE,
     MESSAGE_STATUS_FAILED,
     MESSAGE_STATUS_READ,
     MESSAGE_TYPE_INCOMING,
+    Attachment,
     Conversation,
     Message,
 )
@@ -264,9 +271,9 @@ async def test_parallel_redelivery_of_a_wamid_is_skipped_quietly(
 
 
 async def test_unprocessable_message_types_are_dropped(db_session):
-    channel, inbox = await _seed_inbox(db_session, suffix="-react")
-    # Reaction + ephemeral types: Chatwoot drops these at the front of
-    # the processor.
+    channel, inbox = await _seed_inbox(db_session, suffix="-dropped")
+    # Ephemeral / request_welcome types: Chatwoot drops these at the front
+    # of the processor.
     payload = {
         "object": "whatsapp_business_account",
         "entry": [
@@ -279,9 +286,8 @@ async def test_unprocessable_message_types_are_dropped(db_session):
                             "messages": [
                                 {
                                     "from": "5553334455",
-                                    "id": "wamid.react",
-                                    "type": "reaction",
-                                    "reaction": {"emoji": "👍", "message_id": "wamid.aaa"},
+                                    "id": "wamid.ephemeral",
+                                    "type": "ephemeral",
                                 }
                             ],
                         },
@@ -294,6 +300,280 @@ async def test_unprocessable_message_types_are_dropped(db_session):
         db_session, channel=channel, inbox=inbox, payload=payload
     )
     assert out == []
+
+
+async def _attachments(db_session, message: Message) -> list[Attachment]:
+    return list(
+        (
+            await db_session.exec(
+                select(Attachment)
+                .where(Attachment.message_id == message.id)
+                .order_by(Attachment.id)
+            )
+        ).all()
+    )
+
+
+def _messages_payload(*messages: dict[str, Any]) -> dict[str, Any]:
+    """A Cloud-shaped webhook carrying these messages as they are."""
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "biz-id",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {"display_phone_number": "+15551112233"},
+                            "messages": list(messages),
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+
+async def test_a_reaction_an_edit_and_a_deletion_land_on_their_message(db_session):
+    """The customer reacts to, edits and deletes what they sent: the message
+    changes, no new one is stored (the AI would answer it)."""
+    channel, inbox = await _seed_inbox(db_session, suffix="-changes")
+    customer = "5556667788"
+    first = await process_cloud_webhook(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        payload=_text_message_payload(
+            from_phone=customer, wamid="wamid.orig", body="Quiero un turno"
+        ),
+    )
+    message = first[0]
+    out = await process_cloud_webhook(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        payload=_messages_payload(
+            {
+                "from": customer,
+                "id": "wamid.react1",
+                "type": "reaction",
+                "reaction": {"message_id": "wamid.orig", "emoji": "👍"},
+            },
+            {
+                "from": customer,
+                "id": "wamid.edit1",
+                "type": "edit",
+                "edit": {
+                    "original_message_id": "wamid.orig",
+                    "message": {"type": "text", "text": {"body": "Quiero dos turnos"}},
+                },
+            },
+        ),
+    )
+    assert [m.id for m in out] == [message.id, message.id]
+    await db_session.refresh(message)
+    assert message.content == "Quiero dos turnos"
+    assert message.content_attributes["edited"] is True
+    assert message.content_attributes["reactions"] == {"contact": "👍"}
+
+    await process_cloud_webhook(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        payload=_messages_payload(
+            {
+                "from": customer,
+                "id": "wamid.revoke1",
+                "type": "revoke",
+                "revoke": {"original_message_id": "wamid.orig"},
+            },
+        ),
+    )
+    await db_session.refresh(message)
+    assert message.content_attributes["deleted"] is True
+    assert not message.content
+
+    # An edit that comes late doesn't bring the deleted text back.
+    late = await process_cloud_webhook(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        payload=_messages_payload(
+            {
+                "from": customer,
+                "id": "wamid.edit2",
+                "type": "edit",
+                "edit": {
+                    "original_message_id": "wamid.orig",
+                    "message": {"type": "text", "text": {"body": "Quiero tres turnos"}},
+                },
+            },
+        ),
+    )
+    assert late == []
+    await db_session.refresh(message)
+    assert not message.content
+    rows = (
+        await db_session.exec(
+            select(Message).where(Message.conversation_id == message.conversation_id)
+        )
+    ).all()
+    assert [m.id for m in rows] == [message.id]
+
+
+async def test_the_panel_is_told_and_a_deleted_photo_takes_its_file(
+    db_session, monkeypatch
+):
+    """Through the listeners, as the webhook runs them: a reaction and a
+    deletion go out as ``message.updated``, and the deleted photo's file
+    stops being kept."""
+    sent: list[tuple[str, dict[str, Any]]] = []
+
+    class _Recorder:
+        async def publish(self, channels: list[str], event: str, data: dict[str, Any]) -> int:
+            sent.append((event, data))
+            return len(channels)
+
+    async def _broadcaster() -> _Recorder:
+        return _Recorder()
+
+    removed: list[str] = []
+
+    async def _delete_object(key: str) -> None:
+        removed.append(key)
+
+    async def _stored(channel, *, account_id, media_id):
+        return {
+            "external_url": object_url(f"accounts/{account_id}/whatsapp/{media_id}.jpg"),
+            "extension": "jpg",
+        }
+
+    monkeypatch.setattr(listeners_mod, "get_broadcaster", _broadcaster)
+    monkeypatch.setattr("app.domains.whatsapp.media.delete_object", _delete_object)
+    monkeypatch.setattr("app.domains.whatsapp.incoming_cloud.download_and_store_media", _stored)
+    channel, inbox = await _seed_inbox(db_session, suffix="-told")
+    customer = "5554443322"
+    photo = (
+        await process_cloud_webhook(
+            db_session,
+            channel=channel,
+            inbox=inbox,
+            payload=_messages_payload(
+                {"from": customer, "id": "wamid.photo", "type": "image", "image": {"id": "img-1"}},
+            ),
+        )
+    )[0]
+    await process_cloud_webhook(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        payload=_messages_payload(
+            {
+                "from": customer,
+                "id": "wamid.heart",
+                "type": "reaction",
+                "reaction": {"message_id": "wamid.photo", "emoji": "❤️"},
+            },
+            {
+                "from": customer,
+                "id": "wamid.gone",
+                "type": "revoke",
+                "revoke": {"original_message_id": "wamid.photo"},
+            },
+        ),
+    )
+    await db_session.commit()
+    await wait_for_pending_broadcasts()
+
+    updates = [data for event, data in sent if event == ev.MESSAGE_UPDATED]
+    assert [u["id"] for u in updates] == [photo.id, photo.id]
+    assert updates[0]["content_attributes"]["reactions"] == {"contact": "❤️"}
+    assert updates[1]["content_attributes"]["deleted"] is True
+    assert not updates[1].get("attachments")
+    assert await _attachments(db_session, photo) == []
+    assert removed == [f"accounts/{channel.account_id}/whatsapp/img-1.jpg"]
+
+
+async def test_a_shared_contact_and_a_document_keep_their_names(db_session, monkeypatch):
+    async def _stored(channel, *, account_id, media_id):
+        return {"external_url": "whatsapp/doc-1.pdf", "extension": "pdf"}
+
+    monkeypatch.setattr("app.domains.whatsapp.incoming_cloud.download_and_store_media", _stored)
+    channel, inbox = await _seed_inbox(db_session, suffix="-cards")
+    out = await process_cloud_webhook(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        payload=_messages_payload(
+            {
+                "from": "5557778899",
+                "id": "wamid.card",
+                "type": "contacts",
+                "contacts": [
+                    {
+                        "name": {
+                            "formatted_name": "Ana Pérez",
+                            "first_name": "Ana",
+                            "last_name": "Pérez",
+                        },
+                        "phones": [
+                            {"phone": "+598 99 111 333", "type": "CELL"},
+                            {"phone": "+598 4733 0000", "type": "WORK"},
+                        ],
+                    },
+                    {"name": {"formatted_name": "Sin teléfono"}},
+                ],
+            },
+            {
+                "from": "5557778899",
+                "id": "wamid.doc",
+                "type": "document",
+                "document": {"id": "doc-1", "filename": "inscripción.pdf"},
+            },
+        ),
+    )
+    card, doc = out
+    assert card.content == "Ana Pérez, Sin teléfono"
+    assert [(a.file_type, a.fallback_title, a.meta) for a in await _attachments(db_session, card)] == [
+        (FILE_TYPE_CONTACT, "+598 99 111 333", {"firstName": "Ana", "lastName": "Pérez", "name": "Ana Pérez"}),
+        (FILE_TYPE_CONTACT, "+598 4733 0000", {"firstName": "Ana", "lastName": "Pérez", "name": "Ana Pérez"}),
+        (FILE_TYPE_CONTACT, None, {"name": "Sin teléfono"}),
+    ]
+    assert doc.content is None
+    assert [(a.file_type, a.fallback_title, a.extension) for a in await _attachments(db_session, doc)] == [
+        (FILE_TYPE_FILE, "inscripción.pdf", "pdf")
+    ]
+
+
+async def test_a_message_with_nothing_to_show_says_so(db_session):
+    """A Flows reply used to land as an empty bubble, and a poll or a
+    view-once photo (Meta's ``unsupported``) not at all: now a note says
+    something came."""
+    channel, inbox = await _seed_inbox(db_session, suffix="-unsupported")
+    out = await process_cloud_webhook(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        payload=_messages_payload(
+            {
+                "from": "5558889900",
+                "id": "wamid.flow",
+                "type": "interactive",
+                "interactive": {"type": "nfm_reply", "nfm_reply": {"response_json": "{}"}},
+            },
+            {
+                "from": "5558889900",
+                "id": "wamid.poll",
+                "type": "unsupported",
+                "errors": [{"code": 131051, "title": "Message type unknown"}],
+            },
+        ),
+    )
+    assert len(out) == 2
+    assert [m.content for m in out] == [None, None]
+    assert [m.content_attributes for m in out] == [{"is_unsupported": True}] * 2
 
 
 async def test_button_reply_uses_button_title(db_session):
