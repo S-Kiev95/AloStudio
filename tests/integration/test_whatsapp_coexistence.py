@@ -28,8 +28,10 @@ from app.domains.conversations.models import (
     MESSAGE_STATUS_READ,
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
+    Attachment,
     Conversation,
     Message,
+    file_type_to_str,
 )
 from app.domains.inboxes.models import Inbox, WhatsappChannel
 from tests.integration.test_multitenant_onboarding import (  # noqa: F401  (fixtures)
@@ -231,6 +233,49 @@ async def test_a_reply_from_the_phone_shows_in_the_conversation(client, db_sessi
         },
     )
     assert len(await _messages(db_session, inbox)) == 1
+
+
+async def test_a_photo_from_the_phone_shows_with_its_file(client, db_session, monkeypatch):
+    async def _no_send(session, *, message, conversation):
+        return None
+
+    async def _stored(channel, *, account_id, media_id):
+        if media_id != "media-1":
+            return None
+        return {"external_url": "whatsapp/foto.jpg", "extension": "jpg"}
+
+    monkeypatch.setattr("app.domains.conversations.service._maybe_send_outbound_whatsapp", _no_send)
+    monkeypatch.setattr("app.domains.whatsapp.incoming_cloud.download_and_store_media", _stored)
+    _, inbox = await _coexistence_inbox(db_session, "-coex-photo")
+    echo = {
+        "from": BUSINESS,
+        "to": "59899111222",
+        "type": "image",
+        "image": {"id": "media-1", "mime_type": "image/jpeg"},
+    }
+    await _post(
+        client,
+        "smb_message_echoes",
+        {
+            "messaging_product": "whatsapp",
+            "metadata": _metadata(),
+            "message_echoes": [
+                {**echo, "id": "wamid.photo1"},
+                # A failed download still keeps the message, as text.
+                {**echo, "id": "wamid.photo2", "image": {"id": "media-2"}},
+            ],
+        },
+    )
+    rows = await _messages(db_session, inbox)
+    attachments = [
+        (await db_session.exec(select(Attachment).where(Attachment.message_id == m.id))).all()
+        for m in rows
+    ]
+    assert [m.content for m in rows] == [None, "[image]"]
+    assert [(file_type_to_str(a.file_type), a.external_url) for a in attachments[0]] == [
+        ("image", "whatsapp/foto.jpg")
+    ]
+    assert attachments[1] == []
 
 
 async def test_history_lands_quietly_with_its_dates(client, db_session):

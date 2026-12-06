@@ -593,15 +593,22 @@ async def _store_echo(
 
     if mark_ai_owner_if_unknown(conversation, channel):
         session.add(conversation)
+    # A photo or file sent from the phone comes with its media id, like an
+    # incoming one; without the file, fall back to the "[image]" text.
+    attachments, caption = await _build_media_attachments(
+        channel=channel, msg=message, msg_type=str(message.get("type") or "")
+    )
+    text = caption if attachments else _echo_text(message)
     try:
         async with session.begin_nested():
             return await create_message(
                 session,
                 conversation=conversation,
                 params=_MessageBuilderParams(
-                    content=_echo_text(message),
+                    content=text,
                     message_type="outgoing",
                     source_id=str(wamid),
+                    attachments=attachments or None,
                     content_attributes={"external_echo": True},
                 ),
                 user_id=None,
