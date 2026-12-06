@@ -296,6 +296,87 @@ async def fetch_media_metrics(
     return _collect(payload, _MEDIA_METRICS), None
 
 
+# The account's own posts, for the history (``publishing.expected``).
+_MEDIA_PAGE = 50
+_MEDIA_PAGES_MAX = 6
+
+
+def _media_kind(item: dict[str, Any]) -> tuple[str, str] | None:
+    """``(kind, post_type)`` of a listed media; ``None`` for what isn't a
+    feed post or a reel (stories aren't listed here anyway)."""
+    product = str(item.get("media_product_type") or "FEED").upper()
+    media_type = str(item.get("media_type") or "").upper()
+    if product == "REELS":
+        return "reel", "reels"
+    if product != "FEED":
+        return None
+    if media_type == "CAROUSEL_ALBUM":
+        return "carousel", "feed"
+    if media_type == "VIDEO":
+        return "video", "feed"
+    if media_type == "IMAGE":
+        return "image", "feed"
+    return None
+
+
+async def list_media(
+    session: AsyncSession, channel: InstagramChannel, *, since: datetime
+) -> tuple[list[dict[str, Any]] | None, str | None]:
+    """``(posts, error)``: the account's feed posts and reels published
+    since ``since``, newest first, as ``{"id", "kind", "post_type",
+    "published_at"}``. ``GET /{ig-user-id}/media`` pages back until
+    ``since`` (at most ``_MEDIA_PAGES_MAX`` pages)."""
+    if not channel.access_token or not channel.instagram_id:
+        return None, "La cuenta de Instagram no tiene token."
+    posts: list[dict[str, Any]] = []
+    with graph.graph_host(await _graph_host_for_channel(session, channel)):
+        url: str | None = f"{graph.graph_base()}/{channel.instagram_id}/media"
+        params: dict[str, Any] = {
+            "fields": "id,media_type,media_product_type,timestamp",
+            "limit": _MEDIA_PAGE,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+                for _ in range(_MEDIA_PAGES_MAX):
+                    if url is None:
+                        break
+                    payload = await _get(client, url, params, channel.access_token)
+                    reached_since = False
+                    for item in payload.get("data") or []:
+                        try:
+                            published = datetime.fromisoformat(
+                                str(item.get("timestamp")).replace("+0000", "+00:00")
+                            )
+                        except ValueError:
+                            continue
+                        if published < since:
+                            reached_since = True
+                            break
+                        kind = _media_kind(item)
+                        if kind is None or not item.get("id"):
+                            continue
+                        posts.append(
+                            {
+                                "id": str(item["id"]),
+                                "kind": kind[0],
+                                "post_type": kind[1],
+                                "published_at": published,
+                            }
+                        )
+                    if reached_since:
+                        break
+                    # The next page's URL already carries the token and
+                    # the fields; it is still Meta's, from Meta's answer.
+                    url = (payload.get("paging") or {}).get("next")
+                    params = {}
+        except _InsightsError as exc:
+            return None, _spanish_error(exc)
+        except httpx.HTTPError as exc:
+            log.warning("instagram.insights.media_list_transport err=%s", type(exc).__name__)
+            return None, "No se pudo conectar con Instagram."
+    return posts, None
+
+
 async def _day_figures(
     client: httpx.AsyncClient, url: str, token: str, day: date
 ) -> dict[str, Any]:

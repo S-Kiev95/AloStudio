@@ -172,7 +172,7 @@ anota en esta sección y lo decide el dueño.
 | F15 Canal de aviso por agente | A | Idea; esperando la opinión de los agentes de CTC |
 | F16 Plugins de e-commerce | — | Idea muy a futuro (2026-11-14), detalle en `PLAN.fases-futuras.md` |
 | F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): la redirección /google-calendar/callback ya está en el cliente «AloStudio web» del proyecto AloStudio (revisado el 2026-12-01); falta probarlo con una cuenta real desde Mi perfil. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
-| F18 Predicciones con ML | B | **Etapas 1 a 8 hechas (2026-11-30 a 2026-12-03):** conversaciones por día y por hora con TimesFM 2.5, aciertos y redes, gasto a fin de mes, días fuera de lo normal, resumen en palabras, espera de la primera respuesta, mañana y el fin de semana, y respuestas a campañas. Faltan mejor hora para publicar, rendimiento de una publicación, turnos, Meta Ads y contactos que se enfrían (casi todo espera datos de CTC); detalle abajo |
+| F18 Predicciones con ML | B | **Etapas 1 a 9 hechas (2026-11-30 a 2026-12-06):** conversaciones por día y por hora con TimesFM 2.5, aciertos y redes, gasto a fin de mes, días fuera de lo normal, resumen en palabras, espera de la primera respuesta, mañana y el fin de semana, y respuestas a campañas; etapa 9 (2026-12-06): cuánto rinde una publicación nueva, con el historial de Instagram. Faltan mejor hora para publicar, turnos, Meta Ads y contactos que se enfrían (casi todo espera datos de CTC); detalle abajo |
 | F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. **Paso 7 (2026-12-05, en develop y staging):** las consultas se borran a los 12 meses, y Ajustes → Exportar datos arma un ZIP con una planilla por tabla de la cuenta (y los archivos si se piden), para administradores y también sin plan pago; se descarga 7 días. Probado en staging con y sin archivos (Demo Co: 59 tablas y 179 archivos). Falta: cargar los topes en los productos de Polar producción. Tesseract instalado en staging; en CTC falta al llevarlo. Plan en `PLAN.fases-futuras.md` |
 
 ### Reglas para no pisarse
@@ -2005,10 +2005,32 @@ Detalle en `PLAN.i18n.md`.
   28 días, 131 de 169 contactos escribieron un solo día y solo 9 escribieron
   3 días o más; para saber el ritmo de cada cliente hacen falta meses.
   Volver a medir hacia marzo de 2027.
-- **Faltan (etapas siguientes del plan):** mejor hora para publicar (necesita unas 30 publicaciones por canal; hoy CTC
-  tiene 11), cuánto rendirá una publicación nueva, turnos de la agenda,
-  campañas de Meta Ads (con regresión aparte) y contactos que se enfrían
-  (cuando haya historia).
+- **Etapa 9, cuánto rinde una publicación (agente B, 2026-12-06, rama
+  `feat/f18-rendimiento-publicacion`):** `publishing/expected.py`.
+  - Lo publicado desde AloStudio es muy poco (CTC: 9 de Instagram con
+    métricas), así que cada canal guarda su historial tal como lo lista la
+    red, publicado desde acá o no: tabla `publishing_channel_posts`
+    (migración `e7a9c1b3d5f8`). Solo Instagram por ahora
+    (`GET /{ig-user-id}/media`, feed y reels; las historias no se listan).
+  - Una vez por día, con la foto diaria de los canales, lista los últimos
+    180 días y lee las métricas de cada publicación una vez que cumplió 7
+    días (ya juntó casi todo su alcance). Como mucho 60 por canal y día; si
+    el token o el permiso fallan, deja el canal para el día siguiente.
+  - En el editor, debajo de cada canal de Instagram: «Lo habitual para un
+    reel en esta cuenta · Alcance: unas 340 cuentas (entre 230 y 500) ·
+    Interacciones…», con la mitad del medio (p25–p75) y la mediana de las
+    publicaciones del mismo tipo (imagen, carrusel, reel). Con menos de 8
+    de ese tipo usa todas y lo dice; con menos de 8 en total dice cuántas
+    hay. Sin modelo: con decenas de publicaciones, lo honesto es el rango
+    del propio pasado. 7 idiomas. `GET /publications/channels/{id}/expected`.
+  - Lo que sigue con el historial: «mejor hora para publicar» (ya no
+    depende de lo publicado desde AloStudio) y, para Meta Ads, comparar las
+    primeras horas de una publicación con lo habitual (hace falta guardar
+    las métricas por edad, no solo las finales).
+- **Faltan (etapas siguientes del plan):** mejor hora para publicar (ahora
+  con el historial de la red; medir cuántas publicaciones tiene CTC cuando
+  esté en su servidor), turnos de la agenda, campañas de Meta Ads (con
+  regresión aparte) y contactos que se enfrían (cuando haya historia).
 
 ---
 

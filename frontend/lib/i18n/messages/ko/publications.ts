@@ -178,6 +178,20 @@ export const publications: Strings<typeof es> = {
     targets: "게시 대상 ({count})",
   },
   editor: {
+    expected: {
+      title: {
+        image: "이 계정의 이미지 평균",
+        carousel: "이 계정의 캐러셀 평균",
+        reel: "이 계정의 릴스 평균",
+        video: "이 계정의 동영상 평균",
+      },
+      reach: "도달: 약 {mid}개 계정({low}~{high})",
+      views: "조회수: 약 {mid}({low}~{high})",
+      interactions: "상호작용: 약 {mid}({low}~{high})",
+      basisSame: "이 유형의 최근 게시물 {posts}개 기준: 절반이 이 범위에 들어갑니다.",
+      basisAll: "모든 유형의 최근 게시물 {posts}개 기준(이 유형은 아직 적음).",
+      notReady: "성과를 예측하려면 측정된 게시물 {needed}개가 필요합니다. 현재 {posts}개. 매일 자동으로 추가됩니다.",
+    },
     tiktokDisclosure: "TikTok 콘텐츠가 내 브랜드, 제3자 또는 둘 다를 홍보하는지 선택하세요.",
     setNameRequired: "세트 이름을 입력하세요.",
     setNeedsChannel: "세트를 저장하기 전에 채널을 하나 이상 선택하세요.",

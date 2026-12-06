@@ -178,6 +178,20 @@ export const publications: Strings<typeof es> = {
     targets: "投稿先 ({count})",
   },
   editor: {
+    expected: {
+      title: {
+        image: "このアカウントの画像の目安",
+        carousel: "このアカウントのカルーセルの目安",
+        reel: "このアカウントのリールの目安",
+        video: "このアカウントの動画の目安",
+      },
+      reach: "リーチ: 約{mid}アカウント（{low}〜{high}）",
+      views: "再生数: 約{mid}（{low}〜{high}）",
+      interactions: "インタラクション: 約{mid}（{low}〜{high}）",
+      basisSame: "この種類の直近{posts}件の投稿から: 半数がこの範囲に入ります。",
+      basisAll: "全種類の直近{posts}件の投稿から（この種類はまだ少ないため）。",
+      notReady: "見込みを出すには計測済みの投稿が{needed}件必要です。現在{posts}件。毎日自動で追加されます。",
+    },
     tiktokDisclosure: "TikTok のコンテンツが自社ブランド、第三者、またはその両方の宣伝かを選んでください。",
     setNameRequired: "セットの名前を入力してください。",
     setNeedsChannel: "セットを保存する前に、チャネルを 1 つ以上選んでください。",

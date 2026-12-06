@@ -61,6 +61,18 @@ class MetricsResult:
 
 
 @dataclass
+class RecentPost:
+    """A post the network lists for the channel (see ``list_recent_posts``).
+    ``kind`` is ``image``, ``carousel``, ``reel`` or ``video``;
+    ``post_type`` is what ``fetch_external_metrics`` needs to read it."""
+
+    external_id: str
+    kind: str
+    post_type: str
+    published_at: datetime
+
+
+@dataclass
 class CommentsResult:
     """Comments of a published target, read live from the network: each is
     ``{id, author, author_avatar, text, published_at, like_count, replies}``
@@ -251,6 +263,20 @@ class PublishingAdapter(ABC):
         when the network offers none."""
         return None
 
+    async def list_recent_posts(
+        self, session: AsyncSession, channel: PublishingChannel, *, since: datetime
+    ) -> list[RecentPost] | None:
+        """The channel's posts published since ``since``, from AloStudio or
+        not, newest first. ``None`` when the network can't list them (or
+        failed this time)."""
+        return None
+
+    async def fetch_external_metrics(
+        self, session: AsyncSession, channel: PublishingChannel, post: RecentPost
+    ) -> MetricsResult | None:
+        """Lifetime figures of a post from ``list_recent_posts``."""
+        return None
+
 
 async def channel_inbox(session: AsyncSession, channel_id: int) -> Inbox | None:
     """The inbox a channel publishes through, for adapters that ``support``
@@ -290,6 +316,7 @@ __all__ = [
     "PlugKind",
     "PublishResult",
     "PublishingAdapter",
+    "RecentPost",
     "channel_inbox",
     "mark_reconnect",
     "target_text",
