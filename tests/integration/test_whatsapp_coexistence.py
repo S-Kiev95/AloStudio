@@ -23,6 +23,9 @@ import respx
 from sqlmodel import select
 
 from app.domains.contacts.models import Contact
+from app.domains.conversations import events as ev
+from app.domains.conversations import listeners as listeners_mod
+from app.domains.conversations.listeners import wait_for_pending_broadcasts
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_RESOLVED,
     MESSAGE_STATUS_READ,
@@ -235,47 +238,152 @@ async def test_a_reply_from_the_phone_shows_in_the_conversation(client, db_sessi
     assert len(await _messages(db_session, inbox)) == 1
 
 
-async def test_a_photo_from_the_phone_shows_with_its_file(client, db_session, monkeypatch):
-    async def _no_send(session, *, message, conversation):
-        return None
+async def _attachments(db_session, message: Message) -> list[Attachment]:
+    return list(
+        (await db_session.exec(select(Attachment).where(Attachment.message_id == message.id))).all()
+    )
 
-    async def _stored(channel, *, account_id, media_id):
-        if media_id != "media-1":
-            return None
-        return {"external_url": "whatsapp/foto.jpg", "extension": "jpg"}
 
-    monkeypatch.setattr("app.domains.conversations.service._maybe_send_outbound_whatsapp", _no_send)
-    monkeypatch.setattr("app.domains.whatsapp.incoming_cloud.download_and_store_media", _stored)
-    _, inbox = await _coexistence_inbox(db_session, "-coex-photo")
-    echo = {
-        "from": BUSINESS,
-        "to": "59899111222",
-        "type": "image",
-        "image": {"id": "media-1", "mime_type": "image/jpeg"},
-    }
+async def _echoes(client, *echoes: dict[str, Any]) -> None:
     await _post(
         client,
         "smb_message_echoes",
         {
             "messaging_product": "whatsapp",
             "metadata": _metadata(),
-            "message_echoes": [
-                {**echo, "id": "wamid.photo1"},
-                # A failed download still keeps the message, as text.
-                {**echo, "id": "wamid.photo2", "image": {"id": "media-2"}},
+            "message_echoes": [{"from": BUSINESS, "to": "59899111222", **e} for e in echoes],
+        },
+    )
+
+
+@pytest.fixture
+def _phone_media(monkeypatch):
+    """No send to Meta, and media ``media-1`` / ``doc-1`` download; any
+    other id fails."""
+
+    async def _no_send(session, *, message, conversation):
+        return None
+
+    async def _stored(channel, *, account_id, media_id):
+        files = {"media-1": ("foto", "jpg"), "doc-1": ("doc", "pdf")}
+        if media_id not in files:
+            return None
+        name, ext = files[media_id]
+        return {"external_url": f"whatsapp/{name}.{ext}", "extension": ext}
+
+    monkeypatch.setattr("app.domains.conversations.service._maybe_send_outbound_whatsapp", _no_send)
+    monkeypatch.setattr("app.domains.whatsapp.incoming_cloud.download_and_store_media", _stored)
+
+
+async def test_media_and_cards_from_the_phone_show_with_their_files(
+    client, db_session, _phone_media
+):
+    _, inbox = await _coexistence_inbox(db_session, "-coex-photo")
+    await _echoes(
+        client,
+        {"id": "wamid.photo1", "type": "image", "image": {"id": "media-1"}},
+        {
+            "id": "wamid.doc1",
+            "type": "document",
+            "document": {"id": "doc-1", "filename": "presupuesto.pdf", "caption": "El presupuesto"},
+        },
+        {
+            "id": "wamid.card1",
+            "type": "contacts",
+            "contacts": [
+                {
+                    "name": {"formatted_name": "Ana Pérez", "first_name": "Ana"},
+                    "phones": [{"phone": "+598 99 111 333", "type": "CELL"}],
+                }
+            ],
+        },
+        # A download that fails, and a kind of message with nothing to show:
+        # a note instead of an empty bubble or a "[image]" text.
+        {"id": "wamid.photo2", "type": "image", "image": {"id": "media-2"}},
+        {"id": "wamid.poll1", "type": "poll", "poll": {"options": []}},
+    )
+    # One webhook, one transaction: ``created_at`` can tie, the id can't.
+    rows = sorted(await _messages(db_session, inbox), key=lambda m: m.id)
+    photo, doc, card, failed, poll = rows
+    assert [(file_type_to_str(a.file_type), a.external_url) for a in await _attachments(db_session, photo)] == [
+        ("image", "whatsapp/foto.jpg")
+    ]
+    assert doc.content == "El presupuesto"
+    assert [(a.fallback_title, a.extension) for a in await _attachments(db_session, doc)] == [
+        ("presupuesto.pdf", "pdf")
+    ]
+    assert card.content == "Ana Pérez"
+    assert [
+        (file_type_to_str(a.file_type), a.fallback_title, a.meta)
+        for a in await _attachments(db_session, card)
+    ] == [("contact", "+598 99 111 333", {"firstName": "Ana", "name": "Ana Pérez"})]
+    for message in (failed, poll):
+        assert message.content is None
+        assert message.content_attributes["is_unsupported"] is True
+        assert await _attachments(db_session, message) == []
+    assert all(m.content_attributes["external_echo"] is True for m in rows)
+
+
+async def test_reactions_edits_and_deletions_from_the_phone_touch_the_message(
+    client, db_session, _phone_media
+):
+    _, inbox = await _coexistence_inbox(db_session, "-coex-change")
+    await _echoes(
+        client,
+        {"id": "wamid.orig", "type": "text", "text": {"body": "Mañana a las 10"}},
+        {"id": "wamid.gone", "type": "text", "text": {"body": "Te mandé otra cosa"}},
+    )
+    original, gone = sorted(await _messages(db_session, inbox), key=lambda m: m.id)
+    await _echoes(
+        client,
+        {"id": "wamid.r1", "type": "reaction", "reaction": {"message_id": "wamid.orig", "emoji": "❤️"}},
+        {
+            "id": "wamid.e1",
+            "type": "edit",
+            "edit": {
+                "original_message_id": "wamid.orig",
+                "message": {"type": "text", "text": {"body": "Mañana a las 11"}},
+            },
+        },
+        {"id": "wamid.v1", "type": "revoke", "revoke": {"original_message_id": "wamid.gone"}},
+        # About a message that isn't here: nothing to touch, nothing stored.
+        {"id": "wamid.r2", "type": "reaction", "reaction": {"message_id": "wamid.x", "emoji": "👍"}},
+    )
+    assert sorted(m.id for m in await _messages(db_session, inbox)) == [original.id, gone.id]
+    await db_session.refresh(original)
+    await db_session.refresh(gone)
+    assert original.content == "Mañana a las 11"
+    assert original.content_attributes["edited"] is True
+    assert original.content_attributes["reactions"] == {"business": "❤️"}
+    assert gone.content_attributes["deleted"] is True
+    assert not gone.content
+    # The reaction taken back.
+    await _echoes(
+        client,
+        {"id": "wamid.r3", "type": "reaction", "reaction": {"message_id": "wamid.orig", "emoji": ""}},
+    )
+    await db_session.refresh(original)
+    assert original.content_attributes["reactions"] == {}
+    # Only who sent a message edits or deletes it: not the customer.
+    await _post(
+        client,
+        "messages",
+        {
+            "messaging_product": "whatsapp",
+            "metadata": _metadata(),
+            "messages": [
+                {
+                    "from": "59899111222",
+                    "id": "wamid.v2",
+                    "type": "revoke",
+                    "revoke": {"original_message_id": "wamid.orig"},
+                }
             ],
         },
     )
-    rows = await _messages(db_session, inbox)
-    attachments = [
-        (await db_session.exec(select(Attachment).where(Attachment.message_id == m.id))).all()
-        for m in rows
-    ]
-    assert [m.content for m in rows] == [None, "[image]"]
-    assert [(file_type_to_str(a.file_type), a.external_url) for a in attachments[0]] == [
-        ("image", "whatsapp/foto.jpg")
-    ]
-    assert attachments[1] == []
+    await db_session.refresh(original)
+    assert original.content == "Mañana a las 11"
+    assert "deleted" not in original.content_attributes
 
 
 async def test_history_lands_quietly_with_its_dates(client, db_session):
@@ -335,6 +443,79 @@ async def test_history_lands_quietly_with_its_dates(client, db_session):
     assert conversation.status == CONVERSATION_STATUS_RESOLVED
     channel = await db_session.get(WhatsappChannel, inbox.channel_id)
     assert channel.provider_config["coexistence_sync"]["history"] == "done"
+
+
+async def test_history_edits_land_on_their_message_and_errors_show_a_note(
+    client, db_session, monkeypatch
+):
+    sent: list[str] = []
+
+    class _Recorder:
+        async def publish(self, channels: list[str], event: str, data: dict[str, Any]) -> int:
+            sent.append(event)
+            return len(channels)
+
+    async def _broadcaster() -> _Recorder:
+        return _Recorder()
+
+    monkeypatch.setattr(listeners_mod, "get_broadcaster", _broadcaster)
+    _, inbox = await _coexistence_inbox(db_session, "-coex-hist-edit")
+    customer = "59899555666"
+    await _post(
+        client,
+        "history",
+        {
+            "messaging_product": "whatsapp",
+            "metadata": _metadata(),
+            "history": [
+                {
+                    "metadata": {"phase": 1, "chunk_order": 1, "progress": 100},
+                    "threads": [
+                        {
+                            "id": customer,
+                            "messages": [
+                                {
+                                    "from": customer,
+                                    "id": "wamid.he1",
+                                    "timestamp": "1739230955",
+                                    "type": "text",
+                                    "text": {"body": "¿Tienen lugar el lunes?"},
+                                },
+                                {
+                                    "from": customer,
+                                    "id": "wamid.he2",
+                                    "timestamp": "1739230960",
+                                    "type": "edit",
+                                    "edit": {
+                                        "original_message_id": "wamid.he1",
+                                        "message": {
+                                            "type": "text",
+                                            "text": {"body": "¿Tienen lugar el martes?"},
+                                        },
+                                    },
+                                },
+                                {
+                                    "from": customer,
+                                    "id": "wamid.he3",
+                                    "timestamp": "1739230970",
+                                    "type": "errors",
+                                    "errors": [{"code": 131051, "title": "Unsupported"}],
+                                },
+                            ],
+                        }
+                    ],
+                }
+            ],
+        },
+    )
+    rows = await _messages(db_session, inbox)
+    assert [
+        (m.content, m.content_attributes.get("edited"), m.content_attributes.get("is_unsupported"))
+        for m in rows
+    ] == [("¿Tienen lugar el martes?", True, None), (None, None, True)]
+    # Quiet, like the rest of the import.
+    await wait_for_pending_broadcasts()
+    assert ev.MESSAGE_UPDATED not in sent
 
 
 async def test_declined_history_is_noted(client, db_session):

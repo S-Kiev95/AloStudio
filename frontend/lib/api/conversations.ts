@@ -53,6 +53,12 @@ export type Message = {
   } & Record<string, unknown>;
   content_attributes?: {
     deleted?: boolean;
+    /** WhatsApp: the customer or the business changed the text afterwards. */
+    edited?: boolean;
+    /** WhatsApp reactions, one per side (``contact`` / ``business``). */
+    reactions?: Record<string, string>;
+    /** A kind of message the panel can't show (a poll, a Flows reply…). */
+    is_unsupported?: boolean;
     /** Present on Channel::Email messages — the headers the thread view
      *  needs to render this as an email rather than a chat line. */
     email?: {
@@ -76,6 +82,8 @@ export type Message = {
     /** Audio only: what the voice note says, once the transcription worker
      *  got to it (F8). Empty until then. */
     transcribed_text?: string;
+    /** Contact cards: the name (the phone is ``fallback_title``). */
+    meta?: { name?: string; firstName?: string; lastName?: string };
   }>;
 };
 

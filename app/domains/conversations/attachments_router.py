@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import mimetypes
 from typing import Annotated
+from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, Path, Query
@@ -82,11 +83,34 @@ async def _stream_attachment(att: Attachment) -> Response:
     return Response(
         content=resp.content,
         media_type=content_type,
-        headers={
-            "Content-Disposition": "inline",
-            "Cache-Control": "private, max-age=3600",
-        },
+        headers=_serving_headers(content_type, att.fallback_title),
     )
+
+
+# What the panel shows as it is: images, audio, video and the browser's PDF
+# viewer. Anything else (an HTML or SVG file a customer sent, say) is only a
+# download, sandboxed: served from our own origin, it must never run as one
+# of our pages.
+_INLINE_PREFIXES = ("image/", "audio/", "video/")
+_INLINE_TYPES = frozenset({"application/pdf", "text/plain"})
+
+
+def _serving_headers(content_type: str, filename: str | None) -> dict[str, str]:
+    base = content_type.split(";")[0].strip().lower()
+    inline = base != "image/svg+xml" and (
+        base.startswith(_INLINE_PREFIXES) or base in _INLINE_TYPES
+    )
+    disposition = "inline" if inline else "attachment"
+    if filename:
+        disposition += f"; filename*=UTF-8''{quote(filename, safe='')}"
+    headers = {
+        "Content-Disposition": disposition,
+        "Cache-Control": "private, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if not inline:
+        headers["Content-Security-Policy"] = "sandbox"
+    return headers
 
 
 # ---------------------------------------------------------------------------

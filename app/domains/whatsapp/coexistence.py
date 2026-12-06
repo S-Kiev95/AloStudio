@@ -120,6 +120,8 @@ async def _import_message(
     outgoing: bool,
 ) -> Message | None:
     from app.domains.whatsapp.incoming_cloud import (
+        _CHANGE_TYPES,
+        _apply_change,
         _build_media_attachments,
         _echo_text,
         _find_or_create_contact,
@@ -131,6 +133,17 @@ async def _import_message(
     # The content of a media message comes later, in its own webhook.
     if not wamid or not msg_type or msg_type == "media_placeholder":
         return None
+    if msg_type in _CHANGE_TYPES:
+        # Quiet, like the rest of the import. The history comes in phases,
+        # the last day first, so a change can come before its message: then
+        # it is skipped, as one whose message never came.
+        return await _apply_change(
+            session,
+            inbox=inbox,
+            msg=msg,
+            side="business" if outgoing else "contact",
+            quiet=True,
+        )
     already = (
         await session.exec(
             select(Message.id).where(
@@ -152,9 +165,7 @@ async def _import_message(
     attachments, caption = await _build_media_attachments(
         channel=channel, msg=msg, msg_type=msg_type
     )
-    text = _message_text(msg) or caption
-    if not text and not attachments:
-        text = _echo_text({"type": msg_type, msg_type: msg.get(msg_type)})
+    text = _message_text(msg) or caption or _echo_text(msg)
     history_status = (msg.get("history_context") or {}).get("status")
     stored = await store_imported_message(
         session,
@@ -165,6 +176,7 @@ async def _import_message(
         at=at,
         attachments=attachments or None,
         status=_HISTORY_STATUS.get(str(history_status), MESSAGE_STATUS_SENT),
+        content_attributes=None if text or attachments else {"is_unsupported": True},
     )
     if stored is None:
         log.info("whatsapp.coexistence.skip reason=duplicate_race wamid=%s", wamid)
