@@ -34,7 +34,17 @@ DEFAULT_QUESTIONS: list[dict[str, Any]] = [
         "enabled": True,
         "instructions": "¿Qué quiere el cliente en esta conversación?",
         "options": [
-            {"key": "inscripcion", "description": "Quiere anotarse o inscribirse a un curso"},
+            {
+                "key": "informacion",
+                "description": (
+                    "Pide información general: qué cursos o carreras hay, o «más "
+                    "información» sin decir que se quiere anotar"
+                ),
+            },
+            {
+                "key": "inscripcion",
+                "description": "Dice que quiere anotarse o inscribirse a un curso concreto",
+            },
             {"key": "precios", "description": "Pregunta precios, cuotas o formas de pago"},
             {"key": "horarios", "description": "Pregunta horarios, fechas, duración o modalidad"},
             {"key": "certificados", "description": "Pide certificados, constancias o notas"},
