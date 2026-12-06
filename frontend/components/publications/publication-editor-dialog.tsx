@@ -1334,6 +1334,7 @@ export function PublicationEditorDialog({
                         kind={
                           expectedKind(cfg.postType, selectedMedia) as ExpectedKind
                         }
+                        scheduledFor={scheduledFor}
                       />
                     ) : null}
 

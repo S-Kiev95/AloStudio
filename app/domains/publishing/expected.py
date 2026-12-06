@@ -27,6 +27,7 @@ import logging
 import statistics
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlmodel import col, select
@@ -167,13 +168,15 @@ async def expected(
     channel: PublishingChannel,
     *,
     kind: str | None,
+    zone: ZoneInfo | None = None,
     now: datetime | None = None,
 ) -> dict[str, Any]:
     """What a new post of ``kind`` usually gets on the channel.
 
     ``{"ready": true, "posts": n, "same_kind": bool, "since": iso,
     "figures": {"reach": {"low", "mid", "high"}, …}}``, or
-    ``{"ready": false, "posts": n, "needed": MIN_POSTS}``.
+    ``{"ready": false, "posts": n, "needed": MIN_POSTS}``; either with
+    ``hours`` (:func:`best_hours`) when ``zone`` is given.
     """
     now = now or datetime.now(UTC)
     rows = (
@@ -186,23 +189,85 @@ async def expected(
         )
     ).all()
     measured = [r for r in rows if r.metrics]
+    hours = best_hours(measured, zone) if zone is not None else None
     same = [r for r in measured if r.kind == kind]
     use, same_kind = (same, True) if len(same) >= MIN_POSTS else (measured, False)
     if len(use) < MIN_POSTS:
-        return {"ready": False, "posts": len(measured), "needed": MIN_POSTS}
+        return {"ready": False, "posts": len(measured), "needed": MIN_POSTS, "hours": hours}
     figures: dict[str, dict[str, int]] = {}
     for key in FIGURES:
         values = [int(r.metrics[key]) for r in use if isinstance(r.metrics.get(key), int)]
         if len(values) >= MIN_POSTS:
             figures[key] = _spread(values)
     if not figures:
-        return {"ready": False, "posts": len(measured), "needed": MIN_POSTS}
+        return {"ready": False, "posts": len(measured), "needed": MIN_POSTS, "hours": hours}
     return {
         "ready": True,
         "posts": len(use),
         "same_kind": same_kind,
         "since": min(r.published_at for r in use).date().isoformat(),
         "figures": figures,
+        "hours": hours,
+    }
+
+
+# ---------------------------------------------------------------------------
+# The best time of day to post
+# ---------------------------------------------------------------------------
+# Day parts in the account's zone, ``[from, to)`` hours.
+SLOTS: tuple[tuple[str, int, int], ...] = (
+    ("madrugada", 0, 7),
+    ("manana", 7, 12),
+    ("mediodia", 12, 15),
+    ("tarde", 15, 19),
+    ("noche", 19, 24),
+)
+HOURS_MIN_POSTS = 20
+SLOT_MIN_POSTS = 5
+# A day part is worth mentioning from this far off the channel's usual.
+NOTABLE_LIFT = 20
+
+
+def _slot_of(hour: int) -> str:
+    return next(key for key, start, end in SLOTS if start <= hour < end)
+
+
+def best_hours(posts: list[ChannelPost], zone: ZoneInfo) -> dict[str, Any]:
+    """How the reach of each day part compares with the channel's usual.
+
+    Each post's reach is taken against the channel's median (so a big and a
+    small account read alike), and a day part's lift is the median of its
+    posts: ``+40`` means its posts usually reach 40 % more. Only day parts
+    with :data:`SLOT_MIN_POSTS` posts count; ``best`` is the highest one when
+    it is :data:`NOTABLE_LIFT` or more above. It says when posts did better,
+    not why (reels at night, say, would read as a good night).
+    """
+    measured = [p for p in posts if isinstance(p.metrics.get("reach"), int)]
+    usual = statistics.median([p.metrics["reach"] for p in measured]) if measured else 0
+    if len(measured) < HOURS_MIN_POSTS or usual <= 0:
+        return {"ready": False, "posts": len(measured), "needed": HOURS_MIN_POSTS}
+    by_slot: dict[str, list[float]] = {}
+    for p in measured:
+        slot = _slot_of(p.published_at.astimezone(zone).hour)
+        by_slot.setdefault(slot, []).append(p.metrics["reach"] / usual)
+    slots = [
+        {
+            "key": key,
+            "from": start,
+            "to": end,
+            "posts": len(by_slot[key]),
+            "lift": round((statistics.median(by_slot[key]) - 1) * 100),
+        }
+        for key, start, end in SLOTS
+        if len(by_slot.get(key, [])) >= SLOT_MIN_POSTS
+    ]
+    top = max(slots, key=lambda s: s["lift"], default=None)
+    return {
+        "ready": True,
+        "posts": len(measured),
+        "timezone": zone.key,
+        "slots": slots,
+        "best": top["key"] if top and top["lift"] >= NOTABLE_LIFT else None,
     }
 
 
@@ -210,6 +275,7 @@ __all__ = [
     "HISTORY_DAYS",
     "KINDS",
     "MIN_POSTS",
+    "best_hours",
     "expected",
     "sync_all",
     "sync_channel",

@@ -10,7 +10,7 @@ vi.mock("@/lib/api/publications", async (importOriginal) => ({
   useChannelExpected: () => answer,
 }));
 
-import { ExpectedReach, expectedKind } from "./expected-reach";
+import { ExpectedReach, expectedKind, hourIn } from "./expected-reach";
 
 describe("expectedKind", () => {
   it("sigue lo que Instagram va a publicar", () => {
@@ -53,5 +53,65 @@ describe("ExpectedReach", () => {
     render(<ExpectedReach accountId="1" channelId={5} kind="image" />);
 
     expect(screen.getByText(/hacen falta 8 publicaciones medidas; hay 3/)).toBeInTheDocument();
+  });
+});
+
+describe("la mejor hora", () => {
+  const ready = (best: "tarde" | null): ChannelExpected => ({
+    ready: true,
+    posts: 30,
+    same_kind: true,
+    figures: { reach: { low: 100, mid: 150, high: 220 } },
+    hours: {
+      ready: true,
+      posts: 30,
+      timezone: "America/Montevideo",
+      best,
+      slots: [
+        { key: "manana", from: 7, to: 12, posts: 8, lift: -35 },
+        { key: "tarde", from: 15, to: 19, posts: 9, lift: 40 },
+        { key: "noche", from: 19, to: 24, posts: 13, lift: 5 },
+      ],
+    },
+  });
+
+  it("lee la hora en la zona de la cuenta", () => {
+    // 12:30 UTC is 09:30 in Montevideo.
+    expect(hourIn("2026-12-10T12:30:00Z", "America/Montevideo")).toBe(9);
+    expect(hourIn("", "America/Montevideo")).toBeNull();
+  });
+
+  it("dice la mejor franja y avisa si la hora elegida cae en una floja", () => {
+    answer.data = ready("tarde");
+    render(
+      <ExpectedReach
+        accountId="1"
+        channelId={5}
+        kind="image"
+        scheduledFor="2026-12-10T12:30:00Z"
+      />,
+    );
+
+    expect(
+      screen.getByText(/Mejor franja: de tarde \(15 a 19 h\).*un 40 % más/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/La hora elegida cae de mañana \(7 a 12 h\).*un 35 % menos/),
+    ).toBeInTheDocument();
+  });
+
+  it("no dice nada de la hora sin una diferencia clara", () => {
+    answer.data = ready(null);
+    render(
+      <ExpectedReach
+        accountId="1"
+        channelId={5}
+        kind="image"
+        scheduledFor="2026-12-10T23:30:00Z"
+      />,
+    );
+
+    expect(screen.queryByText(/franja/)).toBeNull();
+    expect(screen.queryByText(/hora elegida/)).toBeNull();
   });
 });

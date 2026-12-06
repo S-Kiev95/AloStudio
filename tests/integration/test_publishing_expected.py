@@ -5,6 +5,7 @@ editor shows."""
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -161,6 +162,7 @@ async def test_too_little_history_says_how_much_there_is(db_session):
         "ready": False,
         "posts": 3,
         "needed": expected.MIN_POSTS,
+        "hours": None,
     }
 
 
@@ -173,6 +175,8 @@ async def test_the_editor_endpoint(client, db_session):  # noqa: F811
     r = await client.get(url, headers=h, params={"kind": "carousel"})
     assert r.status_code == 200, r.text
     assert r.json()["ready"] is True
+    # The best time of day comes along; 8 posts are too few for it.
+    assert r.json()["hours"]["ready"] is False
 
     # An unknown kind still answers, from every kind.
     r = await client.get(url, headers=h, params={"kind": "story"})
@@ -198,3 +202,79 @@ async def test_the_editor_endpoint(client, db_session):  # noqa: F811
         headers=other_h.as_response_headers(),
     )
     assert r.status_code == 404
+
+
+MONTEVIDEO = ZoneInfo("America/Montevideo")
+
+
+async def _at_hour(db_session, channel, *, local_hour: int, reach: int, count: int, tag: str):
+    for n in range(count):
+        local = datetime(2026, 11, 1 + n, local_hour, 30, tzinfo=MONTEVIDEO)
+        db_session.add(
+            ChannelPost(
+                account_id=channel.account_id,
+                channel_id=channel.id,
+                external_id=f"{tag}-{n}",
+                kind="image",
+                published_at=local.astimezone(UTC),
+                metrics={"reach": reach},
+                metrics_updated_at=NOW,
+            )
+        )
+    await db_session.flush()
+
+
+async def test_the_best_time_of_day_in_the_accounts_zone(db_session):
+    _owner, _page, insta, _ = await _seed(db_session, "-hx7")
+    channel = await channel_of(db_session, insta)
+    # 16:30 in Montevideo is 19:30 UTC: still "tarde" for the account.
+    await _at_hour(db_session, channel, local_hour=16, reach=200, count=6, tag="t")
+    await _at_hour(db_session, channel, local_hour=9, reach=60, count=6, tag="m")
+    await _at_hour(db_session, channel, local_hour=21, reach=100, count=10, tag="n")
+    # Too few at noon to say anything about it.
+    await _at_hour(db_session, channel, local_hour=13, reach=900, count=2, tag="d")
+
+    hours = (await expected.expected(db_session, channel, kind="image", zone=MONTEVIDEO, now=NOW))[
+        "hours"
+    ]
+
+    assert hours["ready"] and hours["timezone"] == "America/Montevideo"
+    assert hours["posts"] == 24
+    by_key = {s["key"]: s for s in hours["slots"]}
+    assert set(by_key) == {"manana", "tarde", "noche"}
+    assert by_key["tarde"] == {"key": "tarde", "from": 15, "to": 19, "posts": 6, "lift": 100}
+    assert by_key["manana"]["lift"] == -40
+    assert by_key["noche"]["lift"] == 0
+    assert hours["best"] == "tarde"
+
+
+async def test_no_best_time_without_a_clear_difference(db_session):
+    _owner, _page, insta, _ = await _seed(db_session, "-hx8")
+    channel = await channel_of(db_session, insta)
+    await _at_hour(db_session, channel, local_hour=10, reach=105, count=10, tag="m")
+    await _at_hour(db_session, channel, local_hour=20, reach=100, count=10, tag="n")
+
+    hours = expected.best_hours(
+        list(
+            (
+                await db_session.exec(
+                    select(ChannelPost).where(ChannelPost.channel_id == channel.id)
+                )
+            ).all()
+        ),
+        MONTEVIDEO,
+    )
+    assert hours["ready"] and hours["best"] is None
+
+    # Fewer than 20 measured posts: it only says how many there are.
+    few = expected.best_hours(
+        list(
+            (
+                await db_session.exec(
+                    select(ChannelPost).where(ChannelPost.channel_id == channel.id)
+                )
+            ).all()
+        )[:12],
+        MONTEVIDEO,
+    )
+    assert few == {"ready": False, "posts": 12, "needed": expected.HOURS_MIN_POSTS}
