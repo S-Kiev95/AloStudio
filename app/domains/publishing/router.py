@@ -174,13 +174,20 @@ async def show_channel_expected(
     kind: Annotated[str | None, Query()] = None,
 ) -> dict[str, Any]:
     """What a new post of ``kind`` (image, carousel, reel, video) usually
-    gets on the channel, from its own recent history (F18)."""
+    gets on the channel, and the time of day its posts do best, from its
+    own recent history (F18)."""
+    from zoneinfo import ZoneInfo
+
+    from app.domains.forecasts.series import account_timezone
     from app.domains.publishing import expected
 
     channel = await session.get(PublishingChannel, channel_id)
     if channel is None or channel.account_id != ctx.account.id:
         raise _not_found()
-    return await expected.expected(session, channel, kind=kind if kind in expected.KINDS else None)
+    zone = ZoneInfo(await account_timezone(session, ctx.account))
+    return await expected.expected(
+        session, channel, kind=kind if kind in expected.KINDS else None, zone=zone
+    )
 
 
 @router.delete("/channels/{channel_id}", status_code=status.HTTP_200_OK)

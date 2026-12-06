@@ -6,7 +6,9 @@
 
 import {
   type ExpectedFigure,
+  type ExpectedHours,
   type ExpectedKind,
+  type ExpectedSlot,
   useChannelExpected,
 } from "@/lib/api/publications";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
@@ -24,14 +26,76 @@ export function expectedKind(
   return "image";
 }
 
+/** A day part's lift counts from this far off the channel's usual. */
+const NOTABLE_LIFT = 20;
+
+/** The hour (0–23) of a `datetime-local` value in the account's zone. */
+export function hourIn(datetimeLocal: string, timeZone: string): number | null {
+  const when = new Date(datetimeLocal);
+  if (!datetimeLocal || Number.isNaN(when.getTime())) return null;
+  const hour = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour: "numeric",
+    hourCycle: "h23",
+  }).format(when);
+  return Number(hour) % 24;
+}
+
+function HoursLines({
+  hours,
+  scheduledFor,
+}: {
+  hours: ExpectedHours;
+  scheduledFor?: string;
+}) {
+  const t = useT();
+  if (!hours.ready || !hours.slots || !hours.timezone) return null;
+  const name = (s: ExpectedSlot) =>
+    t("publications.editor.expected.slot", {
+      name: t(`publications.editor.expected.slots.${s.key}`),
+      from: s.from,
+      to: s.to,
+    });
+  const best = hours.slots.find((s) => s.key === hours.best);
+  const hour = scheduledFor ? hourIn(scheduledFor, hours.timezone) : null;
+  const chosen =
+    hour === null ? undefined : hours.slots.find((s) => s.from <= hour && hour < s.to);
+  const weak = chosen && chosen.key !== best?.key && chosen.lift <= -NOTABLE_LIFT;
+  if (!best && !weak) return null;
+  return (
+    <>
+      {best ? (
+        <p className="text-fg-muted">
+          {t("publications.editor.expected.bestSlot", {
+            slot: name(best),
+            lift: best.lift,
+            posts: hours.posts,
+          })}
+        </p>
+      ) : null}
+      {weak && chosen ? (
+        <p className="text-warning">
+          {t("publications.editor.expected.weakSlot", {
+            slot: name(chosen),
+            lift: Math.abs(chosen.lift),
+          })}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function ExpectedReach({
   accountId,
   channelId,
   kind,
+  scheduledFor,
 }: {
   accountId: string;
   channelId: number;
   kind: ExpectedKind;
+  /** The editor's `datetime-local` value, to warn about a weak hour. */
+  scheduledFor?: string;
 }) {
   const t = useT();
   const intlTag = useIntlTag();
@@ -76,6 +140,7 @@ export function ExpectedReach({
           ? t("publications.editor.expected.basisSame", { posts: data.posts })
           : t("publications.editor.expected.basisAll", { posts: data.posts })}
       </p>
+      {data.hours ? <HoursLines hours={data.hours} scheduledFor={scheduledFor} /> : null}
     </div>
   );
 }
