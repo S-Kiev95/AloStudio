@@ -11,6 +11,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.contacts.models import Contact
+from app.domains.conversations.models import Conversation
 from app.domains.crm import billing as bill
 from app.domains.crm.models import (
     CrmActivity,
@@ -64,6 +65,20 @@ async def present_opportunities(
     contacts = await _by_id(session, Contact, {r.contact_id for r in rows if r.contact_id})
     products = await _by_id(session, Product, {r.product_id for r in rows if r.product_id})
     owners = await _by_id(session, User, {r.owner_id for r in rows if r.owner_id})
+    conversation_ids = {r.conversation_id for r in rows if r.conversation_id}
+    numbers: dict[int, int] = (
+        dict(
+            (
+                await session.exec(
+                    select(Conversation.id, Conversation.display_id).where(
+                        col(Conversation.id).in_(conversation_ids)
+                    )
+                )
+            ).all()
+        )
+        if conversation_ids
+        else {}
+    )
     billing_map = await bill.summarize_opportunities(session, rows)
     out = []
     for r in rows:
@@ -84,6 +99,9 @@ async def present_opportunities(
                 "product_id": r.product_id,
                 "owner_id": r.owner_id,
                 "conversation_id": r.conversation_id,
+                "conversation_display_id": (
+                    numbers.get(r.conversation_id) if r.conversation_id else None
+                ),
                 "expected_close_on": (
                     r.expected_close_on.isoformat() if r.expected_close_on else None
                 ),

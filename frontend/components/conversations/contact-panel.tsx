@@ -11,6 +11,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Avatar } from "@/components/ui/avatar";
+import { ConversationOpportunities } from "@/components/crm/conversation-opportunities";
 import { ContactHandoff } from "@/components/handoff/contact-handoff";
 import { ContactStage } from "@/components/lifecycle/contact-stage";
 import { useContact, useContactNotes } from "@/lib/api/contacts";
@@ -237,6 +238,13 @@ export function ContactPanel({
 
         {/* Handoff responsible for this chat (agente-ia 2a); admins only */}
         <ContactHandoff accountId={accountId} contactId={c.id} />
+
+        {/* Opportunities (F11): open one for this conversation */}
+        <ConversationOpportunities
+          accountId={accountId}
+          contact={c}
+          conversationDisplayId={currentDisplayId}
+        />
 
         {/* Contact methods */}
         <div className="space-y-3 border-t border-glass pt-4 text-sm">

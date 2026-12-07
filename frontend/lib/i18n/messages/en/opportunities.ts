@@ -25,6 +25,8 @@ export const opportunities: Strings<typeof es> = {
   loadFailed: "Couldn't load the opportunities.",
   moveFailed: "Couldn't move the opportunity.",
   noneForContact: "This contact has no opportunities yet.",
+  fromConversation: "New",
+  thisConversation: "this conversation",
   addHere: "Add here",
   stale: "No activity for a while",
   pipeline: "Pipeline",

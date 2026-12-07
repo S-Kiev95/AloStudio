@@ -29,7 +29,9 @@ import { stageLabel } from "./stage-label";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 /** Create or edit an opportunity. ``presetContact`` fixes the contact when
- *  it is opened from a contact's page. */
+ *  it is opened from a contact's page; ``presetConversation`` (a
+ *  conversation's number) links a new one to the conversation it was opened
+ *  from, in the inbox. */
 export function OpportunityDialog({
   accountId,
   pipeline,
@@ -37,6 +39,7 @@ export function OpportunityDialog({
   onClose,
   initial,
   presetContact,
+  presetConversation,
   defaultStageId,
 }: {
   accountId: string;
@@ -45,6 +48,7 @@ export function OpportunityDialog({
   onClose: () => void;
   initial?: Opportunity | null;
   presetContact?: PickedContact | null;
+  presetConversation?: number | null;
   defaultStageId?: number | null;
 }) {
   const confirm = useConfirm();
@@ -144,7 +148,12 @@ export function OpportunityDialog({
     else if (initial) payload.owner_id = null;
     try {
       if (initial) await update.mutateAsync({ id: initial.id, patch: payload });
-      else await create.mutateAsync(payload);
+      else
+        await create.mutateAsync(
+          presetConversation != null
+            ? { ...payload, conversation_display_id: presetConversation }
+            : payload,
+        );
       onClose();
     } catch (err) {
       if (initial && err instanceof ApiError && err.status === 409) {

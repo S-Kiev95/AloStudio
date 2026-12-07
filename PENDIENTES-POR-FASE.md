@@ -1619,11 +1619,27 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   - **WhatsApp — hecho el 2026-11-14 (agente A), en develop:** botón
     Productos en la Bandeja, pedidos por el webhook que abren una
     oportunidad y pestaña Catálogo en la sección WhatsApp (ver F5).
-  - **Sigue (más adelante):** etiquetar productos en Instagram y Facebook.
+  - **Etiquetar productos en Instagram y Facebook — revisado el 2026-12-07,
+    no se hace por ahora.** Meta pide: una tienda de Instagram aprobada,
+    y desde agosto de 2023 solo las tiendas con **pago dentro de la app**
+    (checkout) pueden etiquetar; en Uruguay ese pago no existe. Además hacen
+    falta los permisos `instagram_shopping_tag_products` y
+    `catalog_management` con revisión de Meta y empresa verificada. Las
+    Páginas de Facebook no tienen API para etiquetar productos. Lo que ya
+    existe es interno: `InstagramPostProduct` vincula una publicación con
+    productos del CRM (`set_post_products`), sin mandarlos a Meta. Si algún
+    día aplica: chequear `shopping_product_tag_eligibility`, buscar el
+    `product_id` de Meta con `catalog_product_search` y mandar
+    `product_tags` (≤5, imagen o carrusel) al crear el contenedor.
 - **F11 terminada:** las cuatro partes elegidas, más foto del contacto,
   Agenda tipo calendario y sincronización con el catálogo de Meta.
-- Pendiente para más adelante: abrir una oportunidad desde la bandeja
-  (el campo `conversation_id` ya existe) y presupuestos.
+- **Oportunidad desde la bandeja — hecha el 2026-12-07 (agente B),
+  rama feat/f11-oportunidad-desde-bandeja:** en el panel del contacto de
+  la conversación, la sección Oportunidades lista las del contacto (las
+  abiertas primero, marca las de esta conversación) y el botón «Nueva»
+  abre el diálogo con el contacto y la conversación ya puestos. La API
+  recibe y devuelve `conversation_display_id` (el número que ve la gente).
+- Pendiente para más adelante: presupuestos.
 
 ## F12. Grafos
 
