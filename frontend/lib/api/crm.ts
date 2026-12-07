@@ -889,3 +889,93 @@ export function useReceivablesSummary(accountId: string) {
     queryFn: () => apiFetch<ReceivablesSummary>(`${base(accountId)}/receivables/summary`),
   });
 }
+
+/** Quotes (presupuestos, F11): lines with quantity, price and discount,
+ *  and one tax rate on the whole. Totals come computed. */
+export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected";
+
+export type QuoteItem = {
+  id?: number;
+  product_id: number | null;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  discount_percent: number;
+  total?: number;
+};
+
+export type Quote = {
+  id: number;
+  number: number;
+  title: string;
+  status: QuoteStatus;
+  status_changed_at: number | null;
+  contact_id: number | null;
+  contact: { id: number; name: string | null; email: string | null } | null;
+  opportunity_id: number | null;
+  opportunity: { id: number; title: string } | null;
+  currency: string | null;
+  tax_percent: number;
+  valid_until: string | null;
+  notes: string | null;
+  items: QuoteItem[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  created_at: number | null;
+  updated_at: number | null;
+};
+
+export type QuoteInput = {
+  title?: string;
+  status?: QuoteStatus;
+  contact_id?: number | null;
+  opportunity_id?: number | null;
+  currency?: string | null;
+  tax_percent?: number;
+  valid_until?: string | null;
+  notes?: string | null;
+  items?: Omit<QuoteItem, "id" | "total">[];
+};
+
+export function useQuotes(
+  accountId: string,
+  filters: { opportunity_id?: number; contact_id?: number; status?: QuoteStatus } = {},
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ["crm-quotes", accountId, filters],
+    enabled,
+    queryFn: () => {
+      const sp = new URLSearchParams();
+      for (const [k, v] of Object.entries(filters)) if (v !== undefined) sp.set(k, String(v));
+      const qs = sp.toString();
+      return apiFetch<Quote[]>(`${base(accountId)}/quotes${qs ? `?${qs}` : ""}`);
+    },
+  });
+}
+
+export function useSaveQuote(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id?: number; data: QuoteInput }) =>
+      apiFetch<Quote>(
+        input.id ? `${base(accountId)}/quotes/${input.id}` : `${base(accountId)}/quotes`,
+        { method: input.id ? "PATCH" : "POST", body: JSON.stringify(input.data) },
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["crm-quotes", accountId] });
+      // Accepting one sets its opportunity's value.
+      qc.invalidateQueries({ queryKey: ["crm-opportunities", accountId] });
+    },
+  });
+}
+
+export function useDeleteQuote(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<Record<string, never>>(`${base(accountId)}/quotes/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["crm-quotes", accountId] }),
+  });
+}

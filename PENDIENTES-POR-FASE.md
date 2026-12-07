@@ -1597,6 +1597,9 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     **Video 6 grabado** (`AloStudio-archivos\videos-meta-skiev\video6-catalog.mp4`):
     falta que Meta termine la revisión del 2026-11-07 para pedir
     `catalog_management` avanzado con este video (lo envía el dueño).
+    **Estado al 2026-12-07:** el pedido enviado el 2026-11-25
+    (`catalog_management` y `whatsapp_business_manage_events`) sigue en
+    revisión en Meta; la revisión anterior (2026-11-24) quedó aprobada.
     **Login para empresas (token del negocio) — hecho el 2026-11-22**, en
     develop y en vmi3426238: tres configuraciones de Facebook Login for
     Business en la app AloStudio (token de usuario del sistema, nunca vence):
@@ -1613,9 +1616,9 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     `data_access_expires_at` 0, y la Página sigue suscripta. Instagram con
     Facebook también: `ctcsalto_demobot` reconectada (sin elegir Página,
     porque la Página Ingenia Labs pide "control total" de la cartera) queda
-    con un token de Página sin vencimiento y lee la cuenta. **Falta:** la
-    pantalla de Bandejas → Facebook muestra la clave sin traducir
-    `channelCatalog.facebook.blurb` (viene de antes).
+    con un token de Página sin vencimiento y lee la cuenta. La pantalla de
+    Bandejas → Facebook ya muestra su texto traducido (revisado el
+    2026-12-07; quedó un test en `channel-form.test.tsx`).
   - **WhatsApp — hecho el 2026-11-14 (agente A), en develop:** botón
     Productos en la Bandeja, pedidos por el webhook que abren una
     oportunidad y pestaña Catálogo en la sección WhatsApp (ver F5).
@@ -1639,7 +1642,18 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   abiertas primero, marca las de esta conversación) y el botón «Nueva»
   abre el diálogo con el contacto y la conversación ya puestos. La API
   recibe y devuelve `conversation_display_id` (el número que ve la gente).
-- Pendiente para más adelante: presupuestos.
+- **Presupuestos — hechos el 2026-12-07 (agente B), rama `feat/f11-presupuestos`:**
+  CRM → Presupuestos lista y filtra por estado; cada presupuesto tiene número
+  por cuenta, contacto, oportunidad, líneas (producto del catálogo o texto
+  libre, con cantidad, precio y descuento en %), IVA en % sobre el total,
+  moneda, validez y notas. Estados: borrador, enviado, aceptado, rechazado.
+  Al aceptarlo, la oportunidad **abierta** toma el total como valor (una
+  ganada o perdida no se toca, para no mover sus pagos). En el diálogo de la
+  oportunidad aparecen sus presupuestos con «Nuevo presupuesto». Se puede
+  imprimir o guardar como PDF (ventana del navegador) y copiar como texto
+  para pegarlo en un chat. Tablas `crm_quotes` y `crm_quote_items`
+  (migración `f1b3d5e7a9c2`); lógica en `app/domains/crm/quotes.py`.
+  Más adelante, si hace falta: mandarlo como PDF adjunto desde la bandeja.
 
 ## F12. Grafos
 

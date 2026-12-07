@@ -2,6 +2,7 @@ import type { Messages } from "../es";
 
 import { core } from "./core";
 import { companies } from "./companies";
+import { quotes } from "./quotes";
 import { activities } from "./activities";
 import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
@@ -74,6 +75,7 @@ import { actions } from "./actions";
 export const fr: Messages = {
   ...core,
   companies,
+  quotes,
   activities,
   metaCatalog,
   calls,
