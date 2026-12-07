@@ -359,6 +359,92 @@ class CrmCompany(TimestampMixin, table=True):
     notes: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
 
 
+QUOTE_DRAFT = "draft"
+QUOTE_SENT = "sent"
+QUOTE_ACCEPTED = "accepted"
+QUOTE_REJECTED = "rejected"
+QUOTE_STATUSES = (QUOTE_DRAFT, QUOTE_SENT, QUOTE_ACCEPTED, QUOTE_REJECTED)
+
+
+class CrmQuote(TimestampMixin, table=True):
+    """A quote (presupuesto) for a contact, usually for one opportunity:
+    lines of products or free text, each with quantity, price and discount,
+    plus a tax rate on the whole. ``number`` counts per account."""
+
+    __tablename__ = "crm_quotes"
+    __table_args__ = (
+        UniqueConstraint("account_id", "number", name="uq_crm_quotes_account_number"),
+        Index("index_crm_quotes_on_opportunity_id", "opportunity_id"),
+        Index("index_crm_quotes_on_contact_id", "contact_id"),
+    )
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    account_id: int = Field(
+        sa_column=Column(BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False)
+    )
+    number: int = Field(sa_column=Column(Integer, nullable=False))
+    title: str = Field(sa_column=Column(String, nullable=False))
+    status: str = Field(
+        default=QUOTE_DRAFT,
+        sa_column=Column(String(16), nullable=False, server_default=QUOTE_DRAFT),
+    )
+    status_changed_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    contact_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True),
+    )
+    opportunity_id: int | None = Field(
+        default=None,
+        sa_column=Column(
+            BigInteger, ForeignKey("crm_opportunities.id", ondelete="SET NULL"), nullable=True
+        ),
+    )
+    currency: str | None = Field(default=None, sa_column=Column(String(8), nullable=True))
+    # Tax on the whole quote, in percent (IVA); 0 when prices already include it.
+    tax_percent: Decimal = Field(
+        default=Decimal("0"),
+        sa_column=Column(Numeric(5, 2), nullable=False, server_default="0"),
+    )
+    valid_until: date | None = Field(default=None, sa_column=Column(Date, nullable=True))
+    notes: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    created_by_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
+    )
+
+
+class CrmQuoteItem(TimestampMixin, table=True):
+    """One line of a quote."""
+
+    __tablename__ = "crm_quote_items"
+    __table_args__ = (Index("index_crm_quote_items_on_quote_id", "quote_id"),)
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    quote_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("crm_quotes.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    product_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("products.id", ondelete="SET NULL"), nullable=True),
+    )
+    description: str = Field(sa_column=Column(Text, nullable=False))
+    quantity: Decimal = Field(sa_column=Column(Numeric(12, 2), nullable=False))
+    unit_price: Decimal = Field(sa_column=Column(Numeric(14, 2), nullable=False))
+    discount_percent: Decimal = Field(
+        default=Decimal("0"),
+        sa_column=Column(Numeric(5, 2), nullable=False, server_default="0"),
+    )
+    position: int = Field(default=0, sa_column=Column(Integer, nullable=False, server_default="0"))
+
+
 __all__ = [
     "ACTIVITY_KINDS",
     "PAYMENT_METHODS",
@@ -370,6 +456,11 @@ __all__ = [
     "PAYMENT_TERM_CASH",
     "PAYMENT_TERM_CREDIT",
     "PAYMENT_TERM_INSTALLMENTS",
+    "QUOTE_ACCEPTED",
+    "QUOTE_DRAFT",
+    "QUOTE_REJECTED",
+    "QUOTE_SENT",
+    "QUOTE_STATUSES",
     "STAGE_KINDS",
     "STAGE_LOST",
     "STAGE_OPEN",
@@ -381,5 +472,7 @@ __all__ = [
     "CrmPayment",
     "CrmPaymentAllocation",
     "CrmPipeline",
+    "CrmQuote",
+    "CrmQuoteItem",
     "CrmStage",
 ]

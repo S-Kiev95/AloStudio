@@ -163,3 +163,11 @@ describe("ChannelForm en multitenant", () => {
     ig.unmount();
   });
 });
+
+describe("ChannelForm, el texto de cada canal", () => {
+  it("muestra la descripción de Facebook traducida, no su clave", () => {
+    renderForm("facebook");
+    expect(screen.getByText("Mensajes y publicaciones de tu Página de Facebook.")).toBeInTheDocument();
+    expect(screen.queryByText(/channelCatalog\./)).toBeNull();
+  });
+});

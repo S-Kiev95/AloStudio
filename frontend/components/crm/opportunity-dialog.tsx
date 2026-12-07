@@ -25,6 +25,7 @@ import { animateDialogIn } from "@/lib/motion/neon-motion";
 import { ContactPicker, type PickedContact } from "./contact-picker";
 import { formatMoney } from "./money";
 import { OpportunityBillingSection } from "./opportunity-billing-section";
+import { OpportunityQuotesSection } from "./opportunity-quotes-section";
 import { stageLabel } from "./stage-label";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
@@ -382,6 +383,8 @@ export function OpportunityDialog({
             onChange={(e) => setDescription(e.target.value)}
           />
         </div>
+
+        {initial ? <OpportunityQuotesSection accountId={accountId} opportunity={initial} /> : null}
 
         {initial && stage?.kind === "won" ? (
           <OpportunityBillingSection accountId={accountId} opportunity={initial} />
