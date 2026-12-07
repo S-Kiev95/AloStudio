@@ -82,6 +82,7 @@ MESSAGES: dict[str, str] = {
     "calls.speaker.customer": "고객",
     # Asking a customer whether the business may call them (F7)
     "calls.permission.request": "문의하신 내용으로 WhatsApp으로 전화드려도 될까요?",
+    "calls.permission.template": "문의하신 건으로 연락드립니다. WhatsApp으로 전화드려도 될까요?",
     "calls.permission.accepted": "WhatsApp 통화를 허락했습니다(7일 동안)",
     "calls.permission.accepted_always": "WhatsApp 통화를 허락했습니다(항상)",
     "calls.permission.accepted_by_calling": "전화를 걸어 7일 동안 회신 통화를 허락했습니다",

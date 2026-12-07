@@ -4,6 +4,8 @@ Route map, under ``/api/v1/accounts/{account_id}/calls``:
   * ``GET  /active``                 — calls ringing or under way in my inboxes
   * ``GET  /settings/{inbox_id}``    — admin: the number's call settings on Meta
   * ``PUT  /settings/{inbox_id}``    — admin: turn calls on or off, hours, …
+  * ``POST /settings/{inbox_id}/permission_template`` — admin: ``{text?}``,
+    send Meta the template that asks for permission outside the 24 hours
   * ``GET  /{id}``                   — one call; while it rings, with the
     caller's offer (``sdp_offer``) for the browser that answers
   * ``POST /{id}/pre_accept``        — ``{sdp}``: take the call (one agent
@@ -77,7 +79,15 @@ from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox, WhatsappCha
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/calls", tags=["calls"])
 
 # Refusals about the request or the customer (422), not about Meta failing.
-_OUR_SIDE = ("not_connected", "no_hours", "no_phone", "no_permission", "limit", "window")
+_OUR_SIDE = (
+    "not_connected",
+    "no_hours",
+    "no_phone",
+    "no_permission",
+    "limit",
+    "window",
+    "window_template",
+)
 
 _NOT_FOUND = {"error": "Resource could not be found"}
 
@@ -95,6 +105,10 @@ class CallBody(BaseModel):
 
 class PermissionRequestBody(BaseModel):
     conversation_id: int
+    text: str | None = Field(default=None, max_length=1024)
+
+
+class PermissionTemplateBody(BaseModel):
     text: str | None = Field(default=None, max_length=1024)
 
 
@@ -324,7 +338,25 @@ async def show_settings(
         meta = await whatsapp.read_settings(channel)
     except whatsapp.CallError as exc:
         raise _meta_fail(exc) from exc
-    return {**meta, **_inbox_out(await calls.inbox_settings(session, inbox_id))}
+    return {
+        **meta,
+        **_inbox_out(await calls.inbox_settings(session, inbox_id)),
+        "permission_template": whatsapp.present_permission_template(channel),
+    }
+
+
+@router.post("/settings/{inbox_id}/permission_template")
+async def create_permission_template(
+    inbox_id: Annotated[int, Path()],
+    body: PermissionTemplateBody,
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Send Meta the template for asking permission outside the 24 hours."""
+    _, channel = await _whatsapp_inbox(session, ctx, inbox_id)
+    text = (body.text or "").strip() or calls.default_permission_template_text()
+    await whatsapp.create_permission_template(session, channel=channel, text=text)
+    return {"permission_template": whatsapp.present_permission_template(channel)}
 
 
 @router.put("/settings/{inbox_id}")
