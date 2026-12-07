@@ -25,6 +25,8 @@ export const opportunities: Strings<typeof es> = {
   loadFailed: "Die Verkaufschancen konnten nicht geladen werden.",
   moveFailed: "Die Verkaufschance konnte nicht verschoben werden.",
   noneForContact: "Dieser Kontakt hat noch keine Verkaufschancen.",
+  fromConversation: "Neu",
+  thisConversation: "dieses Gespräch",
   addHere: "Hier hinzufügen",
   stale: "Seit einiger Zeit keine Bewegung",
   pipeline: "Pipeline",

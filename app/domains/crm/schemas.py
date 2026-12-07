@@ -28,6 +28,9 @@ class OpportunityBody(BaseModel):
     product_id: int | None = None
     owner_id: int | None = None
     conversation_id: int | None = None
+    # The conversation's number as the rest of the API shows it; wins over
+    # ``conversation_id``.
+    conversation_display_id: int | None = None
     expected_close_on: str | None = None
     lost_reason: str | None = None
     position: float | None = None

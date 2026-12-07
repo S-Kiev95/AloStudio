@@ -25,6 +25,8 @@ export const opportunities: Strings<typeof es> = {
   loadFailed: "商談を読み込めませんでした。",
   moveFailed: "商談を移動できませんでした。",
   noneForContact: "この連絡先にはまだ商談がありません。",
+  fromConversation: "新規",
+  thisConversation: "この会話",
   addHere: "ここに追加",
   stale: "しばらく動きがありません",
   pipeline: "パイプライン",

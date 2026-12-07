@@ -41,6 +41,8 @@ export type Opportunity = {
   product_id: number | null;
   owner_id: number | null;
   conversation_id: number | null;
+  /** The conversation's number (``display_id``), as the inbox shows it. */
+  conversation_display_id?: number | null;
   /** ``YYYY-MM-DD`` */
   expected_close_on: string | null;
   closed_at: number | null;
@@ -71,6 +73,8 @@ export type OpportunityInput = {
   product_id?: number | null;
   owner_id?: number | null;
   conversation_id?: number | null;
+  /** Links the conversation by its number; wins over ``conversation_id``. */
+  conversation_display_id?: number | null;
   expected_close_on?: string | null;
   lost_reason?: string | null;
   position?: number;

@@ -25,6 +25,8 @@ export const opportunities: Strings<typeof es> = {
   loadFailed: "영업 기회를 불러오지 못했습니다.",
   moveFailed: "영업 기회를 옮기지 못했습니다.",
   noneForContact: "이 연락처에는 아직 영업 기회가 없습니다.",
+  fromConversation: "새로 만들기",
+  thisConversation: "이 대화",
   addHere: "여기에 추가",
   stale: "한동안 진행이 없습니다",
   pipeline: "파이프라인",

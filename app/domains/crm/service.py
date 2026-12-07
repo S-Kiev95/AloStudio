@@ -293,6 +293,23 @@ async def save_opportunity(
     payload: dict[str, Any],
 ) -> CrmOpportunity:
     creating = opportunity is None
+    if "conversation_display_id" in payload:
+        # The panel knows a conversation by its number (``display_id``),
+        # like the rest of the API; the row keeps its id.
+        number = payload.pop("conversation_display_id")
+        conversation_pk = None
+        if number is not None:
+            conversation_pk = (
+                await session.exec(
+                    select(Conversation.id).where(
+                        Conversation.account_id == account_id,
+                        Conversation.display_id == number,
+                    )
+                )
+            ).first()
+            if conversation_pk is None:
+                raise _unprocessable("conversation_display_id is invalid")
+        payload["conversation_id"] = conversation_pk
     if creating or "title" in payload:
         title = payload.get("title")
         if not isinstance(title, str) or not title.strip():
