@@ -915,7 +915,18 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   - Probado con una llamada real en staging el 2026-11-16: el aviso llegó
     (entregado), la conversación tomó la etiqueta y la perdió al devolver
     la llamada. Falta probar el reparto con dos agentes a la vez.
-- **Sigue:** plantilla para pedir permiso fuera de las 24 h. El paso 3,
+- **Pedir permiso fuera de las 24 h — hecho el 2026-12-07 (agente B), rama
+  `feat/f7-permiso-plantilla`:** si Meta rechaza el pedido libre por la
+  ventana de 24 h (131047), sale la plantilla aprobada del número que tenga
+  el componente «call permission request» (sus variables llevan el primer
+  nombre del contacto) y queda en el chat con su texto. Sin plantilla
+  aprobada, el panel lo dice (`calls.window_template`). En Ajustes →
+  Bandejas → Llamadas, «Pedir permiso después de 24 horas» crea
+  `permiso_llamada` (UTILITY, español, texto editable) y muestra si Meta
+  la aprobó. Probado con Meta simulado; **falta crearla y probarla con
+  Meta real** en el número de staging. Para el agente A: uso
+  `whatsapp.templates.create_template` sin cambiarlo.
+- El paso 3,
   agente de voz, lo hace el agente A por pedido del dueño (2026-11-17), con
   el mismo núcleo que el agente de clientes por chat: rama
   `feat/agente-ia`, plan en `PLAN.agente-ia.md` de esa rama. Va con

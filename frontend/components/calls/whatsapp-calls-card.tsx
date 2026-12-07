@@ -27,6 +27,8 @@ import {
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 import { type MessageKey, translateOr } from "@/lib/i18n/translate";
 
+import { PermissionTemplateSection } from "./permission-template-section";
+
 type Form = Required<CallSettingsInput>;
 
 const EMPTY: Form = {
@@ -483,6 +485,12 @@ export function WhatsappCallsCard({
               </div>
               <p className="text-xs text-fg-muted">{t("calls.settings.missedMarkHint")}</p>
             </fieldset>
+
+            <PermissionTemplateSection
+              accountId={accountId}
+              inboxId={inboxId}
+              template={settings.data?.permission_template}
+            />
 
             {restrictions.length > 0 ? (
               <p role="status" className="text-sm text-warning">
