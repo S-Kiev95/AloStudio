@@ -252,4 +252,9 @@ MESSAGES: dict[str, str] = {
     "export.readme.not_included": "N'inclut ni les mots de passe ni les identifiants des canaux connectés, ni la facturation et les dépenses (dans Polar et dans Dépenses), ni ce qui est recalculé (rapports et vecteurs de recherche).",
     "export.readme.rows": "Lignes par table :",
     "export.readme.missing": "Ces fichiers n'ont pas pu être copiés :",
+    "notif.subject.scheduled_message_failed": "Un message programmé dans la conversation #{n} n'a pas été envoyé",
+    "notif.lead.scheduled_message_failed": "Un message que vous avez programmé n'a pas été envoyé. Ouvrez la conversation pour voir pourquoi et l'envoyer à nouveau (si 24 heures se sont écoulées depuis le dernier message du client, WhatsApp n'accepte qu'un modèle).",
+    "push.title.scheduled_message_failed": "Un message programmé n'a pas été envoyé",
+    "scheduled_messages.activity.window_closed": "Un message programmé n'a pas été envoyé : 24 heures se sont écoulées depuis le dernier message du client et WhatsApp n'accepte que des modèles approuvés",
+    "scheduled_messages.activity.send_failed": "Un message programmé n'a pas pu être envoyé",
 }

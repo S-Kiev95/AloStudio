@@ -75,6 +75,7 @@ export const core: Strings<typeof es> = {
       conversation_volume_drop: "Heute weniger Unterhaltungen als üblich",
       data_export: "Datenexport fertig",
       data_export_failed: "Datenexport fehlgeschlagen",
+      scheduled_message_failed: "Eine geplante Nachricht wurde nicht gesendet",
     },
   },
   validation: {

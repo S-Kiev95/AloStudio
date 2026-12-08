@@ -167,7 +167,7 @@ anota en esta sección y lo decide el dueño.
 | F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). Falta también la landing de precios y pasar Polar a producción (página de precios y producción de Polar: **para Carbon**, decidido por el dueño el 2026-12-01) |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok espera el correo de empresa |
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios (**más adelante**, dueño 2026-12-01) |
-| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01) |
+| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación hechos el 2026-12-06 en la rama `feat/mensajes-programados`: falta pasarlos a develop y staging |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
@@ -640,6 +640,34 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   **En CTC desde el 2026-12-01 00:20 UY** (`33cab28` en main, llevada sola
   sobre main; migración después de `c0b2a4e6f8a1`; respaldo
   `~/backups/alostudio-antes-lista-negra-20261201-0318.dump`).
+- **Mensajes programados en una conversación — hechos el 2026-12-06 (idea
+  del dueño, rama `feat/mensajes-programados`).** En la Bandeja, el botón
+  del reloj al lado de Enviar (y «Programar» en el selector de plantillas)
+  deja elegir fecha y hora. Por WhatsApp el texto libre se programa hasta
+  5 minutos antes de que se cumplan las 24 h del último mensaje del
+  contacto (`schedule_text_until` en la conversación; en esos últimos 5
+  minutos el reloj no aparece, el texto se manda en el momento); para más
+  tarde, solo plantillas aprobadas. Los pendientes se ven arriba del
+  compositor y se pueden cambiar o descartar; quien lo cambia pasa a ser
+  su autor. Un
+  worker por minuto (`send_scheduled_messages_task`) los manda a su hora
+  como mensaje del autor (la burbuja dice «programado»). Cada uno se
+  reserva antes de mandarlo, así dos corridas nunca lo mandan dos veces, y
+  uno que quedó a medio mandar falla en vez de salir de nuevo. Si para
+  entonces se cerró la ventana (o la plantilla ya no está aprobada), o
+  Messenger o Instagram lo rechazan, no sale: queda en rojo en la lista,
+  deja una línea de actividad y le avisa al autor (aviso 14
+  `scheduled_message_failed`, también por correo y push, apenas falla). Un
+  rechazo de Meta por WhatsApp llega después por webhook: se ve en la
+  burbuja, sin aviso. Si el texto vino de una sugerencia de la IA, cuenta
+  como usada al programarlo. Cuando sale no cuenta como que una persona
+  respondió: si la IA tenía el chat, lo sigue teniendo, y su sugerencia
+  pendiente queda. Tabla `scheduled_messages` (migración `e8a0c2e4f6b9`,
+  después de `f1b3d5e7a9c2` de F11),
+  incluida en la exportación de F19. Código en
+  `app/domains/scheduled_messages/` y
+  `components/conversations/scheduled-messages.tsx`. Falta pasarlo a
+  develop y staging.
 
 ## F6. Gastos por uso
 

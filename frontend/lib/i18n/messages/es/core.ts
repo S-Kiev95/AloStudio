@@ -71,6 +71,7 @@ export const core = {
       conversation_volume_drop: "Hoy entran menos conversaciones de lo normal",
       data_export: "Exportación de datos lista",
       data_export_failed: "La exportación de datos falló",
+      scheduled_message_failed: "No salió un mensaje programado",
     },
   },
   validation: {

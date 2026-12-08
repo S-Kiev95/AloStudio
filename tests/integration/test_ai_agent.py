@@ -375,6 +375,38 @@ async def test_a_person_replying_makes_the_ai_step_aside(db_session, queued):
     assert queued == []
 
 
+async def test_a_message_scheduled_earlier_leaves_the_ai_in_charge(db_session, queued):
+    """F5: the worker sends it as its author, but nobody is answering now."""
+    owner, _ = await _seed_user(db_session, "scheduled")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    bot = await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    await _incoming(db_session, conv, "Hola")
+    waiting = AiReply(
+        account_id=owner.account.id,
+        conversation_id=conv.id,
+        agent_bot_id=bot.id,
+        mode="shadow",
+        status=STATUS_SUGGESTED,
+        content="Hola Ana, ¿en qué te ayudo?",
+    )
+    db_session.add(waiting)
+    await db_session.flush()
+
+    await _reply(db_session, conv, owner.user, "Te recuerdo tu turno de mañana.", scheduled_message_id=7)
+
+    await db_session.refresh(conv)
+    await db_session.refresh(waiting)
+    assert (conv.status, conv.assignee_agent_bot_id, conv.assignee_id) == (
+        CONVERSATION_STATUS_PENDING,
+        bot.id,
+        None,
+    )
+    assert waiting.status == STATUS_SUGGESTED
+    activities = [m.content for m in await _messages(db_session, conv) if m.message_type == MESSAGE_TYPE_ACTIVITY]
+    assert not any("la IA deja de contestar" in (a or "") for a in activities)
+
+
 async def test_a_resolved_conversation_goes_back_to_the_ai(db_session, queued):
     owner, _ = await _seed_user(db_session, "reopen")
     inbox = await _inbox(db_session, owner, auto_assign=False)

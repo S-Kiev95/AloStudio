@@ -59,6 +59,8 @@ export type Message = {
     reactions?: Record<string, string>;
     /** A kind of message the panel can't show (a poll, a Flows reply…). */
     is_unsupported?: boolean;
+    /** It went out at the time someone scheduled (F5). */
+    scheduled_message_id?: number;
     /** Present on Channel::Email messages — the headers the thread view
      *  needs to render this as an email rather than a chat line. */
     email?: {
@@ -122,6 +124,9 @@ export type Conversation = {
   /** False on WhatsApp when more than 24 h elapsed since the contact's last
    *  message: only an approved template may be sent. */
   can_reply?: boolean;
+  /** WhatsApp: until when free text can be scheduled (unix seconds), a few
+   *  minutes before that window closes; ``null`` if the contact never wrote. */
+  schedule_text_until?: number | null;
   ad_referral?: AdReferral | null;
   /** ``mail_subject`` on an email conversation — the subject the whole
    *  thread hangs off, which is per-thread and not per-message. */

@@ -483,6 +483,7 @@ class WorkerSettings:
             JOB_TIMEOUT_SECONDS as PUBLICATION_JOB_TIMEOUT_SECONDS,
         )
         from app.workers.publishing import publish_publication_task
+        from app.workers.scheduled_messages import send_scheduled_messages_task
 
         return [
             tick_5min,
@@ -528,6 +529,7 @@ class WorkerSettings:
             # Cron, below. Registered here because ARQ resolves a cron job
             # against the function list.
             fetch_imap_inboxes_task,
+            send_scheduled_messages_task,
             # Enqueued a few seconds after a new Instagram or Messenger
             # contact writes; the daily refresh below is a cron.
             refresh_contact_avatar_task,
@@ -590,6 +592,8 @@ class WorkerSettings:
             sync_autoposts_task,
             sync_publishing_metrics_task,
         )
+        from app.workers.scheduled_messages import JOB_TIMEOUT_SECONDS as SCHEDULED_TIMEOUT
+        from app.workers.scheduled_messages import send_scheduled_messages_task
 
         cls.redis_settings = RedisSettings.from_dsn(
             get_settings().arq_redis_url
@@ -634,6 +638,9 @@ class WorkerSettings:
                 fetch_imap_inboxes_task,
                 minute=set(range(1, 60, 2)),
             ),
+            # Messages scheduled in a conversation (F5), every minute: someone
+            # picked the time, so it goes out within the minute.
+            cron(send_scheduled_messages_task, minute=set(range(60)), timeout=SCHEDULED_TIMEOUT),
             # Message vectors for meaning-based search (F8): every three
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.

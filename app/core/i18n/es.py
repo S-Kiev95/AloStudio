@@ -256,4 +256,9 @@ MESSAGES: dict[str, str] = {
     "export.readme.not_included": "No incluye las contraseñas ni las credenciales de los canales conectados, ni la facturación y los gastos (están en Polar y en Gastos), ni lo que se vuelve a calcular (informes y vectores de búsqueda).",
     "export.readme.rows": "Filas por tabla:",
     "export.readme.missing": "Estos archivos no se pudieron copiar:",
+    "notif.subject.scheduled_message_failed": "No salió un mensaje programado en la conversación #{n}",
+    "notif.lead.scheduled_message_failed": "Un mensaje que programaste no se mandó. Entrá a la conversación para ver por qué y mandarlo de nuevo (si pasaron 24 h desde el último mensaje del cliente, por WhatsApp solo sale con una plantilla).",
+    "push.title.scheduled_message_failed": "No salió un mensaje programado",
+    "scheduled_messages.activity.window_closed": "No se mandó un mensaje programado: pasaron 24 h desde el último mensaje del cliente y WhatsApp solo acepta plantillas aprobadas",
+    "scheduled_messages.activity.send_failed": "No se pudo mandar un mensaje programado",
 }

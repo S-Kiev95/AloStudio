@@ -246,4 +246,9 @@ MESSAGES: dict[str, str] = {
     "export.readme.not_included": "パスワードや接続済みチャネルの認証情報、請求と費用（Polar と「費用」で確認できます）、再計算されるもの（レポートと検索用ベクトル）は含まれません。",
     "export.readme.rows": "テーブルごとの行数：",
     "export.readme.missing": "次のファイルはコピーできませんでした：",
+    "notif.subject.scheduled_message_failed": "会話 #{n} の予約メッセージが送信されませんでした",
+    "notif.lead.scheduled_message_failed": "予約したメッセージが送信されませんでした。会話を開いて理由を確認し、もう一度送信してください（お客様の最後のメッセージから24時間が過ぎている場合、WhatsApp ではテンプレートしか送れません）。",
+    "push.title.scheduled_message_failed": "予約メッセージが送信されませんでした",
+    "scheduled_messages.activity.window_closed": "予約メッセージは送信されませんでした：お客様の最後のメッセージから24時間が過ぎ、WhatsApp では承認済みのテンプレートしか送れません",
+    "scheduled_messages.activity.send_failed": "予約メッセージを送信できませんでした",
 }
