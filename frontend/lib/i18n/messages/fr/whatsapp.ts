@@ -265,6 +265,36 @@ export const whatsapp = {
     headerPlaceholder: "Ex. : Rendez-vous {{1}}",
     headerExampleLabel: "Exemple d'en-tête",
     headerExamplePlaceholder: "Ex. : mardi",
+    headerTypeLabel: "Type d'en-tête",
+    headerType: {
+      TEXT: "Texte",
+      IMAGE: "Image",
+      VIDEO: "Vidéo",
+      DOCUMENT: "Document",
+    },
+    headerSamplePick: "Choisir l'exemple",
+    headerSampleChange: "Changer l'exemple",
+    headerSampleNote:
+      "Meta examine le modèle avec cet exemple. À l'envoi, vous choisissez le fichier de chaque envoi.",
+    headerSampleHint: {
+      IMAGE: "JPG ou PNG, jusqu'à 5 Mo.",
+      VIDEO: "MP4, jusqu'à 16 Mo.",
+      DOCUMENT: "PDF, jusqu'à 100 Mo.",
+    },
+    errHeaderSampleRequired:
+      "Choisissez le fichier d'exemple de l'en-tête (Meta le demande pour examiner le modèle).",
+    headerFile: {
+      label: {
+        IMAGE: "Image de l'en-tête",
+        VIDEO: "Vidéo de l'en-tête",
+        DOCUMENT: "Document de l'en-tête",
+      },
+      pick: "Choisir un fichier",
+      remove: "Retirer le fichier",
+      required: "Choisissez le fichier de l'en-tête du modèle.",
+      error: "Impossible d'envoyer le fichier. Réessayez.",
+      variableLabel: "Variable de l'en-tête {{{n}}}",
+    },
     bodyLabel: "Corps",
     addVariable: "Ajouter une variable",
     bodyPlaceholder: "Bonjour {{1}}, nous vous attendons le {{2}}.",

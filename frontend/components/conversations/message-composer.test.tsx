@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { describe, expect, it, vi } from "vitest";
@@ -553,6 +553,94 @@ describe("MessageComposer programar (F5)", () => {
       });
     } finally {
       server.close();
+    }
+  });
+
+  it("pide la imagen del encabezado, la muestra en la vista previa y la manda con la plantilla", async () => {
+    const sent: unknown[] = [];
+    const objectUrls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    URL.createObjectURL = vi.fn(() => "blob:flyer");
+    URL.revokeObjectURL = vi.fn();
+    const server = setupServer(
+      http.get("*/canned_responses", () => HttpResponse.json([])),
+      http.get("*/inboxes/5/whatsapp/templates", () =>
+        HttpResponse.json({
+          templates: [
+            {
+              name: "promo_flyer",
+              language: "es",
+              status: "APPROVED",
+              category: "MARKETING",
+              body_text: "Mirá la promo de {{1}}.",
+              variables: [1],
+              header_format: "IMAGE",
+              header_text: null,
+              header_variables: [],
+            },
+          ],
+          last_updated: 1763050000,
+        }),
+      ),
+      http.post("*/conversations/1/messages", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ id: 11 });
+      }),
+    );
+    server.listen({ onUnhandledRequest: "bypass" });
+    try {
+      wrap(
+        <MessageComposer
+          accountId="1"
+          displayId={1}
+          inboxId={5}
+          channel="Channel::Whatsapp"
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Plantilla" }));
+      await chooseListboxOption("Elegir plantilla", "promo_flyer");
+      fireEvent.change(screen.getByLabelText("Variable {{1}}"), {
+        target: { value: "diciembre" },
+      });
+
+      // Without its image the template can't go out.
+      const sendBtn = screen.getByRole("button", { name: "Enviar" });
+      expect(sendBtn).toBeDisabled();
+      const preview = screen.getByTestId("whatsapp-template-preview");
+      expect(within(preview).getByRole("img", { name: "Imagen" })).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText("Imagen del encabezado"), {
+        target: { files: [new File(["png"], "flyer.png", { type: "image/png" })] },
+      });
+      expect(await screen.findByText("flyer.png")).toBeInTheDocument();
+      expect(within(preview).getByRole("img", { name: "flyer.png" })).toHaveAttribute(
+        "src",
+        "blob:flyer",
+      );
+      expect(sendBtn).not.toBeDisabled();
+
+      fireEvent.click(sendBtn);
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]).toEqual({
+        content: "Mirá la promo de diciembre.",
+        message_type: "outgoing",
+        private: false,
+        template_params: {
+          name: "promo_flyer",
+          language: "es",
+          processed_params: {
+            header: {
+              media_url: "http://store.test/flyer.png",
+              media_type: "image",
+              media_name: "flyer.png",
+            },
+            body: { "1": "diciembre" },
+          },
+        },
+      });
+    } finally {
+      server.close();
+      URL.createObjectURL = objectUrls.create;
+      URL.revokeObjectURL = objectUrls.revoke;
     }
   });
 });

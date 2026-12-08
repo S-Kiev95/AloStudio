@@ -254,6 +254,52 @@ describe("WhatsApp section panels", () => {
     });
   });
 
+  it("asks for the header's variable of a mass send and personalizes it too", async () => {
+    server.use(
+      http.get(`${WA}/templates`, () =>
+        HttpResponse.json({
+          templates: [
+            {
+              name: "bienvenida",
+              language: "es",
+              status: "APPROVED",
+              category: "MARKETING",
+              body_text: "Abrimos inscripciones.",
+              variables: [],
+              header_format: "TEXT",
+              header_text: "Hola {{1}}",
+              header_variables: [1],
+            },
+          ],
+          last_updated: null,
+        }),
+      ),
+    );
+    wrap(<BroadcastsPanel accountId="1" inboxId={7} inboxName="WA CTC" />);
+    fireEvent.click(await screen.findByRole("button", { name: /Nuevo envío/ }));
+    fireEvent.change(await screen.findByLabelText("Plantilla aprobada"), {
+      target: { value: "bienvenida" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "alumnos" }));
+    const send = screen.getByRole("button", { name: "Enviar" });
+    expect(send).toBeDisabled(); // the header's {{1}} is empty
+
+    fireEvent.change(screen.getByLabelText("Variable del encabezado {{1}}"), {
+      target: { value: "{primer_nombre}" },
+    });
+    expect(
+      within(screen.getByTestId("whatsapp-template-preview")).getByText("Hola Ana"),
+    ).toBeInTheDocument();
+    fireEvent.click(send);
+    await waitFor(() => expect(lastCampaign).not.toBeNull());
+    expect(lastCampaign).toMatchObject({
+      template_params: {
+        name: "bienvenida",
+        processed_params: { header: { "1": "{primer_nombre}" }, body: {} },
+      },
+    });
+  });
+
   it("renders translated copy when locale is switched to English", async () => {
     wrap(
       <I18nProvider locale="en">

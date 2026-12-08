@@ -265,6 +265,36 @@ export const whatsapp = {
     headerPlaceholder: "E.g.: Appointment {{1}}",
     headerExampleLabel: "Header example",
     headerExamplePlaceholder: "E.g.: Tuesday",
+    headerTypeLabel: "Header type",
+    headerType: {
+      TEXT: "Text",
+      IMAGE: "Image",
+      VIDEO: "Video",
+      DOCUMENT: "Document",
+    },
+    headerSamplePick: "Choose the sample",
+    headerSampleChange: "Change the sample",
+    headerSampleNote:
+      "Meta reviews the template with this sample. When sending it, you pick the file for each send.",
+    headerSampleHint: {
+      IMAGE: "JPG or PNG, up to 5 MB.",
+      VIDEO: "MP4, up to 16 MB.",
+      DOCUMENT: "PDF, up to 100 MB.",
+    },
+    errHeaderSampleRequired:
+      "Choose the header's sample file (Meta needs it to review the template).",
+    headerFile: {
+      label: {
+        IMAGE: "Header image",
+        VIDEO: "Header video",
+        DOCUMENT: "Header document",
+      },
+      pick: "Choose file",
+      remove: "Remove the file",
+      required: "Choose the template's header file.",
+      error: "The file couldn't be uploaded. Try again.",
+      variableLabel: "Header variable {{{n}}}",
+    },
     bodyLabel: "Body",
     addVariable: "Add variable",
     bodyPlaceholder: "Hi {{1}}, we will see you on {{2}}.",

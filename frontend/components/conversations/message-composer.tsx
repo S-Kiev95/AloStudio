@@ -16,6 +16,14 @@ import {
   WhatsappTemplatePreview,
   renderTemplateText,
 } from "@/components/whatsapp/templates-panel";
+import {
+  type TemplateHeaderFile,
+  TemplateHeaderFields,
+  headerPreviewProps,
+  releaseHeaderFile,
+  templateHeaderParams,
+  templateHeaderReady,
+} from "@/components/whatsapp/template-header-fields";
 import { ProductPicker } from "@/components/whatsapp/product-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
 import {
@@ -85,6 +93,8 @@ export function MessageComposer({
   const [productsOpen, setProductsOpen] = useState(false);
   const [selectedTemplateName, setSelectedTemplateName] = useState("");
   const [templateVars, setTemplateVars] = useState<Record<string, string>>({});
+  const [templateHeaderFile, setTemplateHeaderFile] = useState<TemplateHeaderFile | null>(null);
+  const [templateHeaderVar, setTemplateHeaderVar] = useState("");
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(false);
@@ -129,9 +139,16 @@ export function MessageComposer({
   );
   const canSendTemplate =
     Boolean(selectedTemplate) &&
+    templateHeaderReady(selectedTemplate, templateHeaderFile, templateHeaderVar) &&
     (selectedTemplate?.variables ?? []).every((n) =>
       Boolean((templateVars[String(n)] ?? "").trim()),
     );
+
+  function resetTemplateHeader() {
+    releaseHeaderFile(templateHeaderFile);
+    setTemplateHeaderFile(null);
+    setTemplateHeaderVar("");
+  }
 
   // One line that grows with the text, like the agent composer.
   useEffect(() => {
@@ -300,16 +317,22 @@ export function MessageComposer({
       selectedTemplate.body_text ?? selectedTemplate.name,
       bodyParams,
     );
+    const header = templateHeaderParams(
+      selectedTemplate,
+      templateHeaderFile,
+      templateHeaderVar,
+    );
     const templateParams = {
       name: selectedTemplate.name,
       language: selectedTemplate.language ?? "es",
-      processed_params: { body: bodyParams },
+      processed_params: header ? { header, body: bodyParams } : { body: bodyParams },
     };
     const done = () => {
       setTemplateOpen(false);
       setScheduleOpen(false);
       setSelectedTemplateName("");
       setTemplateVars({});
+      resetTemplateHeader();
     };
     if (scheduledAt) {
       schedule.mutate({ content: renderedContent, scheduledAt, templateParams }, { onSuccess: done });
@@ -422,6 +445,7 @@ export function MessageComposer({
                     onChange={(v) => {
                       setSelectedTemplateName(v);
                       setTemplateVars({});
+                      resetTemplateHeader();
                     }}
                     options={approvedTemplates.map((tpl) => ({
                       value: tpl.name,
@@ -429,6 +453,18 @@ export function MessageComposer({
                     }))}
                   />
                 </div>
+
+                {selectedTemplate ? (
+                  <TemplateHeaderFields
+                    accountId={accountId}
+                    template={selectedTemplate}
+                    idPrefix="composer-wa"
+                    file={templateHeaderFile}
+                    onFileChange={setTemplateHeaderFile}
+                    headerVar={templateHeaderVar}
+                    onHeaderVarChange={setTemplateHeaderVar}
+                  />
+                ) : null}
 
                 {(selectedTemplate?.variables ?? []).map((n) => (
                   <div key={n} className="space-y-1">
@@ -496,6 +532,11 @@ export function MessageComposer({
                     Vista previa
                   </p>
                   <WhatsappTemplatePreview
+                    {...headerPreviewProps(
+                      selectedTemplate,
+                      templateHeaderFile,
+                      templateHeaderVar,
+                    )}
                     body={selectedTemplate.body_text ?? ""}
                     bodyValues={templateVars}
                   />

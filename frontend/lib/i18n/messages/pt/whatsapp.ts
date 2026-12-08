@@ -265,6 +265,36 @@ export const whatsapp = {
     headerPlaceholder: "Ex.: Horário {{1}}",
     headerExampleLabel: "Exemplo de cabeçalho",
     headerExamplePlaceholder: "Ex.: terça",
+    headerTypeLabel: "Tipo de cabeçalho",
+    headerType: {
+      TEXT: "Texto",
+      IMAGE: "Imagem",
+      VIDEO: "Vídeo",
+      DOCUMENT: "Documento",
+    },
+    headerSamplePick: "Escolher o exemplo",
+    headerSampleChange: "Trocar o exemplo",
+    headerSampleNote:
+      "A Meta revisa o modelo com este exemplo. Ao enviá-lo, você escolhe o arquivo de cada envio.",
+    headerSampleHint: {
+      IMAGE: "JPG ou PNG, até 5 MB.",
+      VIDEO: "MP4, até 16 MB.",
+      DOCUMENT: "PDF, até 100 MB.",
+    },
+    errHeaderSampleRequired:
+      "Escolha o arquivo de exemplo do cabeçalho (a Meta pede para revisar o modelo).",
+    headerFile: {
+      label: {
+        IMAGE: "Imagem do cabeçalho",
+        VIDEO: "Vídeo do cabeçalho",
+        DOCUMENT: "Documento do cabeçalho",
+      },
+      pick: "Escolher arquivo",
+      remove: "Remover o arquivo",
+      required: "Escolha o arquivo do cabeçalho do modelo.",
+      error: "Não foi possível enviar o arquivo. Tente de novo.",
+      variableLabel: "Variável do cabeçalho {{{n}}}",
+    },
     bodyLabel: "Corpo",
     addVariable: "Adicionar variável",
     bodyPlaceholder: "Olá {{1}}, aguardamos você em {{2}}.",
