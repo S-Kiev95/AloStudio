@@ -21,7 +21,9 @@ outside the 24-hour customer service window. Each template has:
     ``WhatsappChannel.message_templates``. Cloud paginates (``paging
     .next``), 360dialog doesn't.
   * ``send_template_message`` — POST a ``type=template`` body with
-    pre-built ``components`` to the right provider URL.
+    pre-built ``components`` to the right provider URL. A header image,
+    video or document of our object store goes up to the number first
+    (Meta can't reach the store), like a media message.
 
 Deferred to later phases:
   * CSAT template create/update + ``template_processor_service`` (the
@@ -34,6 +36,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -42,7 +45,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
-from app.domains.conversations.models import Message
+from app.core.storage import stored_key
+from app.domains.conversations.models import MESSAGE_STATUS_FAILED, Message
 from app.domains.inboxes.models import (
     WHATSAPP_PROVIDER_360DIALOG,
     WHATSAPP_PROVIDER_CLOUD,
@@ -50,6 +54,7 @@ from app.domains.inboxes.models import (
 )
 from app.domains.whatsapp.cloud_provider import (
     _PHONE_ID_API_VERSION,
+    upload_media_cloud,
 )
 from app.domains.whatsapp.cloud_provider import (
     _api_base as _cloud_api_base,
@@ -186,6 +191,24 @@ async def _send_template_cloud(
         "type": "template",
         "template": template_body_parameters(template_info),
     }
+    if _header_media(body["template"]["components"]):
+        try:
+            async with httpx.AsyncClient(timeout=60.0) as client:
+                uploaded = await _upload_header_media(
+                    client, channel, body["template"]["components"]
+                )
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning(
+                "whatsapp.send_template.cloud.media_error channel_id=%s err=%s",
+                channel.id,
+                exc,
+            )
+            uploaded = False
+        if not uploaded:
+            await _mark_failed(
+                session, message, "Meta no aceptó el archivo del encabezado de la plantilla."
+            )
+            return False
     url = (
         f"{_cloud_api_base()}/{_PHONE_ID_API_VERSION}/"
         f"{cfg['phone_number_id']}/messages"
@@ -222,6 +245,13 @@ async def _send_template_360dialog(
         "type": "template",
         "template": template_body_parameters(template_info),
     }
+    # 360dialog takes the header file by link only: a public signed one.
+    for media in _header_media(body["template"]["components"]):
+        key = stored_key(str(media["link"]))
+        if key is not None:
+            from app.domains.uploads.public_router import public_media_url
+
+            media["link"] = public_media_url(key, ttl_seconds=3600)
     url = f"{_d360_api_base(channel)}/messages"
     return await _post_and_stamp(
         session,
@@ -269,6 +299,8 @@ async def _post_and_stamp(
             resp.status_code,
             resp.text[:500],
         )
+        # Meta refused it outright: no status webhook will ever come.
+        await _mark_failed(session, message, _graph_error(resp))
         return False
     try:
         payload = resp.json()
@@ -291,6 +323,88 @@ async def _post_and_stamp(
         message.id if message is not None else None,
         msg_id,
     )
+    return True
+
+
+def _graph_error(resp: httpx.Response) -> str:
+    """``code: reason`` of a Graph error, like the failed-status webhook."""
+    try:
+        error = resp.json().get("error")
+    except (ValueError, AttributeError):
+        error = None
+    if not isinstance(error, dict):
+        return f"HTTP {resp.status_code}"
+    data = error.get("error_data")
+    details = data.get("details") if isinstance(data, dict) else None
+    reason = details or error.get("message") or f"HTTP {resp.status_code}"
+    return f"{error['code']}: {reason}" if error.get("code") else str(reason)
+
+
+async def _mark_failed(session: AsyncSession, message: Message | None, error: str) -> None:
+    """A template that didn't go out shows in the chat as failed, with why."""
+    if message is None:
+        return
+    attrs = dict(message.content_attributes or {})
+    attrs["external_error"] = error
+    message.content_attributes = attrs
+    message.status = MESSAGE_STATUS_FAILED
+    session.add(message)
+    await session.flush()
+
+
+# ---------------------------------------------------------------------------
+# Header image / video / document
+# ---------------------------------------------------------------------------
+_HEADER_MEDIA_KINDS = ("image", "video", "document")
+# Meta keeps an uploaded file 30 days; a broadcast sends the same header to
+# every contact, so each file goes up once and its id is reused for a day.
+_HEADER_MEDIA_TTL_SECONDS = 24 * 3600
+_header_media_ids: dict[tuple[int, str], tuple[float, str]] = {}
+
+
+def _header_media(components: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The header's file objects (``{"link": …}``) of a send's components."""
+    found: list[dict[str, Any]] = []
+    for comp in components:
+        if not isinstance(comp, dict) or str(comp.get("type", "")).lower() != "header":
+            continue
+        for param in comp.get("parameters") or []:
+            kind = param.get("type") if isinstance(param, dict) else None
+            media = param.get(kind) if kind in _HEADER_MEDIA_KINDS else None
+            if isinstance(media, dict) and media.get("link"):
+                found.append(media)
+    return found
+
+
+async def _upload_header_media(
+    client: httpx.AsyncClient, channel: WhatsappChannel, components: list[dict[str, Any]]
+) -> bool:
+    """Swap each header file of our object store (Meta can't reach it) for
+    the id of the same file uploaded to the number, as media messages do.
+    Any other link stays for Meta to fetch. False when Meta refuses one."""
+    for media in _header_media(components):
+        link = str(media["link"])
+        if stored_key(link) is None:
+            continue
+        now = time.monotonic()
+        known = _header_media_ids.get((channel.id or 0, link))
+        if known is not None and known[0] > now:
+            media_id = known[1]
+        else:
+            filename = str(media.get("filename") or link.rsplit("/", 1)[-1])
+            media_id = await upload_media_cloud(
+                client, channel, stored_url=link, filename=filename
+            )
+            if media_id is None:
+                return False
+            for gone in [k for k, (until, _) in _header_media_ids.items() if until <= now]:
+                del _header_media_ids[gone]
+            _header_media_ids[(channel.id or 0, link)] = (
+                now + _HEADER_MEDIA_TTL_SECONDS,
+                media_id,
+            )
+        del media["link"]
+        media["id"] = media_id
     return True
 
 
@@ -493,6 +607,85 @@ async def _graph_call(
     return body
 
 
+async def resumable_upload(
+    channel: WhatsappChannel,
+    *,
+    content: bytes,
+    content_type: str,
+    file_name: str | None = None,
+    refused: str = "Meta no aceptó el archivo. Probá con otro.",
+) -> str:
+    """Meta's resumable upload (an upload session on the app, then the
+    bytes): the file handle a profile photo or a template sample takes.
+    422 with ``refused`` when Meta doesn't take the file."""
+    settings = get_settings()
+    if not settings.meta_app_id:
+        raise _unprocessable("Falta META_APP_ID en Ajustes → Instalación.")
+    _, token = _waba(channel)
+    base = f"{_cloud_api_base()}/{settings.meta_graph_api_version}"
+    params: dict[str, Any] = {"file_length": len(content), "file_type": content_type}
+    if file_name:
+        params["file_name"] = file_name
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            session_resp = await client.post(
+                f"{base}/{settings.meta_app_id}/uploads",
+                params=params,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            upload_id = session_resp.json().get("id") if session_resp.is_success else None
+            if not upload_id:
+                log.warning(
+                    "whatsapp.resumable_upload.session_failed channel_id=%s status=%s body=%s",
+                    channel.id,
+                    session_resp.status_code,
+                    session_resp.text[:300],
+                )
+                raise _unprocessable(refused)
+            upload_resp = await client.post(
+                f"{base}/{upload_id}",
+                content=content,
+                headers={"Authorization": f"OAuth {token}", "file_offset": "0"},
+            )
+            handle = upload_resp.json().get("h") if upload_resp.is_success else None
+    except httpx.HTTPError as exc:
+        raise _unprocessable("Meta no respondió. Probá de nuevo en un rato.") from exc
+    if not handle:
+        raise _unprocessable(refused)
+    return str(handle)
+
+
+# What Meta takes as the sample of a header file: types and size.
+HEADER_SAMPLE_FORMATS: dict[str, tuple[tuple[str, ...], int, str]] = {
+    "IMAGE": (("image/jpeg", "image/png"), 5 * 1024 * 1024, "una imagen JPG o PNG"),
+    "VIDEO": (("video/mp4",), 16 * 1024 * 1024, "un video MP4"),
+    "DOCUMENT": (("application/pdf",), 100 * 1024 * 1024, "un PDF"),
+}
+
+
+async def upload_header_sample(
+    channel: WhatsappChannel,
+    *,
+    header_format: str,
+    content: bytes,
+    content_type: str,
+    file_name: str | None = None,
+) -> str:
+    """Meta reviews a header image, video or document with a sample of it:
+    the handle goes in the template's ``example.header_handle``."""
+    spec = HEADER_SAMPLE_FORMATS.get(header_format.upper())
+    if spec is None:
+        raise _unprocessable("El encabezado con archivo es IMAGE, VIDEO o DOCUMENT.")
+    types, max_bytes, label = spec
+    if content_type not in types or not content or len(content) > max_bytes:
+        raise _unprocessable(
+            f"El ejemplo tiene que ser {label} de hasta {max_bytes // (1024 * 1024)} MB."
+        )
+    return await resumable_upload(
+        channel, content=content, content_type=content_type, file_name=file_name
+    )
+
+
 def _check_components(components: Any) -> list[dict[str, Any]]:
     if not isinstance(components, list) or not all(isinstance(c, dict) for c in components):
         raise _unprocessable("components tiene que ser una lista de objetos.")
@@ -638,12 +831,15 @@ async def apply_template_update(
 
 
 __all__ = [
+    "HEADER_SAMPLE_FORMATS",
     "TEMPLATE_CATEGORIES",
     "apply_template_update",
     "create_template",
     "delete_template",
     "edit_template",
+    "resumable_upload",
     "send_template_message",
     "sync_templates",
     "template_body_parameters",
+    "upload_header_sample",
 ]

@@ -67,3 +67,24 @@ def test_approved_filters_out_non_approved():
     )
     names = [t["name"] for t in _approved(channel)]
     assert names == ["a"]
+
+
+def test_present_tells_the_header():
+    text = _present(_tpl())
+    assert text["header_format"] == "TEXT"
+    assert text["header_text"] == "Header {{1}}"
+    assert text["header_variables"] == [1]
+
+    image = _present(
+        _tpl(
+            components=[
+                {"type": "HEADER", "format": "IMAGE", "example": {"header_handle": ["https://x"]}},
+                {"type": "BODY", "text": "Hola"},
+            ]
+        )
+    )
+    assert image["header_format"] == "IMAGE"
+    assert image["header_text"] is None
+    assert image["header_variables"] == []
+
+    assert _present(_tpl(components=[{"type": "BODY", "text": "Hola"}]))["header_format"] is None

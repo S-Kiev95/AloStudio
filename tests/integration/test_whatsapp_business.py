@@ -152,6 +152,47 @@ async def test_profile_read_and_update(client, db_session):
     assert bad_site.status_code == 422
 
 
+
+async def test_profile_photo_goes_through_the_resumable_upload(client, db_session, monkeypatch):
+    from app.domains.whatsapp import templates as templates_mod
+
+    owner, base = await _seed(db_session, "-photo")
+    headers = await _headers(db_session, owner.user)
+    real = templates_mod.get_settings()
+    monkeypatch.setattr(
+        templates_mod, "get_settings", lambda: real.model_copy(update={"meta_app_id": "APP-1"})
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(f"{GRAPH}/APP-1/uploads").mock(
+            return_value=httpx.Response(200, json={"id": "upload:P1"})
+        )
+        mock.post(f"{GRAPH}/upload:P1").mock(return_value=httpx.Response(200, json={"h": "4::foto"}))
+        update = mock.post(f"{GRAPH}/PN1/whatsapp_business_profile").mock(
+            return_value=httpx.Response(200, json={"success": True})
+        )
+        mock.get(f"{GRAPH}/PN1/whatsapp_business_profile").mock(
+            return_value=httpx.Response(200, json={"data": [{"about": "Cursos"}]})
+        )
+        resp = await client.post(
+            f"{base}/profile/photo",
+            files={"file": ("logo.png", b"\x89PNG", "image/png")},
+            headers=headers,
+        )
+        assert resp.status_code == 200, resp.text
+        assert json.loads(update.calls.last.request.content) == {
+            "messaging_product": "whatsapp",
+            "profile_picture_handle": "4::foto",
+        }
+
+        mock.post(f"{GRAPH}/APP-1/uploads").mock(return_value=httpx.Response(400, json={}))
+        refused = await client.post(
+            f"{base}/profile/photo",
+            files={"file": ("logo.png", b"\x89PNG", "image/png")},
+            headers=headers,
+        )
+    assert refused.status_code == 422
+    assert refused.json()["message"] == "Meta no aceptó la foto. Probá con otra."
+
 async def test_qr_codes(client, db_session):
     owner, base = await _seed(db_session, "-qr")
     headers = await _headers(db_session, owner.user)

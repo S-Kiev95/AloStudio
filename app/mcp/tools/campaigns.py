@@ -16,7 +16,12 @@ from sqlmodel import col, select
 from app.domains.campaigns import service as campaign_service
 from app.domains.campaigns.presenters import present_campaign
 from app.domains.contacts.models import Contact
-from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox
+from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox, WhatsappChannel
+from app.domains.whatsapp.template_processor import (
+    FILE_HEADERS,
+    find_approved_template,
+    header_format,
+)
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
 from app.mcp.scopes import ensure_plan_allows_inbox
@@ -80,6 +85,15 @@ def register(mcp: FastMCP) -> None:
                 raise ValueError(
                     "a WhatsApp campaign needs an approved template "
                     "(template_name and template_language)"
+                )
+            channel = await ctx.session.get(WhatsappChannel, inbox.channel_id)
+            approved = find_approved_template(
+                channel.message_templates if channel else None, template_name, template_language
+            )
+            if approved is not None and header_format(approved) in FILE_HEADERS:
+                raise ValueError(
+                    f"template {template_name!r} has a {header_format(approved)} header: "
+                    "create the campaign in AloStudio, where the file is picked"
                 )
             template = {
                 "name": template_name,

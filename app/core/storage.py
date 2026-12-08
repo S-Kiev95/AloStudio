@@ -141,6 +141,16 @@ def object_url(key: str) -> str:
     return f"{endpoint}{_canonical_uri(settings.s3_bucket, key)}"
 
 
+def stored_key(stored_url: str) -> str | None:
+    """The object key of a URL in our own bucket; ``None`` for any other URL."""
+    from urllib.parse import unquote
+
+    marker = object_url("") + "/"
+    if not stored_url.startswith(marker):
+        return None
+    return unquote(stored_url[len(marker) :])
+
+
 def signed_read_url(stored_url: str, *, expires: int = 3600) -> str:
     """Pre-sign a GET for a stored object URL so a *private* bucket's
     attachment still renders in the browser.
@@ -149,13 +159,10 @@ def signed_read_url(stored_url: str, *, expires: int = 3600) -> str:
     links, or a non-configured store) pass through unchanged — so existing
     non-store ``external_url`` values are unaffected.
     """
-    from urllib.parse import unquote
-
-    marker = object_url("") + "/"
-    if not stored_url.startswith(marker):
+    key = stored_key(stored_url)
+    if key is None:
         return stored_url
-    key = unquote(stored_url[len(marker) :])
     return presigned_put_url(key, method="GET", expires=expires)
 
 
-__all__ = ["object_url", "presigned_put_url", "signed_read_url"]
+__all__ = ["object_url", "presigned_put_url", "signed_read_url", "stored_key"]

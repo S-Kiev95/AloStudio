@@ -13,7 +13,9 @@ them, scoped to a WhatsApp inbox:
 
 Management (F5, admin only): ``GET ?status=all`` lists every template with
 its state and rejection reason; ``POST ""`` submits a new one to Meta;
-``POST /{template_id}`` edits one; ``DELETE /{template_id}?name=`` deletes it.
+``POST /{template_id}`` edits one; ``DELETE /{template_id}?name=`` deletes it;
+``POST /header_sample`` uploads the sample of a header image, video or
+document for Meta's review.
 """
 
 from __future__ import annotations
@@ -21,7 +23,7 @@ from __future__ import annotations
 import re
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, File, Form, Path, Query, UploadFile
 from pydantic import BaseModel, ConfigDict
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -33,11 +35,13 @@ from app.domains.inboxes.models import (
     Inbox,
     WhatsappChannel,
 )
+from app.domains.whatsapp.template_processor import header_format
 from app.domains.whatsapp.templates import (
     create_template,
     delete_template,
     edit_template,
     sync_templates,
+    upload_header_sample,
 )
 
 router = APIRouter(
@@ -59,11 +63,22 @@ def _body_text(tpl: dict[str, Any]) -> str | None:
     return None
 
 
+def _header_text(tpl: dict[str, Any]) -> str | None:
+    for comp in tpl.get("components") or []:
+        if isinstance(comp, dict) and str(comp.get("type", "")).upper() == "HEADER":
+            text = comp.get("text")
+            return str(text) if text else None
+    return None
+
+
 def _present(tpl: dict[str, Any]) -> dict[str, Any]:
     """The subset the composer needs. ``variables`` is the sorted, distinct
-    ``{{n}}`` positions in the body — one input each."""
+    ``{{n}}`` positions in the body — one input each. ``header_format`` says
+    whether the header takes a file at send time (IMAGE, VIDEO, DOCUMENT) or
+    its text's ``header_variables``."""
     body = _body_text(tpl)
     variables = sorted({int(m) for m in _VAR_RE.findall(body or "")})
+    header_text = _header_text(tpl)
     return {
         "name": tpl.get("name"),
         "language": tpl.get("language"),
@@ -71,6 +86,9 @@ def _present(tpl: dict[str, Any]) -> dict[str, Any]:
         "category": tpl.get("category"),
         "body_text": body,
         "variables": variables,
+        "header_format": header_format(tpl),
+        "header_text": header_text,
+        "header_variables": sorted({int(m) for m in _VAR_RE.findall(header_text or "")}),
     }
 
 
@@ -170,6 +188,28 @@ async def sync_templates_endpoint(
     )
     await sync_templates(session, channel=channel)
     return {"templates": _approved(channel)}
+
+
+@router.post("/header_sample")
+async def upload_header_sample_endpoint(
+    inbox_id: Annotated[int, Path()],
+    header_format: Annotated[str, Form()],
+    file: Annotated[UploadFile, File()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Upload the sample Meta reviews a header image, video or document
+    with; the ``handle`` goes in the template's ``example.header_handle``."""
+    assert ctx.account.id is not None
+    channel = await _whatsapp_channel(session, account_id=ctx.account.id, inbox_id=inbox_id)
+    handle = await upload_header_sample(
+        channel,
+        header_format=header_format,
+        content=await file.read(),
+        content_type=file.content_type or "",
+        file_name=file.filename,
+    )
+    return {"handle": handle}
 
 
 @router.post("")

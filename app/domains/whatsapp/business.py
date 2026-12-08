@@ -11,13 +11,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import httpx
-
-from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
 from app.domains.inboxes.models import WhatsappChannel
-from app.domains.whatsapp.cloud_provider import _api_base as _cloud_api_base
-from app.domains.whatsapp.templates import _graph_call, _unprocessable, _waba
+from app.domains.whatsapp.templates import _graph_call, _unprocessable, _waba, resumable_upload
 
 log = logging.getLogger(__name__)
 
@@ -171,37 +167,12 @@ async def update_profile_photo(
         raise _unprocessable("La foto tiene que ser JPG o PNG.")
     if not content or len(content) > _PHOTO_MAX_BYTES:
         raise _unprocessable("La foto pesa hasta 5 MB.")
-    settings = get_settings()
-    if not settings.meta_app_id:
-        raise _unprocessable("Falta META_APP_ID en Ajustes → Instalación.")
-    _, token = _waba(channel)
-    base = f"{_cloud_api_base()}/{settings.meta_graph_api_version}"
-    try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            session_resp = await client.post(
-                f"{base}/{settings.meta_app_id}/uploads",
-                params={"file_length": len(content), "file_type": content_type},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            upload_id = session_resp.json().get("id") if session_resp.is_success else None
-            if not upload_id:
-                log.warning(
-                    "whatsapp.profile.photo_session_failed channel_id=%s status=%s body=%s",
-                    channel.id,
-                    session_resp.status_code,
-                    session_resp.text[:300],
-                )
-                raise _unprocessable("Meta no aceptó la foto. Probá con otra.")
-            upload_resp = await client.post(
-                f"{base}/{upload_id}",
-                content=content,
-                headers={"Authorization": f"OAuth {token}", "file_offset": "0"},
-            )
-            handle = upload_resp.json().get("h") if upload_resp.is_success else None
-    except httpx.HTTPError as exc:
-        raise _unprocessable("Meta no respondió. Probá de nuevo en un rato.") from exc
-    if not handle:
-        raise _unprocessable("Meta no aceptó la foto. Probá con otra.")
+    handle = await resumable_upload(
+        channel,
+        content=content,
+        content_type=content_type,
+        refused="Meta no aceptó la foto. Probá con otra.",
+    )
     await _graph_call(
         channel,
         "POST",

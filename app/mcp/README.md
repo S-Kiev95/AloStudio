@@ -46,9 +46,11 @@ client as that message, through `requires`.
   * `show_message(message_id)` — read
   * `send_message(conversation_id, content?, private=false, attachments?)`
     — write; `attachments: [{"url": "https://…", "file_type": "image"}]`
-  * `list_whatsapp_templates(inbox_id)` — read, approved ones only
+  * `list_whatsapp_templates(inbox_id)` — read, approved ones only, with
+    their `header` (TEXT, IMAGE, VIDEO, DOCUMENT)
   * `send_whatsapp_template(conversation_id, name, language, body_params?)`
-    — write; the way to write after WhatsApp's 24 h window
+    — write; the way to write after WhatsApp's 24 h window (not templates
+    with a file header: their file is picked in the inbox)
   * `list_catalog_products()` — read, products of the Meta catalogue that
     can be sent
   * `send_whatsapp_products(conversation_id, product_ids, body?, header?)`
@@ -100,7 +102,7 @@ client as that message, through `requires`.
   * `list_campaigns()`, `get_campaign_result(campaign_id)` — read
   * `create_campaign(title, inbox_id, contact_ids, message, scheduled_at,
     template_name?, template_language?, template_params?)` — write; one-off,
-    WhatsApp needs an approved template
+    WhatsApp needs an approved template without a file header
 
 ### Macros, catalogue and appointments
 
