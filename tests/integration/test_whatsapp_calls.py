@@ -909,6 +909,36 @@ async def test_after_24_hours_without_an_approved_template_it_says_so(
 
 
 @respx.mock
+async def test_a_customer_who_already_allows_calls_is_not_asked_again(
+    client, db_session, seeded
+):
+    """Meta refuses the request (138017): the panel says they can just call."""
+    respx.route(host="test").pass_through()
+    conversation = await _conversation(db_session, seeded)
+    respx.post(url__regex=GRAPH + r"p1/messages(\?|$)").mock(
+        return_value=httpx.Response(
+            400,
+            json={
+                "error": {
+                    "code": 138017,
+                    "message": "Unable to send call permission request",
+                    "error_data": {"details": "A permanent permission has already been approved"},
+                }
+            },
+        )
+    )
+
+    resp = await client.post(
+        f"{seeded['base']}/permission_request",
+        json={"conversation_id": conversation.display_id},
+        headers=await _headers(db_session, seeded["agent"]),
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "calls.already_allowed"
+
+
+@respx.mock
 async def test_an_admin_sends_meta_the_permission_template(client, db_session, seeded):
     respx.route(host="test").pass_through()
     created = respx.post(url__regex=GRAPH + r"b1/message_templates").mock(

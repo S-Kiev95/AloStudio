@@ -40,6 +40,7 @@ export const calls: Strings<typeof es> = {
     limit: "WhatsApp ne le permet pas pour l’instant : une limite de demandes ou d’appels a été atteinte.",
     window: "Plus de 24 heures depuis son dernier message : la demande d’autorisation nécessite un modèle.",
     window_template: "Plus de 24 heures depuis son dernier message et le modèle de demande d’autorisation n’est pas encore approuvé. Créez-le dans Paramètres → Boîtes de réception → Appels.",
+    already_allowed: "Ce client a déjà accepté vos appels : vous pouvez l’appeler directement.",
     busy: "Vous êtes déjà en ligne.",
     recording_not_allowed: "L’enregistrement des appels n’est pas activé sur cette installation.",
     purpose: "Le but peut contenir jusqu’à 250 caractères.",

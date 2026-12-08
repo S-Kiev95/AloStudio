@@ -87,6 +87,7 @@ _OUR_SIDE = (
     "limit",
     "window",
     "window_template",
+    "already_allowed",
 )
 
 _NOT_FOUND = {"error": "Resource could not be found"}

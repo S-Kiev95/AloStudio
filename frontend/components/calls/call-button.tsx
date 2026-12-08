@@ -24,6 +24,8 @@ function problemKey(err: unknown): string {
 /** Meta's own reason, when it gave one beyond our code. */
 function metaReason(err: unknown): string | null {
   const body = (err as { body?: { code?: unknown; message?: unknown } })?.body;
+  // Ours says it all; Meta's would add the same in English.
+  if (body?.code === "calls.already_allowed") return null;
   if (typeof body?.message === "string" && body.message !== body.code) return body.message;
   return null;
 }
@@ -75,8 +77,9 @@ export function CallButton({
     try {
       await ask.mutateAsync(text.trim() || undefined);
       setSent(true);
-    } catch {
-      // shown from ask.error
+    } catch (err) {
+      // Shown from ask.error. If they already allow calls, show the call button.
+      if (problemKey(err) === "calls.problems.already_allowed") void permission.refetch();
     }
   }
 

@@ -40,6 +40,7 @@ export const calls: Strings<typeof es> = {
     limit: "WhatsApp does not allow it now: a request or call limit was reached.",
     window: "More than 24 hours passed since their last message: the permission request needs a template.",
     window_template: "More than 24 hours passed since their last message and the permission template isn't approved yet. Create it in Settings → Inboxes → Calls.",
+    already_allowed: "This customer already allows your calls: you can call them right away.",
     busy: "You are already on a call.",
     recording_not_allowed: "Call recording is not enabled on this installation.",
     purpose: "The purpose can be up to 250 characters.",

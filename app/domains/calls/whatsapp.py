@@ -76,6 +76,7 @@ _META_CODES: dict[Any, str] = {
     138037: "limit",  # calls placed above the number's limit
     138009: "limit",  # permission requests above the daily/weekly limit
     131047: "window",  # free-form message more than 24 hours after theirs
+    138017: "already_allowed",  # the customer already allows calls: no need to ask
 }
 def _credentials(channel: WhatsappChannel) -> tuple[str, str]:
     """``(phone_number_id, token)`` of a connected Cloud number."""

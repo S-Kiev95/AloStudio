@@ -40,6 +40,7 @@ export const calls: Strings<typeof es> = {
     limit: "O WhatsApp não permite agora: foi atingido um limite de pedidos ou de ligações.",
     window: "Passaram mais de 24 horas desde a última mensagem: o pedido de permissão precisa de um modelo.",
     window_template: "Passaram mais de 24 horas desde a última mensagem e o modelo para pedir permissão ainda não foi aprovado. Crie-o em Configurações → Caixas de entrada → Chamadas.",
+    already_allowed: "Este cliente já deu permissão para ligar: você pode ligar diretamente.",
     busy: "Você já está em uma ligação.",
     recording_not_allowed: "A gravação de chamadas não está habilitada nesta instalação.",
     purpose: "A finalidade pode ter até 250 caracteres.",
