@@ -119,6 +119,7 @@ from app.domains.reporting.router import (
 from app.domains.reporting.router import (
     router as reports_router,
 )
+from app.domains.scheduled_messages.router import router as scheduled_messages_router
 from app.domains.sms_bandwidth.router import router as bandwidth_webhook_router
 from app.domains.teams.router import router as teams_router
 from app.domains.teams.router import team_members_router
@@ -398,6 +399,8 @@ def create_app() -> FastAPI:
     # An account's data in a ZIP (F19, multitenant paso 5).
     app.include_router(data_export_router)
     app.include_router(ai_agent_router)
+    # Messages scheduled in a conversation, sent at their time (F5).
+    app.include_router(scheduled_messages_router)
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.
     app.include_router(publishing_router)
