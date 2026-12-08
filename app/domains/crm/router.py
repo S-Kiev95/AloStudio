@@ -23,6 +23,8 @@ Route map, under ``/api/v1/accounts/{account_id}/crm``:
   * ``GET    /quotes``                     — filters: opportunity_id, contact_id, status
   * ``POST   /quotes``, ``GET|PATCH|DELETE /quotes/{id}`` — presupuestos;
     ``items`` replaces every line
+  * ``POST   /quotes/{id}/send``           — ``{conversation_display_id, locale?}``:
+    the quote as a PDF in that conversation
 
 Selling is every agent's work: any member reads and edits opportunities;
 shaping the pipeline is for administrators.
@@ -74,6 +76,7 @@ from app.domains.crm.schemas import (
     PaymentPreviewBody,
     PipelineBody,
     QuoteBody,
+    QuoteSendBody,
 )
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/crm", tags=["crm"])
@@ -832,6 +835,33 @@ async def update_quote(
         payload=body.model_dump(exclude_unset=True),
     )
     return (await quo.present_quotes(session, [row]))[0]
+
+
+@router.post("/quotes/{quote_id}/send")
+async def send_quote(
+    quote_id: Annotated[int, Path()],
+    body: QuoteSendBody,
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    from app.domains.conversations.router import _load_conversation_by_display_id
+
+    quote = await _quote(session, ctx, quote_id)
+    # Only a conversation this person may see.
+    conversation = await _load_conversation_by_display_id(
+        session, ctx=ctx, display_id=body.conversation_display_id
+    )
+    message = await quo.send_quote(
+        session,
+        quote=quote,
+        conversation=conversation,
+        user_id=ctx.user.id,
+        locale=body.locale,
+    )
+    return {
+        "message_id": message.id,
+        "quote": (await quo.present_quotes(session, [quote]))[0],
+    }
 
 
 @router.delete("/quotes/{quote_id}")

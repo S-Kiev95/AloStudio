@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Plus, Printer, Trash2, X } from "lucide-react";
+import { Copy, Plus, Printer, Send, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,10 +15,11 @@ import {
   type QuoteStatus,
   useDeleteQuote,
   useSaveQuote,
+  useSendQuote,
 } from "@/lib/api/crm";
 import { useProducts } from "@/lib/api/products";
 import { useProfile } from "@/lib/api/profile";
-import { useIntlTag, useT } from "@/lib/i18n/provider";
+import { useIntlTag, useLocale, useT } from "@/lib/i18n/provider";
 import { animateDialogIn } from "@/lib/motion/neon-motion";
 
 import { ContactPicker, type PickedContact } from "./contact-picker";
@@ -83,6 +84,8 @@ export function QuoteDialog({
   const profile = useProfile();
   const save = useSaveQuote(accountId);
   const remove = useDeleteQuote(accountId);
+  const send = useSendQuote(accountId);
+  const locale = useLocale();
 
   const [title, setTitle] = useState("");
   const [contact, setContact] = useState<PickedContact | null>(null);
@@ -207,14 +210,13 @@ export function QuoteDialog({
     };
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    // Opened from an opportunity, React would carry the submit up to its form.
-    e.stopPropagation();
+  /** What the form holds, checked; ``null`` (with the error shown) if it
+   *  can't be saved. */
+  function buildInput(): QuoteInput | null {
     setError(null);
     if (!title.trim()) {
       setError(t("quotes.titleRequired"));
-      return;
+      return null;
     }
     const filled = lines.filter(
       (l) =>
@@ -237,7 +239,7 @@ export function QuoteDialog({
     });
     if (bad || taxPercent < 0 || taxPercent > 100) {
       setError(t("quotes.linesInvalid"));
-      return;
+      return null;
     }
     const data: QuoteInput = {
       title: title.trim(),
@@ -258,12 +260,45 @@ export function QuoteDialog({
       })),
     };
     if (!initial && opportunity) data.opportunity_id = opportunity.id;
+    return data;
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    // Opened from an opportunity, React would carry the submit up to its form.
+    e.stopPropagation();
+    const data = buildInput();
+    if (!data) return;
     try {
       await save.mutateAsync({ id: initial?.id, data });
       onClose();
     } catch (err) {
       setError(
         (err as { message?: string })?.message ?? t("quotes.saveFailed"),
+      );
+    }
+  }
+
+  /** Save what is on screen, then send it as a PDF in the chat. */
+  async function handleSend() {
+    if (!initial?.conversation_display_id) return;
+    const data = buildInput();
+    if (!data) return;
+    if (!data.items?.length) {
+      setError(t("quotes.sendEmpty"));
+      return;
+    }
+    try {
+      await save.mutateAsync({ id: initial.id, data });
+      await send.mutateAsync({
+        id: initial.id,
+        conversation_display_id: initial.conversation_display_id,
+        locale,
+      });
+      onClose();
+    } catch (err) {
+      setError(
+        (err as { message?: string })?.message ?? t("quotes.sendFailed"),
       );
     }
   }
@@ -577,6 +612,20 @@ export function QuoteDialog({
                   <Copy className="h-4 w-4" aria-hidden />
                   {copied ? t("quotes.copied") : t("quotes.copyText")}
                 </Button>
+                {initial.conversation_display_id ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => void handleSend()}
+                    loading={send.isPending}
+                    title={t("quotes.sendHint", {
+                      number: initial.conversation_display_id,
+                    })}
+                  >
+                    <Send className="h-4 w-4" aria-hidden />
+                    {t("quotes.sendInChat")}
+                  </Button>
+                ) : null}
               </>
             ) : null}
           </span>

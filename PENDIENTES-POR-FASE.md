@@ -191,7 +191,7 @@ anota en esta sección y lo decide el dueño.
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
-| F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13 (falta WhatsApp, agente A) |
+| F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13. Después: oportunidad desde la bandeja (2026-12-07), presupuestos con impresión (2026-12-07) y presupuesto como PDF en el chat (2026-12-08), en develop y staging. Etiquetar productos en Instagram y Facebook no se hace: Meta lo exige con tienda y pago dentro de la app, que en Uruguay no existe |
 | F12 Grafos | B | Para más adelante: el dueño prefiere hacerla cuando la app esté lista (2026-11-13) |
 | F13 Multi-idioma | B | Hecha (2026-11-12), en CTC (2026-11-13): 7 idiomas, correos, avisos y errores traducidos. Cerrada (2026-11-22): CTC tiene `aviso_derivacion` aprobada en español y todos sus usuarios usan español; las otras variantes se cargan el día que entre un agente en otro idioma (`docs/whatsapp-aviso-derivacion.md`) |
 | F14 Foto del contacto | B | Hecha (2026-11-12), en CTC (2026-11-13); probada con Meta real el 2026-12-04 |
@@ -1742,7 +1742,18 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   imprimir o guardar como PDF (ventana del navegador) y copiar como texto
   para pegarlo en un chat. Tablas `crm_quotes` y `crm_quote_items`
   (migración `f1b3d5e7a9c2`); lógica en `app/domains/crm/quotes.py`.
-  Más adelante, si hace falta: mandarlo como PDF adjunto desde la bandeja.
+- **Presupuesto como PDF en el chat — hecho el 2026-12-08 (agente B), rama
+  `feat/f11-presupuesto-pdf`:** «Mandar por el chat» en el presupuesto guarda
+  lo que está en pantalla y lo manda como PDF (`presupuesto-N.pdf`, con el
+  título como texto) a la conversación de su oportunidad o, si no tiene, a la
+  más reciente del contacto; un borrador pasa a enviado. El PDF lo arma el
+  servidor con `fpdf2` (dependencia nueva: en staging y CTC hay que
+  instalarla con `.venv/bin/pip install "fpdf2>=2.8"`), con DejaVu Sans si
+  está (staging la tiene) y en el idioma del panel de quien lo manda.
+  `POST /crm/quotes/{id}/send`; lógica en `app/domains/crm/quote_pdf.py` y
+  `quotes.send_quote`. **Para el agente A:** en
+  `whatsapp/cloud_provider.py` un documento con título que termina en su
+  extensión sale con ese nombre (antes, `<id del mensaje>.pdf`).
 
 ## F12. Grafos
 

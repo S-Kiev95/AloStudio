@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from sqlmodel import select
 
 from app.domains.contacts.models import Contact
 from app.domains.products.models import Product
@@ -171,3 +172,100 @@ async def test_quotes_validate_and_stay_in_their_account(client, db_session):  #
         await client.delete(f"{_base(owner)}/quotes/{mine['id']}", headers=h)
     ).status_code == 200
     assert (await client.get(f"{_base(owner)}/quotes/{mine['id']}", headers=h)).status_code == 404
+
+
+async def test_a_quote_goes_as_a_pdf_in_the_conversation(client, db_session, monkeypatch):  # noqa: F811
+    from app.domains.conversations.models import Attachment, Conversation, Message
+    from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox
+
+    stored: dict[str, bytes] = {}
+
+    async def fake_store(account_id, *, filename, content_type, data):
+        stored[filename] = data
+        assert content_type == "application/pdf"
+        return {"key": f"k/{filename}", "file_url": f"http://minio.test/{filename}"}
+
+    monkeypatch.setattr("app.domains.uploads.service.store_upload_blob", fake_store)
+
+    owner, h = await _seed(db_session, "-q5")
+    contact = Contact(account_id=owner.account.id, name="Lucía Pérez")
+    inbox = Inbox(
+        account_id=owner.account.id, name="WhatsApp", channel_type=CHANNEL_TYPE_WHATSAPP, channel_id=1
+    )
+    db_session.add_all([contact, inbox])
+    await db_session.flush()
+    conversation = Conversation(
+        account_id=owner.account.id, inbox_id=inbox.id, contact_id=contact.id, status=0
+    )
+    db_session.add(conversation)
+    await db_session.flush()
+    await db_session.refresh(conversation)
+
+    quote = (
+        await client.post(
+            f"{_base(owner)}/quotes",
+            json={
+                "title": "Curso de Excel",
+                "tax_percent": 22,
+                "items": [{"description": "Curso", "quantity": 2, "unit_price": 1000}],
+            },
+            headers=h,
+        )
+    ).json()
+    url = f"{_base(owner)}/quotes/{quote['id']}/send"
+
+    r = await client.post(
+        url, json={"conversation_display_id": conversation.display_id, "locale": "es"}, headers=h
+    )
+    assert r.status_code == 200, r.text
+    # It counts as sent, and is for the conversation's contact.
+    assert r.json()["quote"]["status"] == "sent"
+    assert r.json()["quote"]["contact"]["name"] == "Lucía Pérez"
+
+    # The contact's conversation is where "send in the chat" goes.
+    listed = await client.get(f"{_base(owner)}/quotes", headers=h)
+    assert listed.json()[0]["conversation_display_id"] == conversation.display_id
+
+    pdf = stored["presupuesto-1.pdf"]
+    assert pdf.startswith(b"%PDF-")
+    message = await db_session.get(Message, r.json()["message_id"])
+    assert message.content == "Presupuesto N.º 1: Curso de Excel"
+    assert message.content_attributes["crm_quote_id"] == quote["id"]
+    attachment = (
+        await db_session.exec(select(Attachment).where(Attachment.message_id == message.id))
+    ).one()
+    assert attachment.external_url == "http://minio.test/presupuesto-1.pdf"
+    assert attachment.fallback_title == "presupuesto-1.pdf"
+
+    # Another account's conversation number doesn't reach this one.
+    assert (
+        await client.post(url, json={"conversation_display_id": 99999}, headers=h)
+    ).status_code == 404
+
+
+async def test_an_empty_quote_is_not_sent(client, db_session):  # noqa: F811
+    owner, h = await _seed(db_session, "-q6")
+    quote = (
+        await client.post(f"{_base(owner)}/quotes", json={"title": "Vacío"}, headers=h)
+    ).json()
+    from app.domains.conversations.models import Conversation
+    from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox
+
+    inbox = Inbox(
+        account_id=owner.account.id, name="W", channel_type=CHANNEL_TYPE_WHATSAPP, channel_id=1
+    )
+    contact = Contact(account_id=owner.account.id, name="Ana")
+    db_session.add_all([inbox, contact])
+    await db_session.flush()
+    conversation = Conversation(
+        account_id=owner.account.id, inbox_id=inbox.id, contact_id=contact.id, status=0
+    )
+    db_session.add(conversation)
+    await db_session.flush()
+    await db_session.refresh(conversation)
+    r = await client.post(
+        f"{_base(owner)}/quotes/{quote['id']}/send",
+        json={"conversation_display_id": conversation.display_id},
+        headers=h,
+    )
+    assert r.status_code == 422
