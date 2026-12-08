@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MessageComposer } from "./message-composer";
 
 let sent: Record<string, unknown> | null = null;
+let scheduled: Record<string, unknown> | null = null;
 let discarded: string | null = null;
 let suggestion: unknown = {
   id: 9,
@@ -28,12 +29,18 @@ const server = setupServer(
     sent = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ id: 50 });
   }),
+  http.get("*/conversations/1/scheduled_messages", () => HttpResponse.json({ payload: [] })),
+  http.post("*/conversations/1/scheduled_messages", async ({ request }) => {
+    scheduled = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: 3 });
+  }),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
   server.resetHandlers();
   sent = null;
+  scheduled = null;
   discarded = null;
 });
 afterAll(() => server.close());
@@ -62,6 +69,22 @@ describe("AI suggestion above the composer", () => {
       content: "Sí, abrimos el sábado de 9 a 12.",
       content_attributes: { ai_reply_id: 9 },
     });
+  });
+
+  it("schedules it marked, so the AI learns it went out", async () => {
+    suggestion = { id: 12, content: "Te esperamos el lunes.", summary: null, handoff: false, created_at: null };
+    wrap(<MessageComposer accountId="1" displayId={1} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Usar" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Programar mensaje" }));
+    fireEvent.change(screen.getByLabelText("Fecha y hora"), {
+      target: { value: "2030-05-01T10:30" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Programar" }));
+
+    await waitFor(() => expect(scheduled).not.toBeNull());
+    expect(scheduled).toMatchObject({ content: "Te esperamos el lunes.", ai_reply_id: 12 });
+    expect(sent).toBeNull();
   });
 
   it("discards it", async () => {

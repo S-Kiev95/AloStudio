@@ -172,7 +172,9 @@ describe("MessageComposer attachments", () => {
       expect(sendBtn).toBeDisabled();
       expect(sendBtn).toHaveAttribute("title", "Enviar");
       expect(sendBtn).toHaveTextContent("");
-      expect(sendBtn).toHaveClass("rounded-full", "ml-auto");
+      expect(sendBtn).toHaveClass("rounded-full");
+      // On the right, next to the clock that schedules it instead.
+      expect(sendBtn.parentElement).toHaveClass("ml-auto");
       expect(box).not.toHaveClass("pr-12");
       expect(box).not.toHaveClass("py-[13px]");
       expect(privateBtn.parentElement).toContainElement(sendBtn);
@@ -363,5 +365,194 @@ describe("MessageComposer plantillas de WhatsApp", () => {
     const templateBtn = screen.getByRole("button", { name: "Plantilla" });
     expect(templateBtn).toHaveAttribute("data-highlighted", "true");
     expect(templateBtn).toHaveClass("border-neon");
+  });
+});
+
+describe("MessageComposer programar (F5)", () => {
+  function inAnHour(): string {
+    const d = new Date(Date.now() + 60 * 60 * 1000);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  it("programa el texto para más tarde en vez de mandarlo", async () => {
+    const scheduled: Array<Record<string, unknown>> = [];
+    const server = setupServer(
+      http.get("*/canned_responses", () => HttpResponse.json([])),
+      http.get("*/conversations/1/scheduled_messages", () => HttpResponse.json({ payload: [] })),
+      http.post("*/conversations/1/scheduled_messages", async ({ request }) => {
+        scheduled.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ id: 1 });
+      }),
+    );
+    server.listen({ onUnhandledRequest: "bypass" });
+    try {
+      wrap(<MessageComposer accountId="1" displayId={1} />);
+      const box = screen.getByLabelText("Respuesta");
+      fireEvent.change(box, { target: { value: "¿Seguís interesado?" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Programar mensaje" }));
+      const when = screen.getByLabelText("Fecha y hora");
+      expect(when).not.toHaveValue("");
+      const local = inAnHour();
+      fireEvent.change(when, { target: { value: local } });
+      fireEvent.click(screen.getByRole("button", { name: "Programar" }));
+
+      await waitFor(() => expect(scheduled).toHaveLength(1));
+      expect(scheduled[0]).toEqual({
+        content: "¿Seguís interesado?",
+        scheduled_at: new Date(local).toISOString(),
+      });
+      await waitFor(() => expect(box).toHaveValue(""));
+      expect(screen.queryByLabelText("Fecha y hora")).toBeNull();
+    } finally {
+      server.close();
+    }
+  });
+
+  it("en WhatsApp dice hasta cuándo sale texto libre y no deja programarlo después", async () => {
+    const closesAt = Math.floor(Date.now() / 1000) + 2 * 3600;
+    const server = setupServer(
+      http.get("*/canned_responses", () => HttpResponse.json([])),
+      http.get("*/conversations/1/scheduled_messages", () => HttpResponse.json({ payload: [] })),
+      http.get("*/accounts/1/conversations/1", () =>
+        HttpResponse.json({
+          id: 1,
+          inbox_id: 5,
+          can_reply: true,
+          schedule_text_until: closesAt,
+          meta: { channel: "Channel::Whatsapp" },
+        }),
+      ),
+    );
+    server.listen({ onUnhandledRequest: "bypass" });
+    try {
+      wrap(
+        <MessageComposer accountId="1" displayId={1} inboxId={5} channel="Channel::Whatsapp" />,
+      );
+      fireEvent.change(screen.getByLabelText("Respuesta"), { target: { value: "hola" } });
+      // It shows once the conversation says until when.
+      fireEvent.click(await screen.findByRole("button", { name: "Programar mensaje" }));
+
+      const hint = await screen.findByText(/el texto libre se puede programar hasta el/);
+      const when = screen.getByLabelText("Fecha y hora");
+      const confirm = screen.getByRole("button", { name: "Programar" });
+
+      fireEvent.change(when, { target: { value: inAnHour() } });
+      expect(confirm).not.toBeDisabled();
+
+      // A time that already went by isn't taken either.
+      fireEvent.change(when, { target: { value: "2020-01-01T10:00" } });
+      expect(confirm).toBeDisabled();
+
+      const late = new Date((closesAt + 3600) * 1000);
+      const pad = (n: number) => String(n).padStart(2, "0");
+      fireEvent.change(when, {
+        target: {
+          value: `${late.getFullYear()}-${pad(late.getMonth() + 1)}-${pad(late.getDate())}T${pad(late.getHours())}:${pad(late.getMinutes())}`,
+        },
+      });
+      expect(confirm).toBeDisabled();
+      expect(hint).toHaveClass("text-warning");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("en los últimos minutos de la ventana deja mandar el texto pero no programarlo", async () => {
+    const closesAt = Math.floor(Date.now() / 1000) + 120;
+    const server = setupServer(
+      http.get("*/canned_responses", () => HttpResponse.json([])),
+      http.get("*/conversations/1/scheduled_messages", () => HttpResponse.json({ payload: [] })),
+      http.get("*/accounts/1/conversations/1", () =>
+        HttpResponse.json({
+          id: 1,
+          inbox_id: 5,
+          can_reply: true,
+          schedule_text_until: closesAt,
+          meta: { channel: "Channel::Whatsapp" },
+        }),
+      ),
+    );
+    server.listen({ onUnhandledRequest: "bypass" });
+    const start = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(start);
+    try {
+      wrap(
+        <MessageComposer accountId="1" displayId={1} inboxId={5} channel="Channel::Whatsapp" />,
+      );
+      await screen.findByRole("button", { name: "Programar mensaje" });
+
+      vi.setSystemTime((closesAt + 60) * 1000);
+      fireEvent.change(screen.getByLabelText("Respuesta"), { target: { value: "hola" } });
+
+      expect(screen.queryByRole("button", { name: "Programar mensaje" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Enviar" })).not.toBeDisabled();
+    } finally {
+      vi.useRealTimers();
+      server.close();
+    }
+  });
+
+  it("programa una plantilla desde su selector", async () => {
+    const scheduled: Array<Record<string, unknown>> = [];
+    const server = setupServer(
+      http.get("*/canned_responses", () => HttpResponse.json([])),
+      http.get("*/conversations/1/scheduled_messages", () => HttpResponse.json({ payload: [] })),
+      http.get("*/inboxes/5/whatsapp/templates", () =>
+        HttpResponse.json({
+          templates: [
+            {
+              name: "recordatorio",
+              language: "es",
+              status: "APPROVED",
+              category: "UTILITY",
+              body_text: "Hola {{1}}, ¿seguimos?",
+              variables: [1],
+            },
+          ],
+          last_updated: 1763050000,
+        }),
+      ),
+      http.post("*/conversations/1/scheduled_messages", async ({ request }) => {
+        scheduled.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ id: 2 });
+      }),
+    );
+    server.listen({ onUnhandledRequest: "bypass" });
+    try {
+      wrap(
+        <MessageComposer
+          accountId="1"
+          displayId={1}
+          inboxId={5}
+          channel="Channel::Whatsapp"
+          canReply={false}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Plantilla" }));
+      await chooseListboxOption("Elegir plantilla", "recordatorio");
+      fireEvent.change(screen.getByLabelText("Variable {{1}}"), { target: { value: "Ana" } });
+
+      fireEvent.click(screen.getByRole("button", { name: "Programar" }));
+      const local = inAnHour();
+      fireEvent.change(screen.getByLabelText("Fecha y hora"), { target: { value: local } });
+      // The toggle gave way to the form's own button.
+      fireEvent.click(screen.getByRole("button", { name: "Programar" }));
+
+      await waitFor(() => expect(scheduled).toHaveLength(1));
+      expect(scheduled[0]).toEqual({
+        content: "Hola Ana, ¿seguimos?",
+        scheduled_at: new Date(local).toISOString(),
+        template_params: {
+          name: "recordatorio",
+          language: "es",
+          processed_params: { body: { "1": "Ana" } },
+        },
+      });
+    } finally {
+      server.close();
+    }
   });
 });

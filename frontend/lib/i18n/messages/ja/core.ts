@@ -73,6 +73,7 @@ export const core: Strings<typeof es> = {
       conversation_volume_drop: "今日はいつもより会話が少なくなっています",
       data_export: "データのエクスポート完了",
       data_export_failed: "データのエクスポートに失敗",
+      scheduled_message_failed: "予約メッセージが送信されませんでした",
     },
   },
   validation: {

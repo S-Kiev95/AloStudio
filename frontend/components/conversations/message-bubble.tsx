@@ -609,10 +609,12 @@ export function MessageBubble({
   // as itself (webhook bots reply through the API).
   const fromBot = message.sender_type === "AgentBot";
   const edited = message.content_attributes?.edited === true;
+  const scheduled = Boolean(message.content_attributes?.scheduled_message_id);
   const caption = [
     authorLabel,
     fromBot ? t("aiAgent.tag") : "",
     time,
+    scheduled ? t("conversations.bubble.scheduled") : "",
     edited ? t("conversations.bubble.edited") : "",
   ]
     .filter(Boolean)
