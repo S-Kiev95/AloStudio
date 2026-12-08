@@ -19,7 +19,8 @@ export type NotificationType =
   | "crm_activity_due"
   | "usage_limit"
   | "conversation_volume"
-  | "data_export";
+  | "data_export"
+  | "scheduled_message_failed";
 
 export type NotificationActor = {
   id: number;
@@ -80,6 +81,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   usage_limit: "notifications.types.usage_limit",
   conversation_volume: "notifications.types.conversation_volume",
   data_export: "notifications.types.data_export",
+  scheduled_message_failed: "notifications.types.scheduled_message_failed",
 };
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
@@ -93,6 +95,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "usage_limit",
   "conversation_volume",
   "data_export",
+  "scheduled_message_failed",
 ];
 
 /** What a notification is called: its type, except a spend cap the
