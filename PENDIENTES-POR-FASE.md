@@ -1001,8 +1001,14 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   aprobada, el panel lo dice (`calls.window_template`). En Ajustes →
   Bandejas → Llamadas, «Pedir permiso después de 24 horas» crea
   `permiso_llamada` (UTILITY, español, texto editable) y muestra si Meta
-  la aprobó. Probado con Meta simulado; **falta crearla y probarla con
-  Meta real** en el número de staging. Para el agente A: uso
+  la aprobó. Probado con Meta simulado. **Creada con Meta real el
+  2026-12-08** en el número de prueba de staging (bandeja 1): Meta la aprobó
+  en ~5 minutos. El envío no se pudo probar: el celular del dueño ya le dio
+  permiso permanente a ese número y Meta rechaza cualquier pedido (libre o
+  con plantilla) con 138017. Ahora ese código dice «ya te dio permiso, podés
+  llamarlo» y el panel vuelve a consultar el permiso (rama
+  `fix/f7-ya-tiene-permiso`). **Falta** probar el envío con un celular sin
+  permiso (o sacándoselo desde WhatsApp) y más de 24 h sin escribir. Para el agente A: uso
   `whatsapp.templates.create_template` sin cambiarlo.
 - El paso 3,
   agente de voz, lo hace el agente A por pedido del dueño (2026-11-17), con

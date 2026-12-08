@@ -40,6 +40,7 @@ export const calls: Strings<typeof es> = {
     limit: "WhatsApp lässt es gerade nicht zu: Ein Anfrage- oder Anruflimit wurde erreicht.",
     window: "Seit der letzten Nachricht sind mehr als 24 Stunden vergangen: Die Anfrage braucht eine Vorlage.",
     window_template: "Seit der letzten Nachricht sind mehr als 24 Stunden vergangen, und die Vorlage für die Anfrage ist noch nicht genehmigt. Erstelle sie unter Einstellungen → Posteingänge → Anrufe.",
+    already_allowed: "Dieser Kunde hat Anrufe bereits erlaubt: Du kannst ihn direkt anrufen.",
     busy: "Du bist schon in einem Anruf.",
     recording_not_allowed: "Die Anrufaufzeichnung ist in dieser Installation nicht freigegeben.",
     purpose: "Der Zweck darf höchstens 250 Zeichen haben.",

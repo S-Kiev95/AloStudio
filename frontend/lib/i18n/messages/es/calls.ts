@@ -37,6 +37,7 @@ export const calls = {
     limit: "WhatsApp no lo permite ahora: se llegó a un límite de pedidos o de llamadas.",
     window: "Pasaron más de 24 horas desde su último mensaje: el pedido de permiso necesita una plantilla.",
     window_template: "Pasaron más de 24 horas desde su último mensaje y la plantilla para pedir permiso todavía no está aprobada. Se crea en Ajustes → Bandejas → Llamadas.",
+    already_allowed: "Este cliente ya te dio permiso para llamarlo: podés llamarlo directamente.",
     busy: "Ya estás en una llamada.",
     recording_not_allowed: "La grabación de llamadas no está habilitada en esta instalación.",
     purpose: "El motivo puede tener hasta 250 caracteres.",

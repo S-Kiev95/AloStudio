@@ -40,6 +40,7 @@ export const calls: Strings<typeof es> = {
     limit: "지금은 WhatsApp에서 허용되지 않습니다. 요청 또는 통화 한도에 도달했습니다.",
     window: "마지막 메시지 후 24시간이 지났습니다. 허락 요청에는 템플릿이 필요합니다.",
     window_template: "마지막 메시지 후 24시간이 지났고 허락 요청 템플릿이 아직 승인되지 않았습니다. 설정 → 받은편지함 → 통화에서 만드세요.",
+    already_allowed: "이 고객은 이미 통화를 허락했습니다. 바로 전화할 수 있습니다.",
     busy: "이미 통화 중입니다.",
     recording_not_allowed: "이 설치에서는 통화 녹음이 허용되지 않았습니다.",
     purpose: "목적은 250자까지 쓸 수 있습니다.",
