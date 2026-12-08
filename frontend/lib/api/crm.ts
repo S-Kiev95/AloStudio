@@ -236,6 +236,9 @@ export type Activity = {
   created_at: number | null;
   contact: { id: number; name: string | null; avatar_url: string | null } | null;
   opportunity: { id: number; title: string } | null;
+  /** Where "send in the chat" goes: its opportunity's conversation, else
+   *  the contact's latest one. */
+  conversation_display_id: number | null;
   owner: { id: number; name: string } | null;
 };
 
@@ -914,6 +917,9 @@ export type Quote = {
   contact: { id: number; name: string | null; email: string | null } | null;
   opportunity_id: number | null;
   opportunity: { id: number; title: string } | null;
+  /** Where "send in the chat" goes: its opportunity's conversation, else
+   *  the contact's latest one. */
+  conversation_display_id: number | null;
   currency: string | null;
   tax_percent: number;
   valid_until: string | null;
@@ -977,5 +983,24 @@ export function useDeleteQuote(accountId: string) {
     mutationFn: (id: number) =>
       apiFetch<Record<string, never>>(`${base(accountId)}/quotes/${id}`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["crm-quotes", accountId] }),
+  });
+}
+
+/** Send a quote as a PDF in a conversation; a draft becomes sent. */
+export function useSendQuote(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: number; conversation_display_id: number; locale?: string }) =>
+      apiFetch<{ message_id: number; quote: Quote }>(`${base(accountId)}/quotes/${input.id}/send`, {
+        method: "POST",
+        body: JSON.stringify({
+          conversation_display_id: input.conversation_display_id,
+          locale: input.locale,
+        }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["crm-quotes", accountId] });
+      qc.invalidateQueries({ queryKey: ["messages", accountId] });
+    },
   });
 }

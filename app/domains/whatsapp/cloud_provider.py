@@ -293,6 +293,11 @@ async def send_media_message_cloud(
 
     wa_type = _WA_MEDIA_TYPE.get(attachment.file_type_str, "document")
     filename = f"{message.id or 'file'}.{attachment.extension or 'bin'}"
+    # A file made here (a quote's PDF) carries its own name: the customer
+    # sees it on the document.
+    title = (attachment.fallback_title or "").strip()
+    if wa_type == "document" and attachment.extension and title.endswith(f".{attachment.extension}"):
+        filename = title
 
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:

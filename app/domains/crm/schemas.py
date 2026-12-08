@@ -189,3 +189,10 @@ class QuoteBody(BaseModel):
     valid_until: str | None = None
     notes: str | None = None
     items: list[dict[str, Any]] | None = None
+
+
+class QuoteSendBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    conversation_display_id: int
+    locale: str | None = Field(default=None, max_length=16)

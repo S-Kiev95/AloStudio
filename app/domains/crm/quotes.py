@@ -23,6 +23,7 @@ from app.domains.crm import billing as bill
 from app.domains.crm.models import (
     QUOTE_ACCEPTED,
     QUOTE_DRAFT,
+    QUOTE_SENT,
     QUOTE_STATUSES,
     STAGE_OPEN,
     CrmOpportunity,
@@ -285,6 +286,42 @@ def _ts(value: datetime | None) -> int | None:
     return int(value.timestamp()) if value else None
 
 
+async def _conversation_numbers(session: AsyncSession, rows: list[CrmQuote]) -> dict[int, int]:
+    from app.domains.conversations.models import Conversation
+
+    out: dict[int, int] = {}
+    opportunity_ids = {r.opportunity_id for r in rows if r.opportunity_id}
+    by_opportunity: dict[int, int] = {}
+    if opportunity_ids:
+        by_opportunity = {
+            opp_id: number
+            for opp_id, number in (
+                await session.exec(
+                    select(CrmOpportunity.id, Conversation.display_id)
+                    .join(Conversation, Conversation.id == CrmOpportunity.conversation_id)  # type: ignore[arg-type]
+                    .where(col(CrmOpportunity.id).in_(opportunity_ids))
+                )
+            ).all()
+        }
+    contact_ids = {r.contact_id for r in rows if r.contact_id}
+    latest: dict[int, int] = {}
+    if contact_ids:
+        for contact_id, number in (
+            await session.exec(
+                select(Conversation.contact_id, Conversation.display_id)
+                .where(col(Conversation.contact_id).in_(contact_ids))
+                .order_by(col(Conversation.contact_id), col(Conversation.last_activity_at).desc())
+                .distinct(col(Conversation.contact_id))
+            )
+        ).all():
+            latest[int(contact_id)] = int(number)
+    for r in rows:
+        number = by_opportunity.get(r.opportunity_id or 0) or latest.get(r.contact_id or 0)
+        if number is not None and r.id is not None:
+            out[r.id] = int(number)
+    return out
+
+
 async def present_quotes(session: AsyncSession, rows: list[CrmQuote]) -> list[dict[str, Any]]:
     ids = [r.id for r in rows if r.id is not None]
     lines = await items_for(session, ids)
@@ -313,6 +350,7 @@ async def present_quotes(session: AsyncSession, rows: list[CrmQuote]) -> list[di
         if opportunity_ids
         else {}
     )
+    chats = await _conversation_numbers(session, rows)
     out: list[dict[str, Any]] = []
     for r in rows:
         items = lines.get(r.id or 0, [])
@@ -332,6 +370,9 @@ async def present_quotes(session: AsyncSession, rows: list[CrmQuote]) -> list[di
                     else None
                 ),
                 "opportunity_id": r.opportunity_id,
+                # Where "send in the chat" goes: the opportunity's
+                # conversation, else the contact's latest one.
+                "conversation_display_id": chats.get(r.id or 0),
                 "opportunity": (
                     {"id": r.opportunity_id, "title": titles[r.opportunity_id]}
                     if r.opportunity_id in titles
@@ -363,6 +404,78 @@ async def present_quotes(session: AsyncSession, rows: list[CrmQuote]) -> list[di
     return out
 
 
+async def send_quote(
+    session: AsyncSession,
+    *,
+    quote: CrmQuote,
+    conversation: Any,
+    user_id: int | None,
+    locale: str | None = None,
+) -> Any:
+    """Send the quote as a PDF in ``conversation`` (one the person may see): an outgoing
+    message with the file and a short caption, which goes out on its channel
+    like any reply. A draft becomes sent. Returns the message."""
+    from app.core.i18n import t
+    from app.domains.accounts.models import Account
+    from app.domains.conversations.service import (
+        MessageBuilderParams,
+        _AttachmentSpec,
+        create_message,
+    )
+    from app.domains.crm import quote_pdf
+    from app.domains.uploads.service import store_upload_blob
+
+    if conversation.account_id != quote.account_id:
+        raise _unprocessable("conversation_display_id is invalid")
+    assert quote.id is not None
+    items = (await items_for(session, [quote.id]))[quote.id]
+    if not items:
+        raise _unprocessable("A quote needs at least one line to be sent")
+    contact_id = quote.contact_id or conversation.contact_id
+    contact = await session.get(Contact, contact_id) if contact_id else None
+    account = await session.get(Account, quote.account_id)
+    data = quote_pdf.render(
+        quote,
+        items,
+        issuer=account.name if account else None,
+        contact_name=contact.name if contact else None,
+        locale=locale,
+    )
+    name = quote_pdf.filename(quote, locale)
+    stored = await store_upload_blob(
+        quote.account_id, filename=name, content_type="application/pdf", data=data
+    )
+    lang = quote_pdf._locale(locale)
+    caption = t(lang, "quotes.pdf.caption", number=quote.number, title=quote.title)
+    message = await create_message(
+        session,
+        conversation=conversation,
+        params=MessageBuilderParams(
+            content=caption,
+            message_type="outgoing",
+            attachments=[
+                _AttachmentSpec(
+                    file_type="file",
+                    external_url=stored["file_url"],
+                    fallback_title=name,
+                    extension="pdf",
+                )
+            ],
+            content_attributes={"crm_quote_id": quote.id},
+        ),
+        user_id=user_id,
+    )
+    if quote.contact_id is None and conversation.contact_id:
+        quote.contact_id = conversation.contact_id
+    if quote.status == QUOTE_DRAFT:
+        quote.status = QUOTE_SENT
+        quote.status_changed_at = datetime.now(UTC)
+    session.add(quote)
+    await session.flush()
+    await session.refresh(quote)
+    return message
+
+
 __all__ = [
     "Totals",
     "delete_quote",
@@ -372,5 +485,6 @@ __all__ = [
     "list_quotes",
     "present_quotes",
     "save_quote",
+    "send_quote",
     "totals",
 ]

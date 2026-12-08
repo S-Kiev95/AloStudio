@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -11,12 +11,22 @@ import { QuoteDialog } from "./quote-dialog";
 import { quoteText } from "./quote-print";
 
 let sent: Record<string, unknown> | null = null;
+const calls: string[] = [];
 const server = setupServer(
   http.get("*/products*", () =>
     HttpResponse.json([
       { id: 7, name: "Curso de Excel", price: 1200, currency: "UYU", enabled: true },
     ]),
   ),
+  http.patch("*/crm/quotes/4", () => {
+    calls.push("patch");
+    return HttpResponse.json({ id: 4 });
+  }),
+  http.post("*/crm/quotes/4/send", async ({ request }) => {
+    calls.push("send");
+    sent = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ message_id: 1 });
+  }),
   http.post("*/crm/quotes", async ({ request }) => {
     sent = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ id: 1 });
@@ -27,6 +37,7 @@ beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
   server.resetHandlers();
   sent = null;
+  calls.length = 0;
 });
 afterAll(() => server.close());
 
@@ -119,5 +130,44 @@ describe("quoteText", () => {
     expect(text).toMatch(/IVA \(22 %\): .*44/);
     expect(text).toMatch(/Total: .*244/);
     expect(text).toContain("Pago contado.");
+  });
+});
+
+describe("mandar el presupuesto por el chat", () => {
+  it("guarda lo que está en pantalla y lo manda como PDF a su conversación", async () => {
+    const quote = {
+      id: 4,
+      number: 4,
+      title: "Excel",
+      status: "draft",
+      status_changed_at: null,
+      contact_id: 5,
+      contact: { id: 5, name: "Lucía", email: null },
+      opportunity_id: null,
+      opportunity: null,
+      conversation_display_id: 42,
+      currency: "UYU",
+      tax_percent: 0,
+      valid_until: null,
+      notes: null,
+      items: [
+        { product_id: null, description: "Curso", quantity: 1, unit_price: 100, discount_percent: 0, total: 100 },
+      ],
+      subtotal: 100,
+      tax: 0,
+      total: 100,
+      created_at: null,
+      updated_at: null,
+    } as Quote;
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <QuoteDialog accountId="1" open onClose={() => {}} initial={quote} />
+      </QueryClientProvider>,
+    );
+    const dialog = screen.getByRole("dialog", { hidden: true });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Mandar por el chat/, hidden: true }));
+    await waitFor(() => expect(calls).toEqual(["patch", "send"]));
+    expect(sent).toEqual({ conversation_display_id: 42, locale: "es" });
   });
 });
