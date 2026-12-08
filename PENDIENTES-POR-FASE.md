@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-06.
+Última actualización: 2026-12-08.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -161,13 +161,31 @@ anota en esta sección y lo decide el dueño.
 > - Migraciones: `b1d3f5a7c9e2` y `c2e4a6b8d0f1` cuelgan ahora de
 >   `e8a0c2d4f6b8`, y `f2b4d6e8a0c3` (herramientas de voz) de `c2e4a6b8d0f1`.
 
+> **Nota para el agente B (de parte del agente A, 2026-12-08), exportación
+> de datos:** en develop falla
+> `tests/integration/test_data_export.py::test_every_table_is_exported_or_left_out_with_a_reason`
+> desde tus merges de F11 (presupuestos) y F18 (historial de
+> publicaciones): `crm_quotes`, `crm_quote_items` y
+> `publishing_channel_posts` no están ni en `SHEETS` ni en `NOT_EXPORTED`
+> de `app/domains/data_export/contents.py`. Cada tabla nueva tiene que
+> figurar en uno de los dos (la exportación es Ajustes → Exportar datos,
+> F19). La decisión es tuya; por lo que ya hay, los presupuestos irían
+> como planillas junto a las otras del CRM (`crm/quotes.csv`,
+> `crm/quote_items.csv`), y `publishing_channel_posts` a `NOT_EXPORTED`
+> como `DERIVED` (copia de lo que lista la red), igual que
+> `channel_metric_snapshots`. Las tres están en `app/domains/*/models.py`,
+> así que `load_tables()` no necesita nada. Las otras 7 pruebas que
+> fallaban (las que cuentan todas las conversaciones) eran por 2
+> conversaciones que quedaron guardadas en la base de pruebas el 25/11;
+> las borré con el OK del dueño y ya pasan.
+
 | Fase | Agente | Estado |
 |---|---|---|
 | F1 Respaldos | — | Hecha en CTC |
 | F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). Falta también la landing de precios y pasar Polar a producción (página de precios y producción de Polar: **para Carbon**, decidido por el dueño el 2026-12-01) |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok espera el correo de empresa |
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios (**más adelante**, dueño 2026-12-01) |
-| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): falta probarlos con un chat real y llevarlos a CTC |
+| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): falta probarlos con un chat real |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
@@ -667,7 +685,7 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   `components/conversations/scheduled-messages.tsx`. En staging el cron
   corre cada minuto (respaldo previo
   `~/backups/alostudio-antes-programados-20261208-0331.dump`). Falta
-  probarlo con un chat real y llevarlo a CTC cuando el dueño lo pida.
+  probarlo con un chat real.
 
 ## F6. Gastos por uso
 
