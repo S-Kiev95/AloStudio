@@ -78,6 +78,19 @@ _META_CODES: dict[Any, str] = {
     131047: "window",  # free-form message more than 24 hours after theirs
     138017: "already_allowed",  # the customer already allows calls: no need to ask
 }
+
+
+def _meta_problem(error: Any) -> str:
+    """Our code for Meta's error. 138000 is Meta's catch-all for calling
+    errors; only its "Calling API not enabled" means calls are off."""
+    if not isinstance(error, dict):
+        return "refused"
+    code = error.get("code")
+    if code == 138000 and "not enabled" in str(error.get("message") or "").lower():
+        return "not_enabled"
+    return _META_CODES.get(code, "refused")
+
+
 def _credentials(channel: WhatsappChannel) -> tuple[str, str]:
     """``(phone_number_id, token)`` of a connected Cloud number."""
     cfg = channel.provider_config if isinstance(channel.provider_config, dict) else {}
@@ -119,8 +132,7 @@ async def _graph(
             resp.status_code,
             resp.text[:300],
         )
-        meta_code = error.get("code") if isinstance(error, dict) else None
-        raise CallError(_META_CODES.get(meta_code, "refused"), str(detail) if detail else None)
+        raise CallError(_meta_problem(error), str(detail) if detail else None)
     return body
 
 
@@ -563,8 +575,7 @@ async def permission_state(
     if resp.status_code >= 400 or not isinstance(body, dict):
         error = body.get("error") if isinstance(body, dict) else None
         detail = error.get("message") if isinstance(error, dict) else None
-        meta_code = error.get("code") if isinstance(error, dict) else None
-        raise CallError(_META_CODES.get(meta_code, "refused"), detail)
+        raise CallError(_meta_problem(error), detail)
     raw_permission = body.get("permission")
     permission: dict[str, Any] = raw_permission if isinstance(raw_permission, dict) else {}
     actions = {
