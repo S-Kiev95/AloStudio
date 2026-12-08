@@ -1007,8 +1007,13 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   permiso permanente a ese número y Meta rechaza cualquier pedido (libre o
   con plantilla) con 138017. Ahora ese código dice «ya te dio permiso, podés
   llamarlo» y el panel vuelve a consultar el permiso (rama
-  `fix/f7-ya-tiene-permiso`). **Falta** probar el envío con un celular sin
-  permiso (o sacándoselo desde WhatsApp) y más de 24 h sin escribir.
+  `fix/f7-ya-tiene-permiso`). **Envío probado con Meta real el 2026-12-08**:
+  con el permiso sacado desde el celular del dueño, la plantilla salió por
+  `request_permission` (simulando el 131047 del pedido libre), Meta la
+  entregó con los botones, el dueño aceptó y el panel registró «Aceptó que
+  lo llamen (siempre)»; Meta quedó en `permanent`. Ojo: sacar el permiso
+  cuenta como mensaje del cliente y abre de nuevo las 24 h. Solo falta ver
+  el paso automático a plantilla con un cliente real 24 h callado.
   En una bandeja sin llamadas (el número del dueño, bandeja 14) el panel
   mostraba el texto de Meta en inglés con el link: ahora 138000 «Calling API
   not enabled» dice que se activan en Ajustes → Bandejas → Llamadas, y el
