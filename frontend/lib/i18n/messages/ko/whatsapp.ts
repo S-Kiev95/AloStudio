@@ -265,6 +265,36 @@ export const whatsapp = {
     headerPlaceholder: "예: 예약 {{1}}",
     headerExampleLabel: "헤더 예시",
     headerExamplePlaceholder: "예: 화요일",
+    headerTypeLabel: "헤더 유형",
+    headerType: {
+      TEXT: "텍스트",
+      IMAGE: "이미지",
+      VIDEO: "동영상",
+      DOCUMENT: "문서",
+    },
+    headerSamplePick: "샘플 선택",
+    headerSampleChange: "샘플 변경",
+    headerSampleNote:
+      "Meta는 이 샘플로 템플릿을 검토합니다. 보낼 때는 발송마다 파일을 선택합니다.",
+    headerSampleHint: {
+      IMAGE: "JPG 또는 PNG, 최대 5MB.",
+      VIDEO: "MP4, 최대 16MB.",
+      DOCUMENT: "PDF, 최대 100MB.",
+    },
+    errHeaderSampleRequired:
+      "헤더 샘플 파일을 선택하세요 (Meta 검토에 필요합니다).",
+    headerFile: {
+      label: {
+        IMAGE: "헤더 이미지",
+        VIDEO: "헤더 동영상",
+        DOCUMENT: "헤더 문서",
+      },
+      pick: "파일 선택",
+      remove: "파일 제거",
+      required: "템플릿 헤더 파일을 선택하세요.",
+      error: "파일을 업로드하지 못했습니다. 다시 시도하세요.",
+      variableLabel: "헤더 변수 {{{n}}}",
+    },
     bodyLabel: "본문",
     addVariable: "변수 추가",
     bodyPlaceholder: "안녕하세요 {{1}}님, {{2}}에 뵙겠습니다.",

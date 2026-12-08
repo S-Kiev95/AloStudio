@@ -370,6 +370,9 @@ export type MessageTemplateParams = {
   name: string;
   language?: string | null;
   processed_params?: {
+    /** The header's file (`media_url`, `media_type`, `media_name`) or the
+     *  value of its text `{{1}}`. */
+    header?: Record<string, string>;
     body?: Record<string, string>;
   };
 };

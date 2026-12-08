@@ -265,6 +265,36 @@ export const whatsapp = {
     headerPlaceholder: "例：ご予約 {{1}}",
     headerExampleLabel: "ヘッダーの例",
     headerExamplePlaceholder: "例：火曜日",
+    headerTypeLabel: "ヘッダーの種類",
+    headerType: {
+      TEXT: "テキスト",
+      IMAGE: "画像",
+      VIDEO: "動画",
+      DOCUMENT: "ドキュメント",
+    },
+    headerSamplePick: "サンプルを選択",
+    headerSampleChange: "サンプルを変更",
+    headerSampleNote:
+      "Metaはこのサンプルでテンプレートを審査します。送信時は、送信ごとにファイルを選びます。",
+    headerSampleHint: {
+      IMAGE: "JPGまたはPNG、5MBまで。",
+      VIDEO: "MP4、16MBまで。",
+      DOCUMENT: "PDF、100MBまで。",
+    },
+    errHeaderSampleRequired:
+      "ヘッダーのサンプルファイルを選択してください（Metaの審査に必要です）。",
+    headerFile: {
+      label: {
+        IMAGE: "ヘッダー画像",
+        VIDEO: "ヘッダー動画",
+        DOCUMENT: "ヘッダーのドキュメント",
+      },
+      pick: "ファイルを選択",
+      remove: "ファイルを削除",
+      required: "テンプレートのヘッダーのファイルを選択してください。",
+      error: "ファイルをアップロードできませんでした。もう一度お試しください。",
+      variableLabel: "ヘッダー変数 {{{n}}}",
+    },
     bodyLabel: "本文",
     addVariable: "変数を追加",
     bodyPlaceholder: "{{1}}様、{{2}}にお待ちしております。",

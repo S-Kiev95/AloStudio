@@ -265,6 +265,36 @@ export const whatsapp = {
     headerPlaceholder: "Z. B.: Termin {{1}}",
     headerExampleLabel: "Beispiel für Kopfzeile",
     headerExamplePlaceholder: "Z. B.: Dienstag",
+    headerTypeLabel: "Art der Kopfzeile",
+    headerType: {
+      TEXT: "Text",
+      IMAGE: "Bild",
+      VIDEO: "Video",
+      DOCUMENT: "Dokument",
+    },
+    headerSamplePick: "Beispiel auswählen",
+    headerSampleChange: "Beispiel ändern",
+    headerSampleNote:
+      "Meta prüft die Vorlage mit diesem Beispiel. Beim Senden wählst du die Datei für jeden Versand.",
+    headerSampleHint: {
+      IMAGE: "JPG oder PNG, bis 5 MB.",
+      VIDEO: "MP4, bis 16 MB.",
+      DOCUMENT: "PDF, bis 100 MB.",
+    },
+    errHeaderSampleRequired:
+      "Wähle die Beispieldatei der Kopfzeile (Meta braucht sie für die Prüfung).",
+    headerFile: {
+      label: {
+        IMAGE: "Bild der Kopfzeile",
+        VIDEO: "Video der Kopfzeile",
+        DOCUMENT: "Dokument der Kopfzeile",
+      },
+      pick: "Datei auswählen",
+      remove: "Datei entfernen",
+      required: "Wähle die Datei für die Kopfzeile der Vorlage.",
+      error: "Die Datei konnte nicht hochgeladen werden. Versuch es noch einmal.",
+      variableLabel: "Kopfzeilen-Variable {{{n}}}",
+    },
     bodyLabel: "Text",
     addVariable: "Variable hinzufügen",
     bodyPlaceholder: "Hallo {{1}}, wir erwarten dich am {{2}}.",

@@ -26,6 +26,14 @@ import { useIntlTag, useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 
+import {
+  type TemplateHeaderFile,
+  TemplateHeaderFields,
+  headerPreviewProps,
+  releaseHeaderFile,
+  templateHeaderParams,
+  templateHeaderReady,
+} from "./template-header-fields";
 import { renderTemplateText, WhatsappTemplatePreview } from "./templates-panel";
 
 const STATUS_KEY: Record<CampaignRecipient["status"], MessageKey> = {
@@ -75,6 +83,8 @@ function NewBroadcastForm({
   const [title, setTitle] = useState("");
   const [templateName, setTemplateName] = useState("");
   const [vars, setVars] = useState<Record<string, string>>({});
+  const [headerFile, setHeaderFile] = useState<TemplateHeaderFile | null>(null);
+  const [headerVar, setHeaderVar] = useState("");
   const [audienceKind, setAudienceKind] = useState<"inbox" | "labels">("labels");
   const [labelIds, setLabelIds] = useState<Set<number>>(new Set());
   const [when, setWhen] = useState<"now" | "later">("now");
@@ -83,7 +93,9 @@ function NewBroadcastForm({
 
   const templates = templatesQ.data?.templates ?? [];
   const template = templates.find((tpl) => tpl.name === templateName);
-  const missingVar = (template?.variables ?? []).some((n) => !(vars[String(n)] ?? "").trim());
+  const missingVar =
+    (template?.variables ?? []).some((n) => !(vars[String(n)] ?? "").trim()) ||
+    !templateHeaderReady(template, headerFile, headerVar);
   const noAudience = audienceKind === "labels" && labelIds.size === 0;
   const noDate = when === "later" && !scheduledAt;
 
@@ -93,6 +105,7 @@ function NewBroadcastForm({
     setError(null);
     const body: Record<string, string> = {};
     for (const n of template.variables) body[String(n)] = (vars[String(n)] ?? "").trim();
+    const header = templateHeaderParams(template, headerFile, headerVar);
     const audience: AudienceEntry[] =
       audienceKind === "inbox"
         ? [{ type: "Inbox" }]
@@ -110,7 +123,7 @@ function NewBroadcastForm({
         template_params: {
           name: template.name,
           language: template.language ?? "es",
-          processed_params: { body },
+          processed_params: header ? { header, body } : { body },
         },
       });
       onDone();
@@ -174,6 +187,9 @@ function NewBroadcastForm({
                 onChange={(e) => {
                   setTemplateName(e.target.value);
                   setVars({});
+                  releaseHeaderFile(headerFile);
+                  setHeaderFile(null);
+                  setHeaderVar("");
                 }}
               >
                 <option value="">{t("whatsapp.broadcasts.selectTemplate")}</option>
@@ -185,6 +201,18 @@ function NewBroadcastForm({
               </select>
             )}
           </div>
+
+          {template ? (
+            <TemplateHeaderFields
+              accountId={accountId}
+              template={template}
+              idPrefix="bc"
+              file={headerFile}
+              onFileChange={setHeaderFile}
+              headerVar={headerVar}
+              onHeaderVarChange={setHeaderVar}
+            />
+          ) : null}
 
           {template && template.variables.length > 0 ? (
             <div className="space-y-3">
@@ -331,6 +359,7 @@ function NewBroadcastForm({
           <WhatsappTemplatePreview
             framed
             businessName={inboxName}
+            {...headerPreviewProps(template, headerFile, sampleNames(headerVar))}
             body={template?.body_text ?? ""}
             bodyValues={Object.fromEntries(
               Object.entries(vars).map(([k, v]) => [k, sampleNames(v)]),

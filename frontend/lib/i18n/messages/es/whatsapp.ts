@@ -265,6 +265,36 @@ export const whatsapp = {
     headerPlaceholder: "Ej.: Turno {{1}}",
     headerExampleLabel: "Ejemplo de encabezado",
     headerExamplePlaceholder: "Ej.: martes",
+    headerTypeLabel: "Tipo de encabezado",
+    headerType: {
+      TEXT: "Texto",
+      IMAGE: "Imagen",
+      VIDEO: "Video",
+      DOCUMENT: "Documento",
+    },
+    headerSamplePick: "Elegir el ejemplo",
+    headerSampleChange: "Cambiar el ejemplo",
+    headerSampleNote:
+      "Meta revisa la plantilla con este ejemplo. Al mandarla se elige el archivo de cada envío.",
+    headerSampleHint: {
+      IMAGE: "JPG o PNG, hasta 5 MB.",
+      VIDEO: "MP4, hasta 16 MB.",
+      DOCUMENT: "PDF, hasta 100 MB.",
+    },
+    errHeaderSampleRequired:
+      "Elegí el archivo de ejemplo del encabezado (Meta lo pide para revisar la plantilla).",
+    headerFile: {
+      label: {
+        IMAGE: "Imagen del encabezado",
+        VIDEO: "Video del encabezado",
+        DOCUMENT: "Documento del encabezado",
+      },
+      pick: "Elegir archivo",
+      remove: "Quitar el archivo",
+      required: "Elegí el archivo del encabezado de la plantilla.",
+      error: "No se pudo subir el archivo. Probá de nuevo.",
+      variableLabel: "Variable del encabezado {{{n}}}",
+    },
     bodyLabel: "Cuerpo",
     addVariable: "Agregar variable",
     bodyPlaceholder: "Hola {{1}}, te esperamos el {{2}}.",

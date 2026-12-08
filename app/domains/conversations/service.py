@@ -994,6 +994,25 @@ async def _apply_attachments(
         session.add(att)
 
 
+def _template_header_attachment(
+    template_params: dict[str, Any] | None,
+) -> list[_AttachmentSpec] | None:
+    """The image / video / document of a template's header
+    (``processed_params.header.media_url``), as the message's attachment."""
+    processed = (template_params or {}).get("processed_params")
+    header = processed.get("header") if isinstance(processed, dict) else None
+    if not isinstance(header, dict) or not header.get("media_url"):
+        return None
+    media_type = str(header.get("media_type") or "").lower()
+    return [
+        _AttachmentSpec(
+            file_type=media_type if media_type in ("image", "video") else "file",
+            external_url=str(header["media_url"]),
+            fallback_title=str(header["media_name"]) if header.get("media_name") else None,
+        )
+    ]
+
+
 async def _apply_email_fields(
     *, message: Message, inbox: Inbox, params: MessageBuilderParams
 ) -> None:
@@ -1120,8 +1139,13 @@ async def create_message(
     # Email fields (no-op unless Email inbox).
     await _apply_email_fields(message=msg, inbox=inbox, params=params)
 
-    # Attachments — needs msg.id, so flush first.
-    await _apply_attachments(session, message=msg, specs=params.attachments)
+    # Attachments — needs msg.id, so flush first. A template's header file
+    # shows like one (it goes out inside the template, not on its own).
+    await _apply_attachments(
+        session,
+        message=msg,
+        specs=params.attachments or _template_header_attachment(params.template_params),
+    )
     await session.flush()
 
     # ---- post-create callbacks ----
