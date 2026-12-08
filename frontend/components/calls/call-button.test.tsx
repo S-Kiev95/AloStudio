@@ -88,4 +88,33 @@ describe("CallButton", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Pedir permiso para llamar" }));
     expect(await screen.findByRole("button", { name: /Llamar ahora/ })).toBeInTheDocument();
   });
+  it("says calls are off in the inbox, without Meta's text", async () => {
+    server.use(
+      http.get("*/calls/permission", () =>
+        HttpResponse.json(
+          { code: "calls.not_enabled", message: "Calling API not enabled." },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Llamar por WhatsApp" }));
+    expect(
+      await screen.findByText(/Las llamadas no están activadas en esta bandeja/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Calling API/)).not.toBeInTheDocument();
+  });
+
+  it("folds away Meta's own text for an error we do not know", async () => {
+    server.use(
+      http.get("*/calls/permission", () =>
+        HttpResponse.json({ code: "calls.refused", message: "Something odd at Meta" }, { status: 502 }),
+      ),
+    );
+    renderButton();
+    fireEvent.click(screen.getByRole("button", { name: "Llamar por WhatsApp" }));
+    expect(await screen.findByText("Meta no aceptó el pedido.")).toBeInTheDocument();
+    expect(screen.getByText("Ver detalle de Meta")).toBeInTheDocument();
+    expect(screen.getByText("Something odd at Meta").closest("details")).not.toHaveAttribute("open");
+  });
 });

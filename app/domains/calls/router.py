@@ -88,6 +88,7 @@ _OUR_SIDE = (
     "window",
     "window_template",
     "already_allowed",
+    "not_enabled",
 )
 
 _NOT_FOUND = {"error": "Resource could not be found"}

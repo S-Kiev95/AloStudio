@@ -803,6 +803,27 @@ async def test_whether_the_customer_lets_us_call_comes_from_meta(client, db_sess
 
 
 @respx.mock
+async def test_an_inbox_without_calls_says_so_instead_of_metas_text(client, db_session, seeded):
+    """Meta answers 138000 when calls are off on the number."""
+    respx.route(host="test").pass_through()
+    respx.get(url__regex=GRAPH + r"p1/call_permissions").mock(
+        return_value=httpx.Response(
+            400, json={"error": {"code": 138000, "message": "Calling API not enabled."}}
+        )
+    )
+    conversation = await _conversation(db_session, seeded)
+
+    resp = await client.get(
+        f"{seeded['base']}/permission",
+        params={"conversation_id": conversation.display_id},
+        headers=await _headers(db_session, seeded["agent"]),
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "calls.not_enabled"
+
+
+@respx.mock
 async def test_asking_permission_goes_through_meta_and_shows_in_the_chat(client, db_session, seeded):
     respx.route(host="test").pass_through()
     sent = respx.post(url__regex=GRAPH + r"p1/messages(\?|$)").mock(

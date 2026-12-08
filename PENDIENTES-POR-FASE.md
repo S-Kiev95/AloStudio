@@ -1008,7 +1008,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   con plantilla) con 138017. Ahora ese código dice «ya te dio permiso, podés
   llamarlo» y el panel vuelve a consultar el permiso (rama
   `fix/f7-ya-tiene-permiso`). **Falta** probar el envío con un celular sin
-  permiso (o sacándoselo desde WhatsApp) y más de 24 h sin escribir. Para el agente A: uso
+  permiso (o sacándoselo desde WhatsApp) y más de 24 h sin escribir.
+  En una bandeja sin llamadas (el número del dueño, bandeja 14) el panel
+  mostraba el texto de Meta en inglés con el link: ahora 138000 «Calling API
+  not enabled» dice que se activan en Ajustes → Bandejas → Llamadas, y el
+  texto de Meta de un error que no conocemos queda plegado en «Ver detalle de
+  Meta» (rama `fix/f7-bandeja-sin-llamadas`). Para el agente A: uso
   `whatsapp.templates.create_template` sin cambiarlo.
 - El paso 3,
   agente de voz, lo hace el agente A por pedido del dueño (2026-11-17), con
