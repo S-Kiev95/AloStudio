@@ -248,4 +248,9 @@ MESSAGES: dict[str, str] = {
     "export.readme.not_included": "Não inclui as senhas nem as credenciais dos canais conectados, nem o faturamento e os gastos (estão no Polar e em Gastos), nem o que é calculado de novo (relatórios e vetores de busca).",
     "export.readme.rows": "Linhas por tabela:",
     "export.readme.missing": "Estes arquivos não puderam ser copiados:",
+    "notif.subject.scheduled_message_failed": "Uma mensagem agendada na conversa #{n} não foi enviada",
+    "notif.lead.scheduled_message_failed": "Uma mensagem que você agendou não foi enviada. Abra a conversa para ver o motivo e enviá-la de novo (se passaram 24 horas desde a última mensagem do cliente, pelo WhatsApp só sai com um modelo).",
+    "push.title.scheduled_message_failed": "Uma mensagem agendada não foi enviada",
+    "scheduled_messages.activity.window_closed": "Uma mensagem agendada não foi enviada: passaram 24 horas desde a última mensagem do cliente e o WhatsApp só aceita modelos aprovados",
+    "scheduled_messages.activity.send_failed": "Não foi possível enviar uma mensagem agendada",
 }

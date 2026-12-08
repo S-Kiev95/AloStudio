@@ -109,6 +109,7 @@ SHEETS: tuple[Sheet, ...] = (
         via=("conversation_id", "conversations", "id"),
     ),
     Sheet("conversations/messages.csv", "messages"),
+    Sheet("conversations/scheduled_messages.csv", "scheduled_messages"),
     Sheet("conversations/attachments.csv", "attachments", file="external_url"),
     Sheet("conversations/csat_survey_responses.csv", "csat_survey_responses"),
     Sheet("conversations/conversation_closings.csv", "conversation_closings"),

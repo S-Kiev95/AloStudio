@@ -244,4 +244,9 @@ MESSAGES: dict[str, str] = {
     "export.readme.not_included": "비밀번호와 연결된 채널의 인증 정보, 청구 및 비용(Polar와 비용 화면에서 확인), 다시 계산되는 항목(보고서와 검색 벡터)은 포함되지 않습니다.",
     "export.readme.rows": "표별 행 수:",
     "export.readme.missing": "다음 파일은 복사하지 못했습니다:",
+    "notif.subject.scheduled_message_failed": "대화 #{n}의 예약 메시지가 전송되지 않았습니다",
+    "notif.lead.scheduled_message_failed": "예약한 메시지가 전송되지 않았습니다. 대화를 열어 이유를 확인하고 다시 보내세요(고객의 마지막 메시지 후 24시간이 지났다면 WhatsApp에서는 템플릿만 보낼 수 있습니다).",
+    "push.title.scheduled_message_failed": "예약 메시지가 전송되지 않았습니다",
+    "scheduled_messages.activity.window_closed": "예약 메시지가 전송되지 않았습니다: 고객의 마지막 메시지 후 24시간이 지나 WhatsApp에서는 승인된 템플릿만 보낼 수 있습니다",
+    "scheduled_messages.activity.send_failed": "예약 메시지를 보내지 못했습니다",
 }

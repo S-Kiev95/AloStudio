@@ -248,4 +248,9 @@ MESSAGES: dict[str, str] = {
     "export.readme.not_included": "Nicht enthalten sind Passwörter und Zugangsdaten verbundener Kanäle, Abrechnung und Kosten (in Polar und unter Kosten) sowie alles, was neu berechnet wird (Berichte und Suchvektoren).",
     "export.readme.rows": "Zeilen pro Tabelle:",
     "export.readme.missing": "Diese Dateien konnten nicht kopiert werden:",
+    "notif.subject.scheduled_message_failed": "Eine geplante Nachricht in Unterhaltung #{n} wurde nicht gesendet",
+    "notif.lead.scheduled_message_failed": "Eine von dir geplante Nachricht wurde nicht gesendet. Öffne die Unterhaltung, um den Grund zu sehen, und sende sie erneut (sind seit der letzten Nachricht des Kunden 24 Stunden vergangen, nimmt WhatsApp nur eine Vorlage an).",
+    "push.title.scheduled_message_failed": "Geplante Nachricht nicht gesendet",
+    "scheduled_messages.activity.window_closed": "Eine geplante Nachricht wurde nicht gesendet: Seit der letzten Nachricht des Kunden sind 24 Stunden vergangen und WhatsApp akzeptiert nur genehmigte Vorlagen",
+    "scheduled_messages.activity.send_failed": "Eine geplante Nachricht konnte nicht gesendet werden",
 }

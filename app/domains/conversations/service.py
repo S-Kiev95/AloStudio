@@ -42,7 +42,7 @@ Deferred explicitly:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -2074,8 +2074,35 @@ async def reassign_mergee_conversations(
     await session.flush()
 
 
+# =========================================================================
+# WhatsApp's 24 h window
+# =========================================================================
+# WhatsApp only accepts free text within 24 h of the contact's last message;
+# after that only an approved template goes out.
+WHATSAPP_REPLY_WINDOW = timedelta(hours=24)
+
+
+async def whatsapp_window_closes_at(
+    session: AsyncSession, conversation: Conversation
+) -> datetime | None:
+    """When free text stops going out in ``conversation``: the contact's
+    last message plus 24 h. ``None`` if the contact never wrote."""
+    from sqlalchemy import func as sa_func
+
+    last_incoming = (
+        await session.exec(
+            select(sa_func.max(Message.created_at)).where(
+                Message.conversation_id == conversation.id,
+                Message.message_type == MESSAGE_TYPE_INCOMING,
+            )
+        )
+    ).first()
+    return None if last_incoming is None else last_incoming + WHATSAPP_REPLY_WINDOW
+
+
 __all__ = [
     "CONVERSATION_MESSAGE_PER_MINUTE_LIMIT",
+    "WHATSAPP_REPLY_WINDOW",
     "ConversationBuilderParams",
     "MessageBuilderParams",
     "_AttachmentSpec",
@@ -2095,4 +2122,5 @@ __all__ = [
     "update_labels",
     "update_message_status",
     "update_team",
+    "whatsapp_window_closes_at",
 ]

@@ -246,4 +246,9 @@ MESSAGES: dict[str, str] = {
     "export.readme.not_included": "It does not include passwords or the credentials of connected channels, billing and spending (they are in Polar and in Costs), or what is calculated again (reports and search vectors).",
     "export.readme.rows": "Rows per table:",
     "export.readme.missing": "These files could not be copied:",
+    "notif.subject.scheduled_message_failed": "A scheduled message in conversation #{n} was not sent",
+    "notif.lead.scheduled_message_failed": "A message you scheduled was not sent. Open the conversation to see why and send it again (if 24 hours have passed since the customer's last message, WhatsApp only takes a template).",
+    "push.title.scheduled_message_failed": "A scheduled message was not sent",
+    "scheduled_messages.activity.window_closed": "A scheduled message was not sent: 24 hours have passed since the customer's last message and WhatsApp only accepts approved templates",
+    "scheduled_messages.activity.send_failed": "A scheduled message could not be sent",
 }

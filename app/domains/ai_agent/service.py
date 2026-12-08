@@ -91,7 +91,8 @@ REPLY_LIMIT = 2000
 # ---------------------------------------------------------------------------
 async def on_message_created(session: AsyncSession, message: Message) -> None:
     """Queue a run on a customer message; on a person's reply, step aside
-    and settle the suggestion it answered."""
+    and settle the suggestion it answered. A message scheduled earlier
+    (F5) going out is no reply: the AI keeps the chat and its suggestion."""
     if message.private or message.conversation_id is None:
         return
     if message.message_type == MESSAGE_TYPE_INCOMING:
@@ -106,6 +107,8 @@ async def on_message_created(session: AsyncSession, message: Message) -> None:
         enqueue_after_commit(session, conversation_id=conversation.id, message_id=message.id)  # type: ignore[arg-type]
         return
     if message.message_type == MESSAGE_TYPE_OUTGOING and message.sender_type == SENDER_TYPE_USER:
+        if (message.content_attributes or {}).get("scheduled_message_id"):
+            return
         await _settle_suggestions(session, message)
         await _release_to_person(session, message)
 
@@ -748,6 +751,20 @@ async def discard_suggestion(session: AsyncSession, conversation_id: int, reply_
     return True
 
 
+async def settle_scheduled_suggestion(
+    session: AsyncSession, conversation_id: int, reply_id: int, content: str
+) -> None:
+    """The suggestion went into a message scheduled for later (F5): it is
+    sent or edited now, like when it goes out right away, and stops showing."""
+    reply = await session.get(AiReply, reply_id)
+    if reply is None or reply.conversation_id != conversation_id or reply.status != STATUS_SUGGESTED:
+        return
+    same = _normalized(reply.content) == _normalized(content)
+    reply.status = STATUS_SENT if same else STATUS_EDITED
+    session.add(reply)
+    await session.flush()
+
+
 __all__ = [
     "AI_REPLY_UPDATED",
     "answer",
@@ -757,5 +774,6 @@ __all__ = [
     "hand_to_ai",
     "on_message_created",
     "present_suggestion",
+    "settle_scheduled_suggestion",
     "waiting_suggestion",
 ]
