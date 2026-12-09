@@ -75,6 +75,12 @@ def build_notification_email(
         # F19: the data export could not be written.
         lead_key = f"notif.lead.{type_str}_failed"
         subject_key = f"notif.subject.{type_str}_failed"
+    elif notification.primary_actor_type == "Inbox":
+        # F5: the WhatsApp number's quality, daily limit or ability to send.
+        kind = str((notification.meta or {}).get("kind") or "")
+        if f"notif.lead.{type_str}_{kind}" in CATALOGS[DEFAULT_LOCALE]:
+            lead_key = f"notif.lead.{type_str}_{kind}"
+            subject_key = f"notif.subject.{type_str}_{kind}"
     if lead_key not in CATALOGS[DEFAULT_LOCALE]:
         lead_key = "notif.lead.default"
     title = str((notification.meta or {}).get("title", ""))
@@ -82,6 +88,7 @@ def build_notification_email(
     figures = {
         k: (notification.meta or {}).get(k, "") for k in ("actual", "low", "high", "until")
     }
+    figures["value"] = _number_health_value(locale, notification.meta or {})
     lead = t(locale, lead_key, title=title, **figures)
     base = f"{settings.app_base_url.rstrip('/')}/accounts/{notification.account_id}"
     # A CRM task links to the task list; everything else to its conversation.
@@ -96,6 +103,8 @@ def build_notification_email(
         if notification.primary_actor_type == "Account"
         else f"{base}/settings/data_export"
         if notification.primary_actor_type == "DataExport"
+        else f"{base}/whatsapp?inbox={notification.primary_actor_id}&tab=numero"
+        if notification.primary_actor_type == "Inbox"
         else f"{base}/conversations/{display_id}"
     )
     greeting = user.name or user.email or ""
@@ -107,6 +116,29 @@ def build_notification_email(
         mail_text(locale, name=greeting, body=t(locale, "notif.body", lead=lead, link=link))
     )
     return msg
+
+
+_THOUSANDS = {"es": ".", "pt": ".", "de": ".", "fr": "\u202f"}
+_QUALITY_WORDS = {"GREEN": "high", "YELLOW": "medium", "RED": "low"}
+
+
+def _number_health_value(locale: str, meta: dict[str, Any]) -> str:
+    """F5: the number's new quality or the portfolio's new daily limit, in
+    words (``{value}`` in the mail)."""
+    kind = str(meta.get("kind") or "")
+    after = str(meta.get("after") or "")
+    if kind.startswith("quality_"):
+        word = _QUALITY_WORDS.get(after)
+        return t(locale, f"notif.health.quality.{word}") if word else after
+    if kind.startswith("limit_"):
+        from app.domains.whatsapp.number_health import tier_limit
+
+        limit = tier_limit(after)
+        if limit is None:
+            return t(locale, "notif.health.unlimited")
+        count = f"{limit:,}".replace(",", _THOUSANDS.get(locale, ","))
+        return t(locale, "notif.health.limit", count=count)
+    return ""
 
 
 async def send_notification_email(

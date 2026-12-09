@@ -14,6 +14,7 @@ import {
   type CampaignInput,
   type CampaignType,
   CAMPAIGN_TYPES,
+  dailyLimitNote,
   useAudienceSummary,
 } from "@/lib/api/campaigns";
 import { useInboxes } from "@/lib/api/inboxes";
@@ -31,7 +32,7 @@ import {
   templateHeaderReady,
 } from "@/components/whatsapp/template-header-fields";
 import { cn } from "@/lib/utils";
-import { useT } from "@/lib/i18n/provider";
+import { useIntlTag, useT } from "@/lib/i18n/provider";
 
 const selectClass = selectClassName();
 
@@ -56,6 +57,7 @@ export function CampaignForm({
   onCancel: () => void;
 }) {
   const t = useT();
+  const intlTag = useIntlTag();
   const inboxes = useInboxes(accountId);
   const agents = useAgents(accountId);
   const labels = useLabels(accountId);
@@ -100,6 +102,7 @@ export function CampaignForm({
     campaignType === "one_off" && inboxId ? Number(inboxId) : null,
     audienceFor(audienceLabels),
   );
+  const dailyNote = summary.data ? dailyLimitNote(summary.data, t, intlTag) : null;
   const [error, setError] = useState<string | null>(null);
 
   // WhatsApp campaigns send an approved template, not free text. Detect the
@@ -462,7 +465,9 @@ export function CampaignForm({
           ) : null}
           {summary.data ? (
             <p role="status" className="mt-2 text-xs text-fg">
-              {t("campaigns.form.reaches", { n: summary.data.recipients })}
+              {t("campaigns.form.reaches", {
+                n: summary.data.recipients.toLocaleString(intlTag),
+              })}
               {summary.data.blocked || summary.data.opted_out
                 ? ` ${t("campaigns.form.leftOut", {
                     blocked: summary.data.blocked,
@@ -482,6 +487,7 @@ export function CampaignForm({
                       campaigns: summary.data.replies.campaigns,
                     })}`
                   : ""}
+              {dailyNote ? ` ${dailyNote}` : ""}
             </p>
           ) : null}
         </div>

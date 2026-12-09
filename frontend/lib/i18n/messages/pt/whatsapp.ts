@@ -40,10 +40,10 @@ export const whatsapp = {
       "Se não estiver Conectado, as mensagens não saem: verifique no Gerenciador do WhatsApp da Meta.",
     qualityTitle: "Qualidade",
     qualityHint:
-      "Cai quando muitos contatos bloqueiam ou denunciam mensagens. Com qualidade baixa, a Meta pode limitar o número.",
+      "Cai quando muitos contatos bloqueiam ou denunciam as mensagens. Já não reduz o limite diário, mas se continuar baixa a Meta pode restringir a conta.",
     limitTitle: "Limite diário",
     limitHint:
-      "Quantas conversas novas você pode iniciar com modelos em 24 h. Aumenta sozinho com bom volume e qualidade.",
+      "Quantos contatos novos você pode contatar com modelos em 24 h, somando todos os números da sua empresa. As campanhas grandes o respeitam sozinhas: se ele se esgota, continuam quando houver espaço.",
     displayNameTitle: "Nome exibido",
     displayNameHint:
       "O nome que os contatos veem no topo do chat. Alterado no Gerenciador do WhatsApp da Meta.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "A Meta sinalizou um problema neste número. Antes de um envio em massa, aguarde a qualidade subir novamente: enviar mais pode causar bloqueio.",
     unlimited: "Sem limite",
     perDay: "{count} novos contatos por dia",
+    canSendTitle: "Pode enviar",
+    canSendHint:
+      "A Meta verifica o número, sua conta do WhatsApp e sua empresa: se algum estiver limitado ou bloqueado, as mensagens não saem.",
+    blockedAlert:
+      "A Meta não deixa este número enviar mensagens. Abaixo está o motivo informado e o que fazer.",
+    limitedAlert:
+      "A Meta limitou este número: algumas mensagens podem não sair. Abaixo está o motivo informado.",
+    metaSays: "O que a Meta diz",
+    whatToDo: "O que fazer:",
+    watchNote:
+      "Verificamos o número a cada hora e avisamos os administradores se a qualidade cair, o limite mudar ou a Meta limitá-lo.",
+    canSend: {
+      available: "Sim",
+      limited: "Limitado",
+      blocked: "Bloqueado",
+    },
     quality: {
       high: "Alta",
       medium: "Média",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "Ainda não há envios deste número.",
     statusSent: "Enviado",
     statusScheduled: "Agendado",
-    cancelConfirm: "Cancelar este envio agendado?",
+    statusSending: "Enviando",
+    statusPaused: "Em pausa",
+    cancelConfirm:
+      "Cancelar este envio? Ele não será enviado para mais ninguém.",
     dialogTitle: "Novo envio em massa",
     createError: "Não foi possível criar o envio.",
     titleLabel: "Nome do envio",

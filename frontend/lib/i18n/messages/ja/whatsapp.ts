@@ -40,10 +40,10 @@ export const whatsapp = {
       "「接続済み」でない場合、メッセージは送信されません。MetaのWhatsAppマネージャで確認してください。",
     qualityTitle: "品質",
     qualityHint:
-      "多くの連絡先にブロック・報告されると低下します。品質が低いとMetaにより制限される場合があります。",
+      "多くの連絡先がメッセージをブロックまたは報告すると下がります。1日の上限には影響しなくなりましたが、低いままだと Meta がアカウントを制限することがあります。",
     limitTitle: "1日の上限",
     limitHint:
-      "24時間以内にテンプレートで開始できる新規会話数。良好な品質で送信を続けると自動的に上がります。",
+      "ビジネスのすべての番号を合わせて、24時間にテンプレートで新しく連絡できる連絡先の数です。大規模なキャンペーンは自動でこの上限を守り、上限に達すると空きができ次第再開します。",
     displayNameTitle: "表示名",
     displayNameHint:
       "チャット上部に連絡先へ表示される名前です。MetaのWhatsAppマネージャで変更できます。",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "Metaがこの番号の問題を検出しました。一斉配信の前に品質が回復するまで待ってください。送信を続けるとブロックされる恐れがあります。",
     unlimited: "無制限",
     perDay: "1日あたり新規連絡先 {count} 件",
+    canSendTitle: "送信可否",
+    canSendHint:
+      "Meta は番号、WhatsApp アカウント、ビジネスを確認します。いずれかが制限またはブロックされていると、メッセージは送信されません。",
+    blockedAlert:
+      "Meta はこの番号からのメッセージ送信を許可していません。理由と対処方法を下に表示しています。",
+    limitedAlert:
+      "Meta がこの番号を制限しました。一部のメッセージが送信されない可能性があります。理由を下に表示しています。",
+    metaSays: "Meta からの説明",
+    whatToDo: "対処方法：",
+    watchNote:
+      "番号は1時間ごとに確認し、品質の低下、上限の変更、Meta による制限があれば管理者にお知らせします。",
+    canSend: {
+      available: "可能",
+      limited: "制限あり",
+      blocked: "ブロック",
+    },
     quality: {
       high: "高",
       medium: "中",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "この番号からの配信はまだありません。",
     statusSent: "送信済み",
     statusScheduled: "予約済み",
-    cancelConfirm: "この予約配信をキャンセルしますか？",
+    statusSending: "送信中",
+    statusPaused: "一時停止中",
+    cancelConfirm:
+      "この一斉配信をキャンセルしますか？これ以上誰にも送信されません。",
     dialogTitle: "新規一斉配信",
     createError: "配信を作成できませんでした。",
     titleLabel: "配信名",

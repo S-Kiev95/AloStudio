@@ -40,10 +40,10 @@ export const whatsapp = {
       "'연결됨'이 아니면 메시지가 전송되지 않습니다. Meta WhatsApp 관리자에서 확인하세요.",
     qualityTitle: "품질",
     qualityHint:
-      "많은 연락처가 메시지를 차단하거나 신고하면 떨어집니다. 품질이 낮으면 Meta가 번호를 제한할 수 있습니다.",
+      "많은 연락처가 메시지를 차단하거나 신고하면 떨어집니다. 더 이상 일일 한도를 낮추지는 않지만, 계속 낮으면 Meta가 계정을 제한할 수 있습니다.",
     limitTitle: "일일 한도",
     limitHint:
-      "24시간 동안 템플릿으로 시작할 수 있는 새 대화 수입니다. 좋은 품질로 많이 발송하면 자동으로 올라갑니다.",
+      "비즈니스의 모든 번호를 합쳐 24시간 동안 템플릿으로 새로 연락할 수 있는 연락처 수입니다. 대규모 캠페인은 자동으로 이 한도를 지키며, 한도가 차면 여유가 생기는 대로 이어서 발송됩니다.",
     displayNameTitle: "표시 이름",
     displayNameHint:
       "채팅 상단에서 연락처에게 보이는 이름입니다. Meta WhatsApp 관리자에서 변경할 수 있습니다.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "Meta가 이 번호의 문제를 표시했습니다. 대량 발송 전에 품질이 회복될 때까지 기다리세요. 계속 발송하면 차단될 수 있습니다.",
     unlimited: "무제한",
     perDay: "하루 신규 연락처 {count}명",
+    canSendTitle: "발송 가능",
+    canSendHint:
+      "Meta는 번호, WhatsApp 계정, 비즈니스를 확인합니다. 그중 하나라도 제한되거나 차단되면 메시지가 나가지 않습니다.",
+    blockedAlert:
+      "Meta가 이 번호의 메시지 발송을 허용하지 않습니다. 아래에 Meta가 밝힌 이유와 해결 방법이 있습니다.",
+    limitedAlert:
+      "Meta가 이 번호를 제한했습니다. 일부 메시지가 나가지 않을 수 있습니다. 아래에 Meta가 밝힌 이유가 있습니다.",
+    metaSays: "Meta의 설명",
+    whatToDo: "해결 방법:",
+    watchNote:
+      "번호를 매시간 확인하고, 품질이 떨어지거나 한도가 바뀌거나 Meta가 제한하면 관리자에게 알려 드립니다.",
+    canSend: {
+      available: "가능",
+      limited: "제한됨",
+      blocked: "차단됨",
+    },
     quality: {
       high: "높음",
       medium: "보통",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "이 번호에서 보낸 대량 발송이 아직 없습니다.",
     statusSent: "발송됨",
     statusScheduled: "예약됨",
-    cancelConfirm: "이 예약 발송을 취소할까요?",
+    statusSending: "발송 중",
+    statusPaused: "일시 중지",
+    cancelConfirm:
+      "이 대량 발송을 취소할까요? 더 이상 아무에게도 발송되지 않습니다.",
     dialogTitle: "새 대량 발송",
     createError: "발송을 생성할 수 없습니다.",
     titleLabel: "발송 이름",

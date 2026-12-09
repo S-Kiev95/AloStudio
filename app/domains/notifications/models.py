@@ -71,6 +71,10 @@ NOTIFICATION_TYPE_DATA_EXPORT = 13
 # AloStudio (F5): a message the user scheduled did not go out; actor
 # ``Conversation``, ``meta.reason`` is "window_closed" or "send_failed".
 NOTIFICATION_TYPE_SCHEDULED_MESSAGE_FAILED = 14
+# AloStudio (F5): a WhatsApp number got worse or recovered on Meta (quality,
+# the portfolio's daily limit, or whether it can send); actor ``Inbox``,
+# ``meta.kind`` says which (``quality_down``, ``limit_up``, ``send_blocked``…).
+NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH = 15
 
 _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_CONVERSATION_CREATION: "conversation_creation",
@@ -87,6 +91,7 @@ _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_CONVERSATION_VOLUME: "conversation_volume",
     NOTIFICATION_TYPE_DATA_EXPORT: "data_export",
     NOTIFICATION_TYPE_SCHEDULED_MESSAGE_FAILED: "scheduled_message_failed",
+    NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH: "whatsapp_number_health",
 }
 _NOTIFICATION_TYPE_STR_TO_INT: dict[str, int] = {
     v: k for k, v in _NOTIFICATION_TYPE_INT_TO_STR.items()
@@ -282,6 +287,7 @@ __all__ = [
     "NOTIFICATION_TYPE_SLA_MISSED_FIRST_RESPONSE",
     "NOTIFICATION_TYPE_SLA_MISSED_NEXT_RESPONSE",
     "NOTIFICATION_TYPE_SLA_MISSED_RESOLUTION",
+    "NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH",
     "Notification",
     "NotificationSetting",
     "NotificationSubscription",

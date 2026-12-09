@@ -65,3 +65,27 @@ describe("the account's data export (F19)", () => {
     expect(notificationDetail(failed)).toBeNull();
   });
 });
+
+describe("the WhatsApp number's health (F5)", () => {
+  const blocked = {
+    notification_type: "whatsapp_number_health" as const,
+    primary_actor_type: "Inbox",
+    primary_actor_id: 7,
+    meta: { title: "WA CTC", kind: "send_blocked", before: "AVAILABLE", after: "BLOCKED" },
+  };
+
+  it("says what changed, names the number and leads to its Número tab", () => {
+    expect(notificationLabelKey(blocked)).toBe(
+      "notifications.types.whatsapp_number_health_send_blocked",
+    );
+    expect(
+      notificationLabelKey({ ...blocked, meta: { ...blocked.meta, kind: "limit_up" } }),
+    ).toBe("notifications.types.whatsapp_number_health_limit_up");
+    // A kind this screen doesn't know yet still gets the type's own name.
+    expect(
+      notificationLabelKey({ ...blocked, meta: { ...blocked.meta, kind: "otra_cosa" } }),
+    ).toBe("notifications.types.whatsapp_number_health");
+    expect(notificationDetail(blocked)).toBe("WA CTC");
+    expect(notificationHref(blocked, "2")).toBe("/accounts/2/whatsapp?inbox=7&tab=numero");
+  });
+});

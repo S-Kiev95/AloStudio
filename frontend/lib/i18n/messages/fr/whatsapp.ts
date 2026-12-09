@@ -40,10 +40,10 @@ export const whatsapp = {
       "S'il n'indique pas Connecté, les messages ne partent pas : vérifiez-le dans le gestionnaire WhatsApp de Meta.",
     qualityTitle: "Qualité",
     qualityHint:
-      "Baisse lorsque de nombreux contacts bloquent ou signalent vos messages. À faible qualité, Meta peut limiter le numéro.",
+      "Elle baisse quand beaucoup de contacts bloquent ou signalent les messages. Elle ne réduit plus la limite quotidienne, mais si elle reste faible, Meta peut restreindre le compte.",
     limitTitle: "Limite quotidienne",
     limitHint:
-      "Nombre de nouvelles conversations que vous pouvez initier avec des modèles en 24 h. Augmente automatiquement avec une bonne qualité.",
+      "Combien de nouveaux contacts vous pouvez joindre avec des modèles en 24 h, tous les numéros de votre entreprise confondus. Les grandes campagnes la respectent d'elles-mêmes : quand elle est atteinte, elles reprennent dès qu'il y a de la place.",
     displayNameTitle: "Nom affiché",
     displayNameHint:
       "Le nom vu par les contacts en haut du chat. Modifiable dans le gestionnaire WhatsApp de Meta.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "Meta a signalé un problème sur ce numéro. Avant une diffusion, attendez que la qualité remonte : envoyer davantage peut entraîner un blocage.",
     unlimited: "Illimité",
     perDay: "{count} nouveaux contacts par jour",
+    canSendTitle: "Peut envoyer",
+    canSendHint:
+      "Meta vérifie le numéro, votre compte WhatsApp et votre entreprise : si l'un d'eux est limité ou bloqué, les messages ne partent pas.",
+    blockedAlert:
+      "Meta n'autorise pas ce numéro à envoyer des messages. La raison indiquée et que faire figurent ci-dessous.",
+    limitedAlert:
+      "Meta a limité ce numéro : certains messages peuvent ne pas partir. La raison indiquée figure ci-dessous.",
+    metaSays: "Ce que dit Meta",
+    whatToDo: "Que faire :",
+    watchNote:
+      "Nous vérifions le numéro toutes les heures et prévenons les administrateurs si la qualité baisse, si la limite change ou si Meta le limite.",
+    canSend: {
+      available: "Oui",
+      limited: "Limité",
+      blocked: "Bloqué",
+    },
     quality: {
       high: "Élevée",
       medium: "Moyenne",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "Aucune diffusion depuis ce numéro pour l'instant.",
     statusSent: "Envoyée",
     statusScheduled: "Programmée",
-    cancelConfirm: "Annuler cette diffusion programmée ?",
+    statusSending: "Envoi en cours",
+    statusPaused: "En pause",
+    cancelConfirm:
+      "Annuler cette diffusion ? Elle ne sera envoyée à personne d'autre.",
     dialogTitle: "Nouvelle diffusion",
     createError: "Impossible de créer la diffusion.",
     titleLabel: "Nom de la diffusion",

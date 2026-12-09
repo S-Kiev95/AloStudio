@@ -17,6 +17,16 @@ export type WhatsappPhoneStatus = {
   code_verification_status: string | null;
   throughput: string | null;
   platform_type: string | null;
+  /** Whether Meta lets the number send (F5): the worst of the number, its
+   *  WhatsApp account, the business and the app, with Meta's explanation
+   *  (in English). Null when Meta didn't say. */
+  health?: WhatsappNumberHealth | null;
+};
+
+export type WhatsappNumberHealth = {
+  can_send: "AVAILABLE" | "LIMITED" | "BLOCKED" | null;
+  problems: { description: string; solution: string | null }[];
+  business_id: string | null;
 };
 
 export type WhatsappBusinessProfile = {

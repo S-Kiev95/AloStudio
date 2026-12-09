@@ -183,6 +183,42 @@ describe("WhatsApp section panels", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/Meta marcó un problema/);
   });
 
+  it("says when Meta won't let the number send, with Meta's reason and what to do", async () => {
+    server.use(
+      http.get(`${WA}/phone`, () =>
+        HttpResponse.json({
+          phone_number: "+59899000000",
+          display_phone_number: "+598 99 000 000",
+          verified_name: "CTC Salto",
+          name_status: "APPROVED",
+          quality_rating: "GREEN",
+          messaging_limit: "TIER_2K",
+          status: "CONNECTED",
+          code_verification_status: null,
+          throughput: "STANDARD",
+          platform_type: "CLOUD_API",
+          health: {
+            can_send: "BLOCKED",
+            problems: [
+              {
+                description: "The business has not been verified.",
+                solution: "Verify the business in Business Manager.",
+              },
+            ],
+            business_id: "555",
+          },
+        }),
+      ),
+    );
+    wrap(<NumberStatusPanel accountId="1" inboxId={7} />);
+    expect(await screen.findByText("Bloqueado")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Meta no deja mandar mensajes/);
+    expect(screen.getByText("Lo que dice Meta")).toBeInTheDocument();
+    expect(screen.getByText("The business has not been verified.")).toBeInTheDocument();
+    expect(screen.getByText("Verify the business in Business Manager.")).toBeInTheDocument();
+    expect(screen.getByText(/Revisamos el número cada hora/)).toBeInTheDocument();
+  });
+
   it("edits the business profile with a live preview", async () => {
     wrap(<BusinessProfilePanel accountId="1" inboxId={7} inboxName="WA CTC" />);
     const about = await screen.findByLabelText(/Info/);
@@ -221,6 +257,54 @@ describe("WhatsApp section panels", () => {
     expect(await screen.findByText("Beto")).toBeInTheDocument();
     expect(screen.getByText("Número sin WhatsApp")).toBeInTheDocument();
     expect(screen.getByText("Leído")).toBeInTheDocument();
+  });
+
+  it("shows how far a big send got and that it waits for the daily limit", async () => {
+    const sendTo = (id: number, title: string, progress: Record<string, unknown>) => ({
+      id,
+      display_id: id,
+      title,
+      message: "Hola",
+      inbox_id: 7,
+      campaign_type: "one_off",
+      campaign_status: "active",
+      audience: [{ type: "Inbox" }],
+      scheduled_at: "2026-12-01T12:00:00Z",
+      template_params: { name: "inscripciones" },
+      progress,
+    });
+    server.use(
+      http.get("*/api/v1/accounts/1/campaigns", () =>
+        HttpResponse.json([
+          sendTo(8, "Abril", {
+            total: 5,
+            sent: 2,
+            state: "waiting_limit",
+            limit: 2,
+            resumes_at: null,
+            updated_at: "2026-12-01T12:05:00Z",
+          }),
+          sendTo(9, "Mayo", {
+            total: 300,
+            sent: 120,
+            state: "sending",
+            limit: 250,
+            resumes_at: null,
+            updated_at: "2026-12-01T12:05:00Z",
+          }),
+        ]),
+      ),
+    );
+    wrap(<BroadcastsPanel accountId="1" inboxId={7} inboxName="WA CTC" />);
+    expect(await screen.findByText("Abril")).toBeInTheDocument();
+    expect(screen.getByText("En pausa")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "En pausa: 2 de 5. Se llenó el límite diario de WhatsApp (2); sigue cuando haya lugar.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Enviando")).toBeInTheDocument();
+    expect(screen.getByText("Enviando: 120 de 300")).toBeInTheDocument();
   });
 
   it("creates a mass send with a template, labels and personalized variables", async () => {

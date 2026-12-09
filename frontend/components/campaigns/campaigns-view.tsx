@@ -10,6 +10,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type Campaign,
   type CampaignType,
+  campaignProgressText,
   useCampaigns,
   useDeleteCampaign,
 } from "@/lib/api/campaigns";
@@ -113,8 +114,10 @@ function CampaignRow({
     }
   }
 
-  const when =
-    campaign.campaign_type === "one_off" && campaign.scheduled_at
+  const progress = campaignProgressText(campaign, t, INTL_TAGS[locale]);
+  const when = progress
+    ? progress
+    : campaign.campaign_type === "one_off" && campaign.scheduled_at
       ? t("campaigns.scheduledAt", {
           when: new Date(campaign.scheduled_at).toLocaleString(INTL_TAGS[locale]),
         })
