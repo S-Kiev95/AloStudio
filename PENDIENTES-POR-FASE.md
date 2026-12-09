@@ -506,6 +506,33 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     Funnel. Regla de ufw (la corrió el dueño): `allow in on br-2c83fa54e3e1
     to 172.18.0.1 port 8088 proto tcp`. El Funnel sigue andando igual.
   - Probado: login, `/privacidad`, `/terminos` y webhooks por el dominio.
+  - **2026-12-09, más tarde:** dominio confirmado ante Hostinger (email de
+    verificación del titular), buzón `ezequiel@sideradev.com` creado (MX, SPF,
+    DKIM y DMARC públicos) y `sideradev.com` **verificado en Search Console**
+    como propiedad de dominio (TXT `google-site-verification` en Hostinger,
+    no borrarlo) con la cuenta de Google del proyecto «AloStudio» de Cloud.
+  - Para pedir la verificación de la app de Google falta: pasar
+    `APP_BASE_URL` de staging a `https://alostudio.sideradev.com` (las URLs
+    de retorno de todas las redes salen de ahí, así que antes hay que sumar
+    la URL nueva en Google, TikTok, LinkedIn, X y Slack), cambiar en
+    Información de la marca la página principal, privacidad y términos al
+    dominio nuevo, sumar `sideradev.com` como dominio autorizado y mandar la
+    revisión de los permisos de YouTube (justificación y video de uso).
+  - **Hecho el mismo día:** staging pasó a `APP_BASE_URL=https://alostudio.sideradev.com`
+    y `NEXT_PUBLIC_CABLE_URL=wss://alostudio.sideradev.com/cable` (respaldo de los
+    `.env.local` con sufijo `.bak-AAAAMMDD-HHMM`). En Google: URLs de retorno nuevas
+    sumadas (login, Calendario, publicaciones) sin quitar las del Funnel, y marca con
+    página principal, privacidad y términos en el dominio nuevo. El Funnel sigue
+    andando, así que los webhooks ya cargados en Meta no se tocan.
+  - Siguen en el Funnel, a propósito: `META_OAUTH_REDIRECT_URI` y
+    `PUBLISHING_OAUTH_REDIRECT_URI` (LinkedIn, TikTok, Threads, YouTube). Para
+    moverlos hay que sumar primero la URL nueva en cada app. Google va a pedirlo
+    para verificar YouTube, porque `ts.net` no es un dominio nuestro.
+  - Ojo con dos efectos del cambio: (1) el emisor OAuth del MCP ahora es el dominio
+    nuevo, así que un conector de MCP agregado con la URL del Funnel hay que volver
+    a agregarlo con `https://alostudio.sideradev.com/mcp`; (2) los enlaces públicos
+    de archivos salen del dominio nuevo, así que TikTok necesita ese prefijo
+    verificado antes de publicar (`PULL_FROM_URL`).
   - **Falta:** que el dueño confirme el dominio (email de verificación del
     titular) y cree el buzón; después, Search Console (TXT) y la verificación
     de Google con este dominio; pasar `APP_BASE_URL`, el cable y las URLs de
