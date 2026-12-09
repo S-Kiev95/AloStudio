@@ -928,7 +928,13 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   - Hoy grabar y transcribir es gratis; Meta anunció que lo va a cobrar más
     adelante, con aviso (va en F6 cuando pase).
   - Probado en local con el Meta simulado (llamada grabada, audio en la
-    burbuja, transcripción y búsqueda). **Falta probarlo con Meta real.**
+    burbuja, transcripción y búsqueda). **Probado con Meta real el
+    2026-11-20 en staging** (llamadas 7 a 10, atendidas por una persona):
+    Meta mandó las cuatro grabaciones (`call_recording_available`, copiadas
+    a MinIO como `.oga`) y la transcripción de la última, que llega como
+    `call_transcript_available` aunque la referencia diga
+    `call_transcription_available` (arreglado en `a475418`). Revisado el
+    2026-12-08; esta nota había quedado vieja.
 - **Para usarlo en un número:** suscribir el campo `calls` del webhook de
   WhatsApp en la app de Meta (el conector de Meta lo puede hacer, con
   confirmación) y activar las llamadas en Ajustes → Bandejas. Meta lo
