@@ -40,11 +40,12 @@ export type Campaign = {
 };
 
 /** A big WhatsApp send goes out over hours or days, within the daily limit
- *  Meta gives the business (``waiting_limit`` until ``resumes_at``). */
+ *  Meta gives the business (``waiting_limit`` until ``resumes_at``), and
+ *  waits while Meta blocks the number (``blocked``). */
 export type CampaignProgress = {
   total: number;
   sent: number;
-  state: "sending" | "waiting_limit" | "done";
+  state: "sending" | "waiting_limit" | "blocked" | "done";
   limit: number | null;
   resumes_at: string | null;
   updated_at: string | null;
@@ -52,7 +53,8 @@ export type CampaignProgress = {
 
 /** F5: how far a one-off send got while it goes out, in a line; null before
  *  it starts and once everyone got it. A WhatsApp send pauses when the daily
- *  limit Meta gives the business fills up, and goes on by itself. */
+ *  limit Meta gives the business fills up or Meta blocks the number, and
+ *  goes on by itself. */
 export function campaignProgressText(
   campaign: Pick<Campaign, "progress" | "campaign_status">,
   t: Translate,
@@ -62,6 +64,7 @@ export function campaignProgressText(
   if (!p || p.state === "done" || campaign.campaign_status === "completed") return null;
   const counts = { sent: p.sent.toLocaleString(intlTag), total: p.total.toLocaleString(intlTag) };
   if (p.state === "sending") return t("campaigns.progress.sending", counts);
+  if (p.state === "blocked") return t("campaigns.progress.blocked", counts);
   const limit = (p.limit ?? 0).toLocaleString(intlTag);
   if (!p.resumes_at) return t("campaigns.progress.waitingSoon", { ...counts, limit });
   const when = new Date(p.resumes_at).toLocaleString(intlTag, {

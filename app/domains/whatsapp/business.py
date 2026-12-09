@@ -107,6 +107,9 @@ async def phone_status(channel: WhatsappChannel) -> dict[str, Any]:
 
 SEND_STATES = ("AVAILABLE", "LIMITED", "BLOCKED")
 _MAX_PROBLEMS = 5
+# Meta's WhatsApp Calling API errors (SIP and the like): ``health_status``
+# lists them with the rest, but they don't hold messages back.
+_CALLING_ERRORS = range(138000, 139000)
 
 
 def parse_health_status(raw: Any) -> dict[str, Any] | None:
@@ -116,8 +119,9 @@ def parse_health_status(raw: Any) -> dict[str, Any] | None:
     and the app; any of them LIMITED or BLOCKED holds the number back, so
     the worst one wins (Meta's own summary has read AVAILABLE with an
     entity limited). ``problems`` carries Meta's explanation and fix of
-    each (in English, as Meta writes them); ``business_id`` is the
-    portfolio, which shares one daily limit among all its numbers."""
+    each (in English, as Meta writes them), but for calling errors;
+    ``business_id`` is the portfolio, which shares one daily limit among
+    all its numbers."""
     if not isinstance(raw, dict):
         return None
     states = [raw.get("can_send_message")]
@@ -130,7 +134,11 @@ def parse_health_status(raw: Any) -> dict[str, Any] | None:
         if entity.get("entity_type") == "BUSINESS" and entity.get("id"):
             business_id = str(entity["id"])
         for error in entity.get("errors") or []:
-            if isinstance(error, dict) and error.get("error_description"):
+            if (
+                isinstance(error, dict)
+                and error.get("error_description")
+                and error.get("error_code") not in _CALLING_ERRORS
+            ):
                 problems.append(
                     {
                         "description": str(error["error_description"]),

@@ -78,6 +78,8 @@ export const campaigns: Strings<typeof es> = {
       "일시 중지: {total}명 중 {sent}명. WhatsApp 일일 한도({limit})가 찼습니다. {when}에 이어서 발송합니다.",
     waitingSoon:
       "일시 중지: {total}명 중 {sent}명. WhatsApp 일일 한도({limit})가 찼습니다. 여유가 생기는 대로 이어서 발송합니다.",
+    blocked:
+      "일시 중지: {total}명 중 {sent}명. Meta가 이 번호의 발송을 차단했습니다. 차단이 풀리는 대로 이어서 발송합니다.",
   },
   typeLong: {
     ongoing: "지속형 (웹 위젯)",

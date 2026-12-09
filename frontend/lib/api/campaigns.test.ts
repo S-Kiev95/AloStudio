@@ -51,6 +51,16 @@ describe("a big send paced by the WhatsApp daily limit (F5)", () => {
     ).toBe(`En pausa: 250 de 300. Se llenó el límite diario de WhatsApp (250); sigue el ${when}.`);
   });
 
+  it("says the send waits while Meta blocks the number", () => {
+    expect(
+      campaignProgressText(
+        { campaign_status: "active", progress: { ...sending, state: "blocked" } },
+        t,
+        "es-UY",
+      ),
+    ).toBe("En pausa: 120 de 300. Meta bloqueó los envíos de este número; sigue cuando los libere.");
+  });
+
   it("asks again only while a one-off send is due and not over", () => {
     const now = Date.parse("2026-12-09T12:00:00Z");
     const due = {

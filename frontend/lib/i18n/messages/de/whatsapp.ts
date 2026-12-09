@@ -53,15 +53,15 @@ export const whatsapp = {
     perDay: "{count} neue Kontakte pro Tag",
     canSendTitle: "Kann senden",
     canSendHint:
-      "Meta prüft die Nummer, dein WhatsApp-Konto und dein Unternehmen: Ist eines davon eingeschränkt oder gesperrt, gehen keine Nachrichten raus.",
+      "Meta prüft die Nummer, dein WhatsApp-Konto und dein Unternehmen. Ist eines davon eingeschränkt, gehen manche Nachrichten eventuell nicht raus; ist es gesperrt, gehen je nach Grund keine Vorlagen und Broadcasts raus oder gar keine Nachrichten.",
     blockedAlert:
-      "Meta lässt diese Nummer keine Nachrichten senden. Unten stehen der Grund und was zu tun ist.",
+      "Meta hat den Versand dieser Nummer gesperrt. Je nach Grund stoppt die Sperre Vorlagen und Broadcasts (die pausiert bleiben) oder alle Nachrichten. Unten steht, was Meta sagt und was zu tun ist.",
     limitedAlert:
       "Meta hat diese Nummer eingeschränkt: Manche Nachrichten gehen eventuell nicht raus. Unten steht der Grund.",
     metaSays: "Was Meta sagt",
     whatToDo: "Was zu tun ist:",
     watchNote:
-      "Wir prüfen die Nummer stündlich und informieren die Administratoren, wenn die Qualität sinkt, sich das Limit ändert oder Meta sie einschränkt.",
+      "Wir prüfen die Nummer stündlich und informieren die Administratoren, wenn die Qualität sinkt, sich das Limit ändert oder Meta sie einschränkt oder sperrt. Solange sie gesperrt ist, bleiben Broadcasts pausiert.",
     canSend: {
       available: "Ja",
       limited: "Eingeschränkt",

@@ -53,15 +53,15 @@ export const whatsapp = {
     perDay: "{count} contactos nuevos por día",
     canSendTitle: "Puede mandar",
     canSendHint:
-      "Meta revisa el número, tu cuenta de WhatsApp y tu negocio: si alguno queda limitado o bloqueado, los mensajes no salen.",
+      "Meta revisa el número, tu cuenta de WhatsApp y tu negocio. Si alguno queda limitado, puede que algunos mensajes no salgan; si queda bloqueado, según el motivo no salen las plantillas y los envíos masivos, o ningún mensaje.",
     blockedAlert:
-      "Meta no deja mandar mensajes desde este número. Abajo está el motivo que da y qué hacer.",
+      "Meta bloqueó los envíos de este número. Según el motivo, frena las plantillas y los envíos masivos (que quedan en pausa) o todos los mensajes. Abajo está lo que dice Meta y qué hacer.",
     limitedAlert:
       "Meta limitó este número: puede que algunos mensajes no salgan. Abajo está el motivo que da.",
     metaSays: "Lo que dice Meta",
     whatToDo: "Qué hacer:",
     watchNote:
-      "Revisamos el número cada hora y les avisamos a los administradores si baja la calidad, cambia el límite o Meta lo limita.",
+      "Revisamos el número cada hora y les avisamos a los administradores si baja la calidad, cambia el límite o Meta lo limita o bloquea. Mientras esté bloqueado, los envíos masivos quedan en pausa.",
     canSend: {
       available: "Sí",
       limited: "Limitado",

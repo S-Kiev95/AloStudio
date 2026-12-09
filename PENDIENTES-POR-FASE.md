@@ -185,7 +185,7 @@ anota en esta sección y lo decide el dueño.
 | F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). Falta también la landing de precios y pasar Polar a producción (página de precios y producción de Polar: **para Carbon**, decidido por el dueño el 2026-12-01) |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok espera el correo de empresa |
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios (**más adelante**, dueño 2026-12-01) |
-| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): falta probarlos con un chat real. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite y ajustar el texto de «Bloqueado» |
+| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): falta probarlos con un chat real. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en la rama `fix/f5-bloqueado` (2026-12-08): falta pasarlo a develop y staging |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
@@ -755,13 +755,21 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   error con el medio de pago (141006, frena las conversaciones que empieza
   el negocio), y la 14 además no tiene el negocio verificado (141010) ni el
   nombre visible aprobado (por eso queda en 250 por día); la bandeja 7 no
-  se lee porque no está conectada a WhatsApp Cloud. Por ajustar: el aviso
-  de «Bloqueado» dice que no sale ningún mensaje, pero con ese error las
-  respuestas dentro de las 24 h siguen saliendo; entre los problemas
-  aparecen errores de llamadas por SIP (138024 y 138025) que no tienen que
-  ver con los mensajes; y un envío masivo sigue mandando aunque Meta
-  bloquee las conversaciones que empieza el negocio. Falta probar un envío
-  que llene el límite. Quien ya tiene guardadas sus preferencias de avisos lo
+  se lee porque no está conectada a WhatsApp Cloud. Ajustado en la rama
+  `fix/f5-bloqueado` (2026-12-08), falta pasarlo a develop y staging: el
+  aviso de «Bloqueado» (pestaña, campana, correo y push, en los 7 idiomas)
+  ya no dice que no sale ningún mensaje, sino que según el motivo se frenan
+  las plantillas y los envíos masivos o todos los mensajes; los errores de
+  la API de llamadas de Meta (códigos 138xxx, como los de SIP) no se
+  muestran como problemas; y mientras la lectura diga «Bloqueado» los
+  envíos masivos y las campañas puntuales no mandan nada y quedan «En
+  pausa» (`progress.state = "blocked"`), aunque pasen los 3 días, hasta que
+  la lectura de cada hora encuentre el bloqueo levantado; el aviso de que
+  el número vuelve a mandar dice que siguen solos y que se cancelan en
+  Envíos masivos (no tienen fecha de vencimiento). El envío se entera
+  del bloqueo, o de que terminó, recién en la lectura siguiente (hasta una
+  hora): si Meta bloquea en el medio, lo que salga en ese rato falla igual.
+  Falta probar un envío que llene el límite. Quien ya tiene guardadas sus preferencias de avisos lo
   ve en la campana, pero para recibirlo por correo o push tiene que
   activarlo (como pasa con el 14). Sigue una limitación vieja: el
   envío no le llega a un contacto que nunca le escribió a ese número (no

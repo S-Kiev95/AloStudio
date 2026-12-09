@@ -80,7 +80,7 @@ export const core: Strings<typeof es> = {
       whatsapp_number_health_quality_up: "A qualidade de um número de WhatsApp melhorou",
       whatsapp_number_health_limit_down: "A Meta reduziu seu limite diário do WhatsApp",
       whatsapp_number_health_limit_up: "A Meta aumentou seu limite diário do WhatsApp",
-      whatsapp_number_health_send_blocked: "Um número de WhatsApp não pode enviar mensagens",
+      whatsapp_number_health_send_blocked: "A Meta bloqueou os envios de um número de WhatsApp",
       whatsapp_number_health_send_limited: "A Meta limitou um número de WhatsApp",
       whatsapp_number_health_send_ok: "Um número de WhatsApp voltou a enviar mensagens",
     },

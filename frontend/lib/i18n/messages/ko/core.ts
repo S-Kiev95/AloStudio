@@ -79,7 +79,7 @@ export const core: Strings<typeof es> = {
       whatsapp_number_health_quality_up: "WhatsApp 번호 품질이 좋아졌습니다",
       whatsapp_number_health_limit_down: "Meta가 WhatsApp 일일 한도를 낮췄습니다",
       whatsapp_number_health_limit_up: "Meta가 WhatsApp 일일 한도를 높였습니다",
-      whatsapp_number_health_send_blocked: "WhatsApp 번호에서 메시지를 보낼 수 없습니다",
+      whatsapp_number_health_send_blocked: "Meta가 WhatsApp 번호의 발송을 차단했습니다",
       whatsapp_number_health_send_limited: "Meta가 WhatsApp 번호를 제한했습니다",
       whatsapp_number_health_send_ok: "WhatsApp 번호에서 다시 메시지를 보낼 수 있습니다",
     },

@@ -212,7 +212,7 @@ describe("WhatsApp section panels", () => {
     );
     wrap(<NumberStatusPanel accountId="1" inboxId={7} />);
     expect(await screen.findByText("Bloqueado")).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Meta no deja mandar mensajes/);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Meta bloqueó los envíos de este número/);
     expect(screen.getByText("Lo que dice Meta")).toBeInTheDocument();
     expect(screen.getByText("The business has not been verified.")).toBeInTheDocument();
     expect(screen.getByText("Verify the business in Business Manager.")).toBeInTheDocument();
@@ -259,7 +259,7 @@ describe("WhatsApp section panels", () => {
     expect(screen.getByText("Leído")).toBeInTheDocument();
   });
 
-  it("shows how far a big send got and that it waits for the daily limit", async () => {
+  it("shows how far a big send got and that it waits for the daily limit or a block", async () => {
     const sendTo = (id: number, title: string, progress: Record<string, unknown>) => ({
       id,
       display_id: id,
@@ -292,12 +292,20 @@ describe("WhatsApp section panels", () => {
             resumes_at: null,
             updated_at: "2026-12-01T12:05:00Z",
           }),
+          sendTo(10, "Junio", {
+            total: 40,
+            sent: 0,
+            state: "blocked",
+            limit: 250,
+            resumes_at: null,
+            updated_at: "2026-12-01T12:05:00Z",
+          }),
         ]),
       ),
     );
     wrap(<BroadcastsPanel accountId="1" inboxId={7} inboxName="WA CTC" />);
     expect(await screen.findByText("Abril")).toBeInTheDocument();
-    expect(screen.getByText("En pausa")).toBeInTheDocument();
+    expect(screen.getAllByText("En pausa")).toHaveLength(2);
     expect(
       screen.getByText(
         "En pausa: 2 de 5. Se llenó el límite diario de WhatsApp (2); sigue cuando haya lugar.",
@@ -305,6 +313,11 @@ describe("WhatsApp section panels", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Enviando")).toBeInTheDocument();
     expect(screen.getByText("Enviando: 120 de 300")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "En pausa: 0 de 40. Meta bloqueó los envíos de este número; sigue cuando los libere.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("creates a mass send with a template, labels and personalized variables", async () => {

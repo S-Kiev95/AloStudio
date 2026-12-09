@@ -13,8 +13,9 @@ Two tasks run every 5 minutes:
      in ``[now - 3d, now]`` (or already started) whose
      ``campaign_status == active``, deliver it to its audience (one
      outgoing message per Contact, via ``_deliver_oneoff_campaign``)
-     for up to two minutes and within the WhatsApp daily limit, and
-     mark it ``completed`` once everyone got it.
+     for up to two minutes and within the WhatsApp daily limit (nothing
+     while Meta blocks the number), and mark it ``completed`` once
+     everyone got it.
   2. ``reopen_snoozed_conversations`` — flip every snoozed
      conversation whose ``snoozed_until <= now()`` back to ``open``.
      Mirrors ``Conversations::ReopenSnoozedConversationsJob``.
@@ -58,6 +59,7 @@ _CAMPAIGN_TICK_SECONDS = 120
 # ``Campaign.progress["state"]`` (F5).
 PROGRESS_SENDING = "sending"
 PROGRESS_WAITING_LIMIT = "waiting_limit"
+PROGRESS_BLOCKED = "blocked"
 PROGRESS_DONE = "done"
 
 
@@ -75,7 +77,8 @@ async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
 
     Due: scheduled in the [now - 3d, now] window (Chatwoot's), or already
     started and not finished: a big WhatsApp send can take days, paced by
-    the daily limit of the number's business portfolio.
+    the daily limit of the number's business portfolio, or wait while
+    Meta blocks the number.
 
     Mirrors the campaign loop in
     ``TriggerScheduledItemsJob#perform``.
@@ -92,7 +95,7 @@ async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
             or_(
                 col(Campaign.scheduled_at) >= window_start,
                 Campaign.progress["state"].astext.in_(  # type: ignore[index]
-                    (PROGRESS_SENDING, PROGRESS_WAITING_LIMIT)
+                    (PROGRESS_SENDING, PROGRESS_WAITING_LIMIT, PROGRESS_BLOCKED)
                 ),
             ),
         )
@@ -147,7 +150,8 @@ async def _deliver_oneoff_campaign(
     a failure is logged and skipped (the builder's ``rescue
     StandardError``), and a worker stopped half way never sends twice.
     A WhatsApp Cloud number stops at the daily limit Meta gives its
-    business portfolio and goes on when the 24 h window frees room;
+    business portfolio and goes on when the 24 h window frees room, and
+    sends nothing while Meta blocks the number (``blocked``);
     any campaign stops at ``deadline`` and goes on next tick, and at once
     when it gets cancelled (deleted) half way. The audience is worked out
     again on every tick: a contact who joins one of its labels while a
@@ -156,7 +160,7 @@ async def _deliver_oneoff_campaign(
     from app.domains.campaigns.builder import reached_contact_ids
     from app.domains.campaigns.service import resolve_audience_contact_ids
     from app.domains.inboxes.models import Inbox
-    from app.domains.whatsapp.number_health import daily_capacity
+    from app.domains.whatsapp.number_health import daily_capacity, sends_blocked
 
     inbox = (
         await session.exec(select(Inbox).where(Inbox.id == campaign.inbox_id))
@@ -175,9 +179,13 @@ async def _deliver_oneoff_campaign(
     reached = await reached_contact_ids(session, campaign)
     pending = [contact_id for contact_id in audience if contact_id not in reached]
     capacity = await daily_capacity(session, inbox) if pending else None
+    blocked = await sends_blocked(session, inbox) if pending else False
     sent = len(audience) - len(pending)
     state = PROGRESS_DONE
     for contact_id in pending:
+        if blocked:
+            state = PROGRESS_BLOCKED
+            break
         if capacity is not None and capacity.available == 0:
             state = PROGRESS_WAITING_LIMIT
             break

@@ -75,6 +75,8 @@ export const campaigns = {
       "En pausa: {sent} de {total}. Se llenó el límite diario de WhatsApp ({limit}); sigue el {when}.",
     waitingSoon:
       "En pausa: {sent} de {total}. Se llenó el límite diario de WhatsApp ({limit}); sigue cuando haya lugar.",
+    blocked:
+      "En pausa: {sent} de {total}. Meta bloqueó los envíos de este número; sigue cuando los libere.",
   },
   typeLong: {
     ongoing: "Continua (widget web)",

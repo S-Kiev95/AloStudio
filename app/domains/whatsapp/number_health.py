@@ -14,6 +14,8 @@ more contacts the portfolio can start conversations with right now (the
 campaign form only looks at the stored reading, without calling Meta).
 Meta returns no error when the limit runs out (the messages just don't
 arrive), so the campaign scheduler stops on its own before reaching it.
+While the reading says Meta blocks the number (``sends_blocked``), mass
+sends wait for a reading that finds the block lifted.
 """
 
 from __future__ import annotations
@@ -257,10 +259,8 @@ async def daily_capacity(
 
     A number with no stored reading yet (connected after the last hourly
     check) is read on Meta first, unless ``read_now`` is off."""
-    if inbox.channel_type != "Channel::Whatsapp" or inbox.channel_id is None:
-        return None
-    channel = await session.get(WhatsappChannel, inbox.channel_id)
-    if channel is None or channel.provider != WHATSAPP_PROVIDER_CLOUD:
+    channel = await _cloud_channel(session, inbox)
+    if channel is None:
         return None
     health = (channel.provider_config or {}).get(HEALTH_KEY)
     if not isinstance(health, dict):
@@ -310,6 +310,26 @@ async def daily_limit_estimate(
         "available": capacity.available,
         "days": capacity.days_for(recipients),
     }
+
+
+async def sends_blocked(session: AsyncSession, inbox: Inbox) -> bool:
+    """Whether Meta blocked sending from the inbox's number, per its last
+    reading. A mass send waits meanwhile: with the payment method failing
+    or the account restricted, every template would fail. It goes on once
+    the hourly reading finds the block lifted."""
+    channel = await _cloud_channel(session, inbox)
+    health = (channel.provider_config or {}).get(HEALTH_KEY) if channel else None
+    return isinstance(health, dict) and health.get("can_send") == "BLOCKED"
+
+
+async def _cloud_channel(session: AsyncSession, inbox: Inbox) -> WhatsappChannel | None:
+    """The inbox's WhatsApp Cloud number; None for any other inbox."""
+    if inbox.channel_type != "Channel::Whatsapp" or inbox.channel_id is None:
+        return None
+    channel = await session.get(WhatsappChannel, inbox.channel_id)
+    if channel is None or channel.provider != WHATSAPP_PROVIDER_CLOUD:
+        return None
+    return channel
 
 
 async def _portfolio_inboxes(

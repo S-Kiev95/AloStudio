@@ -78,6 +78,8 @@ export const campaigns: Strings<typeof es> = {
       "Paused: {sent} of {total}. The daily WhatsApp limit ({limit}) is full; it continues on {when}.",
     waitingSoon:
       "Paused: {sent} of {total}. The daily WhatsApp limit ({limit}) is full; it continues when there's room.",
+    blocked:
+      "Paused: {sent} of {total}. Meta blocked sending from this number; it continues once Meta lifts the block.",
   },
   typeLong: {
     ongoing: "Ongoing (web widget)",
