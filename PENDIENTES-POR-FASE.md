@@ -1763,13 +1763,19 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   lo que está en pantalla y lo manda como PDF (`presupuesto-N.pdf`, con el
   título como texto) a la conversación de su oportunidad o, si no tiene, a la
   más reciente del contacto; un borrador pasa a enviado. El PDF lo arma el
-  servidor con `fpdf2` (dependencia nueva: en staging y CTC hay que
-  instalarla con `.venv/bin/pip install "fpdf2>=2.8"`), con DejaVu Sans si
+  servidor con `fpdf2` (dependencia nueva: en staging ya está; en CTC hay
+  que instalarla. La venv no tiene pip: `~/.local/bin/uv pip install
+  --python .venv/bin/python "fpdf2>=2.8"`), con DejaVu Sans si
   está (staging la tiene) y en el idioma del panel de quien lo manda.
   `POST /crm/quotes/{id}/send`; lógica en `app/domains/crm/quote_pdf.py` y
   `quotes.send_quote`. **Para el agente A:** en
   `whatsapp/cloud_provider.py` un documento con título que termina en su
   extensión sale con ese nombre (antes, `<id del mensaje>.pdf`).
+  **Probado con Meta real el 2026-12-08** (staging, presupuesto N.º 1 a
+  TestWhatsapp): llegó como `presupuesto-1.pdf` con el texto, cuentas, acentos
+  y descripción larga bien. La fecha del PDF salía con la hora del servidor
+  (Europa): ahora usa la zona de la cuenta, como las predicciones
+  (`forecasts.series.account_timezone`).
 
 ## F12. Grafos
 

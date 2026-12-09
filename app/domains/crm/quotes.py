@@ -9,7 +9,7 @@ that opportunity's value to the quote's total.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -404,6 +404,18 @@ async def present_quotes(session: AsyncSession, rows: list[CrmQuote]) -> list[di
     return out
 
 
+async def _account_today(session: AsyncSession, account: Any) -> date | None:
+    """Today where the account works, not where the server runs (Europe):
+    a quote sent at night in Uruguay must not carry tomorrow's date."""
+    if account is None:
+        return None
+    from zoneinfo import ZoneInfo
+
+    from app.domains.forecasts.series import account_timezone
+
+    return datetime.now(ZoneInfo(await account_timezone(session, account))).date()
+
+
 async def send_quote(
     session: AsyncSession,
     *,
@@ -440,6 +452,7 @@ async def send_quote(
         issuer=account.name if account else None,
         contact_name=contact.name if contact else None,
         locale=locale,
+        today=await _account_today(session, account),
     )
     name = quote_pdf.filename(quote, locale)
     stored = await store_upload_blob(
