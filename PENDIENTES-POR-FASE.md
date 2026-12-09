@@ -506,6 +506,18 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     Funnel. Regla de ufw (la corrió el dueño): `allow in on br-2c83fa54e3e1
     to 172.18.0.1 port 8088 proto tcp`. El Funnel sigue andando igual.
   - Probado: login, `/privacidad`, `/terminos` y webhooks por el dominio.
+  - **2026-12-09, más tarde:** dominio confirmado ante Hostinger (email de
+    verificación del titular), buzón `ezequiel@sideradev.com` creado (MX, SPF,
+    DKIM y DMARC públicos) y `sideradev.com` **verificado en Search Console**
+    como propiedad de dominio (TXT `google-site-verification` en Hostinger,
+    no borrarlo) con la cuenta de Google del proyecto «AloStudio» de Cloud.
+  - Para pedir la verificación de la app de Google falta: pasar
+    `APP_BASE_URL` de staging a `https://alostudio.sideradev.com` (las URLs
+    de retorno de todas las redes salen de ahí, así que antes hay que sumar
+    la URL nueva en Google, TikTok, LinkedIn, X y Slack), cambiar en
+    Información de la marca la página principal, privacidad y términos al
+    dominio nuevo, sumar `sideradev.com` como dominio autorizado y mandar la
+    revisión de los permisos de YouTube (justificación y video de uso).
   - **Falta:** que el dueño confirme el dominio (email de verificación del
     titular) y cree el buzón; después, Search Console (TXT) y la verificación
     de Google con este dominio; pasar `APP_BASE_URL`, el cable y las URLs de
