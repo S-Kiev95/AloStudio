@@ -39,6 +39,13 @@ const NAME_STATUS: Record<string, { labelKey: MessageKey; tone: Tone }> = {
   NONE: { labelKey: "whatsapp.numberStatus.nameStatus.none", tone: "neutral" },
 };
 
+// F5: whether Meta lets the number send (its ``health_status``).
+const CAN_SEND: Record<string, { labelKey: MessageKey; tone: Tone }> = {
+  AVAILABLE: { labelKey: "whatsapp.numberStatus.canSend.available", tone: "good" },
+  LIMITED: { labelKey: "whatsapp.numberStatus.canSend.limited", tone: "warn" },
+  BLOCKED: { labelKey: "whatsapp.numberStatus.canSend.blocked", tone: "bad" },
+};
+
 const CONNECTION: Record<string, { labelKey: MessageKey; tone: Tone }> = {
   CONNECTED: { labelKey: "whatsapp.numberStatus.connection.connected", tone: "good" },
   PENDING: { labelKey: "whatsapp.numberStatus.connection.pending", tone: "warn" },
@@ -101,8 +108,8 @@ function Fact({
   );
 }
 
-/** The number's state on Meta: who it shows as, its quality and how many
- *  new conversations a day it may start. */
+/** The number's state on Meta: who it shows as, whether it may send, its
+ *  quality and how many new conversations a day it may start. */
 export function NumberStatusPanel({
   accountId,
   inboxId,
@@ -131,6 +138,8 @@ export function NumberStatusPanel({
   const quality = QUALITY[(s.quality_rating ?? "").toUpperCase()];
   const name = NAME_STATUS[(s.name_status ?? "").toUpperCase()];
   const connection = CONNECTION[(s.status ?? "").toUpperCase()];
+  const canSend = CAN_SEND[s.health?.can_send ?? ""];
+  const problems = s.health?.problems ?? [];
   const emptyLabel = t("whatsapp.common.noData");
 
   return (
@@ -156,13 +165,20 @@ export function NumberStatusPanel({
         </Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Fact
           title={t("whatsapp.numberStatus.connectionTitle")}
           value={connection ? t(connection.labelKey) : s.status}
           emptyLabel={emptyLabel}
           tone={connection?.tone}
           hint={t("whatsapp.numberStatus.connectionHint")}
+        />
+        <Fact
+          title={t("whatsapp.numberStatus.canSendTitle")}
+          value={canSend ? t(canSend.labelKey) : null}
+          emptyLabel={emptyLabel}
+          tone={canSend?.tone}
+          hint={t("whatsapp.numberStatus.canSendHint")}
         />
         <Fact
           title={t("whatsapp.numberStatus.qualityTitle")}
@@ -190,7 +206,21 @@ export function NumberStatusPanel({
         />
       </div>
 
-      {quality?.tone === "bad" || connection?.tone === "bad" ? (
+      {canSend && canSend.tone !== "good" ? (
+        <p
+          role="alert"
+          className={cn(
+            "rounded-lg border px-3 py-2 text-sm",
+            canSend.tone === "bad" ? "border-danger text-danger" : "border-warning text-warning",
+          )}
+        >
+          {t(
+            canSend.tone === "bad"
+              ? "whatsapp.numberStatus.blockedAlert"
+              : "whatsapp.numberStatus.limitedAlert",
+          )}
+        </p>
+      ) : quality?.tone === "bad" || connection?.tone === "bad" ? (
         <p
           role="alert"
           className="rounded-lg border border-danger px-3 py-2 text-sm text-danger"
@@ -198,6 +228,28 @@ export function NumberStatusPanel({
           {t("whatsapp.numberStatus.problemAlert")}
         </p>
       ) : null}
+
+      {problems.length > 0 ? (
+        <div className="rounded-xl border border-glass bg-surface p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-fg-muted">
+            {t("whatsapp.numberStatus.metaSays")}
+          </p>
+          <ul className="mt-2 space-y-2">
+            {problems.map((problem, i) => (
+              <li key={i} className="text-sm text-fg">
+                <span lang="en">{problem.description}</span>
+                {problem.solution ? (
+                  <span className="mt-0.5 block text-xs text-fg-muted">
+                    {t("whatsapp.numberStatus.whatToDo")} <span lang="en">{problem.solution}</span>
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <p className="text-xs text-fg-muted">{t("whatsapp.numberStatus.watchNote")}</p>
     </div>
   );
 }

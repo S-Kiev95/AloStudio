@@ -92,8 +92,9 @@ async def audience_summary_endpoint(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     """How many contacts the audience reaches, how many stay out (blocked,
-    or asked for no campaigns) and, from the inbox's past campaigns, how
-    many may answer (F18)."""
+    or asked for no campaigns), from the inbox's past campaigns how many
+    may answer (F18) and, for WhatsApp, the days its daily limit makes
+    the send take (F5)."""
     assert ctx.account.id is not None
     inbox = await session.get(Inbox, body.inbox_id)
     if inbox is None or inbox.account_id != ctx.account.id:
@@ -110,6 +111,12 @@ async def audience_summary_endpoint(
         account_id=ctx.account.id,
         inbox_id=body.inbox_id,
         recipients=summary["recipients"],
+    )
+    # F5: a WhatsApp Cloud number sends within its portfolio's daily limit.
+    from app.domains.whatsapp.number_health import daily_limit_estimate
+
+    summary["daily_limit"] = await daily_limit_estimate(
+        session, inbox, recipients=summary["recipients"]
     )
     return summary
 

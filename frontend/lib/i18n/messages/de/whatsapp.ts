@@ -40,10 +40,10 @@ export const whatsapp = {
       "Wenn nicht Verbunden angezeigt wird, werden keine Nachrichten gesendet: prüfe es im Meta WhatsApp Manager.",
     qualityTitle: "Qualität",
     qualityHint:
-      "Sinkt, wenn viele Kontakte Nachrichten blockieren oder melden. Bei niedriger Qualität kann Meta die Nummer einschränken.",
+      "Sie sinkt, wenn viele Kontakte die Nachrichten blockieren oder melden. Sie senkt das Tageslimit nicht mehr, aber bleibt sie niedrig, kann Meta das Konto einschränken.",
     limitTitle: "Tageslimit",
     limitHint:
-      "Wie viele neue Unterhaltungen du in 24 Std. mit Vorlagen starten kannst. Steigt bei guter Qualität automatisch.",
+      "Wie viele neue Kontakte du in 24 Std. mit Vorlagen anschreiben kannst, über alle Nummern deines Unternehmens. Große Kampagnen halten es von selbst ein: Ist es erreicht, geht es weiter, sobald wieder Platz ist.",
     displayNameTitle: "Anzeigename",
     displayNameHint:
       "Der Name, den Kontakte oben im Chat sehen. Änderung im Meta WhatsApp Manager.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "Meta hat ein Problem bei dieser Nummer gemeldet. Warte vor einem Broadcast, bis die Qualität wieder steigt, sonst droht eine Sperre.",
     unlimited: "Unbegrenzt",
     perDay: "{count} neue Kontakte pro Tag",
+    canSendTitle: "Kann senden",
+    canSendHint:
+      "Meta prüft die Nummer, dein WhatsApp-Konto und dein Unternehmen: Ist eines davon eingeschränkt oder gesperrt, gehen keine Nachrichten raus.",
+    blockedAlert:
+      "Meta lässt diese Nummer keine Nachrichten senden. Unten stehen der Grund und was zu tun ist.",
+    limitedAlert:
+      "Meta hat diese Nummer eingeschränkt: Manche Nachrichten gehen eventuell nicht raus. Unten steht der Grund.",
+    metaSays: "Was Meta sagt",
+    whatToDo: "Was zu tun ist:",
+    watchNote:
+      "Wir prüfen die Nummer stündlich und informieren die Administratoren, wenn die Qualität sinkt, sich das Limit ändert oder Meta sie einschränkt.",
+    canSend: {
+      available: "Ja",
+      limited: "Eingeschränkt",
+      blocked: "Gesperrt",
+    },
     quality: {
       high: "Hoch",
       medium: "Mittel",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "Noch keine Broadcasts über diese Nummer.",
     statusSent: "Gesendet",
     statusScheduled: "Geplant",
-    cancelConfirm: "Diesen geplanten Broadcast abbrechen?",
+    statusSending: "Wird gesendet",
+    statusPaused: "Pausiert",
+    cancelConfirm:
+      "Diesen Broadcast abbrechen? Er wird an niemanden mehr gesendet.",
     dialogTitle: "Neuer Broadcast",
     createError: "Broadcast konnte nicht erstellt werden.",
     titleLabel: "Name des Broadcasts",

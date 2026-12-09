@@ -40,10 +40,10 @@ export const whatsapp = {
       "If it does not say Connected, messages will not go out: check it in Meta's WhatsApp Manager.",
     qualityTitle: "Quality",
     qualityHint:
-      "Drops when many contacts block or report messages. With low quality, Meta may limit the number.",
+      "It drops when many contacts block or report your messages. It no longer lowers the daily limit, but if it stays low Meta may restrict the account.",
     limitTitle: "Daily limit",
     limitHint:
-      "How many new conversations you can start with templates in 24 h. Increases automatically if you send volume with good quality.",
+      "How many new contacts you can message with templates in 24 h, across all your business's numbers. Large campaigns respect it on their own: when it fills up, they continue when there's room.",
     displayNameTitle: "Display name",
     displayNameHint:
       "The name contacts see at the top of the chat. Changed in Meta's WhatsApp Manager.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "Meta flagged an issue with this number. Before sending a broadcast, wait until quality recovers: sending more can lead to a block.",
     unlimited: "Unlimited",
     perDay: "{count} new contacts per day",
+    canSendTitle: "Can send",
+    canSendHint:
+      "Meta checks the number, your WhatsApp account and your business: if any of them is limited or blocked, messages don't go out.",
+    blockedAlert:
+      "Meta doesn't let this number send messages. Below is the reason it gives and what to do.",
+    limitedAlert:
+      "Meta limited this number: some messages may not go out. Below is the reason it gives.",
+    metaSays: "What Meta says",
+    whatToDo: "What to do:",
+    watchNote:
+      "We check the number every hour and tell the administrators if its quality drops, the limit changes or Meta limits it.",
+    canSend: {
+      available: "Yes",
+      limited: "Limited",
+      blocked: "Blocked",
+    },
     quality: {
       high: "High",
       medium: "Medium",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "No broadcasts from this number yet.",
     statusSent: "Sent",
     statusScheduled: "Scheduled",
-    cancelConfirm: "Cancel this scheduled broadcast?",
+    statusSending: "Sending",
+    statusPaused: "Paused",
+    cancelConfirm:
+      "Cancel this broadcast? It won't be sent to anyone else.",
     dialogTitle: "New broadcast",
     createError: "Could not create the broadcast.",
     titleLabel: "Broadcast name",

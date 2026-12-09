@@ -20,7 +20,8 @@ export type NotificationType =
   | "usage_limit"
   | "conversation_volume"
   | "data_export"
-  | "scheduled_message_failed";
+  | "scheduled_message_failed"
+  | "whatsapp_number_health";
 
 export type NotificationActor = {
   id: number;
@@ -82,6 +83,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   conversation_volume: "notifications.types.conversation_volume",
   data_export: "notifications.types.data_export",
   scheduled_message_failed: "notifications.types.scheduled_message_failed",
+  whatsapp_number_health: "notifications.types.whatsapp_number_health",
 };
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
@@ -96,7 +98,19 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "conversation_volume",
   "data_export",
   "scheduled_message_failed",
+  "whatsapp_number_health",
 ];
+
+/** F5: what changed on the WhatsApp number (``meta.kind``). */
+const NUMBER_HEALTH_LABELS: Record<string, MessageKey> = {
+  quality_down: "notifications.types.whatsapp_number_health_quality_down",
+  quality_up: "notifications.types.whatsapp_number_health_quality_up",
+  limit_down: "notifications.types.whatsapp_number_health_limit_down",
+  limit_up: "notifications.types.whatsapp_number_health_limit_up",
+  send_blocked: "notifications.types.whatsapp_number_health_send_blocked",
+  send_limited: "notifications.types.whatsapp_number_health_send_limited",
+  send_ok: "notifications.types.whatsapp_number_health_send_ok",
+};
 
 /** What a notification is called: its type, except a spend cap the
  *  forecast says the month will reach (F18), which hasn't happened yet. */
@@ -115,6 +129,11 @@ export function notificationLabelKey(
   // F19: the account's data export, when it could not be prepared.
   if (n.notification_type === "data_export" && n.meta?.status === "failed") {
     return "notifications.types.data_export_failed";
+  }
+  // F5: the WhatsApp number got worse or recovered on Meta.
+  if (n.notification_type === "whatsapp_number_health") {
+    const kind = String(n.meta?.kind ?? "");
+    if (kind in NUMBER_HEALTH_LABELS) return NUMBER_HEALTH_LABELS[kind];
   }
   return n.notification_type in NOTIFICATION_TYPE_LABELS
     ? NOTIFICATION_TYPE_LABELS[n.notification_type]
@@ -140,7 +159,8 @@ export function notificationDetail(
   if (n.primary_actor_type === "DataExport") {
     return typeof n.meta?.title === "string" && n.meta.title ? n.meta.title : null;
   }
-  const shown = ["CrmActivity", "UsageLimit", "AccountSubscription"];
+  // F5: the WhatsApp number's inbox name.
+  const shown = ["CrmActivity", "UsageLimit", "AccountSubscription", "Inbox"];
   return shown.includes(n.primary_actor_type ?? "") && typeof n.meta?.title === "string"
     ? n.meta.title
     : null;
@@ -149,7 +169,8 @@ export function notificationDetail(
 /** Where a notification leads: its conversation, or the task list for a CRM
  *  task that fell due. */
 export function notificationHref(
-  n: Pick<Notification, "primary_actor" | "primary_actor_type">,
+  n: Pick<Notification, "primary_actor" | "primary_actor_type"> &
+    Partial<Pick<Notification, "primary_actor_id">>,
   accountId: string,
 ): string | undefined {
   if (n.primary_actor_type === "CrmActivity") return `/accounts/${accountId}/tasks`;
@@ -162,6 +183,10 @@ export function notificationHref(
   if (n.primary_actor_type === "Account") return `/accounts/${accountId}/reports`;
   // F19: the account's data export, to download it or see why it failed.
   if (n.primary_actor_type === "DataExport") return `/accounts/${accountId}/settings/data_export`;
+  // F5: the WhatsApp number's tab, where Meta's reason shows.
+  if (n.primary_actor_type === "Inbox" && n.primary_actor_id != null) {
+    return `/accounts/${accountId}/whatsapp?inbox=${n.primary_actor_id}&tab=numero`;
+  }
   return n.primary_actor?.display_id != null
     ? `/accounts/${accountId}/conversations/${n.primary_actor.display_id}`
     : undefined;

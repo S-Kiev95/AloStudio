@@ -55,6 +55,11 @@ def _push_payload(
         and (getattr(notification, "meta", None) or {}).get("status") == "failed"
     ):
         title_key = f"push.title.{type_str}_failed"  # F19: the data export failed
+    elif getattr(notification, "primary_actor_type", None) == "Inbox":
+        # F5: what changed on the WhatsApp number.
+        kind = (getattr(notification, "meta", None) or {}).get("kind") or ""
+        if f"push.title.{type_str}_{kind}" in CATALOGS[DEFAULT_LOCALE]:
+            title_key = f"push.title.{type_str}_{kind}"
     if title_key not in CATALOGS[DEFAULT_LOCALE]:
         title_key = "push.title.default"
     title = t(locale, title_key)
@@ -92,6 +97,14 @@ def _push_payload(
         body = str((notification.meta or {}).get("title", ""))
         base = get_settings().app_base_url.rstrip("/")
         url = f"{base}/accounts/{notification.account_id}/settings/data_export"
+    elif notification.primary_actor_type == "Inbox":
+        # F5: the WhatsApp number, and its tab in WhatsApp.
+        body = str((notification.meta or {}).get("title", ""))
+        base = get_settings().app_base_url.rstrip("/")
+        url = (
+            f"{base}/accounts/{notification.account_id}"
+            f"/whatsapp?inbox={notification.primary_actor_id}&tab=numero"
+        )
     return json.dumps(
         {"title": title, "body": body, "url": url}, ensure_ascii=False
     ).encode("utf-8")

@@ -118,6 +118,27 @@ async def _already_sent(
     return row is not None
 
 
+async def reached_contact_ids(session: AsyncSession, campaign: Campaign) -> set[int]:
+    """The contacts of the campaign's inbox it already messaged: what
+    :func:`_already_sent` tells one by one, for a whole audience at once
+    (a send paced over several ticks goes on with the rest, F5)."""
+    rows = (
+        await session.exec(
+            select(ContactInbox.contact_id)
+            .join(Conversation, Conversation.contact_inbox_id == ContactInbox.id)  # type: ignore[arg-type]
+            .join(Message, Message.conversation_id == Conversation.id)  # type: ignore[arg-type]
+            .where(
+                ContactInbox.inbox_id == campaign.inbox_id,
+                Message.inbox_id == campaign.inbox_id,
+                Message.additional_attributes["campaign_id"].astext
+                == str(campaign.id),
+            )
+            .distinct()
+        )
+    ).all()
+    return {contact_id for contact_id in rows if contact_id is not None}
+
+
 def _names(contact: Contact | None) -> dict[str, str]:
     full = (contact.name or "").strip() if contact is not None else ""
     return {"{nombre}": full, "{primer_nombre}": full.split(" ")[0] if full else ""}

@@ -44,6 +44,8 @@ export const campaigns: Strings<typeof es> = {
     audience: "Público (etiquetas)",
     noLabelsAll: "Sem etiquetas selecionadas, a campanha é enviada para toda a base.",
     reaches: "Chega a {n} contatos.",
+    dailyLimitDays:
+      "Seu limite diário do WhatsApp é de {limit} contatos novos: o envio vai sair aos poucos, em cerca de {days} dias.",
     leftOut: "Ficam de fora {blocked} bloqueados e {out} que pediram para não receber campanhas.",
     triggerRules: "Regras do gatilho",
     urlPattern: "Padrão de URL",
@@ -70,6 +72,13 @@ export const campaigns: Strings<typeof es> = {
   inactive: "Inativa",
   deleteConfirm: "Excluir a campanha \"{title}\"?",
   scheduledAt: "Agendada {when}",
+  progress: {
+    sending: "Enviando: {sent} de {total}",
+    waiting:
+      "Em pausa: {sent} de {total}. O limite diário do WhatsApp ({limit}) se esgotou; continua em {when}.",
+    waitingSoon:
+      "Em pausa: {sent} de {total}. O limite diário do WhatsApp ({limit}) se esgotou; continua quando houver espaço.",
+  },
   typeLong: {
     ongoing: "Contínua (widget web)",
     oneOff: "Pontual (agendada)",

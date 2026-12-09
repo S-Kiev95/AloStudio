@@ -82,6 +82,10 @@ async def phone_status(channel: WhatsappChannel) -> dict[str, Any]:
             continue
         if extra.get(field) is not None:
             data[field] = extra[field]
+    try:
+        health = await _graph_call(channel, "GET", pnid, params={"fields": "health_status"})
+    except ChatwootHTTPException:
+        health = {}
     throughput = data.get("throughput")
     limit = data.get("whatsapp_business_manager_messaging_limit") or data.get(
         "messaging_limit_tier"
@@ -97,6 +101,54 @@ async def phone_status(channel: WhatsappChannel) -> dict[str, Any]:
         "code_verification_status": data.get("code_verification_status"),
         "throughput": throughput.get("level") if isinstance(throughput, dict) else None,
         "platform_type": data.get("platform_type"),
+        "health": parse_health_status(health.get("health_status")),
+    }
+
+
+SEND_STATES = ("AVAILABLE", "LIMITED", "BLOCKED")
+_MAX_PROBLEMS = 5
+
+
+def parse_health_status(raw: Any) -> dict[str, Any] | None:
+    """Whether the number can send, from Meta's ``health_status``.
+
+    Meta checks the number, its WhatsApp account, the business portfolio
+    and the app; any of them LIMITED or BLOCKED holds the number back, so
+    the worst one wins (Meta's own summary has read AVAILABLE with an
+    entity limited). ``problems`` carries Meta's explanation and fix of
+    each (in English, as Meta writes them); ``business_id`` is the
+    portfolio, which shares one daily limit among all its numbers."""
+    if not isinstance(raw, dict):
+        return None
+    states = [raw.get("can_send_message")]
+    problems: list[dict[str, str | None]] = []
+    business_id: str | None = None
+    for entity in raw.get("entities") or []:
+        if not isinstance(entity, dict):
+            continue
+        states.append(entity.get("can_send_message"))
+        if entity.get("entity_type") == "BUSINESS" and entity.get("id"):
+            business_id = str(entity["id"])
+        for error in entity.get("errors") or []:
+            if isinstance(error, dict) and error.get("error_description"):
+                problems.append(
+                    {
+                        "description": str(error["error_description"]),
+                        "solution": str(error.get("possible_solution") or "") or None,
+                    }
+                )
+        for info in entity.get("additional_info") or []:
+            if isinstance(info, str) and info.strip():
+                problems.append({"description": info.strip(), "solution": None})
+    known = [s for s in states if s in SEND_STATES]
+    unique: list[dict[str, str | None]] = []
+    for problem in problems:
+        if problem not in unique:
+            unique.append(problem)
+    return {
+        "can_send": max(known, key=SEND_STATES.index) if known else None,
+        "problems": unique[:_MAX_PROBLEMS],
+        "business_id": business_id,
     }
 
 

@@ -13,6 +13,9 @@ import {
   type AudienceEntry,
   type Campaign,
   type CampaignRecipient,
+  campaignProgressText,
+  dailyLimitNote,
+  useAudienceSummary,
   useCampaignAnalytics,
   useCampaignRecipients,
   useCampaigns,
@@ -77,6 +80,7 @@ function NewBroadcastForm({
   onDone: () => void;
 }) {
   const t = useT();
+  const intlTag = useIntlTag();
   const templatesQ = useWhatsappTemplates(accountId, inboxId, true);
   const labelsQ = useLabels(accountId);
   const create = useCreateCampaign(accountId);
@@ -98,6 +102,13 @@ function NewBroadcastForm({
     !templateHeaderReady(template, headerFile, headerVar);
   const noAudience = audienceKind === "labels" && labelIds.size === 0;
   const noDate = when === "later" && !scheduledAt;
+  const audience: AudienceEntry[] =
+    audienceKind === "inbox"
+      ? [{ type: "Inbox" }]
+      : Array.from(labelIds).map((id) => ({ type: "Label", id }));
+  // How many it reaches and, within Meta's daily limit, how long it takes (F5).
+  const summary = useAudienceSummary(accountId, noAudience ? null : inboxId, audience);
+  const dailyNote = summary.data ? dailyLimitNote(summary.data, t, intlTag) : null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -106,10 +117,6 @@ function NewBroadcastForm({
     const body: Record<string, string> = {};
     for (const n of template.variables) body[String(n)] = (vars[String(n)] ?? "").trim();
     const header = templateHeaderParams(template, headerFile, headerVar);
-    const audience: AudienceEntry[] =
-      audienceKind === "inbox"
-        ? [{ type: "Inbox" }]
-        : Array.from(labelIds).map((id) => ({ type: "Label", id }));
     try {
       await create.mutateAsync({
         title: title.trim() || template.name,
@@ -295,6 +302,14 @@ function NewBroadcastForm({
               />
               {t("whatsapp.broadcasts.audienceInbox")}
             </label>
+            {summary.data ? (
+              <p role="status" className="pl-6 text-xs text-fg-muted">
+                {t("campaigns.form.reaches", {
+                  n: summary.data.recipients.toLocaleString(intlTag),
+                })}
+                {dailyNote ? ` ${dailyNote}` : ""}
+              </p>
+            ) : null}
           </fieldset>
 
           <fieldset className="space-y-2">
@@ -531,6 +546,9 @@ export function BroadcastsPanel({
             const done = c.campaign_status === "completed";
             const tpl = (c.template_params?.name as string | undefined) ?? "";
             const expanded = open === c.display_id;
+            // F5: a big send goes out over hours or days, within Meta's daily limit.
+            const progress = campaignProgressText(c, t, intlTag);
+            const paused = c.progress?.state === "waiting_limit";
             return (
               <li key={c.display_id}>
                 <div className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -554,6 +572,9 @@ export function BroadcastsPanel({
                         {tpl ? " · " : ""}
                         {formatDate(c.scheduled_at, intlTag)}
                       </span>
+                      {progress && !done ? (
+                        <span className="block text-xs text-fg-muted">{progress}</span>
+                      ) : null}
                     </span>
                   </button>
                   <span
@@ -564,7 +585,13 @@ export function BroadcastsPanel({
                   >
                     {done
                       ? t("whatsapp.broadcasts.statusSent")
-                      : t("whatsapp.broadcasts.statusScheduled")}
+                      : progress
+                        ? t(
+                            paused
+                              ? "whatsapp.broadcasts.statusPaused"
+                              : "whatsapp.broadcasts.statusSending",
+                          )
+                        : t("whatsapp.broadcasts.statusScheduled")}
                   </span>
                   {!done ? (
                     <Button
