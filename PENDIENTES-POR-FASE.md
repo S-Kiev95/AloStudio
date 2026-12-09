@@ -185,7 +185,7 @@ anota en esta sección y lo decide el dueño.
 | F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). Falta también la landing de precios y pasar Polar a producción (página de precios y producción de Polar: **para Carbon**, decidido por el dueño el 2026-12-01) |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok espera el correo de empresa |
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios (**más adelante**, dueño 2026-12-01) |
-| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): falta probarlos con un chat real. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real |
+| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): falta probarlos con un chat real. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en la rama `feat/f5-calidad-ritmo` (2026-12-08, migración `8c5228f8a7a4`): falta pasarlo a develop y staging y probarlo con Meta real |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
@@ -632,10 +632,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   portfolio CTC Salto, darle el catálogo al usuario del sistema y pegar
   ID + token en CRM → Productos. En develop se probó entero con el catálogo
   "AloStudio develop (prueba)" (1416439070648332, portfolio Skiev Dev).
-- Pendiente: avisos cuando Meta baja la calidad del número (webhooks
-  `phone_number_quality_update` y `account_update`, hay que suscribirlos);
-  ritmo de envío según el límite diario en envíos grandes. (Textos de la
-  sección traducidos a los 7 idiomas en `feat/neon-ux`, 2026-11-23.)
+- Textos de la sección traducidos a los 7 idiomas en `feat/neon-ux`
+  (2026-11-23). El aviso de calidad y el ritmo de los envíos, que estaban
+  pendientes acá, se hicieron el 2026-12-08 (ver el último punto).
 - Ideas del dueño para envíos masivos (2026-11-13, para otro día):
   variables que tomen atributos de entidades (ej. `{{1}}` el nombre del
   contacto y `{{2}}` la fecha de su turno en la Agenda, o datos del CRM) y
@@ -718,6 +717,43 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   reenvía como `header_handle` la URL del ejemplo que da Meta al
   sincronizar: si Meta no la acepta, se ve su mensaje y hay que elegir el
   ejemplo de nuevo).
+- **Aviso de calidad del número y ritmo de los envíos masivos — en la rama
+  `feat/f5-calidad-ritmo` (2026-12-08), falta pasarlo a develop y
+  staging.** Desde octubre de 2025 la calidad ya no baja el límite diario:
+  el límite (contactos nuevos en 24 h: 250, 2.000, 10.000, 100.000 o sin
+  límite) es del portfolio de negocio y lo comparten todos sus números, y
+  si se puede mandar lo dice `health_status` (`can_send_message` del
+  número, la cuenta de WhatsApp, el negocio y la app). En vez de suscribir
+  webhooks, el worker lo lee cada hora (`check_whatsapp_numbers_task`,
+  minuto 52): la calidad, el límite y si puede mandar quedan en
+  `provider_config["number_health"]` del canal, y si algo empeora o se
+  recupera les avisa a los administradores (aviso 15
+  `whatsapp_number_health`, también por correo y push; un cambio de límite
+  del portfolio se avisa una sola vez). La pestaña **Número** muestra
+  «Puede mandar» y lo que dice Meta (el motivo y qué hacer, en inglés).
+  Los envíos masivos y las campañas puntuales respetan el límite: en cada
+  pasada del worker (cada 5 minutos, hasta 2 minutos de trabajo) mandan
+  contacto por contacto, guardando cada uno, y cuentan los contactos
+  nuevos de las últimas 24 h de todos los números del portfolio; si se
+  llena, el envío queda «En pausa» y sigue solo cuando hay lugar, aunque
+  pasen más de 3 días (`campaigns.progress`, migración `8c5228f8a7a4`
+  después de `e8a0c2e4f6b9`). La lista dice «Enviando: 120 de 300» o «En
+  pausa» con la hora en que sigue (se actualiza sola cada minuto mientras
+  sale), el formulario avisa en cuántos días sale (con la última lectura,
+  sin llamar a Meta) y cancelar un envío lo frena enseguida. La audiencia
+  se vuelve a calcular en cada pasada: quien entra a una de sus etiquetas
+  durante una pausa también lo recibe. Arreglado de paso: un envío
+  que pasaba los 5 minutos del worker se deshacía en la base después de
+  salir, y la pasada siguiente lo volvía a mandar. Código en
+  `app/domains/whatsapp/number_health.py`, `app/workers/scheduler.py`
+  (`_deliver_oneoff_campaign`) y
+  `frontend/components/whatsapp/number-status-panel.tsx`. Falta probarlo
+  con Meta real en staging (leer el estado de un número y un envío que
+  llene el límite). Quien ya tiene guardadas sus preferencias de avisos lo
+  ve en la campana, pero para recibirlo por correo o push tiene que
+  activarlo (como pasa con el 14). Sigue una limitación vieja: el
+  envío no le llega a un contacto que nunca le escribió a ese número (no
+  hay cómo crear su `ContactInbox` de WhatsApp).
 
 ## F6. Gastos por uso
 
