@@ -494,6 +494,24 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      definitivo: verificar el dominio en Search Console, publicar la marca y
      pedir la verificación de los permisos sensibles (justificación y video de
      uso). Para CTC además: sumar `ctcsalto.edu.uy` como dominio autorizado.
+- **Dominio propio (agente B, 2026-12-09): `alostudio.sideradev.com`.** El
+  dueño compró `sideradev.com` en Hostinger (cuenta eviera995) con el plan
+  Starter Business Email. El dominio principal va a otra VPS; el subdominio
+  queda en la de AloStudio (`vmi3426238`, IP pública 79.143.191.181):
+  - DNS: registro A `alostudio` → 79.143.191.181. El paso de correo de
+    Hostinger cargó MX, SPF, DKIM (3 CNAME) y DMARC (`p=none`).
+  - Servidor: ruta en `~/proxy/traefik/alostudio.yml` (Let's Encrypt) hacia
+    `~/alostudio-edge`, un nginx con la red del host que escucha en
+    172.18.0.1:8088 (IP interna de `alicia_proxy`) y repite las rutas del
+    Funnel. Regla de ufw (la corrió el dueño): `allow in on br-2c83fa54e3e1
+    to 172.18.0.1 port 8088 proto tcp`. El Funnel sigue andando igual.
+  - Probado: login, `/privacidad`, `/terminos` y webhooks por el dominio.
+  - **Falta:** que el dueño confirme el dominio (email de verificación del
+    titular) y cree el buzón; después, Search Console (TXT) y la verificación
+    de Google con este dominio; pasar `APP_BASE_URL`, el cable y las URLs de
+    retorno de Google, TikTok y Meta al dominio nuevo cuando se decida; y con
+    el correo de empresa, el registro de TikTok Business Messaging y la
+    Community Management API de LinkedIn (página de empresa).
 
 ## F4. Herramientas que le faltan al MCP
 
