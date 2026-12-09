@@ -728,6 +728,40 @@ privacidad menciona los 12 meses y la exportación.
 faster-whisper), F2 (planes), F11 (CRM) y el agente de IA. El grafo de
 conocimiento de F12 puede armarse después a partir de estos documentos.
 
+## F20. Encuestas y sorteos por WhatsApp (idea, para planificar)
+
+Idea del dueño del 2026-12-08: que las cuentas manden encuestas por
+WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
+
+- **Encuestas, primera etapa (lo más simple y lo más usado):** una pregunta
+  con botones de respuesta (hasta 3) o con una lista (hasta 10 opciones),
+  dentro de la conversación. Fuera de las 24 h tiene que salir como
+  plantilla con botones (categoría marketing, Meta la cobra: va a Gastos,
+  F6) y se puede mandar a una lista de contactos con los envíos de F5.
+- **Respuestas:** llegan como mensajes; se guardan por encuesta y por
+  contacto (atributo del contacto o etiqueta, a elección) y se ven en un
+  reporte con el conteo por opción y la lista de quién contestó qué.
+  Exportar a planilla como el resto de los reportes.
+- **Encuestas largas, segunda etapa:** WhatsApp Flows (formularios de
+  varias pantallas dentro de WhatsApp, con texto, fechas y opción
+  múltiple). Sirve también para juntar datos de inscripción. Hay que
+  probarlo con Meta real antes de comprometerse.
+- **Sorteos:** crear el sorteo con fecha de cierre; se participa con un
+  botón, una palabra clave por WhatsApp o un comentario en Instagram (los
+  comentarios ya entran a la Bandeja); se junta la lista sin repetidos; al
+  cerrar, el sistema elige al azar y guarda cómo eligió (semilla, lista y
+  hora) para poder mostrarlo; se le avisa al ganador por el chat.
+- **Antes de construir sorteos:** revisar las reglas de Meta para
+  concursos y promociones en WhatsApp e Instagram, y si en Uruguay un
+  sorteo promocional necesita autorización. No está confirmado; averiguarlo
+  antes de ofrecerlo a clientes.
+- **Orden sugerido:** encuestas con botones → reporte de respuestas →
+  Flows → sorteos.
+
+**Se apoya en:** F5 (plantillas y envíos), F6 (gastos), F11 (CRM:
+atributos y etiquetas del contacto), F3 (comentarios de Instagram) y los
+reportes.
+
 ## Descartado
 
 - **Consultas de Telegram respondidas por el bot de Meta** (2026-11-09): se
