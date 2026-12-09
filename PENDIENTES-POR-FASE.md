@@ -1773,9 +1773,9 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   extensión sale con ese nombre (antes, `<id del mensaje>.pdf`).
   **Probado con Meta real el 2026-12-08** (staging, presupuesto N.º 1 a
   TestWhatsapp): llegó como `presupuesto-1.pdf` con el texto, cuentas, acentos
-  y descripción larga bien. Detalle: la fecha del PDF sale con la hora del
-  servidor (Europa), no la de la cuenta: a la noche en Uruguay dice el día
-  siguiente.
+  y descripción larga bien. La fecha del PDF salía con la hora del servidor
+  (Europa): ahora usa la zona de la cuenta, como las predicciones
+  (`forecasts.series.account_timezone`).
 
 ## F12. Grafos
 

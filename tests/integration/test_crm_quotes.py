@@ -190,7 +190,10 @@ async def test_a_quote_goes_as_a_pdf_in_the_conversation(client, db_session, mon
     owner, h = await _seed(db_session, "-q5")
     contact = Contact(account_id=owner.account.id, name="Lucía Pérez")
     inbox = Inbox(
-        account_id=owner.account.id, name="WhatsApp", channel_type=CHANNEL_TYPE_WHATSAPP, channel_id=1
+        account_id=owner.account.id,
+        name="WhatsApp",
+        channel_type=CHANNEL_TYPE_WHATSAPP,
+        channel_id=1,
     )
     db_session.add_all([contact, inbox])
     await db_session.flush()
@@ -245,9 +248,7 @@ async def test_a_quote_goes_as_a_pdf_in_the_conversation(client, db_session, mon
 
 async def test_an_empty_quote_is_not_sent(client, db_session):  # noqa: F811
     owner, h = await _seed(db_session, "-q6")
-    quote = (
-        await client.post(f"{_base(owner)}/quotes", json={"title": "Vacío"}, headers=h)
-    ).json()
+    quote = (await client.post(f"{_base(owner)}/quotes", json={"title": "Vacío"}, headers=h)).json()
     from app.domains.conversations.models import Conversation
     from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox
 
@@ -269,3 +270,21 @@ async def test_an_empty_quote_is_not_sent(client, db_session):  # noqa: F811
         headers=h,
     )
     assert r.status_code == 422
+
+
+async def test_the_pdf_date_is_the_accounts_today(db_session, monkeypatch):
+    """At 01:00 in Europe it is still yesterday in Montevideo."""
+    from datetime import UTC, date, datetime
+
+    from app.domains.crm import quotes
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 9, 0, 30, tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(quotes, "datetime", _Clock)
+    owner, _ = await _seed(db_session, "-q6")
+    owner.account.custom_attributes = {"timezone": "America/Montevideo"}
+
+    assert await quotes._account_today(db_session, owner.account) == date(2026, 12, 8)
