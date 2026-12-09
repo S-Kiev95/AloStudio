@@ -53,15 +53,15 @@ export const whatsapp = {
     perDay: "{count} new contacts per day",
     canSendTitle: "Can send",
     canSendHint:
-      "Meta checks the number, your WhatsApp account and your business: if any of them is limited or blocked, messages don't go out.",
+      "Meta checks the number, your WhatsApp account and your business. If any of them is limited, some messages may not go out; if one is blocked, depending on the reason templates and broadcasts don't go out, or no messages at all.",
     blockedAlert:
-      "Meta doesn't let this number send messages. Below is the reason it gives and what to do.",
+      "Meta blocked sending from this number. Depending on the reason, it stops templates and broadcasts (which stay paused) or every message. Below is what Meta says and what to do.",
     limitedAlert:
       "Meta limited this number: some messages may not go out. Below is the reason it gives.",
     metaSays: "What Meta says",
     whatToDo: "What to do:",
     watchNote:
-      "We check the number every hour and tell the administrators if its quality drops, the limit changes or Meta limits it.",
+      "We check the number every hour and tell the administrators if its quality drops, the limit changes or Meta limits or blocks it. While it's blocked, broadcasts stay paused.",
     canSend: {
       available: "Yes",
       limited: "Limited",

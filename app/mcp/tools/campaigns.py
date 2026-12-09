@@ -33,7 +33,10 @@ def register(mcp: FastMCP) -> None:
     async def list_campaigns() -> dict[str, Any]:
         """The account's campaigns with their state (pending / completed),
         inbox, audience and schedule. ``id`` is the one the other campaign
-        tools take."""
+        tools take. ``progress`` tells how far a WhatsApp send got:
+        ``sending``, ``waiting_limit`` (the daily limit Meta gives the
+        business is full) or ``blocked`` (Meta blocks the number; it goes
+        on once the block is lifted)."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         rows = await campaign_service.list_campaigns(ctx.session, account_id=ctx.account.id)

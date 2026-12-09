@@ -546,9 +546,11 @@ export function BroadcastsPanel({
             const done = c.campaign_status === "completed";
             const tpl = (c.template_params?.name as string | undefined) ?? "";
             const expanded = open === c.display_id;
-            // F5: a big send goes out over hours or days, within Meta's daily limit.
+            // F5: a big send goes out over hours or days, within Meta's daily limit,
+            // and waits while Meta blocks the number.
             const progress = campaignProgressText(c, t, intlTag);
-            const paused = c.progress?.state === "waiting_limit";
+            const paused =
+              c.progress?.state === "waiting_limit" || c.progress?.state === "blocked";
             return (
               <li key={c.display_id}>
                 <div className="flex flex-wrap items-center gap-3 px-4 py-3">

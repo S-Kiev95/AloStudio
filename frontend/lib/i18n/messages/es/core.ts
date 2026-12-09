@@ -77,7 +77,7 @@ export const core = {
       whatsapp_number_health_quality_up: "Mejoró la calidad de un número de WhatsApp",
       whatsapp_number_health_limit_down: "Meta bajó tu límite diario de WhatsApp",
       whatsapp_number_health_limit_up: "Meta subió tu límite diario de WhatsApp",
-      whatsapp_number_health_send_blocked: "Un número de WhatsApp no puede mandar mensajes",
+      whatsapp_number_health_send_blocked: "Meta bloqueó los envíos de un número de WhatsApp",
       whatsapp_number_health_send_limited: "Meta limitó un número de WhatsApp",
       whatsapp_number_health_send_ok: "Un número de WhatsApp vuelve a mandar mensajes",
     },

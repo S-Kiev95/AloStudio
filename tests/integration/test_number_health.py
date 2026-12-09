@@ -462,6 +462,45 @@ async def test_a_started_send_goes_on_past_the_three_day_window(db_session, outb
     assert len(outbound) == 1
 
 
+async def test_a_send_waits_while_meta_blocks_the_number(db_session, outbound):
+    """With the payment method failing, every template would fail: the
+    send waits, past the three-day window too, until the hourly reading
+    finds the block lifted."""
+    owner = await _owner(db_session, "-blocked")
+    built = await _number(
+        db_session,
+        owner,
+        pnid="PNb1",
+        health={"limit": "TIER_UNLIMITED", "can_send": "BLOCKED"},
+    )
+    contacts = await _audience(db_session, owner, built.inbox, 2, "-blocked")
+    campaign = _campaign(owner, built.inbox, contacts, scheduled_at=datetime.now(UTC) - timedelta(hours=1))
+    db_session.add(campaign)
+    await db_session.flush()
+
+    assert await fire_due_oneoff_campaigns(db_session) == 0
+    assert outbound == []
+    await db_session.refresh(campaign)
+    assert campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE
+    progress = campaign.progress or {}
+    assert (progress["state"], progress["sent"], progress["total"]) == ("blocked", 0, 2)
+
+    campaign.scheduled_at = datetime.now(UTC) - timedelta(days=5)
+    db_session.add(campaign)
+    await db_session.flush()
+    assert await fire_due_oneoff_campaigns(db_session) == 0
+    assert outbound == []
+    await db_session.refresh(campaign)
+    assert (campaign.progress or {})["state"] == "blocked"
+    assert (campaign.progress or {})["updated_at"] != progress["updated_at"]
+
+    with respx.mock(assert_all_called=False) as mock:
+        _meta(mock, "PNb1", limit="TIER_UNLIMITED")
+        await refresh_all(db_session)
+    assert await fire_due_oneoff_campaigns(db_session) == 1
+    assert len(outbound) == 2
+
+
 async def test_a_tick_out_of_time_leaves_the_rest_for_the_next(db_session, outbound):
     owner = await _owner(db_session, "-time")
     built = await _number(db_session, owner, pnid="PNx1", health={"limit": "TIER_UNLIMITED"})

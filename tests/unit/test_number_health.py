@@ -61,6 +61,56 @@ def test_the_worst_entity_decides_whether_the_number_can_send():
     }
 
 
+def test_calling_errors_are_left_out_of_the_problems():
+    # As Meta answers for a number with the calling API off (seen on staging).
+    health = parse_health_status(
+        {
+            "can_send_message": "BLOCKED",
+            "entities": [
+                {
+                    "entity_type": "PHONE_NUMBER",
+                    "id": "1",
+                    "can_send_message": "AVAILABLE",
+                    "can_receive_call_sip": "BLOCKED",
+                    "errors": [
+                        {
+                            "error_code": 138024,
+                            "error_description": "Calling cannot use SIP because it is not enabled",
+                        }
+                    ],
+                },
+                {
+                    "entity_type": "WABA",
+                    "id": "2",
+                    "can_send_message": "BLOCKED",
+                    "errors": [
+                        {
+                            "error_code": 141006,
+                            "error_description": "There is an error with the payment method.",
+                        }
+                    ],
+                },
+                {
+                    "entity_type": "APP",
+                    "id": "3",
+                    "can_send_message": "AVAILABLE",
+                    "errors": [
+                        {
+                            "error_code": 138025,
+                            "error_description": "This app has not configured a SIP server",
+                        }
+                    ],
+                },
+            ],
+        }
+    )
+    assert health is not None
+    assert health["can_send"] == "BLOCKED"
+    assert health["problems"] == [
+        {"description": "There is an error with the payment method.", "solution": None}
+    ]
+
+
 def _status(quality="GREEN", limit="TIER_2K", can_send="AVAILABLE"):
     return {
         "quality_rating": quality,

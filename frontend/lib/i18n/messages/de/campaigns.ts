@@ -78,6 +78,8 @@ export const campaigns: Strings<typeof es> = {
       "Pausiert: {sent} von {total}. Das tägliche WhatsApp-Limit ({limit}) ist erreicht; weiter am {when}.",
     waitingSoon:
       "Pausiert: {sent} von {total}. Das tägliche WhatsApp-Limit ({limit}) ist erreicht; weiter, sobald wieder Platz ist.",
+    blocked:
+      "Pausiert: {sent} von {total}. Meta hat den Versand dieser Nummer gesperrt; weiter, sobald Meta die Sperre aufhebt.",
   },
   typeLong: {
     ongoing: "Fortlaufend (Web-Widget)",
