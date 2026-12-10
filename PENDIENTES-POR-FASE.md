@@ -606,8 +606,13 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     con las otras cuentas y el teléfono del contacto difuminados). Muestra la
     subida, listas, comentarios respondidos desde AloStudio, estadísticas y la
     cita de la Agenda apareciendo en Google Calendar. El borrador de las
-    justificaciones está en `AloStudio-archivos/videos-google/justificaciones-google.md`;
-    falta que el dueño lo apruebe y mandarlo. Ojo: los tokens de YouTube se
+    justificaciones está en `AloStudio-archivos/videos-google/justificaciones-google.md`.
+    **Mandado a revisión el 2026-12-10** («El acceso a los datos de tu app está en
+    proceso de revisión»). La consola pide una sola justificación de hasta 1000
+    caracteres para todos los permisos sensibles, así que se mandó un resumen de
+    las cuatro; `yt-analytics.readonly` figura como no sensible y se explicó en
+    «Información adicional». Google responde al correo de contacto
+    (vezequiel58); puede pedir un permiso de Calendar más acotado. Ojo: los tokens de YouTube se
     guardan sin cifrar en `publishing_channels.credentials` (los de Calendar sí
     van cifrados); conviene cifrarlos antes de que Google pregunte.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
