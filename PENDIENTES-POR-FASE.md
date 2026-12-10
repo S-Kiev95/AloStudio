@@ -594,10 +594,13 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     Para la marca se hizo una portada pública en `/` (sin sesión explica la app
     y enlaza privacidad y términos; con sesión va al panel) y la privacidad
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
-    términos remiten a las condiciones de YouTube. Marca mandada a verificar.
-    **Falta:** con la marca verificada, la revisión del acceso a datos de
-    YouTube (justificación de cada permiso y video de uso) desde el Centro de
-    verificación.
+    términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
+    el mismo día (la pantalla de Google ya dice «AloStudio»).
+    **Falta:** la revisión del acceso a datos (Centro de verificación →
+    Preparar para la verificación). Pide justificación de cada permiso sensible
+    (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
+    `yt-analytics.readonly` y `calendar.events`) y un video de demostración en
+    YouTube que muestre la pantalla de permisos de Google y el uso de cada uno.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
