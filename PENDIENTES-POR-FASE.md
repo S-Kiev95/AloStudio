@@ -302,8 +302,16 @@ anota en esta sección y lo decide el dueño.
     (tu archivo): `cron(guardian_report_task, hour={11}, minute={7},
     timeout=300)` al final de la lista, y su import. Si no está prendido no
     hace nada.
+- **Respaldos de staging (2026-12-10):** no hay ninguno configurado (no
+  existe `~/.config/alostudio-respaldo`). El sistema ya está en
+  `ops/respaldo/` (restic cifrado a Cloudflare R2, ver
+  `docs/operacion/respaldos.md`); falta que el dueño corra en su terminal
+  `instalar.sh` y `configurar.sh` (servidor `staging`, volumen
+  `alostudio_alostudio_minio_data`) con sus claves de R2. Después se pone
+  `GUARDIAN_BACKUP_LOG=/home/zeek/respaldo/respaldo.log` en el `.env` y el
+  Guardián avisa si un respaldo falla o si pasan más de 26 h sin uno.
 - **Falta:** el bot de Telegram (lo crea el dueño; el token va al servidor),
-  respaldos de AloStudio en staging para que el Guardián los lea, y las
+  los respaldos de arriba, y las
   etapas 3b a 5 (preguntas libres, acciones con permiso, el Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
@@ -444,9 +452,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Decidido (dueño, 2026-11-24):** YouTube (publicar y **comentarios**) y Google
   Calendar se prueban con la capa gratis del proyecto de Google Cloud del dueño
   (tipo «Externa», en prueba); cuando el código esté probado se publica la app.
-  Falta: que el dueño active la API y las URLs de retorno, y programar los
-  **comentarios de YouTube** (leer y responder desde AloStudio), que todavía no
-  están.
+  Falta: que el dueño active la API y las URLs de retorno. Los **comentarios
+  de YouTube** ya están (leer y responder, 2026-11-26, ver más abajo).
 - **Meta (2026-11-24):** la app común «AloStudio» quedó **aprobada** con acceso
   avanzado (Instagram, páginas, Messenger, Threads, WhatsApp, empresa). La app
   «AloStudio CTC» fue **rechazada** en todo: a CTC le funciona WhatsApp, pero
