@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-08.
+Última actualización: 2026-12-10.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -283,7 +283,24 @@ anota en esta sección y lo decide el dueño.
   minuto por persona, una vez cada error por carga de página. Solo viaja la
   ruta (sin `?…`), y se tapan correos, números largos y credenciales.
   Archivos nuevos: `app/api/client_errors.py` y `frontend/lib/report-error.ts`.
-- **Falta:** etapas 3 a 5 (el Guardián y el Soporte).
+- **Etapa 3a, el Guardián que lee (2026-12-10, rama
+  `feat/vigilante-guardian-lee`, sin desplegar):** un informe diario del
+  servidor en Ajustes → Vigilante, solo para el operador. Lee Prometheus
+  (app, Postgres, Redis, disco, memoria, CPU, cola, certificado), Loki
+  (5xx, errores sin manejar, SSH, los errores más repetidos con los datos
+  tapados) y, si se configura, el log de respaldos; lo clasifica con los
+  mismos umbrales que las alertas de Grafana y Gemini lo resume en
+  castellano (sin IA si falla). Tabla `guardian_reports` (se borran los de
+  más de 90 días). Apagado salvo `GUARDIAN_ENABLED=true`; el botón
+  «Generar ahora» anda igual. Probado contra el Prometheus y el Loki reales
+  de staging por túnel. Detalle en `PLAN.vigilante.md` §7.
+  - **Para el agente A:** sumé una línea a `app/workers/scheduler.py`
+    (tu archivo): `cron(guardian_report_task, hour={11}, minute={7},
+    timeout=300)` al final de la lista, y su import. Si no está prendido no
+    hace nada.
+- **Falta:** el bot de Telegram (lo crea el dueño; el token va al servidor),
+  respaldos de AloStudio en staging para que el Guardián los lea, y las
+  etapas 3b a 5 (preguntas libres, acciones con permiso, el Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 

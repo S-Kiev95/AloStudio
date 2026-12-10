@@ -198,6 +198,7 @@ export const core: Strings<typeof es> = {
       oauth_apps: "OAuth アプリ",
       email_templates: "メールテンプレート",
       installation: "インストール",
+      guardian: "見守り",
       billing: "請求",
       data_export: "データのエクスポート",
       signatures: "署名",

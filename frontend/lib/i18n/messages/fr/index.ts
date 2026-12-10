@@ -32,6 +32,7 @@ import { settingsAutoposts } from "./settingsAutoposts";
 import { settingsOauth } from "./settingsOauth";
 import { settingsIntegrations } from "./settingsIntegrations";
 import { settingsInstall } from "./settingsInstall";
+import { guardian } from "./guardian";
 import { settingsEmailTpl } from "./settingsEmailTpl";
 import { settingsAutomation } from "./settingsAutomation";
 import { settingsInboxes } from "./settingsInboxes";
@@ -107,6 +108,7 @@ export const fr: Messages = {
   settingsOauth,
   settingsIntegrations,
   settingsInstall,
+  guardian,
   settingsEmailTpl,
   settingsAutomation,
   settingsInboxes,

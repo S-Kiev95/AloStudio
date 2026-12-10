@@ -196,6 +196,7 @@ export const core = {
       oauth_apps: "Apps OAuth",
       email_templates: "Plantillas de correo",
       installation: "Instalación",
+      guardian: "Vigilante",
       billing: "Facturación",
       data_export: "Exportar datos",
       signatures: "Firmas",
