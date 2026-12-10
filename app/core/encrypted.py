@@ -1,4 +1,8 @@
-"""A JSONB column whose contents are encrypted at rest.
+"""Columns whose contents are encrypted at rest.
+
+``EncryptedJSON`` (a whole JSONB value), ``EncryptedString`` (a text column)
+and ``EncryptedKeysJSON`` (only some keys of a JSONB value, so the other
+keys can still be searched with SQL) share one scheme.
 
 The column still holds JSON, but only ``{"_enc": "<Fernet token>"}``: the
 real value is encrypted with a key derived from ``secret_key`` and a
@@ -11,6 +15,10 @@ A value that no longer decrypts (``secret_key`` changed) reads as ``{}``:
 the integration then asks to be connected again instead of crashing.
 Assign a new dict to change the value; changes made inside the dict are not
 tracked, the same as a plain JSONB column.
+
+A text value is stored as ``enc:<Fernet token>``; one without the prefix
+is a legacy plain value and is read as it is. An empty string stays empty.
+A text value that no longer decrypts reads as ``""``.
 """
 
 from __future__ import annotations
@@ -24,7 +32,7 @@ from typing import Any
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Dialect
-from sqlalchemy.types import TypeDecorator
+from sqlalchemy.types import String, TypeDecorator
 
 from app.core.config import get_settings
 
@@ -80,4 +88,95 @@ class EncryptedJSON(TypeDecorator[dict[str, Any]]):
         return unseal(self.purpose, value)
 
 
-__all__ = ["MARKER", "EncryptedJSON", "fernet_for", "is_sealed", "seal", "unseal"]
+STR_PREFIX = "enc:"
+
+
+def seal_str(purpose: str, value: str) -> str:
+    """``value`` encrypted, or as it is when empty or already sealed."""
+    if not value or value.startswith(STR_PREFIX):
+        return value
+    return STR_PREFIX + fernet_for(purpose).encrypt(value.encode()).decode()
+
+
+def unseal_str(purpose: str, stored: str | None) -> str | None:
+    if stored is None or not stored.startswith(STR_PREFIX):
+        return stored
+    try:
+        return fernet_for(purpose).decrypt(stored[len(STR_PREFIX) :].encode()).decode()
+    except (InvalidToken, ValueError):
+        log.warning("encrypted_str.unreadable purpose=%s", purpose)
+        return ""
+
+
+class EncryptedString(TypeDecorator[str]):
+    """A text column holding an encrypted string."""
+
+    impl = String
+    cache_ok = True
+
+    def __init__(self, purpose: str) -> None:
+        super().__init__()
+        self.purpose = purpose
+
+    def process_bind_param(self, value: str | None, dialect: Dialect) -> str | None:
+        return None if value is None else seal_str(self.purpose, value)
+
+    def process_result_value(self, value: str | None, dialect: Dialect) -> str | None:
+        return unseal_str(self.purpose, value)
+
+
+def seal_keys(purpose: str, keys: tuple[str, ...], value: dict[str, Any]) -> dict[str, Any]:
+    """A copy of ``value`` with the string values under ``keys`` encrypted."""
+    out = dict(value)
+    for key in keys:
+        if isinstance(out.get(key), str):
+            out[key] = seal_str(purpose, out[key])
+    return out
+
+
+def unseal_keys(purpose: str, keys: tuple[str, ...], stored: dict[str, Any]) -> dict[str, Any]:
+    out = dict(stored)
+    for key in keys:
+        if isinstance(out.get(key), str):
+            out[key] = unseal_str(purpose, out[key])
+    return out
+
+
+class EncryptedKeysJSON(TypeDecorator[dict[str, Any]]):
+    """JSONB where only the values under ``keys`` are encrypted: the rest
+    stays plain so SQL can still filter on it."""
+
+    impl = JSONB
+    cache_ok = True
+
+    def __init__(self, purpose: str, keys: tuple[str, ...]) -> None:
+        super().__init__()
+        self.purpose = purpose
+        self.keys = keys
+
+    def process_bind_param(self, value: Any, dialect: Dialect) -> Any:
+        if not isinstance(value, dict):
+            return value
+        return seal_keys(self.purpose, self.keys, value)
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> Any:
+        if not isinstance(value, dict):
+            return value
+        return unseal_keys(self.purpose, self.keys, value)
+
+
+__all__ = [
+    "MARKER",
+    "STR_PREFIX",
+    "EncryptedJSON",
+    "EncryptedKeysJSON",
+    "EncryptedString",
+    "fernet_for",
+    "is_sealed",
+    "seal",
+    "seal_keys",
+    "seal_str",
+    "unseal",
+    "unseal_keys",
+    "unseal_str",
+]
