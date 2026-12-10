@@ -510,6 +510,38 @@ async def exchange_instagram_long_lived(
     )
 
 
+async def refresh_instagram_token(*, access_token: str) -> InstagramTokenResult:
+    """``GET https://graph.instagram.com/refresh_access_token`` with
+    ``grant_type=ig_refresh_token`` → the same token, valid 60 more days.
+
+    Meta only renews a long-lived token that is still valid and at least
+    24 hours old; an expired one has to go through the login again.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.get(
+                "https://graph.instagram.com/refresh_access_token",
+                params={"grant_type": "ig_refresh_token", "access_token": access_token},
+            )
+    except (httpx.RequestError, httpx.TimeoutException) as exc:
+        return InstagramTokenResult(
+            ok=False, error_code="transport_error", error_message=type(exc).__name__
+        )
+    if resp.status_code >= 400:
+        code_s, message = _extract_error(resp)
+        return InstagramTokenResult(ok=False, error_code=code_s, error_message=message)
+    try:
+        payload = resp.json()
+    except ValueError:
+        return InstagramTokenResult(ok=False, error_code="bad_json")
+    token = payload.get("access_token") if isinstance(payload, dict) else None
+    if not token:
+        return InstagramTokenResult(ok=False, error_code="no_access_token")
+    return InstagramTokenResult(
+        ok=True, access_token=str(token), expires_in=payload.get("expires_in")
+    )
+
+
 async def fetch_profile(
     *, instagram_id: str, access_token: str, login_type: str
 ) -> tuple[str | None, str | None]:

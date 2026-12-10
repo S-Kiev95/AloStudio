@@ -720,6 +720,7 @@ class WorkerSettings:
         )
         from app.workers.guardian import guardian_report_task
         from app.workers.help_assistant import warm_help_assistant_task
+        from app.workers.instagram_tokens import refresh_instagram_tokens_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
         from app.workers.knowledge import forget_old_queries_task, process_knowledge_task
         from app.workers.message_embeddings import embed_messages_task
@@ -827,6 +828,8 @@ class WorkerSettings:
             # Uruguay: after the night's backup, before the day starts. A
             # no-op until GUARDIAN_ENABLED is on.
             cron(guardian_report_task, hour={11}, minute={7}, timeout=300),
+            # Instagram Login tokens last 60 days; renew the ones close to expiring.
+            cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
         ]
 
 
