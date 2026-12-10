@@ -565,6 +565,17 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     Después de la aprobación viene la auditoría de Content Posting (posts
     públicos). Business Messaging (business-api.tiktok.com) sigue aparte:
     registrarse con `ezequiel@sideradev.com`.
+  - **2026-12-10:** video demo grabado y subido al borrador de producción, que
+    quedó guardado con la explicación y **se mandó a revisión el mismo día**
+    (TikTok responde por correo y en el portal; se puede retirar con «Recall»).
+    Archivo: `Desktop\AloStudio-archivos\videos-tiktok\tiktok-demo.mp4` (77 s,
+    capturas con subtítulos en inglés, como los de Meta): agregar canal → pantalla
+    de TikTok con los dos permisos → canal conectado → editor con privacidad sin
+    valor por defecto, comentarios y divulgación comercial → «Publicada» → el
+    video privado con la etiqueta «Contenido promocional» en @zeek5991.
+    Para que TikTok muestre su pantalla aunque la app ya esté autorizada hay que
+    agregar `&disable_auto_auth=1` a la URL de autorización (se hizo a mano para
+    grabar; AloStudio no lo manda).
   - **Falta:** que el dueño confirme el dominio (email de verificación del
     titular) y cree el buzón; después, Search Console (TXT) y la verificación
     de Google con este dominio; pasar `APP_BASE_URL`, el cable y las URLs de
