@@ -582,6 +582,39 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     retorno de Google, TikTok y Meta al dominio nuevo cuando se decida; y con
     el correo de empresa, el registro de TikTok Business Messaging y la
     Community Management API de LinkedIn (página de empresa).
+  - **Publicaciones en el dominio nuevo y marca de Google (2026-12-10):**
+    `PUBLISHING_OAUTH_REDIRECT_URI` de staging pasó a
+    `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback` (antes el
+    Funnel; se reinició backend y worker). La URL nueva quedó sumada en LinkedIn,
+    TikTok (sandbox), Threads (app de Meta 2913274559045232), X (app 33605576,
+    también el sitio web) y Google; YouTube se reconectó bien con ella. Del
+    cliente «AloStudio web» se quitaron las 3 URLs del Funnel y de la marca el
+    dominio `tail34088e.ts.net`: entrar con Google y Calendar ya solo andan
+    desde el dominio nuevo. `META_OAUTH_REDIRECT_URI` sigue en el Funnel.
+    Para la marca se hizo una portada pública en `/` (sin sesión explica la app
+    y enlaza privacidad y términos; con sesión va al panel) y la privacidad
+    suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
+    términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
+    el mismo día (la pantalla de Google ya dice «AloStudio»).
+    **Falta:** la revisión del acceso a datos (Centro de verificación →
+    Preparar para la verificación). Pide justificación de cada permiso sensible
+    (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
+    `yt-analytics.readonly` y `calendar.events`) y un video de demostración en
+    YouTube que muestre la pantalla de permisos de Google y el uso de cada uno.
+    **Video grabado el 2026-12-10:** https://youtu.be/qRRpBFFuoAM (oculto, canal
+    «Ezequiel Viera», 2:28; se arma con `armar_video_google.py` del scratchpad,
+    con las otras cuentas y el teléfono del contacto difuminados). Muestra la
+    subida, listas, comentarios respondidos desde AloStudio, estadísticas y la
+    cita de la Agenda apareciendo en Google Calendar. El borrador de las
+    justificaciones está en `AloStudio-archivos/videos-google/justificaciones-google.md`.
+    **Mandado a revisión el 2026-12-10** («El acceso a los datos de tu app está en
+    proceso de revisión»). La consola pide una sola justificación de hasta 1000
+    caracteres para todos los permisos sensibles, así que se mandó un resumen de
+    las cuatro; `yt-analytics.readonly` figura como no sensible y se explicó en
+    «Información adicional». Google responde al correo de contacto
+    (vezequiel58); puede pedir un permiso de Calendar más acotado. Ojo: los tokens de YouTube se
+    guardan sin cifrar en `publishing_channels.credentials` (los de Calendar sí
+    van cifrados); conviene cifrarlos antes de que Google pregunte.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
