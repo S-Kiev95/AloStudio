@@ -283,8 +283,9 @@ anota en esta sección y lo decide el dueño.
   minuto por persona, una vez cada error por carga de página. Solo viaja la
   ruta (sin `?…`), y se tapan correos, números largos y credenciales.
   Archivos nuevos: `app/api/client_errors.py` y `frontend/lib/report-error.ts`.
-- **Etapa 3a, el Guardián que lee (2026-12-10, rama
-  `feat/vigilante-guardian-lee`, sin desplegar):** un informe diario del
+- **Etapa 3a, el Guardián que lee (2026-12-10, en develop `6b2b446` y en
+  staging con `GUARDIAN_ENABLED=true`; respaldo del `.env` anterior en
+  `~/backups/env_before_guardian_20261210`):** un informe diario del
   servidor en Ajustes → Vigilante, solo para el operador. Lee Prometheus
   (app, Postgres, Redis, disco, memoria, CPU, cola, certificado), Loki
   (5xx, errores sin manejar, SSH, los errores más repetidos con los datos
@@ -293,7 +294,10 @@ anota en esta sección y lo decide el dueño.
   castellano (sin IA si falla). Tabla `guardian_reports` (se borran los de
   más de 90 días). Apagado salvo `GUARDIAN_ENABLED=true`; el botón
   «Generar ahora» anda igual. Probado contra el Prometheus y el Loki reales
-  de staging por túnel. Detalle en `PLAN.vigilante.md` §7.
+  de staging por túnel. Detalle en `PLAN.vigilante.md` §7. Primer informe
+  en staging: «Para mirar» (corte de 2 min por los reinicios, 13 timeouts
+  de IMAP de la bandeja de correo 1, sin respaldos configurados), resumido
+  por Gemini.
   - **Para el agente A:** sumé una línea a `app/workers/scheduler.py`
     (tu archivo): `cron(guardian_report_task, hour={11}, minute={7},
     timeout=300)` al final de la lista, y su import. Si no está prendido no
