@@ -582,6 +582,22 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     retorno de Google, TikTok y Meta al dominio nuevo cuando se decida; y con
     el correo de empresa, el registro de TikTok Business Messaging y la
     Community Management API de LinkedIn (página de empresa).
+  - **Publicaciones en el dominio nuevo y marca de Google (2026-12-10):**
+    `PUBLISHING_OAUTH_REDIRECT_URI` de staging pasó a
+    `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback` (antes el
+    Funnel; se reinició backend y worker). La URL nueva quedó sumada en LinkedIn,
+    TikTok (sandbox), Threads (app de Meta 2913274559045232), X (app 33605576,
+    también el sitio web) y Google; YouTube se reconectó bien con ella. Del
+    cliente «AloStudio web» se quitaron las 3 URLs del Funnel y de la marca el
+    dominio `tail34088e.ts.net`: entrar con Google y Calendar ya solo andan
+    desde el dominio nuevo. `META_OAUTH_REDIRECT_URI` sigue en el Funnel.
+    Para la marca se hizo una portada pública en `/` (sin sesión explica la app
+    y enlaza privacidad y términos; con sesión va al panel) y la privacidad
+    suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
+    términos remiten a las condiciones de YouTube. Marca mandada a verificar.
+    **Falta:** con la marca verificada, la revisión del acceso a datos de
+    YouTube (justificación de cada permiso y video de uso) desde el Centro de
+    verificación.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
