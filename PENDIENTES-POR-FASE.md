@@ -671,9 +671,21 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     canales pasan. **En staging desde el 2026-12-10** (`389e5e5`): los 9 valores
     quedaron cifrados y descifran igual que el respaldo
     (`~/backups/inbox_credentials_20261210.tsv` en el VPS, modo 600; borrarlo
-    cuando se confirme que todo anda). Meta acepta los tokens vigentes; las
-    cuentas de Instagram yoruguamaps y s_kiev995 ya estaban vencidas (23/11 y
-    16/10) y hay que reconectarlas si se usan.
+    cuando se confirme que todo anda). Meta acepta los tokens vigentes.
+  - **Tokens de Instagram que no vencen (2026-12-10, rama
+    `feat/instagram-renovar-token`):** las cuentas conectadas con el login de
+    Instagram (sin página de Facebook) tienen un token de 60 días que AloStudio
+    nunca renovaba. Ahora una tarea diaria (06:23 UTC) renueva con
+    `ig_refresh_token` los que vencen en menos de 15 días; si Meta falla, se
+    reintenta al día siguiente y el token viejo queda. Las del login de
+    Facebook usan el token de la página, que no vence (su `expires_at` es solo
+    una fecha de relleno), y no se tocan. En staging: s_kiev995 (vencida el
+    23/11) e «Instagram @tienda» (16/10, sin fila de ajustes) hay que
+    reconectarlas una vez si se usan; yoruguamaps y ctcsalto_demobot van por
+    Facebook y siguen andando.
+    - **Para el agente A:** otra línea en `app/workers/scheduler.py`:
+      `cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300)`
+      y su import.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
