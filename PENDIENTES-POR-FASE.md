@@ -566,7 +566,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     públicos). Business Messaging (business-api.tiktok.com) sigue aparte:
     registrarse con `ezequiel@sideradev.com`.
   - **2026-12-10:** video demo grabado y subido al borrador de producción, que
-    quedó guardado con la explicación (falta solo tocar «Submit for review»).
+    quedó guardado con la explicación y **se mandó a revisión el mismo día**
+    (TikTok responde por correo y en el portal; se puede retirar con «Recall»).
     Archivo: `Desktop\AloStudio-archivos\videos-tiktok\tiktok-demo.mp4` (77 s,
     capturas con subtítulos en inglés, como los de Meta): agregar canal → pantalla
     de TikTok con los dos permisos → canal conectado → editor con privacidad sin
