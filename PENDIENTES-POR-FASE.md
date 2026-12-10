@@ -589,12 +589,14 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     «AloStudio Pages» (265223094, client id 77cqgwviocdwk3), asociada y
     verificada con la página de empresa «AloStudio». Correo de empresa
     `ezequiel@sideradev.com` verificado en la cuenta de desarrollador.
-    **Falta:** aceptar los términos adicionales del Marketing API Program y
-    mandar el pedido; LinkedIn dice que solo aprueba entidades registradas
-    (LLC, sociedad, etc.) y verifica nombre legal, dominio y dirección, y da
-    21 días para llenar el formulario. Además AloStudio todavía no publica en
-    páginas: hay que programar la conexión con esta app y los permisos de
-    organización.
+    Términos del Marketing API Program aceptados y pedido abierto el mismo día.
+    **Falta (antes del 2026-12-31, 21 días):** completar el formulario de
+    LinkedIn (enlace «Access request form» en Products de la app). Pide nombre
+    legal y dirección registrada de una empresa activa (lo verifican), sitio
+    web y caso de uso (Platform: SaaS de autoservicio; Page management).
+    LinkedIn no aprueba desarrolladores individuales. Además AloStudio todavía
+    no publica en páginas: hay que programar la conexión con esta app y los
+    permisos de organización.
 
 ## F4. Herramientas que le faltan al MCP
 
