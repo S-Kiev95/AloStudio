@@ -16,6 +16,7 @@ describe("Política de privacidad", () => {
     for (const titulo of [
       /Qué datos se tratan/,
       /Datos obtenidos a través de Meta/,
+      /Datos obtenidos a través de Google y YouTube/,
       /Con quién se comparten/,
       /Cuánto tiempo se conservan/,
       /Tus derechos/,

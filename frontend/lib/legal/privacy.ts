@@ -15,7 +15,7 @@ import type { LegalSection } from "./operator";
 
 export { OPERATOR } from "./operator";
 
-export const PRIVACY_LAST_UPDATED = "5 de diciembre de 2026";
+export const PRIVACY_LAST_UPDATED = "10 de diciembre de 2026";
 
 export type PrivacySection = LegalSection;
 
@@ -62,8 +62,18 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: "Publicación de contenido y estadísticas",
     paragraphs: [
-      "AloStudio incluye un módulo de publicación que permite a la organización programar y publicar contenido en sus propias Páginas de Facebook, cuentas profesionales de Instagram y perfiles de Threads, responder comentarios y consultar estadísticas de esas publicaciones.",
+      "AloStudio incluye un módulo de publicación que permite a la organización programar y publicar contenido en sus propias Páginas de Facebook, cuentas profesionales de Instagram, perfiles de Threads, canales de YouTube y cuentas de TikTok, LinkedIn y X, responder comentarios y consultar estadísticas de esas publicaciones.",
       "Para eso guarda la lista de Páginas y cuentas que la organización eligió conectar, el contenido que programa (texto, imágenes y videos), los identificadores de las publicaciones creadas y las métricas agregadas que Meta devuelve sobre ellas. No se accede a publicaciones de cuentas que la organización no conectó.",
+    ],
+  },
+  {
+    title: "Datos obtenidos a través de Google y YouTube",
+    paragraphs: [
+      "Cuando la organización conecta un canal de YouTube, AloStudio usa los Servicios de la API de YouTube con los permisos que la persona aprueba en la pantalla de Google: subir videos al canal (youtube.upload), leer los datos del canal, sus listas y sus videos (youtube.readonly), leer y responder comentarios y editar los videos que la organización publicó (youtube.force-ssl), y consultar las estadísticas del canal y de sus videos (yt-analytics.readonly).",
+      "Con esos permisos AloStudio guarda el nombre, el identificador y la imagen del canal; los videos, títulos, descripciones, miniaturas y opciones que la organización programa; los identificadores de los videos publicados; los comentarios de esos videos que se muestran para responder; y las métricas agregadas que devuelve YouTube (vistas, tiempo de visualización, suscriptores y público por edad, género y país, sin datos de personas individuales). También guarda los tokens de acceso de Google para actuar en nombre del canal.",
+      "Si una persona del equipo conecta su Google Calendar, AloStudio crea, actualiza y quita en su calendario principal los turnos y tareas con fecha que esa persona tiene en AloStudio. No lee el resto de sus eventos.",
+      "Estos datos se usan sólo para mostrarle a la organización su propio canal y calendario y para hacer lo que ella pide desde AloStudio. No se venden, no se usan para publicidad, no se comparten con terceros salvo lo descrito en esta política y no se usan para entrenar modelos de inteligencia artificial. El uso y la transferencia a cualquier otra aplicación de la información recibida de las API de Google se ajusta a la Política de Datos del Usuario de los Servicios de API de Google (https://developers.google.com/terms/api-services-user-data-policy), incluidos los requisitos de Uso Limitado.",
+      "Al conectar YouTube aceptás las Condiciones del Servicio de YouTube (https://www.youtube.com/t/terms). Google trata esos datos según su Política de Privacidad (https://policies.google.com/privacy). Podés revocar el acceso de AloStudio en cualquier momento desde la configuración de seguridad de tu cuenta de Google (https://myaccount.google.com/permissions) o desconectando el canal en AloStudio, que borra sus tokens y lo que AloStudio guardó de ese canal.",
     ],
   },
   {
