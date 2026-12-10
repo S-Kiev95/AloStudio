@@ -640,7 +640,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     los webhooks sigan buscando por `phone_number_id`. El `bot_token` de Telegram
     queda sin cifrar porque su webhook busca la bandeja por él. Migración
     `b4d6f8a0c2e3` (lee filas viejas, probada ida y vuelta); 638 pruebas de
-    canales pasan. Falta: desplegar en staging con `alembic upgrade head`.
+    canales pasan. **En staging desde el 2026-12-10** (`389e5e5`): los 9 valores
+    quedaron cifrados y descifran igual que el respaldo
+    (`~/backups/inbox_credentials_20261210.tsv` en el VPS, modo 600; borrarlo
+    cuando se confirme que todo anda). Meta acepta los tokens vigentes; las
+    cuentas de Instagram yoruguamaps y s_kiev995 ya estaban vencidas (23/11 y
+    16/10) y hay que reconectarlas si se usan.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
