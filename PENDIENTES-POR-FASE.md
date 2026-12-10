@@ -595,8 +595,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     en la app de Meta 2913274559045232 se sumó la URL nueva en Inicio de sesión con
     Facebook (más el dominio del SDK de JavaScript) y en el inicio de sesión de
     Instagram, dejando la del Funnel. Facebook Login e Instagram Login van y vuelven
-    por el dominio nuevo (probado cancelando, sin conectar). Los webhooks de Meta
-    siguen en el Funnel; cuando se pasen, se puede quitar la URL vieja.
+    por el dominio nuevo (probado cancelando, sin conectar). Los 3 webhooks de
+    Meta (page → `/bot`, instagram → `/webhooks/instagram`, whatsapp_business_account
+    → `/webhooks/whatsapp`) también pasaron al dominio nuevo ese día, con los mismos
+    campos. El Funnel sigue respondiendo; ya se puede quitar la URL vieja de los
+    inicios de sesión de Meta.
     Para la marca se hizo una portada pública en `/` (sin sesión explica la app
     y enlaza privacidad y términos; con sesión va al panel) y la privacidad
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
