@@ -35,6 +35,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field
 
 from app.core.base_model import TimestampMixin
+from app.core.encrypted import EncryptedJSON
 
 PUBLICATION_STATE_DRAFT = "draft"
 PUBLICATION_STATE_SCHEDULED = "scheduled"
@@ -65,6 +66,8 @@ TARGET_STATE_FAILED = "failed"
 
 MEDIA_TYPES: tuple[str, ...] = ("image", "video")
 
+# Key purpose for ``PublishingChannel.credentials``.
+CREDENTIALS_PURPOSE = "publishing-credentials"
 CHANNEL_STATUS_ACTIVE = "active"
 # The network stopped accepting the stored credentials: someone has to
 # connect the account again before it can publish.
@@ -121,10 +124,11 @@ class PublishingChannel(TimestampMixin, table=True):
             nullable=True,
         ),
     )
-    # Tokens of a network that doesn't go through an inbox. Never presented.
+    # Tokens of a network that doesn't go through an inbox. Never presented,
+    # and encrypted at rest (``app.core.encrypted``).
     credentials: dict[str, Any] = Field(
         default_factory=dict,
-        sa_column=Column(JSONB, nullable=False, server_default="{}"),
+        sa_column=Column(EncryptedJSON(CREDENTIALS_PURPOSE), nullable=False, server_default="{}"),
     )
     token_expires_at: datetime | None = Field(
         default=None,

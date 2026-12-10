@@ -612,9 +612,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     caracteres para todos los permisos sensibles, así que se mandó un resumen de
     las cuatro; `yt-analytics.readonly` figura como no sensible y se explicó en
     «Información adicional». Google responde al correo de contacto
-    (vezequiel58); puede pedir un permiso de Calendar más acotado. Ojo: los tokens de YouTube se
-    guardan sin cifrar en `publishing_channels.credentials` (los de Calendar sí
-    van cifrados); conviene cifrarlos antes de que Google pregunte.
+    (vezequiel58); puede pedir un permiso de Calendar más acotado.
+    **Tokens de publicación cifrados (rama `feat/f3-cifrar-credenciales-publicacion`,
+    2026-12-10):** `publishing_channels.credentials` (YouTube, TikTok, X, LinkedIn,
+    Threads, Telegram, Discord, Slack) se guarda como `{"_enc": "<Fernet>"}` con
+    `app/core/encrypted.py` (`EncryptedJSON`, clave derivada de `SECRET_KEY`). La
+    migración `a3c5e7f9b1d2` cifra las filas viejas (y las descifra al bajar);
+    el modelo lee también las filas en texto plano. Si cambia `SECRET_KEY` los
+    canales piden reconectar. Falta: desplegar en staging con `alembic upgrade head`.
+    Los tokens de las bandejas (Instagram, WhatsApp, etc.) siguen sin cifrar.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
