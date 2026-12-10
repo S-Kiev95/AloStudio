@@ -127,6 +127,8 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet("crm/payment_allocations.csv", "crm_payment_allocations"),
     Sheet("crm/products.csv", "products"),
     Sheet("crm/appointments.csv", "appointments"),
+    Sheet("crm/quotes.csv", "crm_quotes"),
+    Sheet("crm/quote_items.csv", "crm_quote_items", via=("quote_id", "crm_quotes", "id")),
     # Knowledge base (F19): the documents, who may read them, the text read
     # from them and who searched what.
     Sheet("knowledge/documents.csv", "knowledge_documents", file="file_url", file_name="filename"),
@@ -231,7 +233,9 @@ NOT_EXPORTED: dict[str, str] = {
     "instagram_post_containers": OPERATIONAL,
     "publishing_plug_runs": OPERATIONAL,
     "webhook_dead_letters": OPERATIONAL,
+    "publishing_channel_posts": DERIVED,
     "installation_configs": INSTALLATION,
+    "guardian_reports": INSTALLATION,
 }
 
 
