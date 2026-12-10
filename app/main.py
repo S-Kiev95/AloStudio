@@ -69,6 +69,7 @@ from app.domains.facebook.connect_router import router as facebook_connect_route
 from app.domains.facebook.router import router as facebook_webhook_router
 from app.domains.forecasts.router import router as forecasts_router
 from app.domains.google_calendar.router import router as google_calendar_router
+from app.domains.guardian.router import router as guardian_router
 from app.domains.handoff.router import router as handoff_router
 from app.domains.help_assistant.router import router as help_assistant_router
 from app.domains.inboxes.router import inbox_members_router
@@ -362,6 +363,7 @@ def create_app() -> FastAPI:
     app.include_router(email_templates_router)
     app.include_router(email_signatures_router)
     app.include_router(installation_router)
+    app.include_router(guardian_router)
     app.include_router(instagram_comments_router)
     # Comment auto-reply config + prepared-answer library. admin-only.
     app.include_router(instagram_autoreply_router)

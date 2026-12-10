@@ -200,6 +200,7 @@ export const core: Strings<typeof es> = {
       oauth_apps: "OAuth apps",
       email_templates: "Email templates",
       installation: "Installation",
+      guardian: "Watchdog",
       billing: "Billing",
       data_export: "Export data",
       signatures: "Signatures",

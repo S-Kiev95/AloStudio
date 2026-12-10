@@ -87,6 +87,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { segment: "oauth_apps", label: "settings.items.oauth_apps", milestone: "F.7", done: true, group: "system" },
   { segment: "email_templates", label: "settings.items.email_templates", milestone: "F.9i", done: true, group: "system" },
   { segment: "installation", label: "settings.items.installation", milestone: "F.9i", done: true, group: "system" },
+  { segment: "guardian", label: "settings.items.guardian", milestone: "Vigilante", done: true, group: "system" },
 ];
 
 function normalizeSearch(value: string): string {

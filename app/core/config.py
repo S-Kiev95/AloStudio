@@ -232,6 +232,15 @@ class Settings(BaseSettings):
     voice_ai_model: str = "gemini-3.8-live"
     voice_service_url: str = ""
     voice_service_token: str = ""
+    # Vigilante's Guardian (PLAN.vigilante.md, etapa 3a): a daily read-only
+    # report of the server, from the observability stack on the same host,
+    # summarized by Gemini with ``gemini_api_key``. Off until turned on.
+    guardian_enabled: bool = False
+    guardian_prometheus_url: str = "http://127.0.0.1:9090"
+    guardian_loki_url: str = "http://127.0.0.1:3100"
+    # The backup script's log (``ops/respaldo``), when the server has one.
+    guardian_backup_log: str = ""
+    guardian_model: str = "gemini-flash-latest"
     # Decisions service (F10): intent, sentiment, urgency and team of each
     # conversation. TypeSafe's Jev today; a local Laya later answers the same
     # ``POST /v1/systemone``, so switching is changing these three.

@@ -718,6 +718,7 @@ class WorkerSettings:
             FORECASTS_JOB_TIMEOUT_SECONDS,
             compute_forecasts_task,
         )
+        from app.workers.guardian import guardian_report_task
         from app.workers.help_assistant import warm_help_assistant_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
         from app.workers.knowledge import forget_old_queries_task, process_knowledge_task
@@ -822,6 +823,10 @@ class WorkerSettings:
                 minute={13},
                 timeout=FORECASTS_JOB_TIMEOUT_SECONDS,
             ),
+            # The Guardian's daily report (PLAN.vigilante.md), 08:07 in
+            # Uruguay: after the night's backup, before the day starts. A
+            # no-op until GUARDIAN_ENABLED is on.
+            cron(guardian_report_task, hour={11}, minute={7}, timeout=300),
         ]
 
 
