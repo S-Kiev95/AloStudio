@@ -590,6 +590,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     verificada con la página de empresa «AloStudio». Correo de empresa
     `ezequiel@sideradev.com` verificado en la cuenta de desarrollador.
     Términos del Marketing API Program aceptados y pedido abierto el mismo día.
+    **En pausa por decisión del dueño (2026-12-10):** la empresa todavía no
+    está constituida (se espera para marzo de 2027) y LinkedIn rechaza a
+    desarrolladores individuales. El formulario no se mandó; si vence el plazo,
+    en marzo se vuelve a pedir desde la misma app «AloStudio Pages». Mientras
+    tanto la publicación en el perfil personal sigue andando con la app actual.
     **Falta (antes del 2026-12-31, 21 días):** completar el formulario de
     LinkedIn (enlace «Access request form» en Products de la app). Pide nombre
     legal y dirección registrada de una empresa activa (lo verifican), sitio
