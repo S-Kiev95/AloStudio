@@ -533,6 +533,38 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     a agregarlo con `https://alostudio.sideradev.com/mcp`; (2) los enlaces públicos
     de archivos salen del dominio nuevo, así que TikTok necesita ese prefijo
     verificado antes de publicar (`PULL_FROM_URL`).
+  - **TikTok, 2026-12-09:** `sideradev.com` verificado como dominio (TXT
+    `tiktok-developers-site-verification`, uno para producción y otro para el
+    sandbox «AloStudio pruebas»; no borrarlos). Sandbox: URL de retorno nueva
+    sumada (queda también la del Funnel) y términos, privacidad y sitio web en el
+    dominio nuevo. El borrador de producción se importó del sandbox; para
+    mandarlo a revisión solo falta **el video demo** (mp4/mov, hasta 50 MB):
+    login en AloStudio → Publicaciones → conectar TikTok con una cuenta de
+    prueba del sandbox → publicar un video eligiendo privacidad, interruptores
+    y divulgación comercial → el resultado en TikTok. TikTok no guarda el
+    borrador sin video, así que la explicación de productos y permisos hay que
+    pegarla de nuevo (`video.upload` viene incluido con Content Posting API y
+    no se puede quitar; AloStudio no lo usa):
+
+    > AloStudio is a customer service and social publishing panel for small
+    > businesses. The owner connects their own TikTok account and schedules
+    > posts together with their other social networks.
+    > Login Kit: in Publications the owner clicks Connect TikTok, authorizes on
+    > TikTok and returns to AloStudio. The token is stored only for that business.
+    > user.info.basic: we show the connected account's name and avatar so the
+    > owner knows which account will post.
+    > video.publish (Content Posting API, Direct Post): when the owner publishes,
+    > we read creator_info and show the privacy levels TikTok returns (no
+    > default), the comment/duet/stitch switches and the commercial content
+    > disclosure. Then we post the owner's video or photos with PULL_FROM_URL
+    > from our verified domain alostudio.sideradev.com, poll status/fetch and
+    > show the result.
+    > We never post without the owner's action and never read other users' data.
+    > video.upload comes bundled with Content Posting API; we don't use it.
+
+    Después de la aprobación viene la auditoría de Content Posting (posts
+    públicos). Business Messaging (business-api.tiktok.com) sigue aparte:
+    registrarse con `ezequiel@sideradev.com`.
   - **Falta:** que el dueño confirme el dominio (email de verificación del
     titular) y cree el buzón; después, Search Console (TXT) y la verificación
     de Google con este dominio; pasar `APP_BASE_URL`, el cable y las URLs de
