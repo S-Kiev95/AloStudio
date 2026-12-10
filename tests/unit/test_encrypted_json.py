@@ -35,3 +35,55 @@ def test_column_type_round_trip() -> None:
     assert is_sealed(stored)
     assert column.process_result_value(stored, dialect=None) == {"access_token": "A"}  # type: ignore[arg-type]
     assert column.process_bind_param(None, dialect=None) is None  # type: ignore[arg-type]
+
+
+# --- EncryptedString / EncryptedKeysJSON (inbox credentials) ----------------
+
+from app.core.encrypted import (  # noqa: E402
+    STR_PREFIX,
+    EncryptedKeysJSON,
+    EncryptedString,
+    seal_keys,
+    seal_str,
+    unseal_keys,
+    unseal_str,
+)
+
+
+def test_strings_are_sealed_and_plain_ones_still_read() -> None:
+    sealed = seal_str(PURPOSE, "EAAB-token")
+
+    assert sealed.startswith(STR_PREFIX)
+    assert "EAAB-token" not in sealed
+    assert unseal_str(PURPOSE, sealed) == "EAAB-token"
+    assert seal_str(PURPOSE, sealed) == sealed
+    assert unseal_str(PURPOSE, "legacy-plain") == "legacy-plain"
+    assert seal_str(PURPOSE, "") == ""
+    assert unseal_str(PURPOSE, None) is None
+    assert unseal_str("other-purpose", sealed) == ""
+
+
+def test_string_column_type_round_trip() -> None:
+    col = EncryptedString(PURPOSE)
+
+    stored = col.process_bind_param("pw", None)  # type: ignore[arg-type]
+    assert stored is not None and stored.startswith(STR_PREFIX)
+    assert col.process_result_value(stored, None) == "pw"  # type: ignore[arg-type]
+    assert col.process_bind_param(None, None) is None  # type: ignore[arg-type]
+
+
+def test_only_the_secret_keys_are_sealed() -> None:
+    keys = ("api_key",)
+    cfg = {"api_key": "EAAG-secret", "phone_number_id": "123", "number_health": {"x": 1}}
+
+    sealed = seal_keys(PURPOSE, keys, cfg)
+
+    assert sealed["phone_number_id"] == "123"
+    assert sealed["number_health"] == {"x": 1}
+    assert sealed["api_key"].startswith(STR_PREFIX)
+    assert cfg["api_key"] == "EAAG-secret"  # the caller's dict is untouched
+    assert unseal_keys(PURPOSE, keys, sealed) == cfg
+
+    col = EncryptedKeysJSON(PURPOSE, keys)
+    assert col.process_result_value(col.process_bind_param(cfg, None), None) == cfg  # type: ignore[arg-type]
+    assert col.process_bind_param(None, None) is None  # type: ignore[arg-type]

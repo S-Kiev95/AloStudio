@@ -44,6 +44,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, Relationship
 
 from app.core.base_model import TimestampMixin
+from app.core.encrypted import EncryptedKeysJSON, EncryptedString
 from app.core.tokens import base58_token
 
 if TYPE_CHECKING:
@@ -52,6 +53,15 @@ if TYPE_CHECKING:
 
 
 # ------------------------------------------------------------------ constants
+# Third-party secrets of the channels (access tokens, passwords, API
+# keys) are encrypted at rest with this purpose (``app.core.encrypted``).
+# In ``provider_config`` only the secret keys are: the rest stays plain
+# because webhooks find the channel by ``phone_number_id`` and the like.
+# Telegram's ``bot_token`` stays plain: its webhook finds the channel by it.
+INBOX_CREDENTIALS_PURPOSE = "inbox-credentials"
+WHATSAPP_SECRET_KEYS = ("api_key", "verification_pin")
+SMS_SECRET_KEYS = ("api_token", "api_secret", "webhook_pass")
+
 # ``sender_name_type`` enum from Chatwoot (``enum sender_name_type: {...}``).
 # Stored as integer in the DB; we expose the string at the wire boundary.
 INBOX_SENDER_NAME_FRIENDLY = 0
@@ -421,7 +431,10 @@ class EmailChannel(TimestampMixin, table=True):
         default="", sa_column=Column(String, nullable=True, server_default="")
     )
     imap_password: str = Field(
-        default="", sa_column=Column(String, nullable=True, server_default="")
+        default="",
+        sa_column=Column(
+            EncryptedString(INBOX_CREDENTIALS_PURPOSE), nullable=True, server_default=""
+        ),
     )
     imap_enable_ssl: bool = Field(
         default=True,
@@ -452,7 +465,10 @@ class EmailChannel(TimestampMixin, table=True):
         default="", sa_column=Column(String, nullable=True, server_default="")
     )
     smtp_password: str = Field(
-        default="", sa_column=Column(String, nullable=True, server_default="")
+        default="",
+        sa_column=Column(
+            EncryptedString(INBOX_CREDENTIALS_PURPOSE), nullable=True, server_default=""
+        ),
     )
     smtp_domain: str = Field(
         default="", sa_column=Column(String, nullable=True, server_default="")
@@ -593,7 +609,9 @@ class WhatsappChannel(TimestampMixin, table=True):
     )
     provider_config: dict[str, Any] = Field(
         default_factory=dict,
-        sa_column=Column(JSONB, nullable=True),
+        sa_column=Column(
+            EncryptedKeysJSON(INBOX_CREDENTIALS_PURPOSE, WHATSAPP_SECRET_KEYS), nullable=True
+        ),
     )
     message_templates: list[dict[str, Any]] = Field(
         default_factory=list,
@@ -670,8 +688,12 @@ class FacebookPage(TimestampMixin, table=True):
         ),
     )
     page_id: str = Field(sa_column=Column(String, nullable=False))
-    page_access_token: str = Field(sa_column=Column(String, nullable=False))
-    user_access_token: str = Field(sa_column=Column(String, nullable=False))
+    page_access_token: str = Field(
+        sa_column=Column(EncryptedString(INBOX_CREDENTIALS_PURPOSE), nullable=False)
+    )
+    user_access_token: str = Field(
+        sa_column=Column(EncryptedString(INBOX_CREDENTIALS_PURPOSE), nullable=False)
+    )
     instagram_id: str | None = Field(
         default=None, sa_column=Column(String, nullable=True)
     )
@@ -719,7 +741,9 @@ class InstagramChannel(TimestampMixin, table=True):
         ),
     )
     instagram_id: str = Field(sa_column=Column(String, nullable=False))
-    access_token: str = Field(sa_column=Column(String, nullable=False))
+    access_token: str = Field(
+        sa_column=Column(EncryptedString(INBOX_CREDENTIALS_PURPOSE), nullable=False)
+    )
     expires_at: datetime = Field(
         sa_column=Column(DateTime(timezone=True), nullable=False),
     )
@@ -780,7 +804,9 @@ class TwilioSmsChannel(TimestampMixin, table=True):
         ),
     )
     account_sid: str = Field(sa_column=Column(String, nullable=False))
-    auth_token: str = Field(sa_column=Column(String, nullable=False))
+    auth_token: str = Field(
+        sa_column=Column(EncryptedString(INBOX_CREDENTIALS_PURPOSE), nullable=False)
+    )
     api_key_sid: str | None = Field(
         default=None, sa_column=Column(String, nullable=True)
     )
@@ -855,7 +881,9 @@ class SmsChannel(TimestampMixin, table=True):
     )
     provider_config: dict[str, Any] = Field(
         default_factory=dict,
-        sa_column=Column(JSONB, nullable=True),
+        sa_column=Column(
+            EncryptedKeysJSON(INBOX_CREDENTIALS_PURPOSE, SMS_SECRET_KEYS), nullable=True
+        ),
     )
 
 
@@ -1102,8 +1130,10 @@ __all__ = [
     "CHANNEL_TYPE_TWILIO_SMS",
     "CHANNEL_TYPE_WEB_WIDGET",
     "CHANNEL_TYPE_WHATSAPP",
+    "INBOX_CREDENTIALS_PURPOSE",
     "INBOX_SENDER_NAME_FRIENDLY",
     "INBOX_SENDER_NAME_PROFESSIONAL",
+    "SMS_SECRET_KEYS",
     "TWILIO_MEDIUM_SMS",
     "TWILIO_MEDIUM_WHATSAPP",
     "WEB_WIDGET_DEFAULT_COLOR",
@@ -1112,6 +1142,7 @@ __all__ = [
     "WHATSAPP_PROVIDERS",
     "WHATSAPP_PROVIDER_360DIALOG",
     "WHATSAPP_PROVIDER_CLOUD",
+    "WHATSAPP_SECRET_KEYS",
     "ApiChannel",
     "EmailChannel",
     "FacebookPage",

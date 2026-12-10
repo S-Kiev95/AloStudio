@@ -632,7 +632,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     canales con tokens quedaron cifrados, los 11 descifran igual que el respaldo
     (`~/backups/publishing_credentials_20261210.tsv` en el VPS, modo 600; borrarlo
     cuando se confirme que todo anda) y YouTube renovó su token y respondió 200.
-    Los tokens de las bandejas (Instagram, WhatsApp, etc.) siguen sin cifrar.
+    **Tokens de las bandejas (rama `feat/f3-cifrar-tokens-bandejas`, 2026-12-10):**
+    cifrados con el mismo esquema (propósito `inbox-credentials`): los tokens de
+    Facebook e Instagram, el de Twilio, las contraseñas de correo y, dentro de
+    `provider_config`, solo las claves secretas (WhatsApp `api_key` y
+    `verification_pin`; SMS `api_token`, `api_secret`, `webhook_pass`) para que
+    los webhooks sigan buscando por `phone_number_id`. El `bot_token` de Telegram
+    queda sin cifrar porque su webhook busca la bandeja por él. Migración
+    `b4d6f8a0c2e3` (lee filas viejas, probada ida y vuelta); 638 pruebas de
+    canales pasan. Falta: desplegar en staging con `alembic upgrade head`.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
@@ -1427,8 +1435,8 @@ horizontales, medidor de uso) y `MetricChart`/`TrafficHeatmap` rehechos:
 degradado cobalto, máximo/promedio/hoy, valor al pasar el mouse o con foco,
 `prefers-reduced-motion`, 7 idiomas. Capturas e informe en
 `docs/carbon-graficas/`. En la revisión: las fechas del eje van a paso fijo y
-bajo su barra (`a45ee8d`). **Falta:** verlo en staging con datos reales
-(Publicaciones, Gastos y Facturación solo se vieron con datos simulados).
+bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
+(Reportes, Estadísticas y Gastos): se ven bien, con pocos datos.
 
 ## F8. Búsqueda en conversaciones viejas
 
@@ -2268,7 +2276,8 @@ Detalle en `PLAN.i18n.md`.
   - En la Conversions API cada etapa se puede mapear a un evento de Meta
     (por ejemplo 🤩 Cliente → Purchase con un valor).
   - Dominio `app/domains/lifecycle/`, migración `f9a0b1c2d3e6`. Probado en
-    local de punta a punta. Falta: filtrar la lista de contactos por etapa.
+    local de punta a punta. El filtro de la lista de contactos por etapa está
+    hecho desde el 2026-11-18 (`8136d2d`): aparece cuando la cuenta usa etapas.
 
 ## F18. Predicciones con TimesFM 2.5 (agente B)
 
