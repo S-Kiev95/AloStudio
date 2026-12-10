@@ -619,7 +619,10 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     `app/core/encrypted.py` (`EncryptedJSON`, clave derivada de `SECRET_KEY`). La
     migración `a3c5e7f9b1d2` cifra las filas viejas (y las descifra al bajar);
     el modelo lee también las filas en texto plano. Si cambia `SECRET_KEY` los
-    canales piden reconectar. Falta: desplegar en staging con `alembic upgrade head`.
+    canales piden reconectar. **En staging desde el 2026-12-10** (`a5be779`): los 7
+    canales con tokens quedaron cifrados, los 11 descifran igual que el respaldo
+    (`~/backups/publishing_credentials_20261210.tsv` en el VPS, modo 600; borrarlo
+    cuando se confirme que todo anda) y YouTube renovó su token y respondió 200.
     Los tokens de las bandejas (Instagram, WhatsApp, etc.) siguen sin cifrar.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
