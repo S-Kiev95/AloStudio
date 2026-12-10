@@ -601,6 +601,15 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
     `yt-analytics.readonly` y `calendar.events`) y un video de demostración en
     YouTube que muestre la pantalla de permisos de Google y el uso de cada uno.
+    **Video grabado el 2026-12-10:** https://youtu.be/qRRpBFFuoAM (oculto, canal
+    «Ezequiel Viera», 2:28; se arma con `armar_video_google.py` del scratchpad,
+    con las otras cuentas y el teléfono del contacto difuminados). Muestra la
+    subida, listas, comentarios respondidos desde AloStudio, estadísticas y la
+    cita de la Agenda apareciendo en Google Calendar. El borrador de las
+    justificaciones está en `AloStudio-archivos/videos-google/justificaciones-google.md`;
+    falta que el dueño lo apruebe y mandarlo. Ojo: los tokens de YouTube se
+    guardan sin cifrar en `publishing_channels.credentials` (los de Calendar sí
+    van cifrados); conviene cifrarlos antes de que Google pregunte.
   - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
     tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
     (además de la del Funnel) y la privacidad en el dominio nuevo. Community
