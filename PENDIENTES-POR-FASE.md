@@ -590,7 +590,13 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     también el sitio web) y Google; YouTube se reconectó bien con ella. Del
     cliente «AloStudio web» se quitaron las 3 URLs del Funnel y de la marca el
     dominio `tail34088e.ts.net`: entrar con Google y Calendar ya solo andan
-    desde el dominio nuevo. `META_OAUTH_REDIRECT_URI` sigue en el Funnel.
+    desde el dominio nuevo. `META_OAUTH_REDIRECT_URI` también pasó al dominio
+    nuevo el 2026-12-10 (`.env.local` de staging; respaldo `.env.local.bak-meta-20261210`):
+    en la app de Meta 2913274559045232 se sumó la URL nueva en Inicio de sesión con
+    Facebook (más el dominio del SDK de JavaScript) y en el inicio de sesión de
+    Instagram, dejando la del Funnel. Facebook Login e Instagram Login van y vuelven
+    por el dominio nuevo (probado cancelando, sin conectar). Los webhooks de Meta
+    siguen en el Funnel; cuando se pasen, se puede quitar la URL vieja.
     Para la marca se hizo una portada pública en `/` (sin sesión explica la app
     y enlaza privacidad y términos; con sesión va al panel) y la privacidad
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
