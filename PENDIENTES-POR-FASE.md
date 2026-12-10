@@ -582,6 +582,19 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     retorno de Google, TikTok y Meta al dominio nuevo cuando se decida; y con
     el correo de empresa, el registro de TikTok Business Messaging y la
     Community Management API de LinkedIn (página de empresa).
+  - **LinkedIn, 2026-12-10:** la app «AloStudio» (perfil personal, 265065771) ya
+    tiene la URL de retorno `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback`
+    (además de la del Funnel) y la privacidad en el dominio nuevo. Community
+    Management API tiene que ser el único producto de su app, así que se creó
+    «AloStudio Pages» (265223094, client id 77cqgwviocdwk3), asociada y
+    verificada con la página de empresa «AloStudio». Correo de empresa
+    `ezequiel@sideradev.com` verificado en la cuenta de desarrollador.
+    **Falta:** aceptar los términos adicionales del Marketing API Program y
+    mandar el pedido; LinkedIn dice que solo aprueba entidades registradas
+    (LLC, sociedad, etc.) y verifica nombre legal, dominio y dirección, y da
+    21 días para llenar el formulario. Además AloStudio todavía no publica en
+    páginas: hay que programar la conexión con esta app y los permisos de
+    organización.
 
 ## F4. Herramientas que le faltan al MCP
 
