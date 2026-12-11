@@ -103,3 +103,58 @@ async def test_telegram_down_is_not_a_crash() -> None:
 
     assert await telegram.handle_updates(redis) == 0
     assert telegram.LOCK_KEY not in redis.data
+
+
+@respx.mock
+async def test_only_the_owners_button_taps_count(monkeypatch) -> None:
+    redis = FakeRedis()
+    redis.data[telegram.OFFSET_KEY] = "1"
+    taps = []
+
+    async def fake_button(redis_, data, chat):
+        taps.append((data, chat))
+
+    monkeypatch.setattr(telegram, "_on_button", fake_button)
+
+    def tap(update_id, user, data):
+        return {
+            "update_id": update_id,
+            "callback_query": {
+                "id": f"q{update_id}",
+                "from": {"id": user},
+                "message": {"chat": {"id": user}},
+                "data": data,
+            },
+        }
+
+    respx.post(f"{API}/getUpdates").mock(
+        return_value=httpx.Response(200, json={"result": [tap(1, 99, "ok:5"), tap(2, 42, "ok:5")]})
+    )
+    answered_spinner = respx.post(f"{API}/answerCallbackQuery").mock(
+        return_value=httpx.Response(200, json={})
+    )
+
+    assert await telegram.handle_updates(redis) == 1
+    assert taps == [("ok:5", "42")]
+    assert answered_spinner.call_count == 2
+
+
+@respx.mock
+async def test_actions_menu_only_when_enabled(monkeypatch) -> None:
+    redis = FakeRedis()
+    redis.data[telegram.OFFSET_KEY] = "1"
+    respx.post(f"{API}/getUpdates").mock(
+        return_value=httpx.Response(200, json={"result": [_update(1, 42, "/acciones")]})
+    )
+    send = respx.post(f"{API}/sendMessage").mock(return_value=httpx.Response(200, json={}))
+
+    monkeypatch.setattr(get_settings(), "guardian_actions_enabled", False)
+    await telegram.handle_updates(redis)
+    assert "apagadas" in json.loads(send.calls[0].request.read())["text"]
+
+    monkeypatch.setattr(get_settings(), "guardian_actions_enabled", True)
+    redis.data[telegram.OFFSET_KEY] = "1"
+    await telegram.handle_updates(redis)
+    body = json.loads(send.calls[1].request.read())
+    buttons = [b[0]["callback_data"] for b in body["reply_markup"]["inline_keyboard"]]
+    assert "pedir:restart_worker" in buttons and "pedir:clear_queue" in buttons

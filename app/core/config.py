@@ -245,6 +245,10 @@ class Settings(BaseSettings):
     # (ops/observabilidad/cargar-telegram.sh writes them).
     guardian_telegram_bot_token: str = ""
     guardian_telegram_chat_id: str = ""
+    # Etapa 4: actions from Telegram, each confirmed by the owner. Off
+    # until set; the restore test needs the script's path on the server.
+    guardian_actions_enabled: bool = False
+    guardian_restore_test_script: str = ""
     # Decisions service (F10): intent, sentiment, urgency and team of each
     # conversation. TypeSafe's Jev today; a local Laya later answers the same
     # ``POST /v1/systemone``, so switching is changing these three.

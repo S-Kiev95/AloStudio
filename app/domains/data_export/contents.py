@@ -236,6 +236,7 @@ NOT_EXPORTED: dict[str, str] = {
     "publishing_channel_posts": DERIVED,
     "installation_configs": INSTALLATION,
     "guardian_reports": INSTALLATION,
+    "guardian_actions": INSTALLATION,
 }
 
 
