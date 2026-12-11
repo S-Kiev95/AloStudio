@@ -19,6 +19,12 @@ api() { # api <método> [curl args...]: sin poner el token en la línea de coman
   curl -fsS -m 30 -K - "$@" <<< "url = \"https://api.telegram.org/bot$TOKEN/$metodo\""
 }
 
+motivo() { # motivo <método>: lo que Telegram dice cuando rechaza una llamada
+  curl -sS -m 30 -K - <<< "url = \"https://api.telegram.org/bot$TOKEN/$1\"" |
+    python3 -c 'import json,sys; print(json.load(sys.stdin).get("description", "sin detalle"))' 2> /dev/null ||
+    echo "sin respuesta"
+}
+
 while :; do
   read -r -s -p "Token del bot (de @BotFather, no se ve al escribir): " TOKEN; echo
   TOKEN=$(printf '%s' "$TOKEN" | tr -d '[:space:]')
@@ -30,6 +36,15 @@ while :; do
   fi
   echo "  Telegram no aceptó ese token. Probá de nuevo."
 done
+
+# Con un webhook puesto Telegram no entrega los mensajes por getUpdates, y
+# sacarlo cortaría a quien lo use (otro sistema con el mismo bot).
+if ! api getUpdates > /dev/null 2>&1; then
+  echo "  Telegram no deja leer los mensajes de @$bot: $(motivo getUpdates)"
+  echo "  Si el bot ya lo usa otro sistema (tiene webhook), creá uno nuevo con"
+  echo "  @BotFather para el Vigilante y volvé a correr el script."
+  exit 1
+fi
 
 echo
 echo "Ahora mandale cualquier mensaje a @$bot desde tu Telegram (por ejemplo «hola»)."
