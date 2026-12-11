@@ -139,7 +139,7 @@ async def _on_button(redis: _Redis, data: str, chat_id: str) -> None:
                 await send_text("No conozco esa acción.")
                 return
             await send_text(
-                f"¿Confirmás {actions.describe(action)}\nEl pedido vence en 15 minutos.",
+                actions.confirm_question(action),
                 [[("Confirmar", f"ok:{action.id}"), ("Cancelar", f"no:{action.id}")]],
             )
         elif verb in ("ok", "no") and rest.isdigit():

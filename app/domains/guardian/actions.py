@@ -74,20 +74,31 @@ def enabled() -> bool:
     return get_settings().guardian_actions_enabled
 
 
-def describe(action: GuardianAction) -> str:
+def describe(action: GuardianAction) -> tuple[str, str]:
+    """``(what, detail)``: the action in a few words, then what it means."""
     if action.kind == ACTION_RESTORE_TEST:
         return (
-            "probar la restauración: bajar la última copia de R2, restaurarla en una "
-            "base aparte y comparar los números. No toca la base real; tarda unos minutos."
+            "probar la restauración",
+            "Baja la última copia de R2, la restaura en una base aparte y compara "
+            "los números. No toca la base real; tarda unos minutos.",
         )
     if action.kind == ACTION_RESTART:
-        return f"reiniciar el {action.target} de AloStudio. Deja de responder unos segundos."
+        return (
+            f"reiniciar el {action.target} de AloStudio",
+            "Deja de responder unos segundos.",
+        )
     if action.kind == ACTION_CLEAR_QUEUE:
         return (
-            "vaciar la cola del worker. Las tareas que estén esperando se pierden "
-            "(mensajes programados, avisos, publicaciones en espera)."
+            "vaciar la cola del worker",
+            "Las tareas que estén esperando se pierden (mensajes programados, "
+            "avisos, publicaciones en espera).",
         )
-    return action.kind
+    return action.kind, ""
+
+
+def confirm_question(action: GuardianAction) -> str:
+    what, detail = describe(action)
+    return f"¿Confirmás {what}?\n{detail}\nEl pedido vence en 15 minutos."
 
 
 async def propose(session: AsyncSession, *, choice: str, chat_id: str) -> GuardianAction | None:
@@ -137,7 +148,8 @@ async def decide(
     session.add(action)
     await session.commit()
     log.info("guardian.action_confirmed id=%s kind=%s", action.id, action.kind)
-    return action, f"En marcha: {describe(action)}"
+    what, detail = describe(action)
+    return action, f"En marcha: {what}. {detail}"
 
 
 async def _run(*argv: str, timeout: float) -> tuple[int, str]:
@@ -234,6 +246,7 @@ __all__ = [
     "CHOICES",
     "CHOICE_LABELS",
     "SERVICES",
+    "confirm_question",
     "decide",
     "describe",
     "enabled",

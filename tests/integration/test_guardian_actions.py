@@ -117,3 +117,12 @@ async def test_restore_test_needs_its_script(db_session, monkeypatch) -> None:
 
     assert "no está configurada" in text
     assert action.status == "failed"
+
+
+async def test_the_question_is_a_question(db_session) -> None:
+    action = await actions.propose(db_session, choice="restart_panel", chat_id="42")
+
+    question = actions.confirm_question(action)
+
+    assert question.startswith("¿Confirmás reiniciar el panel de AloStudio?\n")
+    assert question.endswith("vence en 15 minutos.")

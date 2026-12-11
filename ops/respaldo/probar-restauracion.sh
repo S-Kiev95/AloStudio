@@ -60,6 +60,8 @@ restic restore latest --quiet --host "$SERVIDOR" --target "$PRUEBA"
 ETAPA=$(find "$PRUEBA" -type d -name etapa | head -n 1)
 [ -n "$ETAPA" ] && [ -f "$ETAPA/base.dump" ] || falla "la copia no trae base.dump"
 fecha=$(restic snapshots latest --host "$SERVIDOR" --json | grep -o '"time":"[^"]*' | head -n 1 | cut -d'"' -f4)
+# «11/12 03:31» en la hora del servidor; si date no la entiende, tal cual.
+fecha=$(date -d "$fecha" '+%d/%m %H:%M' 2>/dev/null || echo "$fecha")
 log "copia del $fecha bajada"
 
 docker run -d --name "$CONT" --network none \
