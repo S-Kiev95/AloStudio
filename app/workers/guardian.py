@@ -6,7 +6,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.core.db import get_session_factory
-from app.domains.guardian.service import run_report
+from app.domains.guardian.service import run_report, send_to_telegram
 
 
 async def guardian_report_task(ctx: dict[str, Any]) -> dict[str, Any]:
@@ -14,7 +14,8 @@ async def guardian_report_task(ctx: dict[str, Any]) -> dict[str, Any]:
         return {"skipped": "disabled"}
     async with get_session_factory()() as session:
         report = await run_report(session)
-    return {"report": report.id, "status": report.status}
+    sent = await send_to_telegram(report)
+    return {"report": report.id, "status": report.status, "telegram": sent}
 
 
 __all__ = ["guardian_report_task"]

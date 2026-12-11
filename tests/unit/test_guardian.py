@@ -108,3 +108,28 @@ def test_backup_times_are_the_servers_local_time(tmp_path) -> None:
     backups = read_backups(str(log), datetime.now(UTC))
 
     assert 0 <= backups["hours_since_ok"] < 0.1
+
+
+async def test_the_report_goes_to_telegram_only_when_configured(monkeypatch) -> None:
+    import httpx
+    import respx
+
+    from app.core.config import get_settings
+    from app.domains.guardian.models import GuardianReport
+    from app.domains.guardian.service import send_to_telegram
+
+    report = GuardianReport(status="watch", summary="Un corte de 2 min.")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "guardian_telegram_bot_token", "")
+    assert await send_to_telegram(report) is False
+
+    monkeypatch.setattr(settings, "guardian_telegram_bot_token", "123:abc")
+    monkeypatch.setattr(settings, "guardian_telegram_chat_id", "42")
+    with respx.mock:
+        route = respx.post("https://api.telegram.org/bot123:abc/sendMessage").mock(
+            return_value=httpx.Response(200, json={"ok": True})
+        )
+        assert await send_to_telegram(report) is True
+    body = route.calls[0].request.read().decode()
+    assert '"chat_id":"42"' in body.replace(" ", "")
+    assert "Para mirar" in body and "Un corte de 2 min." in body

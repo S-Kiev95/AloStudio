@@ -24,6 +24,7 @@ from app.domains.guardian.collect import collect
 from app.domains.guardian.models import (
     STATUS_OK,
     STATUS_PROBLEM,
+    STATUS_WATCH,
     TRIGGER_SCHEDULE,
     GuardianReport,
 )
@@ -137,6 +138,32 @@ async def run_report(
     return report
 
 
+_STATUS_TITLE = {STATUS_OK: "Todo bien", STATUS_WATCH: "Para mirar", STATUS_PROBLEM: "Problema"}
+
+
+async def send_to_telegram(report: GuardianReport) -> bool:
+    """The report to the owner's Telegram chat, when one is configured."""
+    settings = get_settings()
+    token = settings.guardian_telegram_bot_token
+    chat_id = settings.guardian_telegram_chat_id
+    if not token or not chat_id:
+        return False
+    title = _STATUS_TITLE.get(report.status, report.status)
+    text = f"Vigilante de AloStudio: {title}\n\n{report.summary}"[:4000]
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                f"https://api.telegram.org/bot{token}/sendMessage",
+                json={"chat_id": chat_id, "text": text},
+            )
+            resp.raise_for_status()
+    except httpx.HTTPError as exc:
+        # The class only: the URL carries the token.
+        log.warning("guardian.telegram_failed error=%s", type(exc).__name__)
+        return False
+    return True
+
+
 async def list_reports(session: AsyncSession, *, limit: int = 30) -> list[GuardianReport]:
     rows = await session.exec(
         select(GuardianReport).order_by(col(GuardianReport.id).desc()).limit(limit)
@@ -161,4 +188,11 @@ def present(report: GuardianReport, *, with_facts: bool) -> dict[str, Any]:
     return out
 
 
-__all__ = ["ai_summary", "list_reports", "plain_summary", "present", "run_report"]
+__all__ = [
+    "ai_summary",
+    "list_reports",
+    "plain_summary",
+    "present",
+    "run_report",
+    "send_to_telegram",
+]
