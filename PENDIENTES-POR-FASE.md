@@ -317,8 +317,10 @@ anota en esta sección y lo decide el dueño.
   bot. `ops/observabilidad/cargar-telegram.sh` (copiado a `~/cargar-telegram.sh`
   en staging) pide el token sin mostrarlo, encuentra el chat con el primer
   mensaje al bot y lo deja en `~/observabilidad/.env` (alertas de Grafana) y en
-  `~/AloStudio/.env` (`GUARDIAN_TELEGRAM_*`, informe diario). Falta que el
-  dueño lo corra.
+  `~/AloStudio/.env` (`GUARDIAN_TELEGRAM_*`, informe diario). **Cargado el
+  2026-12-11** con el bot @alicia_publica_bot (el primero, @alicIA_telegram_bot,
+  no dejaba leer sus mensajes; probablemente lo usa otro sistema con webhook,
+  no se tocó). Mensaje de prueba y un informe del Guardián llegaron.
 - **Correo (2026-12-11, rama `fix/imap-reintento`):** los ~15 «connect_failed»
   diarios de la bandeja de correo 1 eran conexiones sueltas que Gmail no
   contesta (~2 %; IPv4 e IPv6 andan). Un reintento a los 3 s.
