@@ -1,0 +1,40 @@
+import type { settingsExport as es } from "../es/settingsExport";
+import type { Strings } from "../types";
+
+export const settingsExport: Strings<typeof es> = {
+  intro: "계정의 모든 데이터 사본을 다운로드합니다: 연락처, 대화, CRM, 지식 베이스, 도움말 센터, 게시물.",
+  adminOnly: "계정 관리자만 계정 데이터를 내보낼 수 있습니다.",
+  whatTables: "테이블마다 스프레드시트(CSV) 하나와 각 파일의 내용을 설명하는 README.txt가 담긴 ZIP 파일입니다.",
+  whatNot: "비밀번호, 연결된 채널의 자격 증명, 결제 정보는 포함되지 않습니다.",
+  whatKept: "백그라운드에서 준비되며 완료되면 알려 드립니다. {days}일 동안 다운로드할 수 있습니다. 하루에 최대 {count}건까지 요청할 수 있습니다.",
+  includeFiles: "파일 포함(첨부 파일, 문서, 미디어)",
+  includeFilesHint: "파일을 포함하면 시간이 더 걸리고 용량이 커집니다(최대 4.5GB).",
+  request: "내보내기 준비",
+  preparing: "내보내기를 준비하고 있습니다. 완료되면 알려 드립니다.",
+  busy: "이미 준비 중인 내보내기가 있습니다. 완료될 때까지 기다려 주세요.",
+  tooMany: "최근 24시간 동안 이미 {count}건의 내보내기를 요청했습니다. 나중에 다시 시도해 주세요.",
+  requestFailed: "내보내기를 요청하지 못했습니다.",
+  loadFailed: "내보내기 목록을 불러오지 못했습니다.",
+  empty: "아직 요청한 내보내기가 없습니다.",
+  history: "요청한 내보내기",
+  download: "다운로드",
+  deleteNow: "지금 삭제",
+  deleteConfirm: "이 내보내기를 삭제할까요? 파일을 더 이상 다운로드할 수 없습니다.",
+  withFiles: "파일 포함",
+  withoutFiles: "파일 제외",
+  by: "요청자: {name}",
+  availableUntil: "{date}까지 다운로드 가능",
+  missingFiles: "복사하지 못한 파일: {count}개. 목록은 README.txt에 있습니다.",
+  status: {
+    pending: "대기 중",
+    processing: "준비 중",
+    ready: "완료",
+    failed: "실패",
+    expired: "사용 불가",
+  },
+  errors: {
+    too_big: "파일을 포함하면 4.5GB를 넘습니다. 파일 없이 요청해 주세요.",
+    stopped: "준비가 중단되었습니다. 다시 요청해 주세요.",
+    failed: "준비하지 못했습니다. 나중에 다시 시도해 주세요.",
+  },
+};

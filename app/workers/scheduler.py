@@ -10,10 +10,12 @@ Ported from:
 Two tasks run every 5 minutes:
 
   1. ``fire_due_oneoff_campaigns``  — find every ``one_off`` campaign
-     in ``[now - 3d, now]`` whose ``campaign_status == active``,
-     deliver it to its audience (one conversation + outgoing message
-     per Contact, via ``_deliver_oneoff_campaign``), then mark it
-     ``completed``.
+     in ``[now - 3d, now]`` (or already started) whose
+     ``campaign_status == active``, deliver it to its audience (one
+     outgoing message per Contact, via ``_deliver_oneoff_campaign``)
+     for up to two minutes and within the WhatsApp daily limit (nothing
+     while Meta blocks the number), and mark it ``completed`` once
+     everyone got it.
   2. ``reopen_snoozed_conversations`` — flip every snoozed
      conversation whose ``snoozed_until <= now()`` back to ``open``.
      Mirrors ``Conversations::ReopenSnoozedConversationsJob``.
@@ -25,11 +27,13 @@ worker just wraps them in the scheduler cadence.
 from __future__ import annotations
 
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 
+from sqlalchemy import or_, update
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -48,6 +52,15 @@ log = logging.getLogger(__name__)
 
 # Chatwoot's window: 3 days back from now.
 _ONEOFF_WINDOW_DAYS = 3
+# A tick sends campaigns for at most this long; the rest goes out in the
+# next ticks. The worker stops a job at 300 s, and a stop used to undo
+# messages Meta had already delivered (sent again on the next tick).
+_CAMPAIGN_TICK_SECONDS = 120
+# ``Campaign.progress["state"]`` (F5).
+PROGRESS_SENDING = "sending"
+PROGRESS_WAITING_LIMIT = "waiting_limit"
+PROGRESS_BLOCKED = "blocked"
+PROGRESS_DONE = "done"
 
 
 def _utcnow() -> datetime:
@@ -58,104 +71,134 @@ def _utcnow() -> datetime:
 # One-off campaigns
 # ---------------------------------------------------------------------------
 async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
-    """Find one-off campaigns due in the [now - 3d, now] window and
-    flip them to ``completed``.
+    """Send the one-off campaigns that are due, for at most
+    ``_CAMPAIGN_TICK_SECONDS``, and mark ``completed`` the ones that
+    reached their whole audience. Returns how many got completed.
 
-    Returns the number of campaigns fired. Per-channel send pipeline
-    (Twilio / SMS / WhatsApp ``OneoffCampaignService``) defers to
-    follow-up; this milestone ships the state flip so the dashboard's
-    "Completed" filter behaves correctly.
+    Due: scheduled in the [now - 3d, now] window (Chatwoot's), or already
+    started and not finished: a big WhatsApp send can take days, paced by
+    the daily limit of the number's business portfolio, or wait while
+    Meta blocks the number.
 
     Mirrors the campaign loop in
     ``TriggerScheduledItemsJob#perform``.
     """
     now = _utcnow()
     window_start = now - timedelta(days=_ONEOFF_WINDOW_DAYS)
-    stmt = select(Campaign).where(
-        Campaign.campaign_type == CAMPAIGN_TYPE_ONE_OFF,
-        Campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE,
-        Campaign.scheduled_at.is_not(None),  # type: ignore[union-attr]
-        Campaign.scheduled_at >= window_start,  # type: ignore[operator]
-        Campaign.scheduled_at <= now,  # type: ignore[operator]
+    stmt = (
+        select(Campaign)
+        .where(
+            Campaign.campaign_type == CAMPAIGN_TYPE_ONE_OFF,
+            Campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE,
+            Campaign.scheduled_at.is_not(None),  # type: ignore[union-attr]
+            Campaign.scheduled_at <= now,  # type: ignore[operator]
+            or_(
+                col(Campaign.scheduled_at) >= window_start,
+                Campaign.progress["state"].astext.in_(  # type: ignore[index]
+                    (PROGRESS_SENDING, PROGRESS_WAITING_LIMIT, PROGRESS_BLOCKED)
+                ),
+            ),
+        )
+        .order_by(Campaign.scheduled_at, Campaign.id)  # type: ignore[arg-type]
     )
     rows = list((await session.exec(stmt)).all())
+    deadline = time.monotonic() + _CAMPAIGN_TICK_SECONDS
+    completed = 0
     for campaign in rows:
-        sent = await _deliver_oneoff_campaign(session, campaign)
-        campaign.campaign_status = CAMPAIGN_STATUS_COMPLETED
-        session.add(campaign)
+        if time.monotonic() >= deadline:
+            break
+        progress = await _deliver_oneoff_campaign(session, campaign, deadline=deadline)
+        values: dict[str, Any] = {"progress": progress}
+        if progress["state"] == PROGRESS_DONE:
+            values["campaign_status"] = CAMPAIGN_STATUS_COMPLETED
+        # One statement: a campaign cancelled (deleted) meanwhile is just gone.
+        saved = await session.exec(
+            update(Campaign)
+            .where(
+                col(Campaign.id) == campaign.id,
+                col(Campaign.campaign_status) == CAMPAIGN_STATUS_ACTIVE,
+            )
+            .values(**values)
+        )
+        await session.commit()
+        if saved.rowcount and progress["state"] == PROGRESS_DONE:
+            completed += 1
         log.info(
-            "scheduler.campaign.fired campaign_id=%s display_id=%s sent=%s",
+            "scheduler.campaign.progress campaign_id=%s display_id=%s progress=%s",
             campaign.id,
             campaign.display_id,
-            sent,
+            progress,
         )
-    if rows:
-        await session.flush()
-    return len(rows)
+    return completed
 
 
-async def _deliver_oneoff_campaign(session: AsyncSession, campaign: Campaign) -> int:
-    """Create a conversation + outgoing message per audience Contact.
+async def _deliver_oneoff_campaign(
+    session: AsyncSession, campaign: Campaign, *, deadline: float | None = None
+) -> dict[str, Any]:
+    """Send the campaign to the audience contacts that don't have it yet
+    → its ``progress``: ``state`` is ``done`` once all of them got it (or
+    were skipped).
 
-    Ports ``Campaigns::CampaignConversationBuilder``: for each
-    ``{type: 'Contact', id: ...}`` in ``campaign.audience`` we find (or
-    create) the ContactInbox in the campaign's inbox, skip it when a
-    conversation is already present (idempotency — don't re-send), then
-    create a fresh conversation stamped with ``campaign_id`` plus an
-    outgoing message carrying the campaign body. The sender is the
-    campaign's ``sender_id`` (nil → an unattributed outgoing message,
+    Ports ``Campaigns::CampaignConversationBuilder``: for each audience
+    contact we find (or create) the ContactInbox in the campaign's inbox
+    and leave the campaign message in its latest conversation (or a new
+    one stamped with ``campaign_id``), once per contact. The sender is
+    the campaign's ``sender_id`` (nil → an unattributed outgoing message,
     matching ``campaign.sender`` being nil in Rails).
 
-    A failure on one contact is logged and skipped — it never aborts the
-    rest of the audience (mirrors the builder's ``rescue StandardError``).
-    Returns the number of conversations actually created.
+    Each contact goes in its own savepoint and is committed right away:
+    a failure is logged and skipped (the builder's ``rescue
+    StandardError``), and a worker stopped half way never sends twice.
+    A WhatsApp Cloud number stops at the daily limit Meta gives its
+    business portfolio and goes on when the 24 h window frees room, and
+    sends nothing while Meta blocks the number (``blocked``);
+    any campaign stops at ``deadline`` and goes on next tick, and at once
+    when it gets cancelled (deleted) half way. The audience is worked out
+    again on every tick: a contact who joins one of its labels while a
+    send is paused gets it too.
     """
-    from app.domains.campaigns.builder import build_campaign_conversation
-    from app.domains.contacts.models import Contact, ContactInbox
-    from app.domains.contacts.service import ContactInboxBuilder
+    from app.domains.campaigns.builder import reached_contact_ids
+    from app.domains.campaigns.service import resolve_audience_contact_ids
     from app.domains.inboxes.models import Inbox
+    from app.domains.whatsapp.number_health import daily_capacity, sends_blocked
 
     inbox = (
         await session.exec(select(Inbox).where(Inbox.id == campaign.inbox_id))
     ).first()
     if inbox is None:
-        return 0
+        return {
+            "total": 0,
+            "sent": 0,
+            "state": PROGRESS_DONE,
+            "limit": None,
+            "resumes_at": None,
+            "updated_at": _utcnow().isoformat(),
+        }
 
-    from app.domains.campaigns.service import resolve_audience_contact_ids
-
-    sent = 0
-    for contact_id in await resolve_audience_contact_ids(session, campaign=campaign):
+    audience = await resolve_audience_contact_ids(session, campaign=campaign)
+    reached = await reached_contact_ids(session, campaign)
+    pending = [contact_id for contact_id in audience if contact_id not in reached]
+    capacity = await daily_capacity(session, inbox) if pending else None
+    blocked = await sends_blocked(session, inbox) if pending else False
+    sent = len(audience) - len(pending)
+    state = PROGRESS_DONE
+    for contact_id in pending:
+        if blocked:
+            state = PROGRESS_BLOCKED
+            break
+        if capacity is not None and capacity.available == 0:
+            state = PROGRESS_WAITING_LIMIT
+            break
+        if deadline is not None and time.monotonic() >= deadline:
+            state = PROGRESS_SENDING
+            break
+        if not await _still_active(session, campaign):
+            state = PROGRESS_SENDING  # cancelled: nothing left to save it to
+            break
         try:
-            contact = (
-                await session.exec(
-                    select(Contact).where(
-                        Contact.id == contact_id,
-                        Contact.account_id == campaign.account_id,
-                    )
-                )
-            ).first()
-            if contact is None:
-                continue
-            contact_inbox = (
-                await session.exec(
-                    select(ContactInbox).where(
-                        ContactInbox.contact_id == contact.id,
-                        ContactInbox.inbox_id == inbox.id,
-                    )
-                )
-            ).first()
-            if contact_inbox is None:
-                contact_inbox = await ContactInboxBuilder(
-                    session=session, contact=contact, inbox=inbox
-                ).perform()
-            conv = await build_campaign_conversation(
-                session,
-                campaign=campaign,
-                contact_inbox=contact_inbox,
-                reuse_existing=True,
-            )
-            if conv is not None:
-                sent += 1
+            async with session.begin_nested():
+                conv = await _send_campaign_to(session, campaign, inbox, contact_id)
+            await session.commit()
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "scheduler.campaign.contact_failed campaign_id=%s "
@@ -165,7 +208,73 @@ async def _deliver_oneoff_campaign(session: AsyncSession, campaign: Campaign) ->
                 exc,
             )
             continue
-    return sent
+        sent += 1
+        if conv is not None and capacity is not None:
+            capacity.take()
+    return {
+        "total": len(audience),
+        "sent": sent,
+        "state": state,
+        "limit": capacity.limit if capacity is not None else None,
+        "resumes_at": (
+            capacity.frees_at.isoformat()
+            if state == PROGRESS_WAITING_LIMIT and capacity is not None and capacity.frees_at
+            else None
+        ),
+        "updated_at": _utcnow().isoformat(),
+    }
+
+
+async def _still_active(session: AsyncSession, campaign: Campaign) -> bool:
+    """Whether the campaign is still there to send: cancelling one deletes it."""
+    row = (
+        await session.exec(
+            select(Campaign.id).where(
+                Campaign.id == campaign.id,
+                Campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE,
+            )
+        )
+    ).first()
+    return row is not None
+
+
+async def _send_campaign_to(
+    session: AsyncSession, campaign: Campaign, inbox: Any, contact_id: int
+) -> Conversation | None:
+    """The campaign message for one contact → its conversation, or None
+    when there was nothing to send (gone, or already reached)."""
+    from app.domains.campaigns.builder import build_campaign_conversation
+    from app.domains.contacts.models import Contact, ContactInbox
+    from app.domains.contacts.service import ContactInboxBuilder
+
+    contact = (
+        await session.exec(
+            select(Contact).where(
+                Contact.id == contact_id,
+                Contact.account_id == campaign.account_id,
+            )
+        )
+    ).first()
+    if contact is None:
+        return None
+    contact_inbox = (
+        await session.exec(
+            select(ContactInbox).where(
+                ContactInbox.contact_id == contact.id,
+                ContactInbox.inbox_id == inbox.id,
+            )
+        )
+    ).first()
+    if contact_inbox is None:
+        contact_inbox = await ContactInboxBuilder(
+            session=session, contact=contact, inbox=inbox
+        ).perform()
+    return await build_campaign_conversation(
+        session,
+        campaign=campaign,
+        contact_inbox=contact_inbox,
+        reuse_existing=True,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -207,10 +316,9 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
     """The ARQ task body — runs every 5 minutes.
 
     ``ctx`` is ARQ's per-job context; we pull the cached engine off
-    it via :func:`_engine_from_ctx`, open a single session for both
-    tasks (transaction-per-tick mirrors Rails' implicit
-    ``ActiveRecord::Base.transaction``), and report counts so the
-    ARQ logs carry signal."""
+    it via :func:`_engine_from_ctx`, give each piece its own session
+    (one-off campaigns commit contact by contact, F5), and report
+    counts so the ARQ logs carry signal."""
     engine = _engine_from_ctx(ctx)
     sessionmaker = async_sessionmaker(
         bind=engine,
@@ -218,8 +326,11 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         expire_on_commit=False,
         autoflush=False,
     )
+    # One-off campaigns commit as they go: what reached Meta stays saved
+    # even if the tick is cut short.
+    async with sessionmaker() as campaign_session:
+        campaigns_fired = await fire_due_oneoff_campaigns(campaign_session)
     async with sessionmaker() as session:
-        campaigns_fired = await fire_due_oneoff_campaigns(session)
         conversations_reopened = await reopen_snoozed_conversations(session)
         await session.commit()
 
@@ -372,6 +483,31 @@ async def sync_whatsapp_costs_task(ctx: dict[str, Any]) -> dict[str, int]:
     return {"whatsapp_cost_rows": rows}
 
 
+async def check_whatsapp_numbers_task(ctx: dict[str, Any]) -> dict[str, int]:
+    """Quality, daily limit and send health of each WhatsApp number on
+    Meta (F5), hourly. Administrators hear what got worse or recovered;
+    the mail and push go out once the notifications are committed."""
+    from app.domains.notifications.mailer import enqueue_notification_email
+    from app.domains.notifications.push import enqueue_notification_push
+    from app.domains.whatsapp.number_health import refresh_all
+
+    engine = _engine_from_ctx(ctx)
+    sessionmaker = async_sessionmaker(
+        bind=engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autoflush=False,
+    )
+    async with sessionmaker() as session:
+        alerts = await refresh_all(session)
+        await session.commit()
+    for notification_id in alerts:
+        await enqueue_notification_email(notification_id)
+        await enqueue_notification_push(notification_id)
+    log.info("scheduler.whatsapp_numbers.done alerts=%s", len(alerts))
+    return {"whatsapp_number_alerts": len(alerts)}
+
+
 def _engine_from_ctx(ctx: dict[str, Any]) -> AsyncEngine:
     engine = ctx.get("engine")
     if engine is None:
@@ -461,6 +597,8 @@ class WorkerSettings:
             refresh_contact_avatar_task,
             refresh_stale_avatars_task,
         )
+        from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
+        from app.workers.data_export import export_account_task
         from app.workers.decisions import MAX_TRIES as DECIDE_MAX_TRIES
         from app.workers.decisions import decide_conversation_task
         from app.workers.deliver_webhook import (
@@ -481,6 +619,7 @@ class WorkerSettings:
             JOB_TIMEOUT_SECONDS as PUBLICATION_JOB_TIMEOUT_SECONDS,
         )
         from app.workers.publishing import publish_publication_task
+        from app.workers.scheduled_messages import send_scheduled_messages_task
 
         return [
             tick_5min,
@@ -526,6 +665,7 @@ class WorkerSettings:
             # Cron, below. Registered here because ARQ resolves a cron job
             # against the function list.
             fetch_imap_inboxes_task,
+            send_scheduled_messages_task,
             # Enqueued a few seconds after a new Instagram or Messenger
             # contact writes; the daily refresh below is a cron.
             refresh_contact_avatar_task,
@@ -547,6 +687,10 @@ class WorkerSettings:
             # minutes below for whatever is still pending. Keeps no result:
             # reading a document again must not hit the old job id.
             func(process_knowledge_task, keep_result=0, timeout=KNOWLEDGE_TIMEOUT, max_tries=2),
+            # Enqueued when an administrator asks for the account's data
+            # (F19), and every ten minutes below. Hours at most; never
+            # retried half way: a stopped one fails and is asked again.
+            func(export_account_task, keep_result=0, timeout=EXPORT_TIMEOUT, max_tries=1),
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not
@@ -567,14 +711,18 @@ class WorkerSettings:
         from arq.cron import cron
 
         from app.workers.contact_avatars import refresh_stale_avatars_task
+        from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
+        from app.workers.data_export import export_account_task
         from app.workers.email_poll import fetch_imap_inboxes_task
         from app.workers.forecasts import (
             FORECASTS_JOB_TIMEOUT_SECONDS,
             compute_forecasts_task,
         )
+        from app.workers.guardian import guardian_report_task
         from app.workers.help_assistant import warm_help_assistant_task
+        from app.workers.instagram_tokens import refresh_instagram_tokens_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
-        from app.workers.knowledge import process_knowledge_task
+        from app.workers.knowledge import forget_old_queries_task, process_knowledge_task
         from app.workers.message_embeddings import embed_messages_task
         from app.workers.publishing import (
             METRICS_JOB_TIMEOUT_SECONDS,
@@ -582,6 +730,8 @@ class WorkerSettings:
             sync_autoposts_task,
             sync_publishing_metrics_task,
         )
+        from app.workers.scheduled_messages import JOB_TIMEOUT_SECONDS as SCHEDULED_TIMEOUT
+        from app.workers.scheduled_messages import send_scheduled_messages_task
 
         cls.redis_settings = RedisSettings.from_dsn(
             get_settings().arq_redis_url
@@ -626,12 +776,19 @@ class WorkerSettings:
                 fetch_imap_inboxes_task,
                 minute=set(range(1, 60, 2)),
             ),
+            # Messages scheduled in a conversation (F5), every minute: someone
+            # picked the time, so it goes out within the minute.
+            cron(send_scheduled_messages_task, minute=set(range(60)), timeout=SCHEDULED_TIMEOUT),
             # Message vectors for meaning-based search (F8): every three
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.
             cron(embed_messages_task, minute=set(range(2, 60, 3))),
             # Knowledge base documents still pending (F19), every two minutes.
             cron(process_knowledge_task, minute=set(range(1, 60, 2)), timeout=KNOWLEDGE_TIMEOUT),
+            # Its searches older than twelve months, once a day, early UTC.
+            cron(forget_old_queries_task, hour={5}, minute={29}),
+            # Data exports nobody picked up, half done or past their days.
+            cron(export_account_task, minute=set(range(3, 60, 10)), timeout=EXPORT_TIMEOUT),
             # The help assistant's fixed beginning stays read in the local
             # model (after a restart it takes minutes). A no-op until
             # LOCAL_LLM_URL is set.
@@ -642,6 +799,13 @@ class WorkerSettings:
                 refresh_stale_avatars_task,
                 hour={4},
                 minute={23},
+                timeout=METRICS_JOB_TIMEOUT_SECONDS,
+            ),
+            # The WhatsApp numbers' quality, daily limit and health (F5),
+            # hourly, off the other hourly jobs.
+            cron(
+                check_whatsapp_numbers_task,
+                minute={52},
                 timeout=METRICS_JOB_TIMEOUT_SECONDS,
             ),
             # WhatsApp spend from Meta (F6), every six hours, off the hour.
@@ -660,11 +824,18 @@ class WorkerSettings:
                 minute={13},
                 timeout=FORECASTS_JOB_TIMEOUT_SECONDS,
             ),
+            # The Guardian's daily report (PLAN.vigilante.md), 08:07 in
+            # Uruguay: after the night's backup, before the day starts. A
+            # no-op until GUARDIAN_ENABLED is on.
+            cron(guardian_report_task, hour={11}, minute={7}, timeout=300),
+            # Instagram Login tokens last 60 days; renew the ones close to expiring.
+            cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
         ]
 
 
 __all__ = [
     "WorkerSettings",
+    "check_whatsapp_numbers_task",
     "fire_due_oneoff_campaigns",
     "reopen_snoozed_conversations",
     "sync_ad_insights_task",

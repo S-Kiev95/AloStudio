@@ -174,6 +174,15 @@ export type CallSettings = {
   ai_slot_minutes?: number;
   /** The voice AI writes the caller's data, stage, labels and opportunities. */
   ai_can_update_crm?: boolean;
+  /** The number's template for asking permission after 24 hours, if any. */
+  permission_template?: PermissionTemplate | null;
+};
+
+export type PermissionTemplate = {
+  name: string;
+  language: string | null;
+  /** Meta's review: APPROVED, PENDING, REJECTED… */
+  status: string | null;
 };
 
 export type CallAiMode = "off" | "always" | "after_hours" | "no_answer";
@@ -243,6 +252,22 @@ export function useSaveCallSettings(accountId: string, inboxId: number) {
         body: JSON.stringify(input),
       }),
     onSuccess: (saved) => qc.setQueryData(settingsKey(accountId, inboxId), saved),
+  });
+}
+
+/** Send Meta the template for asking permission after 24 hours. */
+export function useCreatePermissionTemplate(accountId: string, inboxId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) =>
+      apiFetch<{ permission_template: PermissionTemplate | null }>(
+        `${base(accountId)}/settings/${inboxId}/permission_template`,
+        { method: "POST", body: JSON.stringify({ text }) },
+      ),
+    onSuccess: (out) =>
+      qc.setQueryData<CallSettings>(settingsKey(accountId, inboxId), (prev) =>
+        prev ? { ...prev, permission_template: out.permission_template } : prev,
+      ),
   });
 }
 

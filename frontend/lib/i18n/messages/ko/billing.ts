@@ -25,7 +25,12 @@ export const billing: Strings<typeof es> = {
     admin: "요금제를 결제하지 못했습니다. 접근을 유지하려면 {date} 전에 카드를 업데이트하세요.",
     agent: "이 계정의 요금제를 결제하지 못했습니다. {date} 전에 카드를 업데이트하도록 관리자에게 요청하세요.",
     update: "카드 업데이트",
+    blockedTitle: "요금제 결제에 실패했습니다",
+    blockedAdmin: "결제될 때까지 계정이 일시 중지됩니다. 카드를 업데이트하면 다시 열리며, 대화와 데이터는 보관됩니다.",
+    blockedAgent: "요금제를 결제하지 못해 계정이 일시 중지되었습니다. 관리자에게 카드 업데이트를 요청하세요.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "계정 데이터 다운로드",
   choose: {
     title: "요금제 선택",
     subtitle: "AloStudio를 계속 사용하려면 요금제를 선택하세요. 대화와 데이터는 그대로 보관됩니다.",

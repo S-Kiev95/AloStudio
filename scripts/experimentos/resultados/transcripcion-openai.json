@@ -1,0 +1,146 @@
+{
+ "sistema": "openai",
+ "audios": {
+  "acceso": {
+   "tiempo_s": 0.87,
+   "wer": 0.0,
+   "texto": "No puedo entrar a la plataforma. Me dice que la contraseña es incorrecta y ya la cambié dos veces. No sé qué más hacer."
+  },
+  "baja": {
+   "tiempo_s": 0.82,
+   "wer": 0.038,
+   "texto": "Hola, quiero dar de baja la subscripción. El mes que viene ya no la voy a seguir usando, así que no me la renueven por favor."
+  },
+  "becas": {
+   "tiempo_s": 0.78,
+   "wer": 0.0,
+   "texto": "Una consulta, ¿tienen becas o algún descuento para estudiantes? Estoy terminando el liceo y me interesa mucho el curso."
+  },
+  "cuotas": {
+   "tiempo_s": 0.85,
+   "wer": 0.0,
+   "texto": "Hola, cómo andas? Quería saber si el curso se puede pagar en cuotas con tarjeta porque de una sola vez se me complica bastante."
+  },
+  "direccion": {
+   "tiempo_s": 0.79,
+   "wer": 0.3,
+   "texto": "Te paso la dirección para el envío: Avenida Rivera 1234, apartamento 3, entre Soca y Ellauri."
+  },
+  "doble_cobro": {
+   "tiempo_s": 0.8,
+   "wer": 0.0,
+   "texto": "Me cobraron dos veces este mes en la tarjeta de crédito. Necesito que me devuelvan uno de los dos pagos. Gracias."
+  },
+  "envio": {
+   "tiempo_s": 1.11,
+   "wer": 0.0,
+   "texto": "Buenas, compré el lunes y todavía no me llegó el paquete. ¿Me podrán decir por dónde anda o cuándo me lo traen?"
+  },
+  "horario": {
+   "tiempo_s": 0.75,
+   "wer": 0.0,
+   "texto": "¿Hasta qué hora atienden los sábados? Quería pasar a retirar un pedido después del mediodía."
+  },
+  "largo_cuotas": {
+   "tiempo_s": 2.25,
+   "wer": 0.016,
+   "texto": "Hola, buen día, perdón la hora. Te cuento que estuve hablando con mi hermana que hizo el curso del año pasado y le encantó, por eso me decidí a escribirles. Ella me dijo que los profesores son muy buenos y que las clases se pueden ver grabadas, que para mí es importante porque trabajo de tarde. Lo que no sé es el tema del pago, ¿se puede financiar en varias cuotas sin recargos o hay que pagarlo todo junto? Si es en cuotas, me anoto ya. Ah, y otra cosa, ¿el certificado lo mandan por correo o se retira en persona? Bueno, espero tu respuesta. Muchas gracias y disculpa el audio tan largo, es que me cuesta escribir desde el celular mientras manejo."
+  },
+  "queja": {
+   "tiempo_s": 0.86,
+   "wer": 0.0,
+   "texto": "Estoy muy molesta, hace tres días que escribo y nadie me responde. Es la tercera vez que pregunto lo mismo."
+  },
+  "saludo": {
+   "tiempo_s": 0.6,
+   "wer": 0.25,
+   "texto": "La verdad tefectos muchas gracias por todo. Que tengas un muy buen día."
+  },
+  "talle": {
+   "tiempo_s": 0.99,
+   "wer": 0.0,
+   "texto": "La campera que me mandaron me quedó chica. ¿La puedo cambiar por un talle más grande o tengo que hacer otra compra?"
+  }
+ },
+ "wer_medio": 0.05,
+ "ram_pico_mb": 48,
+ "busqueda": {
+  "MRR": 1.0,
+  "acierto_1": "9/9",
+  "detalle": [
+   {
+    "consulta": "pago en cuotas",
+    "puesto": 1,
+    "dist_correcto": [
+     0.179,
+     0.241
+    ],
+    "mejor_mal": 0.27
+   },
+   {
+    "consulta": "dónde está mi pedido",
+    "puesto": 1,
+    "dist_correcto": [
+     0.183
+    ],
+    "mejor_mal": 0.236
+   },
+   {
+    "consulta": "cancelar el servicio",
+    "puesto": 1,
+    "dist_correcto": [
+     0.218
+    ],
+    "mejor_mal": 0.271
+   },
+   {
+    "consulta": "cobro duplicado en la tarjeta",
+    "puesto": 1,
+    "dist_correcto": [
+     0.157
+    ],
+    "mejor_mal": 0.251
+   },
+   {
+    "consulta": "horarios de atención",
+    "puesto": 1,
+    "dist_correcto": [
+     0.208
+    ],
+    "mejor_mal": 0.305
+   },
+   {
+    "consulta": "cambio de talle",
+    "puesto": 1,
+    "dist_correcto": [
+     0.169
+    ],
+    "mejor_mal": 0.292
+   },
+   {
+    "consulta": "problema para iniciar sesión",
+    "puesto": 1,
+    "dist_correcto": [
+     0.175
+    ],
+    "mejor_mal": 0.301
+   },
+   {
+    "consulta": "descuentos para estudiantes",
+    "puesto": 1,
+    "dist_correcto": [
+     0.18
+    ],
+    "mejor_mal": 0.261
+   },
+   {
+    "consulta": "reclamo porque no responden",
+    "puesto": 1,
+    "dist_correcto": [
+     0.208
+    ],
+    "mejor_mal": 0.278
+   }
+  ]
+ }
+}

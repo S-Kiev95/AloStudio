@@ -15,7 +15,7 @@ import type { LegalSection } from "./operator";
 
 export { OPERATOR } from "./operator";
 
-export const PRIVACY_LAST_UPDATED = "2 de diciembre de 2026";
+export const PRIVACY_LAST_UPDATED = "10 de diciembre de 2026";
 
 export type PrivacySection = LegalSection;
 
@@ -62,8 +62,18 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     title: "Publicación de contenido y estadísticas",
     paragraphs: [
-      "AloStudio incluye un módulo de publicación que permite a la organización programar y publicar contenido en sus propias Páginas de Facebook, cuentas profesionales de Instagram y perfiles de Threads, responder comentarios y consultar estadísticas de esas publicaciones.",
+      "AloStudio incluye un módulo de publicación que permite a la organización programar y publicar contenido en sus propias Páginas de Facebook, cuentas profesionales de Instagram, perfiles de Threads, canales de YouTube y cuentas de TikTok, LinkedIn y X, responder comentarios y consultar estadísticas de esas publicaciones.",
       "Para eso guarda la lista de Páginas y cuentas que la organización eligió conectar, el contenido que programa (texto, imágenes y videos), los identificadores de las publicaciones creadas y las métricas agregadas que Meta devuelve sobre ellas. No se accede a publicaciones de cuentas que la organización no conectó.",
+    ],
+  },
+  {
+    title: "Datos obtenidos a través de Google y YouTube",
+    paragraphs: [
+      "Cuando la organización conecta un canal de YouTube, AloStudio usa los Servicios de la API de YouTube con los permisos que la persona aprueba en la pantalla de Google: subir videos al canal (youtube.upload), leer los datos del canal, sus listas y sus videos (youtube.readonly), leer y responder comentarios y editar los videos que la organización publicó (youtube.force-ssl), y consultar las estadísticas del canal y de sus videos (yt-analytics.readonly).",
+      "Con esos permisos AloStudio guarda el nombre, el identificador y la imagen del canal; los videos, títulos, descripciones, miniaturas y opciones que la organización programa; los identificadores de los videos publicados; los comentarios de esos videos que se muestran para responder; y las métricas agregadas que devuelve YouTube (vistas, tiempo de visualización, suscriptores y público por edad, género y país, sin datos de personas individuales). También guarda los tokens de acceso de Google para actuar en nombre del canal.",
+      "Si una persona del equipo conecta su Google Calendar, AloStudio crea, actualiza y quita en su calendario principal los turnos y tareas con fecha que esa persona tiene en AloStudio. No lee el resto de sus eventos.",
+      "Estos datos se usan sólo para mostrarle a la organización su propio canal y calendario y para hacer lo que ella pide desde AloStudio. No se venden, no se usan para publicidad, no se comparten con terceros salvo lo descrito en esta política y no se usan para entrenar modelos de inteligencia artificial. El uso y la transferencia a cualquier otra aplicación de la información recibida de las API de Google se ajusta a la Política de Datos del Usuario de los Servicios de API de Google (https://developers.google.com/terms/api-services-user-data-policy), incluidos los requisitos de Uso Limitado.",
+      "Al conectar YouTube aceptás las Condiciones del Servicio de YouTube (https://www.youtube.com/t/terms). Google trata esos datos según su Política de Privacidad (https://policies.google.com/privacy). Podés revocar el acceso de AloStudio en cualquier momento desde la configuración de seguridad de tu cuenta de Google (https://myaccount.google.com/permissions) o desconectando el canal en AloStudio, que borra sus tokens y lo que AloStudio guardó de ese canal.",
     ],
   },
   {
@@ -80,7 +90,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     paragraphs: [
       "La organización puede subir documentos propios, como listas de precios, reglamentos, contratos o grabaciones, para que sus agentes de inteligencia artificial respondan con ellos. Se leen en el servidor de la instalación: el texto de imágenes y escaneos con reconocimiento de texto, y lo que se dice en audios y videos con un modelo de transcripción que corre en el mismo servidor. Para leerlos no se envían a servicios externos.",
       "Cada documento indica qué clientes y qué personas del equipo pueden usarlo. Un documento de un cliente sólo se usa al hablar con ese cliente. Los fragmentos que un agente consulta para responder viajan al servicio de inteligencia artificial que la organización activó, igual que el resto de la conversación.",
-      "Se registra cada búsqueda que encuentra algo: qué agente o persona preguntó, para qué cliente, la pregunta y los documentos usados. Ese registro lo ven los administradores de la cuenta. Al borrar un documento se borra su archivo, y al borrar un contacto se borran sus documentos y sus búsquedas.",
+      "Se registra cada búsqueda que encuentra algo: qué agente o persona preguntó, para qué cliente, la pregunta y los documentos usados. Ese registro lo ven los administradores de la cuenta y se borra a los 12 meses. Al borrar un documento se borra su archivo, y al borrar un contacto se borran sus documentos y sus búsquedas.",
     ],
   },
   {
@@ -108,6 +118,7 @@ export const PRIVACY_SECTIONS: PrivacySection[] = [
     paragraphs: [
       "Podés solicitar acceder a tus datos, rectificarlos, eliminarlos, oponerte a su tratamiento o pedir una copia en formato legible. La solicitud se atiende en los plazos que fije la normativa aplicable.",
       "Como AloStudio trata los datos por cuenta de la organización con la que te comunicaste, lo más rápido suele ser dirigirse a ella. Si preferís, escribí a la dirección del pie de esta página y la derivamos.",
+      "Los administradores de la organización pueden descargar en cualquier momento una copia de los datos de su cuenta desde Ajustes → Exportar datos: un archivo ZIP con una planilla por tabla y, si la piden, los archivos. No incluye contraseñas ni credenciales de los canales conectados. La copia queda disponible 7 días y después se borra.",
       "Este tratamiento se rige por la Ley N.º 18.331 de Protección de Datos Personales de Uruguay. Si considerás que tu solicitud no fue atendida, podés recurrir a la Unidad Reguladora y de Control de Datos Personales (URCDP).",
       "Para pedir que se borren tus datos, seguí las instrucciones de la página Eliminación de datos, enlazada al pie.",
     ],

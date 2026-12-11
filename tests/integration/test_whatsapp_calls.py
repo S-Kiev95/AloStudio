@@ -803,6 +803,27 @@ async def test_whether_the_customer_lets_us_call_comes_from_meta(client, db_sess
 
 
 @respx.mock
+async def test_an_inbox_without_calls_says_so_instead_of_metas_text(client, db_session, seeded):
+    """Meta answers 138000 when calls are off on the number."""
+    respx.route(host="test").pass_through()
+    respx.get(url__regex=GRAPH + r"p1/call_permissions").mock(
+        return_value=httpx.Response(
+            400, json={"error": {"code": 138000, "message": "Calling API not enabled."}}
+        )
+    )
+    conversation = await _conversation(db_session, seeded)
+
+    resp = await client.get(
+        f"{seeded['base']}/permission",
+        params={"conversation_id": conversation.display_id},
+        headers=await _headers(db_session, seeded["agent"]),
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "calls.not_enabled"
+
+
+@respx.mock
 async def test_asking_permission_goes_through_meta_and_shows_in_the_chat(client, db_session, seeded):
     respx.route(host="test").pass_through()
     sent = respx.post(url__regex=GRAPH + r"p1/messages(\?|$)").mock(
@@ -829,6 +850,142 @@ async def test_asking_permission_goes_through_meta_and_shows_in_the_chat(client,
     assert message.message_type == MESSAGE_TYPE_OUTGOING
     assert message.source_id == "wamid.PERM1"
     assert message.content_attributes["call_permission_request"] is True
+
+
+_PERMISSION_TPL = {
+    "name": "permiso_llamada",
+    "language": "es",
+    "status": "APPROVED",
+    "category": "UTILITY",
+    "components": [
+        {"type": "BODY", "text": "Hola {{1}}, ¿te podemos llamar por WhatsApp?"},
+        {"type": "CALL_PERMISSION_REQUEST"},
+    ],
+}
+
+
+def _outside_the_24_hours():
+    """Meta refuses the free-form request (131047) and takes the template."""
+    window = httpx.Response(
+        400, json={"error": {"code": 131047, "message": "Re-engagement message"}}
+    )
+    ok = httpx.Response(
+        200, json={"messaging_product": "whatsapp", "messages": [{"id": "wamid.TPL1"}]}
+    )
+    return respx.post(url__regex=GRAPH + r"p1/messages(\?|$)").mock(side_effect=[window, ok])
+
+
+@respx.mock
+async def test_after_24_hours_the_request_goes_as_the_template(client, db_session, seeded):
+    respx.route(host="test").pass_through()
+    seeded["channel"].message_templates = [_PERMISSION_TPL]
+    db_session.add(seeded["channel"])
+    conversation = await _conversation(db_session, seeded)
+    contact = await db_session.get(Contact, conversation.contact_id)
+    contact.name = "Lucía Pérez"
+    db_session.add(contact)
+    await db_session.flush()
+    sent = _outside_the_24_hours()
+
+    resp = await client.post(
+        f"{seeded['base']}/permission_request",
+        json={"conversation_id": conversation.display_id},
+        headers=await _headers(db_session, seeded["agent"]),
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert sent.call_count == 2
+    body = json.loads(sent.calls.last.request.content)
+    assert body["type"] == "template"
+    assert body["template"]["name"] == "permiso_llamada"
+    assert body["template"]["language"]["code"] == "es"
+    assert body["template"]["components"] == [
+        {"type": "body", "parameters": [{"type": "text", "text": "Lucía"}]}
+    ]
+    message = await db_session.get(Message, resp.json()["message_id"])
+    assert message.content == "Hola Lucía, ¿te podemos llamar por WhatsApp?"
+    assert message.source_id == "wamid.TPL1"
+    assert message.content_attributes["template"] == "permiso_llamada"
+
+
+@respx.mock
+async def test_after_24_hours_without_an_approved_template_it_says_so(
+    client, db_session, seeded
+):
+    respx.route(host="test").pass_through()
+    seeded["channel"].message_templates = [{**_PERMISSION_TPL, "status": "PENDING"}]
+    db_session.add(seeded["channel"])
+    conversation = await _conversation(db_session, seeded)
+    sent = _outside_the_24_hours()
+
+    resp = await client.post(
+        f"{seeded['base']}/permission_request",
+        json={"conversation_id": conversation.display_id},
+        headers=await _headers(db_session, seeded["agent"]),
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "calls.window_template"
+    assert sent.call_count == 1
+
+
+@respx.mock
+async def test_a_customer_who_already_allows_calls_is_not_asked_again(
+    client, db_session, seeded
+):
+    """Meta refuses the request (138017): the panel says they can just call."""
+    respx.route(host="test").pass_through()
+    conversation = await _conversation(db_session, seeded)
+    respx.post(url__regex=GRAPH + r"p1/messages(\?|$)").mock(
+        return_value=httpx.Response(
+            400,
+            json={
+                "error": {
+                    "code": 138017,
+                    "message": "Unable to send call permission request",
+                    "error_data": {"details": "A permanent permission has already been approved"},
+                }
+            },
+        )
+    )
+
+    resp = await client.post(
+        f"{seeded['base']}/permission_request",
+        json={"conversation_id": conversation.display_id},
+        headers=await _headers(db_session, seeded["agent"]),
+    )
+
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "calls.already_allowed"
+
+
+@respx.mock
+async def test_an_admin_sends_meta_the_permission_template(client, db_session, seeded):
+    respx.route(host="test").pass_through()
+    created = respx.post(url__regex=GRAPH + r"b1/message_templates").mock(
+        return_value=httpx.Response(200, json={"id": "T1", "status": "PENDING"})
+    )
+    respx.get(url__regex=GRAPH + r"b1/message_templates").mock(
+        return_value=httpx.Response(200, json={"data": [{**_PERMISSION_TPL, "status": "PENDING"}]})
+    )
+    url = f"{seeded['base']}/settings/{seeded['inbox'].id}/permission_template"
+
+    denied = await client.post(url, json={}, headers=await _headers(db_session, seeded["agent"]))
+    assert denied.status_code in (401, 403)
+
+    resp = await client.post(url, json={}, headers=await _headers(db_session, seeded["admin"]))
+
+    assert resp.status_code == 200, resp.text
+    payload = json.loads(created.calls.last.request.content)
+    assert payload["name"] == "permiso_llamada"
+    assert payload["category"] == "UTILITY"
+    assert payload["components"][0]["text"].startswith("Te escribimos por tu consulta")
+    assert payload["components"][1] == {"type": "CALL_PERMISSION_REQUEST"}
+    assert resp.json()["permission_template"] == {
+        "name": "permiso_llamada",
+        "language": "es",
+        "status": "PENDING",
+    }
 
 
 async def test_the_customers_answer_becomes_a_message(db_session, seeded):

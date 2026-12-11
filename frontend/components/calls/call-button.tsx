@@ -24,8 +24,29 @@ function problemKey(err: unknown): string {
 /** Meta's own reason, when it gave one beyond our code. */
 function metaReason(err: unknown): string | null {
   const body = (err as { body?: { code?: unknown; message?: unknown } })?.body;
+  // Ours says it all; Meta's would add the same in English.
+  if (body?.code === "calls.already_allowed" || body?.code === "calls.not_enabled") return null;
   if (typeof body?.message === "string" && body.message !== body.code) return body.message;
   return null;
+}
+
+/** What went wrong, in our words; Meta's own text (English, long) folded away. */
+function Problem({ err }: { err: unknown }) {
+  const t = useT();
+  const reason = metaReason(err);
+  return (
+    <div role="alert" className="space-y-1">
+      <p className="text-danger">
+        {translateOr(t, problemKey(err), t("calls.problems.refused"))}
+      </p>
+      {reason ? (
+        <details className="text-xs text-fg-muted">
+          <summary className="cursor-pointer select-none">{t("calls.metaDetail")}</summary>
+          <p className="mt-1 break-words">{reason}</p>
+        </details>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -75,8 +96,9 @@ export function CallButton({
     try {
       await ask.mutateAsync(text.trim() || undefined);
       setSent(true);
-    } catch {
-      // shown from ask.error
+    } catch (err) {
+      // Shown from ask.error. If they already allow calls, show the call button.
+      if (problemKey(err) === "calls.problems.already_allowed") void permission.refetch();
     }
   }
 
@@ -109,10 +131,7 @@ export function CallButton({
           {permission.isLoading ? (
             <p className="text-fg-muted">{t("calls.checking")}</p>
           ) : permission.error ? (
-            <p role="alert" className="text-danger">
-              {translateOr(t, problemKey(permission.error), t("calls.problems.refused"))}
-              {metaReason(permission.error) ? ` (${metaReason(permission.error)})` : ""}
-            </p>
+            <Problem err={permission.error} />
           ) : state?.can_call ? (
             <>
               <p className="text-fg-muted">
@@ -155,10 +174,7 @@ export function CallButton({
                 {t("calls.requestSend")}
               </Button>
               {ask.error ? (
-                <p role="alert" className="text-xs text-danger">
-                  {translateOr(t, problemKey(ask.error), t("calls.problems.refused"))}
-                  {metaReason(ask.error) ? ` (${metaReason(ask.error)})` : ""}
-                </p>
+                <Problem err={ask.error} />
               ) : null}
             </>
           ) : (

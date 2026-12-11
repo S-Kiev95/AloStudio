@@ -23,6 +23,7 @@ import httpx
 
 from app.core.storage import object_url, presigned_put_url
 from app.domains.inboxes.models import WhatsappChannel
+from app.domains.media_library.service import delete_object
 from app.domains.whatsapp.cloud_provider import (
     _PHONE_ID_API_VERSION,
     _api_base,
@@ -105,4 +106,13 @@ async def download_and_store_media(
     )
 
 
-__all__ = ["download_and_store_media"]
+async def delete_stored_media(stored_url: str) -> None:
+    """Remove a file :func:`download_and_store_media` kept, once the sender
+    deleted its message for everyone. Attachments can also point elsewhere,
+    such as a shared link, and those are left alone."""
+    prefix = object_url("").rstrip("/") + "/"
+    if stored_url.startswith(prefix):
+        await delete_object(stored_url.removeprefix(prefix))
+
+
+__all__ = ["delete_stored_media", "download_and_store_media"]

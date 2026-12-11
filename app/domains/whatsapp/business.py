@@ -11,13 +11,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import httpx
-
-from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
 from app.domains.inboxes.models import WhatsappChannel
-from app.domains.whatsapp.cloud_provider import _api_base as _cloud_api_base
-from app.domains.whatsapp.templates import _graph_call, _unprocessable, _waba
+from app.domains.whatsapp.templates import _graph_call, _unprocessable, _waba, resumable_upload
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +82,10 @@ async def phone_status(channel: WhatsappChannel) -> dict[str, Any]:
             continue
         if extra.get(field) is not None:
             data[field] = extra[field]
+    try:
+        health = await _graph_call(channel, "GET", pnid, params={"fields": "health_status"})
+    except ChatwootHTTPException:
+        health = {}
     throughput = data.get("throughput")
     limit = data.get("whatsapp_business_manager_messaging_limit") or data.get(
         "messaging_limit_tier"
@@ -101,6 +101,62 @@ async def phone_status(channel: WhatsappChannel) -> dict[str, Any]:
         "code_verification_status": data.get("code_verification_status"),
         "throughput": throughput.get("level") if isinstance(throughput, dict) else None,
         "platform_type": data.get("platform_type"),
+        "health": parse_health_status(health.get("health_status")),
+    }
+
+
+SEND_STATES = ("AVAILABLE", "LIMITED", "BLOCKED")
+_MAX_PROBLEMS = 5
+# Meta's WhatsApp Calling API errors (SIP and the like): ``health_status``
+# lists them with the rest, but they don't hold messages back.
+_CALLING_ERRORS = range(138000, 139000)
+
+
+def parse_health_status(raw: Any) -> dict[str, Any] | None:
+    """Whether the number can send, from Meta's ``health_status``.
+
+    Meta checks the number, its WhatsApp account, the business portfolio
+    and the app; any of them LIMITED or BLOCKED holds the number back, so
+    the worst one wins (Meta's own summary has read AVAILABLE with an
+    entity limited). ``problems`` carries Meta's explanation and fix of
+    each (in English, as Meta writes them), but for calling errors;
+    ``business_id`` is the portfolio, which shares one daily limit among
+    all its numbers."""
+    if not isinstance(raw, dict):
+        return None
+    states = [raw.get("can_send_message")]
+    problems: list[dict[str, str | None]] = []
+    business_id: str | None = None
+    for entity in raw.get("entities") or []:
+        if not isinstance(entity, dict):
+            continue
+        states.append(entity.get("can_send_message"))
+        if entity.get("entity_type") == "BUSINESS" and entity.get("id"):
+            business_id = str(entity["id"])
+        for error in entity.get("errors") or []:
+            if (
+                isinstance(error, dict)
+                and error.get("error_description")
+                and error.get("error_code") not in _CALLING_ERRORS
+            ):
+                problems.append(
+                    {
+                        "description": str(error["error_description"]),
+                        "solution": str(error.get("possible_solution") or "") or None,
+                    }
+                )
+        for info in entity.get("additional_info") or []:
+            if isinstance(info, str) and info.strip():
+                problems.append({"description": info.strip(), "solution": None})
+    known = [s for s in states if s in SEND_STATES]
+    unique: list[dict[str, str | None]] = []
+    for problem in problems:
+        if problem not in unique:
+            unique.append(problem)
+    return {
+        "can_send": max(known, key=SEND_STATES.index) if known else None,
+        "problems": unique[:_MAX_PROBLEMS],
+        "business_id": business_id,
     }
 
 
@@ -171,37 +227,12 @@ async def update_profile_photo(
         raise _unprocessable("La foto tiene que ser JPG o PNG.")
     if not content or len(content) > _PHOTO_MAX_BYTES:
         raise _unprocessable("La foto pesa hasta 5 MB.")
-    settings = get_settings()
-    if not settings.meta_app_id:
-        raise _unprocessable("Falta META_APP_ID en Ajustes → Instalación.")
-    _, token = _waba(channel)
-    base = f"{_cloud_api_base()}/{settings.meta_graph_api_version}"
-    try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            session_resp = await client.post(
-                f"{base}/{settings.meta_app_id}/uploads",
-                params={"file_length": len(content), "file_type": content_type},
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            upload_id = session_resp.json().get("id") if session_resp.is_success else None
-            if not upload_id:
-                log.warning(
-                    "whatsapp.profile.photo_session_failed channel_id=%s status=%s body=%s",
-                    channel.id,
-                    session_resp.status_code,
-                    session_resp.text[:300],
-                )
-                raise _unprocessable("Meta no aceptó la foto. Probá con otra.")
-            upload_resp = await client.post(
-                f"{base}/{upload_id}",
-                content=content,
-                headers={"Authorization": f"OAuth {token}", "file_offset": "0"},
-            )
-            handle = upload_resp.json().get("h") if upload_resp.is_success else None
-    except httpx.HTTPError as exc:
-        raise _unprocessable("Meta no respondió. Probá de nuevo en un rato.") from exc
-    if not handle:
-        raise _unprocessable("Meta no aceptó la foto. Probá con otra.")
+    handle = await resumable_upload(
+        channel,
+        content=content,
+        content_type=content_type,
+        refused="Meta no aceptó la foto. Probá con otra.",
+    )
     await _graph_call(
         channel,
         "POST",

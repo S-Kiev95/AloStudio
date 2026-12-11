@@ -126,6 +126,34 @@ async def test_document_carries_filename():
 
 
 @respx.mock
+async def test_a_document_with_a_title_goes_by_that_name():
+    """A quote's PDF reaches the customer as presupuesto-7.pdf, not 7.pdf."""
+    att = Attachment(
+        external_url="http://ext.test/q.pdf", file_type=3, extension="pdf",
+        fallback_title="presupuesto-7.pdf", account_id=1, message_id=8,
+    )
+    msg = Message(id=8, content="Presupuesto N.º 7", account_id=1)
+    respx.get("http://ext.test/q.pdf").mock(
+        return_value=httpx.Response(
+            200, content=b"PDF", headers={"content-type": "application/pdf"}
+        )
+    )
+    respx.post(f"{_PID}/media").mock(
+        return_value=httpx.Response(200, json={"id": "M4"})
+    )
+    send = respx.post(f"{_PID}/messages").mock(
+        return_value=httpx.Response(200, json={"messages": [{"id": "w4"}]})
+    )
+    assert await send_media_message_cloud(
+        _FakeSession(), channel=_channel(), message=msg, to_phone="1",
+        attachment=att,
+    )
+    body = json.loads(send.calls.last.request.content)
+    assert body["document"]["filename"] == "presupuesto-7.pdf"
+    assert body["document"]["caption"] == "Presupuesto N.º 7"
+
+
+@respx.mock
 async def test_upload_error_returns_false():
     att = Attachment(
         external_url="http://ext.test/x.png", file_type=0, extension="png",

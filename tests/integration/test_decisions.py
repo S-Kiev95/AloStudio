@@ -140,7 +140,8 @@ async def test_settings_start_off_with_institute_questions(client, seeded):
     assert body["configured"] is False
     assert [q["key"] for q in body["questions"]] == ["intent", "sentiment", "urgency", "team"]
     intent = body["questions"][0]
-    assert [o["key"] for o in intent["options"]][:2] == ["inscripcion", "precios"]
+    # «Más información» apart from enrolling (F10, measured on CTC on 2026-12-04).
+    assert [o["key"] for o in intent["options"]][:3] == ["informacion", "inscripcion", "precios"]
 
 
 async def test_admins_turn_it_on_and_shape_the_questions(client, db_session, seeded):

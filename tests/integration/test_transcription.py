@@ -1,7 +1,8 @@
-"""Voice notes to text (F8): the worker's loop, where the text goes, and the
-search finding it.
+"""Voice notes and images to text (F8): the worker's loop, where the text
+goes, and the search finding it.
 
-Whisper itself is replaced by a stand-in that "hears" a fixed sentence:
+Whisper itself is replaced by a stand-in that "hears" a fixed sentence, and
+OCR by one that "reads" a fixed receipt:
 what is under test is what the worker does around the model — which notes
 it picks, retries and skips, what it writes and who it tells — and that the
 search and the meaning vectors read the result. The model was measured on
@@ -17,6 +18,7 @@ from typing import Any
 import numpy as np
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlmodel import select
 
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
@@ -37,8 +39,12 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
+from app.domains.conversations.service import soft_delete_message
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.knowledge import extract
+from app.domains.knowledge.extract import Unreadable
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
+from app.domains.usage.models import UsageRecord
 from app.main import app
 from app.workers import transcription as worker
 
@@ -380,3 +386,267 @@ async def test_the_meaning_vector_is_made_from_the_note(db_session, world, monke
     )
     assert await embed_pending(db_session, account_id=world["account"].id) == 1
     assert seen == [HEARD]
+
+
+# ---------------------------------------------------------------------------
+# The text in images (F8)
+# ---------------------------------------------------------------------------
+READ = "Transferencia realizada\nBanco República\nMonto $ 1500"
+
+
+def _image(msg: Message) -> Attachment:
+    return next(a for a in msg.attachments if a.file_type == FILE_TYPE_IMAGE)
+
+
+@pytest.fixture
+def fake_ocr(monkeypatch):
+    """Reads :data:`READ` in any image."""
+    calls: list[bytes] = []
+
+    async def _download(url: str) -> bytes:
+        return b"png"
+
+    def _read(data: bytes) -> str:
+        calls.append(data)
+        return READ
+
+    monkeypatch.setattr(worker, "download", _download)
+    monkeypatch.setattr(extract, "photo_text", _read)
+    return calls
+
+
+async def test_only_images_without_text_are_pending_newest_first(db_session, world):
+    old = await world["message"](None, FILE_TYPE_IMAGE)
+    await world["message"](None, FILE_TYPE_AUDIO)
+    done = await world["message"](None, FILE_TYPE_IMAGE)
+    await tr.save_image_text(db_session, _image(done), text="", seconds=1)
+    new = await world["message"]("mirá", FILE_TYPE_IMAGE)
+
+    pending = await tr.pending_images(db_session, limit=10)
+    assert [a.id for a in pending] == [_image(new).id, _image(old).id]
+    # And the voice notes never get the images.
+    assert all(a.file_type == FILE_TYPE_AUDIO for a in await tr.pending_audio(db_session, limit=10))
+
+
+async def test_the_text_goes_to_the_message_not_to_the_api(client, db_session, world):
+    msg = await world["message"](None, FILE_TYPE_IMAGE)
+    db_session.add(
+        MessageEmbedding(
+            message_id=msg.id,
+            account_id=world["account"].id,
+            model=MODEL_GEMMA,
+            embedding=[0.0] * GEMMA_DIM,
+        )
+    )
+    await db_session.flush()
+
+    await tr.save_image_text(db_session, _image(msg), text=READ, seconds=1.23)
+
+    image = _image(msg)
+    assert image.meta[tr.TEXT_KEY] == READ
+    assert image.meta[tr.STATE_KEY] == {"status": "done", "model": "tesseract", "seconds": 1.2}
+    assert msg.image_text == READ
+    assert msg.transcript is None
+    assert await db_session.get(MessageEmbedding, msg.id) is None
+    used = (
+        await db_session.exec(
+            select(UsageRecord).where(UsageRecord.source_id == f"attachment:{image.id}")
+        )
+    ).one()
+    assert (used.category, used.model, used.cost) == ("image_ocr", "tesseract", 0)
+
+    resp = await client.get(
+        f"/api/v1/accounts/{world['account'].id}/conversations/1/messages",
+        headers=world["headers"],
+    )
+    assert resp.status_code == 200, resp.text
+    sent = next(m for m in resp.json()["payload"] if m["id"] == msg.id)
+    assert "transcribed_text" not in sent["attachments"][0]
+    assert READ not in resp.text
+
+
+async def test_an_image_without_text_is_done_and_changes_nothing(db_session, world):
+    msg = await world["message"]("una foto del auto", FILE_TYPE_IMAGE)
+    db_session.add(
+        MessageEmbedding(
+            message_id=msg.id,
+            account_id=world["account"].id,
+            model=MODEL_GEMMA,
+            embedding=[0.0] * GEMMA_DIM,
+        )
+    )
+    await db_session.flush()
+
+    await tr.save_image_text(db_session, _image(msg), text="", seconds=0.8)
+
+    assert _image(msg).meta[tr.TEXT_KEY] == ""
+    assert msg.image_text is None
+    # Nothing new to read: the vector stays.
+    assert await db_session.get(MessageEmbedding, msg.id) is not None
+    assert await tr.pending_images(db_session, limit=10) == []
+
+
+async def test_an_album_keeps_the_text_of_each_image(db_session, world):
+    msg = await world["message"](None, FILE_TYPE_IMAGE)
+    db_session.add(
+        Attachment(
+            account_id=world["account"].id,
+            message_id=msg.id,
+            file_type=FILE_TYPE_IMAGE,
+            extension="jpg",
+            external_url=f"http://minio.test/bucket/{msg.id}-2.jpg",
+        )
+    )
+    await db_session.flush()
+    await db_session.refresh(msg)
+    first, second = sorted(msg.attachments, key=lambda a: a.id)
+
+    await tr.save_image_text(db_session, second, text="segunda", seconds=1)
+    await tr.save_image_text(db_session, first, text="primera", seconds=1)
+    assert msg.image_text == "primera\nsegunda"
+
+
+async def test_the_worker_reads_what_is_pending(db_session, world, fake_ocr):
+    first = await world["message"](None, FILE_TYPE_IMAGE)
+    second = await world["message"]("el comprobante", FILE_TYPE_IMAGE)
+    await world["message"](None, FILE_TYPE_AUDIO)
+
+    assert await worker.read_pending_images(db_session, seconds=60) == 2
+    assert len(fake_ocr) == 2
+    assert first.image_text == READ and second.image_text == READ
+    assert await tr.pending_images(db_session, limit=10) == []
+    assert await worker.read_pending_images(db_session, seconds=60) == 0
+
+
+async def test_an_image_that_fails_is_retried_then_given_up(
+    db_session, world, fake_ocr, monkeypatch
+):
+    msg = await world["message"](None, FILE_TYPE_IMAGE)
+
+    def _broken(data: bytes) -> str:
+        raise Unreadable("No se pudo abrir la imagen: puede estar dañada.")
+
+    monkeypatch.setattr(extract, "photo_text", _broken)
+    for attempt in range(1, tr.MAX_ATTEMPTS + 1):
+        assert await worker.read_pending_images(db_session, seconds=60) == 0
+        assert _image(msg).meta[tr.STATE_KEY]["attempts"] == attempt
+    assert _image(msg).meta[tr.STATE_KEY]["status"] == "failed"
+    assert await tr.pending_images(db_session, limit=10) == []
+
+
+async def test_without_tesseract_the_task_touches_nothing(db_session, world, monkeypatch):
+    msg = await world["message"](None, FILE_TYPE_IMAGE)
+    monkeypatch.setattr(extract, "ocr_ready", lambda: False)
+
+    assert await worker.read_images_task({}) == {"skipped": "tesseract is not installed"}
+    assert [a.id for a in await tr.pending_images(db_session, limit=10)] == [_image(msg).id]
+
+
+async def test_the_search_finds_an_image_by_its_text(client, db_session, world):
+    msg = await world["message"](None, FILE_TYPE_IMAGE)
+    await world["message"]("¿me pasás el número de cuenta?")
+    await tr.save_image_text(db_session, _image(msg), text=READ, seconds=1)
+
+    resp = await client.get(
+        f"/api/v1/accounts/{world['account'].id}/search/messages",
+        params={"q": "transferencia"},
+        headers=world["headers"],
+    )
+    assert resp.status_code == 200, resp.text
+    hits = resp.json()["payload"]
+    assert [h["message_id"] for h in hits] == [msg.id]
+    hit = hits[0]
+    assert hit["in_image"] is True and hit["in_audio"] is False
+    start, end = hit["highlights"][0]
+    assert hit["snippet"][start:end] == "Transferencia"
+
+
+async def test_the_words_win_where_they_are(client, db_session, world):
+    """Text first; then whichever of the note and the image has the words."""
+    msg = await world["message"](None, FILE_TYPE_AUDIO)
+    db_session.add(
+        Attachment(
+            account_id=world["account"].id,
+            message_id=msg.id,
+            file_type=FILE_TYPE_IMAGE,
+            extension="jpg",
+            external_url=f"http://minio.test/bucket/{msg.id}.jpg",
+        )
+    )
+    await db_session.flush()
+    await db_session.refresh(msg)
+    await tr.save_transcript(
+        db_session, _audio(msg), text="te mando la foto", language="es", seconds=3, model="m"
+    )
+    await tr.save_image_text(db_session, _image(msg), text=READ, seconds=1)
+
+    async def search(q: str) -> dict[str, Any]:
+        resp = await client.get(
+            f"/api/v1/accounts/{world['account'].id}/search/messages",
+            params={"q": q},
+            headers=world["headers"],
+        )
+        return resp.json()["payload"][0]
+
+    assert (await search("transferencia"))["in_image"] is True
+    hit = await search("foto")
+    assert hit["in_audio"] is True and hit["in_image"] is False
+
+
+async def test_the_meaning_vector_reads_the_image(db_session, world, monkeypatch):
+    msg = await world["message"](None, FILE_TYPE_IMAGE)
+    seen: list[str] = []
+
+    async def _embed(texts: list[str], *, task: str) -> list[list[float]]:
+        seen.extend(texts)
+        return [[0.0] * GEMMA_DIM for _ in texts]
+
+    monkeypatch.setattr(writer, "embed_gemma", _embed)
+    assert await embed_pending(db_session, account_id=world["account"].id) == 0
+
+    await tr.save_image_text(db_session, _image(msg), text=READ, seconds=1)
+    assert await embed_pending(db_session, account_id=world["account"].id) == 1
+    assert seen == [READ]
+
+
+# ---------------------------------------------------------------------------
+# A deleted message takes what was read with it
+# ---------------------------------------------------------------------------
+async def test_deleting_a_message_forgets_its_note_and_its_vector(client, db_session, world):
+    msg = await world["message"](None, FILE_TYPE_AUDIO)
+    await tr.save_transcript(
+        db_session, _audio(msg), text=HEARD, language="es", seconds=20, model="m"
+    )
+    db_session.add(
+        MessageEmbedding(
+            message_id=msg.id,
+            account_id=world["account"].id,
+            model=MODEL_GEMMA,
+            embedding=[0.0] * GEMMA_DIM,
+        )
+    )
+    await db_session.flush()
+
+    resp = await client.delete(
+        f"/api/v1/accounts/{world['account'].id}/conversations/1/messages/{msg.id}",
+        headers=world["headers"],
+    )
+    assert resp.status_code == 200, resp.text
+    await db_session.refresh(msg)
+    assert msg.transcript is None and msg.image_text is None
+    assert await db_session.get(MessageEmbedding, msg.id) is None
+
+    resp = await client.get(
+        f"/api/v1/accounts/{world['account'].id}/search/messages",
+        params={"q": "presupuesto"},
+        headers=world["headers"],
+    )
+    assert resp.json()["payload"] == []
+
+
+async def test_a_message_unsent_on_instagram_forgets_its_image(db_session, world):
+    msg = await world["message"](None, FILE_TYPE_IMAGE)
+    await tr.save_image_text(db_session, _image(msg), text=READ, seconds=1)
+
+    await soft_delete_message(db_session, message=msg, deleted_content="Mensaje eliminado")
+    assert msg.image_text is None

@@ -65,6 +65,16 @@ NOTIFICATION_TYPE_USAGE_LIMIT = 11
 # AloStudio (F18): today's conversations are far above or below the hourly
 # forecast; actor ``Account``, ``meta.direction`` is "spike" or "drop".
 NOTIFICATION_TYPE_CONVERSATION_VOLUME = 12
+# AloStudio (F19): the data export an administrator asked for is ready or
+# failed; actor ``DataExport``, ``meta.status`` is "ready" or "failed".
+NOTIFICATION_TYPE_DATA_EXPORT = 13
+# AloStudio (F5): a message the user scheduled did not go out; actor
+# ``Conversation``, ``meta.reason`` is "window_closed" or "send_failed".
+NOTIFICATION_TYPE_SCHEDULED_MESSAGE_FAILED = 14
+# AloStudio (F5): a WhatsApp number got worse or recovered on Meta (quality,
+# the portfolio's daily limit, or whether it can send); actor ``Inbox``,
+# ``meta.kind`` says which (``quality_down``, ``limit_up``, ``send_blocked``…).
+NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH = 15
 
 _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_CONVERSATION_CREATION: "conversation_creation",
@@ -79,6 +89,9 @@ _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_CRM_ACTIVITY_DUE: "crm_activity_due",
     NOTIFICATION_TYPE_USAGE_LIMIT: "usage_limit",
     NOTIFICATION_TYPE_CONVERSATION_VOLUME: "conversation_volume",
+    NOTIFICATION_TYPE_DATA_EXPORT: "data_export",
+    NOTIFICATION_TYPE_SCHEDULED_MESSAGE_FAILED: "scheduled_message_failed",
+    NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH: "whatsapp_number_health",
 }
 _NOTIFICATION_TYPE_STR_TO_INT: dict[str, int] = {
     v: k for k, v in _NOTIFICATION_TYPE_INT_TO_STR.items()
@@ -268,10 +281,13 @@ __all__ = [
     "NOTIFICATION_TYPE_CONVERSATION_MENTION",
     "NOTIFICATION_TYPE_CONVERSATION_VOLUME",
     "NOTIFICATION_TYPE_CRM_ACTIVITY_DUE",
+    "NOTIFICATION_TYPE_DATA_EXPORT",
     "NOTIFICATION_TYPE_PARTICIPATING_CONVERSATION_NEW_MESSAGE",
+    "NOTIFICATION_TYPE_SCHEDULED_MESSAGE_FAILED",
     "NOTIFICATION_TYPE_SLA_MISSED_FIRST_RESPONSE",
     "NOTIFICATION_TYPE_SLA_MISSED_NEXT_RESPONSE",
     "NOTIFICATION_TYPE_SLA_MISSED_RESOLUTION",
+    "NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH",
     "Notification",
     "NotificationSetting",
     "NotificationSubscription",

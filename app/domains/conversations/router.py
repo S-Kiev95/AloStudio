@@ -40,7 +40,7 @@ Route IDs: Chatwoot's URL ``:id`` for a conversation is **display_id**
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
@@ -104,6 +104,7 @@ from app.domains.conversations.service import (
     update_custom_attributes,
     update_labels,
     update_team,
+    whatsapp_window_closes_at,
 )
 from app.domains.inboxes.models import CHANNEL_TYPE_API, CHANNEL_TYPE_WHATSAPP, Inbox
 from app.domains.inboxes.presenters import present_agent
@@ -633,27 +634,20 @@ async def show_conversation(
     )
     body = present_conversation_show(conv)
     if conv.inbox is not None and conv.inbox.channel_type == CHANNEL_TYPE_WHATSAPP:
-        body["can_reply"] = await _whatsapp_window_open(session, conv)
+        closes_at = await whatsapp_window_closes_at(session, conv)
+        body["can_reply"] = closes_at is not None and datetime.now(UTC) < closes_at
+        # Until when free text can be scheduled (F5).
+        from app.domains.scheduled_messages.service import SEND_MARGIN
+
+        body["schedule_text_until"] = (
+            int((closes_at - SEND_MARGIN).timestamp()) if closes_at else None
+        )
     return body
 
 
-# WhatsApp only accepts free text within 24 h of the contact's last message;
-# after that only an approved template goes out.
-_WHATSAPP_WINDOW = timedelta(hours=24)
-
-
 async def _whatsapp_window_open(session: AsyncSession, conv: Conversation) -> bool:
-    stmt = (
-        select(func.max(Message.created_at))
-        .where(
-            Message.conversation_id == conv.id,
-            Message.message_type == MESSAGE_TYPE_INCOMING,
-        )
-    )
-    last_incoming = (await session.exec(stmt)).first()
-    if last_incoming is None:
-        return False
-    return datetime.now(UTC) - last_incoming < _WHATSAPP_WINDOW
+    closes_at = await whatsapp_window_closes_at(session, conv)
+    return closes_at is not None and datetime.now(UTC) < closes_at
 
 
 @router.patch("/{display_id}")
@@ -845,6 +839,25 @@ async def thread_control(
     return present_conversation_show(conv)
 
 
+@router.get("/{display_id}/assignable_bots")
+async def assignable_bots(
+    display_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """``GET /conversations/:id/assignable_bots`` — the bots «Asignado»
+    can give the conversation to: the inbox's AloStudio AI while it
+    answers live. AloStudio-only."""
+    from app.domains.ai_agent.service import assignable_bot
+
+    assert ctx.account.id is not None
+    conv = await _load_conversation_by_display_id(
+        session, ctx=ctx, display_id=display_id
+    )
+    bot = await assignable_bot(session, conv)
+    return {"payload": [{"id": bot.id, "name": bot.name}] if bot is not None else []}
+
+
 @router.post("/{display_id}/assignments")
 async def create_assignment(
     display_id: Annotated[int, Path()],
@@ -859,8 +872,8 @@ async def create_assignment(
       * ``team_id``     key present  -> set team, render team JSON.
       * neither                       -> ``null``.
 
-    AgentBot assignments (``assignee_type == 'AgentBot'``) are deferred
-    to Phase 8.
+    ``assignee_type == 'AgentBot'`` gives it to the inbox's AloStudio AI
+    (only that bot, while it answers live); 422 otherwise.
     """
     from app.domains.inboxes.presenters import present_agent
     from app.domains.users.models import AccountUser as _AccountUser
@@ -869,6 +882,24 @@ async def create_assignment(
     conv = await _load_conversation_by_display_id(
         session, ctx=ctx, display_id=display_id
     )
+
+    if payload.get("assignee_type") == "AgentBot":
+        from app.domains.ai_agent.service import assign_to_ai
+
+        bot_id_raw = payload.get("assignee_id")
+        bot = (
+            await assign_to_ai(
+                session, conv, bot_id=int(bot_id_raw), user_name=ctx.user.name
+            )
+            if isinstance(bot_id_raw, int | str) and str(bot_id_raw).isdigit()
+            else None
+        )
+        if bot is None:
+            raise ChatwootHTTPException(
+                status_code=422,
+                detail={"message": "La IA de esta bandeja no puede tomar la conversación."},
+            )
+        return {"id": bot.id, "name": bot.name}
 
     if "assignee_id" in payload:
         assignee_id_raw = payload.get("assignee_id")
@@ -1372,6 +1403,7 @@ async def destroy_message(
         CONTENT_TYPE_TEXT,
         Attachment,
     )
+    from app.domains.conversations.transcription import forget_text
 
     assert ctx.account.id is not None
     conv = await _load_conversation_by_display_id(
@@ -1393,6 +1425,7 @@ async def destroy_message(
     msg.content_type = CONTENT_TYPE_TEXT
     msg.content_attributes = {"deleted": True}
     session.add(msg)
+    await forget_text(session, msg)
     await session.exec(
         delete(Attachment).where(Attachment.message_id == msg.id)
     )

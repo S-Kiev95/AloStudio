@@ -14,6 +14,7 @@ import {
   type CampaignInput,
   type CampaignType,
   CAMPAIGN_TYPES,
+  dailyLimitNote,
   useAudienceSummary,
 } from "@/lib/api/campaigns";
 import { useInboxes } from "@/lib/api/inboxes";
@@ -22,8 +23,16 @@ import {
   useSyncWhatsappTemplates,
   useWhatsappTemplates,
 } from "@/lib/api/whatsapp-templates";
+import {
+  TemplateHeaderFields,
+  headerFileFormat,
+  headerFromParams,
+  releaseHeaderFile,
+  templateHeaderParams,
+  templateHeaderReady,
+} from "@/components/whatsapp/template-header-fields";
 import { cn } from "@/lib/utils";
-import { useT } from "@/lib/i18n/provider";
+import { useIntlTag, useT } from "@/lib/i18n/provider";
 
 const selectClass = selectClassName();
 
@@ -48,6 +57,7 @@ export function CampaignForm({
   onCancel: () => void;
 }) {
   const t = useT();
+  const intlTag = useIntlTag();
   const inboxes = useInboxes(accountId);
   const agents = useAgents(accountId);
   const labels = useLabels(accountId);
@@ -92,6 +102,7 @@ export function CampaignForm({
     campaignType === "one_off" && inboxId ? Number(inboxId) : null,
     audienceFor(audienceLabels),
   );
+  const dailyNote = summary.data ? dailyLimitNote(summary.data, t, intlTag) : null;
   const [error, setError] = useState<string | null>(null);
 
   // WhatsApp campaigns send an approved template, not free text. Detect the
@@ -109,6 +120,15 @@ export function CampaignForm({
       return body && typeof body === "object" ? { ...body } : {};
     },
   );
+  const savedHeader = headerFromParams(
+    (
+      initial?.template_params as {
+        processed_params?: { header?: Record<string, string> };
+      } | null
+    )?.processed_params?.header,
+  );
+  const [templateHeaderFile, setTemplateHeaderFile] = useState(savedHeader.file);
+  const [templateHeaderVar, setTemplateHeaderVar] = useState(savedHeader.headerVar);
   const selectedInbox = inboxes.data?.find((ib) => String(ib.id) === inboxId);
   const isWhatsapp = selectedInbox?.channel_type === "Channel::Whatsapp";
   const templatesQ = useWhatsappTemplates(
@@ -149,6 +169,16 @@ export function CampaignForm({
       )
     )
       return setError(t("campaigns.form.fillVariables"));
+    if (
+      isWhatsapp &&
+      selectedTemplate &&
+      !templateHeaderReady(selectedTemplate, templateHeaderFile, templateHeaderVar)
+    )
+      return setError(
+        headerFileFormat(selectedTemplate)
+          ? t("whatsapp.templates.headerFile.required")
+          : t("campaigns.form.fillVariables"),
+      );
 
     // WhatsApp: build the template blob the backend validates + sends.
     let templateParams: Record<string, unknown> | null = null;
@@ -157,10 +187,15 @@ export function CampaignForm({
       for (const n of selectedTemplate.variables) {
         body[String(n)] = (templateVars[String(n)] ?? "").trim();
       }
+      const header = templateHeaderParams(
+        selectedTemplate,
+        templateHeaderFile,
+        templateHeaderVar,
+      );
       templateParams = {
         name: templateName,
         language: selectedTemplate.language,
-        processed_params: { body },
+        processed_params: header ? { header, body } : { body },
       };
     }
 
@@ -326,6 +361,9 @@ export function CampaignForm({
                   onChange={(e) => {
                     setTemplateName(e.target.value);
                     setTemplateVars({});
+                    releaseHeaderFile(templateHeaderFile);
+                    setTemplateHeaderFile(null);
+                    setTemplateHeaderVar("");
                   }}
                 >
                   <option value="">{t("campaigns.form.pickTemplatePlaceholder")}</option>
@@ -336,6 +374,17 @@ export function CampaignForm({
                   ))}
                 </select>
               </div>
+              {selectedTemplate ? (
+                <TemplateHeaderFields
+                  accountId={accountId}
+                  template={selectedTemplate}
+                  idPrefix="c"
+                  file={templateHeaderFile}
+                  onFileChange={setTemplateHeaderFile}
+                  headerVar={templateHeaderVar}
+                  onHeaderVarChange={setTemplateHeaderVar}
+                />
+              ) : null}
               {selectedTemplate?.body_text ? (
                 <p className="whitespace-pre-wrap rounded-md border border-glass bg-surface p-2 text-sm text-fg-muted">
                   {selectedTemplate.body_text}
@@ -416,7 +465,9 @@ export function CampaignForm({
           ) : null}
           {summary.data ? (
             <p role="status" className="mt-2 text-xs text-fg">
-              {t("campaigns.form.reaches", { n: summary.data.recipients })}
+              {t("campaigns.form.reaches", {
+                n: summary.data.recipients.toLocaleString(intlTag),
+              })}
               {summary.data.blocked || summary.data.opted_out
                 ? ` ${t("campaigns.form.leftOut", {
                     blocked: summary.data.blocked,
@@ -436,6 +487,7 @@ export function CampaignForm({
                       campaigns: summary.data.replies.campaigns,
                     })}`
                   : ""}
+              {dailyNote ? ` ${dailyNote}` : ""}
             </p>
           ) : null}
         </div>

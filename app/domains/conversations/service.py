@@ -42,7 +42,7 @@ Deferred explicitly:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -994,6 +994,25 @@ async def _apply_attachments(
         session.add(att)
 
 
+def _template_header_attachment(
+    template_params: dict[str, Any] | None,
+) -> list[_AttachmentSpec] | None:
+    """The image / video / document of a template's header
+    (``processed_params.header.media_url``), as the message's attachment."""
+    processed = (template_params or {}).get("processed_params")
+    header = processed.get("header") if isinstance(processed, dict) else None
+    if not isinstance(header, dict) or not header.get("media_url"):
+        return None
+    media_type = str(header.get("media_type") or "").lower()
+    return [
+        _AttachmentSpec(
+            file_type=media_type if media_type in ("image", "video") else "file",
+            external_url=str(header["media_url"]),
+            fallback_title=str(header["media_name"]) if header.get("media_name") else None,
+        )
+    ]
+
+
 async def _apply_email_fields(
     *, message: Message, inbox: Inbox, params: MessageBuilderParams
 ) -> None:
@@ -1120,8 +1139,13 @@ async def create_message(
     # Email fields (no-op unless Email inbox).
     await _apply_email_fields(message=msg, inbox=inbox, params=params)
 
-    # Attachments — needs msg.id, so flush first.
-    await _apply_attachments(session, message=msg, specs=params.attachments)
+    # Attachments — needs msg.id, so flush first. A template's header file
+    # shows like one (it goes out inside the template, not on its own).
+    await _apply_attachments(
+        session,
+        message=msg,
+        specs=params.attachments or _template_header_attachment(params.template_params),
+    )
     await session.flush()
 
     # ---- post-create callbacks ----
@@ -1182,11 +1206,13 @@ async def store_imported_message(
     at: datetime,
     attachments: list[_AttachmentSpec] | None = None,
     status: int | None = None,
+    content_attributes: dict[str, Any] | None = None,
 ) -> Message | None:
     """One message of an imported history, with its original date and
     no events (see :func:`quiet_conversation`). ``external_echo`` keeps it
     from ever being sent; ``status`` is the delivery state the network
-    reported, when it did. ``None`` when another request stored it first."""
+    reported, when it did; ``content_attributes`` adds to the import's own.
+    ``None`` when another request stored it first."""
     message = Message(
         account_id=conversation.account_id,
         inbox_id=conversation.inbox_id,
@@ -1197,7 +1223,11 @@ async def store_imported_message(
         content_type=CONTENT_TYPE_TEXT,
         content=content or None,
         processed_message_content=content or None,
-        content_attributes={"external_echo": True, "imported_history": True},
+        content_attributes={
+            "external_echo": True,
+            "imported_history": True,
+            **(content_attributes or {}),
+        },
         source_id=source_id,
         created_at=at,
         updated_at=at,
@@ -1969,11 +1999,14 @@ async def soft_delete_message(
     ``content`` + sets ``content_attributes.deleted = true`` so the
     timeline keeps the activity slot. We do the same.
     """
+    from app.domains.conversations.transcription import forget_text
+
     message.content = deleted_content
     ca = dict(message.content_attributes or {})
     ca["deleted"] = True
     message.content_attributes = ca
     session.add(message)
+    await forget_text(session, message)
     await session.flush()
     await session.refresh(message)
     return message
@@ -2065,8 +2098,35 @@ async def reassign_mergee_conversations(
     await session.flush()
 
 
+# =========================================================================
+# WhatsApp's 24 h window
+# =========================================================================
+# WhatsApp only accepts free text within 24 h of the contact's last message;
+# after that only an approved template goes out.
+WHATSAPP_REPLY_WINDOW = timedelta(hours=24)
+
+
+async def whatsapp_window_closes_at(
+    session: AsyncSession, conversation: Conversation
+) -> datetime | None:
+    """When free text stops going out in ``conversation``: the contact's
+    last message plus 24 h. ``None`` if the contact never wrote."""
+    from sqlalchemy import func as sa_func
+
+    last_incoming = (
+        await session.exec(
+            select(sa_func.max(Message.created_at)).where(
+                Message.conversation_id == conversation.id,
+                Message.message_type == MESSAGE_TYPE_INCOMING,
+            )
+        )
+    ).first()
+    return None if last_incoming is None else last_incoming + WHATSAPP_REPLY_WINDOW
+
+
 __all__ = [
     "CONVERSATION_MESSAGE_PER_MINUTE_LIMIT",
+    "WHATSAPP_REPLY_WINDOW",
     "ConversationBuilderParams",
     "MessageBuilderParams",
     "_AttachmentSpec",
@@ -2086,4 +2146,5 @@ __all__ = [
     "update_labels",
     "update_message_status",
     "update_team",
+    "whatsapp_window_closes_at",
 ]

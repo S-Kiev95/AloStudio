@@ -34,6 +34,7 @@ import {
 } from "@/lib/api/media";
 import {
   type Channel,
+  type ExpectedKind,
   type InstagramPostType,
   type MediaIn,
   type ParsedPublicationError,
@@ -61,6 +62,7 @@ import {
   validatePublicationTargets,
   xChannelsWithLink,
 } from "./network-rules";
+import { ExpectedReach, expectedKind } from "./expected-reach";
 import { PublicationErrorAlert } from "./publication-error-alert";
 import {
   EMPTY_TIKTOK_SETTINGS,
@@ -1321,6 +1323,18 @@ export function PublicationEditorDialog({
                             youtube: { ...cfg.youtube, ...patch },
                           })
                         }
+                      />
+                    ) : null}
+
+                    {ch.network === "instagram" &&
+                    expectedKind(cfg.postType, selectedMedia) ? (
+                      <ExpectedReach
+                        accountId={accountId}
+                        channelId={ch.id}
+                        kind={
+                          expectedKind(cfg.postType, selectedMedia) as ExpectedKind
+                        }
+                        scheduledFor={scheduledFor}
                       />
                     ) : null}
 

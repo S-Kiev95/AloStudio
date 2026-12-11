@@ -7,9 +7,13 @@ import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
 import {
   type Priority,
+  type ThreadControl,
+  useAssignableBots,
   useAssignAgent,
+  useAssignBot,
   useAssignTeam,
   useSetLabels,
+  useThreadControl,
   useTogglePriority,
 } from "@/lib/api/conversations";
 import { useExecuteMacro, useMacros } from "@/lib/api/macros";
@@ -38,6 +42,8 @@ export function ConversationActions({
   displayId,
   priority,
   assigneeId,
+  assigneeType = null,
+  threadControl = null,
   teamId = null,
   labels,
 }: {
@@ -45,11 +51,18 @@ export function ConversationActions({
   displayId: number;
   priority: string | null;
   assigneeId: number | null;
+  /** ``AgentBot`` when AloStudio's AI holds the conversation. */
+  assigneeType?: string | null;
+  /** Set on WhatsApp numbers answered by Meta's agent. */
+  threadControl?: ThreadControl | null;
   teamId?: number | null;
   labels: string[];
 }) {
   const t = useT();
   const agents = useAgents(accountId);
+  const bots = useAssignableBots(accountId, displayId);
+  const assignBot = useAssignBot(accountId, displayId);
+  const metaControl = useThreadControl(accountId, displayId);
   const teams = useTeams(accountId);
   const accountLabels = useLabels(accountId);
   const setPriority = useTogglePriority(accountId, displayId);
@@ -65,6 +78,41 @@ export function ConversationActions({
   useDismissOnOutsideAndEscape(labelWrapRef, labelMenuOpen, () =>
     setLabelMenuOpen(false),
   );
+
+  // Who has it: a person, AloStudio's AI («bot:<id>»), Meta's agent
+  // («meta», only on its numbers) or nobody.
+  const heldByBot = assigneeType === "AgentBot" && assigneeId != null;
+  const assigneeValue = heldByBot
+    ? `bot:${assigneeId}`
+    : assigneeId != null
+      ? String(assigneeId)
+      : threadControl?.owner === "ai_agent"
+        ? "meta"
+        : "";
+  const botOptions = (bots.data ?? []).map((b) => ({
+    value: `bot:${b.id}`,
+    label: t("conversations.actions.aiBot", { name: b.name }),
+  }));
+  if (heldByBot && !botOptions.some((o) => o.value === assigneeValue)) {
+    botOptions.push({ value: assigneeValue, label: t("conversations.actions.aiAgent") });
+  }
+  const assignError = assignBot.error ?? metaControl.error;
+  const assigning = assign.isPending || assignBot.isPending || metaControl.isPending;
+
+  function pickAssignee(value: string) {
+    if (value.startsWith("bot:")) {
+      assignBot.mutate(Number(value.slice(4)));
+    } else if (value === "meta") {
+      // Meta answers it now: the person who had it lets go.
+      metaControl.mutate("release", {
+        onSuccess: () => {
+          if (assigneeId != null && !heldByBot) assign.mutate(null);
+        },
+      });
+    } else {
+      assign.mutate(value ? Number(value) : null);
+    }
+  }
 
   const current = new Set(labels);
   const teamList = teams.data ?? [];
@@ -82,15 +130,25 @@ export function ConversationActions({
         <span aria-hidden>{t("conversations.actions.assigned")}</span>
         <Listbox
           size="sm"
-          value={assigneeId != null ? String(assigneeId) : ""}
-          onChange={(v) => assign.mutate(v ? Number(v) : null)}
-          disabled={assign.isPending || agents.isLoading}
+          value={assigneeValue}
+          onChange={pickAssignee}
+          disabled={assigning || agents.isLoading}
           aria-label={t("conversations.actions.assignAgent")}
           options={[
             { value: "", label: t("conversations.actions.unassigned") },
+            // Bots first: the team list can be long.
+            ...botOptions,
+            ...(threadControl
+              ? [{ value: "meta", label: t("conversations.actions.metaAgent") }]
+              : []),
             ...(agents.data ?? []).map((a) => ({ value: String(a.id), label: a.name })),
           ]}
         />
+        {assignError ? (
+          <span role="alert" className="text-danger">
+            {assignError.message}
+          </span>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-1.5 text-xs text-fg-muted">

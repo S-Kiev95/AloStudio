@@ -25,7 +25,12 @@ export const billing: Strings<typeof es> = {
     admin: "We couldn't charge your plan. Update your card before {date} to keep access.",
     agent: "This account's plan couldn't be charged. Ask an administrator to update the card before {date}.",
     update: "Update card",
+    blockedTitle: "We couldn't charge your plan",
+    blockedAdmin: "The account is paused until it's paid. Update the card and it opens again; your conversations and data are kept.",
+    blockedAgent: "The account is paused because the plan couldn't be charged. Ask an administrator to update the card.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "Download the account's data",
   choose: {
     title: "Choose a plan",
     subtitle: "To keep using AloStudio, choose a plan. Your conversations and data are kept.",

@@ -30,7 +30,8 @@ Covered events in 4b.1 (subset of Ruby listener's 18):
   * ``CONVERSATION_UPDATED``
   * ``CONVERSATION_STATUS_CHANGED``
   * ``MESSAGE_CREATED``
-  * ``MESSAGE_UPDATED`` (a voice note got its text, F8)
+  * ``MESSAGE_UPDATED`` (a voice note got its text, F8; a WhatsApp
+    reaction, edit or deletion)
   * ``FIRST_REPLY_CREATED``
 
 The other events (assignee_changed/team_changed/typing/read/mentioned/
@@ -175,8 +176,9 @@ class ActionCableListener:
         )
 
     async def _message_updated(self, *, message: Message) -> None:
-        """A message changed after it was sent — today, a voice note got its
-        text (F8). Same audience and payload as ``message.created``, under
+        """A message changed after it was sent — a voice note got its text
+        (F8), or a WhatsApp reaction, edit or deletion landed on it. Same
+        audience and payload as ``message.created``, under
         Chatwoot's ``message.updated`` name; the panel refetches the thread."""
         conversation = message.conversation
         if conversation is None:

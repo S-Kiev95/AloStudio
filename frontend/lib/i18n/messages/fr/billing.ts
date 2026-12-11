@@ -25,7 +25,12 @@ export const billing: Strings<typeof es> = {
     admin: "Nous n'avons pas pu facturer votre forfait. Mettez à jour la carte avant le {date} pour garder l'accès.",
     agent: "Le forfait de ce compte n'a pas pu être facturé. Demandez à un administrateur de mettre à jour la carte avant le {date}.",
     update: "Mettre à jour la carte",
+    blockedTitle: "Nous n'avons pas pu prélever votre forfait",
+    blockedAdmin: "Le compte est en pause jusqu'au paiement. Mettez à jour la carte et il se rouvre ; vos conversations et données sont conservées.",
+    blockedAgent: "Le compte est en pause car le forfait n'a pas pu être prélevé. Demandez à un administrateur de mettre à jour la carte.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "Télécharger les données du compte",
   choose: {
     title: "Choisissez un forfait",
     subtitle: "Pour continuer à utiliser AloStudio, choisissez un forfait. Vos conversations et vos données sont conservées.",

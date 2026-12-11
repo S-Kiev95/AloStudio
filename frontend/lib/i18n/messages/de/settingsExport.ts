@@ -1,0 +1,40 @@
+import type { settingsExport as es } from "../es/settingsExport";
+import type { Strings } from "../types";
+
+export const settingsExport: Strings<typeof es> = {
+  intro: "Lade eine Kopie aller Daten des Kontos herunter: Kontakte, Konversationen, CRM, Wissensdatenbank, Hilfecenter und Veröffentlichungen.",
+  adminOnly: "Nur die Administratoren des Kontos können seine Daten exportieren.",
+  whatTables: "Es ist eine ZIP-Datei mit einer Tabelle (CSV) pro Datenbanktabelle und einer README.txt, die erklärt, was jede enthält.",
+  whatNot: "Passwörter, Zugangsdaten der verbundenen Kanäle und die Abrechnung sind nicht enthalten.",
+  whatKept: "Der Export wird im Hintergrund vorbereitet, und wir sagen dir Bescheid, wenn er fertig ist. Er bleibt {days} Tage verfügbar. Pro Tag können bis zu {count} angefordert werden.",
+  includeFiles: "Dateien einschließen (Anhänge, Dokumente und Medien)",
+  includeFilesHint: "Mit den Dateien dauert es länger und wird größer, bis zu 4,5 GB.",
+  request: "Export vorbereiten",
+  preparing: "Der Export wird vorbereitet. Wir sagen dir Bescheid, wenn er fertig ist.",
+  busy: "Es wird bereits ein Export vorbereitet: Warte, bis er fertig ist.",
+  tooMany: "In den letzten 24 Stunden wurden bereits {count} Exporte angefordert. Versuche es später erneut.",
+  requestFailed: "Der Export konnte nicht angefordert werden.",
+  loadFailed: "Die Exporte konnten nicht geladen werden.",
+  empty: "Es wurde noch kein Export angefordert.",
+  history: "Angeforderte Exporte",
+  download: "Herunterladen",
+  deleteNow: "Jetzt löschen",
+  deleteConfirm: "Diesen Export löschen? Die Datei ist dann nicht mehr verfügbar.",
+  withFiles: "Mit Dateien",
+  withoutFiles: "Ohne Dateien",
+  by: "Angefordert von {name}",
+  availableUntil: "Verfügbar bis {date}",
+  missingFiles: "Dateien, die nicht kopiert werden konnten: {count}. Die Liste steht in der README.txt.",
+  status: {
+    pending: "In der Warteschlange",
+    processing: "Wird vorbereitet",
+    ready: "Fertig",
+    failed: "Fehlgeschlagen",
+    expired: "Nicht verfügbar",
+  },
+  errors: {
+    too_big: "Mit den Dateien sind es mehr als 4,5 GB: Fordere ihn ohne die Dateien an.",
+    stopped: "Die Vorbereitung wurde unterbrochen: Fordere ihn erneut an.",
+    failed: "Er konnte nicht vorbereitet werden: Versuche es später erneut.",
+  },
+};

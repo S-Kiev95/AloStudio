@@ -133,3 +133,62 @@ async def test_an_internal_url_is_not_fetched_or_returned(client, db_session):
     assert resp.status_code == 502
     assert "secreto-interno" not in resp.text
     assert not internal.called, "el servidor llegó a pedir la URL interna"
+
+
+# ---------------------------------------------------------------------------
+# What the browser may run
+# ---------------------------------------------------------------------------
+# The proxy serves files from our own origin: a page or an SVG a visitor sent
+# would run there, with the agent's session, if the browser opened it as a
+# page. Those only download, sandboxed. What the panel shows (images, audio,
+# video, the PDF viewer) stays inline.
+async def _served(client, db_session, *, url: str, body: bytes, content_type: str, name: str, ext: str):
+    respx.get(url).mock(
+        return_value=httpx.Response(200, content=body, headers={"content-type": content_type})
+    )
+    owner, att, headers = await _attachment_pointing_at(db_session, url)
+    att.file_type = 3
+    att.extension = ext
+    att.fallback_title = name
+    db_session.add(att)
+    await db_session.flush()
+    return await client.get(
+        f"/api/v1/accounts/{owner.account.id}/attachments/{att.id}", headers=headers
+    )
+
+
+@respx.mock
+async def test_a_page_a_visitor_sent_only_downloads_sandboxed(client, db_session):
+    resp = await _served(
+        client,
+        db_session,
+        url="https://archivos.test/oferta.html",
+        body=b"<script>fetch('/api')</script>",
+        content_type="text/html",
+        name="oferta.html",
+        ext="html",
+    )
+    assert resp.status_code == 200
+    assert resp.headers["content-disposition"] == "attachment; filename*=UTF-8''oferta.html"
+    assert resp.headers["content-security-policy"] == "sandbox"
+    assert resp.headers["x-content-type-options"] == "nosniff"
+
+
+@respx.mock
+async def test_a_pdf_opens_in_the_panel_with_its_name(client, db_session):
+    resp = await _served(
+        client,
+        db_session,
+        url="https://archivos.test/inscripcion.pdf",
+        body=b"%PDF-1.4",
+        content_type="application/pdf",
+        name="inscripción 2027.pdf",
+        ext="pdf",
+    )
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert (
+        resp.headers["content-disposition"]
+        == "inline; filename*=UTF-8''inscripci%C3%B3n%202027.pdf"
+    )
+    assert "content-security-policy" not in resp.headers

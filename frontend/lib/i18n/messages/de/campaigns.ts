@@ -44,6 +44,8 @@ export const campaigns: Strings<typeof es> = {
     audience: "Zielgruppe (Labels)",
     noLabelsAll: "Ohne ausgewählte Labels geht die Kampagne an den ganzen Bestand.",
     reaches: "Sie erreicht {n} Kontakte.",
+    dailyLimitDays:
+      "Dein tägliches WhatsApp-Limit liegt bei {limit} neuen Kontakten: Der Versand geht nach und nach raus, in etwa {days} Tagen.",
     leftOut: "Ausgeschlossen: {blocked} blockiert und {out}, die keine Kampagnen wollen.",
     triggerRules: "Auslöseregeln",
     urlPattern: "URL-Muster",
@@ -70,6 +72,15 @@ export const campaigns: Strings<typeof es> = {
   inactive: "Inaktiv",
   deleteConfirm: "Die Kampagne „{title}“ löschen?",
   scheduledAt: "Geplant {when}",
+  progress: {
+    sending: "Wird gesendet: {sent} von {total}",
+    waiting:
+      "Pausiert: {sent} von {total}. Das tägliche WhatsApp-Limit ({limit}) ist erreicht; weiter am {when}.",
+    waitingSoon:
+      "Pausiert: {sent} von {total}. Das tägliche WhatsApp-Limit ({limit}) ist erreicht; weiter, sobald wieder Platz ist.",
+    blocked:
+      "Pausiert: {sent} von {total}. Meta hat den Versand dieser Nummer gesperrt; weiter, sobald Meta die Sperre aufhebt.",
+  },
   typeLong: {
     ongoing: "Fortlaufend (Web-Widget)",
     oneOff: "Einmalig (geplant)",

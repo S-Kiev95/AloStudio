@@ -166,7 +166,7 @@ describe("DecisionsView", () => {
     expect(screen.getByText("No está configurado")).toBeInTheDocument();
     expect(screen.queryByText(/escribí en cada opción qué conversaciones van ahí/)).toBeNull();
 
-    fireEvent.click(screen.getByRole("radio", { name: /Modelo local \(Qwen/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Modelo gratis/ }));
     // The local model follows each urgency option as a rule: said there,
     // and only there (getByText fails on two).
     expect(screen.getByText(/escribí en cada opción qué conversaciones van ahí/)).toBeInTheDocument();

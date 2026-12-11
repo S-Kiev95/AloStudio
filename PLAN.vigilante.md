@@ -126,3 +126,30 @@ respaldo antes, como siempre).
    La crea el dueño en Google Cloud y se carga en el servidor, nunca en el chat.
 3. **¿CTC también?** Recomendado sí, por lo menos la etapa 1 (paneles, alertas
    y errores). Usa ~1 GB de los 6 libres.
+
+## 7. Etapa 3a: el Guardián que lee, sin Telegram (2026-12-10)
+
+Pedido del dueño: empezar sin esperar el bot de Telegram. El canal por ahora
+es el panel de super admin (Ajustes → Vigilante, solo operadores de la
+instalación); Telegram se suma después sin rehacer nada.
+
+- **Dentro de AloStudio, no como servicio aparte:** dominio `app/domains/guardian/`
+  y una tarea diaria del worker. Lee por HTTP lo que ya escucha en `127.0.0.1`
+  del mismo servidor: Prometheus (`:9090`) y Loki (`:3100`). Solo lee.
+- **Qué junta (últimas 24 h):** si responden la app, Postgres y Redis; disco,
+  memoria y CPU; la cola de tareas; certificado; errores 5xx y sin manejar;
+  los mensajes de error que más se repiten (con correos, números y claves
+  tapados); intentos de SSH y bloqueos de fail2ban; el registro de respaldos
+  si el servidor tiene (`GUARDIAN_BACKUP_LOG`). Son las mismas consultas de las
+  11 alertas de la etapa 1.
+- **Resumen:** un estado calculado sin IA (bien / mirar / problema, con los
+  mismos umbrales de las alertas) y un resumen corto en español que escribe
+  Gemini con la clave de pago que ya está en la instalación
+  (`GEMINI_API_KEY`). A Gemini solo van números y mensajes de error ya
+  tapados, nunca datos de clientes. Sin clave, queda el resumen sin IA.
+- **Dónde queda:** tabla `guardian_reports` (un informe por corrida, con los
+  datos y el resumen). Pantalla con el último informe, los anteriores y
+  «Generar ahora».
+- **Apagado por defecto:** `GUARDIAN_ENABLED=true` en el servidor que lo use.
+- Fuera de esta etapa: GlitchTip (necesita un token propio), CrowdSec (no
+  está instalado), preguntas libres y cualquier acción.

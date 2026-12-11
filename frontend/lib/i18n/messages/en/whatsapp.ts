@@ -40,10 +40,10 @@ export const whatsapp = {
       "If it does not say Connected, messages will not go out: check it in Meta's WhatsApp Manager.",
     qualityTitle: "Quality",
     qualityHint:
-      "Drops when many contacts block or report messages. With low quality, Meta may limit the number.",
+      "It drops when many contacts block or report your messages. It no longer lowers the daily limit, but if it stays low Meta may restrict the account.",
     limitTitle: "Daily limit",
     limitHint:
-      "How many new conversations you can start with templates in 24 h. Increases automatically if you send volume with good quality.",
+      "How many new contacts you can message with templates in 24 h, across all your business's numbers. Large campaigns respect it on their own: when it fills up, they continue when there's room.",
     displayNameTitle: "Display name",
     displayNameHint:
       "The name contacts see at the top of the chat. Changed in Meta's WhatsApp Manager.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "Meta flagged an issue with this number. Before sending a broadcast, wait until quality recovers: sending more can lead to a block.",
     unlimited: "Unlimited",
     perDay: "{count} new contacts per day",
+    canSendTitle: "Can send",
+    canSendHint:
+      "Meta checks the number, your WhatsApp account and your business. If any of them is limited, some messages may not go out; if one is blocked, depending on the reason templates and broadcasts don't go out, or no messages at all.",
+    blockedAlert:
+      "Meta blocked sending from this number. Depending on the reason, it stops templates and broadcasts (which stay paused) or every message. Below is what Meta says and what to do.",
+    limitedAlert:
+      "Meta limited this number: some messages may not go out. Below is the reason it gives.",
+    metaSays: "What Meta says",
+    whatToDo: "What to do:",
+    watchNote:
+      "We check the number every hour and tell the administrators if its quality drops, the limit changes or Meta limits or blocks it. While it's blocked, broadcasts stay paused.",
+    canSend: {
+      available: "Yes",
+      limited: "Limited",
+      blocked: "Blocked",
+    },
     quality: {
       high: "High",
       medium: "Medium",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "No broadcasts from this number yet.",
     statusSent: "Sent",
     statusScheduled: "Scheduled",
-    cancelConfirm: "Cancel this scheduled broadcast?",
+    statusSending: "Sending",
+    statusPaused: "Paused",
+    cancelConfirm:
+      "Cancel this broadcast? It won't be sent to anyone else.",
     dialogTitle: "New broadcast",
     createError: "Could not create the broadcast.",
     titleLabel: "Broadcast name",
@@ -265,6 +284,36 @@ export const whatsapp = {
     headerPlaceholder: "E.g.: Appointment {{1}}",
     headerExampleLabel: "Header example",
     headerExamplePlaceholder: "E.g.: Tuesday",
+    headerTypeLabel: "Header type",
+    headerType: {
+      TEXT: "Text",
+      IMAGE: "Image",
+      VIDEO: "Video",
+      DOCUMENT: "Document",
+    },
+    headerSamplePick: "Choose the sample",
+    headerSampleChange: "Change the sample",
+    headerSampleNote:
+      "Meta reviews the template with this sample. When sending it, you pick the file for each send.",
+    headerSampleHint: {
+      IMAGE: "JPG or PNG, up to 5 MB.",
+      VIDEO: "MP4, up to 16 MB.",
+      DOCUMENT: "PDF, up to 100 MB.",
+    },
+    errHeaderSampleRequired:
+      "Choose the header's sample file (Meta needs it to review the template).",
+    headerFile: {
+      label: {
+        IMAGE: "Header image",
+        VIDEO: "Header video",
+        DOCUMENT: "Header document",
+      },
+      pick: "Choose file",
+      remove: "Remove the file",
+      required: "Choose the template's header file.",
+      error: "The file couldn't be uploaded. Try again.",
+      variableLabel: "Header variable {{{n}}}",
+    },
     bodyLabel: "Body",
     addVariable: "Add variable",
     bodyPlaceholder: "Hi {{1}}, we will see you on {{2}}.",

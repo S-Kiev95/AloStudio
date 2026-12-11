@@ -22,11 +22,11 @@ beforeEach(() => {
 });
 
 describe("SettingsSidebar agrupado y responsive", () => {
-  it("organiza los 32 ajustes en los 6 grupos temáticos y marca el activo", () => {
+  it("organiza los 33 ajustes en los 6 grupos temáticos y marca el activo", () => {
     render(<SettingsSidebar accountId="1" />);
 
-    // 32 for everyone, plus Facturación on a multitenant install.
-    expect(SETTINGS_ITEMS).toHaveLength(33);
+    // 34 for everyone, plus Facturación on a multitenant install.
+    expect(SETTINGS_ITEMS).toHaveLength(35);
     expect(
       screen.queryByRole("link", { name: "Facturación" }),
     ).not.toBeInTheDocument();

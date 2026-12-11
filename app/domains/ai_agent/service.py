@@ -76,6 +76,12 @@ MAX_MODEL_CALLS = 5
 HISTORY_LIMIT = 30
 # Runs per conversation per hour: past it, live hands off, shadow stops.
 MAX_RUNS_PER_HOUR = 20
+# Two AIs answering each other (another business's bot, or two numbers of
+# the same installation that write to each other) never stop on their own,
+# and a person can't write every 30 seconds for 5 minutes: that many live
+# answers in the window hand the conversation to the team.
+LOOP_ANSWERS = 10
+LOOP_WINDOW = timedelta(minutes=5)
 SUMMARY_LIMIT = 1000
 REPLY_LIMIT = 2000
 
@@ -85,7 +91,8 @@ REPLY_LIMIT = 2000
 # ---------------------------------------------------------------------------
 async def on_message_created(session: AsyncSession, message: Message) -> None:
     """Queue a run on a customer message; on a person's reply, step aside
-    and settle the suggestion it answered."""
+    and settle the suggestion it answered. A message scheduled earlier
+    (F5) going out is no reply: the AI keeps the chat and its suggestion."""
     if message.private or message.conversation_id is None:
         return
     if message.message_type == MESSAGE_TYPE_INCOMING:
@@ -100,6 +107,8 @@ async def on_message_created(session: AsyncSession, message: Message) -> None:
         enqueue_after_commit(session, conversation_id=conversation.id, message_id=message.id)  # type: ignore[arg-type]
         return
     if message.message_type == MESSAGE_TYPE_OUTGOING and message.sender_type == SENDER_TYPE_USER:
+        if (message.content_attributes or {}).get("scheduled_message_id"):
+            return
         await _settle_suggestions(session, message)
         await _release_to_person(session, message)
 
@@ -215,11 +224,15 @@ async def rescue(session: AsyncSession, conversation_id: int) -> None:
 # Handing a conversation to the AI (a handoff rule names it)
 # ---------------------------------------------------------------------------
 async def hand_to_ai(
-    session: AsyncSession, conversation: Conversation, *, reason: str | None
+    session: AsyncSession,
+    conversation: Conversation,
+    *,
+    reason: str | None,
+    answer_last: bool = True,
 ) -> bool:
     """Give the conversation to the inbox's live AI bot and answer the
-    customer's last message. False when there is none (the caller then
-    treats the handoff like before)."""
+    customer's last message (unless ``answer_last`` is False). False when
+    there is none (the caller then treats the handoff like before)."""
     bot = await inbox_ai_bot(session, conversation.inbox_id)
     if not is_live(bot):
         return False
@@ -233,12 +246,70 @@ async def hand_to_ai(
     )
     if reason:
         await create_activity_message(session, conversation=conversation, content=reason)
-    last = await _last_incoming_id(session, conversation.id)  # type: ignore[arg-type]
+    last = await _last_incoming_id(session, conversation.id) if answer_last else None  # type: ignore[arg-type]
     if last is not None:
         from app.workers.ai_agent import enqueue_after_commit
 
         enqueue_after_commit(session, conversation_id=conversation.id, message_id=last)  # type: ignore[arg-type]
     return True
+
+
+async def assignable_bot(session: AsyncSession, conversation: Conversation) -> AgentBot | None:
+    """The inbox's AI bot when a person can give it the conversation from
+    «Asignado»: it answers live and the OpenAI key is set (without it, it
+    could only fail and hand off)."""
+    if not llm.embedding_search_enabled():
+        return None
+    bot = await inbox_ai_bot(session, conversation.inbox_id)
+    return bot if is_live(bot) else None
+
+
+async def assign_to_ai(
+    session: AsyncSession, conversation: Conversation, *, bot_id: int, user_name: str | None
+) -> AgentBot | None:
+    """A person gives the conversation to the inbox's AI. It leaves the
+    person who had it, Meta's agent if it held the thread, and answers
+    only when the customer wrote last. None when that bot can't take it."""
+    bot = await assignable_bot(session, conversation)
+    if bot is None or bot.id != bot_id:
+        return None
+    if held_by_ai(conversation, bot):
+        return bot
+    from app.domains.conversations.service import update_assignee
+    from app.domains.whatsapp.business_agent import OWNER_AI_AGENT, take_over, thread_owner
+
+    if conversation.assignee_id is not None:
+        await update_assignee(session, conversation=conversation, assignee_id=None)
+    if thread_owner(conversation) == OWNER_AI_AGENT:
+        # Raises (502) when Meta keeps it: both would answer otherwise.
+        await take_over(session, conversation=conversation, user_name=user_name)
+    await hand_to_ai(
+        session,
+        conversation,
+        reason=None,
+        answer_last=await _customer_wrote_last(session, conversation.id),  # type: ignore[arg-type]
+    )
+    return bot
+
+
+async def _customer_wrote_last(session: AsyncSession, conversation_id: int) -> bool:
+    """The last message the customer can see is theirs (nobody answered
+    it yet)."""
+    last = (
+        await session.exec(
+            select(Message.message_type)
+            .where(
+                Message.conversation_id == conversation_id,
+                col(Message.message_type).in_(
+                    [MESSAGE_TYPE_INCOMING, MESSAGE_TYPE_OUTGOING, MESSAGE_TYPE_TEMPLATE]
+                ),
+                col(Message.private).is_(False),
+            )
+            .order_by(col(Message.id).desc())
+            .limit(1)
+        )
+    ).first()
+    return last == MESSAGE_TYPE_INCOMING
 
 
 async def _last_incoming_id(session: AsyncSession, conversation_id: int) -> int | None:
@@ -277,8 +348,17 @@ async def answer(session: AsyncSession, *, conversation_id: int, message_id: int
         status=STATUS_FAILED,
     )
     # ``embedding_search_enabled`` is the installation's "OpenAI key set".
-    if await _runs_last_hour(session, conversation_id) >= MAX_RUNS_PER_HOUR or not llm.embedding_search_enabled():
+    if await _runs_since(session, conversation_id, timedelta(hours=1)) >= MAX_RUNS_PER_HOUR or not llm.embedding_search_enabled():
         return await _finish_failed(session, conversation, reply)
+    if config.mode == MODE_LIVE and await _runs_since(session, conversation_id, LOOP_WINDOW) >= LOOP_ANSWERS:
+        log.warning("ai_agent: conversation %s looks like a loop with another bot", conversation_id)
+        note = t(
+            DEFAULT_LOCALE,
+            "ai_agent.note.loop",
+            count=LOOP_ANSWERS,
+            minutes=int(LOOP_WINDOW.total_seconds() // 60),
+        )
+        return await _finish_failed(session, conversation, reply, note=note)
     # What the tools write is undone if the answer doesn't go out (the
     # model fails, or the run went stale): no booking the customer never
     # hears about.
@@ -362,8 +442,8 @@ async def _stale(
     return answered is not None
 
 
-async def _runs_last_hour(session: AsyncSession, conversation_id: int) -> int:
-    since = datetime.now(UTC) - timedelta(hours=1)
+async def _runs_since(session: AsyncSession, conversation_id: int, window: timedelta) -> int:
+    since = datetime.now(UTC) - window
     return int(
         (
             await session.exec(
@@ -377,17 +457,18 @@ async def _runs_last_hour(session: AsyncSession, conversation_id: int) -> int:
 
 
 async def _finish_failed(
-    session: AsyncSession, conversation: Conversation, reply: AiReply
+    session: AsyncSession, conversation: Conversation, reply: AiReply, *, note: str | None = None
 ) -> AiReply:
     """Shadow stays quiet; live can't leave the customer waiting on an AI
-    that won't answer, so the team gets the conversation."""
+    that won't answer, so the team gets the conversation (with ``note``
+    saying why, when there is a reason)."""
     reply.status = STATUS_FAILED
     reply.content = None
     session.add(reply)
     await session.flush()
     if reply.mode == MODE_LIVE:
         bot = await session.get(AgentBot, reply.agent_bot_id) if reply.agent_bot_id else None
-        await _hand_to_person(session, conversation, bot, None)
+        await _hand_to_person(session, conversation, bot, None, note=note)
     return reply
 
 
@@ -425,9 +506,12 @@ async def _hand_to_person(
     conversation: Conversation,
     bot: AgentBot | None,
     summary: str | None,
+    *,
+    note: str | None = None,
 ) -> None:
-    """The summary as a private note, then the regular handoff (the rules
-    pick a person, never the AI)."""
+    """The summary (or ``note``, when the AI stopped for a known reason) as
+    a private note, then the regular handoff (the rules pick a person,
+    never the AI)."""
     from app.domains.conversations.service import (
         MessageBuilderParams,
         bot_handoff,
@@ -435,7 +519,7 @@ async def _hand_to_person(
     )
 
     await session.refresh(conversation)
-    note = (
+    note = note or (
         t(DEFAULT_LOCALE, "ai_agent.note.summary", summary=summary)
         if summary
         else t(DEFAULT_LOCALE, "ai_agent.note.failed")
@@ -667,12 +751,29 @@ async def discard_suggestion(session: AsyncSession, conversation_id: int, reply_
     return True
 
 
+async def settle_scheduled_suggestion(
+    session: AsyncSession, conversation_id: int, reply_id: int, content: str
+) -> None:
+    """The suggestion went into a message scheduled for later (F5): it is
+    sent or edited now, like when it goes out right away, and stops showing."""
+    reply = await session.get(AiReply, reply_id)
+    if reply is None or reply.conversation_id != conversation_id or reply.status != STATUS_SUGGESTED:
+        return
+    same = _normalized(reply.content) == _normalized(content)
+    reply.status = STATUS_SENT if same else STATUS_EDITED
+    session.add(reply)
+    await session.flush()
+
+
 __all__ = [
     "AI_REPLY_UPDATED",
     "answer",
+    "assign_to_ai",
+    "assignable_bot",
     "discard_suggestion",
     "hand_to_ai",
     "on_message_created",
     "present_suggestion",
+    "settle_scheduled_suggestion",
     "waiting_suggestion",
 ]

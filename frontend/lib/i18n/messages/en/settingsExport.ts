@@ -1,0 +1,40 @@
+import type { settingsExport as es } from "../es/settingsExport";
+import type { Strings } from "../types";
+
+export const settingsExport: Strings<typeof es> = {
+  intro: "Download a copy of all the account's data: contacts, conversations, CRM, Knowledge base, Help center and publications.",
+  adminOnly: "Only the account's administrators can export its data.",
+  whatTables: "It is a ZIP file with a spreadsheet (CSV) per table and a README.txt that explains what is in each one.",
+  whatNot: "It does not include passwords, the credentials of connected channels or billing.",
+  whatKept: "It is prepared in the background and we let you know when it is ready. It stays available for {days} days. Up to {count} can be requested per day.",
+  includeFiles: "Include the files (attachments, documents and media)",
+  includeFilesHint: "With the files it takes longer and is bigger, up to 4.5 GB.",
+  request: "Prepare export",
+  preparing: "Preparing the export. We will let you know when it is ready.",
+  busy: "An export is already being prepared: wait for it to finish.",
+  tooMany: "{count} exports were already requested in the last 24 hours. Try again later.",
+  requestFailed: "The export could not be requested.",
+  loadFailed: "The exports could not be loaded.",
+  empty: "No export has been requested yet.",
+  history: "Requested exports",
+  download: "Download",
+  deleteNow: "Delete now",
+  deleteConfirm: "Delete this export? The file will no longer be available.",
+  withFiles: "With files",
+  withoutFiles: "Without files",
+  by: "Requested by {name}",
+  availableUntil: "Available until {date}",
+  missingFiles: "Files that could not be copied: {count}. The list is in README.txt.",
+  status: {
+    pending: "Queued",
+    processing: "Preparing",
+    ready: "Ready",
+    failed: "Failed",
+    expired: "Unavailable",
+  },
+  errors: {
+    too_big: "With the files it goes over 4.5 GB: request it without the files.",
+    stopped: "The preparation was interrupted: request it again.",
+    failed: "It could not be prepared: try again later.",
+  },
+};

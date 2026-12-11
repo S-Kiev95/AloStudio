@@ -25,7 +25,12 @@ export const billing: Strings<typeof es> = {
     admin: "プランの料金を請求できませんでした。アクセスを維持するには {date} までにカードを更新してください。",
     agent: "このアカウントのプランを請求できませんでした。{date} までにカードを更新するよう管理者に依頼してください。",
     update: "カードを更新",
+    blockedTitle: "プランの料金を請求できませんでした",
+    blockedAdmin: "支払いが完了するまでアカウントは一時停止中です。カードを更新すると再開します。会話とデータは保存されています。",
+    blockedAgent: "プランの料金を請求できなかったため、アカウントは一時停止中です。管理者にカードの更新を依頼してください。",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "アカウントのデータをダウンロード",
   choose: {
     title: "プランを選択",
     subtitle: "AloStudioを引き続き使うにはプランを選んでください。会話とデータは保存されたままです。",

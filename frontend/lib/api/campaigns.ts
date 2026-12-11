@@ -1,4 +1,4 @@
-import type { MessageKey } from "@/lib/i18n/translate";
+import type { MessageKey, Translate } from "@/lib/i18n/translate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch } from "./fetcher";
@@ -34,8 +34,59 @@ export type Campaign = {
   scheduled_at: string | null;
   trigger_only_during_business_hours: boolean | null;
   template_params: Record<string, unknown> | null;
+  /** F5: how far a one-off send got; null until it starts. */
+  progress?: CampaignProgress | null;
   created_at: number | null;
 };
+
+/** A big WhatsApp send goes out over hours or days, within the daily limit
+ *  Meta gives the business (``waiting_limit`` until ``resumes_at``), and
+ *  waits while Meta blocks the number (``blocked``). */
+export type CampaignProgress = {
+  total: number;
+  sent: number;
+  state: "sending" | "waiting_limit" | "blocked" | "done";
+  limit: number | null;
+  resumes_at: string | null;
+  updated_at: string | null;
+};
+
+/** F5: how far a one-off send got while it goes out, in a line; null before
+ *  it starts and once everyone got it. A WhatsApp send pauses when the daily
+ *  limit Meta gives the business fills up or Meta blocks the number, and
+ *  goes on by itself. */
+export function campaignProgressText(
+  campaign: Pick<Campaign, "progress" | "campaign_status">,
+  t: Translate,
+  intlTag: string,
+): string | null {
+  const p = campaign.progress;
+  if (!p || p.state === "done" || campaign.campaign_status === "completed") return null;
+  const counts = { sent: p.sent.toLocaleString(intlTag), total: p.total.toLocaleString(intlTag) };
+  if (p.state === "sending") return t("campaigns.progress.sending", counts);
+  if (p.state === "blocked") return t("campaigns.progress.blocked", counts);
+  const limit = (p.limit ?? 0).toLocaleString(intlTag);
+  if (!p.resumes_at) return t("campaigns.progress.waitingSoon", { ...counts, limit });
+  const when = new Date(p.resumes_at).toLocaleString(intlTag, {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+  return t("campaigns.progress.waiting", { ...counts, limit, when });
+}
+
+/** A one-off send that is due and not over: the scheduler moves it on every
+ *  few minutes, so the list asks again meanwhile. */
+export function sendInFlight(
+  campaign: Pick<Campaign, "campaign_type" | "campaign_status" | "scheduled_at">,
+  now: number = Date.now(),
+): boolean {
+  return (
+    campaign.campaign_type === "one_off" &&
+    campaign.campaign_status === "active" &&
+    campaign.scheduled_at !== null &&
+    new Date(campaign.scheduled_at).getTime() <= now
+  );
+}
 
 export type CampaignInput = {
   title: string;
@@ -68,7 +119,25 @@ export type AudienceSummary = {
   blocked: number;
   opted_out: number;
   replies?: ReplyEstimate;
+  /** F5: WhatsApp Cloud only, the days the business's daily limit makes the
+   *  send take; null when there is no limit to respect. */
+  daily_limit?: { limit: number; available: number; days: number } | null;
 };
+
+/** F5: how many days the business's WhatsApp daily limit makes the send
+ *  take, as a sentence; null when it goes out within a day. */
+export function dailyLimitNote(
+  summary: Pick<AudienceSummary, "daily_limit">,
+  t: Translate,
+  intlTag: string,
+): string | null {
+  const daily = summary.daily_limit;
+  if (!daily || daily.days <= 1) return null;
+  return t("campaigns.form.dailyLimitDays", {
+    limit: daily.limit.toLocaleString(intlTag),
+    days: daily.days,
+  });
+}
 
 export function useAudienceSummary(
   accountId: string,
@@ -87,10 +156,14 @@ export function useAudienceSummary(
   });
 }
 
+/** The account's campaigns. While a one-off send is going out it asks
+ *  again every minute, so «Enviando» and «En pausa» move on their own. */
 export function useCampaigns(accountId: string) {
   return useQuery({
     queryKey: ["campaigns", accountId],
     queryFn: () => apiFetch<Campaign[]>(base(accountId)),
+    refetchInterval: (query) =>
+      query.state.data?.some((campaign) => sendInFlight(campaign)) ? 60_000 : false,
   });
 }
 

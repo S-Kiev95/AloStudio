@@ -53,6 +53,14 @@ export type Message = {
   } & Record<string, unknown>;
   content_attributes?: {
     deleted?: boolean;
+    /** WhatsApp: the customer or the business changed the text afterwards. */
+    edited?: boolean;
+    /** WhatsApp reactions, one per side (``contact`` / ``business``). */
+    reactions?: Record<string, string>;
+    /** A kind of message the panel can't show (a poll, a Flows reply…). */
+    is_unsupported?: boolean;
+    /** It went out at the time someone scheduled (F5). */
+    scheduled_message_id?: number;
     /** Present on Channel::Email messages — the headers the thread view
      *  needs to render this as an email rather than a chat line. */
     email?: {
@@ -76,13 +84,17 @@ export type Message = {
     /** Audio only: what the voice note says, once the transcription worker
      *  got to it (F8). Empty until then. */
     transcribed_text?: string;
+    /** Contact cards: the name (the phone is ``fallback_title``). */
+    meta?: { name?: string; firstName?: string; lastName?: string };
   }>;
 };
 
 export type ConversationMeta = {
   sender?: { id: number; name: string; thumbnail?: string } | null;
   channel?: string | null;
-  assignee?: { id: number; name: string } | null;
+  /** A bot assignee (``assignee_type`` ``AgentBot``) comes without a name. */
+  assignee?: { id: number; name: string | null } | null;
+  assignee_type?: "User" | "AgentBot" | null;
   team?: { id: number; name: string } | null;
 };
 
@@ -112,6 +124,9 @@ export type Conversation = {
   /** False on WhatsApp when more than 24 h elapsed since the contact's last
    *  message: only an approved template may be sent. */
   can_reply?: boolean;
+  /** WhatsApp: until when free text can be scheduled (unix seconds), a few
+   *  minutes before that window closes; ``null`` if the contact never wrote. */
+  schedule_text_until?: number | null;
   ad_referral?: AdReferral | null;
   /** ``mail_subject`` on an email conversation — the subject the whole
    *  thread hangs off, which is per-thread and not per-message. */
@@ -313,6 +328,8 @@ export type MessageSearchHit = {
   match: "text" | "meaning" | "both";
   /** The fragment comes from what a voice note says (F8). */
   in_audio?: boolean;
+  /** The fragment comes from the text read in an image (F8). */
+  in_image?: boolean;
   contact: { id: number | null; name: string | null };
   inbox: { id: number; name: string };
 };
@@ -353,6 +370,9 @@ export type MessageTemplateParams = {
   name: string;
   language?: string | null;
   processed_params?: {
+    /** The header's file (`media_url`, `media_type`, `media_name`) or the
+     *  value of its text `{{1}}`. */
+    header?: Record<string, string>;
     body?: Record<string, string>;
   };
 };
@@ -667,9 +687,44 @@ export function useAssignAgent(accountId: string, displayId: number) {
         meta: {
           ...prev.meta,
           assignee: assigneeId === null ? null : { id: assigneeId, name: agent?.name ?? "" },
+          assignee_type: assigneeId === null ? null : "User",
         },
       };
     }),
+  });
+}
+
+export type AssignableBot = { id: number; name: string };
+
+/** The bots «Asignado» can give the conversation to: the inbox's
+ *  AloStudio AI while it answers live (empty otherwise). */
+export function useAssignableBots(accountId: string, displayId: number) {
+  return useQuery({
+    queryKey: ["assignable-bots", accountId, displayId],
+    queryFn: () =>
+      apiFetch<{ payload: AssignableBot[] }>(
+        `${base(accountId)}/${displayId}/assignable_bots`,
+      ).then((r) => r.payload),
+    staleTime: 60_000,
+  });
+}
+
+/** Give the conversation to the inbox's AloStudio AI. It answers the
+ *  customer when they wrote last, and takes the thread from Meta's agent
+ *  if that one had it. */
+export function useAssignBot(accountId: string, displayId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (botId: number) =>
+      apiFetch<unknown>(`${base(accountId)}/${displayId}/assignments`, {
+        method: "POST",
+        body: JSON.stringify({ assignee_type: "AgentBot", assignee_id: botId }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
+      qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] });
+      qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+    },
   });
 }
 

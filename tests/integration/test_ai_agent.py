@@ -375,6 +375,38 @@ async def test_a_person_replying_makes_the_ai_step_aside(db_session, queued):
     assert queued == []
 
 
+async def test_a_message_scheduled_earlier_leaves_the_ai_in_charge(db_session, queued):
+    """F5: the worker sends it as its author, but nobody is answering now."""
+    owner, _ = await _seed_user(db_session, "scheduled")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    bot = await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    await _incoming(db_session, conv, "Hola")
+    waiting = AiReply(
+        account_id=owner.account.id,
+        conversation_id=conv.id,
+        agent_bot_id=bot.id,
+        mode="shadow",
+        status=STATUS_SUGGESTED,
+        content="Hola Ana, ¿en qué te ayudo?",
+    )
+    db_session.add(waiting)
+    await db_session.flush()
+
+    await _reply(db_session, conv, owner.user, "Te recuerdo tu turno de mañana.", scheduled_message_id=7)
+
+    await db_session.refresh(conv)
+    await db_session.refresh(waiting)
+    assert (conv.status, conv.assignee_agent_bot_id, conv.assignee_id) == (
+        CONVERSATION_STATUS_PENDING,
+        bot.id,
+        None,
+    )
+    assert waiting.status == STATUS_SUGGESTED
+    activities = [m.content for m in await _messages(db_session, conv) if m.message_type == MESSAGE_TYPE_ACTIVITY]
+    assert not any("la IA deja de contestar" in (a or "") for a in activities)
+
+
 async def test_a_resolved_conversation_goes_back_to_the_ai(db_session, queued):
     owner, _ = await _seed_user(db_session, "reopen")
     inbox = await _inbox(db_session, owner, auto_assign=False)
@@ -480,6 +512,58 @@ async def test_a_model_failure_hands_off_live(db_session, queued, model):
     assert conv.status == CONVERSATION_STATUS_OPEN
     assert conv.assignee_agent_bot_id is None
     assert any(m.private and "no pudo responder" in (m.content or "") for m in await _messages(db_session, conv))
+
+
+async def test_another_bot_answering_back_stops_the_ai(db_session, queued, model, monkeypatch):
+    # The test writes faster than two real bots: the flooding cap isn't
+    # what's under test.
+    monkeypatch.setattr("app.domains.conversations.service.CONVERSATION_MESSAGE_PER_MINUTE_LIMIT", 1000)
+    owner, _ = await _seed_user(db_session, "loop")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    for i in range(ai.LOOP_ANSWERS):
+        message = await _incoming(db_session, conv, f"¡Hola! Soy el asistente, ¿en qué te ayudo? ({i})")
+        model.replies = [{"content": f"Hola, ¿en qué te puedo ayudar? ({i})"}]
+        reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+        assert reply is not None and reply.status == STATUS_ANSWERED
+
+    message = await _incoming(db_session, conv, "¡Hola! Soy el asistente, ¿en qué te ayudo?")
+    model.replies = []  # the model isn't called again
+    reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+
+    assert reply is not None and reply.status == STATUS_FAILED
+    await db_session.refresh(conv)
+    assert conv.status == CONVERSATION_STATUS_OPEN
+    assert conv.assignee_agent_bot_id is None
+    notes = [m.content or "" for m in await _messages(db_session, conv) if m.private]
+    assert any("otro bot" in n for n in notes)
+
+
+async def test_answers_spread_over_time_dont_look_like_a_loop(db_session, queued, model):
+    owner, _ = await _seed_user(db_session, "no-loop")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    bot = await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    earlier = datetime.now(UTC) - ai.LOOP_WINDOW - timedelta(minutes=1)
+    for _ in range(ai.LOOP_ANSWERS):
+        db_session.add(
+            AiReply(
+                account_id=owner.account.id,
+                conversation_id=conv.id,
+                agent_bot_id=bot.id,
+                mode="live",
+                status=STATUS_ANSWERED,
+                created_at=earlier,
+            )
+        )
+    await db_session.flush()
+    message = await _incoming(db_session, conv, "¿Y los sábados abren?")
+    model.replies = [{"content": "Sí, de 9 a 21."}]
+
+    reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+
+    assert reply is not None and reply.status == STATUS_ANSWERED
 
 
 async def test_only_the_last_message_of_a_burst_is_answered(db_session, queued, model):
@@ -716,6 +800,100 @@ async def test_assigning_a_person_opens_what_the_ai_held(db_session, queued):
 
     assert conv.status == CONVERSATION_STATUS_OPEN
     assert conv.assignee_agent_bot_id is None
+
+
+async def _taken_by_a_person(client, db_session, suffix: str, **config):
+    """A conversation the AI held, given to a person; the customer writes."""
+    owner, headers, inbox, bot, conv = await _held(db_session, suffix, **config)
+    member, _ = await _member(db_session, owner, inbox, f"{suffix}-m")
+    await update_assignee(db_session, conversation=conv, assignee_id=member.id)
+    base = f"/api/v1/accounts/{owner.account.id}/conversations/{conv.display_id}"
+    return headers, bot, conv, member, base
+
+
+async def test_a_person_gives_the_conversation_to_the_ai(client, db_session, queued):
+    headers, bot, conv, _member_user, base = await _taken_by_a_person(client, db_session, "give")
+    question = await _incoming(db_session, conv, "¿Cuánto sale?")
+    queued.clear()
+
+    listed = await client.get(f"{base}/assignable_bots", headers=headers)
+    assert listed.json() == {"payload": [{"id": bot.id, "name": "Sofi"}]}
+
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"id": bot.id, "name": "Sofi"}
+    await db_session.refresh(conv)
+    assert conv.assignee_id is None
+    assert conv.assignee_agent_bot_id == bot.id
+    assert conv.status == CONVERSATION_STATUS_PENDING
+    # The customer is waiting: the AI answers them.
+    assert queued == [(conv.id, question.id)]
+
+    # Picking a person again takes it back.
+    again = await client.post(f"{base}/assignments", headers=headers, json={"assignee_id": _member_user.id})
+    assert again.status_code == 200
+    await db_session.refresh(conv)
+    assert conv.assignee_agent_bot_id is None
+    assert conv.status == CONVERSATION_STATUS_OPEN
+
+
+async def test_the_ai_doesnt_repeat_an_answered_message(client, db_session, queued):
+    headers, bot, conv, member, base = await _taken_by_a_person(client, db_session, "answered")
+    await _incoming(db_session, conv, "Hola")
+    await _reply(db_session, conv, member, "Hola, ¿en qué te ayudo?")
+    queued.clear()
+
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 200
+    await db_session.refresh(conv)
+    assert conv.assignee_agent_bot_id == bot.id
+    assert queued == []
+
+
+async def test_only_the_inboxs_live_ai_can_be_assigned(client, db_session, queued):
+    headers, bot, conv, member, base = await _taken_by_a_person(client, db_session, "wrong")
+
+    for body in ({"assignee_type": "AgentBot", "assignee_id": bot.id + 999}, {"assignee_type": "AgentBot"}):
+        resp = await client.post(f"{base}/assignments", headers=headers, json=body)
+        assert resp.status_code == 422
+    bot.bot_config = {**bot.bot_config, "mode": "shadow"}
+    db_session.add(bot)
+    await db_session.flush()
+    assert (await client.get(f"{base}/assignable_bots", headers=headers)).json() == {"payload": []}
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 422
+    await db_session.refresh(conv)
+    assert conv.assignee_id == member.id
+
+
+async def test_giving_it_to_the_ai_takes_the_thread_from_meta(client, db_session, queued, monkeypatch):
+    from app.domains.whatsapp import business_agent
+
+    headers, bot, conv, _m, base = await _taken_by_a_person(client, db_session, "meta-take")
+    conv.additional_attributes = {"thread_control": {"owner": "ai_agent"}}
+    db_session.add(conv)
+    await db_session.flush()
+    taken: list[int] = []
+
+    async def fake_take_over(session, *, conversation, user_name):
+        taken.append(conversation.id)
+        conversation.additional_attributes = {"thread_control": {"owner": "app"}}
+        return conversation
+
+    monkeypatch.setattr(business_agent, "take_over", fake_take_over)
+    resp = await client.post(
+        f"{base}/assignments", headers=headers, json={"assignee_type": "AgentBot", "assignee_id": bot.id}
+    )
+    assert resp.status_code == 200
+    assert taken == [conv.id]
+    await db_session.refresh(conv)
+    assert conv.assignee_agent_bot_id == bot.id
 
 
 async def test_the_replier_keeps_the_conversation_with_auto_assignment_on(db_session, queued):

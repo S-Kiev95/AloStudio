@@ -1,6 +1,18 @@
 "use client";
 
-import { Lock, MapPin, Paperclip, Pause, Play, Trash2, X } from "lucide-react";
+import {
+  Download,
+  FileText,
+  Film,
+  Lock,
+  MapPin,
+  Paperclip,
+  Pause,
+  Play,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import {
@@ -13,6 +25,7 @@ import {
 import { clockTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useLocale, useT } from "@/lib/i18n/provider";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   CallPermissionNote,
   isCallPermissionMessage,
@@ -78,6 +91,86 @@ function ImageAttachment({ src }: { src: string }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+/** The viewer for everything but photos (those get the whole screen): a
+ * panel over the thread with a title bar (what it is, what can be done with
+ * it) that closes on a click outside, the X or Escape. */
+function MediaModal({
+  icon,
+  title,
+  actions,
+  onClose,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  actions?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const t = useT();
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-backdrop p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-panel border border-glass bg-surface"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-glass py-1 pl-3 pr-1">
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg">
+            {icon}
+            <span className="truncate">{title}</span>
+          </span>
+          <span className="flex shrink-0 items-center">
+            {actions}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t("actions.close")}
+              autoFocus
+              onClick={onClose}
+            >
+              <X className="h-5 w-5" aria-hidden />
+            </Button>
+          </span>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Saves the file under its own name. Same-origin files download; an
+ * outside link opens in a new tab instead of leaving the panel. */
+function DownloadLink({ src, name }: { src: string; name?: string }) {
+  const t = useT();
+  return (
+    <a
+      href={src}
+      download={name ?? ""}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={t("conversations.bubble.download")}
+      title={t("conversations.bubble.download")}
+      className={buttonVariants({ variant: "ghost", size: "icon" })}
+    >
+      <Download className="h-5 w-5" aria-hidden />
+    </a>
   );
 }
 
@@ -202,13 +295,6 @@ function LocationAttachment({
   const embed = (d: number) =>
     `https://www.openstreetmap.org/export/embed.html?bbox=${bboxFor(d)}&layer=mapnik&marker=${lat},${lng}`;
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
   return (
     <>
       <button
@@ -234,47 +320,165 @@ function LocationAttachment({
       </button>
 
       {open ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-backdrop p-4"
+        <MediaModal
+          icon={<MapPin className="h-4 w-4 shrink-0 text-lit" aria-hidden />}
+          title={label}
+          onClose={() => setOpen(false)}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="flex w-full max-w-2xl flex-col overflow-hidden rounded-panel border border-glass bg-surface shadow-menu"
+          <iframe
+            src={embed(0.01)}
+            title={t("conversations.bubble.map")}
+            className="h-[60vh] w-full border-0"
+          />
+          <a
+            href={maps}
+            target="_blank"
+            rel="noreferrer"
+            className="border-t border-glass bg-surface px-3 py-2 text-center text-xs font-medium text-lit hover:underline"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-glass px-3 py-2">
-              <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-fg">
-                <MapPin className="h-4 w-4 shrink-0 text-lit" aria-hidden />
-                <span className="truncate">{label}</span>
-              </span>
-              <button
-                type="button"
-                aria-label={t("actions.close")}
-                onClick={() => setOpen(false)}
-                className="rounded-md p-1 text-fg-muted hover:bg-hover-glass hover:text-fg"
-              >
-                <X className="h-5 w-5" aria-hidden />
-              </button>
-            </div>
-            <iframe
-              src={embed(0.01)}
-              title={t("conversations.bubble.map")}
-              className="h-[60vh] w-full border-0"
-            />
-            <a
-              href={maps}
-              target="_blank"
-              rel="noreferrer"
-              className="border-t border-glass bg-surface px-3 py-2 text-center text-xs font-medium text-lit hover:underline"
-            >
-              {t("conversations.bubble.openInMaps")}
-            </a>
-          </div>
-        </div>
+            {t("conversations.bubble.openInMaps")}
+          </a>
+        </MediaModal>
       ) : null}
     </>
+  );
+}
+
+/** Video bubble: its first frame with a play button; it plays in the
+ * viewer, big. */
+function VideoAttachment({ src }: { src: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t("conversations.bubble.playVideo")}
+        className="group/video relative mt-1 block overflow-hidden rounded-md border border-glass bg-backdrop"
+      >
+        {/* #t=0.1: Safari paints no frame for a video still at 0. */}
+        <video
+          src={`${src}#t=0.1`}
+          preload="metadata"
+          muted
+          playsInline
+          className="pointer-events-none block max-h-56 max-w-full"
+        >
+          <track kind="captions" />
+        </video>
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-backdrop/70 text-white transition-transform duration-200 group-hover/video:scale-105">
+            <Play className="h-5 w-5 translate-x-[1px]" aria-hidden />
+          </span>
+        </span>
+      </button>
+      {open ? (
+        <MediaModal
+          icon={<Film className="h-4 w-4 shrink-0 text-lit" aria-hidden />}
+          title={t("conversations.bubble.video")}
+          actions={<DownloadLink src={src} />}
+          onClose={() => setOpen(false)}
+        >
+          <video controls autoPlay src={src} className="max-h-[75vh] w-full bg-backdrop">
+            <track kind="captions" />
+          </video>
+        </MediaModal>
+      ) : null}
+    </>
+  );
+}
+
+const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "gif", "webp"]);
+
+/** A document: its name and type in the bubble. The viewer shows a PDF or
+ * an image as it is, and offers the download for anything else. */
+function FileAttachment({
+  src,
+  name,
+  extension,
+}: {
+  src: string;
+  name?: string;
+  extension?: string;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const ext = (extension || name?.split(".").pop() || "").toLowerCase();
+  const title = name || t("conversations.bubble.document");
+  const icon = <FileText className="h-4 w-4 shrink-0 text-lit" aria-hidden />;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={t("conversations.bubble.openFile", { name: title })}
+        className="mt-1 flex w-56 max-w-full items-center gap-2 rounded-md border border-glass bg-surface px-2 py-1.5 text-left text-fg hover:bg-hover-glass"
+      >
+        <FileText className="h-5 w-5 shrink-0 text-lit" aria-hidden />
+        <span className="min-w-0">
+          <span className="block truncate text-xs font-medium">{title}</span>
+          {ext ? (
+            <span className="block text-[10px] uppercase text-fg-muted">{ext}</span>
+          ) : null}
+        </span>
+      </button>
+      {open ? (
+        <MediaModal
+          icon={icon}
+          title={title}
+          actions={<DownloadLink src={src} name={name} />}
+          onClose={() => setOpen(false)}
+        >
+          {ext === "pdf" ? (
+            <iframe src={src} title={title} className="h-[75vh] w-full border-0 bg-surface-2" />
+          ) : IMAGE_EXTENSIONS.has(ext) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={src} alt={title} className="max-h-[75vh] w-full object-contain" />
+          ) : (
+            <div className="flex flex-col items-center gap-4 px-6 py-10 text-center">
+              <p className="text-sm text-fg-muted">{t("conversations.bubble.noPreview")}</p>
+              <a
+                href={src}
+                download={name ?? ""}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
+              >
+                <Download className="h-4 w-4" aria-hidden />
+                {t("conversations.bubble.download")}
+              </a>
+            </div>
+          )}
+        </MediaModal>
+      ) : null}
+    </>
+  );
+}
+
+/** A shared contact card: the name and the phone, as WhatsApp shows it. */
+function ContactAttachment({ att }: { att: Attachment }) {
+  const t = useT();
+  const meta = att.meta ?? {};
+  const name =
+    meta.name ||
+    [meta.firstName, meta.lastName].filter(Boolean).join(" ") ||
+    t("conversations.bubble.contact");
+
+  return (
+    <div className="mt-1 flex w-56 max-w-full items-center gap-2 rounded-md border border-glass bg-surface px-2 py-1.5 text-fg">
+      <UserRound className="h-5 w-5 shrink-0 text-lit" aria-hidden />
+      <span className="min-w-0">
+        <span className="block truncate text-xs font-medium">{name}</span>
+        {att.fallback_title ? (
+          <span className="block truncate font-numeric text-[11px] tabular-nums text-fg-muted">
+            {att.fallback_title}
+          </span>
+        ) : null}
+      </span>
+    </div>
   );
 }
 
@@ -302,6 +506,8 @@ function AttachmentView({ att }: { att: Attachment }) {
       <LocationAttachment lat={lat} lng={lng} title={att.fallback_title} />
     );
   }
+  // A contact card is a name and a phone, no file.
+  if (att.file_type === "contact") return <ContactAttachment att={att} />;
   if (!att.data_url) return null;
 
   const isIgMedia = att.file_type ? IG_MEDIA_TYPES.has(att.file_type) : false;
@@ -315,15 +521,10 @@ function AttachmentView({ att }: { att: Attachment }) {
   if (att.file_type === "audio") {
     return <AudioAttachment src={att.data_url} transcript={att.transcribed_text} />;
   }
-  if (isVideo) {
+  if (isVideo) return <VideoAttachment src={att.data_url} />;
+  if (att.file_type === "file") {
     return (
-      <video
-        controls
-        src={att.data_url}
-        className="mt-1 max-h-56 max-w-full rounded-md border border-glass"
-      >
-        <track kind="captions" />
-      </video>
+      <FileAttachment src={att.data_url} name={att.fallback_title} extension={att.extension} />
     );
   }
   return (
@@ -336,6 +537,19 @@ function AttachmentView({ att }: { att: Attachment }) {
       <Paperclip className="h-3 w-3 shrink-0" aria-hidden />
       {t("conversations.bubble.download")}
     </a>
+  );
+}
+
+// One to three emoji and nothing else: shown big, as WhatsApp does.
+const EMOJI_ONLY =
+  /^(?:(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\p{Emoji_Modifier}|\uFE0F|\u200D\p{Extended_Pictographic})*)\s*){1,3}$/u;
+
+/** Who reacted with what (WhatsApp: one each, the contact and the business). */
+function reactionsOf(message: Message): string[] {
+  const reactions = message.content_attributes?.reactions;
+  if (!reactions || typeof reactions !== "object") return [];
+  return Object.values(reactions as Record<string, unknown>).filter(
+    (emoji): emoji is string => typeof emoji === "string" && emoji !== "",
   );
 }
 
@@ -394,9 +608,22 @@ export function MessageBubble({
   // Written by AloStudio's AI (agente-ia, 2b), the only bot that sends
   // as itself (webhook bots reply through the API).
   const fromBot = message.sender_type === "AgentBot";
-  const caption = [authorLabel, fromBot ? t("aiAgent.tag") : "", time]
+  const edited = message.content_attributes?.edited === true;
+  const scheduled = Boolean(message.content_attributes?.scheduled_message_id);
+  const caption = [
+    authorLabel,
+    fromBot ? t("aiAgent.tag") : "",
+    time,
+    scheduled ? t("conversations.bubble.scheduled") : "",
+    edited ? t("conversations.bubble.edited") : "",
+  ]
     .filter(Boolean)
     .join(" · ");
+  const reactions = reactionsOf(message);
+  // A shared contact's text is the names its cards already show.
+  const showsCards = message.attachments?.some((att) => att.file_type === "contact");
+  const unsupported =
+    !message.content && message.content_attributes?.is_unsupported === true;
 
   return (
     <div
@@ -445,8 +672,22 @@ export function MessageBubble({
                 <CallPermissionNote message={message} />
               ) : isCommerceMessage(message) ? (
                 <CommerceMessage message={message} />
-              ) : message.content ? (
-                <p className="whitespace-pre-wrap break-words">
+              ) : unsupported ? (
+                <p
+                  className={cn(
+                    "italic",
+                    outgoing && !isPrivate ? "opacity-85" : "text-fg-muted",
+                  )}
+                >
+                  {t("conversations.bubble.unsupported")}
+                </p>
+              ) : message.content && !showsCards ? (
+                <p
+                  className={cn(
+                    "whitespace-pre-wrap break-words",
+                    EMOJI_ONLY.test(message.content.trim()) && "text-3xl leading-tight",
+                  )}
+                >
                   {message.content}
                 </p>
               ) : null}
@@ -460,6 +701,18 @@ export function MessageBubble({
           <DeleteButton onClick={() => onDelete?.(message.id)} />
         ) : null}
       </div>
+      {reactions.length > 0 && !deleted ? (
+        <span
+          role="img"
+          aria-label={t("conversations.bubble.reactions", { emojis: reactions.join(" ") })}
+          className={cn(
+            "-mt-1.5 rounded-pill border border-glass bg-surface-2 px-1.5 text-sm leading-6",
+            outgoing ? "mr-2" : "ml-2",
+          )}
+        >
+          {reactions.join(" ")}
+        </span>
+      ) : null}
       {footer ??
         (caption ? (
           <span

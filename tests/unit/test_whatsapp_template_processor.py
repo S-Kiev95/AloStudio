@@ -7,7 +7,7 @@ that ``send_template_message`` consumes.
 
 from __future__ import annotations
 
-from app.domains.whatsapp.template_processor import process_template_params
+from app.domains.whatsapp.template_processor import header_format, process_template_params
 
 _APPROVED = [
     {"name": "hello_world", "language": "en_US", "status": "APPROVED"},
@@ -90,3 +90,76 @@ def test_blank_body_values_are_dropped():
         "lang_code": "es_AR",
         "parameters": [],
     }
+
+
+def test_header_file_goes_before_the_body():
+    info = process_template_params(
+        {
+            "name": "order_update",
+            "language": "es_AR",
+            "processed_params": {
+                "body": {"1": "Ana"},
+                "header": {"media_url": "https://store/flyer.jpg", "media_type": "IMAGE"},
+            },
+        },
+        _APPROVED,
+    )
+    assert info is not None
+    assert info["parameters"] == [
+        {
+            "type": "header",
+            "parameters": [{"type": "image", "image": {"link": "https://store/flyer.jpg"}}],
+        },
+        {"type": "body", "parameters": [{"type": "text", "text": "Ana"}]},
+    ]
+
+
+def test_document_header_carries_its_file_name():
+    info = process_template_params(
+        {
+            "name": "order_update",
+            "language": "es_AR",
+            "processed_params": {
+                "header": {
+                    "media_url": "https://store/menu.pdf",
+                    "media_type": "document",
+                    "media_name": "menu.pdf",
+                }
+            },
+        },
+        _APPROVED,
+    )
+    assert info is not None
+    assert info["parameters"] == [
+        {
+            "type": "header",
+            "parameters": [
+                {
+                    "type": "document",
+                    "document": {"link": "https://store/menu.pdf", "filename": "menu.pdf"},
+                }
+            ],
+        }
+    ]
+
+
+def test_text_header_variable_becomes_a_header_text_parameter():
+    info = process_template_params(
+        {
+            "name": "order_update",
+            "language": "es_AR",
+            "processed_params": {"header": {"1": "martes"}, "body": {"1": "Ana"}},
+        },
+        _APPROVED,
+    )
+    assert info is not None
+    assert info["parameters"][0] == {
+        "type": "header",
+        "parameters": [{"type": "text", "text": "martes"}],
+    }
+
+
+def test_header_format_reads_the_header_component():
+    assert header_format({"components": [{"type": "HEADER", "format": "image"}]}) == "IMAGE"
+    assert header_format({"components": [{"type": "HEADER", "text": "Hola"}]}) == "TEXT"
+    assert header_format({"components": [{"type": "BODY", "text": "Hola"}]}) is None

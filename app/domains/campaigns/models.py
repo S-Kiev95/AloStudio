@@ -152,6 +152,12 @@ class Campaign(TimestampMixin, table=True):
         default=None,
         sa_column=Column(JSONB, nullable=True),
     )
+    # How far a one-off send got (F5): {total, sent, state, limit,
+    # resumes_at, updated_at}; NULL until the scheduler starts it.
+    progress: dict[str, Any] | None = Field(
+        default=None,
+        sa_column=Column(JSONB(none_as_null=True), nullable=True),
+    )
 
 
 __all__ = [

@@ -166,6 +166,30 @@ async def show_channel_compose_info(
     return await connections.compose_info(session, channel=channel)
 
 
+@router.get("/channels/{channel_id}/expected")
+async def show_channel_expected(
+    channel_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    kind: Annotated[str | None, Query()] = None,
+) -> dict[str, Any]:
+    """What a new post of ``kind`` (image, carousel, reel, video) usually
+    gets on the channel, and the time of day its posts do best, from its
+    own recent history (F18)."""
+    from zoneinfo import ZoneInfo
+
+    from app.domains.forecasts.series import account_timezone
+    from app.domains.publishing import expected
+
+    channel = await session.get(PublishingChannel, channel_id)
+    if channel is None or channel.account_id != ctx.account.id:
+        raise _not_found()
+    zone = ZoneInfo(await account_timezone(session, ctx.account))
+    return await expected.expected(
+        session, channel, kind=kind if kind in expected.KINDS else None, zone=zone
+    )
+
+
 @router.delete("/channels/{channel_id}", status_code=status.HTTP_200_OK)
 async def delete_channel_endpoint(
     channel_id: Annotated[int, Path()],

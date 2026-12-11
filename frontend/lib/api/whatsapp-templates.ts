@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ApiError } from "./errors";
 import { apiFetch } from "./fetcher";
 
 /** An approved WhatsApp template as the composer needs it. `variables` is the
- *  sorted, distinct `{{n}}` positions in the body — one input each. */
+ *  sorted, distinct `{{n}}` positions in the body — one input each.
+ *  `header_format` IMAGE / VIDEO / DOCUMENT means the header takes a file at
+ *  send time; a TEXT header may take `header_variables` (Meta allows one). */
 export type WhatsappTemplate = {
   name: string;
   language: string | null;
@@ -11,7 +14,13 @@ export type WhatsappTemplate = {
   category: string | null;
   body_text: string | null;
   variables: number[];
+  header_format?: string | null;
+  header_text?: string | null;
+  header_variables?: number[];
 };
+
+/** Header formats that carry a file. */
+export type WhatsappHeaderFileFormat = "IMAGE" | "VIDEO" | "DOCUMENT";
 
 export type WhatsappTemplateCategory =
   | "UTILITY"
@@ -35,9 +44,11 @@ export type WhatsappTemplateButton =
 export type WhatsappTemplateComponent =
   | {
       type: "HEADER";
-      format?: "TEXT" | string;
+      format?: "TEXT" | WhatsappHeaderFileFormat | string;
       text?: string;
-      example?: { header_text?: string[] };
+      /** `header_handle`: the uploaded sample of a file header (Meta's own
+       *  URL to it once synced). */
+      example?: { header_text?: string[]; header_handle?: string[] };
     }
   | {
       type: "BODY";
@@ -73,6 +84,8 @@ export type EditWhatsappTemplateInput = {
   category?: WhatsappTemplateCategory;
   components: WhatsappTemplateComponent[];
 };
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/backend";
 
 function base(accountId: string, inboxId: number): string {
   return `/api/v1/accounts/${accountId}/inboxes/${inboxId}/whatsapp/templates`;
@@ -213,5 +226,43 @@ export function useDeleteWhatsappTemplate(
       ),
     onSuccess: (data) =>
       updateCachedAllTemplates(qc, accountId, inboxId, data?.templates),
+  });
+}
+
+/** Upload the sample of a header image, video or document (admin only):
+ *  multipart through our API, which hands it to Meta for a handle that goes
+ *  in the template's `example.header_handle`. */
+export function useUploadTemplateHeaderSample(
+  accountId: string,
+  inboxId: number | null,
+) {
+  return useMutation({
+    mutationFn: async ({
+      file,
+      format,
+    }: {
+      file: File;
+      format: WhatsappHeaderFileFormat;
+    }) => {
+      const form = new FormData();
+      form.append("header_format", format);
+      form.append("file", file, file.name);
+      const res = await fetch(
+        `${API_BASE}${base(accountId, inboxId as number)}/header_sample`,
+        { method: "POST", body: form },
+      );
+      const body = (await res.json().catch(() => ({}))) as {
+        handle?: string;
+        message?: string;
+      };
+      if (!res.ok || !body.handle) {
+        throw new ApiError(
+          res.status,
+          body.message ?? "No se pudo subir el ejemplo.",
+          body,
+        );
+      }
+      return body.handle;
+    },
   });
 }

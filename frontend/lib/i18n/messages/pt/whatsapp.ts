@@ -40,10 +40,10 @@ export const whatsapp = {
       "Se não estiver Conectado, as mensagens não saem: verifique no Gerenciador do WhatsApp da Meta.",
     qualityTitle: "Qualidade",
     qualityHint:
-      "Cai quando muitos contatos bloqueiam ou denunciam mensagens. Com qualidade baixa, a Meta pode limitar o número.",
+      "Cai quando muitos contatos bloqueiam ou denunciam as mensagens. Já não reduz o limite diário, mas se continuar baixa a Meta pode restringir a conta.",
     limitTitle: "Limite diário",
     limitHint:
-      "Quantas conversas novas você pode iniciar com modelos em 24 h. Aumenta sozinho com bom volume e qualidade.",
+      "Quantos contatos novos você pode contatar com modelos em 24 h, somando todos os números da sua empresa. As campanhas grandes o respeitam sozinhas: se ele se esgota, continuam quando houver espaço.",
     displayNameTitle: "Nome exibido",
     displayNameHint:
       "O nome que os contatos veem no topo do chat. Alterado no Gerenciador do WhatsApp da Meta.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "A Meta sinalizou um problema neste número. Antes de um envio em massa, aguarde a qualidade subir novamente: enviar mais pode causar bloqueio.",
     unlimited: "Sem limite",
     perDay: "{count} novos contatos por dia",
+    canSendTitle: "Pode enviar",
+    canSendHint:
+      "A Meta verifica o número, sua conta do WhatsApp e sua empresa. Se algum estiver limitado, algumas mensagens podem não sair; se estiver bloqueado, dependendo do motivo os modelos e os envios em massa não saem, ou nenhuma mensagem sai.",
+    blockedAlert:
+      "A Meta bloqueou os envios deste número. Dependendo do motivo, isso trava os modelos e os envios em massa (que ficam em pausa) ou todas as mensagens. Abaixo está o que a Meta diz e o que fazer.",
+    limitedAlert:
+      "A Meta limitou este número: algumas mensagens podem não sair. Abaixo está o motivo informado.",
+    metaSays: "O que a Meta diz",
+    whatToDo: "O que fazer:",
+    watchNote:
+      "Verificamos o número a cada hora e avisamos os administradores se a qualidade cair, o limite mudar ou a Meta limitá-lo ou bloqueá-lo. Enquanto estiver bloqueado, os envios em massa ficam em pausa.",
+    canSend: {
+      available: "Sim",
+      limited: "Limitado",
+      blocked: "Bloqueado",
+    },
     quality: {
       high: "Alta",
       medium: "Média",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "Ainda não há envios deste número.",
     statusSent: "Enviado",
     statusScheduled: "Agendado",
-    cancelConfirm: "Cancelar este envio agendado?",
+    statusSending: "Enviando",
+    statusPaused: "Em pausa",
+    cancelConfirm:
+      "Cancelar este envio? Ele não será enviado para mais ninguém.",
     dialogTitle: "Novo envio em massa",
     createError: "Não foi possível criar o envio.",
     titleLabel: "Nome do envio",
@@ -265,6 +284,36 @@ export const whatsapp = {
     headerPlaceholder: "Ex.: Horário {{1}}",
     headerExampleLabel: "Exemplo de cabeçalho",
     headerExamplePlaceholder: "Ex.: terça",
+    headerTypeLabel: "Tipo de cabeçalho",
+    headerType: {
+      TEXT: "Texto",
+      IMAGE: "Imagem",
+      VIDEO: "Vídeo",
+      DOCUMENT: "Documento",
+    },
+    headerSamplePick: "Escolher o exemplo",
+    headerSampleChange: "Trocar o exemplo",
+    headerSampleNote:
+      "A Meta revisa o modelo com este exemplo. Ao enviá-lo, você escolhe o arquivo de cada envio.",
+    headerSampleHint: {
+      IMAGE: "JPG ou PNG, até 5 MB.",
+      VIDEO: "MP4, até 16 MB.",
+      DOCUMENT: "PDF, até 100 MB.",
+    },
+    errHeaderSampleRequired:
+      "Escolha o arquivo de exemplo do cabeçalho (a Meta pede para revisar o modelo).",
+    headerFile: {
+      label: {
+        IMAGE: "Imagem do cabeçalho",
+        VIDEO: "Vídeo do cabeçalho",
+        DOCUMENT: "Documento do cabeçalho",
+      },
+      pick: "Escolher arquivo",
+      remove: "Remover o arquivo",
+      required: "Escolha o arquivo do cabeçalho do modelo.",
+      error: "Não foi possível enviar o arquivo. Tente de novo.",
+      variableLabel: "Variável do cabeçalho {{{n}}}",
+    },
     bodyLabel: "Corpo",
     addVariable: "Adicionar variável",
     bodyPlaceholder: "Olá {{1}}, aguardamos você em {{2}}.",

@@ -95,6 +95,76 @@ describe("CampaignForm — a quién le llega", () => {
     ).toBeInTheDocument();
   });
 
+  it("en WhatsApp vuelve a mostrar el archivo del encabezado guardado y no guarda sin él", async () => {
+    server.use(
+      http.get("*/inboxes", () =>
+        HttpResponse.json({
+          payload: [{ id: 5, channel_id: 1, name: "WA", channel_type: "Channel::Whatsapp" }],
+        }),
+      ),
+      http.get("*/inboxes/5/whatsapp/templates", () =>
+        HttpResponse.json({
+          templates: [
+            {
+              name: "promo_flyer",
+              language: "es",
+              status: "APPROVED",
+              category: "MARKETING",
+              body_text: "Mirá la promo.",
+              variables: [],
+              header_format: "DOCUMENT",
+              header_text: null,
+              header_variables: [],
+            },
+          ],
+          last_updated: null,
+        }),
+      ),
+    );
+    const header = {
+      media_url: "http://store.test/menu.pdf",
+      media_type: "document",
+      media_name: "menu.pdf",
+    };
+    const onSubmit = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <CampaignForm
+          accountId="1"
+          initial={
+            {
+              ...oneOff,
+              template_params: {
+                name: "promo_flyer",
+                language: "es",
+                processed_params: { header, body: {} },
+              },
+            } as Campaign
+          }
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText("menu.pdf")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0].template_params).toEqual({
+      name: "promo_flyer",
+      language: "es",
+      processed_params: { header, body: {} },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Quitar el archivo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(
+      await screen.findByText("Elegí el archivo del encabezado de la plantilla."),
+    ).toBeInTheDocument();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("dice cuántas campañas faltan para estimar (F18)", async () => {
     server.use(
       http.post("*/campaigns/audience_summary", () =>

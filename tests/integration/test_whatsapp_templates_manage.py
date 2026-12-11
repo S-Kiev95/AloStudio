@@ -156,6 +156,50 @@ async def test_create_submits_to_meta_and_resyncs(client, db_session):
     assert names["bienvenida"] == "PENDING"
 
 
+
+async def test_header_sample_goes_up_to_meta_for_a_handle(client, db_session, monkeypatch):
+    from app.domains.whatsapp import templates as templates_mod
+
+    owner, inbox, _ = await _seed(db_session, "-sample")
+    headers = await _headers(db_session, owner.user)
+    real = templates_mod.get_settings()
+    monkeypatch.setattr(
+        templates_mod, "get_settings", lambda: real.model_copy(update={"meta_app_id": "APP-1"})
+    )
+    with respx.mock(assert_all_called=False) as mock:
+        start = mock.post(f"{GRAPH}/v23.0/APP-1/uploads").mock(
+            return_value=httpx.Response(200, json={"id": "upload:XYZ"})
+        )
+        send = mock.post(f"{GRAPH}/v23.0/upload:XYZ").mock(
+            return_value=httpx.Response(200, json={"h": "4::handle"})
+        )
+        resp = await client.post(
+            f"{_url(owner, inbox)}/header_sample",
+            data={"header_format": "IMAGE"},
+            files={"file": ("flyer.png", b"\x89PNG", "image/png")},
+            headers=headers,
+        )
+        not_a_pdf = await client.post(
+            f"{_url(owner, inbox)}/header_sample",
+            data={"header_format": "DOCUMENT"},
+            files={"file": ("flyer.png", b"\x89PNG", "image/png")},
+            headers=headers,
+        )
+        assert start.call_count == 1
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"handle": "4::handle"}
+    params = start.calls.last.request.url.params
+    assert (params["file_type"], params["file_name"], params["file_length"]) == (
+        "image/png",
+        "flyer.png",
+        "4",
+    )
+    assert send.calls.last.request.headers["file_offset"] == "0"
+    assert send.calls.last.request.content == b"\x89PNG"
+    assert not_a_pdf.status_code == 422
+    assert "PDF" in not_a_pdf.json()["message"]
+
+
 async def test_create_validates_before_calling_meta(client, db_session):
     owner, inbox, _ = await _seed(db_session, "-valid")
     headers = await _headers(db_session, owner.user)
@@ -241,6 +285,13 @@ async def test_agents_can_not_manage_templates(client, db_session):
     headers = await _headers(db_session, agent)
     resp = await client.delete(f"{_url(owner, inbox)}/222", headers=headers)
     assert resp.status_code in (401, 403)
+    sample = await client.post(
+        f"{_url(owner, inbox)}/header_sample",
+        data={"header_format": "IMAGE"},
+        files={"file": ("flyer.png", b"\x89PNG", "image/png")},
+        headers=await _headers(db_session, agent),
+    )
+    assert sample.status_code in (401, 403)
 
 
 async def test_status_webhook_updates_the_cached_template(db_session):

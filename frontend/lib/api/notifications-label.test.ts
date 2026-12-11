@@ -47,3 +47,45 @@ describe("an unusual day (F18)", () => {
     expect(notificationHref(spike, "7")).toBe("/accounts/7/reports");
   });
 });
+
+describe("the account's data export (F19)", () => {
+  const ready = {
+    notification_type: "data_export" as const,
+    primary_actor_type: "DataExport",
+    meta: { title: "alostudio-ctc-2026-12-05.zip", status: "ready" },
+  };
+
+  it("says whether it is ready or failed, names the ZIP and leads to Exportar datos", () => {
+    expect(notificationLabelKey(ready)).toBe("notifications.types.data_export");
+    expect(notificationDetail(ready)).toBe("alostudio-ctc-2026-12-05.zip");
+    expect(notificationHref(ready, "7")).toBe("/accounts/7/settings/data_export");
+
+    const failed = { ...ready, meta: { title: "", status: "failed" } };
+    expect(notificationLabelKey(failed)).toBe("notifications.types.data_export_failed");
+    expect(notificationDetail(failed)).toBeNull();
+  });
+});
+
+describe("the WhatsApp number's health (F5)", () => {
+  const blocked = {
+    notification_type: "whatsapp_number_health" as const,
+    primary_actor_type: "Inbox",
+    primary_actor_id: 7,
+    meta: { title: "WA CTC", kind: "send_blocked", before: "AVAILABLE", after: "BLOCKED" },
+  };
+
+  it("says what changed, names the number and leads to its Número tab", () => {
+    expect(notificationLabelKey(blocked)).toBe(
+      "notifications.types.whatsapp_number_health_send_blocked",
+    );
+    expect(
+      notificationLabelKey({ ...blocked, meta: { ...blocked.meta, kind: "limit_up" } }),
+    ).toBe("notifications.types.whatsapp_number_health_limit_up");
+    // A kind this screen doesn't know yet still gets the type's own name.
+    expect(
+      notificationLabelKey({ ...blocked, meta: { ...blocked.meta, kind: "otra_cosa" } }),
+    ).toBe("notifications.types.whatsapp_number_health");
+    expect(notificationDetail(blocked)).toBe("WA CTC");
+    expect(notificationHref(blocked, "2")).toBe("/accounts/2/whatsapp?inbox=7&tab=numero");
+  });
+});

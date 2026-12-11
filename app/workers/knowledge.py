@@ -10,6 +10,9 @@ Images, scans, audio and video go to the media worker instead
 (``process_knowledge_media_task`` in :mod:`app.workers.transcription`, on
 its own queue, low priority): straight from the upload, or from here when
 a PDF turns out to have scanned pages.
+
+Once a day, ``forget_old_queries_task`` deletes the searches older than
+twelve months (``QUERIES_KEPT``).
 """
 
 from __future__ import annotations
@@ -21,7 +24,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
-from app.domains.knowledge.service import TO_MEDIA, embed_missing, pending_ids, process_document
+from app.domains.knowledge.service import (
+    TO_MEDIA,
+    embed_missing,
+    forget_old_queries,
+    pending_ids,
+    process_document,
+)
 
 log = logging.getLogger(__name__)
 
@@ -60,6 +69,19 @@ async def process_knowledge_task(ctx: dict[str, Any], document_id: int | None = 
     return {"documents": done, "embedded": embedded}
 
 
+async def forget_old_queries_task(ctx: dict[str, Any]) -> dict[str, int]:
+    engine = ctx.get("engine") or create_async_engine(get_settings().database_url, pool_pre_ping=True)
+    sessionmaker = async_sessionmaker(
+        bind=engine, class_=AsyncSession, expire_on_commit=False, autoflush=False
+    )
+    async with sessionmaker() as session:
+        deleted = await forget_old_queries(session)
+        await session.commit()
+    if deleted:
+        log.info("knowledge.queries_forgotten count=%s", deleted)
+    return {"deleted": deleted}
+
+
 async def enqueue_processing(document_id: int, *, media: bool = False) -> None:
     """Best effort: the cron picks it up anyway. ``media``: for the media
     worker (the document's ``reader``)."""
@@ -87,4 +109,10 @@ async def enqueue_processing(document_id: int, *, media: bool = False) -> None:
         await pool.aclose()
 
 
-__all__ = ["JOB_TIMEOUT_SECONDS", "MEDIA_QUEUE", "enqueue_processing", "process_knowledge_task"]
+__all__ = [
+    "JOB_TIMEOUT_SECONDS",
+    "MEDIA_QUEUE",
+    "enqueue_processing",
+    "forget_old_queries_task",
+    "process_knowledge_task",
+]

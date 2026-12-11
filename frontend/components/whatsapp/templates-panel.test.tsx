@@ -477,4 +477,169 @@ describe("WhatsappTemplatesPanel", () => {
       ],
     });
   });
+
+  it("crea una plantilla con imagen en el encabezado: sube el ejemplo a Meta y guarda su handle", async () => {
+    const uploaded: Record<string, FormDataEntryValue> = {};
+    const append = FormData.prototype.append as (
+      this: FormData,
+      name: string,
+      value: string | Blob,
+      filename?: string,
+    ) => void;
+    vi.spyOn(FormData.prototype, "append").mockImplementation(function (
+      this: FormData,
+      name: string,
+      value: string | Blob,
+      filename?: string,
+    ) {
+      uploaded[name] = value as FormDataEntryValue;
+      return filename === undefined
+        ? append.call(this, name, value)
+        : append.call(this, name, value, filename);
+    });
+    const objectUrls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    URL.createObjectURL = vi.fn(() => "blob:flyer");
+    URL.revokeObjectURL = vi.fn();
+    let sentPayload: Record<string, unknown> | null = null;
+    server.use(
+      http.post(
+        "*/api/v1/accounts/:accountId/inboxes/:inboxId/whatsapp/templates/header_sample",
+        () => HttpResponse.json({ handle: "4::aW1hZ2Vu" }),
+      ),
+      http.post(
+        "*/api/v1/accounts/:accountId/inboxes/:inboxId/whatsapp/templates",
+        async ({ request }) => {
+          sentPayload = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({
+            result: { id: "998", status: "PENDING" },
+            templates: templatesStore,
+          });
+        },
+      ),
+    );
+
+    try {
+      renderPanel();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Nueva plantilla" }),
+      );
+      fireEvent.change(screen.getByLabelText(/Nombre/), {
+        target: { value: "promo_flyer" },
+      });
+      fireEvent.click(screen.getByRole("radio", { name: "Imagen" }));
+      expect(screen.getByRole("radio", { name: "Imagen" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      fireEvent.change(screen.getByLabelText(/Cuerpo/), {
+        target: { value: "Mirá la promo de diciembre." },
+      });
+
+      // Sin el ejemplo Meta no la revisa: no se manda.
+      fireEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+      expect(
+        await screen.findByText(/Elegí el archivo de ejemplo del encabezado/),
+      ).toBeInTheDocument();
+      expect(sentPayload).toBeNull();
+      const preview = screen.getByTestId("whatsapp-template-preview");
+      expect(within(preview).getByRole("img", { name: "Imagen" })).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText("Imagen del encabezado"), {
+        target: { files: [new File(["png"], "flyer.png", { type: "image/png" })] },
+      });
+      expect(await screen.findByText("flyer.png")).toBeInTheDocument();
+      expect(uploaded.header_format).toBe("IMAGE");
+      expect(within(preview).getByRole("img", { name: "flyer.png" })).toHaveAttribute(
+        "src",
+        "blob:flyer",
+      );
+      expect(
+        screen.getByRole("button", { name: "Cambiar el ejemplo" }),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+      await waitFor(() => expect(sentPayload).not.toBeNull());
+      expect(sentPayload).toEqual({
+        name: "promo_flyer",
+        category: "UTILITY",
+        language: "es",
+        components: [
+          {
+            type: "HEADER",
+            format: "IMAGE",
+            example: { header_handle: ["4::aW1hZ2Vu"] },
+          },
+          { type: "BODY", text: "Mirá la promo de diciembre." },
+        ],
+      });
+    } finally {
+      URL.createObjectURL = objectUrls.create;
+      URL.revokeObjectURL = objectUrls.revoke;
+    }
+  });
+
+  it("marca en la lista las plantillas con archivo y al editar una conserva el ejemplo que tiene Meta", async () => {
+    const metaSample = "https://scontent.whatsapp.net/v/flyer.png";
+    templatesStore = [
+      {
+        id: "666",
+        name: "promo_flyer",
+        language: "es",
+        status: "APPROVED",
+        category: "MARKETING",
+        body_text: "Mirá la promo.",
+        variables: [],
+        header_format: "IMAGE",
+        components: [
+          {
+            type: "HEADER",
+            format: "IMAGE",
+            example: { header_handle: [metaSample] },
+          },
+          { type: "BODY", text: "Mirá la promo." },
+        ],
+      },
+    ];
+    let editedBody: Record<string, unknown> | null = null;
+    server.use(
+      http.post(
+        "*/api/v1/accounts/:accountId/inboxes/:inboxId/whatsapp/templates/:id",
+        async ({ request }) => {
+          editedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({
+            result: { success: true },
+            templates: templatesStore,
+          });
+        },
+      ),
+    );
+
+    renderPanel();
+    const row = (await screen.findByText("promo_flyer")).closest("li") as HTMLElement;
+    expect(within(row).getByText("Imagen")).toBeInTheDocument();
+
+    fireEvent.click(within(row).getByRole("button", { name: "Editar" }));
+    expect(screen.getByRole("radio", { name: "Imagen" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(
+      within(screen.getByTestId("whatsapp-template-preview")).getByRole("img", {
+        name: "Imagen",
+      }),
+    ).toHaveAttribute("src", metaSample);
+
+    fireEvent.change(screen.getByLabelText("Cuerpo"), {
+      target: { value: "Mirá la promo de enero." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+    await waitFor(() => expect(editedBody).not.toBeNull());
+    expect(editedBody).toEqual({
+      category: "MARKETING",
+      components: [
+        { type: "HEADER", format: "IMAGE", example: { header_handle: [metaSample] } },
+        { type: "BODY", text: "Mirá la promo de enero." },
+      ],
+    });
+  });
 });

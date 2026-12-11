@@ -177,7 +177,10 @@ export function ConversationView({
   const contactName = conv.data?.meta?.sender?.name ?? `#${displayId}`;
   const contactId = conv.data?.meta?.sender?.id ?? null;
   const resolved = status === "resolved";
-  const assigneeName = conv.data?.meta?.assignee?.name?.trim() || null;
+  // A bot assignee comes without a name: it is AloStudio's AI.
+  const assigneeName =
+    conv.data?.meta?.assignee?.name?.trim() ||
+    (conv.data?.meta?.assignee_type === "AgentBot" ? t("conversations.actions.aiAgent") : null);
   const assigneeSummary = assigneeName
     ? t("conversations.view.assignedTo", { name: assigneeName })
     : t("conversations.actions.unassigned");
@@ -397,6 +400,8 @@ export function ConversationView({
                   displayId={displayId}
                   priority={conv.data.priority}
                   assigneeId={conv.data.meta?.assignee?.id ?? null}
+                  assigneeType={conv.data.meta?.assignee_type ?? null}
+                  threadControl={conv.data.additional_attributes?.thread_control ?? null}
                   teamId={conv.data.meta?.team?.id ?? null}
                   labels={conv.data.labels ?? []}
                 />

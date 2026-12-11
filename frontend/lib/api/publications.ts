@@ -488,6 +488,57 @@ export function useChannelComposeInfo(
   });
 }
 
+export type ExpectedKind = "image" | "carousel" | "reel" | "video";
+export type ExpectedFigure = { low: number; mid: number; high: number };
+export type ExpectedSlotKey = "madrugada" | "manana" | "mediodia" | "tarde" | "noche";
+/** A day part `[from, to)` in the account's zone; `lift` is how much more
+ *  (or less, negative) its posts usually reach than the channel's usual, in %. */
+export type ExpectedSlot = {
+  key: ExpectedSlotKey;
+  from: number;
+  to: number;
+  posts: number;
+  lift: number;
+};
+export type ExpectedHours = {
+  ready: boolean;
+  posts: number;
+  needed?: number;
+  timezone?: string;
+  slots?: ExpectedSlot[];
+  best?: ExpectedSlotKey | null;
+};
+
+/** `GET /channels/{id}/expected`: what a new post of that kind usually gets
+ *  (the middle half of the channel's recent posts), or how many measured
+ *  posts there are while they're too few. */
+export type ChannelExpected = {
+  ready: boolean;
+  posts: number;
+  needed?: number;
+  same_kind?: boolean;
+  since?: string;
+  figures?: Partial<Record<"reach" | "views" | "interactions", ExpectedFigure>>;
+  /** The time of day the channel's posts do best. */
+  hours?: ExpectedHours | null;
+};
+
+export function useChannelExpected(
+  accountId: string,
+  channelId: number,
+  kind: ExpectedKind,
+) {
+  return useQuery({
+    queryKey: ["publication-expected", accountId, channelId, kind],
+    queryFn: () =>
+      apiFetch<ChannelExpected>(
+        `${base(accountId)}/channels/${channelId}/expected?kind=${kind}`,
+      ),
+    // The history changes once a day.
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
 export function usePublicationNetworks(accountId: string, enabled = true) {
   return useQuery({
     queryKey: ["publication-networks", accountId],

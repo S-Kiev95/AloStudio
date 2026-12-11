@@ -186,9 +186,7 @@ async def test_agents_sell_but_only_admins_shape_the_pipeline(client, db_session
     stages = await _stages(client, owner, h)
 
     assert (
-        await client.post(
-            f"{_base(owner)}/opportunities", json={"title": "Venta"}, headers=ah
-        )
+        await client.post(f"{_base(owner)}/opportunities", json={"title": "Venta"}, headers=ah)
     ).status_code == 200
     pipeline_id = (await client.get(f"{_base(owner)}/pipelines", headers=ah)).json()[0]["id"]
     resp = await client.patch(
@@ -287,9 +285,7 @@ async def test_activity_lifecycle_and_filters(client, db_session):
     assert activity["contact_id"] == contact.id
     assert activity["owner_id"] == owner.user.id
     assert activity["opportunity"]["title"] == "Curso"
-    await client.post(
-        f"{_base(owner)}/activities", json={"title": "Sin fecha"}, headers=h
-    )
+    await client.post(f"{_base(owner)}/activities", json={"title": "Sin fecha"}, headers=h)
 
     overdue = (
         await client.get(f"{_base(owner)}/activities", params={"status": "overdue"}, headers=h)
@@ -308,9 +304,7 @@ async def test_activity_lifecycle_and_filters(client, db_session):
     ).json()
     assert [a["id"] for a in finished] == [activity["id"]]
     by_contact = (
-        await client.get(
-            f"{_base(owner)}/activities", params={"contact_id": contact.id}, headers=h
-        )
+        await client.get(f"{_base(owner)}/activities", params={"contact_id": contact.id}, headers=h)
     ).json()
     assert by_contact == []  # only pending ones by default
 
@@ -333,7 +327,9 @@ async def test_due_activities_notify_their_owner_once(client, db_session):
     future = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     due = (
         await client.post(
-            f"{_base(owner)}/activities", json={"title": "Mandar presupuesto", "due_at": past}, headers=h
+            f"{_base(owner)}/activities",
+            json={"title": "Mandar presupuesto", "due_at": past},
+            headers=h,
         )
     ).json()
     await client.post(
@@ -567,3 +563,64 @@ async def test_origin_set_by_hand_shown_and_filterable(client, db_session) -> No
         f"{base}/contacts/{picked.id}/origin", json={"source": None}, headers=headers
     )
     assert cleared.json()["origin"] is None
+
+
+async def test_an_opportunity_from_a_conversation(client, db_session):
+    """The inbox opens an opportunity for the conversation by its number
+    (``display_id``), as the rest of the API shows it."""
+    from app.domains.conversations.models import Conversation
+    from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox
+
+    owner, h = await _seed(db_session, "-conv")
+    contact = Contact(account_id=owner.account.id, name="Lucía")
+    inbox = Inbox(
+        account_id=owner.account.id,
+        name="WhatsApp",
+        channel_type=CHANNEL_TYPE_WHATSAPP,
+        channel_id=1,
+    )
+    db_session.add_all([contact, inbox])
+    await db_session.flush()
+    conversation = Conversation(
+        account_id=owner.account.id, inbox_id=inbox.id, contact_id=contact.id, status=0
+    )
+    db_session.add(conversation)
+    await db_session.flush()
+    await db_session.refresh(conversation)
+
+    created = await client.post(
+        f"{_base(owner)}/opportunities",
+        json={
+            "title": "Curso de Excel",
+            "contact_id": contact.id,
+            "conversation_display_id": conversation.display_id,
+        },
+        headers=h,
+    )
+    assert created.status_code == 200, created.text
+    opp = created.json()
+    assert opp["conversation_id"] == conversation.id
+    assert opp["conversation_display_id"] == conversation.display_id
+
+    listed = await client.get(
+        f"{_base(owner)}/opportunities", params={"contact_id": contact.id}, headers=h
+    )
+    assert [o["conversation_display_id"] for o in listed.json()] == [conversation.display_id]
+
+    # A number this account doesn't have is refused.
+    other, _oh = await _seed(db_session, "-conv2")
+    bad = await client.post(
+        f"{_base(owner)}/opportunities",
+        json={"title": "X", "conversation_display_id": conversation.display_id + 999},
+        headers=h,
+    )
+    assert bad.status_code == 422
+    assert other  # a second account exists, its numbers don't leak in
+
+    # Unlinking.
+    unlinked = await client.patch(
+        f"{_base(owner)}/opportunities/{opp['id']}",
+        json={"conversation_display_id": None},
+        headers=h,
+    )
+    assert unlinked.json()["conversation_display_id"] is None

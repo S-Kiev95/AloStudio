@@ -227,6 +227,40 @@ async def _post_message(
     return True
 
 
+async def upload_media_cloud(
+    client: httpx.AsyncClient,
+    channel: WhatsappChannel,
+    *,
+    stored_url: str,
+    filename: str,
+) -> str | None:
+    """Upload a file of our object store to the number's ``/media`` and
+    return Meta's media id (``None`` when Meta refuses it, logged). Meta
+    can't reach the store, so the bytes are fetched here first. Transport
+    errors propagate to the caller's ``try``."""
+    from app.core.storage import signed_read_url
+
+    blob = await client.get(signed_read_url(stored_url))
+    blob.raise_for_status()
+    content_type = blob.headers.get("content-type") or "application/octet-stream"
+    upload = await client.post(
+        f"{_phone_id_path(channel)}/media",
+        headers={"Authorization": _api_headers(channel)["Authorization"]},
+        data={"messaging_product": "whatsapp", "type": content_type},
+        files={"file": (filename, blob.content, content_type)},
+    )
+    if upload.status_code >= 400:
+        log.warning(
+            "whatsapp.send_media.upload_error channel_id=%s status=%s body=%s",
+            channel.id,
+            upload.status_code,
+            upload.text[:300],
+        )
+        return None
+    media_id = (upload.json() or {}).get("id")
+    return str(media_id) if media_id else None
+
+
 async def send_media_message_cloud(
     session: AsyncSession,
     *,
@@ -243,8 +277,6 @@ async def send_media_message_cloud(
     failure, stamping the WAMID on success. The message content rides along as
     the caption (except audio, which Meta doesn't caption).
     """
-    from app.core.storage import signed_read_url
-
     cfg = channel.provider_config or {}
     if (
         not isinstance(cfg, dict)
@@ -259,34 +291,19 @@ async def send_media_message_cloud(
     if not attachment.external_url:
         return False
 
-    auth = {"Authorization": _api_headers(channel)["Authorization"]}
     wa_type = _WA_MEDIA_TYPE.get(attachment.file_type_str, "document")
     filename = f"{message.id or 'file'}.{attachment.extension or 'bin'}"
+    # A file made here (a quote's PDF) carries its own name: the customer
+    # sees it on the document.
+    title = (attachment.fallback_title or "").strip()
+    if wa_type == "document" and attachment.extension and title.endswith(f".{attachment.extension}"):
+        filename = title
 
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
-            blob = await client.get(signed_read_url(attachment.external_url))
-            blob.raise_for_status()
-            data = blob.content
-            content_type = (
-                blob.headers.get("content-type") or "application/octet-stream"
+            media_id = await upload_media_cloud(
+                client, channel, stored_url=attachment.external_url, filename=filename
             )
-            upload = await client.post(
-                f"{_phone_id_path(channel)}/media",
-                headers=auth,
-                data={"messaging_product": "whatsapp", "type": content_type},
-                files={"file": (filename, data, content_type)},
-            )
-            if upload.status_code >= 400:
-                log.warning(
-                    "whatsapp.send_media.upload_error channel_id=%s status=%s "
-                    "body=%s",
-                    channel.id,
-                    upload.status_code,
-                    upload.text[:300],
-                )
-                return False
-            media_id = (upload.json() or {}).get("id")
             if not media_id:
                 return False
 
@@ -347,4 +364,4 @@ async def send_media_message_cloud(
     return True
 
 
-__all__ = ["send_media_message_cloud", "send_text_message_cloud"]
+__all__ = ["send_media_message_cloud", "send_text_message_cloud", "upload_media_cloud"]

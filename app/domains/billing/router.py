@@ -26,6 +26,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_membership, require_billing_admin
+from app.core.errors import ChatwootHTTPException
 from app.domains.billing import polar
 from app.domains.billing.service import (
     CREDIT_MINIMUM_CENTS,
@@ -33,6 +34,7 @@ from app.domains.billing.service import (
     credit_left_of,
     credit_purchases,
     handle_webhook,
+    payment_pending,
     plan_allows,
     plan_usage_cap,
     present_subscription,
@@ -152,6 +154,15 @@ async def billing_checkout(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     assert ctx.account.id is not None
+    if await payment_pending(session, ctx.account.id):
+        raise ChatwootHTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "message": "Tu plan tiene un pago pendiente. Actualizá la tarjeta en "
+                "«Administrar pago y facturas» y la cuenta se abre sola.",
+                "code": "payment_pending",
+            },
+        )
     base = get_settings().app_base_url.rstrip("/")
     url = await polar.create_checkout(
         account_id=ctx.account.id,

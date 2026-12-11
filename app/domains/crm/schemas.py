@@ -28,6 +28,9 @@ class OpportunityBody(BaseModel):
     product_id: int | None = None
     owner_id: int | None = None
     conversation_id: int | None = None
+    # The conversation's number as the rest of the API shows it; wins over
+    # ``conversation_id``.
+    conversation_display_id: int | None = None
     expected_close_on: str | None = None
     lost_reason: str | None = None
     position: float | None = None
@@ -172,3 +175,24 @@ class MetaCatalogBody(BaseModel):
     catalog_id: str = Field(min_length=1, max_length=40)
     # Left out to keep the stored one (changing only the catalogue).
     access_token: str | None = Field(default=None, max_length=1000)
+
+
+class QuoteBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    title: str | None = None
+    status: str | None = None
+    contact_id: int | None = None
+    opportunity_id: int | None = None
+    currency: str | None = Field(default=None, max_length=8)
+    tax_percent: float | str | None = None
+    valid_until: str | None = None
+    notes: str | None = None
+    items: list[dict[str, Any]] | None = None
+
+
+class QuoteSendBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    conversation_display_id: int
+    locale: str | None = Field(default=None, max_length=16)

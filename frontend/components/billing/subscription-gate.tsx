@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
@@ -15,7 +16,8 @@ import { PlanPicker } from "./plan-picker";
 /**
  * F2 multitenant: an account without an active or trialing plan sees
  * "Elegí un plan" instead of the page (the API answers it 402 anyway).
- * Ajustes → Facturación stays reachable, to pay or check the state.
+ * Ajustes → Facturación stays reachable, to pay or check the state, and
+ * Ajustes → Exportar datos (F19), to take the account's data anyway.
  * Does nothing on a single-tenant install (CTC, Enterprise).
  */
 export function SubscriptionGate({
@@ -31,8 +33,8 @@ export function SubscriptionGate({
   const multitenant = Boolean(installation.data?.multitenant);
   const status = useBillingStatus(accountId, { enabled: multitenant });
 
-  const billingHref = `/accounts/${accountId}/settings/billing`;
-  if (pathname === billingHref || pathname.startsWith(`${billingHref}/`)) {
+  const open = ["billing", "data_export"].map((s) => `/accounts/${accountId}/settings/${s}`);
+  if (open.some((href) => pathname === href || pathname.startsWith(`${href}/`))) {
     return <>{children}</>;
   }
   // Until we know, show nothing: the page would fire requests that a
@@ -49,6 +51,7 @@ export function SubscriptionGate({
       </>
     );
   }
+  if (status.data.status === "past_due") return <PastDueBlocked accountId={accountId} />;
   return <ChoosePlan accountId={accountId} />;
 }
 
@@ -87,6 +90,39 @@ function PastDueBanner({ accountId, until }: { accountId: string; until: number 
   );
 }
 
+/** The grace ran out while Polar still retries the renewal: paying it (the
+ *  card in Polar's portal) opens the account again; a new plan would be a
+ *  second subscription, so the plans are not offered. */
+function PastDueBlocked({ accountId }: { accountId: string }) {
+  const t = useT();
+  const isAdmin = useIsAccountAdmin(accountId);
+  const [opening, setOpening] = useState(false);
+
+  return (
+    <div className="mx-auto max-w-xl space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-xl font-medium text-fg">{t("billing.pastDue.blockedTitle")}</h2>
+        <p className="text-sm text-fg-muted">
+          {t(isAdmin ? "billing.pastDue.blockedAdmin" : "billing.pastDue.blockedAgent")}
+        </p>
+      </div>
+      {isAdmin ? (
+        <Button
+          type="button"
+          loading={opening}
+          onClick={() => {
+            setOpening(true);
+            void openBillingPortal(accountId).catch(() => setOpening(false));
+          }}
+        >
+          {t("billing.pastDue.update")}
+        </Button>
+      ) : null}
+      {isAdmin ? <ExportDataLink accountId={accountId} /> : null}
+    </div>
+  );
+}
+
 function ChoosePlan({ accountId }: { accountId: string }) {
   const t = useT();
   const isAdmin = useIsAccountAdmin(accountId);
@@ -100,6 +136,22 @@ function ChoosePlan({ accountId }: { accountId: string }) {
         </p>
       </div>
       {isAdmin ? <PlanPicker accountId={accountId} /> : null}
+      {isAdmin ? <ExportDataLink accountId={accountId} /> : null}
     </div>
+  );
+}
+
+/** F19: without a plan, an administrator can still take the account's data. */
+function ExportDataLink({ accountId }: { accountId: string }) {
+  const t = useT();
+  return (
+    <p className="text-sm">
+      <Link
+        href={`/accounts/${accountId}/settings/data_export`}
+        className="text-lit underline-offset-2 hover:underline"
+      >
+        {t("billing.exportData")}
+      </Link>
+    </p>
   );
 }

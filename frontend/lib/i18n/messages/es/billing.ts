@@ -22,7 +22,12 @@ export const billing = {
     admin: "No pudimos cobrar tu plan. Actualizá la tarjeta antes del {date} para no perder el acceso.",
     agent: "No se pudo cobrar el plan de esta cuenta. Pedile a un administrador que actualice la tarjeta antes del {date}.",
     update: "Actualizar la tarjeta",
+    blockedTitle: "No pudimos cobrar tu plan",
+    blockedAdmin: "La cuenta está en pausa hasta que se pague. Actualizá la tarjeta y se abre sola; tus conversaciones y datos quedan guardados.",
+    blockedAgent: "La cuenta está en pausa porque no se pudo cobrar el plan. Pedile a un administrador que actualice la tarjeta.",
   },
+  // F19: an account without a plan can still take its data.
+  exportData: "Descargar los datos de la cuenta",
   choose: {
     title: "Elegí un plan",
     subtitle: "Para seguir usando AloStudio elegí un plan. Tus conversaciones y datos quedan guardados.",

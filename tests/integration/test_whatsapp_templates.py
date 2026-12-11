@@ -24,18 +24,24 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from sqlmodel import select
 
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
+from app.core.storage import object_url
 from app.domains.conversations.models import (
+    MESSAGE_STATUS_FAILED,
     MESSAGE_TYPE_OUTGOING,
+    Attachment,
     Conversation,
     Message,
 )
 from app.domains.conversations.service import (
     ConversationBuilderParams,
+    MessageBuilderParams,
     create_conversation,
+    create_message,
 )
 from app.domains.inboxes.models import (
     WHATSAPP_PROVIDER_360DIALOG,
@@ -46,6 +52,7 @@ from app.domains.inboxes.models import (
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.domains.users.models import User
+from app.domains.whatsapp import templates as templates_mod
 from app.domains.whatsapp.templates import (
     send_template_message,
     sync_templates,
@@ -289,6 +296,235 @@ async def test_send_template_360dialog_omits_messaging_product(db_session):
     assert body["template"]["name"] == "order_shipped"
     await db_session.refresh(msg)
     assert msg.source_id == "gB-template"
+
+
+# ---------------------------------------------------------------------------
+# Header file (image / video / document)
+# ---------------------------------------------------------------------------
+_CLOUD = "https://graph.facebook.com/v13.0/PID-1"
+
+
+def _flyer_template(link: str) -> dict[str, Any]:
+    return {
+        "name": "promo",
+        "lang_code": "es",
+        "parameters": [
+            {"type": "header", "parameters": [{"type": "image", "image": {"link": link}}]},
+            {"type": "body", "parameters": [{"type": "text", "text": "Ana"}]},
+        ],
+    }
+
+
+async def _outgoing(db_session, channel, inbox, conv, user) -> Message:
+    msg = Message(
+        account_id=channel.account_id,
+        inbox_id=inbox.id,
+        conversation_id=conv.id,
+        message_type=MESSAGE_TYPE_OUTGOING,
+        content_type=0,
+        content="Hola Ana",
+        sender_type="User",
+        sender_id=user.id,
+        private=False,
+    )
+    db_session.add(msg)
+    await db_session.flush()
+    return msg
+
+
+@respx.mock
+async def test_send_template_cloud_uploads_a_stored_header_file_once(db_session):
+    templates_mod._header_media_ids.clear()
+    channel, inbox, conv, user = await _seed_cloud(db_session, suffix="-h1")
+    link = object_url("accounts/1/uploads/flyer.jpg")
+    store = respx.get(url__startswith=link).mock(
+        return_value=httpx.Response(200, content=b"jpg", headers={"content-type": "image/jpeg"})
+    )
+    media = respx.post(f"{_CLOUD}/media").mock(
+        return_value=httpx.Response(200, json={"id": "MEDIA-1"})
+    )
+    send = respx.post(f"{_CLOUD}/messages").mock(
+        side_effect=[
+            httpx.Response(200, json={"messages": [{"id": f"wamid.h1-{n}"}]}) for n in (1, 2)
+        ]
+    )
+    for _ in range(2):
+        msg = await _outgoing(db_session, channel, inbox, conv, user)
+        assert await send_template_message(
+            db_session,
+            channel=channel,
+            message=msg,
+            to_phone="5551234567",
+            template_info=_flyer_template(link),
+        )
+    # A broadcast sends the same file to everyone: it goes up once.
+    assert store.call_count == 1
+    assert media.call_count == 1
+    assert send.call_count == 2
+    header = json.loads(send.calls.last.request.content)["template"]["components"][0]
+    assert header == {
+        "type": "header",
+        "parameters": [{"type": "image", "image": {"id": "MEDIA-1"}}],
+    }
+
+
+@respx.mock
+async def test_send_template_cloud_leaves_an_outside_link_for_meta(db_session):
+    templates_mod._header_media_ids.clear()
+    channel, inbox, conv, user = await _seed_cloud(db_session, suffix="-h2")
+    media = respx.post(f"{_CLOUD}/media")
+    send = respx.post(f"{_CLOUD}/messages").mock(
+        return_value=httpx.Response(200, json={"messages": [{"id": "wamid.h2"}]})
+    )
+    msg = await _outgoing(db_session, channel, inbox, conv, user)
+    assert await send_template_message(
+        db_session,
+        channel=channel,
+        message=msg,
+        to_phone="5551234567",
+        template_info=_flyer_template("https://example.com/flyer.jpg"),
+    )
+    assert not media.called
+    header = json.loads(send.calls.last.request.content)["template"]["components"][0]
+    assert header["parameters"][0]["image"] == {"link": "https://example.com/flyer.jpg"}
+
+
+@respx.mock
+async def test_a_header_file_meta_refuses_fails_the_message(db_session):
+    templates_mod._header_media_ids.clear()
+    channel, inbox, conv, user = await _seed_cloud(db_session, suffix="-h3")
+    link = object_url("accounts/1/uploads/huge.jpg")
+    respx.get(url__startswith=link).mock(
+        return_value=httpx.Response(200, content=b"jpg", headers={"content-type": "image/jpeg"})
+    )
+    respx.post(f"{_CLOUD}/media").mock(
+        return_value=httpx.Response(400, json={"error": {"message": "too big"}})
+    )
+    send = respx.post(f"{_CLOUD}/messages")
+    msg = await _outgoing(db_session, channel, inbox, conv, user)
+    ok = await send_template_message(
+        db_session,
+        channel=channel,
+        message=msg,
+        to_phone="5551234567",
+        template_info=_flyer_template(link),
+    )
+    assert ok is False
+    assert not send.called
+    await db_session.refresh(msg)
+    assert msg.status == MESSAGE_STATUS_FAILED
+    assert "encabezado" in msg.content_attributes["external_error"]
+
+
+@respx.mock
+async def test_a_template_meta_refuses_shows_why(db_session):
+    channel, inbox, conv, user = await _seed_cloud(db_session, suffix="-h4")
+    respx.post(f"{_CLOUD}/messages").mock(
+        return_value=httpx.Response(
+            400,
+            json={
+                "error": {
+                    "message": "(#132012) Parameter format does not match format in the created template",
+                    "code": 132012,
+                    "error_data": {"details": "header: Format mismatch, expected IMAGE, received UNKNOWN"},
+                }
+            },
+        )
+    )
+    msg = await _outgoing(db_session, channel, inbox, conv, user)
+    ok = await send_template_message(
+        db_session,
+        channel=channel,
+        message=msg,
+        to_phone="5551234567",
+        template_info={"name": "promo", "lang_code": "es", "parameters": []},
+    )
+    assert ok is False
+    await db_session.refresh(msg)
+    assert msg.status == MESSAGE_STATUS_FAILED
+    assert msg.content_attributes["external_error"] == (
+        "132012: header: Format mismatch, expected IMAGE, received UNKNOWN"
+    )
+
+
+@respx.mock
+async def test_send_template_360dialog_takes_the_header_file_by_public_link(db_session):
+    channel, inbox, conv, user = await _seed_360dialog(db_session, suffix="-h5")
+    route = respx.post("https://waba-sandbox.360dialog.io/v1/messages").mock(
+        return_value=httpx.Response(200, json={"messages": [{"id": "gB-h5"}]})
+    )
+    msg = await _outgoing(db_session, channel, inbox, conv, user)
+    assert await send_template_message(
+        db_session,
+        channel=channel,
+        message=msg,
+        to_phone="5557654321",
+        template_info=_flyer_template(object_url("accounts/1/uploads/flyer.jpg")),
+    )
+    image = json.loads(route.calls.last.request.content)["template"]["components"][0][
+        "parameters"
+    ][0]["image"]
+    assert image["link"].startswith("http://localhost:3000/public/media?key=")
+
+
+async def test_a_template_message_shows_its_header_file(db_session):
+    templates_mod._header_media_ids.clear()
+    channel, _inbox, conv, user = await _seed_cloud(db_session, suffix="-h6")
+    channel.message_templates = [
+        {
+            "name": "promo",
+            "language": "es",
+            "status": "APPROVED",
+            "components": [
+                {"type": "HEADER", "format": "DOCUMENT"},
+                {"type": "BODY", "text": "Hola {{1}}"},
+            ],
+        }
+    ]
+    db_session.add(channel)
+    await db_session.flush()
+    link = object_url("accounts/1/uploads/menu.pdf")
+    with respx.mock(assert_all_called=False) as mock:
+        mock.get(url__startswith=link).mock(
+            return_value=httpx.Response(200, content=b"%PDF", headers={"content-type": "application/pdf"})
+        )
+        media = mock.post(f"{_CLOUD}/media").mock(
+            return_value=httpx.Response(200, json={"id": "MEDIA-PDF"})
+        )
+        send = mock.post(f"{_CLOUD}/messages").mock(
+            return_value=httpx.Response(200, json={"messages": [{"id": "wamid.h6"}]})
+        )
+        msg = await create_message(
+            db_session,
+            conversation=conv,
+            params=MessageBuilderParams(
+                content="Hola Ana",
+                message_type="outgoing",
+                template_params={
+                    "name": "promo",
+                    "language": "es",
+                    "processed_params": {
+                        "body": {"1": "Ana"},
+                        "header": {
+                            "media_url": link,
+                            "media_type": "document",
+                            "media_name": "menu.pdf",
+                        },
+                    },
+                },
+            ),
+            user_id=user.id,
+        )
+    assert media.call_count == 1
+    assert media.calls.last.request.content.count(b"menu.pdf") == 1
+    header = json.loads(send.calls.last.request.content)["template"]["components"][0]
+    assert header["parameters"][0]["document"] == {"id": "MEDIA-PDF", "filename": "menu.pdf"}
+    attachments = (
+        await db_session.exec(select(Attachment).where(Attachment.message_id == msg.id))
+    ).all()
+    assert [(a.file_type_str, a.external_url, a.fallback_title) for a in attachments] == [
+        ("file", link, "menu.pdf")
+    ]
 
 
 # ---------------------------------------------------------------------------

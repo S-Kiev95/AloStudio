@@ -22,6 +22,8 @@ export const opportunities = {
   loadFailed: "No se pudieron cargar las oportunidades.",
   moveFailed: "No se pudo mover la oportunidad.",
   noneForContact: "Este contacto todavía no tiene oportunidades.",
+  fromConversation: "Nueva",
+  thisConversation: "esta conversación",
   addHere: "Agregar acá",
   stale: "Sin movimiento hace tiempo",
   pipeline: "Embudo",

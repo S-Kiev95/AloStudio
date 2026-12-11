@@ -36,13 +36,19 @@ Scope:
     the Graph API (:mod:`app.domains.whatsapp.media`) and stored as an
     :class:`Attachment`; the caption becomes the message content.
   * Location messages — stored as a coordinates attachment.
+  * Contact cards — one ``contact`` attachment per phone, like Chatwoot's
+    ``attach_contact``; the names become the text.
+  * Reactions, edits and deletions — they land on the message they touch
+    (:func:`_apply_change`), never as a new one.
+  * Kinds the panel can't draw (a poll, a view-once photo: Meta's
+    ``unsupported``) — stored with ``is_unsupported``, so the team sees
+    that something came. Chatwoot drops them.
   * Status updates (sent / delivered / read / failed).
   * Idempotent re-delivery via WAMID lookup.
 
 Deferred:
-  * Reactions / ephemeral / unsupported message types — Chatwoot
-    explicitly drops these. We mirror.
-  * Contact-card messages.
+  * Ephemeral / ``request_welcome`` message types — Chatwoot explicitly
+    drops these. We mirror.
   * Echoes of what the business sends from the WhatsApp Business app
     (``smb_message_echoes``), its history and contacts, for a number in
     coexistence: see :mod:`app.domains.whatsapp.coexistence`.
@@ -53,6 +59,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -68,25 +75,31 @@ from app.domains.conversations.ad_referral import (
     parse_whatsapp_referral,
     stamp_conversation,
 )
+from app.domains.conversations.events import MESSAGE_UPDATED, dispatcher
+from app.domains.conversations.message_embeddings import MessageEmbedding
 from app.domains.conversations.models import (
     MESSAGE_STATUS_DELIVERED,
     MESSAGE_STATUS_FAILED,
     MESSAGE_STATUS_READ,
     MESSAGE_STATUS_SENT,
+    MESSAGE_TYPE_INCOMING,
+    Attachment,
     Conversation,
     Message,
 )
 from app.domains.conversations.service import (
+    NUMBER_OF_PERMITTED_ATTACHMENTS,
     ConversationBuilderParams,
     _AttachmentSpec,
     create_conversation,
     create_message,
+    soft_delete_message,
 )
 from app.domains.conversations.service import (
     MessageBuilderParams as _MessageBuilderParams,
 )
 from app.domains.inboxes.models import Inbox, WhatsappChannel
-from app.domains.whatsapp.media import download_and_store_media
+from app.domains.whatsapp.media import delete_stored_media, download_and_store_media
 
 # Media message types → our attachment ``file_type`` string (mirrors
 # ``file_content_type``). Anything here carries a ``{id, mime_type, caption}``
@@ -104,10 +117,14 @@ log = logging.getLogger(__name__)
 
 
 # Message types we silently drop — Chatwoot's
-# ``unprocessable_message_type?`` allow-list inverted.
-_UNPROCESSABLE_TYPES = frozenset(
-    {"reaction", "ephemeral", "unsupported", "request_welcome"}
-)
+# ``unprocessable_message_type?`` allow-list inverted, but for reactions (they
+# go to the message they react to) and ``unsupported`` (a note says it came).
+_UNPROCESSABLE_TYPES = frozenset({"ephemeral", "request_welcome"})
+
+# Changes to a message already in the thread: they name the message they
+# touch instead of bringing new content. Edits and deletions only come for a
+# number in coexistence.
+_CHANGE_TYPES = frozenset({"reaction", "edit", "revoke"})
 
 # Meta status -> our integer enum.
 _STATUS_MAP: dict[str, int] = {
@@ -181,12 +198,13 @@ def _message_text(message: dict[str, Any]) -> str:
 async def _build_media_attachments(
     *, channel: WhatsappChannel, msg: dict[str, Any], msg_type: str
 ) -> tuple[list[_AttachmentSpec], str | None]:
-    """Build attachment specs for a media / location message.
+    """Build attachment specs for a media / location / contacts message.
 
     Returns ``(attachments, caption)``. Media types download + store the
     file (best-effort — a failed download still lands the message with its
     caption, just no attachment); ``location`` builds a coordinates
-    attachment. Mirrors ``attach_files`` / ``attach_location``.
+    attachment; ``contacts`` one card per phone. Mirrors ``attach_files`` /
+    ``attach_location`` / ``attach_contact``.
     """
     if msg_type in _MEDIA_FILE_TYPE:
         payload = msg.get(msg_type)
@@ -201,13 +219,18 @@ async def _build_media_attachments(
         )
         if stored is None:
             return [], caption
+        filename = payload.get("filename")
         return [
             _AttachmentSpec(
                 file_type=_MEDIA_FILE_TYPE[msg_type],
                 external_url=stored["external_url"],
                 extension=stored["extension"],
+                # A document keeps the name it was sent with.
+                fallback_title=str(filename) if filename else None,
             )
         ], caption
+    if msg_type == "contacts":
+        return _contact_cards(msg)
     if msg_type == "location":
         loc = msg.get("location")
         if not isinstance(loc, dict):
@@ -224,6 +247,42 @@ async def _build_media_attachments(
             )
         ], None
     return [], None
+
+
+def _contact_cards(msg: dict[str, Any]) -> tuple[list[_AttachmentSpec], str | None]:
+    """Shared contact cards: a ``contact`` attachment per phone, with the
+    phone as its title and the name in ``meta`` (Chatwoot's
+    ``attach_contact`` keys, plus the full name). The names are the text,
+    for the conversation list and the search."""
+    cards: list[_AttachmentSpec] = []
+    names: list[str] = []
+    for card in msg.get("contacts") or []:
+        if not isinstance(card, dict):
+            continue
+        raw_name = card.get("name")
+        name: dict[str, Any] = raw_name if isinstance(raw_name, dict) else {}
+        full_name = name.get("formatted_name")
+        if full_name:
+            names.append(str(full_name))
+        meta = {
+            key: str(value)
+            for key, value in (
+                ("firstName", name.get("first_name")),
+                ("lastName", name.get("last_name")),
+                ("name", full_name),
+            )
+            if value
+        }
+        phones: list[str | None] = [
+            str(p["phone"])
+            for p in card.get("phones") or []
+            if isinstance(p, dict) and p.get("phone")
+        ]
+        # A card without a phone still shows its name.
+        for phone in phones or [None]:
+            cards.append(_AttachmentSpec(file_type="contact", fallback_title=phone, meta=meta))
+    # More cards than a message may hold would lose the whole message.
+    return cards[:NUMBER_OF_PERMITTED_ATTACHMENTS], ", ".join(names) or None
 
 
 def _contact_name_for(
@@ -540,8 +599,9 @@ async def _process_standby(
     return out
 
 
-def _echo_text(message: dict[str, Any]) -> str:
-    """An echo is the request as it was sent, not the rendered message."""
+def _echo_text(message: dict[str, Any]) -> str | None:
+    """An echo is the request as it was sent, not the rendered message: its
+    text, a media message's caption, or ``None`` when it has neither."""
     msg_type = str(message.get("type") or "")
     content = message.get(msg_type)
     if isinstance(content, dict):
@@ -554,7 +614,90 @@ def _echo_text(message: dict[str, Any]) -> str:
         ):
             if isinstance(found, str) and found:
                 return found
-    return f"[{msg_type or 'mensaje'}]"
+    return None
+
+
+def _changed_message_id(msg: dict[str, Any]) -> str | None:
+    """The WAMID a reaction, an edit or a deletion is about."""
+    msg_type = str(msg.get("type") or "")
+    body = msg.get(msg_type)
+    if not isinstance(body, dict):
+        return None
+    found = body.get("message_id") if msg_type == "reaction" else body.get("original_message_id")
+    return str(found) if found else None
+
+
+async def _apply_change(
+    session: AsyncSession,
+    *,
+    inbox: Inbox,
+    msg: dict[str, Any],
+    side: str,
+    quiet: bool = False,
+) -> Message | None:
+    """A reaction, an edit or a deletion lands on the message it names,
+    never as a new message: no reply from the AI, no reopened conversation.
+    ``side`` is who did it, ``contact`` or ``business``: each keeps its own
+    reaction, and only who sent a message edits or deletes it. Skipped when
+    that message isn't in the inbox or is already deleted. ``quiet`` (an
+    imported history) tells the panel nothing."""
+    original_id = _changed_message_id(msg)
+    if original_id is None:
+        return None
+    original = (
+        await session.exec(
+            select(Message).where(
+                Message.inbox_id == inbox.id, Message.source_id == original_id
+            )
+        )
+    ).first()
+    msg_type = msg.get("type")
+    if original is None:
+        log.info("whatsapp.inbound.skip reason=change_without_message type=%s", msg_type)
+        return None
+    attrs = dict(original.content_attributes or {})
+    theirs = (original.message_type == MESSAGE_TYPE_INCOMING) == (side == "contact")
+    if attrs.get("deleted") or (msg_type != "reaction" and not theirs):
+        # A late edit must not bring a deleted text back.
+        log.info("whatsapp.inbound.skip reason=change_not_allowed type=%s", msg_type)
+        return None
+    if msg_type == "revoke":
+        # Its files go too, as when the panel deletes a message or the
+        # sender takes one back on Instagram; the row keeps the thread's order.
+        attachments = await session.exec(
+            select(Attachment).where(Attachment.message_id == original.id)
+        )
+        for attachment in attachments.all():
+            if attachment.external_url:
+                await delete_stored_media(attachment.external_url)
+            await session.delete(attachment)
+        original = await soft_delete_message(session, message=original, deleted_content="")
+    elif msg_type == "edit":
+        edited = (msg.get("edit") or {}).get("message")
+        edited = edited if isinstance(edited, dict) else {}
+        text = _message_text(edited) or _echo_text(edited)
+        if not text:
+            return None
+        original.content = text
+        original.processed_message_content = text
+        original.content_attributes = {**attrs, "edited": True}
+        # The meaning search reads the new text: its loop makes a new vector.
+        await session.exec(
+            delete(MessageEmbedding).where(MessageEmbedding.message_id == original.id)  # type: ignore[arg-type]
+        )
+    else:
+        reactions = dict(attrs.get("reactions") or {})
+        emoji = (msg.get("reaction") or {}).get("emoji")
+        if emoji:
+            reactions[side] = str(emoji)
+        else:
+            reactions.pop(side, None)  # Taken back.
+        original.content_attributes = {**attrs, "reactions": reactions}
+    session.add(original)
+    await session.flush()
+    if not quiet:
+        await dispatcher.dispatch(session, MESSAGE_UPDATED, message=original)
+    return original
 
 
 async def _store_echo(
@@ -570,6 +713,8 @@ async def _store_echo(
     message = echo.get("message")
     if not wamid or not isinstance(message, dict) or not message.get("to"):
         return None
+    if message.get("type") in _CHANGE_TYPES:
+        return await _apply_change(session, inbox=inbox, msg=message, side="business")
     already = (
         await session.exec(
             select(Message.id).where(
@@ -593,16 +738,27 @@ async def _store_echo(
 
     if mark_ai_owner_if_unknown(conversation, channel):
         session.add(conversation)
+    # A photo, a file or a contact sent from the phone comes like an
+    # incoming one: the media id to download, the card to keep.
+    attachments, caption = await _build_media_attachments(
+        channel=channel, msg=message, msg_type=str(message.get("type") or "")
+    )
+    text = _echo_text(message) or caption
+    attrs: dict[str, Any] = {"external_echo": True}
+    if not text and not attachments:
+        # A poll, say: the panel says something went out.
+        attrs["is_unsupported"] = True
     try:
         async with session.begin_nested():
             return await create_message(
                 session,
                 conversation=conversation,
                 params=_MessageBuilderParams(
-                    content=_echo_text(message),
+                    content=text,
                     message_type="outgoing",
                     source_id=str(wamid),
-                    content_attributes={"external_echo": True},
+                    attachments=attachments or None,
+                    content_attributes=attrs,
                 ),
                 user_id=None,
             )
@@ -727,6 +883,11 @@ async def _process_value(
         msg_type = msg.get("type")
         if msg_type in _UNPROCESSABLE_TYPES:
             continue
+        if msg_type in _CHANGE_TYPES:
+            changed = await _apply_change(session, inbox=inbox, msg=msg, side="contact")
+            if changed is not None:
+                out.append(changed)
+            continue
 
         wamid = msg.get("id")
         if not wamid:
@@ -811,6 +972,11 @@ async def _process_value(
             reply = permission_reply(msg)
             if reply is not None:
                 body, call_attrs = reply
+        content_attributes = order_attrs or call_attrs
+        if not (body or media_caption or attachments or content_attributes):
+            # Nothing the panel can draw (a poll, a view-once photo, a Flows
+            # reply, a file that didn't download): a note says something came.
+            content_attributes = {"is_unsupported": True}
         try:
             # A savepoint, so losing the race below rolls back only this
             # insert and the session stays usable for the request's commit.
@@ -825,7 +991,7 @@ async def _process_value(
                         message_type="incoming",
                         source_id=str(wamid),
                         attachments=attachments or None,
-                        content_attributes=order_attrs or call_attrs,
+                        content_attributes=content_attributes,
                     ),
                     user_id=None,
                 )

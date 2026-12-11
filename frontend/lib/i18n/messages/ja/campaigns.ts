@@ -44,6 +44,8 @@ export const campaigns: Strings<typeof es> = {
     audience: "対象者 (ラベル)",
     noLabelsAll: "ラベルを選ばない場合、キャンペーンは全員に送信されます。",
     reaches: "{n} 件の連絡先に届きます。",
+    dailyLimitDays:
+      "WhatsApp の1日の上限は新規連絡先 {limit} 件です。少しずつ送信され、約 {days} 日かかります。",
     leftOut: "除外: ブロック中 {blocked} 件、キャンペーン停止を希望した {out} 件。",
     triggerRules: "トリガーのルール",
     urlPattern: "URL パターン",
@@ -70,6 +72,15 @@ export const campaigns: Strings<typeof es> = {
   inactive: "無効",
   deleteConfirm: "キャンペーン「{title}」を削除しますか？",
   scheduledAt: "予約: {when}",
+  progress: {
+    sending: "送信中：{total} 件中 {sent} 件",
+    waiting:
+      "一時停止中：{total} 件中 {sent} 件。WhatsApp の1日の上限（{limit}）に達しました。{when} に再開します。",
+    waitingSoon:
+      "一時停止中：{total} 件中 {sent} 件。WhatsApp の1日の上限（{limit}）に達しました。空きができ次第再開します。",
+    blocked:
+      "一時停止中：{total} 件中 {sent} 件。Meta がこの番号からの送信をブロックしました。ブロックが解除され次第再開します。",
+  },
   typeLong: {
     ongoing: "継続 (Web ウィジェット)",
     oneOff: "単発 (予約)",

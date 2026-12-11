@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.routing import Route
 
+from app.api.client_errors import router as client_errors_router
 from app.api.health import router as health_router
 from app.core.cable import router as cable_router
 from app.core.config import get_settings
@@ -60,6 +61,7 @@ from app.domains.csat.public_router import router as csat_public_router
 from app.domains.csat.router import router as csat_router
 from app.domains.custom_attributes.router import router as custom_attributes_router
 from app.domains.custom_views.router import router as custom_views_router
+from app.domains.data_export.router import router as data_export_router
 from app.domains.decisions.router import router as decisions_router
 from app.domains.email.signatures_router import router as email_signatures_router
 from app.domains.email.templates_router import router as email_templates_router
@@ -67,6 +69,7 @@ from app.domains.facebook.connect_router import router as facebook_connect_route
 from app.domains.facebook.router import router as facebook_webhook_router
 from app.domains.forecasts.router import router as forecasts_router
 from app.domains.google_calendar.router import router as google_calendar_router
+from app.domains.guardian.router import router as guardian_router
 from app.domains.handoff.router import router as handoff_router
 from app.domains.help_assistant.router import router as help_assistant_router
 from app.domains.inboxes.router import inbox_members_router
@@ -117,6 +120,7 @@ from app.domains.reporting.router import (
 from app.domains.reporting.router import (
     router as reports_router,
 )
+from app.domains.scheduled_messages.router import router as scheduled_messages_router
 from app.domains.sms_bandwidth.router import router as bandwidth_webhook_router
 from app.domains.teams.router import router as teams_router
 from app.domains.teams.router import team_members_router
@@ -222,6 +226,7 @@ def create_app() -> FastAPI:
 
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health_router)
+    app.include_router(client_errors_router)
     app.include_router(accounts_router)
     app.include_router(auth_router)
     # SSO bridge from Postiz (own extension, not a Chatwoot mirror).
@@ -358,6 +363,7 @@ def create_app() -> FastAPI:
     app.include_router(email_templates_router)
     app.include_router(email_signatures_router)
     app.include_router(installation_router)
+    app.include_router(guardian_router)
     app.include_router(instagram_comments_router)
     # Comment auto-reply config + prepared-answer library. admin-only.
     app.include_router(instagram_autoreply_router)
@@ -392,7 +398,11 @@ def create_app() -> FastAPI:
     # (agente-ia, paso 2a).
     app.include_router(handoff_router)
     app.include_router(knowledge_router)
+    # An account's data in a ZIP (F19, multitenant paso 5).
+    app.include_router(data_export_router)
     app.include_router(ai_agent_router)
+    # Messages scheduled in a conversation, sent at their time (F5).
+    app.include_router(scheduled_messages_router)
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.
     app.include_router(publishing_router)

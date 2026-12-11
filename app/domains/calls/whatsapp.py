@@ -76,7 +76,21 @@ _META_CODES: dict[Any, str] = {
     138037: "limit",  # calls placed above the number's limit
     138009: "limit",  # permission requests above the daily/weekly limit
     131047: "window",  # free-form message more than 24 hours after theirs
+    138017: "already_allowed",  # the customer already allows calls: no need to ask
 }
+
+
+def _meta_problem(error: Any) -> str:
+    """Our code for Meta's error. 138000 is Meta's catch-all for calling
+    errors; only its "Calling API not enabled" means calls are off."""
+    if not isinstance(error, dict):
+        return "refused"
+    code = error.get("code")
+    if code == 138000 and "not enabled" in str(error.get("message") or "").lower():
+        return "not_enabled"
+    return _META_CODES.get(code, "refused")
+
+
 def _credentials(channel: WhatsappChannel) -> tuple[str, str]:
     """``(phone_number_id, token)`` of a connected Cloud number."""
     cfg = channel.provider_config if isinstance(channel.provider_config, dict) else {}
@@ -118,8 +132,7 @@ async def _graph(
             resp.status_code,
             resp.text[:300],
         )
-        meta_code = error.get("code") if isinstance(error, dict) else None
-        raise CallError(_META_CODES.get(meta_code, "refused"), str(detail) if detail else None)
+        raise CallError(_meta_problem(error), str(detail) if detail else None)
     return body
 
 
@@ -562,8 +575,7 @@ async def permission_state(
     if resp.status_code >= 400 or not isinstance(body, dict):
         error = body.get("error") if isinstance(body, dict) else None
         detail = error.get("message") if isinstance(error, dict) else None
-        meta_code = error.get("code") if isinstance(error, dict) else None
-        raise CallError(_META_CODES.get(meta_code, "refused"), detail)
+        raise CallError(_meta_problem(error), detail)
     raw_permission = body.get("permission")
     permission: dict[str, Any] = raw_permission if isinstance(raw_permission, dict) else {}
     actions = {
@@ -585,6 +597,97 @@ async def permission_state(
     }
 
 
+# The template AloStudio creates for asking outside the 24 hours (UTILITY,
+# a body and WhatsApp's allow/deny buttons). Any approved template with a
+# call permission request component works too.
+PERMISSION_TEMPLATE = "permiso_llamada"
+_PLACEHOLDER = re.compile(r"\{\{\s*([\w.]+)\s*\}\}")
+
+
+def _template_components(tpl: dict[str, Any]) -> list[dict[str, Any]]:
+    raw = tpl.get("components")
+    return [c for c in raw if isinstance(c, dict)] if isinstance(raw, list) else []
+
+
+def permission_template(channel: WhatsappChannel) -> dict[str, Any] | None:
+    """The number's template that asks for call permission: an approved one
+    if there is, else the one under review (or rejected), else ``None``."""
+    found = [
+        tpl
+        for tpl in channel.message_templates or []
+        if isinstance(tpl, dict)
+        and any(
+            str(c.get("type", "")).upper() == "CALL_PERMISSION_REQUEST"
+            for c in _template_components(tpl)
+        )
+    ]
+    for tpl in found:
+        if str(tpl.get("status", "")).upper() == "APPROVED":
+            return tpl
+    return found[0] if found else None
+
+
+def present_permission_template(channel: WhatsappChannel) -> dict[str, Any] | None:
+    tpl = permission_template(channel)
+    if tpl is None:
+        return None
+    return {
+        "name": tpl.get("name"),
+        "language": tpl.get("language"),
+        "status": str(tpl.get("status") or "").upper() or None,
+    }
+
+
+def _template_body(tpl: dict[str, Any]) -> str:
+    for c in _template_components(tpl):
+        if str(c.get("type", "")).upper() == "BODY":
+            return str(c.get("text") or "")
+    return ""
+
+
+async def _request_with_template(
+    channel: WhatsappChannel, *, phone: str, contact: Contact
+) -> tuple[dict[str, Any], str]:
+    """Outside the 24 hours a free-form request is refused: send the approved
+    permission template. Its variables, if any, take the contact's first
+    name. Returns Meta's answer and the text the customer reads."""
+    tpl = permission_template(channel)
+    if tpl is None or str(tpl.get("status", "")).upper() != "APPROVED":
+        raise CallError("window_template")
+    text = _template_body(tpl)
+    first = (contact.name or "").strip().split(" ")[0] or "hola"
+    names = list(dict.fromkeys(_PLACEHOLDER.findall(text)))
+    template: dict[str, Any] = {
+        "name": tpl.get("name"),
+        "language": {"policy": "deterministic", "code": tpl.get("language") or "es"},
+    }
+    if names:
+        named = str(tpl.get("parameter_format", "")).upper() == "NAMED"
+        template["components"] = [
+            {
+                "type": "body",
+                "parameters": [
+                    {"type": "text", "text": first, **({"parameter_name": n} if named else {})}
+                    for n in names
+                ],
+            }
+        ]
+        text = _PLACEHOLDER.sub(first, text)
+    body = await _graph(
+        channel,
+        "POST",
+        "messages",
+        json={
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": phone,
+            "type": "template",
+            "template": template,
+        },
+    )
+    return body, text
+
+
 async def request_permission(
     session: AsyncSession,
     *,
@@ -595,27 +698,35 @@ async def request_permission(
 ) -> Message:
     """Ask the customer, in the chat, whether the business may call them.
     WhatsApp shows it with its own buttons; the answer comes back as a
-    message (:func:`permission_reply`)."""
+    message (:func:`permission_reply`). More than 24 hours after their last
+    message it goes as the number's permission template."""
     channel = await _conversation_channel(session, conversation)
     phone = _digits(contact.phone_number or "")
     if not phone:
         raise CallError("no_phone")
-    body = await _graph(
-        channel,
-        "POST",
-        "messages",
-        json={
-            "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": phone,
-            "type": "interactive",
-            "interactive": {
-                "type": "call_permission_request",
-                "action": {"name": "call_permission_request"},
-                "body": {"text": text},
+    attributes: dict[str, Any] = {"external_echo": True, "call_permission_request": True}
+    try:
+        body = await _graph(
+            channel,
+            "POST",
+            "messages",
+            json={
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": phone,
+                "type": "interactive",
+                "interactive": {
+                    "type": "call_permission_request",
+                    "action": {"name": "call_permission_request"},
+                    "body": {"text": text},
+                },
             },
-        },
-    )
+        )
+    except CallError as exc:
+        if exc.code != "window":
+            raise
+        body, text = await _request_with_template(channel, phone=phone, contact=contact)
+        attributes["template"] = (permission_template(channel) or {}).get("name")
     sent = body.get("messages") if isinstance(body.get("messages"), list) else []
     wamid = sent[0].get("id") if sent and isinstance(sent[0], dict) else None
     return await create_message(
@@ -625,10 +736,32 @@ async def request_permission(
             content=text,
             message_type="outgoing",
             # Sent already, through Meta; the reply cascade must not resend it.
-            content_attributes={"external_echo": True, "call_permission_request": True},
+            content_attributes=attributes,
             source_id=str(wamid) if wamid else None,
         ),
         user_id=agent_id,
+    )
+
+
+async def create_permission_template(
+    session: AsyncSession, *, channel: WhatsappChannel, text: str, language: str = "es"
+) -> dict[str, Any]:
+    """Send Meta the permission template for review (UTILITY). Meta answers
+    in minutes to a day; the settings card shows the status."""
+    from app.domains.whatsapp import templates
+
+    return await templates.create_template(
+        session,
+        channel=channel,
+        payload={
+            "name": PERMISSION_TEMPLATE,
+            "category": "UTILITY",
+            "language": language,
+            "components": [
+                {"type": "BODY", "text": text},
+                {"type": "CALL_PERMISSION_REQUEST"},
+            ],
+        },
     )
 
 

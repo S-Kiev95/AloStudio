@@ -20,6 +20,11 @@ Route map, under ``/api/v1/accounts/{account_id}/crm``:
   * ``POST   /companies``, ``GET|PATCH|DELETE /companies/{id}``
   * ``POST   /companies/{id}/contacts``    — ``{contact_id}`` joins it
   * ``DELETE /companies/{id}/contacts/{contact_id}``
+  * ``GET    /quotes``                     — filters: opportunity_id, contact_id, status
+  * ``POST   /quotes``, ``GET|PATCH|DELETE /quotes/{id}`` — presupuestos;
+    ``items`` replaces every line
+  * ``POST   /quotes/{id}/send``           — ``{conversation_display_id, locale?}``:
+    the quote as a PDF in that conversation
 
 Selling is every agent's work: any member reads and edits opportunities;
 shaping the pipeline is for administrators.
@@ -42,6 +47,7 @@ from app.domains.crm import companies as comp
 from app.domains.crm import meta_catalog as catalog
 from app.domains.crm import meta_catalog_connect as catalog_login
 from app.domains.crm import origin as org
+from app.domains.crm import quotes as quo
 from app.domains.crm import service as svc
 from app.domains.crm.models import (
     CrmActivity,
@@ -69,6 +75,8 @@ from app.domains.crm.schemas import (
     PaymentBody,
     PaymentPreviewBody,
     PipelineBody,
+    QuoteBody,
+    QuoteSendBody,
 )
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/crm", tags=["crm"])
@@ -758,6 +766,112 @@ async def sync_meta_catalog(
         **catalog.present_link(await catalog.get_link(session, _account_id(ctx))),
         "result": result.as_dict(),
     }
+
+
+# ---------------------------------------------------------------------------
+# Quotes (presupuestos)
+# ---------------------------------------------------------------------------
+async def _quote(session: AsyncSession, ctx: AccountContext, quote_id: int):
+    row = await quo.get_quote(session, account_id=_account_id(ctx), quote_id=quote_id)
+    if row is None:
+        raise ChatwootHTTPException(status_code=404, detail=_NOT_FOUND)
+    return row
+
+
+@router.get("/quotes")
+async def index_quotes(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    opportunity_id: int | None = None,
+    contact_id: int | None = None,
+    status: str | None = None,
+) -> list[dict[str, Any]]:
+    rows = await quo.list_quotes(
+        session,
+        account_id=_account_id(ctx),
+        opportunity_id=opportunity_id,
+        contact_id=contact_id,
+        status=status,
+    )
+    return await quo.present_quotes(session, rows)
+
+
+@router.post("/quotes")
+async def create_quote(
+    body: QuoteBody,
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    row = await quo.save_quote(
+        session,
+        account_id=_account_id(ctx),
+        quote=None,
+        payload=body.model_dump(exclude_unset=True),
+        user_id=ctx.user.id,
+    )
+    return (await quo.present_quotes(session, [row]))[0]
+
+
+@router.get("/quotes/{quote_id}")
+async def show_quote(
+    quote_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    return (await quo.present_quotes(session, [await _quote(session, ctx, quote_id)]))[0]
+
+
+@router.patch("/quotes/{quote_id}")
+async def update_quote(
+    quote_id: Annotated[int, Path()],
+    body: QuoteBody,
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    row = await quo.save_quote(
+        session,
+        account_id=_account_id(ctx),
+        quote=await _quote(session, ctx, quote_id),
+        payload=body.model_dump(exclude_unset=True),
+    )
+    return (await quo.present_quotes(session, [row]))[0]
+
+
+@router.post("/quotes/{quote_id}/send")
+async def send_quote(
+    quote_id: Annotated[int, Path()],
+    body: QuoteSendBody,
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    from app.domains.conversations.router import _load_conversation_by_display_id
+
+    quote = await _quote(session, ctx, quote_id)
+    # Only a conversation this person may see.
+    conversation = await _load_conversation_by_display_id(
+        session, ctx=ctx, display_id=body.conversation_display_id
+    )
+    message = await quo.send_quote(
+        session,
+        quote=quote,
+        conversation=conversation,
+        user_id=ctx.user.id,
+        locale=body.locale,
+    )
+    return {
+        "message_id": message.id,
+        "quote": (await quo.present_quotes(session, [quote]))[0],
+    }
+
+
+@router.delete("/quotes/{quote_id}")
+async def destroy_quote(
+    quote_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    await quo.delete_quote(session, quote=await _quote(session, ctx, quote_id))
+    return {"ok": True}
 
 
 __all__ = ["router"]

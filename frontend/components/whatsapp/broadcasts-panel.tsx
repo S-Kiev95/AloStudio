@@ -13,6 +13,9 @@ import {
   type AudienceEntry,
   type Campaign,
   type CampaignRecipient,
+  campaignProgressText,
+  dailyLimitNote,
+  useAudienceSummary,
   useCampaignAnalytics,
   useCampaignRecipients,
   useCampaigns,
@@ -26,6 +29,14 @@ import { useIntlTag, useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 
+import {
+  type TemplateHeaderFile,
+  TemplateHeaderFields,
+  headerPreviewProps,
+  releaseHeaderFile,
+  templateHeaderParams,
+  templateHeaderReady,
+} from "./template-header-fields";
 import { renderTemplateText, WhatsappTemplatePreview } from "./templates-panel";
 
 const STATUS_KEY: Record<CampaignRecipient["status"], MessageKey> = {
@@ -69,12 +80,15 @@ function NewBroadcastForm({
   onDone: () => void;
 }) {
   const t = useT();
+  const intlTag = useIntlTag();
   const templatesQ = useWhatsappTemplates(accountId, inboxId, true);
   const labelsQ = useLabels(accountId);
   const create = useCreateCampaign(accountId);
   const [title, setTitle] = useState("");
   const [templateName, setTemplateName] = useState("");
   const [vars, setVars] = useState<Record<string, string>>({});
+  const [headerFile, setHeaderFile] = useState<TemplateHeaderFile | null>(null);
+  const [headerVar, setHeaderVar] = useState("");
   const [audienceKind, setAudienceKind] = useState<"inbox" | "labels">("labels");
   const [labelIds, setLabelIds] = useState<Set<number>>(new Set());
   const [when, setWhen] = useState<"now" | "later">("now");
@@ -83,9 +97,18 @@ function NewBroadcastForm({
 
   const templates = templatesQ.data?.templates ?? [];
   const template = templates.find((tpl) => tpl.name === templateName);
-  const missingVar = (template?.variables ?? []).some((n) => !(vars[String(n)] ?? "").trim());
+  const missingVar =
+    (template?.variables ?? []).some((n) => !(vars[String(n)] ?? "").trim()) ||
+    !templateHeaderReady(template, headerFile, headerVar);
   const noAudience = audienceKind === "labels" && labelIds.size === 0;
   const noDate = when === "later" && !scheduledAt;
+  const audience: AudienceEntry[] =
+    audienceKind === "inbox"
+      ? [{ type: "Inbox" }]
+      : Array.from(labelIds).map((id) => ({ type: "Label", id }));
+  // How many it reaches and, within Meta's daily limit, how long it takes (F5).
+  const summary = useAudienceSummary(accountId, noAudience ? null : inboxId, audience);
+  const dailyNote = summary.data ? dailyLimitNote(summary.data, t, intlTag) : null;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -93,10 +116,7 @@ function NewBroadcastForm({
     setError(null);
     const body: Record<string, string> = {};
     for (const n of template.variables) body[String(n)] = (vars[String(n)] ?? "").trim();
-    const audience: AudienceEntry[] =
-      audienceKind === "inbox"
-        ? [{ type: "Inbox" }]
-        : Array.from(labelIds).map((id) => ({ type: "Label", id }));
+    const header = templateHeaderParams(template, headerFile, headerVar);
     try {
       await create.mutateAsync({
         title: title.trim() || template.name,
@@ -110,7 +130,7 @@ function NewBroadcastForm({
         template_params: {
           name: template.name,
           language: template.language ?? "es",
-          processed_params: { body },
+          processed_params: header ? { header, body } : { body },
         },
       });
       onDone();
@@ -174,6 +194,9 @@ function NewBroadcastForm({
                 onChange={(e) => {
                   setTemplateName(e.target.value);
                   setVars({});
+                  releaseHeaderFile(headerFile);
+                  setHeaderFile(null);
+                  setHeaderVar("");
                 }}
               >
                 <option value="">{t("whatsapp.broadcasts.selectTemplate")}</option>
@@ -185,6 +208,18 @@ function NewBroadcastForm({
               </select>
             )}
           </div>
+
+          {template ? (
+            <TemplateHeaderFields
+              accountId={accountId}
+              template={template}
+              idPrefix="bc"
+              file={headerFile}
+              onFileChange={setHeaderFile}
+              headerVar={headerVar}
+              onHeaderVarChange={setHeaderVar}
+            />
+          ) : null}
 
           {template && template.variables.length > 0 ? (
             <div className="space-y-3">
@@ -267,6 +302,14 @@ function NewBroadcastForm({
               />
               {t("whatsapp.broadcasts.audienceInbox")}
             </label>
+            {summary.data ? (
+              <p role="status" className="pl-6 text-xs text-fg-muted">
+                {t("campaigns.form.reaches", {
+                  n: summary.data.recipients.toLocaleString(intlTag),
+                })}
+                {dailyNote ? ` ${dailyNote}` : ""}
+              </p>
+            ) : null}
           </fieldset>
 
           <fieldset className="space-y-2">
@@ -331,6 +374,7 @@ function NewBroadcastForm({
           <WhatsappTemplatePreview
             framed
             businessName={inboxName}
+            {...headerPreviewProps(template, headerFile, sampleNames(headerVar))}
             body={template?.body_text ?? ""}
             bodyValues={Object.fromEntries(
               Object.entries(vars).map(([k, v]) => [k, sampleNames(v)]),
@@ -502,6 +546,11 @@ export function BroadcastsPanel({
             const done = c.campaign_status === "completed";
             const tpl = (c.template_params?.name as string | undefined) ?? "";
             const expanded = open === c.display_id;
+            // F5: a big send goes out over hours or days, within Meta's daily limit,
+            // and waits while Meta blocks the number.
+            const progress = campaignProgressText(c, t, intlTag);
+            const paused =
+              c.progress?.state === "waiting_limit" || c.progress?.state === "blocked";
             return (
               <li key={c.display_id}>
                 <div className="flex flex-wrap items-center gap-3 px-4 py-3">
@@ -525,6 +574,9 @@ export function BroadcastsPanel({
                         {tpl ? " · " : ""}
                         {formatDate(c.scheduled_at, intlTag)}
                       </span>
+                      {progress && !done ? (
+                        <span className="block text-xs text-fg-muted">{progress}</span>
+                      ) : null}
                     </span>
                   </button>
                   <span
@@ -535,7 +587,13 @@ export function BroadcastsPanel({
                   >
                     {done
                       ? t("whatsapp.broadcasts.statusSent")
-                      : t("whatsapp.broadcasts.statusScheduled")}
+                      : progress
+                        ? t(
+                            paused
+                              ? "whatsapp.broadcasts.statusPaused"
+                              : "whatsapp.broadcasts.statusSending",
+                          )
+                        : t("whatsapp.broadcasts.statusScheduled")}
                   </span>
                   {!done ? (
                     <Button

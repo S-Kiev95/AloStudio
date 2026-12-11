@@ -1,0 +1,40 @@
+import type { settingsExport as es } from "../es/settingsExport";
+import type { Strings } from "../types";
+
+export const settingsExport: Strings<typeof es> = {
+  intro: "アカウントのすべてのデータのコピーをダウンロードします：連絡先、会話、CRM、ナレッジベース、ヘルプセンター、投稿。",
+  adminOnly: "アカウントのデータをエクスポートできるのは管理者のみです。",
+  whatTables: "テーブルごとのスプレッドシート（CSV）と、それぞれの内容を説明する README.txt を含む ZIP ファイルです。",
+  whatNot: "パスワード、接続済みチャネルの認証情報、請求情報は含まれません。",
+  whatKept: "バックグラウンドで準備し、完了したらお知らせします。{days} 日間ダウンロードできます。1 日に {count} 件までリクエストできます。",
+  includeFiles: "ファイルを含める（添付ファイル、ドキュメント、メディア）",
+  includeFilesHint: "ファイルを含めると時間がかかり、サイズも大きくなります（最大 4.5 GB）。",
+  request: "エクスポートを準備",
+  preparing: "エクスポートを準備しています。完了したらお知らせします。",
+  busy: "すでにエクスポートを準備中です。完了するまでお待ちください。",
+  tooMany: "過去 24 時間にすでに {count} 件のエクスポートがリクエストされています。しばらくしてからお試しください。",
+  requestFailed: "エクスポートをリクエストできませんでした。",
+  loadFailed: "エクスポートを読み込めませんでした。",
+  empty: "まだエクスポートはリクエストされていません。",
+  history: "リクエストしたエクスポート",
+  download: "ダウンロード",
+  deleteNow: "今すぐ削除",
+  deleteConfirm: "このエクスポートを削除しますか？ファイルはダウンロードできなくなります。",
+  withFiles: "ファイルあり",
+  withoutFiles: "ファイルなし",
+  by: "リクエスト者：{name}",
+  availableUntil: "{date} までダウンロード可能",
+  missingFiles: "コピーできなかったファイル：{count} 件。一覧は README.txt にあります。",
+  status: {
+    pending: "待機中",
+    processing: "準備中",
+    ready: "完了",
+    failed: "失敗",
+    expired: "利用不可",
+  },
+  errors: {
+    too_big: "ファイルを含めると 4.5 GB を超えます。ファイルなしでリクエストしてください。",
+    stopped: "準備が中断されました。もう一度リクエストしてください。",
+    failed: "準備できませんでした。しばらくしてからもう一度お試しください。",
+  },
+};

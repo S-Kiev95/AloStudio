@@ -634,6 +634,11 @@ def default_purpose() -> str:
     return t(DEFAULT_LOCALE, "calls.default_purpose")
 
 
+def default_permission_template_text() -> str:
+    """The body of the template that asks outside the 24 hours."""
+    return t(DEFAULT_LOCALE, "calls.permission.template")
+
+
 def default_permission_text() -> str:
     """What the customer reads above WhatsApp's own allow/deny buttons."""
     return t(DEFAULT_LOCALE, "calls.permission.request")

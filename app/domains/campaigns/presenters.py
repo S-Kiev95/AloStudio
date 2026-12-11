@@ -33,6 +33,8 @@ def present_campaign(campaign: Campaign) -> dict[str, Any]:
         ),
         "trigger_only_during_business_hours": campaign.trigger_only_during_business_hours,
         "template_params": campaign.template_params,
+        # F5: a big WhatsApp send goes out over hours or days.
+        "progress": campaign.progress,
         "created_at": (
             int(campaign.created_at.timestamp())
             if campaign.created_at

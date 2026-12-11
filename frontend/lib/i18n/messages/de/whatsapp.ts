@@ -40,10 +40,10 @@ export const whatsapp = {
       "Wenn nicht Verbunden angezeigt wird, werden keine Nachrichten gesendet: prüfe es im Meta WhatsApp Manager.",
     qualityTitle: "Qualität",
     qualityHint:
-      "Sinkt, wenn viele Kontakte Nachrichten blockieren oder melden. Bei niedriger Qualität kann Meta die Nummer einschränken.",
+      "Sie sinkt, wenn viele Kontakte die Nachrichten blockieren oder melden. Sie senkt das Tageslimit nicht mehr, aber bleibt sie niedrig, kann Meta das Konto einschränken.",
     limitTitle: "Tageslimit",
     limitHint:
-      "Wie viele neue Unterhaltungen du in 24 Std. mit Vorlagen starten kannst. Steigt bei guter Qualität automatisch.",
+      "Wie viele neue Kontakte du in 24 Std. mit Vorlagen anschreiben kannst, über alle Nummern deines Unternehmens. Große Kampagnen halten es von selbst ein: Ist es erreicht, geht es weiter, sobald wieder Platz ist.",
     displayNameTitle: "Anzeigename",
     displayNameHint:
       "Der Name, den Kontakte oben im Chat sehen. Änderung im Meta WhatsApp Manager.",
@@ -51,6 +51,22 @@ export const whatsapp = {
       "Meta hat ein Problem bei dieser Nummer gemeldet. Warte vor einem Broadcast, bis die Qualität wieder steigt, sonst droht eine Sperre.",
     unlimited: "Unbegrenzt",
     perDay: "{count} neue Kontakte pro Tag",
+    canSendTitle: "Kann senden",
+    canSendHint:
+      "Meta prüft die Nummer, dein WhatsApp-Konto und dein Unternehmen. Ist eines davon eingeschränkt, gehen manche Nachrichten eventuell nicht raus; ist es gesperrt, gehen je nach Grund keine Vorlagen und Broadcasts raus oder gar keine Nachrichten.",
+    blockedAlert:
+      "Meta hat den Versand dieser Nummer gesperrt. Je nach Grund stoppt die Sperre Vorlagen und Broadcasts (die pausiert bleiben) oder alle Nachrichten. Unten steht, was Meta sagt und was zu tun ist.",
+    limitedAlert:
+      "Meta hat diese Nummer eingeschränkt: Manche Nachrichten gehen eventuell nicht raus. Unten steht der Grund.",
+    metaSays: "Was Meta sagt",
+    whatToDo: "Was zu tun ist:",
+    watchNote:
+      "Wir prüfen die Nummer stündlich und informieren die Administratoren, wenn die Qualität sinkt, sich das Limit ändert oder Meta sie einschränkt oder sperrt. Solange sie gesperrt ist, bleiben Broadcasts pausiert.",
+    canSend: {
+      available: "Ja",
+      limited: "Eingeschränkt",
+      blocked: "Gesperrt",
+    },
     quality: {
       high: "Hoch",
       medium: "Mittel",
@@ -196,7 +212,10 @@ export const whatsapp = {
     empty: "Noch keine Broadcasts über diese Nummer.",
     statusSent: "Gesendet",
     statusScheduled: "Geplant",
-    cancelConfirm: "Diesen geplanten Broadcast abbrechen?",
+    statusSending: "Wird gesendet",
+    statusPaused: "Pausiert",
+    cancelConfirm:
+      "Diesen Broadcast abbrechen? Er wird an niemanden mehr gesendet.",
     dialogTitle: "Neuer Broadcast",
     createError: "Broadcast konnte nicht erstellt werden.",
     titleLabel: "Name des Broadcasts",
@@ -265,6 +284,36 @@ export const whatsapp = {
     headerPlaceholder: "Z. B.: Termin {{1}}",
     headerExampleLabel: "Beispiel für Kopfzeile",
     headerExamplePlaceholder: "Z. B.: Dienstag",
+    headerTypeLabel: "Art der Kopfzeile",
+    headerType: {
+      TEXT: "Text",
+      IMAGE: "Bild",
+      VIDEO: "Video",
+      DOCUMENT: "Dokument",
+    },
+    headerSamplePick: "Beispiel auswählen",
+    headerSampleChange: "Beispiel ändern",
+    headerSampleNote:
+      "Meta prüft die Vorlage mit diesem Beispiel. Beim Senden wählst du die Datei für jeden Versand.",
+    headerSampleHint: {
+      IMAGE: "JPG oder PNG, bis 5 MB.",
+      VIDEO: "MP4, bis 16 MB.",
+      DOCUMENT: "PDF, bis 100 MB.",
+    },
+    errHeaderSampleRequired:
+      "Wähle die Beispieldatei der Kopfzeile (Meta braucht sie für die Prüfung).",
+    headerFile: {
+      label: {
+        IMAGE: "Bild der Kopfzeile",
+        VIDEO: "Video der Kopfzeile",
+        DOCUMENT: "Dokument der Kopfzeile",
+      },
+      pick: "Datei auswählen",
+      remove: "Datei entfernen",
+      required: "Wähle die Datei für die Kopfzeile der Vorlage.",
+      error: "Die Datei konnte nicht hochgeladen werden. Versuch es noch einmal.",
+      variableLabel: "Kopfzeilen-Variable {{{n}}}",
+    },
     bodyLabel: "Text",
     addVariable: "Variable hinzufügen",
     bodyPlaceholder: "Hallo {{1}}, wir erwarten dich am {{2}}.",

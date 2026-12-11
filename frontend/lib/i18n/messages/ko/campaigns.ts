@@ -44,6 +44,8 @@ export const campaigns: Strings<typeof es> = {
     audience: "대상 (라벨)",
     noLabelsAll: "라벨을 선택하지 않으면 전체 연락처에 발송됩니다.",
     reaches: "{n}명의 연락처에 전달됩니다.",
+    dailyLimitDays:
+      "WhatsApp 일일 한도는 신규 연락처 {limit}명입니다. 조금씩 발송되어 약 {days}일이 걸립니다.",
     leftOut: "제외: 차단 {blocked}명, 캠페인 수신 거부 {out}명.",
     triggerRules: "트리거 규칙",
     urlPattern: "URL 패턴",
@@ -70,6 +72,15 @@ export const campaigns: Strings<typeof es> = {
   inactive: "비활성",
   deleteConfirm: "“{title}” 캠페인을 삭제할까요?",
   scheduledAt: "예약: {when}",
+  progress: {
+    sending: "발송 중: {total}명 중 {sent}명",
+    waiting:
+      "일시 중지: {total}명 중 {sent}명. WhatsApp 일일 한도({limit})가 찼습니다. {when}에 이어서 발송합니다.",
+    waitingSoon:
+      "일시 중지: {total}명 중 {sent}명. WhatsApp 일일 한도({limit})가 찼습니다. 여유가 생기는 대로 이어서 발송합니다.",
+    blocked:
+      "일시 중지: {total}명 중 {sent}명. Meta가 이 번호의 발송을 차단했습니다. 차단이 풀리는 대로 이어서 발송합니다.",
+  },
   typeLong: {
     ongoing: "지속형 (웹 위젯)",
     oneOff: "일회성 (예약)",

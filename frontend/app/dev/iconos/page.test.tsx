@@ -27,7 +27,7 @@ describe("app/dev/iconos — página de muestra solo desarrollo", () => {
     expect(notFoundMock).toHaveBeenCalledTimes(1);
   });
 
-  it("renderiza los 18 íconos a 24 px y 48 px con controles de tema en development", () => {
+  it("renderiza los 19 íconos a 24 px y 48 px con controles de tema en development", () => {
     vi.stubEnv("NODE_ENV", "development");
     const { container } = render(DevIconsPage());
 
@@ -38,9 +38,9 @@ describe("app/dev/iconos — página de muestra solo desarrollo", () => {
     expect(screen.getByRole("button", { name: "Claro" })).toBeInTheDocument();
 
     const cards = container.querySelectorAll("[data-showcase-icon]");
-    expect(cards).toHaveLength(18);
-    expect(container.querySelectorAll("svg.h-6.w-6")).toHaveLength(18);
-    expect(container.querySelectorAll("svg.h-12.w-12")).toHaveLength(18);
+    expect(cards).toHaveLength(19);
+    expect(container.querySelectorAll("svg.h-6.w-6")).toHaveLength(19);
+    expect(container.querySelectorAll("svg.h-12.w-12")).toHaveLength(19);
 
     expect(
       container.querySelector(

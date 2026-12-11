@@ -2,15 +2,19 @@
 
 import {
   ExternalLink,
+  FileText,
+  ImageIcon,
+  Paperclip,
   Pencil,
   Phone,
+  Play,
   Plus,
   RefreshCw,
   Reply,
   Trash2,
   X,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -26,15 +30,25 @@ import {
   type WhatsappTemplateCategory,
   type WhatsappTemplateComponent,
   type WhatsappTemplateFull,
+  type WhatsappHeaderFileFormat,
   useAllWhatsappTemplates,
   useCreateWhatsappTemplate,
   useDeleteWhatsappTemplate,
   useEditWhatsappTemplate,
   useSyncWhatsappTemplates,
+  useUploadTemplateHeaderSample,
 } from "@/lib/api/whatsapp-templates";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 import type { MessageKey, Translate } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
+
+import {
+  HEADER_FILE_ACCEPT,
+  HEADER_FILE_HINT_KEYS,
+  HEADER_FILE_LABEL_KEYS,
+  headerFileFormat,
+  isHeaderFileFormat,
+} from "./template-header-fields";
 
 const TEMPLATE_NAME_RE = /^[a-z0-9_]{1,512}$/;
 
@@ -167,7 +181,22 @@ export type DraftButton = {
   phoneNumber: string;
 };
 
+export type TemplateHeaderFormat = "TEXT" | WhatsappHeaderFileFormat;
+
+const HEADER_FORMATS: TemplateHeaderFormat[] = ["TEXT", "IMAGE", "VIDEO", "DOCUMENT"];
+
+const HEADER_TYPE_KEYS: Record<TemplateHeaderFormat, MessageKey> = {
+  TEXT: "whatsapp.templates.headerType.TEXT",
+  IMAGE: "whatsapp.templates.headerType.IMAGE",
+  VIDEO: "whatsapp.templates.headerType.VIDEO",
+  DOCUMENT: "whatsapp.templates.headerType.DOCUMENT",
+};
+
 export type TemplateEditorDraft = {
+  /** TEXT unless the header carries an image, video or document. */
+  headerFormat?: TemplateHeaderFormat;
+  /** Meta's handle of the header file's sample (file headers only). */
+  headerHandle?: string;
   headerText: string;
   headerExample: string;
   bodyText: string;
@@ -183,7 +212,17 @@ export function buildTemplateComponents(
   const components: WhatsappTemplateComponent[] = [];
 
   const header = draft.headerText.trim();
-  if (header) {
+  const fileFormat =
+    draft.headerFormat && draft.headerFormat !== "TEXT" ? draft.headerFormat : null;
+  if (fileFormat) {
+    if (draft.headerHandle) {
+      components.push({
+        type: "HEADER",
+        format: fileFormat,
+        example: { header_handle: [draft.headerHandle] },
+      });
+    }
+  } else if (header) {
     const headerVars = extractTemplateVariables(header);
     const headerEx = draft.headerExample.trim();
     components.push(
@@ -272,7 +311,15 @@ function parseTemplateComponents(tpl: WhatsappTemplateFull): TemplateEditorDraft
   };
 
   for (const comp of tpl.components ?? []) {
-    if (comp.type === "HEADER" && typeof comp.text === "string") {
+    const headerFile =
+      comp.type === "HEADER" && isHeaderFileFormat(comp.format)
+        ? (comp.format?.toUpperCase() as WhatsappHeaderFileFormat)
+        : null;
+    if (comp.type === "HEADER" && headerFile) {
+      // Synced templates carry Meta's URL to the sample in place of the handle.
+      draft.headerFormat = headerFile;
+      draft.headerHandle = comp.example?.header_handle?.[0] ?? "";
+    } else if (comp.type === "HEADER" && typeof comp.text === "string") {
       draft.headerText = comp.text;
       const ex = comp.example?.header_text?.[0];
       if (typeof ex === "string") draft.headerExample = ex;
@@ -328,6 +375,7 @@ function parseTemplateComponents(tpl: WhatsappTemplateFull): TemplateEditorDraft
 export function WhatsappTemplatePreview({
   header,
   headerValues,
+  headerMedia,
   body,
   bodyValues,
   footer,
@@ -337,6 +385,14 @@ export function WhatsappTemplatePreview({
 }: {
   header?: string | null;
   headerValues?: Record<string, string>;
+  /** A file header in place of the text one: the picked image is shown,
+   *  a video or an image not picked yet as a placeholder, a document as
+   *  its name. */
+  headerMedia?: {
+    format: WhatsappHeaderFileFormat;
+    url?: string | null;
+    name?: string | null;
+  };
   body: string;
   bodyValues?: Record<string, string>;
   footer?: string | null;
@@ -350,12 +406,58 @@ export function WhatsappTemplatePreview({
   framed?: boolean;
 }) {
   const t = useT();
-  const renderedHeader = header?.trim()
-    ? renderTemplateText(header.trim(), headerValues ?? {})
-    : null;
+  const renderedHeader =
+    !headerMedia && header?.trim()
+      ? renderTemplateText(header.trim(), headerValues ?? {})
+      : null;
   const renderedBody = renderTemplateText(body, bodyValues ?? {});
   const trimmedFooter = footer?.trim() || null;
   const visibleButtons = (buttons ?? []).filter((b) => b.text.trim().length > 0);
+  // Meta's link to a synced sample expires: fall back to the placeholder.
+  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
+
+  let media: ReactNode = null;
+  if (headerMedia?.format === "DOCUMENT") {
+    media = (
+      <div className="flex items-center gap-2 rounded-md bg-[#f0f2f5] px-2.5 py-2 dark:bg-[#1d282f]">
+        <FileText className="h-6 w-6 shrink-0 text-[#e2574c]" aria-hidden />
+        <span className="min-w-0 truncate text-[13px] leading-5">
+          {headerMedia.name || t("whatsapp.templates.headerType.DOCUMENT")}
+        </span>
+      </div>
+    );
+  } else if (
+    headerMedia?.format === "IMAGE" &&
+    headerMedia.url &&
+    headerMedia.url !== brokenUrl
+  ) {
+    const url = headerMedia.url;
+    media = (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt={headerMedia.name || t(HEADER_TYPE_KEYS.IMAGE)}
+        onError={() => setBrokenUrl(url)}
+        className="aspect-[1.91/1] w-full rounded-md object-cover"
+      />
+    );
+  } else if (headerMedia) {
+    media = (
+      <div
+        role="img"
+        aria-label={t(HEADER_TYPE_KEYS[headerMedia.format])}
+        className="flex aspect-[1.91/1] w-full items-center justify-center rounded-md bg-[#dfe5e7] text-[#54656f] dark:bg-[#374248] dark:text-[#aebac1]"
+      >
+        {headerMedia.format === "VIDEO" ? (
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white">
+            <Play className="h-5 w-5 fill-current" aria-hidden />
+          </span>
+        ) : (
+          <ImageIcon className="h-8 w-8" aria-hidden />
+        )}
+      </div>
+    );
+  }
 
   const bubble = (
     <div className="relative w-full max-w-[300px] rounded-lg rounded-tl-none bg-white text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] dark:bg-[#202c33] dark:text-[#e9edef]">
@@ -363,6 +465,7 @@ export function WhatsappTemplatePreview({
         aria-hidden
         className="absolute -left-2 top-0 h-0 w-0 border-l-[8px] border-t-[8px] border-l-transparent border-t-white dark:border-t-[#202c33]"
       />
+      {media ? <div className="px-1 pt-1">{media}</div> : null}
       <div className="px-2.5 pb-1.5 pt-2">
         {renderedHeader ? (
           <p className="mb-1 text-[15px] font-bold leading-5">{renderedHeader}</p>
@@ -455,12 +558,22 @@ export function WhatsappTemplatesPanel({
   const createMutation = useCreateWhatsappTemplate(accountId, inboxId);
   const editMutation = useEditWhatsappTemplate(accountId, inboxId);
   const deleteMutation = useDeleteWhatsappTemplate(accountId, inboxId);
+  const sampleMutation = useUploadTemplateHeaderSample(accountId, inboxId);
+  const sampleRef = useRef<HTMLInputElement>(null);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<WhatsappTemplateFull | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<WhatsappTemplateCategory>("UTILITY");
   const [language, setLanguage] = useState("es");
+  const [headerFormat, setHeaderFormat] = useState<TemplateHeaderFormat>("TEXT");
+  // The file header's sample: Meta's handle, plus a local preview of an image.
+  const [headerSample, setHeaderSample] = useState<{
+    handle: string;
+    name: string | null;
+    previewUrl: string | null;
+  } | null>(null);
+  const [sampleError, setSampleError] = useState<string | null>(null);
   const [headerText, setHeaderText] = useState("");
   const [headerExample, setHeaderExample] = useState("");
   const [bodyText, setBodyText] = useState("");
@@ -474,11 +587,44 @@ export function WhatsappTemplatesPanel({
   const templates = templatesQ.data?.templates ?? [];
   const lastUpdated = templatesQ.data?.last_updated ?? null;
 
+  function replaceHeaderSample(next: typeof headerSample) {
+    if (headerSample?.previewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(headerSample.previewUrl);
+    }
+    setHeaderSample(next);
+    setSampleError(null);
+  }
+
+  function chooseHeaderFormat(format: TemplateHeaderFormat) {
+    if (format === headerFormat) return;
+    setHeaderFormat(format);
+    replaceHeaderSample(null);
+  }
+
+  async function pickHeaderSample(file: File | undefined) {
+    if (!file || headerFormat === "TEXT") return;
+    setSampleError(null);
+    try {
+      const handle = await sampleMutation.mutateAsync({ file, format: headerFormat });
+      replaceHeaderSample({
+        handle,
+        name: file.name,
+        previewUrl: headerFormat === "IMAGE" ? URL.createObjectURL(file) : null,
+      });
+    } catch (err) {
+      setSampleError(
+        err instanceof ApiError ? err.message : t("whatsapp.templates.headerFile.error"),
+      );
+    }
+  }
+
   function openCreate() {
     setEditing(null);
     setName("");
     setCategory("UTILITY");
     setLanguage("es");
+    setHeaderFormat("TEXT");
+    replaceHeaderSample(null);
     setHeaderText("");
     setHeaderExample("");
     setBodyText("");
@@ -498,6 +644,16 @@ export function WhatsappTemplatesPanel({
       (tpl.category?.toUpperCase() as WhatsappTemplateCategory) || "UTILITY",
     );
     setLanguage(tpl.language || "es");
+    setHeaderFormat(parsed.headerFormat ?? "TEXT");
+    replaceHeaderSample(
+      parsed.headerHandle
+        ? {
+            handle: parsed.headerHandle,
+            name: null,
+            previewUrl: parsed.headerFormat === "IMAGE" ? parsed.headerHandle : null,
+          }
+        : null,
+    );
     setHeaderText(parsed.headerText);
     setHeaderExample(parsed.headerExample);
     setBodyText(parsed.bodyText);
@@ -513,6 +669,7 @@ export function WhatsappTemplatesPanel({
     setEditorOpen(false);
     setEditing(null);
     setEditorError(null);
+    replaceHeaderSample(null);
   }
 
   function addBodyVariable() {
@@ -570,7 +727,12 @@ export function WhatsappTemplatesPanel({
       return;
     }
 
-    if (headerVars.length > 0 && !headerExample.trim()) {
+    if (headerFormat !== "TEXT" && !headerSample?.handle) {
+      setEditorError(t("whatsapp.templates.errHeaderSampleRequired"));
+      return;
+    }
+
+    if (headerFormat === "TEXT" && headerVars.length > 0 && !headerExample.trim()) {
       setEditorError(t("whatsapp.templates.errHeaderExampleRequired"));
       return;
     }
@@ -603,6 +765,8 @@ export function WhatsappTemplatesPanel({
     }
 
     const components = buildTemplateComponents({
+      headerFormat,
+      headerHandle: headerSample?.handle,
       headerText,
       headerExample,
       bodyText,
@@ -816,26 +980,104 @@ export function WhatsappTemplatesPanel({
               </fieldset>
 
               <div className="space-y-1.5">
-                <Label htmlFor="wa-tpl-header">{t("whatsapp.templates.headerLabel")}</Label>
-                <Input
-                  id="wa-tpl-header"
-                  value={headerText}
-                  onChange={(e) => setHeaderText(e.target.value)}
-                  placeholder={t("whatsapp.templates.headerPlaceholder")}
-                />
-                {headerVars.length > 0 ? (
-                  <div className="space-y-1 pt-1">
-                    <Label htmlFor="wa-tpl-header-example">
-                      {t("whatsapp.templates.headerExampleLabel")}
-                    </Label>
-                    <Input
-                      id="wa-tpl-header-example"
-                      value={headerExample}
-                      onChange={(e) => setHeaderExample(e.target.value)}
-                      placeholder={t("whatsapp.templates.headerExamplePlaceholder")}
-                    />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label
+                    htmlFor={headerFormat === "TEXT" ? "wa-tpl-header" : "wa-tpl-header-sample"}
+                  >
+                    {t("whatsapp.templates.headerLabel")}
+                  </Label>
+                  <div
+                    role="radiogroup"
+                    aria-label={t("whatsapp.templates.headerTypeLabel")}
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {HEADER_FORMATS.map((format) => {
+                      const chosen = headerFormat === format;
+                      return (
+                        <button
+                          key={format}
+                          type="button"
+                          role="radio"
+                          aria-checked={chosen}
+                          disabled={sampleMutation.isPending}
+                          onClick={() => chooseHeaderFormat(format)}
+                          className={cn(
+                            "rounded-control border px-2.5 py-1 text-xs transition-colors disabled:opacity-60",
+                            chosen
+                              ? "border-neon bg-neon/10 text-fg"
+                              : "border-glass text-fg-muted hover:bg-hover-glass hover:text-fg",
+                          )}
+                        >
+                          {t(HEADER_TYPE_KEYS[format])}
+                        </button>
+                      );
+                    })}
                   </div>
-                ) : null}
+                </div>
+                {headerFormat === "TEXT" ? (
+                  <>
+                    <Input
+                      id="wa-tpl-header"
+                      value={headerText}
+                      onChange={(e) => setHeaderText(e.target.value)}
+                      placeholder={t("whatsapp.templates.headerPlaceholder")}
+                    />
+                    {headerVars.length > 0 ? (
+                      <div className="space-y-1 pt-1">
+                        <Label htmlFor="wa-tpl-header-example">
+                          {t("whatsapp.templates.headerExampleLabel")}
+                        </Label>
+                        <Input
+                          id="wa-tpl-header-example"
+                          value={headerExample}
+                          onChange={(e) => setHeaderExample(e.target.value)}
+                          placeholder={t("whatsapp.templates.headerExamplePlaceholder")}
+                        />
+                      </div>
+                    ) : null}
+                  </>
+                ) : (
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        loading={sampleMutation.isPending}
+                        onClick={() => sampleRef.current?.click()}
+                      >
+                        <Paperclip className="h-3.5 w-3.5" aria-hidden />
+                        {headerSample
+                          ? t("whatsapp.templates.headerSampleChange")
+                          : t("whatsapp.templates.headerSamplePick")}
+                      </Button>
+                      <span className="min-w-0 truncate text-xs text-fg-muted">
+                        {headerSample?.name ?? t(HEADER_FILE_HINT_KEYS[headerFormat])}
+                      </span>
+                    </div>
+                    <input
+                      ref={sampleRef}
+                      id="wa-tpl-header-sample"
+                      type="file"
+                      accept={HEADER_FILE_ACCEPT[headerFormat]}
+                      className="hidden"
+                      aria-label={t(HEADER_FILE_LABEL_KEYS[headerFormat])}
+                      onChange={(e) => {
+                        const picked = e.target.files?.[0];
+                        e.target.value = "";
+                        void pickHeaderSample(picked);
+                      }}
+                    />
+                    {sampleError ? (
+                      <p role="alert" className="text-xs text-danger">
+                        {sampleError}
+                      </p>
+                    ) : null}
+                    <p className="text-[11px] text-fg-muted">
+                      {t("whatsapp.templates.headerSampleNote")}
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -1058,6 +1300,15 @@ export function WhatsappTemplatesPanel({
                 businessName={inboxName}
                 header={headerText}
                 headerValues={{ "1": headerExample }}
+                headerMedia={
+                  headerFormat === "TEXT"
+                    ? undefined
+                    : {
+                        format: headerFormat,
+                        url: headerSample?.previewUrl,
+                        name: headerSample?.name,
+                      }
+                }
                 body={bodyText}
                 bodyValues={bodyExamples}
                 footer={footerText}
@@ -1103,6 +1354,7 @@ export function WhatsappTemplatesPanel({
               statusUpper === "REJECTED" || tpl.rejected_reason
                 ? translateRejectedReason(tpl.rejected_reason, t)
                 : null;
+            const fileHeader = headerFileFormat(tpl);
             return (
               <li
                 key={tpl.id ?? `${tpl.name}:${tpl.language}`}
@@ -1121,6 +1373,11 @@ export function WhatsappTemplatesPanel({
                     {tpl.category ? (
                       <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-fg-muted">
                         {categoryLabel(tpl.category, t)}
+                      </span>
+                    ) : null}
+                    {fileHeader ? (
+                      <span className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-fg-muted">
+                        {t(HEADER_TYPE_KEYS[fileHeader])}
                       </span>
                     ) : null}
                     <span

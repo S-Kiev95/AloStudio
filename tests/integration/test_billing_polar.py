@@ -830,3 +830,38 @@ async def test_the_cap_check_is_remembered_for_a_minute(multitenant, db_session,
     assert not await limits.limit_reached(db_session, account_id, "whatsapp")
     await limits.set_limit(db_session, account_id, "whatsapp", 0)
     assert await limits.limit_reached(db_session, account_id, "whatsapp")
+
+
+async def test_an_account_owing_a_renewal_updates_the_card_not_a_new_plan(
+    multitenant, client, db_session
+):
+    """It paid without a trial and the renewal failed: a new plan is no free
+    month, and while Polar retries a second subscription is refused."""
+    owner, headers = await _owner(db_session, "-owing")
+    account_id = owner.account.id
+    base = f"/api/v1/accounts/{account_id}/billing"
+    await _post(client, _sub_event(account_id, "subscription.active", "active"), "wh_o1")
+    await _post(client, _sub_event(account_id, "subscription.updated", "past_due"), "wh_o2")
+    with respx.mock(assert_all_called=False) as mock:
+        mock.get(f"{SANDBOX}/products/").mock(
+            return_value=httpx.Response(200, json={"items": [
+                {"id": "prod_basic", "name": "Basic", "recurring_interval": "month",
+                 "trial_interval": "day", "trial_interval_count": 30,
+                 "prices": [{"price_amount": 1000, "price_currency": "usd"}]},
+            ]})
+        )
+        checkout = mock.post(f"{SANDBOX}/checkouts/").mock(
+            return_value=httpx.Response(201, json={"url": "https://sandbox.polar.sh/checkout/o"})
+        )
+        plans = (await client.get(f"{base}/plans", headers=headers)).json()["plans"]
+        assert plans[0]["trial_days"] is None
+        resp = await client.post(f"{base}/checkout", json={"product_id": "prod_basic"}, headers=headers)
+        assert resp.status_code == 409
+        assert "pago pendiente" in resp.text
+        assert not checkout.called
+
+        # Polar gave up and canceled it: a plan again, still without a trial.
+        await _post(client, _sub_event(account_id, "subscription.canceled", "canceled"), "wh_o3")
+        resp = await client.post(f"{base}/checkout", json={"product_id": "prod_basic"}, headers=headers)
+        assert resp.status_code == 200
+        assert json.loads(checkout.calls.last.request.content)["allow_trial"] is False

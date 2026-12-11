@@ -10,6 +10,7 @@ import type { Strings } from "../types";
 
 import { core } from "./core";
 import { companies } from "./companies";
+import { quotes } from "./quotes";
 import { activities } from "./activities";
 import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
@@ -39,12 +40,14 @@ import { settingsAutoposts } from "./settingsAutoposts";
 import { settingsOauth } from "./settingsOauth";
 import { settingsIntegrations } from "./settingsIntegrations";
 import { settingsInstall } from "./settingsInstall";
+import { guardian } from "./guardian";
 import { settingsEmailTpl } from "./settingsEmailTpl";
 import { settingsAutomation } from "./settingsAutomation";
 import { settingsInboxes } from "./settingsInboxes";
 import { settingsWebhooks } from "./settingsWebhooks";
 import { settingsNotif } from "./settingsNotif";
 import { settingsMcp } from "./settingsMcp";
+import { settingsExport } from "./settingsExport";
 import { settingsAssign } from "./settingsAssign";
 import { settingsBots } from "./settingsBots";
 import { settingsHours } from "./settingsHours";
@@ -81,6 +84,7 @@ import { conversations } from "./conversations";
 export const es = {
   ...core,
   companies,
+  quotes,
   activities,
   metaCatalog,
   calls,
@@ -112,12 +116,14 @@ export const es = {
   settingsOauth,
   settingsIntegrations,
   settingsInstall,
+  guardian,
   settingsEmailTpl,
   settingsAutomation,
   settingsInboxes,
   settingsWebhooks,
   settingsNotif,
   settingsMcp,
+  settingsExport,
   settingsAssign,
   settingsBots,
   settingsHours,

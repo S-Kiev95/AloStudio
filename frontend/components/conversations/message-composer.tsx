@@ -1,14 +1,36 @@
 "use client";
 
-import { FileText, Lock, Paperclip, Send, ShoppingBag, X, Zap } from "lucide-react";
+import {
+  CalendarClock,
+  FileText,
+  Lock,
+  Paperclip,
+  Send,
+  ShoppingBag,
+  X,
+  Zap,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
   WhatsappTemplatePreview,
   renderTemplateText,
 } from "@/components/whatsapp/templates-panel";
+import {
+  type TemplateHeaderFile,
+  TemplateHeaderFields,
+  headerPreviewProps,
+  releaseHeaderFile,
+  templateHeaderParams,
+  templateHeaderReady,
+} from "@/components/whatsapp/template-header-fields";
 import { ProductPicker } from "@/components/whatsapp/product-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
+import {
+  ScheduleForm,
+  ScheduledMessages,
+  defaultScheduleTime,
+} from "@/components/conversations/scheduled-messages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +39,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { WritingAssist } from "@/components/conversations/writing-assist";
 import { useCannedResponses } from "@/lib/api/canned-responses";
 import { useConversation, useSendMessage } from "@/lib/api/conversations";
+import { useScheduleMessage } from "@/lib/api/scheduled-messages";
 import { uploadAttachment } from "@/lib/api/uploads";
 import { useWhatsappTemplates } from "@/lib/api/whatsapp-templates";
 import { useT } from "@/lib/i18n/provider";
@@ -70,17 +93,23 @@ export function MessageComposer({
   const [productsOpen, setProductsOpen] = useState(false);
   const [selectedTemplateName, setSelectedTemplateName] = useState("");
   const [templateVars, setTemplateVars] = useState<Record<string, string>>({});
+  const [templateHeaderFile, setTemplateHeaderFile] = useState<TemplateHeaderFile | null>(null);
+  const [templateHeaderVar, setTemplateHeaderVar] = useState("");
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(false);
   // The AI suggestion the draft started from (shadow mode): sent along, so
   // the AI learns whether it went out as is or edited.
   const [aiReplyId, setAiReplyId] = useState<number | null>(null);
+  // Scheduling (F5): the text, or the template being filled, goes out later.
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleAt, setScheduleAt] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef(0);
   const send = useSendMessage(accountId, displayId);
+  const schedule = useScheduleMessage(accountId, displayId);
   const canned = useCannedResponses(accountId);
   const conv = useConversation(accountId, displayId);
 
@@ -93,6 +122,11 @@ export function MessageComposer({
   const canReply = canReplyProp ?? conv.data?.can_reply ?? true;
   const isWhatsapp = channel === "Channel::Whatsapp";
   const windowClosed = isWhatsapp && !canReply;
+  // WhatsApp free text can only be scheduled before the window closes.
+  const textUntil = isWhatsapp ? (conv.data?.schedule_text_until ?? null) : undefined;
+  // In its last minutes it can still be sent, no longer scheduled.
+  const canScheduleText =
+    textUntil === undefined || (textUntil !== null && textUntil * 1000 > Date.now());
 
   const templatesQ = useWhatsappTemplates(
     accountId,
@@ -105,9 +139,16 @@ export function MessageComposer({
   );
   const canSendTemplate =
     Boolean(selectedTemplate) &&
+    templateHeaderReady(selectedTemplate, templateHeaderFile, templateHeaderVar) &&
     (selectedTemplate?.variables ?? []).every((n) =>
       Boolean((templateVars[String(n)] ?? "").trim()),
     );
+
+  function resetTemplateHeader() {
+    releaseHeaderFile(templateHeaderFile);
+    setTemplateHeaderFile(null);
+    setTemplateHeaderVar("");
+  }
 
   // One line that grows with the text, like the agent composer.
   useEffect(() => {
@@ -242,7 +283,31 @@ export function MessageComposer({
     textareaRef.current?.focus();
   }
 
-  function submitTemplate() {
+  function toggleSchedule() {
+    if (!scheduleOpen) {
+      setScheduleAt(defaultScheduleTime(templateOpen ? undefined : textUntil));
+      schedule.reset();
+    }
+    setScheduleOpen((v) => !v);
+  }
+
+  function submitSchedule(scheduledAt: string) {
+    const text = content.trim();
+    if (!text || attachments.length > 0) return;
+    schedule.mutate(
+      { content: text, scheduledAt, aiReplyId: aiReplyId ?? undefined },
+      {
+        onSuccess: () => {
+          setContent("");
+          setAiReplyId(null);
+          setScheduleOpen(false);
+        },
+      },
+    );
+  }
+
+  /** Sends the template now, or at ``scheduledAt`` (ISO 8601). */
+  function submitTemplate(scheduledAt?: string) {
     if (!selectedTemplate || !canSendTemplate) return;
     const bodyParams: Record<string, string> = {};
     for (const n of selectedTemplate.variables) {
@@ -252,18 +317,29 @@ export function MessageComposer({
       selectedTemplate.body_text ?? selectedTemplate.name,
       bodyParams,
     );
-    send.mutate({
-      content: renderedContent,
-      isPrivate: false,
-      templateParams: {
-        name: selectedTemplate.name,
-        language: selectedTemplate.language ?? "es",
-        processed_params: { body: bodyParams },
-      },
-    });
-    setTemplateOpen(false);
-    setSelectedTemplateName("");
-    setTemplateVars({});
+    const header = templateHeaderParams(
+      selectedTemplate,
+      templateHeaderFile,
+      templateHeaderVar,
+    );
+    const templateParams = {
+      name: selectedTemplate.name,
+      language: selectedTemplate.language ?? "es",
+      processed_params: header ? { header, body: bodyParams } : { body: bodyParams },
+    };
+    const done = () => {
+      setTemplateOpen(false);
+      setScheduleOpen(false);
+      setSelectedTemplateName("");
+      setTemplateVars({});
+      resetTemplateHeader();
+    };
+    if (scheduledAt) {
+      schedule.mutate({ content: renderedContent, scheduledAt, templateParams }, { onSuccess: done });
+      return;
+    }
+    send.mutate({ content: renderedContent, isPrivate: false, templateParams });
+    done();
   }
 
   return (
@@ -298,6 +374,13 @@ export function MessageComposer({
           )}
         </ul>
       ) : null}
+
+      <ScheduledMessages
+        key={`scheduled-${displayId}`}
+        accountId={accountId}
+        displayId={displayId}
+        textUntil={textUntil}
+      />
 
       {!windowClosed ? (
         <AiSuggestion
@@ -362,6 +445,7 @@ export function MessageComposer({
                     onChange={(v) => {
                       setSelectedTemplateName(v);
                       setTemplateVars({});
+                      resetTemplateHeader();
                     }}
                     options={approvedTemplates.map((tpl) => ({
                       value: tpl.name,
@@ -369,6 +453,18 @@ export function MessageComposer({
                     }))}
                   />
                 </div>
+
+                {selectedTemplate ? (
+                  <TemplateHeaderFields
+                    accountId={accountId}
+                    template={selectedTemplate}
+                    idPrefix="composer-wa"
+                    file={templateHeaderFile}
+                    onFileChange={setTemplateHeaderFile}
+                    headerVar={templateHeaderVar}
+                    onHeaderVarChange={setTemplateHeaderVar}
+                  />
+                ) : null}
 
                 {(selectedTemplate?.variables ?? []).map((n) => (
                   <div key={n} className="space-y-1">
@@ -397,12 +493,37 @@ export function MessageComposer({
                   <Button
                     type="button"
                     size="sm"
-                    onClick={submitTemplate}
+                    onClick={() => submitTemplate()}
                     disabled={!canSendTemplate}
                   >
                     Enviar
                   </Button>
+                  {!scheduleOpen ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={toggleSchedule}
+                      disabled={!canSendTemplate}
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                      {t("conversations.scheduled.schedule")}
+                    </Button>
+                  ) : null}
                 </div>
+                {scheduleOpen ? (
+                  <ScheduleForm
+                    id="composer-template-schedule-at"
+                    value={scheduleAt}
+                    onChange={setScheduleAt}
+                    confirmLabel={t("conversations.scheduled.schedule")}
+                    pending={schedule.isPending}
+                    disabled={!canSendTemplate}
+                    error={schedule.error}
+                    onCancel={() => setScheduleOpen(false)}
+                    onConfirm={(iso) => submitTemplate(iso)}
+                  />
+                ) : null}
               </div>
 
               {selectedTemplate ? (
@@ -411,6 +532,11 @@ export function MessageComposer({
                     Vista previa
                   </p>
                   <WhatsappTemplatePreview
+                    {...headerPreviewProps(
+                      selectedTemplate,
+                      templateHeaderFile,
+                      templateHeaderVar,
+                    )}
                     body={selectedTemplate.body_text ?? ""}
                     bodyValues={templateVars}
                   />
@@ -471,6 +597,30 @@ export function MessageComposer({
               </span>
             ),
           )}
+        </div>
+      ) : null}
+
+      {scheduleOpen && !templateOpen && !isPrivate && !windowClosed ? (
+        <div
+          role="region"
+          aria-label={t("conversations.scheduled.scheduleMessage")}
+          className="mb-3 space-y-2 rounded-lg border border-glass bg-surface-2 p-3"
+        >
+          {attachments.length > 0 ? (
+            <p className="text-xs text-warning">{t("conversations.scheduled.onlyText")}</p>
+          ) : null}
+          <ScheduleForm
+            id="composer-schedule-at"
+            value={scheduleAt}
+            onChange={setScheduleAt}
+            textUntil={textUntil}
+            confirmLabel={t("conversations.scheduled.schedule")}
+            pending={schedule.isPending}
+            disabled={!content.trim() || attachments.length > 0}
+            error={schedule.error}
+            onCancel={() => setScheduleOpen(false)}
+            onConfirm={submitSchedule}
+          />
         </div>
       ) : null}
 
@@ -557,7 +707,10 @@ export function MessageComposer({
         {isWhatsapp ? (
           <button
             type="button"
-            onClick={() => setTemplateOpen((v) => !v)}
+            onClick={() => {
+              setTemplateOpen((v) => !v);
+              setScheduleOpen(false);
+            }}
             aria-expanded={templateOpen}
             data-highlighted={windowClosed ? "true" : undefined}
             className={cn(
@@ -627,26 +780,41 @@ export function MessageComposer({
         </Button>
 
         {!templateOpen ? (
-          <Button
-            type="button"
-            variant={isPrivate ? "ghost" : "primary"}
-            size="icon"
-            onClick={submit}
-            disabled={
-              uploading ||
-              (windowClosed && !isPrivate) ||
-              (!content.trim() && attachments.length === 0)
-            }
-            aria-label={t("actions.send")}
-            title={t("actions.send")}
-            className={cn(
-              "ml-auto h-8 w-8 rounded-full p-0",
-              isPrivate &&
-                "border border-warning bg-warning text-white hover:bg-warning hover:opacity-90 dark:text-bg",
-            )}
-          >
-            <Send className="h-4 w-4" aria-hidden />
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            {!isPrivate && !windowClosed && canScheduleText ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={toggleSchedule}
+                aria-expanded={scheduleOpen}
+                aria-label={t("conversations.scheduled.scheduleMessage")}
+                title={t("conversations.scheduled.scheduleMessage")}
+              >
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant={isPrivate ? "ghost" : "primary"}
+              size="icon"
+              onClick={submit}
+              disabled={
+                uploading ||
+                (windowClosed && !isPrivate) ||
+                (!content.trim() && attachments.length === 0)
+              }
+              aria-label={t("actions.send")}
+              title={t("actions.send")}
+              className={cn(
+                "h-8 w-8 rounded-full p-0",
+                isPrivate &&
+                  "border border-warning bg-warning text-white hover:bg-warning hover:opacity-90 dark:text-bg",
+              )}
+            >
+              <Send className="h-4 w-4" aria-hidden />
+            </Button>
+          </div>
         ) : null}
       </div>
 

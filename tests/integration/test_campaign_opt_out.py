@@ -117,6 +117,8 @@ async def test_the_panel_marks_lists_and_counts(client, db_session):
         "blocked": 0,
         "opted_out": 1,
         "replies": {"status": "not_enough", "campaigns": 0, "needed": 3},
+        # Not a WhatsApp Cloud number: no daily limit to pace by.
+        "daily_limit": None,
     }
 
     r = await client.patch(

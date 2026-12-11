@@ -49,7 +49,9 @@ async def _allow(db_session, seeded, **flags) -> CallInboxSettings:
     inbox.timezone = "America/Montevideo"
     inbox.working_hours_enabled = True
     db_session.add(inbox)
-    rows = (await db_session.exec(select(WorkingHour).where(WorkingHour.inbox_id == inbox.id))).all()
+    rows = (
+        await db_session.exec(select(WorkingHour).where(WorkingHour.inbox_id == inbox.id))
+    ).all()
     _open_every_day(rows)
     for r in rows:
         db_session.add(r)
@@ -139,6 +141,12 @@ async def test_the_voice_ai_fills_in_the_callers_data(db_session, seeded, voice_
         "create_opportunity",
     }
     assert "save_contact_details" in sent["instructions"]
+    # A corrected email is repeated whole and saved; V and B are spelled apart.
+    assert "repetí el email entero ya corregido" in sent["instructions"]
+    assert "«ve corta» o «be larga»" in sent["instructions"]
+    assert "si save_contact_details respondió bien" in sent["instructions"]
+    # The caller had no email yet: nothing to warn about.
+    assert "Ya hay un email guardado" not in sent["instructions"]
     saved = await voice.run_tool(
         db_session,
         provider_call_id="wacid.ABC",
@@ -205,3 +213,23 @@ def test_the_voice_tools_are_the_chat_ais():
     )
     names = {spec["function"]["name"] for spec in ai_tools.specs_for(everything, knowledge=True)}
     assert names >= voice.VOICE_TOOLS
+
+
+async def test_the_voice_ai_knows_a_saved_email_may_be_wrong(
+    db_session, seeded, voice_ready, queued
+):
+    await _allow(db_session, seeded, ai_can_update_crm=True)
+    call = await _ring(db_session, seeded)
+    contact = await db_session.get(Contact, call.contact_id)
+    contact.email = "viejo@example.com"
+    db_session.add(contact)
+    await db_session.flush()
+    with respx.mock:
+        service = _mock_voice()
+        _mock_meta_calls()
+        assert await voice.answer_with_ai(db_session, call_id=call.id) == "answered"
+    instructions = json.loads(service.calls.last.request.content)["instructions"]
+
+    assert "Ya hay un email guardado para este cliente y puede estar mal" in instructions
+    # The address itself stays out of what goes to the model.
+    assert "viejo@example.com" not in instructions

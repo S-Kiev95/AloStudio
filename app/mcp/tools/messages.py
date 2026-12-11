@@ -43,7 +43,11 @@ from app.domains.inboxes.models import (
     WhatsappChannel,
 )
 from app.domains.media_library import service as media_svc
-from app.domains.whatsapp.template_processor import find_approved_template
+from app.domains.whatsapp.template_processor import (
+    FILE_HEADERS,
+    find_approved_template,
+    header_format,
+)
 from app.mcp.context import MCPContext, current_mcp_context
 from app.mcp.permissions import ensure_conversation_visible, ensure_inbox_visible, requires
 from app.mcp.scopes import account_draft_mode, ensure_plan_allows_inbox
@@ -264,7 +268,9 @@ def register(mcp: FastMCP) -> None:
         Accents and capitals are ignored, a word finds its other forms
         ("cuota" finds "cuotas"), a fragment is enough, and a typo of two
         swapped letters still matches. Accepts quotes for an exact phrase
-        and ``-palabra`` to exclude one. Returns the matching messages with
+        and ``-palabra`` to exclude one. Also finds what voice notes say and
+        the text in images (a screenshot, a receipt): those hits come with
+        ``in_audio`` or ``in_image``. Returns the matching messages with
         a snippet, the conversation, contact and date — 20 per page; ask
         for the next ``page`` while ``has_more`` is true. Then use
         ``list_messages`` on the conversation for the full context.
@@ -404,8 +410,9 @@ def register(mcp: FastMCP) -> None:
     @requires("read")
     async def list_whatsapp_templates(inbox_id: int) -> dict[str, Any]:
         """Approved WhatsApp templates of a WhatsApp inbox: name, language,
-        category, body text and how many ``{{n}}`` variables it takes. Only
-        approved ones can be sent (send_whatsapp_template)."""
+        category, body text, how many ``{{n}}`` variables it takes and its
+        ``header`` (TEXT, IMAGE, VIDEO, DOCUMENT or null). Only approved ones
+        without a file header can be sent here (send_whatsapp_template)."""
         await ensure_inbox_visible(inbox_id)
         channel = await _whatsapp_channel(inbox_id)
         templates = []
@@ -420,6 +427,7 @@ def register(mcp: FastMCP) -> None:
                     "category": tpl.get("category"),
                     "body": body,
                     "variables": body.count("{{"),
+                    "header": header_format(tpl),
                 }
             )
         return {"inbox_id": inbox_id, "templates": templates}
@@ -447,6 +455,11 @@ def register(mcp: FastMCP) -> None:
         if template is None:
             raise ValueError(
                 f"no approved template {name!r} in {language!r}; see list_whatsapp_templates"
+            )
+        if header_format(template) in FILE_HEADERS:
+            raise ValueError(
+                f"template {name!r} has a {header_format(template)} header: "
+                "send it from the AloStudio inbox, where the file is picked"
             )
         params = [str(p) for p in body_params or []]
         body = _body_text(template)
