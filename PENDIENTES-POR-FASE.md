@@ -13,6 +13,8 @@ el estado y lo que queda.
 > el director dé una publicación real). Lo nuevo es para AloStudio general;
 > los datos de CTC se pueden leer para medir, sin planificar en función de
 > ellos. Donde abajo diga «llega a CTC con el próximo despliegue», ya no.
+> **Desde el 2026-12-11 `main` ya no es lo que corre CTC:** el dueño aprobó
+> pasar develop a main (`12c2f92`); CTC sigue con `7106fbb`, sin desplegar.
 
 ## Reparto entre los dos agentes
 
