@@ -335,7 +335,18 @@ anota en esta sección y lo decide el dueño.
   `~/backups/edge-nginx.conf.20261211`). Ahora `/mcp`, `/oauth/*`,
   `/.well-known/oauth-*`, `/privacidad` y `/terminos` responden bien en
   alostudio.sideradev.com. Falta el envío a los directorios oficiales (dueño).
-- **Falta:** las etapas 4 y 5 (acciones con permiso, el Soporte).
+- **Etapa 4, acciones con confirmación (2026-12-11, rama
+  `feat/vigilante-acciones`):** el dueño eligió probar la restauración,
+  reiniciar backend/worker/panel y vaciar la cola. Botones en Telegram,
+  confirmación que vence a los 15 min, tabla `guardian_actions` (migración
+  `d6f8b0c2e4a5`). Detalle en `PLAN.vigilante.md` §9.
+  - **Para el agente A:** en `app/workers/scheduler.py` sumé
+    `func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1)`.
+  - `alembic check` se cae comparando un `server_default` JSON
+    (`'{}'::json = '{}'`) de una tabla que no es del Guardián; no se miró.
+- **Falta:** la etapa 5 (el Soporte, depende del Agente de IA del agente A),
+  ver las acciones en el panel, y avisar cuando falla la prueba mensual de
+  restauración (el Guardián hoy ignora las líneas «prueba:» del log).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 

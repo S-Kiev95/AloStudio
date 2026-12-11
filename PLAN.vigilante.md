@@ -166,3 +166,24 @@ instalación); Telegram se suma después sin rehacer nada.
 - Sigue sin actuar: reiniciar, bloquear o restaurar es la etapa 4.
 - El primer arranque saltea los mensajes viejos (el «hola» que encontró el
   chat). Un candado en Redis evita contestar dos veces el mismo mensaje.
+
+## 9. Etapa 4: acciones con confirmación (2026-12-11)
+
+El dueño eligió tres acciones (de las cuatro propuestas; sin «respaldo extra»):
+
+| Botón | Qué hace |
+|---|---|
+| Probar la restauración | corre `ops/respaldo/probar-restauracion.sh --sin-aviso`: baja la última copia de R2, la restaura en un Postgres aparte y compara los conteos. No toca la base real. |
+| Reiniciar backend / worker / panel | `systemd-run --user --on-active=5 systemctl --user restart alostudio-…`, solo esas tres unidades. En 5 s, para que el aviso salga antes de que se reinicie el propio worker. |
+| Vaciar la cola | borra `arq:queue` y los `arq:job:*` que esperaban. Lo que ya corre no se toca. |
+
+- `/acciones` muestra los botones; tocar uno crea un pedido en `guardian_actions`
+  y pide **Confirmar / Cancelar**. Vence a los 15 minutos. Solo cuentan los
+  toques del chat y la persona del dueño.
+- Al confirmar, la acción corre en su propia tarea del worker
+  (`guardian_action_task`, una sola vez, sin reintentos) y el resultado vuelve
+  por Telegram y queda en la tabla.
+- Apagado salvo `GUARDIAN_ACTIONS_ENABLED=true`; la restauración necesita
+  `GUARDIAN_RESTORE_TEST_SCRIPT`.
+- Sigue prohibido: borrar respaldos, restaurar sobre la base real, firewall,
+  SSH, `.env`, comandos libres.

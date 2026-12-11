@@ -607,6 +607,7 @@ class WorkerSettings:
         from app.workers.deliver_webhook import deliver_webhook_task
         from app.workers.email_poll import fetch_imap_inboxes_task
         from app.workers.embeddings_backfill import backfill_gemma_embeddings_task
+        from app.workers.guardian import guardian_action_task
         from app.workers.instagram import publish_instagram_post_task
         from app.workers.instagram_autoreply import (
             send_comment_autoreply_task,
@@ -691,6 +692,9 @@ class WorkerSettings:
             # (F19), and every ten minutes below. Hours at most; never
             # retried half way: a stopped one fails and is asked again.
             func(export_account_task, keep_result=0, timeout=EXPORT_TIMEOUT, max_tries=1),
+            # An action the owner confirmed to the Guardian on Telegram:
+            # once, never retried (a restart or a cleared queue twice is worse).
+            func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1),
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not

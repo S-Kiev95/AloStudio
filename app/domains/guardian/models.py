@@ -51,12 +51,67 @@ class GuardianReport(TimestampMixin, table=True):
     requested_by_id: int | None = Field(default=None, sa_column=Column(BigInteger, nullable=True))
 
 
+# Etapa 4: what the owner can ask the Guardian to do, each one confirmed.
+ACTION_RESTORE_TEST = "restore_test"
+ACTION_RESTART = "restart"
+ACTION_CLEAR_QUEUE = "clear_queue"
+ACTION_KINDS = (ACTION_RESTORE_TEST, ACTION_RESTART, ACTION_CLEAR_QUEUE)
+
+ACTION_PENDING = "pending"  # waiting for the owner's confirmation
+ACTION_RUNNING = "running"
+ACTION_DONE = "done"
+ACTION_FAILED = "failed"
+ACTION_CANCELLED = "cancelled"
+ACTION_EXPIRED = "expired"
+
+
+class GuardianAction(TimestampMixin, table=True):
+    """One action the owner asked for: who, when it was confirmed, how it went."""
+
+    __tablename__ = "guardian_actions"
+    __table_args__ = (Index("index_guardian_actions_on_created_at", "created_at"),)
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    kind: str = Field(sa_column=Column(String(32), nullable=False))
+    # The service for a restart (backend, worker, panel); empty otherwise.
+    target: str = Field(default="", sa_column=Column(String(32), nullable=False, server_default=""))
+    status: str = Field(
+        default=ACTION_PENDING,
+        sa_column=Column(String(16), nullable=False, server_default=ACTION_PENDING),
+    )
+    # The Telegram chat that asked and confirmed.
+    chat_id: str = Field(
+        default="", sa_column=Column(String(64), nullable=False, server_default="")
+    )
+    expires_at: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    confirmed_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    finished_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    result: str = Field(default="", sa_column=Column(Text, nullable=False, server_default=""))
+
+
 __all__ = [
+    "ACTION_CANCELLED",
+    "ACTION_CLEAR_QUEUE",
+    "ACTION_DONE",
+    "ACTION_EXPIRED",
+    "ACTION_FAILED",
+    "ACTION_KINDS",
+    "ACTION_PENDING",
+    "ACTION_RESTART",
+    "ACTION_RESTORE_TEST",
+    "ACTION_RUNNING",
     "STATUSES",
     "STATUS_OK",
     "STATUS_PROBLEM",
     "STATUS_WATCH",
     "TRIGGER_MANUAL",
     "TRIGGER_SCHEDULE",
+    "GuardianAction",
     "GuardianReport",
 ]
