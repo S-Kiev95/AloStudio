@@ -1,5 +1,5 @@
 export const guardian = {
-  intro: "서버 일일 보고서: 앱, 데이터베이스, Redis가 응답했는지, 디스크·메모리·CPU 상태, 반복된 오류. 읽기만 하고 아무것도 바꾸지 않습니다.",
+  intro: "서버 일일 보고서: 앱, 데이터베이스, Redis가 응답했는지, 디스크·메모리·CPU 상태, 반복된 오류. Telegram에서 요청하고 확인할 때만 변경합니다.",
   operatorOnly: "설치 운영자만 이 화면을 볼 수 있습니다.",
   loadFailed: "보고서를 불러오지 못했습니다.",
   runNow: "지금 만들기",
@@ -27,5 +27,23 @@ export const guardian = {
     http5xx: "5xx 오류",
     tracebacks: "처리되지 않은 오류",
     ssh: "SSH 시도",
+  },
+  actions: {
+    title: "Telegram으로 요청한 작업",
+    empty: "아직 요청한 작업이 없습니다.",
+    off: "이 서버에서는 작업이 꺼져 있습니다 (GUARDIAN_ACTIONS_ENABLED).",
+    kind: {
+      restore_test: "복원 테스트",
+      restart: "{target} 재시작",
+      clear_queue: "대기열 비우기",
+    },
+    status: {
+      pending: "확인 대기",
+      running: "실행 중",
+      done: "완료",
+      failed: "실패",
+      cancelled: "취소됨",
+      expired: "만료됨",
+    },
   },
 };

@@ -217,25 +217,35 @@ async def _top_errors(
 
 def read_backups(path: str, now: datetime) -> dict[str, Any]:
     """The last run of ``ops/respaldo/respaldar.sh`` from its log, whose
-    lines are ``YYYY-MM-DD HH:MM:SS message``."""
+    lines are ``YYYY-MM-DD HH:MM:SS message``, and of the monthly restore
+    test (``probar-restauracion.sh``), whose messages start with ``prueba:``."""
     if not path:
         return {"configured": False}
     log = Path(path).expanduser()
     if not log.is_file():
         return {"configured": True, "readable": False}
-    last_ok = last_fail = None
-    last_fail_text = ""
-    for line in log.read_text(encoding="utf-8", errors="replace").splitlines()[-500:]:
+    last_ok = last_fail = test_ok = test_fail = None
+    last_fail_text = test_fail_text = ""
+    # About 60 days of daily backups: the monthly test stays in sight.
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines()[-2000:]:
         stamp, _, message = line[:19], line[19:20], line[20:].strip()
         try:
             # The script writes the server's local time.
             when = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").astimezone(UTC)
         except ValueError:
             continue
-        if message.startswith("FALLA"):
+        if message.startswith("prueba: "):
+            test = message.removeprefix("prueba: ")
+            if test.startswith("FALLA"):
+                test_fail, test_fail_text = when, mask(test)
+            elif test.startswith("termina bien"):
+                test_ok = when
+        elif message.startswith("FALLA"):
             last_fail, last_fail_text = when, mask(message)
         elif message.startswith("termina bien"):
             last_ok = when
+    now_utc = now.astimezone(UTC)
+    days_since_test = round((now_utc - test_ok).total_seconds() / 86400, 1) if test_ok else None
     hours_since_ok = (
         round((now.astimezone(UTC) - last_ok).total_seconds() / 3600, 1) if last_ok else None
     )
@@ -247,6 +257,12 @@ def read_backups(path: str, now: datetime) -> dict[str, Any]:
         "last_fail": last_fail.isoformat() if last_fail else None,
         "last_fail_text": last_fail_text,
         "failed_after_last_ok": bool(last_fail and (not last_ok or last_fail > last_ok)),
+        "restore_test": {
+            "last_ok": test_ok.isoformat() if test_ok else None,
+            "days_since_ok": days_since_test,
+            "last_fail_text": test_fail_text,
+            "failed_after_last_ok": bool(test_fail and (not test_ok or test_fail > test_ok)),
+        },
     }
 
 

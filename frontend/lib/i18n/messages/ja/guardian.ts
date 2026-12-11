@@ -1,5 +1,5 @@
 export const guardian = {
-  intro: "サーバーの日次レポート：アプリ、データベース、Redis が応答したか、ディスク・メモリ・CPU の状態、繰り返し出たエラー。読むだけで、何も変更しません。",
+  intro: "サーバーの日次レポート：アプリ、データベース、Redis が応答したか、ディスク・メモリ・CPU の状態、繰り返し出たエラー。Telegram で依頼して確認したときだけ変更します。",
   operatorOnly: "この画面はインストールの運用者だけが見られます。",
   loadFailed: "レポートを読み込めませんでした。",
   runNow: "今すぐ作成",
@@ -27,5 +27,23 @@ export const guardian = {
     http5xx: "5xx エラー",
     tracebacks: "未処理のエラー",
     ssh: "SSH 試行",
+  },
+  actions: {
+    title: "Telegram で依頼した操作",
+    empty: "まだ操作の依頼はありません。",
+    off: "このサーバーでは操作がオフです (GUARDIAN_ACTIONS_ENABLED)。",
+    kind: {
+      restore_test: "復元をテスト",
+      restart: "{target} を再起動",
+      clear_queue: "キューを空にする",
+    },
+    status: {
+      pending: "確認待ち",
+      running: "実行中",
+      done: "完了",
+      failed: "失敗",
+      cancelled: "キャンセル",
+      expired: "期限切れ",
+    },
   },
 };
