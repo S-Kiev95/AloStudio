@@ -19,7 +19,7 @@ REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$DIR"
 chmod 700 "$DIR"
 
-command -v restic > /dev/null || {
+restic version > /dev/null 2>&1 || {
   echo "Falta restic: corré primero $REPO_DIR/instalar.sh"
   exit 1
 }

@@ -302,16 +302,17 @@ anota en esta sección y lo decide el dueño.
     (tu archivo): `cron(guardian_report_task, hour={11}, minute={7},
     timeout=300)` al final de la lista, y su import. Si no está prendido no
     hace nada.
-- **Respaldos de staging (2026-12-10):** no hay ninguno configurado (no
-  existe `~/.config/alostudio-respaldo`). El sistema ya está en
-  `ops/respaldo/` (restic cifrado a Cloudflare R2, ver
-  `docs/operacion/respaldos.md`); falta que el dueño corra en su terminal
-  `instalar.sh` y `configurar.sh` (servidor `staging`, volumen
-  `alostudio_alostudio_minio_data`) con sus claves de R2. Después se pone
-  `GUARDIAN_BACKUP_LOG=/home/zeek/respaldo/respaldo.log` en el `.env` y el
-  Guardián avisa si un respaldo falla o si pasan más de 26 h sin uno.
+- **Respaldos de staging (2026-12-11):** configurados por el dueño con
+  `ops/respaldo/configurar.sh` (servidor `staging`, bucket
+  `alostudio-respaldos/staging` de Cloudflare R2, clave en su gestor de
+  contraseñas). Primer respaldo y prueba de restauración bien (base 17 MB,
+  425 archivos de MinIO; conteos iguales). Cron 03:30 diario y prueba el día
+  1 a las 05:00, sin Healthchecks. El instalador fallaba sin `bunzip2`
+  (arreglado: usa python3). `GUARDIAN_BACKUP_LOG=/home/zeek/respaldo/respaldo.log`
+  en el `.env`: el Guardián avisa si un respaldo falla o si pasan más de 26 h
+  sin uno (las horas del log son locales del servidor; corregido).
 - **Falta:** el bot de Telegram (lo crea el dueño; el token va al servidor),
-  los respaldos de arriba, y las
+  y las
   etapas 3b a 5 (preguntas libres, acciones con permiso, el Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)

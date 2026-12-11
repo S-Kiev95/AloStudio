@@ -15,7 +15,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Coroutine
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -228,7 +228,8 @@ def read_backups(path: str, now: datetime) -> dict[str, Any]:
     for line in log.read_text(encoding="utf-8", errors="replace").splitlines()[-500:]:
         stamp, _, message = line[:19], line[19:20], line[20:].strip()
         try:
-            when = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S")
+            # The script writes the server's local time.
+            when = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").astimezone(UTC)
         except ValueError:
             continue
         if message.startswith("FALLA"):
@@ -236,7 +237,7 @@ def read_backups(path: str, now: datetime) -> dict[str, Any]:
         elif message.startswith("termina bien"):
             last_ok = when
     hours_since_ok = (
-        round((now.replace(tzinfo=None) - last_ok).total_seconds() / 3600, 1) if last_ok else None
+        round((now.astimezone(UTC) - last_ok).total_seconds() / 3600, 1) if last_ok else None
     )
     return {
         "configured": True,

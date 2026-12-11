@@ -95,3 +95,16 @@ def test_backups_from_the_script_log(tmp_path) -> None:
     assert len(findings) == 2
     assert read_backups("", now) == {"configured": False}
     assert read_backups(str(tmp_path / "missing.log"), now)["readable"] is False
+
+
+def test_backup_times_are_the_servers_local_time(tmp_path) -> None:
+    """The script writes local time; the report runs in UTC."""
+    from datetime import UTC
+
+    log = tmp_path / "respaldo.log"
+    just_now = datetime.now().replace(microsecond=0)  # local, like the script
+    log.write_text(f"{just_now:%Y-%m-%d %H:%M:%S} termina bien\n", encoding="utf-8")
+
+    backups = read_backups(str(log), datetime.now(UTC))
+
+    assert 0 <= backups["hours_since_ok"] < 0.1
