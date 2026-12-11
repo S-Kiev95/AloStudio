@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-10.
+Última actualización: 2026-12-11.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -311,9 +311,17 @@ anota en esta sección y lo decide el dueño.
   (arreglado: usa python3). `GUARDIAN_BACKUP_LOG=/home/zeek/respaldo/respaldo.log`
   en el `.env`: el Guardián avisa si un respaldo falla o si pasan más de 26 h
   sin uno (las horas del log son locales del servidor; corregido).
-- **Falta:** el bot de Telegram (lo crea el dueño; el token va al servidor),
-  y las
-  etapas 3b a 5 (preguntas libres, acciones con permiso, el Soporte).
+- **Telegram (2026-12-11, rama `feat/telegram-vigilante`):** el dueño creó el
+  bot. `ops/observabilidad/cargar-telegram.sh` (copiado a `~/cargar-telegram.sh`
+  en staging) pide el token sin mostrarlo, encuentra el chat con el primer
+  mensaje al bot y lo deja en `~/observabilidad/.env` (alertas de Grafana) y en
+  `~/AloStudio/.env` (`GUARDIAN_TELEGRAM_*`, informe diario). Falta que el
+  dueño lo corra.
+- **Correo (2026-12-11, rama `fix/imap-reintento`):** los ~15 «connect_failed»
+  diarios de la bandeja de correo 1 eran conexiones sueltas que Gmail no
+  contesta (~2 %; IPv4 e IPv6 andan). Un reintento a los 3 s.
+- **Falta:** las etapas 3b a 5 (preguntas libres, acciones con permiso, el
+  Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 
@@ -394,11 +402,18 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   revocar; detalle en `PLAN.multitenant.md`). Topes por plan hechos el
   2026-11-16: Basic solo redes de Meta (más correo, chat web y API),
   llamadas solo en Max, tope de IA + WhatsApp de USD 5 / 15 / 40 desde la
-  metadata de Polar. Falta: avisos al 80/100 % del tope del plan, ocultar
-  en la interfaz lo que el plan no incluye, prueba gratis una sola vez por
-  cliente, pago rechazado y renovación en sandbox, motivo del error en el
-  registro, traducir registro y Embedded Signup, y avisos de los
-  créditos. Créditos de IA hechos y probados en sandbox el 2026-11-16
+  metadata de Polar. **Revisado el 2026-12-11 (agente B, a pedido del
+  dueño):** ya estaban hechos los avisos al 80/100 % del tope (`864fcbc`),
+  apagar en el panel lo que el plan no incluye (`9bee5fa`), una sola prueba
+  gratis por cuenta (`a7d8cbf`), los avisos de créditos (`476f7a7`), el motivo
+  del error en el registro y la traducción del registro y del Embedded Signup.
+  **Falta de verdad:** una renovación cobrada bien en sandbox (en Polar hay 16
+  órdenes de renovación, todas impagas de la prueba de pago rechazado, y
+  ninguna cobrada): el dueño hace un checkout con tarjeta de prueba en un plan
+  de período corto y se mira que la cuenta siga `active` al renovar; y el
+  2026-12-17, que «Prueba Polar» pase a `canceled`. La prueba gratis es por
+  cuenta: una persona que abre otra cuenta con otro correo vuelve a tener 30
+  días (decidir si importa). Créditos de IA hechos y probados en sandbox el 2026-11-16
   (monto libre desde USD 5, margen 50 / 35 / 25 %, sin vencimiento, solo
   IA; el tope del plan pasó a ser solo de IA). El webhook
   de pagos no puede tirar excepciones.
