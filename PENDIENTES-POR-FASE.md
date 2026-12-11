@@ -344,9 +344,14 @@ anota en esta sección y lo decide el dueño.
     `func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1)`.
   - `alembic check` se cae comparando un `server_default` JSON
     (`'{}'::json = '{}'`) de una tabla que no es del Guardián; no se miró.
-- **Falta:** la etapa 5 (el Soporte, depende del Agente de IA del agente A),
-  ver las acciones en el panel, y avisar cuando falla la prueba mensual de
-  restauración (el Guardián hoy ignora las líneas «prueba:» del log).
+  - Probada en staging el 2026-12-11 desde Telegram: un reinicio cancelado y
+    una prueba de restauración confirmada (44 s, conteos iguales).
+- **Prueba mensual y panel (2026-12-11, rama `feat/vigilante-prueba-y-panel`):**
+  el informe lee las líneas «prueba:» del registro de respaldos: problema si
+  la última prueba falló, «para mirar» si no hay ninguna buena en 35 días.
+  La pantalla del Vigilante muestra las acciones pedidas por Telegram
+  (`GET /api/v1/installation/guardian/actions`, solo el operador).
+- **Falta:** la etapa 5 (el Soporte, depende del Agente de IA del agente A).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 
