@@ -27,6 +27,7 @@ directly without scheduling.
 
 from __future__ import annotations
 
+import asyncio
 import email
 import logging
 from contextlib import suppress
@@ -71,16 +72,39 @@ async def _connect_and_select(
     res = await imap.login(channel.imap_login, channel.imap_password)
     if res.result != "OK":
         await imap.logout()
-        raise RuntimeError(
-            f"IMAP login failed for channel {channel.id}: {res.lines!r}"
-        )
+        raise RuntimeError(f"IMAP login failed for channel {channel.id}: {res.lines!r}")
     sel = await imap.select("INBOX")
     if sel.result != "OK":
         await imap.logout()
-        raise RuntimeError(
-            f"IMAP SELECT INBOX failed: {sel.lines!r}"
-        )
+        raise RuntimeError(f"IMAP SELECT INBOX failed: {sel.lines!r}")
     return imap
+
+
+# Gmail drops about one connect in fifty (seen on staging, 2026-12-11);
+# one quick retry hides those without hiding a server that is really down.
+CONNECT_RETRY_DELAY_SECONDS = 3.0
+
+
+async def _connect_with_retry(
+    channel: EmailChannel,
+) -> aioimaplib.IMAP4_SSL | aioimaplib.IMAP4 | None:
+    for attempt in (1, 2):
+        try:
+            return await _connect_and_select(channel)
+        except TimeoutError:
+            if attempt == 1:
+                log.info("email.imap.connect_retry channel_id=%s", channel.id)
+                await asyncio.sleep(CONNECT_RETRY_DELAY_SECONDS)
+                continue
+            log.warning(
+                "email.imap.connect_failed channel_id=%s error=TimeoutError twice",
+                channel.id,
+            )
+        except (RuntimeError, OSError, aioimaplib.Abort) as exc:
+            # A wrong password does not get better on a retry.
+            log.warning("email.imap.connect_failed channel_id=%s error=%r", channel.id, exc)
+            return None
+    return None
 
 
 async def _fetch_unseen_uids(
@@ -98,7 +122,7 @@ async def _fetch_unseen_uids(
     """
     criteria = "UNSEEN"
     if since is not None:
-        criteria = f'UNSEEN SINCE {since.strftime("%d-%b-%Y")}'
+        criteria = f"UNSEEN SINCE {since.strftime('%d-%b-%Y')}"
     res = await imap.search(criteria)
     if res.result != "OK" or not res.lines:
         return []
@@ -169,29 +193,19 @@ async def fetch_inbox_once(
     if not (channel.imap_address and channel.imap_port and channel.imap_login):
         return 0
 
-    try:
-        imap = await _connect_and_select(channel)
-    except (RuntimeError, OSError, TimeoutError, aioimaplib.Abort) as exc:
-        log.warning(
-            "email.imap.connect_failed channel_id=%s error=%r",
-            channel.id,
-            exc,
-        )
+    imap = await _connect_with_retry(channel)
+    if imap is None:
         return 0
 
     ingested = 0
     try:
-        uids = await _fetch_unseen_uids(
-            imap, since=channel.imap_fetch_since
-        )
+        uids = await _fetch_unseen_uids(imap, since=channel.imap_fetch_since)
         for uid in uids:
             mail = await _fetch_one(imap, uid)
             if mail is None:
                 continue
             try:
-                msg = await process_inbound_email(
-                    session, channel=channel, inbox=inbox, mail=mail
-                )
+                msg = await process_inbound_email(session, channel=channel, inbox=inbox, mail=mail)
             except Exception:
                 log.exception(
                     "email.imap.process_failed channel_id=%s uid=%s",
@@ -205,9 +219,7 @@ async def fetch_inbox_once(
                 # AFTER successful processing — a crash mid-fetch leaves
                 # the flag clear so the retry picks the message up.
                 try:
-                    await imap.store(
-                        uid.decode("ascii"), "+FLAGS", "(\\Seen)"
-                    )
+                    await imap.store(uid.decode("ascii"), "+FLAGS", "(\\Seen)")
                 except Exception:
                     log.exception(
                         "email.imap.store_seen_failed channel_id=%s uid=%s",
