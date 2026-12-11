@@ -324,8 +324,18 @@ anota en esta sección y lo decide el dueño.
 - **Correo (2026-12-11, rama `fix/imap-reintento`):** los ~15 «connect_failed»
   diarios de la bandeja de correo 1 eran conexiones sueltas que Gmail no
   contesta (~2 %; IPv4 e IPv6 andan). Un reintento a los 3 s.
-- **Falta:** las etapas 3b a 5 (preguntas libres, acciones con permiso, el
-  Soporte).
+- **Etapa 3b, preguntas por Telegram (2026-12-11, rama
+  `feat/vigilante-preguntas`):** el dueño le pregunta al bot y el Guardián
+  responde con los datos del servidor; `/informe` y `/ayuda`. Solo su chat.
+  Detalle en `PLAN.vigilante.md` §8.
+  - **Para el agente A:** otra línea en `app/workers/scheduler.py`:
+    `cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120)`.
+- **Conector MCP (2026-12-11):** el nginx de borde de staging no pasaba
+  `/oauth/register` al backend (404 de Next): agregado (respaldo en
+  `~/backups/edge-nginx.conf.20261211`). Ahora `/mcp`, `/oauth/*`,
+  `/.well-known/oauth-*`, `/privacidad` y `/terminos` responden bien en
+  alostudio.sideradev.com. Falta el envío a los directorios oficiales (dueño).
+- **Falta:** las etapas 4 y 5 (acciones con permiso, el Soporte).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 

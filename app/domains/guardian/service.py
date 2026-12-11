@@ -58,29 +58,14 @@ def plain_summary(status: str, findings: list[dict[str, str]]) -> str:
     return "\n".join(lines)
 
 
-async def ai_summary(
-    status: str, findings: list[dict[str, str]], facts: dict[str, Any]
-) -> tuple[str, str] | None:
-    """``(summary, model)`` from Gemini, or None to fall back."""
+async def ask_gemini(system: str, text: str) -> tuple[str, str] | None:
+    """``(answer, model)`` from Gemini, or None when there is no key or it fails."""
     settings = get_settings()
     if not settings.gemini_api_key:
         return None
     payload = {
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-        "contents": [
-            {
-                "role": "user",
-                "parts": [
-                    {
-                        "text": json.dumps(
-                            {"estado": status, "hallazgos": findings, "datos": facts},
-                            ensure_ascii=False,
-                            default=str,
-                        )
-                    }
-                ],
-            }
-        ],
+        "systemInstruction": {"parts": [{"text": system}]},
+        "contents": [{"role": "user", "parts": [{"text": text}]}],
         "generationConfig": {"temperature": 0.2, "maxOutputTokens": 2048},
     }
     try:
@@ -93,13 +78,27 @@ async def ai_summary(
             resp.raise_for_status()
             data = resp.json()
         parts = data["candidates"][0]["content"]["parts"]
-        text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+        answer = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
     except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as exc:
-        log.warning("guardian.summary_failed error=%s", type(exc).__name__)
+        log.warning("guardian.gemini_failed error=%s", type(exc).__name__)
         return None
-    if not text:
+    if not answer:
         return None
-    return text, str(data.get("modelVersion") or settings.guardian_model)[:64]
+    return answer, str(data.get("modelVersion") or settings.guardian_model)[:64]
+
+
+async def ai_summary(
+    status: str, findings: list[dict[str, str]], facts: dict[str, Any]
+) -> tuple[str, str] | None:
+    """``(summary, model)`` from Gemini, or None to fall back."""
+    return await ask_gemini(
+        SYSTEM_PROMPT,
+        json.dumps(
+            {"estado": status, "hallazgos": findings, "datos": facts},
+            ensure_ascii=False,
+            default=str,
+        ),
+    )
 
 
 async def run_report(
@@ -190,6 +189,7 @@ def present(report: GuardianReport, *, with_facts: bool) -> dict[str, Any]:
 
 __all__ = [
     "ai_summary",
+    "ask_gemini",
     "list_reports",
     "plain_summary",
     "present",

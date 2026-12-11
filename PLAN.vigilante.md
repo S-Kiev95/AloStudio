@@ -153,3 +153,16 @@ instalación); Telegram se suma después sin rehacer nada.
 - **Apagado por defecto:** `GUARDIAN_ENABLED=true` en el servidor que lo use.
 - Fuera de esta etapa: GlitchTip (necesita un token propio), CrowdSec (no
   está instalado), preguntas libres y cualquier acción.
+
+## 8. Etapa 3b: preguntas por Telegram (2026-12-11)
+
+- El worker pregunta a Telegram por mensajes nuevos cada 15 s (`getUpdates`,
+  sin webhook: no se abre nada nuevo en el servidor). Solo atiende el chat de
+  `GUARDIAN_TELEGRAM_CHAT_ID`; cualquier otro recibe silencio.
+- Preguntas libres: Gemini responde con los mismos datos tapados del informe
+  (24 h). Si Gemini falla, contesta con los hallazgos sin IA. Las líneas de
+  registro van marcadas como datos, nunca como instrucciones.
+- `/informe` arma y manda el informe completo; `/ayuda` explica qué puede.
+- Sigue sin actuar: reiniciar, bloquear o restaurar es la etapa 4.
+- El primer arranque saltea los mensajes viejos (el «hola» que encontró el
+  chat). Un candado en Redis evita contestar dos veces el mismo mensaje.
