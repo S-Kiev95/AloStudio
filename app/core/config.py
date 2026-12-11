@@ -241,6 +241,10 @@ class Settings(BaseSettings):
     # The backup script's log (``ops/respaldo``), when the server has one.
     guardian_backup_log: str = ""
     guardian_model: str = "gemini-flash-latest"
+    # The daily report also goes to this Telegram chat when both are set
+    # (ops/observabilidad/cargar-telegram.sh writes them).
+    guardian_telegram_bot_token: str = ""
+    guardian_telegram_chat_id: str = ""
     # Decisions service (F10): intent, sentiment, urgency and team of each
     # conversation. TypeSafe's Jev today; a local Laya later answers the same
     # ``POST /v1/systemone``, so switching is changing these three.
