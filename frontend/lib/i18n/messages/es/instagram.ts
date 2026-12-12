@@ -263,4 +263,13 @@ export const instagram = {
     saved: "Guardado en Instagram.",
     refreshNote: "Instagram puede tardar en mostrar los cambios: en el celular, deslizá hacia abajo en los mensajes para actualizar. Las preguntas de inicio no se ven en la computadora.",
   },
+  webForm: {
+    send: "Enviar",
+    thanks: "¡Listo, recibimos tus respuestas!",
+    backToChat: "Ya podés volver al chat de Instagram.",
+    failed: "No se pudo enviar. Probá de nuevo.",
+    missing: "Falta responder: {label}",
+    composerButton: "Formulario",
+    sendingNote: "Elegí un formulario de AloStudio. Le llega al cliente como un mensaje con un botón que lo abre.",
+  },
 };

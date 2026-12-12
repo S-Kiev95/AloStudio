@@ -2634,11 +2634,22 @@ va a hacer:
    últimos 50). El menú fijo y las preguntas de inicio también
    llegan como `postback` sin mensaje nuestro: el paso 5 los suma a esa
    regla por el prefijo.
-4. **Formulario web dentro de Instagram:** un botón que abre en el
+4. ✅ **Formulario web dentro de Instagram:** un botón que abre en el
    navegador de Instagram un formulario de AloStudio (los de F20, agente A),
    con las respuestas guardadas igual que las de WhatsApp. Es lo más
-   parecido a los Flows de WhatsApp, que Instagram no tiene. Coordinar con
-   el agente A antes de tocar `app/domains/forms`.
+   parecido a los Flows de WhatsApp, que Instagram no tiene. Hecho por el
+   agente B con OK del dueño (rama `feat/f21-instagram-formulario`), sin
+   coordinar con A: en `app/domains/forms/service.py` solo se separó
+   `response_for(form, data)` de `response_from_message` (mismo
+   comportamiento). Lo nuevo vive en `app/domains/instagram/web_form.py`:
+   «Formulario» en el composer de Instagram manda el mensaje del formulario
+   con un botón-link a `/f/<token>` (página pública, sin login); el token
+   va firmado por conversación y formulario (`sign_permanent`). Lo que el
+   cliente manda entra a la conversación como su mensaje con
+   `form_response` y se guarda en `whatsapp_form_responses`
+   (`record_response`), así el informe del formulario cuenta WhatsApp e
+   Instagram juntos. Tope de 20 respuestas por formulario y conversación.
+   Las preguntas van todas en una página (se ignora `new_page`).
 5. ✅ **Preguntas de inicio** (*ice breakers*, hasta 4) y **menú fijo**
    (*persistent menu*), configurables por bandeja. Hecho (rama
    `feat/f21-instagram-menu`): tarjeta «Menú y preguntas de Instagram» en

@@ -266,4 +266,13 @@ export const instagram: Strings<typeof es> = {
     saved: "Salvo no Instagram.",
     refreshNote: "O Instagram pode demorar para mostrar as mudanças: no celular, deslize para baixo nas mensagens para atualizar. As perguntas iniciais não aparecem no computador.",
   },
+  webForm: {
+    send: "Enviar",
+    thanks: "Pronto, recebemos suas respostas!",
+    backToChat: "Você já pode voltar ao chat do Instagram.",
+    failed: "Não foi possível enviar. Tente de novo.",
+    missing: "Falta responder: {label}",
+    composerButton: "Formulário",
+    sendingNote: "Escolha um formulário do AloStudio. O cliente recebe uma mensagem com um botão que o abre.",
+  },
 };
