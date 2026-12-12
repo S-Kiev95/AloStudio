@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Megaphone, Plus, Send, Trash2 } from "lucide-react";
+import { ChevronRight, ListChecks, Megaphone, Plus, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -45,13 +45,22 @@ export function CampaignsView({ accountId }: { accountId: string }) {
       <PageHeader
         title={t("nav.campaigns")}
         actions={
-          <Link
-            href={`/accounts/${accountId}/campaigns/new`}
-            className={buttonVariants({ size: "sm" })}
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            {t("campaigns.new")}
-          </Link>
+          <div className="flex gap-2">
+            <Link
+              href={`/accounts/${accountId}/polls`}
+              className={buttonVariants({ size: "sm", variant: "secondary" })}
+            >
+              <ListChecks className="h-4 w-4" aria-hidden />
+              {t("polls.pageTitle")}
+            </Link>
+            <Link
+              href={`/accounts/${accountId}/campaigns/new`}
+              className={buttonVariants({ size: "sm" })}
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {t("campaigns.new")}
+            </Link>
+          </div>
         }
       />
 

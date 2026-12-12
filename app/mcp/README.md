@@ -100,6 +100,8 @@ client as that message, through `requires`.
 ### Campaigns
 
   * `list_campaigns()`, `get_campaign_result(campaign_id)` — read
+  * `list_polls()`, `get_poll_results(poll_id)` — read; WhatsApp polls (F20)
+    and who answered what
   * `create_campaign(title, inbox_id, contact_ids, message, scheduled_at,
     template_name?, template_language?, template_params?)` — write; one-off,
     WhatsApp needs an approved template without a file header

@@ -3,6 +3,7 @@
 import {
   CalendarClock,
   FileText,
+  ListChecks,
   Lock,
   Paperclip,
   Send,
@@ -25,6 +26,7 @@ import {
   templateHeaderReady,
 } from "@/components/whatsapp/template-header-fields";
 import { ProductPicker } from "@/components/whatsapp/product-picker";
+import { PollPicker } from "@/components/polls/poll-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
 import {
   ScheduleForm,
@@ -91,6 +93,7 @@ export function MessageComposer({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [productsOpen, setProductsOpen] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
   const [selectedTemplateName, setSelectedTemplateName] = useState("");
   const [templateVars, setTemplateVars] = useState<Record<string, string>>({});
   const [templateHeaderFile, setTemplateHeaderFile] = useState<TemplateHeaderFile | null>(null);
@@ -402,6 +405,14 @@ export function MessageComposer({
           accountId={accountId}
           displayId={displayId}
           onClose={() => setProductsOpen(false)}
+        />
+      ) : null}
+
+      {isWhatsapp && pollOpen && !windowClosed ? (
+        <PollPicker
+          accountId={accountId}
+          displayId={displayId}
+          onClose={() => setPollOpen(false)}
         />
       ) : null}
 
@@ -732,6 +743,7 @@ export function MessageComposer({
             onClick={() => {
               setProductsOpen((v) => !v);
               setTemplateOpen(false);
+              setPollOpen(false);
             }}
             aria-expanded={productsOpen}
             className={cn(
@@ -744,6 +756,28 @@ export function MessageComposer({
           >
             <ShoppingBag className="h-3.5 w-3.5" aria-hidden />
             Productos
+          </button>
+        ) : null}
+
+        {isWhatsapp && !windowClosed ? (
+          <button
+            type="button"
+            onClick={() => {
+              setPollOpen((v) => !v);
+              setProductsOpen(false);
+              setTemplateOpen(false);
+            }}
+            aria-expanded={pollOpen}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              pollOpen
+                ? "border-neon bg-focused text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+            )}
+          >
+            <ListChecks className="h-3.5 w-3.5" aria-hidden />
+            {t("polls.composerButton")}
           </button>
         ) : null}
 
