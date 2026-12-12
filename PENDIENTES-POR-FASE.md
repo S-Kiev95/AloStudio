@@ -342,8 +342,16 @@ anota en esta sección y lo decide el dueño.
   `d6f8b0c2e4a5`). Detalle en `PLAN.vigilante.md` §9.
   - **Para el agente A:** en `app/workers/scheduler.py` sumé
     `func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1)`.
-  - `alembic check` se cae comparando un `server_default` JSON
-    (`'{}'::json = '{}'`) de una tabla que no es del Guardián; no se miró.
+  - `alembic check` se caía comparando un `server_default` de una columna
+    `json` (Postgres no tiene `=` para `json`). **Arreglado (2026-12-11, rama
+    `fix/alembic-check-json`):** `alembic/env.py` compara esos como texto.
+    Ahora el chequeo corre entero y muestra una deriva vieja entre modelos y
+    base, que no es del Guardián: 7 tablas sin modelo (`sla_policies`,
+    `applied_slas`, `audits`, `message_embeddings`, tres de respuestas de
+    Instagram), 65 índices de la base que los modelos no declaran, 7 fechas
+    sin zona y 6 restricciones únicas. **No tocar a ciegas:** un
+    `alembic revision --autogenerate` hoy propondría borrar esas tablas.
+    Cada una necesita decidir si se declara en el modelo o se borra.
   - Probada en staging el 2026-12-11 desde Telegram: un reinicio cancelado y
     una prueba de restauración confirmada (44 s, conteos iguales).
 - **Prueba mensual y panel (2026-12-11, rama `feat/vigilante-prueba-y-panel`):**
