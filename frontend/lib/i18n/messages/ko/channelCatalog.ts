@@ -37,6 +37,13 @@ export const channelCatalog: Strings<typeof es> = {
     smtpPassword: "SMTP 비밀번호",
     smtpStarttls: "보안 SMTP 연결 (STARTTLS)",
   },
+  gmail: {
+    blurb: "앱 비밀번호로 Gmail 계정을 연결합니다. 서버나 포트 설정이 필요 없습니다.",
+    address: "Gmail 주소",
+    appPassword: "앱 비밀번호",
+    appPasswordHelp: "Gmail 비밀번호가 아니라 Google이 발급하는 16자입니다. 2단계 인증이 켜져 있어야 합니다. 회사 계정(Google Workspace)이라면 관리자가 허용해야 합니다.",
+    appPasswordLink: "Google에서 앱 비밀번호 만들기",
+  },
   web: {
     blurb: "웹사이트에 넣는 채팅.",
     siteUrl: "사이트 URL",

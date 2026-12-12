@@ -34,6 +34,13 @@ export const channelCatalog = {
     smtpPassword: "Contraseña SMTP",
     smtpStarttls: "Conexión segura SMTP (STARTTLS)",
   },
+  gmail: {
+    blurb: "Tu cuenta de Gmail con una contraseña de aplicación. Sin servidores ni puertos.",
+    address: "Tu dirección de Gmail",
+    appPassword: "Contraseña de aplicación",
+    appPasswordHelp: "No es tu contraseña de Gmail: son 16 letras que te da Google. Hace falta tener prendida la verificación en dos pasos. Si la cuenta es de una empresa (Google Workspace), el administrador tiene que permitirlo.",
+    appPasswordLink: "Crear una contraseña de aplicación en Google",
+  },
   web: {
     blurb: "Chat embebido para tu sitio web.",
     siteUrl: "URL del sitio",
