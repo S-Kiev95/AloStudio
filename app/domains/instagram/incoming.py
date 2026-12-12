@@ -53,7 +53,7 @@ Deferred:
     ``story_mention`` into a concrete type from the downloaded content-type.
   * Story replies (``message.reply_to.story``).
   * Reactions.
-  * Postbacks / quick_replies — same as Messenger.
+  * Postbacks — same as Messenger. Quick replies are read (F21).
   * Watermark-based bulk read (``messaging.read.watermark`` to mark
     every message before T as read).
 """
@@ -96,6 +96,7 @@ from app.domains.inboxes.models import (
     Inbox,
     InstagramChannel,
 )
+from app.domains.instagram import quick_replies
 from app.domains.instagram.graph import fetch_contact_name, graph_host
 from app.domains.instagram.media import (
     delete_stored_ig_media,
@@ -258,9 +259,7 @@ async def _resolve_channel(
     """Look up the InstagramChannel + Inbox by IG id."""
     channel = (
         await session.exec(
-            select(InstagramChannel).where(
-                InstagramChannel.instagram_id == instagram_id
-            )
+            select(InstagramChannel).where(InstagramChannel.instagram_id == instagram_id)
         )
     ).first()
     if channel is None:
@@ -418,16 +417,12 @@ async def _process_unsent_event(
     ).first()
     if msg is None:
         return None
-    attachments = await session.exec(
-        select(Attachment).where(Attachment.message_id == msg.id)
-    )
+    attachments = await session.exec(select(Attachment).where(Attachment.message_id == msg.id))
     for attachment in attachments.all():
         if attachment.external_url:
             await delete_stored_ig_media(attachment.external_url)
         await session.delete(attachment)
-    return await soft_delete_message(
-        session, message=msg, deleted_content=UNSENT_CONTENT
-    )
+    return await soft_delete_message(session, message=msg, deleted_content=UNSENT_CONTENT)
 
 
 # ---------------------------------------------------------------------------
@@ -505,26 +500,18 @@ async def _process_message_event(
         return None
 
     if message_block.get("is_deleted"):
-        return await _process_unsent_event(
-            session, account_id=channel.account_id, mid=str(mid)
-        )
+        return await _process_unsent_event(session, account_id=channel.account_id, mid=str(mid))
 
     is_echo = bool(message_block.get("is_echo"))
     # Our own send coming back: the send records it. Storing it here too
     # would race that send for the same ``source_id``.
-    if is_echo and str(message_block.get("app_id") or "") == str(
-        get_settings().meta_app_id or "-"
-    ):
+    if is_echo and str(message_block.get("app_id") or "") == str(get_settings().meta_app_id or "-"):
         return None
     sender_block = event.get("sender") or {}
     recipient_block = event.get("recipient") or {}
 
     # Echoes: IGSID lives in ``recipient``. Inbound: in ``sender``.
-    igsid = (
-        recipient_block.get("id")
-        if is_echo
-        else sender_block.get("id")
-    )
+    igsid = recipient_block.get("id") if is_echo else sender_block.get("id")
     igsid = str(igsid or "")
     if not igsid:
         return None
@@ -543,9 +530,7 @@ async def _process_message_event(
 
     body = str(message_block.get("text") or "")
     if not body and _all_ig_attachments_unsupported(message_block):
-        log.info(
-            "instagram.inbound.skip reason=unsupported_attachments mid=%s", mid
-        )
+        log.info("instagram.inbound.skip reason=unsupported_attachments mid=%s", mid)
         return None
 
     # Resolve the media before touching the DB: an event that yields neither
@@ -561,9 +546,7 @@ async def _process_message_event(
         log.info("instagram.inbound.skip reason=nothing_to_store mid=%s", mid)
         return None
 
-    contact = await find_or_create_ig_contact(
-        session, account_id=channel.account_id, igsid=igsid
-    )
+    contact = await find_or_create_ig_contact(session, account_id=channel.account_id, igsid=igsid)
     await _name_contact(session, contact=contact, channel=channel, igsid=igsid)
     await enqueue_first_fetch(contact)
     contact_inbox = await ContactInboxBuilder(
@@ -572,20 +555,25 @@ async def _process_message_event(
         inbox=inbox,
         source_id=igsid,
     ).perform()
-    conversation = await find_or_create_ig_conversation(
-        session, contact_inbox=contact_inbox
-    )
+    conversation = await find_or_create_ig_conversation(session, contact_inbox=contact_inbox)
     # Ad attribution — only on genuine inbound; an echo is our own outgoing
     # message coming back and never carries a referral.
-    if not is_echo and stamp_conversation(
-        conversation, parse_messenger_referral(event)
-    ):
+    if not is_echo and stamp_conversation(conversation, parse_messenger_referral(event)):
         session.add(conversation)
         from app.domains.crm.origin import stamp_from_referral
 
         await stamp_from_referral(session, conversation)
 
     message_type = "outgoing" if is_echo else "incoming"
+    content_attributes: dict[str, Any] | None = None
+    if is_echo:
+        # Someone else on the account already sent it; don't send it again.
+        content_attributes = {"external_echo": True}
+    else:
+        # F21: the contact tapped one of our quick replies.
+        tapped = quick_replies.answer_from_event(message_block)
+        if tapped is not None:
+            content_attributes = {quick_replies.ANSWER_KEY: tapped}
 
     try:
         # A savepoint, so losing the race below rolls back only this insert
@@ -599,8 +587,7 @@ async def _process_message_event(
                     message_type=message_type,
                     source_id=str(mid),
                     attachments=attachments or None,
-                    # Someone else on the account already sent it; don't send it again.
-                    content_attributes={"external_echo": True} if is_echo else None,
+                    content_attributes=content_attributes,
                 ),
                 user_id=None,
             )

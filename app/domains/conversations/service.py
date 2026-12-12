@@ -1106,6 +1106,13 @@ async def create_message(
         additional_attrs["template_params"] = params.template_params
 
     content_attrs = dict(params.content_attributes or {})
+    if "quick_replies" in content_attrs:
+        # F21: buttons under an Instagram text; refused here, not by Meta.
+        from app.domains.instagram.quick_replies import normalize as normalize_quick_replies
+
+        content_attrs["quick_replies"] = normalize_quick_replies(
+            content_attrs["quick_replies"], content=params.content
+        )
     if params.external_created_at is not None:
         content_attrs["external_created_at"] = params.external_created_at.isoformat()
 

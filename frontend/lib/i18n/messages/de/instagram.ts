@@ -199,4 +199,15 @@ export const instagram: Strings<typeof es> = {
     failed: "Fehlgeschlagen",
     deleted: "Gelöscht",
   },
+  buttons: {
+    composerButton: "Schaltflächen",
+    title: "Schaltflächen unter der Nachricht",
+    hint: "Bis zu 13, je bis zu 20 Zeichen. Der Kunde tippt eine an, statt zu schreiben.",
+    placeholder: "Option {n}",
+    add: "Schaltfläche hinzufügen",
+    remove: "{option} entfernen",
+    close: "Schließen",
+    needsText: "Schreiben Sie den Text über den Schaltflächen.",
+    tapped: "Hat eine Schaltfläche angetippt",
+  },
 };

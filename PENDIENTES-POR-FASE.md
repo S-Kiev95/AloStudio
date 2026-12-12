@@ -203,6 +203,7 @@ anota en esta sección y lo decide el dueño.
 | F18 Predicciones con ML | B | **Etapas 1 a 10 hechas (2026-11-30 a 2026-12-06):** conversaciones por día y por hora con TimesFM 2.5, aciertos y redes, gasto a fin de mes, días fuera de lo normal, resumen en palabras, espera de la primera respuesta, mañana y el fin de semana, y respuestas a campañas; etapas 9 y 10 (2026-12-06): cuánto rinde una publicación nueva y la mejor hora para publicar, con el historial de Instagram. Faltan turnos, Meta Ads y contactos que se enfrían (casi todo espera datos de CTC); detalle abajo |
 | F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. **Paso 7 (2026-12-05, en develop y staging):** las consultas se borran a los 12 meses, y Ajustes → Exportar datos arma un ZIP con una planilla por tabla de la cuenta (y los archivos si se piden), para administradores y también sin plan pago; se descarga 7 días. Probado en staging con y sin archivos (Demo Co: 59 tablas y 179 archivos). Falta: cargar los topes en los productos de Polar producción. Tesseract instalado en staging; en CTC falta al llevarlo. Plan en `PLAN.fases-futuras.md` |
 | F20 Encuestas y sorteos | A | Idea del dueño (2026-12-08); la toma el agente A (2026-12-11). **Encuestas con botones en develop y staging (2026-12-12, merge `22cc5ac`, migración `e7a9c1d3f5b7`, respaldo `~/backups/alostudio-antes-encuestas-20261212-0330.dump`):** una pregunta con 2 a 10 opciones que sale en el chat de WhatsApp como botones (hasta 3) o lista (más de 3), botón «Encuesta» en la bandeja, la respuesta de cada contacto guardada (una por encuesta; si contesta de nuevo la reemplaza) y, si se pide, copiada a un atributo del contacto; página Campañas → Encuestas con resultados, quién contestó y exportación CSV/Excel (solo administradores); herramientas MCP `list_polls` y `get_poll_results`; en la exportación de datos de la cuenta; migración `e7a9c1d3f5b7`. **Segunda parte en develop y staging (2026-12-12, merge `6da0503b`, sin migración, respaldo `~/backups/alostudio-antes-encuestas-plantilla-20261212-0349.dump`):** fuera de las 24 h, una campaña de WhatsApp lleva la encuesta en su plantilla si sus botones de respuesta rápida son las opciones (mismo orden); cada botón sale con su payload y el toque queda como respuesta; el formulario de campañas ofrece las encuestas que coinciden o crear una con esos botones; `create_campaign` del MCP acepta `poll_id` y `list_whatsapp_templates` muestra los botones. Falta: probar con Meta real (las plantillas necesitan la tarjeta de Skiev Dev). **Tercera parte en develop y staging (2026-12-12, merge `a702e548`, migración `f8b0d2e4a6c8`, respaldo `~/backups/alostudio-antes-formularios-20261212-1722.dump`):** formularios de WhatsApp (Flows) de una o más páginas, con texto corto y largo, número, correo, teléfono, fecha, una opción y varias opciones (hasta 30 preguntas, 20 por página y 10 páginas); página Campañas → Formularios para armarlos, verlos con la vista previa de Meta y ver lo que mandó cada contacto (exportación CSV/Excel, solo administradores); botón «Formulario» en la bandeja dentro de las 24 h y, fuera, botón de formulario en las plantillas; cada envío queda guardado (no se reemplaza) y, si se pide, una respuesta se copia a un atributo del contacto; Meta publica el formulario la primera vez que se manda (solo con negocios verificados) y al borrarlo lo retira (no se borra mientras una plantilla lo abre o si Meta no lo retira, para no perder lo que manden); lo que Meta crea se guarda en el momento, así un reintento no duplica formularios en Meta; herramientas MCP `list_forms` y `get_form_results`, y `list_whatsapp_templates` marca las plantillas que abren uno (`opens_form`); en la exportación de datos. Meta real aceptó el JSON de un formulario con los 8 tipos de pregunta (borrador sin errores, borrado enseguida). Falta: publicar y mandar uno con Meta real: en staging, la bandeja 1 (cuenta Demo Co, negocio Skiev Dev) está verificada y la 14 (negocio Ingenia Labs) no, así que con la 14 solo anda la vista previa; hace falta un contacto de prueba, y fuera de las 24 h también la tarjeta. Después, sorteos (con la opción de que completar una encuesta o un formulario sea una forma de participar, idea del dueño del 2026-12-12; antes, revisar las reglas de Meta y de Uruguay) |
+| F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Paso 1, respuestas rápidas (botones), hecho en su rama |
 
 ### Reglas para no pisarse
 
@@ -2564,6 +2565,50 @@ Detalle en `PLAN.i18n.md`.
   historia); todo espera datos de alguna cuenta que los tenga, ya no de CTC.
 
 ---
+
+## F21. Mensajes especiales de Instagram (agente B)
+
+Pedida por el dueño el 2026-12-12. Hoy Instagram manda y recibe texto,
+fotos, videos, audios y archivos, y responde comentarios por privado. Lo
+que la API de mensajes de Instagram permite y falta, en el orden en que se
+va a hacer:
+
+1. **Respuestas rápidas** (*quick replies*): hasta 13 botones de hasta 20
+   caracteres debajo de un texto; el toque vuelve como mensaje del cliente
+   con su `payload`. **Hecho (2026-12-12, rama
+   `feat/f21-instagram-respuestas-rapidas`):** botón «Botones» en la
+   bandeja de Instagram (no en notas privadas), que agrega hasta 13
+   opciones debajo del texto; se guardan en
+   `content_attributes.quick_replies` y el envío las manda como
+   `quick_replies` (`instagram/quick_replies.py`). Lo que Meta rechazaría
+   (más de 13, más de 20 caracteres, sin texto) da 422 antes de mandarlo.
+   El toque del cliente llega como su mensaje con
+   `content_attributes.quick_reply.payload` y la burbuja dice «Tocó un
+   botón». 7 idiomas. Se llaman «Botones» en la bandeja porque «Respuestas
+   rápidas» ya es el nombre de las respuestas guardadas. Falta: probarlo
+   con Meta real, y que la IA del agente A pueda mandarlos (anotarle).
+2. **Mensaje con botones** (*button template*): texto con hasta 3 botones
+   que abren un link o mandan una respuesta.
+3. **Tarjetas y carrusel** (*generic template*): hasta 10 tarjetas con foto,
+   título, subtítulo y hasta 3 botones cada una.
+4. **Formulario web dentro de Instagram:** un botón que abre en el
+   navegador de Instagram un formulario de AloStudio (los de F20, agente A),
+   con las respuestas guardadas igual que las de WhatsApp. Es lo más
+   parecido a los Flows de WhatsApp, que Instagram no tiene. Coordinar con
+   el agente A antes de tocar `app/domains/forms`.
+5. **Preguntas de inicio** (*ice breakers*, hasta 4) y **menú fijo**
+   (*persistent menu*), configurables por bandeja.
+6. **Reacciones:** recibirlas y mostrarlas sobre el mensaje, y mandarlas.
+7. **Respuestas a historias:** mostrar a qué historia respondió el cliente
+   (`reply_to.story`).
+8. **«Escribiendo…»** (`sender_action: typing_on`) mientras responde la IA.
+9. **Responder hasta 7 días** con la etiqueta `HUMAN_AGENT`: necesita que
+   Meta apruebe el permiso «Human Agent» en la app (dueño).
+10. **Tarjeta de producto** (*product template*) del catálogo de Meta:
+    necesita el catálogo conectado a la cuenta de Instagram.
+
+Lo mismo sirve casi sin cambios para Messenger (Facebook): misma API de
+envío. Se suma cuando cada tipo ande en Instagram.
 
 ## Pendientes sueltos (no son de una fase)
 

@@ -389,6 +389,8 @@ export type SendMessageInput = {
   templateParams?: MessageTemplateParams;
   /** The AI suggestion this message started from (shadow mode, 2b). */
   aiReplyId?: number;
+  /** Instagram only (F21): buttons under the text. */
+  quickReplies?: string[];
 };
 
 export type PendingMessage = {
@@ -423,7 +425,13 @@ export function useSendMessage(accountId: string, displayId: number) {
           cc_emails: input.ccEmails || undefined,
           bcc_emails: input.bccEmails || undefined,
           template_params: input.templateParams || undefined,
-          content_attributes: input.aiReplyId ? { ai_reply_id: input.aiReplyId } : undefined,
+          content_attributes:
+            input.aiReplyId || input.quickReplies?.length
+              ? {
+                  ...(input.aiReplyId ? { ai_reply_id: input.aiReplyId } : {}),
+                  ...(input.quickReplies?.length ? { quick_replies: input.quickReplies } : {}),
+                }
+              : undefined,
         }),
       }),
     onSuccess: async (message) => {

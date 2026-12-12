@@ -6,6 +6,7 @@ import {
   FileText,
   ListChecks,
   Lock,
+  MousePointerClick,
   Paperclip,
   Send,
   ShoppingBag,
@@ -28,6 +29,10 @@ import {
 } from "@/components/whatsapp/template-header-fields";
 import { ProductPicker } from "@/components/whatsapp/product-picker";
 import { PollPicker } from "@/components/polls/poll-picker";
+import {
+  QuickRepliesEditor,
+  cleanQuickReplies,
+} from "@/components/instagram/quick-replies";
 import { FormPicker } from "@/components/whatsapp-forms/form-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
 import {
@@ -97,6 +102,8 @@ export function MessageComposer({
   const [productsOpen, setProductsOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  // Instagram (F21): buttons under the next message; null = editor closed.
+  const [buttons, setButtons] = useState<string[] | null>(null);
   const [selectedTemplateName, setSelectedTemplateName] = useState("");
   const [templateVars, setTemplateVars] = useState<Record<string, string>>({});
   const [templateHeaderFile, setTemplateHeaderFile] = useState<TemplateHeaderFile | null>(null);
@@ -127,6 +134,7 @@ export function MessageComposer({
   const inboxId = inboxIdProp ?? conv.data?.inbox_id ?? null;
   const canReply = canReplyProp ?? conv.data?.can_reply ?? true;
   const isWhatsapp = channel === "Channel::Whatsapp";
+  const isInstagram = channel === "Channel::Instagram";
   const windowClosed = isWhatsapp && !canReply;
   // WhatsApp free text can only be scheduled before the window closes.
   const textUntil = isWhatsapp ? (conv.data?.schedule_text_until ?? null) : undefined;
@@ -266,12 +274,17 @@ export function MessageComposer({
     if (windowClosed && !isPrivate) return;
     const text = content.trim();
     if ((!text && attachments.length === 0) || uploading) return;
+    const quickReplies =
+      isInstagram && !isPrivate && buttons ? cleanQuickReplies(buttons) : [];
+    // Instagram shows the buttons only under a text.
+    if (quickReplies.length > 0 && !text) return;
     // The thread shows it right away (and keeps it if it fails), so the box
     // is free for the next message.
     send.mutate({
       content: text || undefined,
       isPrivate,
       aiReplyId: !isPrivate && aiReplyId ? aiReplyId : undefined,
+      quickReplies: quickReplies.length ? quickReplies : undefined,
       attachments: attachments.length
         ? attachments.map((a) => ({
             external_url: a.external_url,
@@ -280,6 +293,7 @@ export function MessageComposer({
         : undefined,
     });
     setContent("");
+    if (quickReplies.length) setButtons(null);
     if (!isPrivate) setAiReplyId(null);
     setPickerOpen(false);
     attachments.forEach(
@@ -408,6 +422,15 @@ export function MessageComposer({
           accountId={accountId}
           displayId={displayId}
           onClose={() => setProductsOpen(false)}
+        />
+      ) : null}
+
+      {isInstagram && buttons !== null && !isPrivate ? (
+        <QuickRepliesEditor
+          options={buttons}
+          onChange={setButtons}
+          onClose={() => setButtons(null)}
+          missingText={cleanQuickReplies(buttons).length > 0 && !content.trim()}
         />
       ) : null}
 
@@ -814,6 +837,24 @@ export function MessageComposer({
           >
             <ClipboardList className="h-3.5 w-3.5" aria-hidden />
             {t("whatsappForms.composerButton")}
+          </button>
+        ) : null}
+
+        {isInstagram && !isPrivate ? (
+          <button
+            type="button"
+            onClick={() => setButtons((v) => (v === null ? ["", ""] : null))}
+            aria-expanded={buttons !== null}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              buttons !== null
+                ? "border-neon bg-focused text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+            )}
+          >
+            <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
+            {t("instagram.buttons.composerButton")}
           </button>
         ) : null}
 
