@@ -761,6 +761,10 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
   comentarios ya entran a la Bandeja); se junta la lista sin repetidos; al
   cerrar, el sistema elige al azar y guarda cómo eligió (semilla, lista y
   hora) para poder mostrarlo; se le avisa al ganador por el chat.
+  **Opcional (idea del dueño, 2026-12-12):** que completar una encuesta o
+  un formulario de F20 sea otra forma de participar, para que más clientes
+  contesten. Se elige al armar el sorteo; la chance no depende de lo que
+  contesten, y entra en la revisión de reglas de abajo.
 - **Antes de construir sorteos:** revisar las reglas de Meta para
   concursos y promociones en WhatsApp e Instagram, y si en Uruguay un
   sorteo promocional necesita autorización. No está confirmado; averiguarlo
