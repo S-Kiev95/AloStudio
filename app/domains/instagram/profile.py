@@ -38,9 +38,16 @@ MENU_TITLE_MAX = 30
 _TIMEOUT = httpx.Timeout(20.0, connect=10.0)
 
 
-def is_ours(payload: str) -> bool:
-    """A tap on our ice breakers or menu: the customer's, not our own."""
-    return payload.startswith((ICE_BREAKER_PREFIX, MENU_PREFIX))
+def is_ours(payload: str, instagram_id: str) -> bool:
+    """A tap on this account's ice breakers or menu: the customer's.
+
+    The payload names the account, because two of our accounts can talk to
+    each other: when one taps the other's menu, Meta tells both, and only
+    the account that owns the menu should take it as a customer's tap.
+    """
+    return payload.startswith(
+        (f"{ICE_BREAKER_PREFIX}{instagram_id}:", f"{MENU_PREFIX}{instagram_id}:")
+    )
 
 
 def _unprocessable(message: str) -> ChatwootHTTPException:
@@ -93,7 +100,7 @@ def normalize(body: ProfileIn) -> tuple[list[str], list[dict[str, str]]]:
     return questions, menu
 
 
-def for_meta(questions: list[str], menu: list[dict[str, str]]) -> dict[str, Any]:
+def for_meta(questions: list[str], menu: list[dict[str, str]], instagram_id: str) -> dict[str, Any]:
     """The ``messenger_profile`` body for both properties."""
     return {
         "platform": "instagram",
@@ -101,7 +108,8 @@ def for_meta(questions: list[str], menu: list[dict[str, str]]) -> dict[str, Any]
             {
                 "locale": "default",
                 "call_to_actions": [
-                    {"question": q, "payload": f"{ICE_BREAKER_PREFIX}{q}"} for q in questions
+                    {"question": q, "payload": f"{ICE_BREAKER_PREFIX}{instagram_id}:{q}"}
+                    for q in questions
                 ],
             }
         ],
@@ -114,7 +122,7 @@ def for_meta(questions: list[str], menu: list[dict[str, str]]) -> dict[str, Any]
                     else {
                         "type": "postback",
                         "title": m["title"],
-                        "payload": f"{MENU_PREFIX}{m['title']}",
+                        "payload": f"{MENU_PREFIX}{instagram_id}:{m['title']}",
                     }
                     for m in menu
                 ],
@@ -234,7 +242,7 @@ async def update_profile(
     params = {"access_token": channel.access_token}
     if host != "graph.instagram.com":
         params["platform"] = "instagram"
-    full = for_meta(questions, menu)
+    full = for_meta(questions, menu, str(channel.instagram_id))
     to_set: dict[str, Any] = {"platform": "instagram"}
     to_delete: list[str] = []
     for key, has in (("ice_breakers", questions), ("persistent_menu", menu)):

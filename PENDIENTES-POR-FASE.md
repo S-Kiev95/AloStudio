@@ -2649,6 +2649,15 @@ va a hacer:
    llevan prefijo (`ib:` / `menu:`), así el toque cuenta como del cliente
    (regla del paso 3). Meta no muestra las preguntas en la computadora, y
    los cambios tardan: en el celular hay que refrescar los mensajes.
+   **Probado con Meta real el 2026-12-12** (celular por depuración
+   inalámbrica): el menú de ctcsalto_demobot aparece en el chat con sus
+   dos opciones y el toque de «Hablar con alguien» llegó a su bandeja. Como
+   s_kiev995 también es nuestra, el toque entró además en su bandeja como
+   de cliente: ahora las respuestas llevan el id de la cuenta
+   (`menu:{instagram_id}:…`) y cada cuenta reconoce solo su menú (rama
+   `fix/f21-menu-propio`). Hay que volver a guardar el menú de las bandejas
+   que ya lo tenían. Las preguntas de inicio no se probaron en el celular:
+   solo aparecen en un chat nuevo.
 6. **Reacciones:** recibirlas y mostrarlas sobre el mensaje, y mandarlas.
 7. **Respuestas a historias:** mostrar a qué historia respondió el cliente
    (`reply_to.story`).
