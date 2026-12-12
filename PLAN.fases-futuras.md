@@ -87,6 +87,16 @@ Slack y Twitch. Detalle de cada app en `HANDOFF-apps-redes-sociales.md`
   publicaciones (`app/domains/publishing/adapters/`), igual que Instagram,
   Facebook y Threads, con métricas en Estadísticas.
 - X cobra por uso: entra en F6.
+- **A futuro: sitio web de la empresa en `sidera.com`** (anotado
+  2026-12-11). TikTok lo espera: el registro de desarrollador en
+  business-api.tiktok.com (cuenta ezequiel@sidera.com) tiene el paso 1
+  hecho y el paso 2 pide el sitio. Alcanza con una página provisoria en ese
+  mismo dominio, para no cambiar después la URL en TikTok: qué hace la
+  empresa, contacto, y política de privacidad y términos de uso (TikTok
+  los revisa; se pueden partir de las páginas legales de staging). Nada de
+  «en construcción». Publicarla en Hostinger, si el plan incluye hosting,
+  o en Cloudflare Pages o GitHub Pages; después se reemplaza por el sitio
+  definitivo.
 
 ## F4. Herramientas que le faltan al MCP
 
