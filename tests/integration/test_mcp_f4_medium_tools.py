@@ -256,6 +256,9 @@ async def test_whatsapp_campaign_needs_a_template_and_own_contacts(mcp_session):
         assert _body(await client.call_tool("list_polls", {}))["polls"] == []
         with pytest.raises(ToolError):
             await client.call_tool("get_poll_results", {"poll_id": 999999})
+        assert _body(await client.call_tool("list_forms", {}))["forms"] == []
+        with pytest.raises(ToolError):
+            await client.call_tool("get_form_results", {"form_id": 999999})
 
 
 async def test_publishing_presets_and_networks(mcp_session):

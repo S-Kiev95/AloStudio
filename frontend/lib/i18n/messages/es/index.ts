@@ -12,6 +12,7 @@ import { core } from "./core";
 import { companies } from "./companies";
 import { quotes } from "./quotes";
 import { polls } from "./polls";
+import { whatsappForms } from "./whatsappForms";
 import { activities } from "./activities";
 import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
@@ -87,6 +88,7 @@ export const es = {
   companies,
   quotes,
   polls,
+  whatsappForms,
   activities,
   metaCatalog,
   calls,

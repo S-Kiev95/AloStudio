@@ -46,6 +46,7 @@ from app.domains.media_library import service as media_svc
 from app.domains.whatsapp.template_processor import (
     FILE_HEADERS,
     find_approved_template,
+    flow_buttons,
     header_format,
     quick_replies,
 )
@@ -415,7 +416,8 @@ def register(mcp: FastMCP) -> None:
         ``header`` (TEXT, IMAGE, VIDEO, DOCUMENT or null). Only approved ones
         without a file header can be sent here (send_whatsapp_template).
         ``quick_replies`` are its quick-reply buttons: a campaign can send it
-        as a poll whose options are those, in order (create_campaign)."""
+        as a poll whose options are those, in order (create_campaign).
+        ``opens_form`` says it has a button that opens a WhatsApp form."""
         await ensure_inbox_visible(inbox_id)
         channel = await _whatsapp_channel(inbox_id)
         templates = []
@@ -432,6 +434,7 @@ def register(mcp: FastMCP) -> None:
                     "variables": body.count("{{"),
                     "header": header_format(tpl),
                     "quick_replies": [text for _, text in quick_replies(tpl)],
+                    "opens_form": bool(flow_buttons(tpl)),
                 }
             )
         return {"inbox_id": inbox_id, "templates": templates}

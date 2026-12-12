@@ -47,7 +47,8 @@ client as that message, through `requires`.
   * `send_message(conversation_id, content?, private=false, attachments?)`
     — write; `attachments: [{"url": "https://…", "file_type": "image"}]`
   * `list_whatsapp_templates(inbox_id)` — read, approved ones only, with
-    their `header` (TEXT, IMAGE, VIDEO, DOCUMENT)
+    their `header` (TEXT, IMAGE, VIDEO, DOCUMENT), `quick_replies` and
+    `opens_form` (a button opens a WhatsApp form)
   * `send_whatsapp_template(conversation_id, name, language, body_params?)`
     — write; the way to write after WhatsApp's 24 h window (not templates
     with a file header: their file is picked in the inbox)
@@ -102,6 +103,8 @@ client as that message, through `requires`.
   * `list_campaigns()`, `get_campaign_result(campaign_id)` — read
   * `list_polls()`, `get_poll_results(poll_id)` — read; WhatsApp polls (F20)
     and who answered what
+  * `list_forms()`, `get_form_results(form_id)` — read; WhatsApp forms (F20,
+    WhatsApp Flows) and every submission
   * `create_campaign(title, inbox_id, contact_ids, message, scheduled_at,
     template_name?, template_language?, template_params?, poll_id?)` — write; one-off,
     WhatsApp needs an approved template without a file header

@@ -711,6 +711,11 @@ async def create_template(
     language = str(payload.get("language") or "").strip()
     if not language:
         raise _unprocessable("Falta el idioma (por ejemplo es o es_AR).")
+    from app.domains.forms.service import template_buttons
+
+    components = await template_buttons(
+        session, channel=channel, components=_check_components(payload.get("components"))
+    )
     body = await _graph_call(
         channel,
         "POST",
@@ -719,7 +724,7 @@ async def create_template(
             "name": name,
             "category": category,
             "language": language,
-            "components": _check_components(payload.get("components")),
+            "components": components,
         },
     )
     await sync_templates(session, channel=channel)
@@ -736,11 +741,18 @@ async def edit_template(
     """Change an existing template's components (and category). Meta sends
     it back to review; an approved one can be edited a few times a day."""
     _waba(channel)
-    body: dict[str, Any] = {"components": _check_components(payload.get("components"))}
+    from app.domains.forms.service import template_buttons
+
     category = payload.get("category")
+    if category and str(category).upper() not in TEMPLATE_CATEGORIES:
+        raise _unprocessable("La categoría es MARKETING, UTILITY o AUTHENTICATION.")
+    # Checked before: a form button publishes its form on Meta.
+    body: dict[str, Any] = {
+        "components": await template_buttons(
+            session, channel=channel, components=_check_components(payload.get("components"))
+        )
+    }
     if category:
-        if str(category).upper() not in TEMPLATE_CATEGORIES:
-            raise _unprocessable("La categoría es MARKETING, UTILITY o AUTHENTICATION.")
         body["category"] = str(category).upper()
     result = await _graph_call(channel, "POST", template_id, json=body)
     await sync_templates(session, channel=channel)
