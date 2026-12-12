@@ -199,4 +199,15 @@ export const instagram: Strings<typeof es> = {
     failed: "실패",
     deleted: "삭제됨",
   },
+  buttons: {
+    composerButton: "버튼",
+    title: "메시지 아래 버튼",
+    hint: "최대 13개, 각 20자까지. 고객이 입력 대신 하나를 누릅니다.",
+    placeholder: "선택지 {n}",
+    add: "버튼 추가",
+    remove: "{option} 삭제",
+    close: "닫기",
+    needsText: "버튼 위에 들어갈 텍스트를 작성하세요.",
+    tapped: "버튼을 눌렀습니다",
+  },
 };

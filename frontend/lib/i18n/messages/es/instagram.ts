@@ -196,4 +196,15 @@ export const instagram = {
     failed: "Falló",
     deleted: "Eliminado",
   },
+  buttons: {
+    composerButton: "Botones",
+    title: "Botones debajo del mensaje",
+    hint: "Hasta 13, de hasta 20 caracteres. El cliente toca uno en vez de escribir.",
+    placeholder: "Opción {n}",
+    add: "Agregar botón",
+    remove: "Quitar {option}",
+    close: "Cerrar",
+    needsText: "Escribí el texto que va arriba de los botones.",
+    tapped: "Tocó un botón",
+  },
 };

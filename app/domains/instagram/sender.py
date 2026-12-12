@@ -35,6 +35,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.domains.conversations.models import Attachment, Message
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import InstagramChannel
+from app.domains.instagram import quick_replies
 from app.domains.instagram.graph import graph_base, meta_error_text
 
 log = logging.getLogger(__name__)
@@ -161,9 +162,11 @@ async def send_text_message_instagram(
         "recipient": {"id": to_igsid},
         "message": {"text": message.content or ""},
     }
-    return await _post_send(
-        session, channel=channel, message=message, body=body
-    )
+    # F21: options shown as buttons under the text.
+    options = (message.content_attributes or {}).get(quick_replies.KEY)
+    if isinstance(options, list) and options:
+        body["message"]["quick_replies"] = quick_replies.for_meta([str(o) for o in options])
+    return await _post_send(session, channel=channel, message=message, body=body)
 
 
 async def send_attachment_message_instagram(
@@ -184,8 +187,7 @@ async def send_attachment_message_instagram(
         return False
     if attachment.id is None or not attachment.external_url:
         log.warning(
-            "instagram.send.skip reason=attachment_without_blob channel_id=%s "
-            "message_id=%s",
+            "instagram.send.skip reason=attachment_without_blob channel_id=%s message_id=%s",
             channel.id,
             message.id,
         )
@@ -205,9 +207,7 @@ async def send_attachment_message_instagram(
             }
         },
     }
-    return await _post_send(
-        session, channel=channel, message=message, body=body
-    )
+    return await _post_send(session, channel=channel, message=message, body=body)
 
 
 @dataclass

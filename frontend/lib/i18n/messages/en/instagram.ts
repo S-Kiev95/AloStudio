@@ -199,4 +199,15 @@ export const instagram: Strings<typeof es> = {
     failed: "Failed",
     deleted: "Deleted",
   },
+  buttons: {
+    composerButton: "Buttons",
+    title: "Buttons under the message",
+    hint: "Up to 13, up to 20 characters each. The customer taps one instead of typing.",
+    placeholder: "Option {n}",
+    add: "Add button",
+    remove: "Remove {option}",
+    close: "Close",
+    needsText: "Write the text that goes above the buttons.",
+    tapped: "Tapped a button",
+  },
 };
