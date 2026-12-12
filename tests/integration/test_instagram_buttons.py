@@ -102,36 +102,103 @@ async def test_buttons_meta_would_refuse_are_refused_here(db_session) -> None:
     assert msg.content_attributes["instagram_buttons"] == [{"title": "Sí"}]
 
 
-async def test_the_tap_on_a_button_comes_back(db_session) -> None:
-    await seed_inbound(db_session, instagram_id="IG-BTN", suffix="-btn-in")
-    payload = {
+def _postback(ig_id: str, mid: str, title: str, *, sender: str = "IGSID-BTN") -> dict:
+    return {
         "object": "instagram",
         "entry": [
             {
-                "id": "IG-BTN",
+                "id": ig_id,
                 "time": 1700000000,
                 "messaging": [
                     {
-                        "sender": {"id": "IGSID-BTN"},
-                        "recipient": {"id": "IG-BTN"},
+                        "sender": {"id": sender},
+                        "recipient": {"id": ig_id},
                         "timestamp": 1700000001,
-                        "postback": {
-                            "mid": "ig.mid.postback",
-                            "title": "Hablar con alguien",
-                            "payload": "Hablar con alguien",
-                        },
+                        "postback": {"mid": mid, "title": title, "payload": title},
                     }
                 ],
             }
         ],
     }
 
+
+async def _thread_with_our_buttons(db_session, ig_id: str, suffix: str, attrs: dict) -> None:
+    """The contact writes, and we answer with buttons."""
+    from app.domains.conversations.models import Conversation
+
+    await seed_inbound(db_session, instagram_id=ig_id, suffix=suffix)
+    hello = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": ig_id,
+                "time": 1700000000,
+                "messaging": [
+                    {
+                        "sender": {"id": "IGSID-BTN"},
+                        "recipient": {"id": ig_id},
+                        "timestamp": 1700000000,
+                        "message": {"mid": f"ig.mid.hello{suffix}", "text": "hola"},
+                    }
+                ],
+            }
+        ],
+    }
+    first = await process_instagram_webhook(db_session, payload=hello)
+    conv = await db_session.get(Conversation, first[0].conversation_id)
+    await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(
+            content="¿Qué querés hacer?",
+            message_type="outgoing",
+            content_attributes=attrs,
+            private=True,
+        ),
+        user_id=None,
+    )
+
+
+async def test_the_tap_on_a_button_comes_back(db_session) -> None:
+    await _thread_with_our_buttons(
+        db_session, "IG-BTN", "-btn-in", {"instagram_buttons": [{"title": "Hablar con alguien"}]}
+    )
+    payload = _postback("IG-BTN", "ig.mid.postback", "Hablar con alguien")
+
     out = await process_instagram_webhook(db_session, payload=payload)
     again = await process_instagram_webhook(db_session, payload=payload)
 
     assert len(out) == 1 and again == []
     assert out[0].content == "Hablar con alguien"
+    assert out[0].message_type != MESSAGE_TYPE_OUTGOING
     assert out[0].content_attributes["postback"] == {"payload": "Hablar con alguien"}
+
+
+async def test_the_tap_on_a_card_button_comes_back(db_session) -> None:
+    cards = [{"title": "Redes", "subtitle": "2 años", "buttons": [{"title": "Inscribirme"}]}]
+    await _thread_with_our_buttons(db_session, "IG-CARD", "-card-in", {"instagram_cards": cards})
+
+    out = await process_instagram_webhook(
+        db_session, payload=_postback("IG-CARD", "ig.mid.card", "Inscribirme")
+    )
+
+    assert out[0].message_type != MESSAGE_TYPE_OUTGOING
+    assert out[0].content_attributes == {"postback": {"payload": "Inscribirme"}}
+
+
+async def test_a_tap_on_a_button_we_never_sent_is_our_own(db_session) -> None:
+    """Our account tapped another business's button: Meta tells it with a
+    customer's shape, but no message of ours offered that button."""
+    await _thread_with_our_buttons(
+        db_session, "IG-FOREIGN", "-foreign", {"instagram_buttons": [{"title": "Otra cosa"}]}
+    )
+
+    out = await process_instagram_webhook(
+        db_session, payload=_postback("IG-FOREIGN", "ig.mid.foreign", "Quiero inscribirme")
+    )
+
+    assert out[0].message_type == MESSAGE_TYPE_OUTGOING
+    assert out[0].content_attributes == {"external_echo": True}
 
 
 async def test_the_accounts_own_tap_is_its_own_message(db_session) -> None:

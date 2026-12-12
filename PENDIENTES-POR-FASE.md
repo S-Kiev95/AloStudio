@@ -2623,7 +2623,17 @@ va a hacer:
    guardan en `content_attributes.instagram_cards` y salen después del
    texto, como un mensaje aparte (la plantilla no lleva texto). La foto
    usa la subida de publicaciones: link público firmado por 30 días, que
-   Meta descarga.
+   Meta descarga. **Probado con Meta real el 2026-12-12:** el carrusel de
+   dos tarjetas (foto subida, link y botón) llegó a Instagram y el toque de
+   «Quiero inscribirme» entró en la bandeja. Dos arreglos tras la prueba
+   (rama `fix/f21-tarjetas-link-foto`): el link de la foto se cortaba al
+   escribirlo, y cuando la cuenta propia toca el botón de otro negocio
+   Meta se lo avisa con la misma forma que el toque de un cliente (el
+   arreglo por id no alcanzaba): ahora un toque cuenta como de cliente
+   solo si el botón salió de un mensaje nuestro en esa conversación (los
+   últimos 50). **Ojo para el paso 5:** el menú persistente y los ice
+   breakers también llegan como `postback` sin mensaje nuestro; habrá que
+   sumarlos a esa regla.
 4. **Formulario web dentro de Instagram:** un botón que abre en el
    navegador de Instagram un formulario de AloStudio (los de F20, agente A),
    con las respuestas guardadas igual que las de WhatsApp. Es lo más
