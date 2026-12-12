@@ -85,11 +85,18 @@ async def test_save_both_on_a_facebook_login_inbox(client, db_session) -> None:
     assert request.url.params["access_token"] == "PAGE-TOKEN"
     body = json.loads(request.content)
     assert body["ice_breakers"][0]["call_to_actions"] == [
-        {"question": "¿Qué carreras tienen?", "payload": "ib:¿Qué carreras tienen?"},
-        {"question": "¿Cuánto sale?", "payload": "ib:¿Cuánto sale?"},
+        {
+            "question": "¿Qué carreras tienen?",
+            "payload": "ib:ig-conn--prof-fb:¿Qué carreras tienen?",
+        },
+        {"question": "¿Cuánto sale?", "payload": "ib:ig-conn--prof-fb:¿Cuánto sale?"},
     ]
     assert body["persistent_menu"][0]["call_to_actions"] == [
-        {"type": "postback", "title": "Hablar con alguien", "payload": "menu:Hablar con alguien"},
+        {
+            "type": "postback",
+            "title": "Hablar con alguien",
+            "payload": "menu:ig-conn--prof-fb:Hablar con alguien",
+        },
         {"type": "web_url", "title": "Ver la web", "url": "https://ctc.edu.uy"},
     ]
 
@@ -182,30 +189,50 @@ async def test_wrong_input_and_other_accounts_are_refused(client, db_session) ->
     assert foreign.status_code == 404
 
 
-async def test_a_tap_on_an_ice_breaker_is_the_customers(db_session) -> None:
-    from tests.integration.test_instagram_inbound import _seed as seed_inbound
-
-    await seed_inbound(db_session, instagram_id="IG-ICE", suffix="-ice")
-    payload = {
+def _tap(ig_id: str, mid: str, payload: str) -> dict:
+    return {
         "object": "instagram",
         "entry": [
             {
-                "id": "IG-ICE",
+                "id": ig_id,
                 "time": 1700000000,
                 "messaging": [
                     {
                         "sender": {"id": "IGSID-ICE"},
-                        "recipient": {"id": "IG-ICE"},
+                        "recipient": {"id": ig_id},
                         "timestamp": 1700000001,
-                        "postback": {"title": "¿Horarios?", "payload": "ib:¿Horarios?"},
+                        "postback": {"mid": mid, "title": "¿Horarios?", "payload": payload},
                     }
                 ],
             }
         ],
     }
 
-    out = await process_instagram_webhook(db_session, payload=payload)
+
+async def test_a_tap_on_an_ice_breaker_is_the_customers(db_session) -> None:
+    from tests.integration.test_instagram_inbound import _seed as seed_inbound
+
+    await seed_inbound(db_session, instagram_id="IG-ICE", suffix="-ice")
+
+    out = await process_instagram_webhook(
+        db_session, payload=_tap("IG-ICE", "ig.mid.ice", "ib:IG-ICE:¿Horarios?")
+    )
 
     assert out[0].content == "¿Horarios?"
     assert out[0].message_type == 0
-    assert out[0].content_attributes == {"postback": {"payload": "ib:¿Horarios?"}}
+    assert out[0].content_attributes == {"postback": {"payload": "ib:IG-ICE:¿Horarios?"}}
+
+
+async def test_a_tap_on_another_accounts_menu_is_our_own(db_session) -> None:
+    """Both accounts are ours: Meta tells the tapping one too, and the
+    menu it tapped belongs to the other."""
+    from tests.integration.test_instagram_inbound import _seed as seed_inbound
+
+    await seed_inbound(db_session, instagram_id="IG-TAPPER", suffix="-tapper")
+
+    out = await process_instagram_webhook(
+        db_session, payload=_tap("IG-TAPPER", "ig.mid.tapper", "menu:IG-OTHER:Hablar")
+    )
+
+    assert out[0].message_type == 1
+    assert out[0].content_attributes == {"external_echo": True}

@@ -495,12 +495,14 @@ async def process_instagram_webhook(
     return out
 
 
-async def _we_offered(session: AsyncSession, conversation_id: int | None, payload: str) -> bool:
+async def _we_offered(
+    session: AsyncSession, conversation_id: int | None, payload: str, instagram_id: str
+) -> bool:
     """Whether one of our recent messages here offered that reply button,
     or it is one of our ice breakers or menu options."""
     from app.domains.instagram import profile
 
-    if profile.is_ours(payload):
+    if profile.is_ours(payload, instagram_id):
         return True
     rows = (
         await session.exec(
@@ -607,7 +609,12 @@ async def _process_message_event(
         postback = message_block.get(buttons.ANSWER_KEY)
         if isinstance(postback, dict):
             content_attributes = {buttons.ANSWER_KEY: postback}
-            if not await _we_offered(session, conversation.id, str(postback.get("payload") or "")):
+            if not await _we_offered(
+                session,
+                conversation.id,
+                str(postback.get("payload") or ""),
+                str(channel.instagram_id),
+            ):
                 # Not a button of ours: the account itself tapped one in
                 # another business's message, and Meta tells it too, with
                 # the same shape as a customer's tap. Its own message.
