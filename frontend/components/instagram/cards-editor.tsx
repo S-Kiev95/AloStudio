@@ -114,7 +114,9 @@ function CardFields({
           <Trash2 className="h-3 w-3" aria-hidden />
         </button>
       </div>
-      {card.imageUrl ? (
+      {/* The preview never replaces the link field: typing a link would
+          swap the field out after the first letter. */}
+      {/^https?:\/\/\S+\.\S+/.test(card.imageUrl) ? (
         <div className="relative">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={card.imageUrl} alt="" className="h-28 w-full rounded object-cover" />
@@ -127,8 +129,9 @@ function CardFields({
             <X className="h-3 w-3" aria-hidden />
           </button>
         </div>
-      ) : (
-        <div className="space-y-1">
+      ) : null}
+      <div className="space-y-1">
+        {card.imageUrl ? null : (
           <label className="flex h-8 cursor-pointer items-center justify-center gap-1 rounded-control border border-dashed border-glass text-xs text-fg-muted hover:bg-hover-glass hover:text-fg">
             {uploading ? (
               <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
@@ -144,19 +147,19 @@ function CardFields({
               onChange={(e) => void pick(e.target.files?.[0])}
             />
           </label>
-          <input
-            type="url"
-            value={card.imageUrl}
-            placeholder={t("instagram.cards.imageLink")}
-            aria-label={t("instagram.cards.imageLinkFor", { n })}
-            onChange={(e) => onChange({ ...card, imageUrl: e.target.value })}
-            className={field}
-          />
-          {uploadFailed ? (
-            <p className="text-[11px] text-danger">{t("instagram.cards.uploadFailed")}</p>
-          ) : null}
-        </div>
-      )}
+        )}
+        <input
+          type="url"
+          value={card.imageUrl}
+          placeholder={t("instagram.cards.imageLink")}
+          aria-label={t("instagram.cards.imageLinkFor", { n })}
+          onChange={(e) => onChange({ ...card, imageUrl: e.target.value })}
+          className={field}
+        />
+        {uploadFailed ? (
+          <p className="text-[11px] text-danger">{t("instagram.cards.uploadFailed")}</p>
+        ) : null}
+      </div>
       <input
         value={card.title}
         maxLength={CARD_TITLE_MAX}
