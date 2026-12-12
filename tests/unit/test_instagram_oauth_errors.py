@@ -107,9 +107,9 @@ async def test_instagram_login_prefers_the_canonical_id():
 async def test_facebook_login_addresses_the_account_by_id():
     """A Page token isn't bound to one account, so /me would be wrong —
     and the id we already hold there is already the canonical one."""
-    route = respx.get(
-        "https://graph.facebook.com/v23.0/17841451736515320"
-    ).mock(return_value=httpx.Response(200, json={"username": "yoruguamaps"}))
+    route = respx.get("https://graph.facebook.com/v23.0/17841451736515320").mock(
+        return_value=httpx.Response(200, json={"username": "yoruguamaps"})
+    )
     canonical, username = await fetch_profile(
         instagram_id="17841451736515320",
         access_token="PAGETOK",
@@ -145,19 +145,16 @@ async def test_a_missing_handle_still_yields_the_id():
     ],
 )
 async def test_nothing_usable_comes_back_as_a_pair_of_nones(response):
-    respx.get("https://graph.instagram.com/v23.0/me").mock(
-        return_value=response
+    respx.get("https://graph.instagram.com/v23.0/me").mock(return_value=response)
+    assert await fetch_profile(instagram_id="1", access_token="TOK", login_type="instagram") == (
+        None,
+        None,
     )
-    assert await fetch_profile(
-        instagram_id="1", access_token="TOK", login_type="instagram"
-    ) == (None, None)
 
 
 @respx.mock
 async def test_a_network_failure_never_surfaces_the_token():
-    respx.get("https://graph.instagram.com/v23.0/me").mock(
-        side_effect=httpx.ConnectError("boom")
-    )
+    respx.get("https://graph.instagram.com/v23.0/me").mock(side_effect=httpx.ConnectError("boom"))
     assert await fetch_profile(
         instagram_id="1", access_token="SECRETO", login_type="instagram"
     ) == (None, None)
@@ -185,32 +182,33 @@ def test_the_page_edge_gets_page_field_names_not_instagram_ones():
     field name reaches this Page edge. ``messaging_seen`` did exactly
     that in production: it belongs to the app-level ``object=instagram``
     subscription, not to a Page's ``subscribed_apps``."""
-    assert set(PAGE_WEBHOOK_FIELDS) == {"messages", "message_echoes", "message_reads"}
+    assert set(PAGE_WEBHOOK_FIELDS) == {
+        "messages",
+        "message_echoes",
+        "message_reads",
+        "messaging_postbacks",
+    }
     for instagram_only in ("messaging_seen", "comments", "mentions"):
         assert instagram_only not in PAGE_WEBHOOK_FIELDS
 
 
 @respx.mock
 async def test_the_page_is_installed_on_the_facebook_host():
-    route = respx.post(
-        "https://graph.facebook.com/v23.0/PAGE1/subscribed_apps"
-    ).mock(return_value=httpx.Response(200, json={"success": True}))
+    route = respx.post("https://graph.facebook.com/v23.0/PAGE1/subscribed_apps").mock(
+        return_value=httpx.Response(200, json={"success": True})
+    )
     ok, err = await subscribe_page_webhooks(page_id="PAGE1", page_token="PT")
     assert (ok, err) == (True, None)
     sent = route.calls[0].request.url.params["subscribed_fields"]
-    assert sent == "messages,message_echoes,message_reads"
+    assert sent == "messages,message_echoes,message_reads,messaging_postbacks"
 
 
 @respx.mock
 async def test_a_refused_subscription_is_reported_not_raised():
     """A connection that publishes but receives nothing is still worth
     keeping — the caller logs and carries on."""
-    respx.post(
-        "https://graph.facebook.com/v23.0/PAGE1/subscribed_apps"
-    ).mock(
-        return_value=httpx.Response(
-            403, json={"error": {"code": 200, "message": "sin permiso"}}
-        )
+    respx.post("https://graph.facebook.com/v23.0/PAGE1/subscribed_apps").mock(
+        return_value=httpx.Response(403, json={"error": {"code": 200, "message": "sin permiso"}})
     )
     ok, err = await subscribe_page_webhooks(page_id="PAGE1", page_token="PT")
     assert ok is False
@@ -219,20 +217,18 @@ async def test_a_refused_subscription_is_reported_not_raised():
 
 @respx.mock
 async def test_success_false_is_not_mistaken_for_success():
-    respx.post(
-        "https://graph.facebook.com/v23.0/PAGE1/subscribed_apps"
-    ).mock(return_value=httpx.Response(200, json={"success": False}))
+    respx.post("https://graph.facebook.com/v23.0/PAGE1/subscribed_apps").mock(
+        return_value=httpx.Response(200, json={"success": False})
+    )
     ok, _err = await subscribe_page_webhooks(page_id="PAGE1", page_token="PT")
     assert ok is False
 
 
 @respx.mock
 async def test_a_network_failure_never_surfaces_the_page_token():
-    respx.post(
-        "https://graph.facebook.com/v23.0/PAGE1/subscribed_apps"
-    ).mock(side_effect=httpx.ConnectError("boom"))
-    ok, err = await subscribe_page_webhooks(
-        page_id="PAGE1", page_token="SECRETO"
+    respx.post("https://graph.facebook.com/v23.0/PAGE1/subscribed_apps").mock(
+        side_effect=httpx.ConnectError("boom")
     )
+    ok, err = await subscribe_page_webhooks(page_id="PAGE1", page_token="SECRETO")
     assert ok is False
     assert err == "ConnectError"

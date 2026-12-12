@@ -1113,6 +1113,13 @@ async def create_message(
         content_attrs["quick_replies"] = normalize_quick_replies(
             content_attrs["quick_replies"], content=params.content
         )
+    if "instagram_buttons" in content_attrs:
+        # F21: buttons inside an Instagram message (a button template).
+        from app.domains.instagram.buttons import normalize as normalize_buttons
+
+        content_attrs["instagram_buttons"] = normalize_buttons(
+            content_attrs["instagram_buttons"], content=params.content
+        )
     if params.external_created_at is not None:
         content_attrs["external_created_at"] = params.external_created_at.isoformat()
 

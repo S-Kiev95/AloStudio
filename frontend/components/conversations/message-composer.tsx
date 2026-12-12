@@ -30,8 +30,10 @@ import {
 import { ProductPicker } from "@/components/whatsapp/product-picker";
 import { PollPicker } from "@/components/polls/poll-picker";
 import {
-  QuickRepliesEditor,
-  cleanQuickReplies,
+  type ButtonsDraft,
+  ButtonsEditor,
+  draftToSend,
+  emptyButtonsDraft,
 } from "@/components/instagram/quick-replies";
 import { FormPicker } from "@/components/whatsapp-forms/form-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
@@ -103,7 +105,7 @@ export function MessageComposer({
   const [pollOpen, setPollOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   // Instagram (F21): buttons under the next message; null = editor closed.
-  const [buttons, setButtons] = useState<string[] | null>(null);
+  const [buttons, setButtons] = useState<ButtonsDraft | null>(null);
   const [selectedTemplateName, setSelectedTemplateName] = useState("");
   const [templateVars, setTemplateVars] = useState<Record<string, string>>({});
   const [templateHeaderFile, setTemplateHeaderFile] = useState<TemplateHeaderFile | null>(null);
@@ -274,17 +276,17 @@ export function MessageComposer({
     if (windowClosed && !isPrivate) return;
     const text = content.trim();
     if ((!text && attachments.length === 0) || uploading) return;
-    const quickReplies =
-      isInstagram && !isPrivate && buttons ? cleanQuickReplies(buttons) : [];
-    // Instagram shows the buttons only under a text.
-    if (quickReplies.length > 0 && !text) return;
+    const withButtons = isInstagram && !isPrivate && buttons ? draftToSend(buttons) : {};
+    const hasButtons = Object.keys(withButtons).length > 0;
+    // Instagram shows buttons only with a text.
+    if (hasButtons && !text) return;
     // The thread shows it right away (and keeps it if it fails), so the box
     // is free for the next message.
     send.mutate({
       content: text || undefined,
       isPrivate,
       aiReplyId: !isPrivate && aiReplyId ? aiReplyId : undefined,
-      quickReplies: quickReplies.length ? quickReplies : undefined,
+      ...withButtons,
       attachments: attachments.length
         ? attachments.map((a) => ({
             external_url: a.external_url,
@@ -293,7 +295,7 @@ export function MessageComposer({
         : undefined,
     });
     setContent("");
-    if (quickReplies.length) setButtons(null);
+    if (hasButtons) setButtons(null);
     if (!isPrivate) setAiReplyId(null);
     setPickerOpen(false);
     attachments.forEach(
@@ -426,11 +428,11 @@ export function MessageComposer({
       ) : null}
 
       {isInstagram && buttons !== null && !isPrivate ? (
-        <QuickRepliesEditor
-          options={buttons}
+        <ButtonsEditor
+          draft={buttons}
           onChange={setButtons}
           onClose={() => setButtons(null)}
-          missingText={cleanQuickReplies(buttons).length > 0 && !content.trim()}
+          text={content}
         />
       ) : null}
 
@@ -843,7 +845,7 @@ export function MessageComposer({
         {isInstagram && !isPrivate ? (
           <button
             type="button"
-            onClick={() => setButtons((v) => (v === null ? ["", ""] : null))}
+            onClick={() => setButtons((v) => (v === null ? emptyButtonsDraft() : null))}
             aria-expanded={buttons !== null}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",

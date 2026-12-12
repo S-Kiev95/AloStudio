@@ -49,6 +49,29 @@ describe("Botones de Instagram (F21)", () => {
     expect(screen.queryByLabelText("Opción 1")).toBeNull();
   });
 
+  it("manda botones dentro del mensaje, uno con link", async () => {
+    wrap(<MessageComposer accountId="1" displayId={1} channel="Channel::Instagram" />);
+    fireEvent.click(screen.getByRole("button", { name: "Botones" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Dentro del mensaje" }));
+    fireEvent.change(screen.getByLabelText("Opción 1"), { target: { value: "Ver carreras" } });
+    fireEvent.change(screen.getByLabelText("Link de Ver carreras"), {
+      target: { value: "https://ctc.edu.uy" },
+    });
+    fireEvent.change(screen.getByLabelText("Opción 2"), { target: { value: "Hablar" } });
+    expect(screen.getAllByRole("button", { name: /Agregar botón/ })).toHaveLength(1);
+    const box = screen.getByLabelText("Respuesta");
+    fireEvent.change(box, { target: { value: "Mirá" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+
+    await waitFor(() => expect(sent).not.toBeNull());
+    expect(sent).toMatchObject({
+      content_attributes: {
+        instagram_buttons: [{ title: "Ver carreras", url: "https://ctc.edu.uy" }, { title: "Hablar" }],
+      },
+    });
+    expect((sent?.content_attributes as Record<string, unknown>).quick_replies).toBeUndefined();
+  });
+
   it("solo aparece en Instagram", () => {
     wrap(<MessageComposer accountId="1" displayId={1} channel="Channel::Whatsapp" />);
     expect(screen.queryByRole("button", { name: "Botones" })).toBeNull();
@@ -66,6 +89,12 @@ describe("Botones de Instagram (F21)", () => {
       <QuickRepliesView message={{ ...base, content_attributes: { quick_reply: { payload: "Precios" } } }} />,
     );
     expect(screen.getByText("Tocó un botón")).toBeInTheDocument();
+    rerender(
+      <QuickRepliesView
+        message={{ ...base, content_attributes: { instagram_buttons: [{ title: "Ver", url: "https://x.uy" }] } }}
+      />,
+    );
+    expect(screen.getByTestId("instagram-buttons")).toHaveTextContent("Ver");
   });
 
   it("limpia blancos y repetidos", () => {
