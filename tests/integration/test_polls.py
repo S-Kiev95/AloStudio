@@ -399,3 +399,120 @@ async def test_merging_contacts_keeps_their_answers(db_session):
         )
     ).all()
     assert [tuple(r) for r in rows] == [(both.id, base.id, "Sí"), (only_dup.id, base.id, "Inglés")]
+
+
+_TEMPLATE = {
+    "name": "encuesta_curso",
+    "language": "es",
+    "status": "APPROVED",
+    "category": "MARKETING",
+    "components": [
+        {"type": "BODY", "text": "¿Qué curso te interesa?"},
+        {
+            "type": "BUTTONS",
+            "buttons": [
+                {"type": "URL", "text": "Ver cursos", "url": "https://ctc.example"},
+                {"type": "QUICK_REPLY", "text": "Excel"},
+                {"type": "QUICK_REPLY", "text": "Inglés"},
+            ],
+        },
+    ],
+}
+
+
+async def test_a_campaign_carries_the_poll_in_its_templates_buttons(client, db_session):
+    from app.domains.campaigns.models import Campaign
+    from app.domains.whatsapp.template_processor import process_template_params
+
+    owner, inbox, channel, _, _, headers = await _seed(db_session, "-campaign")
+    channel.message_templates = [_TEMPLATE]
+    db_session.add(channel)
+    await db_session.flush()
+    listed = await client.get(
+        f"/api/v1/accounts/{owner.account.id}/inboxes/{inbox.id}/whatsapp/templates",
+        headers=headers,
+    )
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["templates"][0]["quick_replies"] == ["Excel", "Inglés"]
+
+    poll = (
+        await _create(client, owner, headers, question="¿Curso?", options=["excel", "Inglés"])
+    ).json()
+    wrong = (
+        await _create(client, owner, headers, question="¿Curso?", options=["Inglés", "Excel"])
+    ).json()
+
+    def body(poll_id: int) -> dict:
+        return {
+            "campaign": {
+                "title": "Cursos",
+                "message": "¿Qué curso te interesa?",
+                "inbox_id": inbox.id,
+                "campaign_type": "one_off",
+                "scheduled_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+                "audience": [],
+                "template_params": {
+                    "name": "encuesta_curso",
+                    "language": "es",
+                    "processed_params": {"body": {}},
+                    "poll_id": poll_id,
+                },
+            }
+        }
+
+    url = f"/api/v1/accounts/{owner.account.id}/campaigns"
+    mismatch = await client.post(url, json=body(wrong["id"]), headers=headers)
+    assert mismatch.status_code == 422
+    assert "«Excel», «Inglés»" in mismatch.json()["message"]
+
+    ok = await client.post(url, json=body(poll["id"]), headers=headers)
+    assert ok.status_code == 200, ok.text
+    campaign = (
+        await db_session.exec(select(Campaign).where(Campaign.account_id == owner.account.id))
+    ).one()
+    # The button's position counts the URL button too, as Meta's index does.
+    assert campaign.template_params["processed_params"]["buttons"] == {
+        "1": f"poll:{poll['id']}:0",
+        "2": f"poll:{poll['id']}:1",
+    }
+    info = process_template_params(campaign.template_params, channel.message_templates)
+    assert info is not None
+    assert info["parameters"][-2:] == [
+        {
+            "type": "button",
+            "sub_type": "quick_reply",
+            "index": "1",
+            "parameters": [{"type": "payload", "payload": f"poll:{poll['id']}:0"}],
+        },
+        {
+            "type": "button",
+            "sub_type": "quick_reply",
+            "index": "2",
+            "parameters": [{"type": "payload", "payload": f"poll:{poll['id']}:1"}],
+        },
+    ]
+
+
+async def test_a_tap_on_the_templates_button_is_the_answer(client, db_session):
+    owner, inbox, channel, _, _, headers = await _seed(db_session, "-tpl-tap")
+    poll = (
+        await _create(client, owner, headers, question="¿Curso?", options=["Excel", "Inglés"])
+    ).json()
+    payload = _tap("wamid.tpl1", "button_reply", "x", "x")
+    payload["entry"][0]["changes"][0]["value"]["messages"][0] = {
+        "from": "59899111222",
+        "id": "wamid.tpl1",
+        "timestamp": "1763050000",
+        "type": "button",
+        "button": {"payload": f"poll:{poll['id']}:1", "text": "Inglés"},
+    }
+    await process_cloud_webhook(db_session, channel=channel, inbox=inbox, payload=payload)
+    msg = (
+        await db_session.exec(select(Message).where(Message.source_id == "wamid.tpl1"))
+    ).first()
+    assert msg is not None
+    assert msg.content == "Inglés"
+    answers = (
+        await db_session.exec(select(PollAnswer).where(PollAnswer.poll_id == poll["id"]))
+    ).all()
+    assert [(a.option_index, a.option) for a in answers] == [(1, "Inglés")]

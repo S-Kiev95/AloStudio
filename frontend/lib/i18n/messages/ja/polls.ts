@@ -1,7 +1,7 @@
 export const polls = {
   pageTitle: "アンケート",
   intro: "WhatsAppのチャットでボタン付きの質問を送り、各連絡先の回答を確認できます。",
-  howToSend: "送るには、WhatsAppの会話を開き、入力欄の下の「アンケート」をタップします。",
+  howToSend: "送るには、WhatsAppの会話を開いて入力欄の下の「アンケート」をタップするか、同じ選択肢をボタンに持つテンプレートのWhatsAppキャンペーンで選びます。",
   new: "新しいアンケート",
   question: "質問",
   questionPlaceholder: "例：興味のある講座はどれですか？",
@@ -40,4 +40,8 @@ export const polls = {
   answerLabel: "アンケートへの回答",
   composerButton: "アンケート",
   back: "一覧に戻る",
+  templateField: "アンケート（任意）",
+  templateNone: "アンケートなし",
+  templateHint: "テンプレートの各ボタンが回答として数えられます（{options}）。同じ選択肢が同じ順序で並ぶアンケートだけが表示されます。",
+  templateCreate: "このボタンでアンケートを作成",
 };

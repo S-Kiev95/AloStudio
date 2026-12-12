@@ -35,7 +35,7 @@ from app.domains.inboxes.models import (
     Inbox,
     WhatsappChannel,
 )
-from app.domains.whatsapp.template_processor import header_format
+from app.domains.whatsapp.template_processor import header_format, quick_replies
 from app.domains.whatsapp.templates import (
     create_template,
     delete_template,
@@ -89,6 +89,8 @@ def _present(tpl: dict[str, Any]) -> dict[str, Any]:
         "header_format": header_format(tpl),
         "header_text": header_text,
         "header_variables": sorted({int(m) for m in _VAR_RE.findall(header_text or "")}),
+        # A poll can ride on these (F20): one per option, same order.
+        "quick_replies": [text for _, text in quick_replies(tpl)],
     }
 
 

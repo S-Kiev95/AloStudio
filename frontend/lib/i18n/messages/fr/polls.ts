@@ -1,7 +1,7 @@
 export const polls = {
   pageTitle: "Sondages",
   intro: "Envoyez une question avec des boutons dans une conversation WhatsApp et voyez ce que chaque contact a répondu.",
-  howToSend: "Pour l’envoyer, ouvrez une conversation WhatsApp et touchez « Sondage » sous la zone de texte.",
+  howToSend: "Pour l’envoyer, ouvrez une conversation WhatsApp et touchez « Sondage » sous la zone de texte, ou choisissez-le dans une campagne WhatsApp dont le modèle a ces options comme boutons.",
   new: "Nouveau sondage",
   question: "Question",
   questionPlaceholder: "Ex. : Quel cours vous intéresse ?",
@@ -40,4 +40,8 @@ export const polls = {
   answerLabel: "Réponse au sondage",
   composerButton: "Sondage",
   back: "Retour à la liste",
+  templateField: "Sondage (facultatif)",
+  templateNone: "Sans sondage",
+  templateHint: "Chaque bouton du modèle compte comme une réponse ({options}). Seuls les sondages avec ces mêmes options, dans cet ordre, apparaissent.",
+  templateCreate: "Créer un sondage avec ces boutons",
 };

@@ -1,7 +1,7 @@
 export const polls = {
   pageTitle: "설문",
   intro: "WhatsApp 채팅에서 버튼이 있는 질문을 보내고 각 연락처의 답변을 확인하세요.",
-  howToSend: "보내려면 WhatsApp 대화를 열고 입력창 아래의 “설문”을 누르세요.",
+  howToSend: "보내려면 WhatsApp 대화를 열고 입력창 아래의 “설문”을 누르거나, 같은 선택지를 버튼으로 가진 템플릿의 WhatsApp 캠페인에서 선택하세요.",
   new: "새 설문",
   question: "질문",
   questionPlaceholder: "예: 어떤 강좌에 관심이 있으세요?",
@@ -40,4 +40,8 @@ export const polls = {
   answerLabel: "설문 답변",
   composerButton: "설문",
   back: "목록으로 돌아가기",
+  templateField: "설문(선택)",
+  templateNone: "설문 없음",
+  templateHint: "템플릿의 각 버튼이 답변으로 집계됩니다({options}). 같은 선택지가 같은 순서로 있는 설문만 표시됩니다.",
+  templateCreate: "이 버튼으로 설문 만들기",
 };

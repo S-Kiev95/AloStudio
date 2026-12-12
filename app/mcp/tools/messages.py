@@ -47,6 +47,7 @@ from app.domains.whatsapp.template_processor import (
     FILE_HEADERS,
     find_approved_template,
     header_format,
+    quick_replies,
 )
 from app.mcp.context import MCPContext, current_mcp_context
 from app.mcp.permissions import ensure_conversation_visible, ensure_inbox_visible, requires
@@ -412,7 +413,9 @@ def register(mcp: FastMCP) -> None:
         """Approved WhatsApp templates of a WhatsApp inbox: name, language,
         category, body text, how many ``{{n}}`` variables it takes and its
         ``header`` (TEXT, IMAGE, VIDEO, DOCUMENT or null). Only approved ones
-        without a file header can be sent here (send_whatsapp_template)."""
+        without a file header can be sent here (send_whatsapp_template).
+        ``quick_replies`` are its quick-reply buttons: a campaign can send it
+        as a poll whose options are those, in order (create_campaign)."""
         await ensure_inbox_visible(inbox_id)
         channel = await _whatsapp_channel(inbox_id)
         templates = []
@@ -428,6 +431,7 @@ def register(mcp: FastMCP) -> None:
                     "body": body,
                     "variables": body.count("{{"),
                     "header": header_format(tpl),
+                    "quick_replies": [text for _, text in quick_replies(tpl)],
                 }
             )
         return {"inbox_id": inbox_id, "templates": templates}

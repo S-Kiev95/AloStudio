@@ -11,6 +11,7 @@ import type { Message } from "@/lib/api/conversations";
 import { PollMessage, isPollMessage } from "./poll-message";
 import { PollPicker } from "./poll-picker";
 import { PollsView } from "./polls-view";
+import { TemplatePollField } from "./template-poll-field";
 
 let sent: Record<string, unknown> | null = null;
 let created: Record<string, unknown> | null = null;
@@ -152,5 +153,40 @@ describe("PollsView", () => {
       "/api/backend/api/v1/accounts/1/polls/4/export?format=csv",
     );
     expect(await screen.findByRole("button", { name: /Borrar encuesta/ })).toBeInTheDocument();
+  });
+});
+
+describe("TemplatePollField", () => {
+  it("offers only the polls whose options are the template's buttons", async () => {
+    let chosen: number | null = null;
+    wrap(
+      <TemplatePollField
+        accountId="1"
+        quickReplies={["excel", "Inglés"]}
+        question="¿Qué curso?"
+        value={null}
+        onChange={(id) => (chosen = id)}
+      />,
+    );
+    const select = await screen.findByLabelText("Encuesta (opcional)");
+    await screen.findByRole("option", { name: "¿Qué curso te interesa?" });
+    fireEvent.change(select, { target: { value: "4" } });
+    expect(chosen).toBe(4);
+  });
+
+  it("makes a poll from the buttons when none matches", async () => {
+    let chosen: number | null = null;
+    wrap(
+      <TemplatePollField
+        accountId="1"
+        quickReplies={["Sí", "No"]}
+        question="¿Venís?"
+        value={null}
+        onChange={(id) => (chosen = id)}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Crear encuesta con estos botones" }));
+    await waitFor(() => expect(created).toEqual({ question: "¿Venís?", options: ["Sí", "No"] }));
+    await waitFor(() => expect(chosen).toBe(5));
   });
 });
