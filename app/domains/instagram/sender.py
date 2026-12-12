@@ -35,7 +35,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.domains.conversations.models import Attachment, Message
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import InstagramChannel
-from app.domains.instagram import buttons, quick_replies
+from app.domains.instagram import buttons, cards, quick_replies
 from app.domains.instagram.graph import graph_base, meta_error_text
 
 log = logging.getLogger(__name__)
@@ -214,6 +214,26 @@ async def send_attachment_message_instagram(
     return await _post_send(session, channel=channel, message=message, body=body)
 
 
+async def send_cards_instagram(
+    session: AsyncSession,
+    *,
+    channel: InstagramChannel,
+    message: Message,
+    to_igsid: str,
+) -> bool:
+    """POST the message's cards (F21, a generic template) to Meta."""
+    if not _can_send(channel, message, to_igsid):
+        return False
+    items = (message.content_attributes or {}).get(cards.KEY)
+    if not isinstance(items, list) or not items:
+        return False
+    body: dict[str, Any] = {
+        "recipient": {"id": to_igsid},
+        "message": cards.for_meta(items),
+    }
+    return await _post_send(session, channel=channel, message=message, body=body)
+
+
 @dataclass
 class PrivateReplyResult:
     """Outcome of a private reply, plus what Meta tells us about it.
@@ -295,6 +315,7 @@ async def send_private_reply_instagram(
 __all__ = [
     "PrivateReplyResult",
     "send_attachment_message_instagram",
+    "send_cards_instagram",
     "send_private_reply_instagram",
     "send_text_message_instagram",
 ]

@@ -1,5 +1,6 @@
 "use client";
 
+import { CardsView } from "@/components/instagram/cards-editor";
 import { QuickRepliesView } from "@/components/instagram/quick-replies";
 import {
   Download,
@@ -698,6 +699,7 @@ export function MessageBubble({
                   {message.content}
                 </p>
               ) : null}
+              <CardsView message={message} />
               <QuickRepliesView message={message} />
               {message.attachments?.map((att) => (
                 <AttachmentView key={att.id} att={att} />

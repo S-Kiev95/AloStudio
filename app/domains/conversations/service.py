@@ -1113,6 +1113,11 @@ async def create_message(
         content_attrs["quick_replies"] = normalize_quick_replies(
             content_attrs["quick_replies"], content=params.content
         )
+    if "instagram_cards" in content_attrs:
+        # F21: cards or a carousel on Instagram (a generic template).
+        from app.domains.instagram.cards import normalize as normalize_cards
+
+        content_attrs["instagram_cards"] = normalize_cards(content_attrs["instagram_cards"])
     if "instagram_buttons" in content_attrs:
         # F21: buttons inside an Instagram message (a button template).
         from app.domains.instagram.buttons import normalize as normalize_buttons
@@ -1753,6 +1758,7 @@ async def _maybe_send_outbound_instagram(
     from app.domains.inboxes.models import InstagramChannel
     from app.domains.instagram.sender import (
         send_attachment_message_instagram,
+        send_cards_instagram,
         send_text_message_instagram,
     )
 
@@ -1806,6 +1812,14 @@ async def _maybe_send_outbound_instagram(
             )
         if (message.content or "").strip():
             await send_text_message_instagram(
+                session,
+                channel=channel,
+                message=message,
+                to_igsid=str(ci.source_id),
+            )
+        # F21: cards go after the text; a template has no text of its own.
+        if (message.content_attributes or {}).get("instagram_cards"):
+            await send_cards_instagram(
                 session,
                 channel=channel,
                 message=message,
