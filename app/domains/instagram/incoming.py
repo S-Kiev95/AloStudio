@@ -474,6 +474,11 @@ async def process_instagram_webhook(
             if not isinstance(message_block, dict):
                 # F21: a tap on a button inside one of our messages.
                 message_block = buttons.message_from_postback(event)
+                sender_id = str((event.get("sender") or {}).get("id") or "")
+                if isinstance(message_block, dict) and sender_id == ig_id:
+                    # The account itself tapped a button in another
+                    # business's message: its own message, like an echo.
+                    message_block["is_echo"] = True
             if not isinstance(message_block, dict):
                 continue
             msg = await _process_message_event(

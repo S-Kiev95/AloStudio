@@ -2607,7 +2607,13 @@ va a hacer:
    yoruguamaps quedó suscrita a la app **1248493466251829** (la del token de
    esa página), que no está entre las apps del conector de Meta; si esa app
    no tiene `messaging_postbacks` en su webhook, los toques de esa página no
-   llegan. ctcsalto_demobot no se tocó. Falta probar un toque con Meta real.
+   llegan. ctcsalto_demobot también se volvió a suscribir (OK del dueño).
+   **Probado con Meta real el 2026-12-12** (s_kiev995 escribiéndole a
+   ctcsalto_demobot): el mensaje con «Ver la web» (link) y «Hablar con
+   alguien» llegó con los botones dentro, y el toque entró en la bandeja
+   de ctcsalto_demobot con `postback`. Cuando el que toca también es un
+   canal nuestro, Meta le avisa su propio toque: se guarda como mensaje
+   propio (eco), no como de un cliente (rama `fix/f21-postback-propio`).
 3. **Tarjetas y carrusel** (*generic template*): hasta 10 tarjetas con foto,
    título, subtítulo y hasta 3 botones cada una.
 4. **Formulario web dentro de Instagram:** un botón que abre en el
