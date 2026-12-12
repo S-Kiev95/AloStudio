@@ -64,6 +64,17 @@ describe("Tarjetas de Instagram (F21)", () => {
     expect(screen.queryByRole("region", { name: "Tarjetas de Instagram" })).toBeNull();
   });
 
+  it("deja escribir el link de la foto letra por letra", () => {
+    wrap(<MessageComposer accountId="1" displayId={1} channel="Channel::Instagram" />);
+    fireEvent.click(screen.getByRole("button", { name: "Tarjetas" }));
+    let value = "";
+    for (const ch of "https://x.test/a.png") {
+      value += ch;
+      fireEvent.change(screen.getByLabelText("Link de la foto de la tarjeta 1"), { target: { value } });
+    }
+    expect(screen.getByLabelText("Link de la foto de la tarjeta 1")).toHaveValue("https://x.test/a.png");
+  });
+
   it("no se ofrece en una nota privada ni fuera de Instagram", () => {
     wrap(<MessageComposer accountId="1" displayId={1} channel="Channel::Whatsapp" />);
     expect(screen.queryByRole("button", { name: "Tarjetas" })).toBeNull();

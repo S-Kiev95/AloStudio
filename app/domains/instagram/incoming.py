@@ -77,6 +77,7 @@ from app.domains.conversations.ad_referral import (
 )
 from app.domains.conversations.models import (
     MESSAGE_STATUS_READ,
+    MESSAGE_TYPE_OUTGOING,
     Attachment,
     Conversation,
     Message,
@@ -494,6 +495,22 @@ async def process_instagram_webhook(
     return out
 
 
+async def _we_offered(session: AsyncSession, conversation_id: int | None, payload: str) -> bool:
+    """Whether one of our recent messages here offered that reply button."""
+    rows = (
+        await session.exec(
+            select(Message.content_attributes)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.message_type == MESSAGE_TYPE_OUTGOING,
+            )
+            .order_by(Message.id.desc())  # type: ignore[union-attr]
+            .limit(50)
+        )
+    ).all()
+    return any(buttons.offered(attrs, payload) for attrs in rows)
+
+
 async def _process_message_event(
     session: AsyncSession,
     *,
@@ -585,6 +602,12 @@ async def _process_message_event(
         postback = message_block.get(buttons.ANSWER_KEY)
         if isinstance(postback, dict):
             content_attributes = {buttons.ANSWER_KEY: postback}
+            if not await _we_offered(session, conversation.id, str(postback.get("payload") or "")):
+                # Not a button of ours: the account itself tapped one in
+                # another business's message, and Meta tells it too, with
+                # the same shape as a customer's tap. Its own message.
+                message_type = "outgoing"
+                content_attributes = {"external_echo": True}
 
     try:
         # A savepoint, so losing the race below rolls back only this insert

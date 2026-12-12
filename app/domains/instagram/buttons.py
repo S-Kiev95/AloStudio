@@ -106,6 +106,22 @@ def message_from_postback(event: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def offered(content_attributes: Any, payload: str) -> bool:
+    """Whether one of our messages offered a reply button with ``payload``:
+    inside the message, or on one of its cards."""
+    attrs = content_attributes if isinstance(content_attributes, dict) else {}
+    found: list[Any] = list(attrs.get(KEY) or [])
+    for card in attrs.get("instagram_cards") or []:
+        if isinstance(card, dict):
+            found.extend(card.get("buttons") or [])
+    return any(
+        isinstance(b, dict)
+        and not b.get("url")
+        and str(b.get("title") or "")[:PAYLOAD_MAX] == payload
+        for b in found
+    )
+
+
 __all__ = [
     "ANSWER_KEY",
     "KEY",
@@ -115,4 +131,5 @@ __all__ = [
     "for_meta",
     "message_from_postback",
     "normalize",
+    "offered",
 ]
