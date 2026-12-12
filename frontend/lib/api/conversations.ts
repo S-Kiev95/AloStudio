@@ -37,6 +37,8 @@ export type MCPDraft = {
 
 export type Message = {
   id: number;
+  /** The channel's own id for it (Meta's ``mid`` on Instagram). */
+  source_id?: string | null;
   content: string | null;
   message_type: number;
   content_type: string;
@@ -539,6 +541,22 @@ export function useDeleteMessage(accountId: string, displayId: number) {
         `${base(accountId)}/${displayId}/messages/${messageId}`,
         { method: "DELETE" },
       ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] });
+    },
+  });
+}
+
+/** React to a message from the account (F21: Instagram); an empty emoji
+ *  takes the reaction back. */
+export function useReactToMessage(accountId: string, displayId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: number; emoji: string }) =>
+      apiFetch<Message>(`${base(accountId)}/${displayId}/messages/${messageId}/reaction`, {
+        method: "POST",
+        body: JSON.stringify({ emoji }),
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] });
     },

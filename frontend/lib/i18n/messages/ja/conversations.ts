@@ -288,6 +288,10 @@ export const conversations: Strings<typeof es> = {
     scheduled: "予約送信",
     unsupported: "このメッセージはここでは表示できません。",
     reactions: "リアクション: {emojis}",
+    react: "リアクション",
+    reactWith: "{emoji} でリアクション",
+    unreactWith: "{emoji} を取り消す",
+    reactFailed: "リアクションを送信できませんでした。",
   },
   draft: {
     titleByVia: "{author} による {app} 経由の下書き",

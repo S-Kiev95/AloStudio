@@ -288,6 +288,10 @@ export const conversations: Strings<typeof es> = {
     scheduled: "예약 전송",
     unsupported: "이 메시지는 여기에서 표시할 수 없습니다.",
     reactions: "반응: {emojis}",
+    react: "반응하기",
+    reactWith: "{emoji}로 반응",
+    unreactWith: "{emoji} 취소",
+    reactFailed: "반응을 보내지 못했습니다.",
   },
   draft: {
     titleByVia: "{author} 님의 {app} 초안",

@@ -285,6 +285,10 @@ export const conversations = {
     scheduled: "programado",
     unsupported: "Este mensaje no se puede mostrar acá.",
     reactions: "Reacciones: {emojis}",
+    react: "Reaccionar",
+    reactWith: "Reaccionar con {emoji}",
+    unreactWith: "Quitar {emoji}",
+    reactFailed: "No se pudo mandar la reacción.",
   },
   draft: {
     titleByVia: "Borrador de {author} vía {app}",

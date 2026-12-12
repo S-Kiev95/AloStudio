@@ -44,6 +44,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
+from pydantic import BaseModel
 from sqlalchemy import and_, func
 from sqlalchemy.orm import lazyload, selectinload
 from sqlmodel import select
@@ -202,9 +203,7 @@ async def _load_conversation_by_display_id(
     return conv
 
 
-async def _load_inbox_in_account(
-    session: AsyncSession, *, account_id: int, inbox_id: int
-) -> Inbox:
+async def _load_inbox_in_account(session: AsyncSession, *, account_id: int, inbox_id: int) -> Inbox:
     stmt = select(Inbox).where(
         Inbox.account_id == account_id,
         Inbox.id == inbox_id,
@@ -273,24 +272,13 @@ async def _count_conversations(
     )
     all_count = int((await session.exec(base)).one() or 0)
     mine_count = int(
-        (
-            await session.exec(
-                base.where(Conversation.assignee_id == user_id)
-            )
-        ).one()
-        or 0
+        (await session.exec(base.where(Conversation.assignee_id == user_id))).one() or 0
     )
     assigned_count = int(
-        (
-            await session.exec(base.where(Conversation.assignee_id.is_not(None)))
-        ).one()
-        or 0
+        (await session.exec(base.where(Conversation.assignee_id.is_not(None)))).one() or 0
     )
     unassigned_count = int(
-        (
-            await session.exec(base.where(Conversation.assignee_id.is_(None)))
-        ).one()
-        or 0
+        (await session.exec(base.where(Conversation.assignee_id.is_(None)))).one() or 0
     )
     return {
         "mine_count": mine_count,
@@ -360,9 +348,7 @@ async def index_conversations(
         page=page,
         per_page=RESULTS_PER_PAGE,
     )
-    return present_conversations_index(
-        result["conversations"], **result["count"]
-    )
+    return present_conversations_index(result["conversations"], **result["count"])
 
 
 @router.get("/search")
@@ -455,9 +441,7 @@ def _present_filter_or_search(result: dict[str, Any]) -> dict[str, Any]:
             "unassigned_count": counts["unassigned_count"],
             "all_count": counts["all_count"],
         },
-        "payload": [
-            present_conversation(c) for c in result["conversations"]
-        ],
+        "payload": [present_conversation(c) for c in result["conversations"]],
     }
 
 
@@ -490,10 +474,7 @@ async def known_ads(
             .limit(100)
         )
     ).all()
-    return [
-        {"ad_id": ad_id, "headline": headline or ad_id}
-        for ad_id, headline, _last in rows
-    ]
+    return [{"ad_id": ad_id, "headline": headline or ad_id} for ad_id, headline, _last in rows]
 
 
 @router.get("/meta")
@@ -570,9 +551,7 @@ async def create_conversation_endpoint(
 
         team = (
             await session.exec(
-                select(Team.id).where(
-                    Team.id == payload.team_id, Team.account_id == ctx.account.id
-                )
+                select(Team.id).where(Team.id == payload.team_id, Team.account_id == ctx.account.id)
             )
         ).first()
         if team is None:
@@ -589,9 +568,7 @@ async def create_conversation_endpoint(
         assignee_id=payload.assignee_id,
         team_id=payload.team_id,
     )
-    conv = await create_conversation(
-        session, contact_inbox=contact_inbox, params=params
-    )
+    conv = await create_conversation(session, contact_inbox=contact_inbox, params=params)
 
     if payload.message is not None:
         msg_params = MessageBuilderParams(
@@ -768,9 +745,7 @@ async def mute_conversation(
       * insert the ``muted`` activity row.
     """
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
     await mute_conversation_with_activity(session, conversation=conv)
     return Response(status_code=status.HTTP_200_OK)
 
@@ -783,9 +758,7 @@ async def unmute_conversation(
 ) -> Response:
     """``POST /conversations/:id/unmute`` — Rails returns ``head :ok``."""
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
     await unmute_conversation_with_activity(session, conversation=conv)
     return Response(status_code=status.HTTP_200_OK)
 
@@ -801,9 +774,7 @@ async def set_custom_attributes(
     blob. Rails returns the show partial after save.
     """
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
     await update_custom_attributes(
         session,
         conversation=conv,
@@ -829,9 +800,7 @@ async def thread_control(
     from app.domains.whatsapp.business_agent import return_to_ai, take_over
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
     if payload.action == "take":
         await take_over(session, conversation=conv, user_name=ctx.user.name)
     else:
@@ -851,9 +820,7 @@ async def assignable_bots(
     from app.domains.ai_agent.service import assignable_bot
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
     bot = await assignable_bot(session, conv)
     return {"payload": [{"id": bot.id, "name": bot.name}] if bot is not None else []}
 
@@ -879,18 +846,14 @@ async def create_assignment(
     from app.domains.users.models import AccountUser as _AccountUser
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
 
     if payload.get("assignee_type") == "AgentBot":
         from app.domains.ai_agent.service import assign_to_ai
 
         bot_id_raw = payload.get("assignee_id")
         bot = (
-            await assign_to_ai(
-                session, conv, bot_id=int(bot_id_raw), user_name=ctx.user.name
-            )
+            await assign_to_ai(session, conv, bot_id=int(bot_id_raw), user_name=ctx.user.name)
             if isinstance(bot_id_raw, int | str) and str(bot_id_raw).isdigit()
             else None
         )
@@ -903,12 +866,8 @@ async def create_assignment(
 
     if "assignee_id" in payload:
         assignee_id_raw = payload.get("assignee_id")
-        assignee_id = (
-            int(assignee_id_raw) if assignee_id_raw is not None else None
-        )
-        user = await update_assignee(
-            session, conversation=conv, assignee_id=assignee_id
-        )
+        assignee_id = int(assignee_id_raw) if assignee_id_raw is not None else None
+        user = await update_assignee(session, conversation=conv, assignee_id=assignee_id)
         if user is None:
             return None
         # Look up the account_user row so we can render availability /
@@ -932,9 +891,7 @@ async def create_assignment(
     if "team_id" in payload:
         team_id_raw = payload.get("team_id")
         team_id = int(team_id_raw) if team_id_raw is not None else None
-        team = await update_team(
-            session, conversation=conv, team_id=team_id
-        )
+        team = await update_team(session, conversation=conv, team_id=team_id)
         if team is None:
             return None
         return {
@@ -971,9 +928,7 @@ async def toggle_typing_status(
     )
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
     typing_status = payload.get("typing_status")
     is_private = bool(payload.get("is_private", False))
     if typing_status == "on":
@@ -1017,9 +972,7 @@ async def list_attachments(
     )
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
 
     count_stmt = (
         select(func.count())
@@ -1060,9 +1013,7 @@ async def list_attachments(
                 # (activity rows). The jbuilder uses ``if sender`` so
                 # we only include the key when it resolves.
                 **(
-                    {"sender": _attachment_sender_payload(msg)}
-                    if msg.sender_id is not None
-                    else {}
+                    {"sender": _attachment_sender_payload(msg)} if msg.sender_id is not None else {}
                 ),
             }
         )
@@ -1134,9 +1085,7 @@ async def set_labels(
             detail={"message": "labels: expected an array of strings"},
         )
     titles = [str(t) for t in raw if isinstance(t, (str, int, float))]
-    new_titles = await update_labels(
-        session, conversation=conv, titles=titles
-    )
+    new_titles = await update_labels(session, conversation=conv, titles=titles)
     await session.commit()
     return {"payload": new_titles}
 
@@ -1183,9 +1132,7 @@ async def mark_unread(
     from datetime import timedelta
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=display_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
     stmt = (
         select(Message)
         .where(
@@ -1336,9 +1283,7 @@ async def create_message_endpoint(
     service.
     """
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=conversation_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
     msg_params = MessageBuilderParams(
         content=payload.content,
         message_type=payload.message_type,
@@ -1406,12 +1351,8 @@ async def destroy_message(
     from app.domains.conversations.transcription import forget_text
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=conversation_id
-    )
-    stmt = select(Message).where(
-        Message.id == message_id, Message.conversation_id == conv.id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
+    stmt = select(Message).where(Message.id == message_id, Message.conversation_id == conv.id)
     msg = (await session.exec(stmt)).first()
     if msg is None:
         raise ChatwootHTTPException(
@@ -1426,11 +1367,40 @@ async def destroy_message(
     msg.content_attributes = {"deleted": True}
     session.add(msg)
     await forget_text(session, msg)
-    await session.exec(
-        delete(Attachment).where(Attachment.message_id == msg.id)
-    )
+    await session.exec(delete(Attachment).where(Attachment.message_id == msg.id))
     await session.flush()
     await session.refresh(msg)
+    return present_message_create(msg)
+
+
+class _ReactionIn(BaseModel):
+    emoji: str = ""
+
+
+@messages_router.post("/{message_id}/reaction")
+async def react_to_message(
+    conversation_id: Annotated[int, Path(description="display_id")],
+    message_id: Annotated[int, Path()],
+    body: _ReactionIn,
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """React to a message from the account (F21: Instagram); an empty
+    emoji takes the reaction back."""
+    from app.domains.instagram import reactions
+
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
+    msg = (
+        await session.exec(
+            select(Message).where(Message.id == message_id, Message.conversation_id == conv.id)
+        )
+    ).first()
+    if msg is None:
+        raise ChatwootHTTPException(
+            status_code=404,
+            detail={"error": "Resource could not be found"},
+        )
+    msg = await reactions.send(session, conversation=conv, message=msg, emoji=body.emoji)
     return present_message_create(msg)
 
 
@@ -1458,20 +1428,14 @@ async def update_message(
     from app.domains.conversations.service import update_message_status
 
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=conversation_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
     if conv.inbox is None or conv.inbox.channel_type != CHANNEL_TYPE_API:
         raise ChatwootHTTPException(
             status_code=403,
-            detail={
-                "error": "Message status update is only allowed for API inboxes"
-            },
+            detail={"error": "Message status update is only allowed for API inboxes"},
         )
 
-    stmt = select(Message).where(
-        Message.id == message_id, Message.conversation_id == conv.id
-    )
+    stmt = select(Message).where(Message.id == message_id, Message.conversation_id == conv.id)
     msg = (await session.exec(stmt)).first()
     if msg is None:
         raise ChatwootHTTPException(
@@ -1539,12 +1503,8 @@ async def _present_participants(
 async def _participants_payload(
     session: AsyncSession, *, account_id: int, conversation_id: int
 ) -> list[dict[str, Any]]:
-    users = await list_participant_users(
-        session, conversation_id=conversation_id
-    )
-    return await _present_participants(
-        session, account_id=account_id, users=users
-    )
+    users = await list_participant_users(session, conversation_id=conversation_id)
+    return await _present_participants(session, account_id=account_id, users=users)
 
 
 @participants_router.get("")
@@ -1555,13 +1515,9 @@ async def show_participants(
 ) -> list[dict[str, Any]]:
     """``GET .../participants`` — the conversation's watcher list."""
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=conversation_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
     assert conv.id is not None
-    return await _participants_payload(
-        session, account_id=ctx.account.id, conversation_id=conv.id
-    )
+    return await _participants_payload(session, account_id=ctx.account.id, conversation_id=conv.id)
 
 
 @participants_router.post("", status_code=status.HTTP_200_OK)
@@ -1573,16 +1529,10 @@ async def create_participants(
 ) -> list[dict[str, Any]]:
     """``POST .../participants`` — add ``user_ids``; renders the full list."""
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=conversation_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
     assert conv.id is not None
-    await add_participants(
-        session, conversation=conv, user_ids=payload.user_ids
-    )
-    return await _participants_payload(
-        session, account_id=ctx.account.id, conversation_id=conv.id
-    )
+    await add_participants(session, conversation=conv, user_ids=payload.user_ids)
+    return await _participants_payload(session, account_id=ctx.account.id, conversation_id=conv.id)
 
 
 @participants_router.patch("")
@@ -1594,16 +1544,10 @@ async def update_participants(
 ) -> list[dict[str, Any]]:
     """``PATCH .../participants`` — reconcile the set to exactly ``user_ids``."""
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=conversation_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
     assert conv.id is not None
-    await set_participants(
-        session, conversation=conv, user_ids=payload.user_ids
-    )
-    return await _participants_payload(
-        session, account_id=ctx.account.id, conversation_id=conv.id
-    )
+    await set_participants(session, conversation=conv, user_ids=payload.user_ids)
+    return await _participants_payload(session, account_id=ctx.account.id, conversation_id=conv.id)
 
 
 @participants_router.delete("", status_code=status.HTTP_200_OK)
@@ -1615,13 +1559,9 @@ async def destroy_participants(
 ) -> dict[str, Any]:
     """``DELETE .../participants`` — remove ``user_ids`` → Rails ``head :ok``."""
     assert ctx.account.id is not None
-    conv = await _load_conversation_by_display_id(
-        session, ctx=ctx, display_id=conversation_id
-    )
+    conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=conversation_id)
     assert conv.id is not None
-    await remove_participants(
-        session, conversation=conv, user_ids=payload.user_ids
-    )
+    await remove_participants(session, conversation=conv, user_ids=payload.user_ids)
     return {}
 
 

@@ -187,6 +187,7 @@ def test_the_page_edge_gets_page_field_names_not_instagram_ones():
         "message_echoes",
         "message_reads",
         "messaging_postbacks",
+        "message_reactions",
     }
     for instagram_only in ("messaging_seen", "comments", "mentions"):
         assert instagram_only not in PAGE_WEBHOOK_FIELDS
@@ -200,7 +201,7 @@ async def test_the_page_is_installed_on_the_facebook_host():
     ok, err = await subscribe_page_webhooks(page_id="PAGE1", page_token="PT")
     assert (ok, err) == (True, None)
     sent = route.calls[0].request.url.params["subscribed_fields"]
-    assert sent == "messages,message_echoes,message_reads,messaging_postbacks"
+    assert sent == "messages,message_echoes,message_reads,messaging_postbacks,message_reactions"
 
 
 @respx.mock

@@ -288,6 +288,10 @@ export const conversations: Strings<typeof es> = {
     scheduled: "programmé",
     unsupported: "Ce message ne peut pas être affiché ici.",
     reactions: "Réactions : {emojis}",
+    react: "Réagir",
+    reactWith: "Réagir avec {emoji}",
+    unreactWith: "Retirer {emoji}",
+    reactFailed: "Impossible d'envoyer la réaction.",
   },
   draft: {
     titleByVia: "Brouillon de {author} via {app}",

@@ -102,6 +102,8 @@ PAGE_WEBHOOK_FIELDS: tuple[str, ...] = (
     "message_reads",
     # F21: a tap on a button inside our message arrives as a postback.
     "messaging_postbacks",
+    # F21: reactions to a message.
+    "message_reactions",
 )
 
 # Instagram Login scopes (the ``instagram_business_*`` family) — no
@@ -614,8 +616,12 @@ async def subscribe_instagram_messages(
     failure but does not abort the connection (an admin can re-run it).
     """
     # F21: ``messaging_postbacks`` carries the taps on buttons inside a
-    # message; quick replies come with ``messages``.
-    params = {"subscribed_fields": "messages,messaging_postbacks", "access_token": access_token}
+    # message; quick replies come with ``messages``; reactions with
+    # ``message_reactions``.
+    params = {
+        "subscribed_fields": "messages,messaging_postbacks,message_reactions",
+        "access_token": access_token,
+    }
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(f"{_ig_base()}/{instagram_id}/subscribed_apps", params=params)

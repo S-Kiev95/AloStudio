@@ -11,6 +11,7 @@ import {
   Paperclip,
   Pause,
   Play,
+  SmilePlus,
   Trash2,
   UserRound,
   X,
@@ -566,11 +567,17 @@ export function MessageBubble({
   message,
   contactName,
   onDelete,
+  onReact,
+  reactError,
   footer,
 }: {
   message: Message;
   contactName?: string;
   onDelete?: (id: number) => void;
+  /** F21: react from the account; an empty emoji takes it back. */
+  onReact?: (id: number, emoji: string) => void;
+  /** Why the last reaction on this message didn't go out. */
+  reactError?: string | null;
   /** Replaces the author and time under the bubble. */
   footer?: ReactNode;
 }) {
@@ -588,6 +595,11 @@ export function MessageBubble({
   const isPrivate = message.private;
   const deleted = message.content_attributes?.deleted === true;
   const canDelete = Boolean(onDelete) && !deleted;
+  const canReact = Boolean(onReact) && !deleted && !isPrivate && Boolean(message.source_id);
+  const ownReaction =
+    typeof message.content_attributes?.reactions === "object" && message.content_attributes?.reactions
+      ? ((message.content_attributes.reactions as Record<string, string>).business ?? "")
+      : "";
 
   const author =
     message.sender?.name?.trim() || (!outgoing ? contactName?.trim() : "");
@@ -710,7 +722,18 @@ export function MessageBubble({
         {canDelete && !outgoing ? (
           <DeleteButton onClick={() => onDelete?.(message.id)} />
         ) : null}
+        {canReact ? (
+          <ReactButton
+            current={ownReaction}
+            onPick={(emoji) => onReact?.(message.id, emoji === ownReaction ? "" : emoji)}
+          />
+        ) : null}
       </div>
+      {reactError ? (
+        <span role="alert" className="mt-1 max-w-[80%] text-[11px] text-danger">
+          {reactError}
+        </span>
+      ) : null}
       {reactions.length > 0 && !deleted ? (
         <span
           role="img"
@@ -808,6 +831,63 @@ export function PendingMessageBubble({
         )
       }
     />
+  );
+}
+
+/** The emojis offered to react with; Instagram takes any. */
+export const REACTION_CHOICES = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+
+/** Hover-revealed reaction picker (F21: Instagram). Picking the emoji
+ *  already there takes it back. */
+function ReactButton({ current, onPick }: { current: string; onPick: (emoji: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={t("conversations.bubble.react")}
+        title={t("conversations.bubble.react")}
+        className={cn(
+          "rounded-md p-1 text-fg-muted transition hover:bg-hover-glass hover:text-fg focus-visible:opacity-100 group-hover:opacity-100",
+          open ? "opacity-100" : "opacity-0",
+        )}
+      >
+        <SmilePlus className="h-3.5 w-3.5" aria-hidden />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label={t("conversations.bubble.react")}
+          className="absolute bottom-full left-1/2 z-10 mb-1 flex -translate-x-1/2 gap-0.5 rounded-pill border border-glass bg-surface-2 p-1 shadow-lg"
+        >
+          {REACTION_CHOICES.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              role="menuitem"
+              aria-label={
+                emoji === current
+                  ? t("conversations.bubble.unreactWith", { emoji })
+                  : t("conversations.bubble.reactWith", { emoji })
+              }
+              onClick={() => {
+                setOpen(false);
+                onPick(emoji);
+              }}
+              className={cn(
+                "rounded-full px-1.5 text-lg leading-7 transition hover:scale-110",
+                emoji === current && "bg-focused",
+              )}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
