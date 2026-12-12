@@ -106,6 +106,7 @@ from app.domains.oauth.router import apps_router as oauth_apps_router
 from app.domains.oauth.router import authorizations_router as oauth_authorizations_router
 from app.domains.oauth.router import consent_router as oauth_consent_router
 from app.domains.oauth.router import protocol_router as oauth_protocol_router
+from app.domains.polls.router import router as polls_router
 from app.domains.portals.public_router import public_router as portals_public_router
 from app.domains.portals.router import router as portals_router
 from app.domains.products.router import router as products_router
@@ -403,6 +404,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_agent_router)
     # Messages scheduled in a conversation, sent at their time (F5).
     app.include_router(scheduled_messages_router)
+    app.include_router(polls_router)
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.
     app.include_router(publishing_router)

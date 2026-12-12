@@ -17,6 +17,8 @@ from app.domains.campaigns import service as campaign_service
 from app.domains.campaigns.presenters import present_campaign
 from app.domains.contacts.models import Contact
 from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox, WhatsappChannel
+from app.domains.polls import service as poll_service
+from app.domains.polls.models import Poll
 from app.domains.whatsapp.template_processor import (
     FILE_HEADERS,
     find_approved_template,
@@ -142,6 +144,28 @@ def register(mcp: FastMCP) -> None:
                 ctx.session, campaign=campaign
             ),
         }
+
+    @mcp.tool(name="list_polls")
+    @requires("read", panel_admin=True)
+    async def list_polls() -> dict[str, Any]:
+        """The account's WhatsApp polls (a question with buttons or a list,
+        sent from a chat), newest first, with how many contacts answered.
+        ``id`` is the one get_poll_results takes."""
+        ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        return {"polls": await poll_service.list_polls(ctx.session, ctx.account.id)}
+
+    @mcp.tool(name="get_poll_results")
+    @requires("read", panel_admin=True)
+    async def get_poll_results(poll_id: int) -> dict[str, Any]:
+        """How many contacts chose each option of a poll, and who answered
+        what (a contact who answers again replaces their answer)."""
+        ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        poll = await ctx.session.get(Poll, poll_id)
+        if poll is None or poll.account_id != ctx.account.id:
+            raise ValueError(f"poll {poll_id} not found in this account")
+        return await poll_service.poll_report(ctx.session, poll)
 
 
 __all__ = ["register"]

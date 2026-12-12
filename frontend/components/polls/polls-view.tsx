@@ -1,0 +1,254 @@
+"use client";
+
+import { ArrowLeft, Download, ListChecks, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+
+import { PollForm } from "@/components/polls/poll-form";
+import { PageHeader } from "@/components/shell/page-header";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { useIsAccountAdmin } from "@/lib/api/profile";
+import {
+  type Poll,
+  pollExportUrl,
+  useDeletePoll,
+  usePollReport,
+  usePolls,
+} from "@/lib/api/polls";
+import { INTL_TAGS } from "@/lib/i18n/config";
+import { useLocale, useT } from "@/lib/i18n/provider";
+
+/** The account's polls: write one, and see each one's results and who
+ *  answered what. Polls are sent from a WhatsApp chat. */
+export function PollsView({ accountId }: { accountId: string }) {
+  const t = useT();
+  // Results name every contact who answered: administrators only, like
+  // campaigns. Agents see the polls they can send.
+  const isAdmin = useIsAccountAdmin(accountId);
+  const { data, isLoading, isError } = usePolls(accountId);
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [writing, setWriting] = useState(false);
+
+  if (openId != null) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <PollReportView accountId={accountId} pollId={openId} onBack={() => setOpenId(null)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHeader
+        title={t("polls.pageTitle")}
+        actions={
+          writing ? null : (
+            <Button type="button" size="sm" onClick={() => setWriting(true)}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {t("polls.new")}
+            </Button>
+          )
+        }
+      />
+      <p className="text-sm text-fg-muted">
+        {t("polls.intro")} {t("polls.howToSend")}
+      </p>
+
+      {writing ? (
+        <div className="rounded-md border border-glass bg-surface p-4">
+          <PollForm
+            accountId={accountId}
+            onCreated={() => setWriting(false)}
+            onCancel={() => setWriting(false)}
+          />
+        </div>
+      ) : null}
+
+      <div className="overflow-hidden rounded-md border border-glass bg-surface">
+        {isLoading ? (
+          <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
+        ) : isError ? (
+          <p role="alert" className="p-8 text-center text-sm text-danger">
+            {t("polls.loadFailed")}
+          </p>
+        ) : (data ?? []).length === 0 ? (
+          <p className="p-8 text-center text-sm text-fg-muted">{t("polls.empty")}</p>
+        ) : (
+          <ul className="divide-y divide-glass">
+            {(data ?? []).map((poll) => (
+              <li key={poll.id}>
+                <button
+                  type="button"
+                  disabled={!isAdmin}
+                  onClick={() => setOpenId(poll.id)}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left enabled:hover:bg-hover-glass"
+                >
+                  <ListChecks className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-fg">
+                      {poll.question}
+                    </span>
+                    <span className="block truncate text-xs text-fg-muted">
+                      {poll.options.join(" · ")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-fg-muted">{answersText(poll, t)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function answersText(poll: Pick<Poll, "answers">, t: ReturnType<typeof useT>): string {
+  return poll.answers === 1 ? t("polls.answersOne") : t("polls.answers", { count: poll.answers });
+}
+
+function PollReportView({
+  accountId,
+  pollId,
+  onBack,
+}: {
+  accountId: string;
+  pollId: number;
+  onBack: () => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const confirm = useConfirm();
+  const isAdmin = useIsAccountAdmin(accountId);
+  const { data, isLoading, isError } = usePollReport(accountId, pollId);
+  const remove = useDeletePoll(accountId);
+  const [error, setError] = useState<string | null>(null);
+
+  async function onDelete() {
+    if (!data) return;
+    if (!(await confirm(t("polls.deleteConfirm", { question: data.question })))) return;
+    setError(null);
+    try {
+      await remove.mutateAsync(pollId);
+      onBack();
+    } catch (err) {
+      setError((err as Error).message || t("polls.deleteError"));
+    }
+  }
+
+  const top = Math.max(1, ...(data?.results ?? []).map((r) => r.count));
+
+  return (
+    <>
+      <Button type="button" size="sm" variant="ghost" onClick={onBack}>
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        {t("polls.back")}
+      </Button>
+      {isLoading ? (
+        <p className="text-sm text-fg-muted">{t("common.loading")}</p>
+      ) : isError || !data ? (
+        <p role="alert" className="text-sm text-danger">
+          {t("polls.loadFailed")}
+        </p>
+      ) : (
+        <>
+          <PageHeader
+            title={data.question}
+            actions={
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={pollExportUrl(accountId, pollId, "csv")}
+                  download
+                  className={buttonVariants({ size: "sm", variant: "secondary" })}
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  {t("polls.exportCsv")}
+                </a>
+                <a
+                  href={pollExportUrl(accountId, pollId, "xlsx")}
+                  download
+                  className={buttonVariants({ size: "sm", variant: "secondary" })}
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  {t("polls.exportXlsx")}
+                </a>
+                {isAdmin ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    loading={remove.isPending}
+                    onClick={() => void onDelete()}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                    {t("polls.delete")}
+                  </Button>
+                ) : null}
+              </div>
+            }
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+
+          <section className="space-y-3 rounded-md border border-glass bg-surface p-4">
+            <h2 className="flex items-baseline justify-between text-sm font-semibold text-fg">
+              {t("polls.results")}
+              <span className="text-xs font-normal text-fg-muted">{answersText(data, t)}</span>
+            </h2>
+            <ul className="space-y-2">
+              {data.results.map((r) => (
+                <li key={r.option} className="space-y-1">
+                  <div className="flex justify-between gap-4 text-sm">
+                    <span className="text-fg">{r.option}</span>
+                    <span className="tabular-nums text-fg-muted">{r.count}</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-surface-2">
+                    <div
+                      className="h-full rounded-full bg-neon"
+                      style={{ width: `${(r.count / top) * 100}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="overflow-hidden rounded-md border border-glass bg-surface">
+            <h2 className="border-b border-glass px-4 py-3 text-sm font-semibold text-fg">
+              {t("polls.responses")}
+            </h2>
+            {data.responses.length === 0 ? (
+              <p className="p-6 text-center text-sm text-fg-muted">{t("polls.noResponses")}</p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-fg-muted">
+                  <tr>
+                    <th className="px-4 py-2 font-medium">{t("polls.contact")}</th>
+                    <th className="px-4 py-2 font-medium">{t("polls.answer")}</th>
+                    <th className="px-4 py-2 font-medium">{t("polls.date")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-glass">
+                  {data.responses.map((r) => (
+                    <tr key={r.contact_id}>
+                      <td className="px-4 py-2 text-fg">
+                        {r.contact_name || r.phone_number || "—"}
+                      </td>
+                      <td className="px-4 py-2 text-fg">{r.option}</td>
+                      <td className="px-4 py-2 text-fg-muted">
+                        {new Date(r.answered_at).toLocaleString(INTL_TAGS[locale])}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      )}
+    </>
+  );
+}

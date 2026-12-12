@@ -33,6 +33,7 @@ import {
   VoiceCallMessage,
 } from "@/components/calls/voice-call-message";
 import { CommerceMessage, isCommerceMessage } from "@/components/whatsapp/commerce-message";
+import { PollMessage, isPollMessage } from "@/components/polls/poll-message";
 
 type Attachment = NonNullable<Message["attachments"]>[number];
 
@@ -672,6 +673,8 @@ export function MessageBubble({
                 <CallPermissionNote message={message} />
               ) : isCommerceMessage(message) ? (
                 <CommerceMessage message={message} />
+              ) : isPollMessage(message) ? (
+                <PollMessage message={message} />
               ) : unsupported ? (
                 <p
                   className={cn(

@@ -1514,6 +1514,29 @@ async def _maybe_send_outbound_whatsapp(
                 )
                 return
 
+        # A poll (F20) goes out as reply buttons or a list.
+        poll = (message.content_attributes or {}).get("whatsapp_poll")
+        if (
+            isinstance(poll, dict)
+            and not template_params
+            and channel.provider == WHATSAPP_PROVIDER_CLOUD
+        ):
+            from app.domains.polls.service import interactive_for as poll_interactive
+            from app.domains.whatsapp.cloud_provider import (
+                send_interactive_message_cloud,
+            )
+
+            interactive = poll_interactive(poll)
+            if interactive is not None:
+                await send_interactive_message_cloud(
+                    session,
+                    channel=channel,
+                    message=message,
+                    to_phone=to_phone,
+                    interactive=interactive,
+                )
+                return
+
         if template_params:
             from app.domains.usage.limits import limit_reached
 

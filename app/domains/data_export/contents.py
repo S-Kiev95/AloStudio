@@ -110,6 +110,8 @@ SHEETS: tuple[Sheet, ...] = (
     ),
     Sheet("conversations/messages.csv", "messages"),
     Sheet("conversations/scheduled_messages.csv", "scheduled_messages"),
+    Sheet("conversations/polls.csv", "polls"),
+    Sheet("conversations/poll_answers.csv", "poll_answers"),
     Sheet("conversations/attachments.csv", "attachments", file="external_url"),
     Sheet("conversations/csat_survey_responses.csv", "csat_survey_responses"),
     Sheet("conversations/conversation_closings.csv", "conversation_closings"),

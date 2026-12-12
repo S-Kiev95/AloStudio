@@ -342,6 +342,21 @@ class ContactMergeAction:
                 .values(contact_id=self.base.id)
             )
 
+        # Poll answers (F20): one per contact and poll. The mergee's move
+        # where the base didn't answer that poll; the others go with it.
+        from app.domains.polls.models import PollAnswer
+
+        await self.session.exec(
+            update(PollAnswer)
+            .where(
+                PollAnswer.contact_id == self.mergee.id,  # type: ignore[arg-type]
+                PollAnswer.poll_id.not_in(  # type: ignore[attr-defined]
+                    select(PollAnswer.poll_id).where(PollAnswer.contact_id == self.base.id)
+                ),
+            )
+            .values(contact_id=self.base.id)
+        )
+
     async def _merge_and_remove_mergee(self) -> None:
         """Deep-merge mergee → base then delete mergee.
 
