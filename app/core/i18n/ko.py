@@ -114,6 +114,8 @@ MESSAGES: dict[str, str] = {
     "calls.ai.disclaimer": "저는 인공지능 어시스턴트입니다. 제 안내는 참고용이며 구속력이 없습니다.",
     "calls.speaker.ai": "음성 AI",
     "calls.ai.handoff_note": "음성 AI가 통화를 상담원에게 넘겼습니다.\n사유: {reason}\n요약: {summary}",
+    "calls.ai.email_note": "음성 AI가 고객이 전화로 확인한 이메일을 저장하지 않았습니다: {email}. 이유: {reason}. 확인 후 맞으면 직접 저장하세요.",
+    "calls.ai.email_not_allowed": "이 받은편지함에서는 AI가 연락처 정보를 저장할 수 없습니다",
     "calls.ai.transfer_live": "지금 팀 담당자에게 연결해 드리겠습니다. 잠시만 기다려 주세요.",
     "calls.ai.transfer_later": "팀 담당자가 이 WhatsApp으로 최대한 빨리 연락드리겠습니다.",
     # Why a conversation closed (F17): the default categories, and the

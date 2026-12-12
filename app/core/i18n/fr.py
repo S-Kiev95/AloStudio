@@ -122,6 +122,8 @@ MESSAGES: dict[str, str] = {
     "calls.ai.disclaimer": "Je suis un assistant d'intelligence artificielle : ce que je vous dis est indicatif et n'engage pas l'entreprise.",
     "calls.speaker.ai": "IA vocale",
     "calls.ai.handoff_note": "L'IA vocale a transmis l'appel à une personne.\nMotif : {reason}\nRésumé : {summary}",
+    "calls.ai.email_note": "L'IA vocale n'a pas enregistré l'e-mail confirmé par le client au téléphone : {email}. Raison : {reason}. Vérifiez-le et enregistrez-le à la main s'il est correct.",
+    "calls.ai.email_not_allowed": "cette boîte de réception ne permet pas à l'IA d'enregistrer les données du contact",
     "calls.ai.transfer_live": "Je vous passe maintenant une personne de l'équipe. Restez en ligne un instant, s'il vous plaît.",
     "calls.ai.transfer_later": "Une personne de l'équipe vous contactera sur ce même WhatsApp dès que possible.",
     # Why a conversation closed (F17): the default categories, and the

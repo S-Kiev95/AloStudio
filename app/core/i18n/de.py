@@ -118,6 +118,8 @@ MESSAGES: dict[str, str] = {
     "calls.ai.disclaimer": "Ich bin ein KI-Assistent: Was ich sage, dient nur zur Orientierung und ist nicht verbindlich.",
     "calls.speaker.ai": "Sprach-KI",
     "calls.ai.handoff_note": "Die Sprach-KI hat den Anruf an eine Person übergeben.\nGrund: {reason}\nZusammenfassung: {summary}",
+    "calls.ai.email_note": "Die Sprach-KI hat die am Telefon bestätigte E-Mail des Kunden nicht gespeichert: {email}. Grund: {reason}. Prüfe sie und speichere sie bei Bedarf von Hand.",
+    "calls.ai.email_not_allowed": "dieser Posteingang erlaubt der KI nicht, Kontaktdaten zu speichern",
     "calls.ai.transfer_live": "Ich verbinde Sie jetzt mit einer Person aus dem Team. Bitte bleiben Sie einen Moment in der Leitung.",
     "calls.ai.transfer_later": "Eine Person aus dem Team meldet sich so bald wie möglich über dieses WhatsApp bei Ihnen.",
     # Why a conversation closed (F17): the default categories, and the

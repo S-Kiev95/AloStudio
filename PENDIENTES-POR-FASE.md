@@ -1186,6 +1186,25 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   oportunidad. Dijo «te paso con una persona» sin derivar (el cliente
   después pidió que no). **El correo, otra vez:** lo deletreó bien al final,
   el cliente confirmó y no usó `save_contact_details` (tercera vez).
+- **Dos redes más en código (2026-12-11, agente A, rama `fix/voz-redes`),
+  por las fallas de la llamada 26:**
+  - **El correo confirmado y no guardado.** Al terminar la llamada se busca
+    en la transcripción el último correo que la IA leyó en voz alta y el
+    cliente aprobó («sí, es correcto»), y se pasa de deletreo a dirección
+    (`spelled_email`, `confirmed_email`: «V, E, Z, … cinco, ocho, arroba
+    Gmail punto com» → `vezequiel58@gmail.com`; «be larga» / «ve corta»,
+    «doble ve», «guion bajo»). Si la IA no lo guardó, se guarda por la misma
+    herramienta (sólo si el contacto no tiene correo, marcado
+    `email_from_ai`). Si no se puede —ya tiene otro, es de otro contacto o la
+    bandeja no deja tocar el CRM— queda una nota privada con el correo para
+    que lo vea el equipo. Ojo: la herramienta nunca pisa un correo que ya
+    está, así que en la llamada 26 tampoco se habría guardado aunque la IA
+    la usara; ahora al menos queda la nota.
+  - **«Te paso con una persona» sin derivar.** La red que deriva si la IA
+    prometió contacto ahora también atrapa «te paso / te comunico / te
+    transfiero / te derivo con una persona, alguien, un asesor…».
+  - Falta una llamada real que pase por las dos. **Al desplegar, reiniciar
+    también `alostudio-voice`.**
 - **A planificar más adelante (pedido del dueño, 2026-12-04): un agente de
   voz que se adapte.** El correo es solo un caso: en el día a día una
   llamada toma muchos caminos y tapar cada uno con una regla más no
