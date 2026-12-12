@@ -35,7 +35,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.domains.conversations.models import Attachment, Message
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import InstagramChannel
-from app.domains.instagram import quick_replies
+from app.domains.instagram import buttons, quick_replies
 from app.domains.instagram.graph import graph_base, meta_error_text
 
 log = logging.getLogger(__name__)
@@ -162,6 +162,10 @@ async def send_text_message_instagram(
         "recipient": {"id": to_igsid},
         "message": {"text": message.content or ""},
     }
+    # F21: buttons inside the message (a button template) replace the text.
+    inside = (message.content_attributes or {}).get(buttons.KEY)
+    if isinstance(inside, list) and inside:
+        body["message"] = buttons.for_meta(message.content or "", inside)
     # F21: options shown as buttons under the text.
     options = (message.content_attributes or {}).get(quick_replies.KEY)
     if isinstance(options, list) and options:

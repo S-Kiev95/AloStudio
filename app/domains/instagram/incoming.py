@@ -96,7 +96,7 @@ from app.domains.inboxes.models import (
     Inbox,
     InstagramChannel,
 )
-from app.domains.instagram import quick_replies
+from app.domains.instagram import buttons, quick_replies
 from app.domains.instagram.graph import fetch_contact_name, graph_host
 from app.domains.instagram.media import (
     delete_stored_ig_media,
@@ -472,6 +472,9 @@ async def process_instagram_webhook(
                 continue
             message_block = event.get("message")
             if not isinstance(message_block, dict):
+                # F21: a tap on a button inside one of our messages.
+                message_block = buttons.message_from_postback(event)
+            if not isinstance(message_block, dict):
                 continue
             msg = await _process_message_event(
                 session,
@@ -574,6 +577,9 @@ async def _process_message_event(
         tapped = quick_replies.answer_from_event(message_block)
         if tapped is not None:
             content_attributes = {quick_replies.ANSWER_KEY: tapped}
+        postback = message_block.get(buttons.ANSWER_KEY)
+        if isinstance(postback, dict):
+            content_attributes = {buttons.ANSWER_KEY: postback}
 
     try:
         # A savepoint, so losing the race below rolls back only this insert

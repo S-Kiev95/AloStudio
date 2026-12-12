@@ -391,6 +391,8 @@ export type SendMessageInput = {
   aiReplyId?: number;
   /** Instagram only (F21): buttons under the text. */
   quickReplies?: string[];
+  /** Instagram only (F21): buttons inside the message, maybe with a link. */
+  instagramButtons?: { title: string; url?: string }[];
 };
 
 export type PendingMessage = {
@@ -426,10 +428,13 @@ export function useSendMessage(accountId: string, displayId: number) {
           bcc_emails: input.bccEmails || undefined,
           template_params: input.templateParams || undefined,
           content_attributes:
-            input.aiReplyId || input.quickReplies?.length
+            input.aiReplyId || input.quickReplies?.length || input.instagramButtons?.length
               ? {
                   ...(input.aiReplyId ? { ai_reply_id: input.aiReplyId } : {}),
                   ...(input.quickReplies?.length ? { quick_replies: input.quickReplies } : {}),
+                  ...(input.instagramButtons?.length
+                    ? { instagram_buttons: input.instagramButtons }
+                    : {}),
                 }
               : undefined,
         }),
