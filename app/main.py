@@ -85,6 +85,7 @@ from app.domains.instagram.connect_router import (
 from app.domains.instagram.connect_router import (
     router as instagram_connect_router,
 )
+from app.domains.instagram.profile import router as instagram_profile_router
 from app.domains.instagram.publishing_router import router as instagram_publishing_router
 from app.domains.instagram.router import router as instagram_webhook_router
 from app.domains.installation.router import router as installation_router
@@ -373,6 +374,7 @@ def create_app() -> FastAPI:
     # Manual/advanced connect (paste token) + channel capability view +
     # OAuth start. The OAuth callback is account-less (state-authed).
     app.include_router(instagram_connect_router)
+    app.include_router(instagram_profile_router)
     app.include_router(instagram_oauth_callback_router)
     # Product catalogue (feat/instagram-graph I.11). Account-scoped CRUD;
     # posts/stories link to products for AI/CRM context.

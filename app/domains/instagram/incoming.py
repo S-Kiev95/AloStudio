@@ -496,7 +496,12 @@ async def process_instagram_webhook(
 
 
 async def _we_offered(session: AsyncSession, conversation_id: int | None, payload: str) -> bool:
-    """Whether one of our recent messages here offered that reply button."""
+    """Whether one of our recent messages here offered that reply button,
+    or it is one of our ice breakers or menu options."""
+    from app.domains.instagram import profile
+
+    if profile.is_ours(payload):
+        return True
     rows = (
         await session.exec(
             select(Message.content_attributes)
