@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronRight, ListChecks, Megaphone, Plus, Send, Trash2 } from "lucide-react";
+import {
+  ChevronRight,
+  ClipboardList,
+  ListChecks,
+  Megaphone,
+  Plus,
+  Send,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -52,6 +60,13 @@ export function CampaignsView({ accountId }: { accountId: string }) {
             >
               <ListChecks className="h-4 w-4" aria-hidden />
               {t("polls.pageTitle")}
+            </Link>
+            <Link
+              href={`/accounts/${accountId}/forms`}
+              className={buttonVariants({ size: "sm", variant: "secondary" })}
+            >
+              <ClipboardList className="h-4 w-4" aria-hidden />
+              {t("whatsappForms.pageTitle")}
             </Link>
             <Link
               href={`/accounts/${accountId}/campaigns/new`}

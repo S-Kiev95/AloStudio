@@ -357,6 +357,16 @@ class ContactMergeAction:
             .values(contact_id=self.base.id)
         )
 
+        # Form submissions (F20): a contact may send a form more than once,
+        # so all of the mergee's go to the base.
+        from app.domains.forms.models import WhatsappFormResponse
+
+        await self.session.exec(
+            update(WhatsappFormResponse)
+            .where(WhatsappFormResponse.contact_id == self.mergee.id)  # type: ignore[arg-type]
+            .values(contact_id=self.base.id)
+        )
+
     async def _merge_and_remove_mergee(self) -> None:
         """Deep-merge mergee → base then delete mergee.
 

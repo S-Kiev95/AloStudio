@@ -41,6 +41,17 @@ export type WhatsappTemplateButton =
       type: "PHONE_NUMBER";
       text: string;
       phone_number: string;
+    }
+  | {
+      /** Opens a WhatsApp form (F20). On save, `form_id` names one of the
+       *  account's forms: the server publishes it on Meta and sends its
+       *  `flow_id` instead. */
+      type: "FLOW";
+      text: string;
+      form_id?: number;
+      flow_id?: string | number;
+      flow_action?: string;
+      navigate_screen?: string;
     };
 
 export type WhatsappTemplateComponent =

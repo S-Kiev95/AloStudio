@@ -16,6 +16,8 @@ from sqlmodel import col, select
 from app.domains.campaigns import service as campaign_service
 from app.domains.campaigns.presenters import present_campaign
 from app.domains.contacts.models import Contact
+from app.domains.forms import service as form_service
+from app.domains.forms.models import WhatsappForm
 from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox, WhatsappChannel
 from app.domains.polls import service as poll_service
 from app.domains.polls.models import Poll
@@ -67,7 +69,11 @@ def register(mcp: FastMCP) -> None:
 
         ``poll_id`` (list_polls) sends the template as that poll: its
         quick-reply buttons must be the poll's options, in order, and each
-        contact's tap is recorded as their answer (get_poll_results)."""
+        contact's tap is recorded as their answer (get_poll_results).
+
+        A template whose ``opens_form`` is true (list_whatsapp_templates)
+        has a button that opens a form; what each contact sends there comes
+        back in get_form_results."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         if not contact_ids:
@@ -175,6 +181,30 @@ def register(mcp: FastMCP) -> None:
         if poll is None or poll.account_id != ctx.account.id:
             raise ValueError(f"poll {poll_id} not found in this account")
         return await poll_service.poll_report(ctx.session, poll)
+
+    @mcp.tool(name="list_forms")
+    @requires("read", panel_admin=True)
+    async def list_forms() -> dict[str, Any]:
+        """The account's WhatsApp forms (several questions on one or more
+        pages, opened from a chat message or a template button), newest
+        first, with their questions and how many times they were sent back.
+        ``id`` is the one get_form_results takes."""
+        ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        return {"forms": await form_service.list_forms(ctx.session, ctx.account.id)}
+
+    @mcp.tool(name="get_form_results")
+    @requires("read", panel_admin=True)
+    async def get_form_results(form_id: int) -> dict[str, Any]:
+        """Every submission of a form (who, when and their answers by
+        question ``key``), newest first, and how many chose each option of
+        its option questions. A contact may send a form more than once."""
+        ctx = current_mcp_context()
+        assert ctx.account.id is not None
+        form = await ctx.session.get(WhatsappForm, form_id)
+        if form is None or form.account_id != ctx.account.id:
+            raise ValueError(f"form {form_id} not found in this account")
+        return await form_service.form_report(ctx.session, form)
 
 
 __all__ = ["register"]

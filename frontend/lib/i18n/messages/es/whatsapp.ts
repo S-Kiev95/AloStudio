@@ -367,6 +367,14 @@ export const whatsapp = {
     errButtonUrlExampleRequired:
       "Completá el ejemplo para la variable de la URL.",
     errButtonPhoneRequired: "Completá el teléfono del botón.",
+    addFlowButton: "+ Botón formulario",
+    flowButtonLabel: "Botón formulario",
+    errButtonFormRequired: "Elegí el formulario del botón.",
+    flowFormLabel: "Formulario que abre",
+    flowFormExisting: "El formulario que ya tiene en Meta",
+    flowFormNone: "Elegí un formulario",
+    flowNoForms: "Todavía no hay formularios: crealos en Campañas → Formularios.",
+    flowHint: "Al guardar la plantilla, AloStudio publica el formulario en Meta (solo se puede con negocios verificados).",
     status: {
       APPROVED: "Aprobada",
       PENDING: "Pendiente",

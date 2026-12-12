@@ -643,3 +643,113 @@ describe("WhatsappTemplatesPanel", () => {
     });
   });
 });
+
+describe("Botón que abre un formulario (F20)", () => {
+  const forms = {
+    payload: [
+      {
+        id: 7,
+        title: "Inscripción 2027",
+        intro: null,
+        message: "Completá tus datos.",
+        cta: "Inscribirme",
+        questions: [],
+        responses: 0,
+        created_at: null,
+      },
+    ],
+  };
+
+  it("crea la plantilla con el formulario elegido", async () => {
+    let sentPayload: Record<string, unknown> | null = null;
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/forms", () => HttpResponse.json(forms)),
+      http.post(
+        "*/api/v1/accounts/:accountId/inboxes/:inboxId/whatsapp/templates",
+        async ({ request }) => {
+          sentPayload = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({
+            result: { id: "999", status: "PENDING" },
+            templates: templatesStore,
+          });
+        },
+      ),
+    );
+
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Nueva plantilla" }));
+    fireEvent.change(screen.getByLabelText(/Nombre/), { target: { value: "inscripcion" } });
+    fireEvent.change(screen.getByLabelText(/Cuerpo/), {
+      target: { value: "Abrimos las inscripciones." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "+ Botón formulario" }));
+    // One per template.
+    expect(screen.getByRole("button", { name: "+ Botón formulario" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Texto del botón"), {
+      target: { value: "Inscribirme" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+    expect(await screen.findByText("Elegí el formulario del botón.")).toBeInTheDocument();
+    expect(sentPayload).toBeNull();
+
+    await screen.findByRole("option", { name: "Inscripción 2027" });
+    fireEvent.change(screen.getByLabelText("Formulario que abre"), { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+    await waitFor(() => expect(sentPayload).not.toBeNull());
+    const components = (sentPayload as unknown as { components: unknown[] }).components;
+    expect(components.at(-1)).toEqual({
+      type: "BUTTONS",
+      buttons: [{ type: "FLOW", text: "Inscribirme", form_id: 7 }],
+    });
+  });
+
+  it("al editar una plantilla conserva el formulario que tiene en Meta", async () => {
+    let editedBody: Record<string, unknown> | null = null;
+    const flowButton = {
+      type: "FLOW" as const,
+      text: "Inscribirme",
+      flow_id: "1234",
+      flow_action: "NAVIGATE",
+      navigate_screen: "PAGE_A",
+    };
+    templatesStore = [
+      {
+        id: "666",
+        name: "inscripcion",
+        language: "es",
+        status: "APPROVED",
+        category: "MARKETING",
+        body_text: "Abrimos las inscripciones.",
+        variables: [],
+        components: [
+          { type: "BODY", text: "Abrimos las inscripciones." },
+          { type: "BUTTONS", buttons: [flowButton] },
+        ],
+      },
+    ];
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/forms", () => HttpResponse.json(forms)),
+      http.post(
+        "*/api/v1/accounts/:accountId/inboxes/:inboxId/whatsapp/templates/:id",
+        async ({ request }) => {
+          editedBody = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ result: { success: true }, templates: templatesStore });
+        },
+      ),
+    );
+
+    renderPanel();
+    expect(await screen.findByText("inscripcion")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0]);
+    expect(screen.getByLabelText("Formulario que abre")).toHaveValue("");
+    expect(
+      screen.getByRole("option", { name: "El formulario que ya tiene en Meta" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar plantilla" }));
+    await waitFor(() => expect(editedBody).not.toBeNull());
+    expect((editedBody as unknown as { components: unknown[] }).components).toEqual([
+      { type: "BODY", text: "Abrimos las inscripciones." },
+      { type: "BUTTONS", buttons: [flowButton] },
+    ]);
+  });
+});

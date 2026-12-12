@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ClipboardList,
   ExternalLink,
   FileText,
   ImageIcon,
@@ -23,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { selectClassName } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { TemplateFormButtonField } from "@/components/whatsapp-forms/template-form-button";
 import { ApiError } from "@/lib/api/errors";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import {
@@ -174,11 +176,15 @@ function categoryLabel(cat: string | null | undefined, t: Translate): string {
 }
 
 export type DraftButton = {
-  type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER";
+  type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER" | "FLOW";
   text: string;
   url: string;
   urlExample: string;
   phoneNumber: string;
+  /** A FLOW button: the account's form it opens… */
+  formId?: number | null;
+  /** …or, editing a template, the button as Meta keeps it (its Flow). */
+  flow?: WhatsappTemplateButton;
 };
 
 export type TemplateHeaderFormat = "TEXT" | WhatsappHeaderFileFormat;
@@ -288,6 +294,12 @@ export function buildTemplateComponents(
         text,
         phone_number: b.phoneNumber.trim(),
       });
+    } else if (b.type === "FLOW") {
+      if (b.formId != null) {
+        builtButtons.push({ type: "FLOW", text, form_id: b.formId });
+      } else if (b.flow?.type === "FLOW") {
+        builtButtons.push({ ...b.flow, text });
+      }
     }
   }
   if (builtButtons.length > 0) {
@@ -352,6 +364,17 @@ function parseTemplateComponents(tpl: WhatsappTemplateFull): TemplateEditorDraft
             url: "",
             urlExample: "",
             phoneNumber: b.phone_number ?? "",
+          };
+        }
+        if (b.type === "FLOW") {
+          return {
+            type: "FLOW",
+            text: b.text ?? "",
+            url: "",
+            urlExample: "",
+            phoneNumber: "",
+            formId: null,
+            flow: b,
           };
         }
         return {
@@ -496,6 +519,8 @@ export function WhatsappTemplatePreview({
             <ExternalLink className="h-4 w-4 shrink-0" aria-hidden />
           ) : btn.type === "PHONE_NUMBER" ? (
             <Phone className="h-4 w-4 shrink-0" aria-hidden />
+          ) : btn.type === "FLOW" ? (
+            <ClipboardList className="h-4 w-4 shrink-0" aria-hidden />
           ) : (
             <Reply className="h-4 w-4 shrink-0" aria-hidden />
           )}
@@ -684,10 +709,13 @@ export function WhatsappTemplatesPanel({
   const actionButtonCount = buttons.filter(
     (b) => b.type === "URL" || b.type === "PHONE_NUMBER",
   ).length;
+  // One button that opens a form (F20) per template.
+  const flowButtonCount = buttons.filter((b) => b.type === "FLOW").length;
 
   function addButton(type: DraftButton["type"]) {
     if (type === "QUICK_REPLY" && quickReplyCount >= 3) return;
-    if (type !== "QUICK_REPLY" && actionButtonCount >= 2) return;
+    if (type === "FLOW" && flowButtonCount >= 1) return;
+    if ((type === "URL" || type === "PHONE_NUMBER") && actionButtonCount >= 2) return;
     setButtons((prev) => [
       ...prev,
       { type, text: "", url: "", urlExample: "", phoneNumber: "" },
@@ -760,6 +788,10 @@ export function WhatsappTemplatesPanel({
       }
       if (b.type === "PHONE_NUMBER" && !b.phoneNumber.trim()) {
         setEditorError(t("whatsapp.templates.errButtonPhoneRequired"));
+        return;
+      }
+      if (b.type === "FLOW" && b.formId == null && !b.flow) {
+        setEditorError(t("whatsapp.templates.errButtonFormRequired"));
         return;
       }
     }
@@ -1168,6 +1200,15 @@ export function WhatsappTemplatesPanel({
                     >
                       {t("whatsapp.templates.addPhoneButton")}
                     </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={flowButtonCount >= 1}
+                      onClick={() => addButton("FLOW")}
+                    >
+                      {t("whatsapp.templates.addFlowButton")}
+                    </Button>
                   </div>
                 </div>
                 <p className="text-[11px] text-fg-muted">
@@ -1185,7 +1226,9 @@ export function WhatsappTemplatesPanel({
                           ? t("whatsapp.templates.quickReplyLabel")
                           : btn.type === "URL"
                             ? t("whatsapp.templates.urlButtonLabel")
-                            : t("whatsapp.templates.phoneButtonLabel")}
+                            : btn.type === "FLOW"
+                              ? t("whatsapp.templates.flowButtonLabel")
+                              : t("whatsapp.templates.phoneButtonLabel")}
                       </span>
                       <button
                         type="button"
@@ -1246,6 +1289,15 @@ export function WhatsappTemplatesPanel({
                           </div>
                         ) : null}
                       </div>
+                    ) : null}
+                    {btn.type === "FLOW" ? (
+                      <TemplateFormButtonField
+                        accountId={accountId}
+                        idx={idx}
+                        formId={btn.formId}
+                        hasMetaFlow={Boolean(btn.flow)}
+                        onChange={(formId) => updateButton(idx, { formId })}
+                      />
                     ) : null}
                     {btn.type === "PHONE_NUMBER" ? (
                       <div className="space-y-1">

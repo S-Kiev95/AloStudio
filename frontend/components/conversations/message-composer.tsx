@@ -2,6 +2,7 @@
 
 import {
   CalendarClock,
+  ClipboardList,
   FileText,
   ListChecks,
   Lock,
@@ -27,6 +28,7 @@ import {
 } from "@/components/whatsapp/template-header-fields";
 import { ProductPicker } from "@/components/whatsapp/product-picker";
 import { PollPicker } from "@/components/polls/poll-picker";
+import { FormPicker } from "@/components/whatsapp-forms/form-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
 import {
   ScheduleForm,
@@ -94,6 +96,7 @@ export function MessageComposer({
   const [templateOpen, setTemplateOpen] = useState(false);
   const [productsOpen, setProductsOpen] = useState(false);
   const [pollOpen, setPollOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [selectedTemplateName, setSelectedTemplateName] = useState("");
   const [templateVars, setTemplateVars] = useState<Record<string, string>>({});
   const [templateHeaderFile, setTemplateHeaderFile] = useState<TemplateHeaderFile | null>(null);
@@ -413,6 +416,14 @@ export function MessageComposer({
           accountId={accountId}
           displayId={displayId}
           onClose={() => setPollOpen(false)}
+        />
+      ) : null}
+
+      {isWhatsapp && formOpen && !windowClosed ? (
+        <FormPicker
+          accountId={accountId}
+          displayId={displayId}
+          onClose={() => setFormOpen(false)}
         />
       ) : null}
 
@@ -744,6 +755,7 @@ export function MessageComposer({
               setProductsOpen((v) => !v);
               setTemplateOpen(false);
               setPollOpen(false);
+              setFormOpen(false);
             }}
             aria-expanded={productsOpen}
             className={cn(
@@ -766,6 +778,7 @@ export function MessageComposer({
               setPollOpen((v) => !v);
               setProductsOpen(false);
               setTemplateOpen(false);
+              setFormOpen(false);
             }}
             aria-expanded={pollOpen}
             className={cn(
@@ -778,6 +791,29 @@ export function MessageComposer({
           >
             <ListChecks className="h-3.5 w-3.5" aria-hidden />
             {t("polls.composerButton")}
+          </button>
+        ) : null}
+
+        {isWhatsapp && !windowClosed ? (
+          <button
+            type="button"
+            onClick={() => {
+              setFormOpen((v) => !v);
+              setPollOpen(false);
+              setProductsOpen(false);
+              setTemplateOpen(false);
+            }}
+            aria-expanded={formOpen}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              formOpen
+                ? "border-neon bg-focused text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+            )}
+          >
+            <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+            {t("whatsappForms.composerButton")}
           </button>
         ) : null}
 
