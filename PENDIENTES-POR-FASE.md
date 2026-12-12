@@ -2598,7 +2598,13 @@ va a hacer:
    sin link vuelve como evento `postback`: llega como mensaje del cliente
    con `content_attributes.postback.payload` y la marca «Tocó un botón».
    Sirve también para las preguntas de inicio y el menú fijo (paso 5), que
-   llegan igual. Falta probarlo con Meta real.
+   llegan igual. Los canales nuevos se suscriben a `messaging_postbacks`
+   (los dos logins). **Falta (Meta, con OK del dueño):** sumar
+   `messaging_postbacks` a la suscripción de la app AloStudio
+   (2913274559045232) para Instagram y para la página (hoy: `messages`,
+   `messaging_seen`, `comments` / `messages`, `message_echoes`,
+   `message_reads`), volver a suscribir los canales ya conectados, y
+   probarlo con Meta real.
 3. **Tarjetas y carrusel** (*generic template*): hasta 10 tarjetas con foto,
    título, subtítulo y hasta 3 botones cada una.
 4. **Formulario web dentro de Instagram:** un botón que abre en el
