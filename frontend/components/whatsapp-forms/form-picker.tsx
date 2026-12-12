@@ -19,14 +19,17 @@ export function FormPicker({
   accountId,
   displayId,
   onClose,
+  channel = "whatsapp",
 }: {
   accountId: string;
   displayId: number;
   onClose: () => void;
+  /** F21: on Instagram the form goes as a link to AloStudio. */
+  channel?: "whatsapp" | "instagram";
 }) {
   const t = useT();
   const formsQ = useWhatsappForms(accountId);
-  const send = useSendWhatsappForm(accountId, displayId);
+  const send = useSendWhatsappForm(accountId, displayId, channel);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const forms = formsQ.data ?? [];
@@ -101,7 +104,11 @@ export function FormPicker({
               })}
             </ul>
           )}
-          <p className="text-xs text-fg-muted">{t("whatsappForms.sendingNote")}</p>
+          <p className="text-xs text-fg-muted">
+            {channel === "instagram"
+              ? t("instagram.webForm.sendingNote")
+              : t("whatsappForms.sendingNote")}
+          </p>
           {error ? (
             <p role="alert" className="text-xs text-danger">
               {error}

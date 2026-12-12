@@ -216,6 +216,21 @@ describe("FormPicker", () => {
     await waitFor(() => expect(sent).toEqual({ form_id: 7 }));
     await waitFor(() => expect(closed).toBe(true));
   });
+
+  it("on Instagram sends it as a link (F21)", async () => {
+    let igSent: unknown = null;
+    server.use(
+      http.post("*/api/v1/accounts/1/conversations/9/instagram/form", async ({ request }) => {
+        igSent = await request.json();
+        return HttpResponse.json({ id: 1 });
+      }),
+    );
+    wrap(<FormPicker accountId="1" displayId={9} channel="instagram" onClose={() => {}} />);
+    fireEvent.click(await screen.findByLabelText("Inscripción 2027"));
+    expect(screen.getByText(/botón que lo abre/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Mandar/ }));
+    await waitFor(() => expect(igSent).toEqual({ form_id: 7 }));
+  });
 });
 
 describe("FormMessage", () => {

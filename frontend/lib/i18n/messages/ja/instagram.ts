@@ -266,4 +266,13 @@ export const instagram: Strings<typeof es> = {
     saved: "Instagram に保存しました。",
     refreshNote: "Instagram で変更が反映されるまで時間がかかることがあります。スマホのメッセージ画面で下に引いて更新してください。アイスブレイカーはパソコンでは表示されません。",
   },
+  webForm: {
+    send: "送信",
+    thanks: "回答を受け付けました！",
+    backToChat: "Instagram のチャットに戻ってください。",
+    failed: "送信できませんでした。もう一度お試しください。",
+    missing: "回答してください: {label}",
+    composerButton: "フォーム",
+    sendingNote: "AloStudio のフォームを選択してください。お客様には開くボタン付きのメッセージが届きます。",
+  },
 };

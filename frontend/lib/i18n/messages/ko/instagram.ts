@@ -266,4 +266,13 @@ export const instagram: Strings<typeof es> = {
     saved: "Instagram에 저장했습니다.",
     refreshNote: "Instagram에 변경 사항이 반영되기까지 시간이 걸릴 수 있습니다. 휴대폰 메시지 화면에서 아래로 당겨 새로고침하세요. 아이스브레이커는 컴퓨터에서 보이지 않습니다.",
   },
+  webForm: {
+    send: "보내기",
+    thanks: "답변을 받았습니다!",
+    backToChat: "이제 Instagram 채팅으로 돌아가세요.",
+    failed: "보내지 못했습니다. 다시 시도하세요.",
+    missing: "답변이 필요합니다: {label}",
+    composerButton: "양식",
+    sendingNote: "AloStudio 양식을 선택하세요. 고객에게 양식을 여는 버튼이 있는 메시지가 전송됩니다.",
+  },
 };

@@ -266,4 +266,13 @@ export const instagram: Strings<typeof es> = {
     saved: "Saved to Instagram.",
     refreshNote: "Instagram can take a while to show changes: on the phone, pull down in messages to refresh. Ice breakers don't show on desktop.",
   },
+  webForm: {
+    send: "Send",
+    thanks: "Done, we got your answers!",
+    backToChat: "You can go back to the Instagram chat.",
+    failed: "Couldn't send it. Try again.",
+    missing: "Please answer: {label}",
+    composerButton: "Form",
+    sendingNote: "Pick an AloStudio form. The customer gets a message with a button that opens it.",
+  },
 };

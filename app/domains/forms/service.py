@@ -679,6 +679,27 @@ def _shown(value: Any) -> str:
     return ", ".join(str(v) for v in value) if isinstance(value, list) else str(value)
 
 
+def response_for(form: WhatsappForm, data: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """``(content, content_attributes)`` of the chat message that carries a
+    finished form: its title, then each answer. Option questions take the
+    options' positions. Also used by the web version of the form (F21)."""
+    answers = _clean_answers(form, data)
+    items = [
+        {"label": str(q.get("label") or ""), "value": _shown(answers[q["key"]])}
+        for q in form.questions or []
+        if isinstance(q, dict) and q.get("key") in answers
+    ]
+    content = "\n".join([form.title, *(f"{i['label']}: {i['value']}" for i in items)])
+    return content, {
+        RESPONSE_KEY: {
+            "form_id": form.id,
+            "title": form.title,
+            "answers": answers,
+            "items": items,
+        }
+    }
+
+
 async def response_from_message(
     session: AsyncSession, *, account_id: int, msg: dict[str, Any]
 ) -> tuple[str, dict[str, Any]] | None:
@@ -701,21 +722,7 @@ async def response_from_message(
         if form is None or form.account_id != account_id:
             log.info("forms.response.skip reason=unknown_form account_id=%s", account_id)
             return None
-        answers = _clean_answers(form, data)
-        items = [
-            {"label": str(q.get("label") or ""), "value": _shown(answers[q["key"]])}
-            for q in form.questions or []
-            if isinstance(q, dict) and q.get("key") in answers
-        ]
-        content = "\n".join([form.title, *(f"{i['label']}: {i['value']}" for i in items)])
-        return content, {
-            RESPONSE_KEY: {
-                "form_id": form.id,
-                "title": form.title,
-                "answers": answers,
-                "items": items,
-            }
-        }
+        return response_for(form, data)
     except Exception:
         log.exception("forms.response.parse_failed")
         return None

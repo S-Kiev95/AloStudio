@@ -467,10 +467,11 @@ export function MessageComposer({
         />
       ) : null}
 
-      {isWhatsapp && formOpen && !windowClosed ? (
+      {((isWhatsapp && !windowClosed) || (isInstagram && !isPrivate)) && formOpen ? (
         <FormPicker
           accountId={accountId}
           displayId={displayId}
+          channel={isInstagram ? "instagram" : "whatsapp"}
           onClose={() => setFormOpen(false)}
         />
       ) : null}
@@ -842,7 +843,7 @@ export function MessageComposer({
           </button>
         ) : null}
 
-        {isWhatsapp && !windowClosed ? (
+        {(isWhatsapp && !windowClosed) || (isInstagram && !isPrivate) ? (
           <button
             type="button"
             onClick={() => {

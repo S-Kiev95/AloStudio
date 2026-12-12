@@ -187,12 +187,18 @@ export function usePreviewWhatsappForm(accountId: string) {
   });
 }
 
-export function useSendWhatsappForm(accountId: string, displayId: number) {
+/** Sends a form in the chat: a WhatsApp Flow, or on Instagram (F21) a
+ *  message whose button opens the form on AloStudio. */
+export function useSendWhatsappForm(
+  accountId: string,
+  displayId: number,
+  channel: "whatsapp" | "instagram" = "whatsapp",
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (formId: number) =>
       apiFetch<Message>(
-        `/api/v1/accounts/${accountId}/conversations/${displayId}/whatsapp/form`,
+        `/api/v1/accounts/${accountId}/conversations/${displayId}/${channel}/form`,
         { method: "POST", body: JSON.stringify({ form_id: formId }) },
       ),
     onSuccess: () => {
