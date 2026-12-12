@@ -132,3 +132,33 @@ async def test_the_tap_on_a_button_comes_back(db_session) -> None:
     assert len(out) == 1 and again == []
     assert out[0].content == "Hablar con alguien"
     assert out[0].content_attributes["postback"] == {"payload": "Hablar con alguien"}
+
+
+async def test_the_accounts_own_tap_is_its_own_message(db_session) -> None:
+    """Both sides can be ours: Meta tells the tapping account too."""
+    from app.domains.conversations.models import MESSAGE_TYPE_OUTGOING as OUT
+
+    await seed_inbound(db_session, instagram_id="IG-OWN", suffix="-btn-own")
+    payload = {
+        "object": "instagram",
+        "entry": [
+            {
+                "id": "IG-OWN",
+                "time": 1700000000,
+                "messaging": [
+                    {
+                        "sender": {"id": "IG-OWN"},
+                        "recipient": {"id": "OTHER-BUSINESS"},
+                        "timestamp": 1700000001,
+                        "postback": {"mid": "ig.mid.own", "title": "Hablar", "payload": "Hablar"},
+                    }
+                ],
+            }
+        ],
+    }
+
+    out = await process_instagram_webhook(db_session, payload=payload)
+
+    assert len(out) == 1
+    assert out[0].message_type == OUT
+    assert out[0].content_attributes == {"external_echo": True}

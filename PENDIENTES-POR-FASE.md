@@ -2599,12 +2599,21 @@ va a hacer:
    con `content_attributes.postback.payload` y la marca «Tocó un botón».
    Sirve también para las preguntas de inicio y el menú fijo (paso 5), que
    llegan igual. Los canales nuevos se suscriben a `messaging_postbacks`
-   (los dos logins). **Falta (Meta, con OK del dueño):** sumar
-   `messaging_postbacks` a la suscripción de la app AloStudio
-   (2913274559045232) para Instagram y para la página (hoy: `messages`,
-   `messaging_seen`, `comments` / `messages`, `message_echoes`,
-   `message_reads`), volver a suscribir los canales ya conectados, y
-   probarlo con Meta real.
+   (los dos logins). En develop y staging (merge `cd81cfcc`). **Meta
+   (2026-12-12, con OK del dueño):** la app AloStudio (2913274559045232)
+   suma `messaging_postbacks` en Instagram y en la página; s_kiev995
+   (Instagram Login) y yoruguamaps (página) se volvieron a suscribir con su
+   token y Meta los lista con `messaging_postbacks`. Ojo: la página de
+   yoruguamaps quedó suscrita a la app **1248493466251829** (la del token de
+   esa página), que no está entre las apps del conector de Meta; si esa app
+   no tiene `messaging_postbacks` en su webhook, los toques de esa página no
+   llegan. ctcsalto_demobot también se volvió a suscribir (OK del dueño).
+   **Probado con Meta real el 2026-12-12** (s_kiev995 escribiéndole a
+   ctcsalto_demobot): el mensaje con «Ver la web» (link) y «Hablar con
+   alguien» llegó con los botones dentro, y el toque entró en la bandeja
+   de ctcsalto_demobot con `postback`. Cuando el que toca también es un
+   canal nuestro, Meta le avisa su propio toque: se guarda como mensaje
+   propio (eco), no como de un cliente (rama `fix/f21-postback-propio`).
 3. **Tarjetas y carrusel** (*generic template*): hasta 10 tarjetas con foto,
    título, subtítulo y hasta 3 botones cada una.
 4. **Formulario web dentro de Instagram:** un botón que abre en el
