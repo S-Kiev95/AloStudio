@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { InstagramProfileCard } from "./profile-card";
 
-let sent: unknown = null;
+let sent: Record<string, unknown> | null = null;
 const server = setupServer(
   http.get("*/inboxes/7/instagram_profile", () =>
     HttpResponse.json({
@@ -15,7 +15,7 @@ const server = setupServer(
     }),
   ),
   http.put("*/inboxes/7/instagram_profile", async ({ request }) => {
-    sent = await request.json();
+    sent = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json(sent);
   }),
 );

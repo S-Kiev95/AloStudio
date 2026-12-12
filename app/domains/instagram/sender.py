@@ -64,6 +64,17 @@ def _api_url(channel: InstagramChannel) -> str:
     return f"{graph_base()}/me/messages?access_token={channel.access_token}"
 
 
+async def _channel_api_url(session: AsyncSession, channel: InstagramChannel) -> str:
+    """:func:`_api_url` on the channel's own host: an Instagram-Login
+    channel sends through ``graph.instagram.com``. Nothing set it on the
+    send path, so those channels sent to the Facebook host and failed."""
+    from app.domains.instagram.graph import graph_host
+    from app.domains.instagram.publishing_service import _graph_host_for_channel
+
+    with graph_host(await _graph_host_for_channel(session, channel)):
+        return _api_url(channel)
+
+
 def _send_attachment_type(file_type: str) -> str:
     """Rails' ``attachment_type`` — anything Meta doesn't know is a file."""
     return file_type if file_type in _IG_SEND_TYPES else "file"
@@ -83,9 +94,10 @@ async def _post_send(
     ``process_response`` stamps ``source_id`` on every successful send, so a
     message with attachments ends up carrying the last mid.
     """
+    url = await _channel_api_url(session, channel)
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(_api_url(channel), json=body)
+            resp = await client.post(url, json=body)
     except (httpx.RequestError, httpx.TimeoutException) as exc:
         log.warning(
             "instagram.send.transport_error channel_id=%s err=%s",

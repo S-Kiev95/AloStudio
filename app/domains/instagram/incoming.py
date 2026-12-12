@@ -471,6 +471,12 @@ async def process_instagram_webhook(
                     )
                 )
                 continue
+            if "reaction" in event:
+                # F21: a reaction lands on the message it names.
+                from app.domains.instagram import reactions
+
+                await reactions.apply_incoming(session, inbox=inbox, event=event)
+                continue
             message_block = event.get("message")
             if not isinstance(message_block, dict):
                 # F21: a tap on a button inside one of our messages.
