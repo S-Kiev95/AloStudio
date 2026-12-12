@@ -27,6 +27,7 @@ from app.domains.conversations.models import (
     message_status_to_str,
 )
 from app.domains.inboxes.models import Inbox
+from app.domains.polls.service import poll_template_params
 
 
 async def _next_display_id(
@@ -179,7 +180,12 @@ async def create_campaign(
         trigger_only_during_business_hours=bool(
             payload.get("trigger_only_during_business_hours", False)
         ),
-        template_params=payload.get("template_params"),
+        template_params=await poll_template_params(
+            session,
+            account_id=account_id,
+            inbox_id=payload["inbox_id"],
+            template_params=payload.get("template_params"),
+        ),
     )
     session.add(campaign)
     await session.flush()
@@ -244,7 +250,12 @@ async def update_campaign(
             )
         campaign.trigger_rules = raw
     if "template_params" in payload:
-        campaign.template_params = payload.get("template_params")
+        campaign.template_params = await poll_template_params(
+            session,
+            account_id=campaign.account_id,
+            inbox_id=campaign.inbox_id,
+            template_params=payload.get("template_params"),
+        )
     if "scheduled_at" in payload:
         raw = payload.get("scheduled_at")
         if raw is None:

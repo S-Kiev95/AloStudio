@@ -1,7 +1,7 @@
 export const polls = {
   pageTitle: "Polls",
   intro: "Send a question with buttons in a WhatsApp chat and see what each contact answered.",
-  howToSend: "To send one, open a WhatsApp conversation and tap “Poll” under the text box.",
+  howToSend: "To send one, open a WhatsApp conversation and tap “Poll” under the text box, or pick it in a WhatsApp campaign whose template has those options as buttons.",
   new: "New poll",
   question: "Question",
   questionPlaceholder: "E.g.: Which course are you interested in?",
@@ -40,4 +40,8 @@ export const polls = {
   answerLabel: "Poll answer",
   composerButton: "Poll",
   back: "Back to the list",
+  templateField: "Poll (optional)",
+  templateNone: "No poll",
+  templateHint: "Each of the template's buttons counts as an answer ({options}). Only polls with those same options, in that order, are shown.",
+  templateCreate: "Create a poll from these buttons",
 };

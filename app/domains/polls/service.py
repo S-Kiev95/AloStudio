@@ -2,8 +2,13 @@
 
   * A poll goes out as ``content_attributes["whatsapp_poll"]``; the outbound
     sender turns it into Meta's interactive message (:func:`interactive_for`).
+  * Outside the 24 h window it goes in a campaign, as an approved template
+    whose quick-reply buttons are the poll's options
+    (:func:`poll_template_params`): each button's payload names the poll and
+    the option.
   * The contact's tap comes back as a ``button_reply`` or ``list_reply``
-    whose id is ``poll:{poll_id}:{index}`` (:func:`answer_from_message`);
+    whose id is ``poll:{poll_id}:{index}``, or as a template ``button``
+    whose payload is that (:func:`answer_from_message`);
     :func:`record_answer` stores it (one per contact and poll) and, when the
     poll says so, copies it into an attribute of the contact.
   * :func:`poll_report` counts the answers per option and lists who said
@@ -216,28 +221,105 @@ def interactive_for(spec: dict[str, Any]) -> dict[str, Any] | None:
 # ---------------------------------------------------------------------------
 # Answers
 # ---------------------------------------------------------------------------
+def _answer(reply_id: str, title: str) -> tuple[str, dict[str, Any]] | None:
+    match = _REPLY_ID_RE.match(reply_id)
+    if match is None:
+        return None
+    return title, {
+        ANSWER_KEY: {
+            "poll_id": int(match.group(1)),
+            "option_index": int(match.group(2)),
+            "option": title,
+        }
+    }
+
+
 def answer_from_message(msg: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
-    """``(content, content_attributes)`` for a contact's tap on a poll, or
-    ``None`` for any other message."""
+    """``(content, content_attributes)`` for a contact's tap on a poll (a
+    button or list row, or a template's quick-reply button), or ``None`` for
+    any other message."""
+    button = msg.get("button")
+    if msg.get("type") == "button" and isinstance(button, dict):
+        return _answer(str(button.get("payload") or ""), str(button.get("text") or ""))
     interactive = msg.get("interactive")
     if not isinstance(interactive, dict):
         return None
     for key in ("button_reply", "list_reply"):
         reply = interactive.get(key)
-        if not isinstance(reply, dict):
-            continue
-        match = _REPLY_ID_RE.match(str(reply.get("id") or ""))
-        if match is None:
-            return None
-        title = str(reply.get("title") or "")
-        return title, {
-            ANSWER_KEY: {
-                "poll_id": int(match.group(1)),
-                "option_index": int(match.group(2)),
-                "option": title,
-            }
-        }
+        if isinstance(reply, dict):
+            return _answer(str(reply.get("id") or ""), str(reply.get("title") or ""))
     return None
+
+
+def _same_text(a: str, b: str) -> bool:
+    return a.strip().casefold() == b.strip().casefold()
+
+
+async def poll_template_params(
+    session: AsyncSession,
+    *,
+    account_id: int,
+    inbox_id: int,
+    template_params: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """A campaign's template with its poll: when ``template_params`` names a
+    ``poll_id``, the template's quick-reply buttons must be the poll's
+    options (same texts, same order), and each one gets the payload that
+    names the poll and the option. 422 when they don't match."""
+    if not isinstance(template_params, dict):
+        return template_params
+    if not template_params.get("poll_id"):
+        # Without a poll, no payloads left over from an earlier one.
+        processed = template_params.get("processed_params")
+        if isinstance(processed, dict) and "buttons" in processed:
+            processed = {k: v for k, v in processed.items() if k != "buttons"}
+            return {**template_params, "processed_params": processed}
+        return template_params
+    from app.domains.inboxes.models import Inbox, WhatsappChannel
+    from app.domains.whatsapp.template_processor import (
+        find_approved_template,
+        quick_replies,
+    )
+
+    try:
+        poll_id = int(template_params["poll_id"])
+    except (TypeError, ValueError) as exc:
+        raise _unprocessable("La encuesta no es válida.") from exc
+    poll = await session.get(Poll, poll_id)
+    if poll is None or poll.account_id != account_id:
+        raise _unprocessable("La encuesta ya no existe: elegí otra o quitala.")
+    inbox = await session.get(Inbox, inbox_id)
+    channel = (
+        await session.get(WhatsappChannel, inbox.channel_id)
+        if inbox is not None and inbox.account_id == account_id
+        else None
+    )
+    template = (
+        find_approved_template(
+            channel.message_templates,
+            str(template_params.get("name") or ""),
+            template_params.get("language"),
+        )
+        if isinstance(channel, WhatsappChannel)
+        else None
+    )
+    if template is None:
+        raise _unprocessable("Elegí una plantilla aprobada de WhatsApp para la encuesta.")
+    buttons = quick_replies(template)
+    options = [str(o) for o in poll.options or []]
+    if len(buttons) != len(options) or not all(
+        _same_text(text, option) for (_, text), option in zip(buttons, options, strict=False)
+    ):
+        shown = ", ".join(f"«{text}»" for _, text in buttons) or "ninguno"
+        raise _unprocessable(
+            "Los botones de respuesta rápida de la plantilla tienen que ser las opciones "
+            f"de la encuesta, en el mismo orden. La plantilla tiene: {shown}."
+        )
+    processed = dict(template_params.get("processed_params") or {})
+    processed["buttons"] = {
+        str(position): f"poll:{poll.id}:{k}" for k, (position, _) in enumerate(buttons)
+    }
+    return {**template_params, "poll_id": poll.id, "processed_params": processed}
 
 
 async def record_answer(
@@ -379,6 +461,7 @@ __all__ = [
     "list_polls",
     "poll_message",
     "poll_report",
+    "poll_template_params",
     "present_poll",
     "record_answer",
 ]

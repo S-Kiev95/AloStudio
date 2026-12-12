@@ -1,7 +1,7 @@
 export const polls = {
   pageTitle: "Encuestas",
   intro: "Mandá una pregunta con botones en un chat de WhatsApp y mirá qué contestó cada contacto.",
-  howToSend: "Para mandarla, abrí una conversación de WhatsApp y tocá «Encuesta» debajo del cuadro de texto.",
+  howToSend: "Para mandarla, abrí una conversación de WhatsApp y tocá «Encuesta» debajo del cuadro de texto, o elegila en una campaña de WhatsApp cuya plantilla tenga esas opciones como botones.",
   new: "Nueva encuesta",
   question: "Pregunta",
   questionPlaceholder: "Ej.: ¿Qué curso te interesa?",
@@ -40,4 +40,8 @@ export const polls = {
   answerLabel: "Respuesta a la encuesta",
   composerButton: "Encuesta",
   back: "Volver a la lista",
+  templateField: "Encuesta (opcional)",
+  templateNone: "Sin encuesta",
+  templateHint: "Cada botón de la plantilla cuenta como una respuesta ({options}). Solo aparecen las encuestas con esas mismas opciones, en ese orden.",
+  templateCreate: "Crear encuesta con estos botones",
 };

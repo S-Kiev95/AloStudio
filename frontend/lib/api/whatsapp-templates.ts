@@ -17,6 +17,8 @@ export type WhatsappTemplate = {
   header_format?: string | null;
   header_text?: string | null;
   header_variables?: number[];
+  /** Its quick-reply buttons, in order; a poll can ride on them (F20). */
+  quick_replies?: string[];
 };
 
 /** Header formats that carry a file. */

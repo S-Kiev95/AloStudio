@@ -972,9 +972,10 @@ async def _process_value(
             reply = permission_reply(msg)
             if reply is not None:
                 body, call_attrs = reply
-        # A tap on a poll's button or list row (F20).
+        # A tap on a poll's button or list row, or on the quick-reply button
+        # of a template that carried a poll (F20).
         poll_attrs: dict[str, Any] | None = None
-        if msg_type == "interactive" and call_attrs is None:
+        if msg_type in ("interactive", "button") and call_attrs is None:
             from app.domains.polls.service import answer_from_message
 
             answer = answer_from_message(msg)

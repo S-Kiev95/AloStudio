@@ -1,7 +1,7 @@
 export const polls = {
   pageTitle: "Umfragen",
   intro: "Senden Sie eine Frage mit Schaltflächen in einem WhatsApp-Chat und sehen Sie, was jeder Kontakt geantwortet hat.",
-  howToSend: "Zum Senden öffnen Sie eine WhatsApp-Unterhaltung und tippen unter dem Textfeld auf „Umfrage“.",
+  howToSend: "Zum Senden öffnen Sie eine WhatsApp-Unterhaltung und tippen unter dem Textfeld auf „Umfrage“, oder wählen Sie sie in einer WhatsApp-Kampagne, deren Vorlage diese Optionen als Schaltflächen hat.",
   new: "Neue Umfrage",
   question: "Frage",
   questionPlaceholder: "Z. B.: Welcher Kurs interessiert Sie?",
@@ -40,4 +40,8 @@ export const polls = {
   answerLabel: "Antwort auf die Umfrage",
   composerButton: "Umfrage",
   back: "Zurück zur Liste",
+  templateField: "Umfrage (optional)",
+  templateNone: "Keine Umfrage",
+  templateHint: "Jede Schaltfläche der Vorlage zählt als Antwort ({options}). Es erscheinen nur Umfragen mit genau diesen Optionen in dieser Reihenfolge.",
+  templateCreate: "Umfrage aus diesen Schaltflächen erstellen",
 };

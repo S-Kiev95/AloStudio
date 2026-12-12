@@ -1,7 +1,7 @@
 export const polls = {
   pageTitle: "Enquetes",
   intro: "Envie uma pergunta com botões em um chat do WhatsApp e veja o que cada contato respondeu.",
-  howToSend: "Para enviá-la, abra uma conversa do WhatsApp e toque em “Enquete” abaixo da caixa de texto.",
+  howToSend: "Para enviá-la, abra uma conversa do WhatsApp e toque em “Enquete” abaixo da caixa de texto, ou escolha-a em uma campanha do WhatsApp cujo modelo tenha essas opções como botões.",
   new: "Nova enquete",
   question: "Pergunta",
   questionPlaceholder: "Ex.: Qual curso te interessa?",
@@ -40,4 +40,8 @@ export const polls = {
   answerLabel: "Resposta à enquete",
   composerButton: "Enquete",
   back: "Voltar à lista",
+  templateField: "Enquete (opcional)",
+  templateNone: "Sem enquete",
+  templateHint: "Cada botão do modelo conta como uma resposta ({options}). Só aparecem as enquetes com essas mesmas opções, nessa ordem.",
+  templateCreate: "Criar enquete com estes botões",
 };

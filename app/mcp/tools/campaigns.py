@@ -55,6 +55,7 @@ def register(mcp: FastMCP) -> None:
         template_name: str | None = None,
         template_language: str | None = None,
         template_params: list[str] | None = None,
+        poll_id: int | None = None,
     ) -> dict[str, Any]:
         """Schedule a one-off campaign: ``message`` to each contact in
         ``contact_ids`` through ``inbox_id`` at ``scheduled_at`` (ISO 8601).
@@ -62,7 +63,11 @@ def register(mcp: FastMCP) -> None:
         On a WhatsApp inbox pass an approved template too
         (list_whatsapp_templates): ``template_name``, ``template_language``
         and ``template_params`` for its ``{{1}}``, ``{{2}}``… Meta charges
-        each template delivered."""
+        each template delivered.
+
+        ``poll_id`` (list_polls) sends the template as that poll: its
+        quick-reply buttons must be the poll's options, in order, and each
+        contact's tap is recorded as their answer (get_poll_results)."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         if not contact_ids:
@@ -84,6 +89,8 @@ def register(mcp: FastMCP) -> None:
         if missing := sorted(wanted - found):
             raise ValueError(f"contacts not found in this account: {missing}")
 
+        if poll_id is not None and inbox.channel_type != CHANNEL_TYPE_WHATSAPP:
+            raise ValueError("poll_id needs a WhatsApp inbox and a template with its options")
         template: dict[str, Any] | None = None
         if inbox.channel_type == CHANNEL_TYPE_WHATSAPP:
             if not (template_name and template_language):
@@ -109,6 +116,8 @@ def register(mcp: FastMCP) -> None:
                     }
                 },
             }
+            if poll_id is not None:
+                template["poll_id"] = poll_id
 
         campaign = await campaign_service.create_campaign(
             ctx.session,
