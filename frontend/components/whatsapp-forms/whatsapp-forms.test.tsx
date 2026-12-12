@@ -96,7 +96,8 @@ const server = setupServer(
   http.get("*/api/v1/accounts/1/inboxes", () =>
     HttpResponse.json({
       payload: [
-        { id: 3, channel_id: 1, name: "WhatsApp CTC", channel_type: "Channel::Whatsapp", provider: "whatsapp_cloud" },
+        // Like the real list: it doesn't carry a WhatsApp inbox's provider.
+        { id: 3, channel_id: 1, name: "WhatsApp CTC", channel_type: "Channel::Whatsapp" },
         { id: 4, channel_id: 2, name: "Correo", channel_type: "Channel::Email" },
       ],
     }),

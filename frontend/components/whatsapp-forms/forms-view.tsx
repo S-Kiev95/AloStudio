@@ -294,16 +294,18 @@ function FormReportView({
 }
 
 /** Meta's web preview: how WhatsApp shows the form, without sending it to
- *  anyone. It goes through one of the account's WhatsApp Cloud inboxes. */
+ *  anyone. It goes through one of the account's WhatsApp inboxes. The
+ *  inbox list doesn't say which ones are on the Cloud API, so all of them
+ *  are offered, like the chat's form button; the backend refuses the rest. */
 function FormPreview({ accountId, formId }: { accountId: string; formId: number }) {
   const t = useT();
   const inboxesQ = useInboxes(accountId);
   const preview = usePreviewWhatsappForm(accountId);
-  const cloud = (inboxesQ.data ?? []).filter(
-    (inbox) => inbox.channel_type === "Channel::Whatsapp" && inbox.provider === "whatsapp_cloud",
+  const whatsapp = (inboxesQ.data ?? []).filter(
+    (inbox) => inbox.channel_type === "Channel::Whatsapp",
   );
   const [inboxId, setInboxId] = useState<number | null>(null);
-  const chosen = inboxId ?? cloud[0]?.id ?? null;
+  const chosen = inboxId ?? whatsapp[0]?.id ?? null;
   const [error, setError] = useState<string | null>(null);
 
   async function open() {
@@ -320,13 +322,13 @@ function FormPreview({ accountId, formId }: { accountId: string; formId: number 
   return (
     <section className="space-y-2 rounded-md border border-glass bg-surface p-4">
       <h2 className="text-sm font-semibold text-fg">{t("whatsappForms.preview")}</h2>
-      {cloud.length === 0 ? (
+      {whatsapp.length === 0 ? (
         <p className="text-xs text-fg-muted">{t("whatsappForms.previewNoInbox")}</p>
       ) : (
         <>
           <p className="text-xs text-fg-muted">{t("whatsappForms.previewHint")}</p>
           <div className="flex flex-wrap items-center gap-2">
-            {cloud.length > 1 ? (
+            {whatsapp.length > 1 ? (
               <Select
                 size="sm"
                 aria-label={t("whatsappForms.previewInbox")}
@@ -336,7 +338,7 @@ function FormPreview({ accountId, formId }: { accountId: string; formId: number 
                   preview.reset();
                 }}
               >
-                {cloud.map((inbox) => (
+                {whatsapp.map((inbox) => (
                   <option key={inbox.id} value={inbox.id}>
                     {inbox.name}
                   </option>

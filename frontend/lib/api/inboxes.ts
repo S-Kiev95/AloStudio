@@ -20,8 +20,6 @@ export type Inbox = {
   channel_id: number;
   name: string;
   channel_type: string; // Ruby class name, e.g. "Channel::Telegram"
-  /** WhatsApp only: "whatsapp_cloud" or "default" (360dialog); the list carries it too. */
-  provider?: string | null;
 };
 
 /** Full inbox detail (create / show response). Channel-specific keys vary. */
