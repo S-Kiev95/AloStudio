@@ -2788,11 +2788,16 @@ va a hacer:
   cierre la revisión en curso (ver el paso 9) y, con el permiso aprobado,
   responder desde la bandeja a un cliente que escribió hace más de 24 h y
   menos de 7 días.
-- **Paso 5, preguntas de inicio:** solo se ven en un chat nuevo y en el
-  celular; probar desde una cuenta que nunca le escribió a CTC Salto.
-- **Pasos 4 y 6 en la app del celular:** el botón «Abrir formulario» y una
-  reacción hecha desde la app de Instagram (se probaron desde Instagram
-  web y desde la bandeja).
+- ✅ **Paso 5, preguntas de inicio** (probado 2026-12-13 en el celular,
+  cuenta narmec2020 que nunca le había escrito a ctcsalto_demobot): en el
+  chat nuevo aparecen «¿Qué carreras tienen?» y «¿Cuándo empiezan las
+  clases?»; tocar una llega a la bandeja como mensaje 7221 (conversación
+  722) con `postback.payload`. El aviso de privacidad de chats con
+  negocios no se aceptó (se cerró con «atrás»).
+- ✅ **Pasos 4 y 6 en la app del celular** (2026-12-13, s_kiev995): el
+  botón «Abrir formulario» abre el formulario dentro de Instagram y la
+  respuesta llega (mensaje 7220); una reacción 👍 hecha desde la app queda
+  en el mensaje 7219 como del contacto.
 
 Lo mismo sirve casi sin cambios para Messenger (Facebook): misma API de
 envío. Se suma cuando cada tipo ande en Instagram.
