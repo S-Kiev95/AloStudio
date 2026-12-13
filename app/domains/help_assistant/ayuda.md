@@ -128,6 +128,10 @@ El menú Reportes, a la izquierda (no está dentro de Estadísticas), muestra c�
 pantallas: campanas
 En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una. Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista.
 
+## Encuestas y formularios de WhatsApp
+pantallas: encuestas, formularios, campanas
+Arriba de Campañas están Encuestas y Formularios. Una encuesta es una pregunta con botones; un formulario tiene varias preguntas en una o más páginas y se completa sin salir de WhatsApp. Dentro de las 24 horas se mandan desde la conversación con los botones "Encuesta" y "Formulario"; fuera de ese plazo van en una campaña, con una plantilla que tenga los mismos botones (en la campaña, "Encuesta (opcional)") o un botón de formulario ("+ Botón formulario" al crear la plantilla). Cada una tiene la pestaña "Estadísticas" (enviados, leídos, respondidos, % por opción, cuándo responden y el cruce de dos preguntas), la lista de respuestas y la exportación a CSV o Excel; los resultados solo los ven los administradores. "Analizar con el agente" le pide al agente que las lea y recomiende qué hacer (necesita el modo Fast).
+
 ## Operadores y roles
 pantallas: ajustes_agentes
 Un administrador invita gente en Ajustes → Operadores con "Invitar operador". El administrador configura la cuenta; el operador atiende las conversaciones de sus bandejas.
