@@ -5,8 +5,10 @@ import { useState } from "react";
 
 import { PollForm } from "@/components/polls/poll-form";
 import { PageHeader } from "@/components/shell/page-header";
+import { SurveyStatsView, useSurveyFilters } from "@/components/survey-stats/survey-stats-view";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import {
   type Poll,
@@ -15,11 +17,12 @@ import {
   usePollReport,
   usePolls,
 } from "@/lib/api/polls";
+import { pollStatsExportUrl, usePollStats } from "@/lib/api/survey-stats";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import { useLocale, useT } from "@/lib/i18n/provider";
 
-/** The account's polls: write one, and see each one's results and who
- *  answered what. Polls are sent from a WhatsApp chat. */
+/** The account's polls: write one, and see each one's statistics and who
+ *  answered what. Polls are sent from a WhatsApp chat or a campaign. */
 export function PollsView({ accountId }: { accountId: string }) {
   const t = useT();
   // Results name every contact who answered: administrators only, like
@@ -123,6 +126,9 @@ function PollReportView({
   const { data, isLoading, isError } = usePollReport(accountId, pollId);
   const remove = useDeletePoll(accountId);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"stats" | "responses">("stats");
+  const filters = useSurveyFilters();
+  const stats = usePollStats(accountId, pollId, filters.query);
 
   async function onDelete() {
     if (!data) return;
@@ -135,8 +141,6 @@ function PollReportView({
       setError((err as Error).message || t("polls.deleteError"));
     }
   }
-
-  const top = Math.max(1, ...(data?.results ?? []).map((r) => r.count));
 
   return (
     <>
@@ -155,36 +159,18 @@ function PollReportView({
           <PageHeader
             title={data.question}
             actions={
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={pollExportUrl(accountId, pollId, "csv")}
-                  download
-                  className={buttonVariants({ size: "sm", variant: "secondary" })}
+              isAdmin ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  loading={remove.isPending}
+                  onClick={() => void onDelete()}
                 >
-                  <Download className="h-4 w-4" aria-hidden />
-                  {t("polls.exportCsv")}
-                </a>
-                <a
-                  href={pollExportUrl(accountId, pollId, "xlsx")}
-                  download
-                  className={buttonVariants({ size: "sm", variant: "secondary" })}
-                >
-                  <Download className="h-4 w-4" aria-hidden />
-                  {t("polls.exportXlsx")}
-                </a>
-                {isAdmin ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    loading={remove.isPending}
-                    onClick={() => void onDelete()}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                    {t("polls.delete")}
-                  </Button>
-                ) : null}
-              </div>
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                  {t("polls.delete")}
+                </Button>
+              ) : null
             }
           />
           {error ? (
@@ -193,60 +179,78 @@ function PollReportView({
             </p>
           ) : null}
 
-          <section className="space-y-3 rounded-md border border-glass bg-surface p-4">
-            <h2 className="flex items-baseline justify-between text-sm font-semibold text-fg">
-              {t("polls.results")}
-              <span className="text-xs font-normal text-fg-muted">{answersText(data, t)}</span>
-            </h2>
-            <ul className="space-y-2">
-              {data.results.map((r) => (
-                <li key={r.option} className="space-y-1">
-                  <div className="flex justify-between gap-4 text-sm">
-                    <span className="text-fg">{r.option}</span>
-                    <span className="tabular-nums text-fg-muted">{r.count}</span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                    <div
-                      className="h-full rounded-full bg-neon"
-                      style={{ width: `${(r.count / top) * 100}%` }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Tabs value={tab} onValueChange={(next) => setTab(next as "stats" | "responses")}>
+            <TabsList aria-label={data.question}>
+              <TabsTrigger value="stats">{t("surveyStats.tabStats")}</TabsTrigger>
+              <TabsTrigger value="responses">{t("polls.responses")}</TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-          <section className="overflow-hidden rounded-md border border-glass bg-surface">
-            <h2 className="border-b border-glass px-4 py-3 text-sm font-semibold text-fg">
-              {t("polls.responses")}
-            </h2>
-            {data.responses.length === 0 ? (
-              <p className="p-6 text-center text-sm text-fg-muted">{t("polls.noResponses")}</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs text-fg-muted">
-                  <tr>
-                    <th className="px-4 py-2 font-medium">{t("polls.contact")}</th>
-                    <th className="px-4 py-2 font-medium">{t("polls.answer")}</th>
-                    <th className="px-4 py-2 font-medium">{t("polls.date")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-glass">
-                  {data.responses.map((r) => (
-                    <tr key={r.contact_id}>
-                      <td className="px-4 py-2 text-fg">
-                        {r.contact_name || r.phone_number || "—"}
-                      </td>
-                      <td className="px-4 py-2 text-fg">{r.option}</td>
-                      <td className="px-4 py-2 text-fg-muted">
-                        {new Date(r.answered_at).toLocaleString(INTL_TAGS[locale])}
-                      </td>
+          {tab === "stats" ? (
+            <SurveyStatsView
+              accountId={accountId}
+              stats={stats.data}
+              isLoading={stats.isLoading}
+              isError={stats.isError}
+              isRefreshing={stats.isPlaceholderData}
+              filters={filters}
+              agentPrompt={t("surveyStats.agentPromptPoll", { question: data.question, id: pollId })}
+              exportUrl={(format) => pollStatsExportUrl(accountId, pollId, filters.query, format)}
+            />
+          ) : (
+            <section className="overflow-hidden rounded-md border border-glass bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-glass px-4 py-3">
+                <h2 className="text-sm font-semibold text-fg">
+                  {t("polls.responses")}
+                  <span className="ml-2 text-xs font-normal text-fg-muted">{answersText(data, t)}</span>
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={pollExportUrl(accountId, pollId, "csv")}
+                    download
+                    className={buttonVariants({ size: "sm", variant: "secondary" })}
+                  >
+                    <Download className="h-4 w-4" aria-hidden />
+                    {t("polls.exportCsv")}
+                  </a>
+                  <a
+                    href={pollExportUrl(accountId, pollId, "xlsx")}
+                    download
+                    className={buttonVariants({ size: "sm", variant: "secondary" })}
+                  >
+                    <Download className="h-4 w-4" aria-hidden />
+                    {t("polls.exportXlsx")}
+                  </a>
+                </div>
+              </div>
+              {data.responses.length === 0 ? (
+                <p className="p-6 text-center text-sm text-fg-muted">{t("polls.noResponses")}</p>
+              ) : (
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-fg-muted">
+                    <tr>
+                      <th className="px-4 py-2 font-medium">{t("polls.contact")}</th>
+                      <th className="px-4 py-2 font-medium">{t("polls.answer")}</th>
+                      <th className="px-4 py-2 font-medium">{t("polls.date")}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
+                  </thead>
+                  <tbody className="divide-y divide-glass">
+                    {data.responses.map((r) => (
+                      <tr key={r.contact_id}>
+                        <td className="px-4 py-2 text-fg">
+                          {r.contact_name || r.phone_number || "—"}
+                        </td>
+                        <td className="px-4 py-2 text-fg">{r.option}</td>
+                        <td className="px-4 py-2 text-fg-muted">
+                          {new Date(r.answered_at).toLocaleString(INTL_TAGS[locale])}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+          )}
         </>
       )}
     </>

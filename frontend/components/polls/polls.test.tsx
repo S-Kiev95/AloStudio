@@ -5,6 +5,7 @@ import { setupServer } from "msw/node";
 import type { ReactNode } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
+import { type AgentRequest, onAgentRequest } from "@/components/agent/agent-request";
 import { ROLE_ADMINISTRATOR } from "@/lib/api/account";
 import type { Message } from "@/lib/api/conversations";
 
@@ -15,6 +16,57 @@ import { TemplatePollField } from "./template-poll-field";
 
 let sent: Record<string, unknown> | null = null;
 let created: Record<string, unknown> | null = null;
+let statsQuery: URLSearchParams | null = null;
+
+const grid = Array.from({ length: 7 }, () => Array<number>(24).fill(0));
+grid[0]![10] = 2;
+const pollStats = {
+  funnel: {
+    messages: 3,
+    failed: 0,
+    reached: 3,
+    delivered: 3,
+    read: 2,
+    answered: 2,
+    pending: 1,
+    delivery_rate: 100,
+    read_rate: 66.7,
+    response_rate: 66.7,
+  },
+  answers: { total: 2, contacts: 2 },
+  timing: { measured: 2, median_minutes: 20, within_hour: 2, within_day: 2, later: 0 },
+  by_day: [{ date: "2026-12-11", sends: 3, answers: 2 }],
+  by_weekday_hour: grid,
+  sources: [
+    { key: "chat", label: null, messages: 1, reached: 1, read: 1, answered: 1, response_rate: 100, answers: 1 },
+    {
+      key: "campaign:5",
+      label: "Promo diciembre",
+      messages: 2,
+      reached: 2,
+      read: 1,
+      answered: 1,
+      response_rate: 50,
+      answers: 1,
+    },
+  ],
+  questions: [
+    {
+      key: "answer",
+      label: "¿Qué curso te interesa?",
+      type: "choice",
+      required: true,
+      answered: 2,
+      skipped: 0,
+      answered_rate: 100,
+      options: [
+        { option: "Excel", count: 0, percent: 0 },
+        { option: "Inglés", count: 2, percent: 100 },
+      ],
+    },
+  ],
+  breakdown: [{ section: "Envíos", item: "Respondieron", value: 2, percent: 66.7 }],
+};
 
 const poll = {
   id: 4,
@@ -60,6 +112,13 @@ const server = setupServer(
       ],
     }),
   ),
+  http.get("*/api/v1/accounts/1/polls/4/stats", ({ request }) => {
+    statsQuery = new URL(request.url).searchParams;
+    return HttpResponse.json({ poll, ...pollStats });
+  }),
+  http.get("*/api/v1/accounts/1/agent", () =>
+    HttpResponse.json({ enabled: true, modes: ["fast", "free"], model: "m", can_write: true }),
+  ),
   http.post("*/api/v1/accounts/1/conversations/9/whatsapp/poll", async ({ request }) => {
     sent = (await request.json()) as Record<string, unknown>;
     return HttpResponse.json({ id: 50 });
@@ -71,6 +130,7 @@ afterEach(() => {
   server.resetHandlers();
   sent = null;
   created = null;
+  statsQuery = null;
 });
 afterAll(() => server.close());
 
@@ -143,11 +203,48 @@ describe("PollMessage", () => {
 });
 
 describe("PollsView", () => {
-  it("lists the polls and opens one's results", async () => {
+  it("opens a poll on its statistics, filters them and asks the agent", async () => {
+    const asked: AgentRequest[] = [];
+    const off = onAgentRequest((request) => asked.push(request));
     wrap(<PollsView accountId="1" />);
     fireEvent.click(await screen.findByRole("button", { name: /¿Qué curso te interesa\?/ }));
+
+    expect(await screen.findByText("Contactos alcanzados")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Estadísticas" })).toHaveAttribute("aria-selected", "true");
+    // Each option with its count and share of those who answered.
+    expect(screen.getByText("Inglés").closest("li")).toHaveTextContent("2 · 100 %");
+    expect(screen.getByText("Excel").closest("li")).toHaveTextContent("0 · 0 %");
+    expect(screen.getAllByText("Campaña «Promo diciembre»").length).toBeGreaterThan(0);
+    expect(screen.getByRole("cell", { name: "Respondieron" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Exportar CSV/ }).getAttribute("href")).toContain(
+      "/api/backend/api/v1/accounts/1/polls/4/stats/export?format=csv",
+    );
+    expect(statsQuery?.get("since")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "30 días" }));
+    fireEvent.change(screen.getByLabelText("Origen"), { target: { value: "campaign:5" } });
+    await waitFor(() => expect(statsQuery?.get("source")).toBe("campaign:5"));
+    expect(Number(statsQuery?.get("until")) - Number(statsQuery?.get("since"))).toBe(30 * 86_400);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Analizar con el agente/ }));
+    expect(asked).toEqual([
+      {
+        accountId: "1",
+        prompt:
+          "Analizá las estadísticas de la encuesta «¿Qué curso te interesa?» (id 4) y recomendame qué hacer. " +
+          "Mirá solo los últimos 30 días. " +
+          "Mirá solo lo que llegó por Campaña «Promo diciembre» (origen campaign:5).",
+        mode: "fast",
+      },
+    ]);
+    off();
+  });
+
+  it("shows who answered what in its own tab", async () => {
+    wrap(<PollsView accountId="1" />);
+    fireEvent.click(await screen.findByRole("button", { name: /¿Qué curso te interesa\?/ }));
+    fireEvent.click(await screen.findByRole("tab", { name: "Quién contestó" }));
     expect(await screen.findByText("Ana Pérez")).toBeInTheDocument();
-    expect(screen.getByText("Quién contestó")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Exportar CSV/ })).toHaveAttribute(
       "href",
       "/api/backend/api/v1/accounts/1/polls/4/export?format=csv",

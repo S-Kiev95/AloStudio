@@ -6,6 +6,10 @@
     administrators only, like campaigns (it names every contact who answered).
   * ``GET    /api/v1/accounts/{id}/polls/{poll_id}/export?format=csv|xlsx`` —
     the same, administrators only.
+  * ``GET    /api/v1/accounts/{id}/polls/{poll_id}/stats`` — its statistics
+    (sends, answers, timing, sources, options) in a period (``since`` and
+    ``until`` in Unix seconds) and from a ``source``; administrators only.
+    ``/stats/export?format=csv|xlsx`` is its breakdown table.
   * ``DELETE /api/v1/accounts/{id}/polls/{poll_id}`` — administrators only;
     its answers go with it.
   * ``POST   /api/v1/accounts/{id}/conversations/{display_id}/whatsapp/poll``
@@ -25,6 +29,7 @@ from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.core.exporters import CSV_MEDIA_TYPE, XLSX_MEDIA_TYPE, rows_to_csv, rows_to_xlsx
 from app.core.i18n import DEFAULT_LOCALE, user_locale
+from app.domains.campaigns import survey_stats
 from app.domains.conversations.presenters import present_message_create
 from app.domains.conversations.router import (
     _load_conversation_by_display_id,
@@ -37,6 +42,7 @@ from app.domains.inboxes.models import (
     WhatsappChannel,
 )
 from app.domains.polls import service as svc
+from app.domains.polls import stats as poll_stats
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}", tags=["polls"])
 
@@ -120,6 +126,55 @@ async def poll_export_endpoint(
         media, filename = XLSX_MEDIA_TYPE, f"encuesta-{poll_id}.xlsx"
     return Response(
         content=body,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/polls/{poll_id}/stats")
+async def poll_stats_endpoint(
+    poll_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    since: str | None = Query(None),
+    until: str | None = Query(None),
+    source: str | None = Query(None),
+    timezone_offset: str | None = Query(None),
+) -> dict[str, Any]:
+    assert ctx.account.id is not None
+    poll = await svc.get_poll(session, ctx.account.id, poll_id)
+    filters = survey_stats.filters_from_query(since, until, source, timezone_offset)
+    return await poll_stats.poll_stats(session, poll, filters, user_locale(ctx.user))
+
+
+@router.get("/polls/{poll_id}/stats/export")
+async def poll_stats_export_endpoint(
+    poll_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    since: str | None = Query(None),
+    until: str | None = Query(None),
+    source: str | None = Query(None),
+    timezone_offset: str | None = Query(None),
+    fmt: str = Query("csv", alias="format"),
+) -> Response:
+    assert ctx.account.id is not None
+    fmt_l = (fmt or "csv").lower()
+    if fmt_l not in ("csv", "xlsx"):
+        raise _unprocessable("format must be 'csv' or 'xlsx'")
+    poll = await svc.get_poll(session, ctx.account.id, poll_id)
+    filters = survey_stats.filters_from_query(since, until, source, timezone_offset)
+    locale = user_locale(ctx.user)
+    body = await poll_stats.poll_stats(session, poll, filters, locale)
+    headers, table = survey_stats.breakdown_table(body, locale)
+    if fmt_l == "csv":
+        content = rows_to_csv(headers, table)
+        media, filename = CSV_MEDIA_TYPE, f"encuesta-{poll_id}-estadisticas.csv"
+    else:
+        content = rows_to_xlsx(f"Encuesta {poll_id}", headers, table)
+        media, filename = XLSX_MEDIA_TYPE, f"encuesta-{poll_id}-estadisticas.xlsx"
+    return Response(
+        content=content,
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { AgentChatView } from "@/components/agent/agent-chat-view";
+import { type AgentRequest, onAgentRequest } from "@/components/agent/agent-request";
 import { useAgentStatus } from "@/lib/api/agent";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,9 @@ import { cn } from "@/lib/utils";
 /** Topbar "?": opens the Agent (one assistant with the Agente menu) in a
  *  side panel over the current screen, which it is told about. Fast guides
  *  and does, Free (the local model) only guides; the chat shows up in the
- *  Agente menu like any other. Hidden while neither mode is set up. */
+ *  Agente menu like any other. Hidden while neither mode is set up. A
+ *  button elsewhere can open it on a new chat with a question ready
+ *  (``requestAgent``). */
 export function HelpButton({ accountId }: { accountId: string }) {
   const t = useT();
   const pathname = usePathname() ?? "";
@@ -23,6 +26,20 @@ export function HelpButton({ accountId }: { accountId: string }) {
   const [started, setStarted] = useState(false);
   // Bumped by "Nuevo chat": a fresh chat in the panel.
   const [chatKey, setChatKey] = useState(0);
+  // The question a button asked for, ready in the new chat's composer.
+  const [request, setRequest] = useState<AgentRequest | null>(null);
+  const pending = request?.accountId === accountId ? request : null;
+
+  useEffect(
+    () =>
+      onAgentRequest((next) => {
+        setRequest(next);
+        setChatKey((k) => k + 1);
+        setStarted(true);
+        setOpen(true);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -78,7 +95,10 @@ export function HelpButton({ accountId }: { accountId: string }) {
             <h2 className="min-w-0 flex-1 text-sm font-medium text-fg">{t("helpAssistant.title")}</h2>
             <button
               type="button"
-              onClick={() => setChatKey((k) => k + 1)}
+              onClick={() => {
+                setRequest(null);
+                setChatKey((k) => k + 1);
+              }}
               className="inline-flex items-center gap-1 rounded-control px-2 py-1 text-xs text-fg-muted hover:bg-hover-glass hover:text-fg"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden />
@@ -107,6 +127,8 @@ export function HelpButton({ accountId }: { accountId: string }) {
             page={pathname}
             embedded
             defaultMode="free"
+            initialDraft={pending?.prompt}
+            initialMode={pending?.mode}
           />
         </aside>
       ) : null}

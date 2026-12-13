@@ -261,6 +261,134 @@ async def test_whatsapp_campaign_needs_a_template_and_own_contacts(mcp_session):
             await client.call_tool("get_form_results", {"form_id": 999999})
 
 
+async def test_poll_and_form_statistics(mcp_session):
+    from app.domains.contacts.service import ContactInboxBuilder
+    from app.domains.conversations.models import (
+        MESSAGE_STATUS_READ,
+        MESSAGE_TYPE_OUTGOING,
+        Message,
+    )
+    from app.domains.conversations.service import (
+        ConversationBuilderParams,
+        create_conversation,
+    )
+    from app.domains.forms.models import WhatsappForm, WhatsappFormResponse
+    from app.domains.polls.models import Poll, PollAnswer
+
+    owner = await _account(mcp_session, "-stats")
+    inbox = (
+        await InboxBuilder(
+            mcp_session,
+            InboxBuilderParams(
+                account=owner.account,
+                name="WA",
+                channel_type="whatsapp",
+                channel_params={
+                    "phone_number": f"+5984{secrets.randbelow(10**7):07d}",
+                    "provider": WHATSAPP_PROVIDER_CLOUD,
+                    "provider_config": {
+                        "api_key": "tok",
+                        "phone_number_id": "PNST",
+                        "business_account_id": "WABA-ST",
+                    },
+                },
+            ),
+        ).perform()
+    ).inbox
+    contact = Contact(account_id=owner.account.id, name="Ana", phone_number="+59899000111")
+    mcp_session.add(contact)
+    await mcp_session.flush()
+    ci = await ContactInboxBuilder(
+        session=mcp_session, contact=contact, inbox=inbox, source_id="+59899000111"
+    ).perform()
+    conv = await create_conversation(
+        mcp_session, contact_inbox=ci, params=ConversationBuilderParams()
+    )
+    # Made yesterday: nothing they count went out before.
+    yesterday = datetime.now(UTC) - timedelta(days=1)
+    poll = Poll(
+        account_id=owner.account.id,
+        question="¿Turno?",
+        options=["Mañana", "Tarde"],
+        created_at=yesterday,
+    )
+    form = WhatsappForm(
+        account_id=owner.account.id,
+        key=secrets.token_hex(8),
+        title="Inscripción",
+        message="Completá.",
+        cta="Abrir",
+        created_at=yesterday,
+        questions=[
+            {"key": "turno", "type": "choice", "label": "Turno", "options": ["Mañana", "Tarde"]},
+            {"key": "curso", "type": "choice", "label": "Curso", "options": ["Excel", "Inglés"]},
+        ],
+    )
+    mcp_session.add_all([poll, form])
+    await mcp_session.flush()
+    sent = datetime.now(UTC) - timedelta(hours=2)
+    for attrs in ({"whatsapp_poll": {"poll_id": poll.id}}, {"whatsapp_form": {"form_id": form.id}}):
+        mcp_session.add(
+            Message(
+                account_id=owner.account.id,
+                inbox_id=inbox.id,
+                conversation_id=conv.id,
+                message_type=MESSAGE_TYPE_OUTGOING,
+                content="…",
+                status=MESSAGE_STATUS_READ,
+                content_attributes=attrs,
+                created_at=sent,
+            )
+        )
+    mcp_session.add(
+        PollAnswer(
+            account_id=owner.account.id,
+            poll_id=poll.id,
+            contact_id=contact.id,
+            conversation_id=conv.id,
+            option_index=1,
+            option="Tarde",
+            answered_at=sent + timedelta(minutes=15),
+        )
+    )
+    mcp_session.add(
+        WhatsappFormResponse(
+            account_id=owner.account.id,
+            form_id=form.id,
+            contact_id=contact.id,
+            conversation_id=conv.id,
+            answers={"turno": "Mañana", "curso": "Excel"},
+            submitted_at=sent + timedelta(minutes=30),
+        )
+    )
+    await mcp_session.commit()
+    await _use_token(mcp_session, owner)
+
+    async with Client(build_server()) as client:
+        stats = _body(
+            await client.call_tool("get_poll_stats", {"poll_id": poll.id, "utc_offset_hours": -3})
+        )
+        assert stats["funnel"]["response_rate"] == 100.0
+        assert stats["timing"]["median_minutes"] == 15.0
+        assert [o["count"] for o in stats["questions"][0]["options"]] == [0, 1]
+        assert len(stats["answers_by_hour"]) == 24 and sum(stats["answers_by_weekday"]) == 1
+        assert "breakdown" not in stats and "by_weekday_hour" not in stats
+        assert stats["activity"]["per"] == "day"
+        assert all(i["sends"] or i["answers"] for i in stats["activity"]["items"])
+        form_stats = _body(await client.call_tool("get_form_stats", {"form_id": form.id}))
+        assert form_stats["answers"]["total"] == 1
+        cross = _body(
+            await client.call_tool(
+                "get_form_crosstab", {"form_id": form.id, "row": "turno", "column": "curso"}
+            )
+        )
+        assert cross["rows"][0]["cells"][0]["count"] == 1
+        with pytest.raises(ToolError):
+            await client.call_tool("get_poll_stats", {"poll_id": 999999})
+        with pytest.raises(ToolError):
+            await client.call_tool("get_form_stats", {"form_id": form.id, "since": "ayer"})
+
+
 async def test_publishing_presets_and_networks(mcp_session):
     owner = await _account(mcp_session, "-presets")
     await _use_token(mcp_session, owner)
