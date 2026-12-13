@@ -18,7 +18,10 @@ export function CommerceMessage({ message }: { message: Message }) {
   const t = useT();
   const params = useParams<{ accountId?: string }>();
   const attrs = message.content_attributes ?? {};
-  const products = attrs.whatsapp_products as WhatsappProductsAttrs | undefined;
+  // F21: Instagram's catalogue products carry the same shape.
+  const products = (attrs.whatsapp_products ?? attrs.instagram_products) as
+    | WhatsappProductsAttrs
+    | undefined;
   const order = attrs.whatsapp_order as WhatsappOrderAttrs | undefined;
 
   if (products?.items?.length) {
@@ -104,5 +107,5 @@ export function CommerceMessage({ message }: { message: Message }) {
 /** Whether the message is a catalogue products message or an order. */
 export function isCommerceMessage(message: Message): boolean {
   const attrs = message.content_attributes ?? {};
-  return Boolean(attrs.whatsapp_products || attrs.whatsapp_order);
+  return Boolean(attrs.whatsapp_products || attrs.instagram_products || attrs.whatsapp_order);
 }

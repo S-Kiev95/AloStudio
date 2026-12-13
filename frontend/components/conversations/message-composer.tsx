@@ -433,8 +433,9 @@ export function MessageComposer({
         />
       ) : null}
 
-      {isWhatsapp && productsOpen && !windowClosed ? (
+      {((isWhatsapp && !windowClosed) || (isInstagram && !isPrivate)) && productsOpen ? (
         <ProductPicker
+          channel={isInstagram ? "instagram" : "whatsapp"}
           accountId={accountId}
           displayId={displayId}
           onClose={() => setProductsOpen(false)}
@@ -797,7 +798,7 @@ export function MessageComposer({
           </button>
         ) : null}
 
-        {isWhatsapp && !windowClosed ? (
+        {(isWhatsapp && !windowClosed) || (isInstagram && !isPrivate) ? (
           <button
             type="button"
             onClick={() => {
