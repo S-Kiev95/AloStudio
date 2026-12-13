@@ -276,6 +276,9 @@ export const instagram: Strings<typeof es> = {
     sendingNote: "Choisissez un formulaire AloStudio. Le client reçoit un message avec un bouton qui l'ouvre.",
   },
   products: {
+    unknown: "Pour envoyer des produits sur Instagram, le catalogue doit être connecté à ce compte Instagram (Commerce Manager → Boutiques). Une fois fait, indiquez-le ici.",
+    notLinked: "Instagram a refusé les produits car le catalogue n'est pas connecté à ce compte Instagram. Connectez-le dans Commerce Manager → Boutiques et indiquez-le ici.",
+    confirm: "Je l'ai connecté",
     hint: "Ils arrivent sous forme de fiches Instagram, jusqu'à 10. Le catalogue doit être connecté au compte Instagram.",
   },
 };

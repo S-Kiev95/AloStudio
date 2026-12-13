@@ -273,6 +273,9 @@ export const instagram = {
     sendingNote: "Elegí un formulario de AloStudio. Le llega al cliente como un mensaje con un botón que lo abre.",
   },
   products: {
+    unknown: "Para mandar productos por Instagram, el catálogo tiene que estar conectado a esta cuenta de Instagram (Commerce Manager → Tiendas). Cuando lo conectes, avisá acá.",
+    notLinked: "Instagram rechazó los productos porque el catálogo no está conectado a esta cuenta de Instagram. Conectalo en Commerce Manager → Tiendas y avisá acá.",
+    confirm: "Ya lo conecté",
     hint: "Le llegan como tarjetas de Instagram, hasta 10. El catálogo tiene que estar conectado a la cuenta de Instagram.",
   },
 };

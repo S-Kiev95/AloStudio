@@ -2758,6 +2758,19 @@ va a hacer:
   «AloStudio develop (prueba)» (cuenta 1, 3 productos sincronizados). Antes
   hay que confirmar en Commerce Manager que ese catálogo está conectado a
   la cuenta de Instagram ctcsalto_demobot; si no, Meta rechaza el envío.
+  **Probado el 2026-12-13:** Meta rechazó el envío con «(#100)
+  Identificador de producto no válido» (subcódigo 2018320). Los productos
+  están publicados en el catálogo, pero el catálogo no tiene tienda ni
+  está conectado a ninguna cuenta de Instagram. Ese error ahora dice qué
+  conectar. Además el botón «Productos» de Instagram ya no ofrece
+  productos hasta saber que el catálogo está en esa cuenta: lo pregunta a
+  Meta (`/{ig-user}/available_catalogs`, que pide catalog_management y
+  permisos de shopping que la app aún no tiene) o, mientras tanto, lo
+  recuerda por cuenta en `integrations_hooks.settings.instagram_links`:
+  «Ya lo conecté» lo marca, un envío que sale lo confirma y el rechazo
+  2018320 lo desmarca. Falta crear la tienda en Commerce Manager con
+  ctcsalto_demobot (decisión del dueño; Meta puede revisarla y depende
+  del país) y volver a probar.
 - **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta
   cierre la revisión en curso (ver el paso 9) y, con el permiso aprobado,
   responder desde la bandeja a un cliente que escribió hace más de 24 h y
