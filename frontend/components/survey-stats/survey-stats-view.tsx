@@ -65,6 +65,23 @@ function useNumber() {
     value == null ? "—" : value.toLocaleString(intlTag, { maximumFractionDigits: 2 });
 }
 
+/** A ``YYYY-MM-DD`` day or ``YYYY-MM`` month as the reader writes dates. */
+function useCalendarDate() {
+  const intlTag = useIntlTag();
+  return (value: string | null | undefined): string => {
+    if (!value) return "—";
+    const [y, m, d] = value.split("-").map(Number);
+    if (!y || !m) return value;
+    // UTC on both sides: the label is the date itself, in no time zone.
+    return new Date(Date.UTC(y, m - 1, d || 1)).toLocaleDateString(intlTag, {
+      timeZone: "UTC",
+      day: d ? "numeric" : undefined,
+      month: "short",
+      year: "numeric",
+    });
+  };
+}
+
 /** Local midnight of a ``YYYY-MM-DD`` date, in Unix seconds. */
 function localDay(ymd: string): number {
   const [y, m, d] = ymd.split("-").map(Number);
@@ -234,7 +251,7 @@ function Overview({ stats }: { stats: SurveyStats }) {
           contacts: n(stats.answers.contacts),
         })}
         {stats.answers.repeat_contacts
-          ? ` ${t("surveyStats.repeat", { count: n(stats.answers.repeat_contacts) })}`
+          ? ` · ${t("surveyStats.repeat", { count: n(stats.answers.repeat_contacts) })}`
           : ""}
       </p>
     </div>
@@ -320,6 +337,7 @@ function QuestionCard({ question }: { question: SurveyQuestionStats }) {
   const intlTag = useIntlTag();
   const percent = usePercent();
   const number = useNumber();
+  const calendar = useCalendarDate();
   const n = (v: number) => v.toLocaleString(intlTag);
   const bars = (items: Array<{ key: string; label: string; count: number; percent: number | null }>) => (
     <HorizontalBarList
@@ -371,9 +389,9 @@ function QuestionCard({ question }: { question: SurveyQuestionStats }) {
     body = (
       <div className="space-y-3">
         <p className="text-sm text-fg">
-          {t("surveyStats.dateRange", { earliest: question.earliest ?? "—", latest: question.latest ?? "—" })}
+          {t("surveyStats.dateRange", { earliest: calendar(question.earliest), latest: calendar(question.latest) })}
         </p>
-        {bars((question.by_month ?? []).map((m) => ({ key: m.month, label: m.month, ...m })))}
+        {bars((question.by_month ?? []).map((m) => ({ key: m.month, label: calendar(m.month), ...m })))}
       </div>
     );
   } else {

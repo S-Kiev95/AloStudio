@@ -54,7 +54,7 @@ const stats: SurveyStats = {
     read_rate: null,
     response_rate: null,
   },
-  answers: { total: 4, contacts: 4 },
+  answers: { total: 4, contacts: 3, repeat_contacts: 1 },
   timing: { measured: 0, median_minutes: null, within_hour: 0, within_day: 0, later: 0 },
   by_day: [],
   by_weekday_hour: Array.from({ length: 7 }, () => Array<number>(24).fill(0)),
@@ -128,8 +128,15 @@ describe("SurveyStatsView", () => {
     expect(screen.getByText("Máximo").parentElement).toHaveTextContent("36");
     expect(screen.getByText("De 18 a 24").closest("li")).toHaveTextContent("3 · 75 %");
     expect(screen.getByText("40").closest("li")).toHaveTextContent("0 · 0 %");
-    expect(screen.getByText("De 2027-03-01 a 2027-04-15")).toBeInTheDocument();
-    expect(screen.getByText("2 respondieron · 2 la dejaron vacía")).toBeInTheDocument();
+    // Dates as the reader writes them, not as stored.
+    expect(screen.getByText("De 1 mar. 2027 a 15 abr. 2027")).toBeInTheDocument();
+    expect(screen.getByText("mar. 2027").closest("li")).toHaveTextContent("1 · 50 %");
+    // "Label: number" reads right with any count, 1 included.
+    expect(screen.getByText("Respondieron: 2 · La dejaron vacía: 2")).toBeInTheDocument();
+    expect(screen.getByText("Respuestas distintas: 3")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Respuestas recibidas: 4 · Contactos que respondieron: 3 · Respondieron más de una vez: 1$/),
+    ).toBeInTheDocument();
     expect(screen.getByText("gmail.com").closest("li")).toHaveTextContent("2 · 66,7 %");
     // Nobody answered it: said, not drawn.
     expect(screen.getAllByText("Todavía no hay respuestas.").length).toBeGreaterThan(0);
