@@ -3,6 +3,7 @@
 import { CardsView } from "@/components/instagram/cards-editor";
 import { QuickRepliesView } from "@/components/instagram/quick-replies";
 import {
+  CircleDashed,
   Download,
   FileText,
   Film,
@@ -595,6 +596,10 @@ export function MessageBubble({
   const isPrivate = message.private;
   const deleted = message.content_attributes?.deleted === true;
   const canDelete = Boolean(onDelete) && !deleted;
+  // F21: the story a contact replied to goes on top, before their text.
+  const storyAtt = message.content_attributes?.story_reply
+    ? message.attachments?.find((att) => att.file_type === "ig_story")
+    : undefined;
   const canReact = Boolean(onReact) && !deleted && !isPrivate && Boolean(message.source_id);
   const ownReaction =
     typeof message.content_attributes?.reactions === "object" && message.content_attributes?.reactions
@@ -682,6 +687,8 @@ export function MessageBubble({
             </p>
           ) : (
             <>
+              <StoryHeader message={message} />
+              {storyAtt ? <AttachmentView att={storyAtt} /> : null}
               {isVoiceCallMessage(message) ? (
                 <VoiceCallMessage message={message} />
               ) : isCallPermissionMessage(message) ? (
@@ -713,9 +720,9 @@ export function MessageBubble({
               ) : null}
               <CardsView message={message} />
               <QuickRepliesView message={message} />
-              {message.attachments?.map((att) => (
-                <AttachmentView key={att.id} att={att} />
-              ))}
+              {message.attachments
+                ?.filter((att) => att !== storyAtt)
+                .map((att) => <AttachmentView key={att.id} att={att} />)}
             </>
           )}
         </div>
@@ -831,6 +838,26 @@ export function PendingMessageBubble({
         )
       }
     />
+  );
+}
+
+/** F21: what an Instagram message was about — a reply to one of the
+ *  account's stories, or a mention in the contact's own story. */
+function StoryHeader({ message }: { message: Message }) {
+  const t = useT();
+  const reply = message.content_attributes?.story_reply as { unavailable?: boolean } | undefined;
+  const mention = message.attachments?.some((att) => att.file_type === "story_mention");
+  if (!reply && !mention) return null;
+  const text = reply
+    ? reply.unavailable
+      ? t("conversations.bubble.storyReplyGone")
+      : t("conversations.bubble.storyReply")
+    : t("conversations.bubble.storyMention");
+  return (
+    <span className="mb-1 flex items-center gap-1 text-[11px] font-medium opacity-80">
+      <CircleDashed className="h-3 w-3 shrink-0" aria-hidden />
+      {text}
+    </span>
   );
 }
 

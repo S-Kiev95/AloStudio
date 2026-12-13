@@ -242,3 +242,50 @@ describe("Reacciones (F21)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Instagram no la aceptó");
   });
 });
+
+describe("Historias (F21)", () => {
+  const story = {
+    id: 3,
+    file_type: "ig_story",
+    data_url: "https://cdn.example/story.jpg",
+    extension: "jpg",
+  };
+  const base = {
+    id: 11,
+    content: "¡Qué lindo!",
+    message_type: 0,
+    content_type: "text",
+    status: "sent",
+    created_at: 1700000000,
+    private: false,
+  };
+
+  it("pone la historia arriba del texto", () => {
+    render(
+      <MessageBubble
+        message={{ ...base, content_attributes: { story_reply: { id: "1" } }, attachments: [story] } as unknown as Message}
+      />,
+    );
+    const label = screen.getByText("Respondió a tu historia");
+    const text = screen.getByText("¡Qué lindo!");
+    expect(label.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("avisa si la historia ya no está", () => {
+    render(
+      <MessageBubble
+        message={{ ...base, content_attributes: { story_reply: { id: "1", unavailable: true } } } as unknown as Message}
+      />,
+    );
+    expect(screen.getByText("Respondió a una historia que ya no está")).toBeInTheDocument();
+  });
+
+  it("nombra una mención en su historia", () => {
+    render(
+      <MessageBubble
+        message={{ ...base, content: null, attachments: [{ ...story, file_type: "story_mention" }] } as unknown as Message}
+      />,
+    );
+    expect(screen.getByText("Te mencionó en su historia")).toBeInTheDocument();
+  });
+});

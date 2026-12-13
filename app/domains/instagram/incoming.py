@@ -51,8 +51,7 @@ Deferred:
     attach the media with the right ``file_type`` but skip the extra calls.
   * ``update_attachment_file_type`` — Rails re-derives ``share`` /
     ``story_mention`` into a concrete type from the downloaded content-type.
-  * Story replies (``message.reply_to.story``).
-  * Reactions.
+  * Reactions — F21, :mod:`app.domains.instagram.reactions`.
   * Postbacks — same as Messenger. Quick replies are read (F21).
   * Watermark-based bulk read (``messaging.read.watermark`` to mark
     every message before T as read).
@@ -249,6 +248,36 @@ async def _build_ig_attachments(
             )
         )
     return specs, content_fallback
+
+
+STORY_REPLY_KEY = "story_reply"
+
+
+async def _story_reply(
+    *, account_id: int, message_block: dict[str, Any], mid: str
+) -> tuple[dict[str, Any] | None, _AttachmentSpec | None]:
+    """``(content_attributes["story_reply"], the story's copy)`` for a reply
+    to a story (``message.reply_to.story``), or ``(None, None)``. A story
+    already gone, or that can't be fetched, is still named as one."""
+    reply_to = message_block.get("reply_to")
+    story = reply_to.get("story") if isinstance(reply_to, dict) else None
+    if not isinstance(story, dict):
+        return None, None
+    info: dict[str, Any] = {"id": str(story.get("id") or "")}
+    url = str(story.get("url") or "")
+    stored = (
+        await download_and_store_ig_media(account_id=account_id, url=url, key_hint=f"{mid}:story")
+        if url
+        else None
+    )
+    if stored is None:
+        info["unavailable"] = True
+        return info, None
+    return info, _AttachmentSpec(
+        file_type="ig_story",
+        external_url=stored["external_url"],
+        extension=stored["extension"],
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -578,6 +607,13 @@ async def _process_message_event(
         message_block=message_block,
         mid=str(mid),
     )
+    # F21: a reply to one of the account's stories. Meta deletes the story
+    # after 24 h, so a copy is kept with the message.
+    story_reply, story_attachment = await _story_reply(
+        account_id=channel.account_id, message_block=message_block, mid=str(mid)
+    )
+    if story_attachment is not None:
+        attachments = [story_attachment, *attachments]
     if not body and not content_fallback and not attachments:
         # Rails would land an empty row here; an empty bubble is worse than
         # no bubble, and the unhandled_attachment log above names the shape.
@@ -626,6 +662,8 @@ async def _process_message_event(
                 # the same shape as a customer's tap. Its own message.
                 message_type = "outgoing"
                 content_attributes = {"external_echo": True}
+    if story_reply is not None:
+        content_attributes = {**(content_attributes or {}), STORY_REPLY_KEY: story_reply}
 
     try:
         # A savepoint, so losing the race below rolls back only this insert
