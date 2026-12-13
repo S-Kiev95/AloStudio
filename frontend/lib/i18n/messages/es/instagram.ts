@@ -272,4 +272,7 @@ export const instagram = {
     composerButton: "Formulario",
     sendingNote: "Elegí un formulario de AloStudio. Le llega al cliente como un mensaje con un botón que lo abre.",
   },
+  products: {
+    hint: "Le llegan como tarjetas de Instagram, hasta 10. El catálogo tiene que estar conectado a la cuenta de Instagram.",
+  },
 };

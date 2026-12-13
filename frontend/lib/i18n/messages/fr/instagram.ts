@@ -275,4 +275,7 @@ export const instagram: Strings<typeof es> = {
     composerButton: "Formulaire",
     sendingNote: "Choisissez un formulaire AloStudio. Le client reçoit un message avec un bouton qui l'ouvre.",
   },
+  products: {
+    hint: "Ils arrivent sous forme de fiches Instagram, jusqu'à 10. Le catalogue doit être connecté au compte Instagram.",
+  },
 };

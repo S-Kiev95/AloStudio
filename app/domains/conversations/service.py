@@ -1759,6 +1759,7 @@ async def _maybe_send_outbound_instagram(
     from app.domains.instagram.sender import (
         send_attachment_message_instagram,
         send_cards_instagram,
+        send_products_instagram,
         send_text_message_instagram,
     )
 
@@ -1810,7 +1811,16 @@ async def _maybe_send_outbound_instagram(
                 to_igsid=str(ci.source_id),
                 attachment=att,
             )
-        if (message.content or "").strip():
+        # F21: catalogue products go as Meta's product template; the
+        # content is only the inbox's summary of them.
+        if (message.content_attributes or {}).get("instagram_products"):
+            await send_products_instagram(
+                session,
+                channel=channel,
+                message=message,
+                to_igsid=str(ci.source_id),
+            )
+        elif (message.content or "").strip():
             await send_text_message_instagram(
                 session,
                 channel=channel,

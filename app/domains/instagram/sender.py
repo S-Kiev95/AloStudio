@@ -305,6 +305,37 @@ class PrivateReplyResult:
         return self.ok
 
 
+async def send_products_instagram(
+    session: AsyncSession,
+    *,
+    channel: InstagramChannel,
+    message: Message,
+    to_igsid: str,
+) -> bool:
+    """F21: the catalogue products of ``content_attributes["instagram_products"]``
+    as Meta's product template; the message's own text (if any) first."""
+    from app.domains.instagram import products
+
+    spec = (message.content_attributes or {}).get(products.KEY) or {}
+    intro = str(spec.get("body") or "").strip()
+    if intro:
+        await _post_send(
+            session,
+            channel=channel,
+            message=message,
+            body={"recipient": {"id": to_igsid}, "message": {"text": intro}},
+        )
+    template = products.for_meta(spec)
+    if template is None:
+        return False
+    return await _post_send(
+        session,
+        channel=channel,
+        message=message,
+        body={"recipient": {"id": to_igsid}, "message": template},
+    )
+
+
 async def send_private_reply_instagram(
     *,
     channel: InstagramChannel,
@@ -370,5 +401,6 @@ __all__ = [
     "send_attachment_message_instagram",
     "send_cards_instagram",
     "send_private_reply_instagram",
+    "send_products_instagram",
     "send_text_message_instagram",
 ]

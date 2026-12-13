@@ -104,6 +104,25 @@ describe("catalogue on WhatsApp", () => {
     expect(sent).toEqual({ product_ids: [1, 2], header: "Cursos de marzo" });
   });
 
+  it("on Instagram sends product cards, without a list title (F21)", async () => {
+    let igSent: unknown = null;
+    server.use(
+      http.post("*/api/v1/accounts/1/conversations/9/instagram/products", async ({ request }) => {
+        igSent = await request.json();
+        return HttpResponse.json({ id: 51 });
+      }),
+    );
+    const onClose = vi.fn();
+    wrap(<ProductPicker accountId="1" displayId={9} channel="instagram" onClose={onClose} />);
+    fireEvent.click(await screen.findByLabelText("Excel"));
+    fireEvent.click(screen.getByLabelText("Inglés"));
+    expect(screen.queryByLabelText("Título de la lista")).toBeNull();
+    expect(screen.getByText(/tarjetas de Instagram/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Enviar/ }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(igSent).toEqual({ product_ids: [1, 2] });
+  });
+
   it("shows an order with its total and the opportunity it opened", () => {
     const order = {
       ...baseMessage,

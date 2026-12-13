@@ -275,4 +275,7 @@ export const instagram: Strings<typeof es> = {
     composerButton: "양식",
     sendingNote: "AloStudio 양식을 선택하세요. 고객에게 양식을 여는 버튼이 있는 메시지가 전송됩니다.",
   },
+  products: {
+    hint: "Instagram 상품 카드로 전송됩니다(최대 10개). 카탈로그가 Instagram 계정에 연결되어 있어야 합니다.",
+  },
 };

@@ -2739,8 +2739,34 @@ va a hacer:
    Cuando termine esa revisión: agregarlo, cargar descripción y screencast
    (una persona respondiendo en AloStudio a las 30 h de un mensaje) y
    enviar.
-10. **Tarjeta de producto** (*product template*) del catálogo de Meta:
-    necesita el catálogo conectado a la cuenta de Instagram.
+10. ✅ **Tarjeta de producto** (*product template*) del catálogo de Meta:
+    necesita el catálogo conectado a la cuenta de Instagram. Hecho (rama
+    `feat/f21-instagram-producto`): «Productos» en el composer de
+    Instagram usa el mismo selector que WhatsApp (hasta 10, sin título de
+    lista) y `POST …/conversations/{id}/instagram/products`. El template
+    pide el id de Meta de cada producto, no el `retailer_id`: se busca en el
+    catálogo (`/{catalog_id}/products?filter=retailer_id is_any`) al armar
+    el mensaje, y queda en `content_attributes.instagram_products.items[].meta_id`.
+    Al cliente le llega el texto (si hay) y después las tarjetas; el
+    resumen de `content` es solo para la bandeja, que dibuja los productos
+    igual que en WhatsApp. Si Meta todavía no tiene un producto, 422 con su
+    nombre.
+
+**Pruebas pendientes de F21** (todo lo demás se probó con Meta real el
+2026-12-12/13):
+- **Paso 10, tarjeta de producto:** probar en staging con el catálogo
+  «AloStudio develop (prueba)» (cuenta 1, 3 productos sincronizados). Antes
+  hay que confirmar en Commerce Manager que ese catálogo está conectado a
+  la cuenta de Instagram ctcsalto_demobot; si no, Meta rechaza el envío.
+- **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta
+  cierre la revisión en curso (ver el paso 9) y, con el permiso aprobado,
+  responder desde la bandeja a un cliente que escribió hace más de 24 h y
+  menos de 7 días.
+- **Paso 5, preguntas de inicio:** solo se ven en un chat nuevo y en el
+  celular; probar desde una cuenta que nunca le escribió a CTC Salto.
+- **Pasos 4 y 6 en la app del celular:** el botón «Abrir formulario» y una
+  reacción hecha desde la app de Instagram (se probaron desde Instagram
+  web y desde la bandeja).
 
 Lo mismo sirve casi sin cambios para Messenger (Facebook): misma API de
 envío. Se suma cuando cada tipo ande en Instagram.

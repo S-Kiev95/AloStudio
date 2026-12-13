@@ -275,4 +275,7 @@ export const instagram: Strings<typeof es> = {
     composerButton: "フォーム",
     sendingNote: "AloStudio のフォームを選択してください。お客様には開くボタン付きのメッセージが届きます。",
   },
+  products: {
+    hint: "Instagram の商品カードとして届きます（最大10件）。カタログを Instagram アカウントに接続しておく必要があります。",
+  },
 };
