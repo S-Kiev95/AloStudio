@@ -767,8 +767,23 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
   contesten, y entra en la revisión de reglas de abajo.
 - **Antes de construir sorteos:** revisar las reglas de Meta para
   concursos y promociones en WhatsApp e Instagram, y si en Uruguay un
-  sorteo promocional necesita autorización. No está confirmado; averiguarlo
-  antes de ofrecerlo a clientes.
+  sorteo promocional necesita autorización. **Revisado el 2026-12-13
+  (agente A):**
+  - **WhatsApp:** la política de mensajería (sección 6) define el juego
+    online como cualquier producto con algo de valor «en la participación o
+    en el premio» y nombra rifas y sorteos; las excepciones son los juegos
+    totalmente gratuitos y las promociones que se ganan comprando a precio
+    normal. No aclara si un sorteo gratis con premio cuenta; si cuenta, hace
+    falta permiso de Meta con licencias y se arriesga el número.
+  - **Instagram:** permitido; el organizador es responsable, publica bases y
+    condiciones y aclara que Instagram no lo patrocina.
+  - **Uruguay:** la Ley 17.166 (art. 1) pide autorización del MEF con
+    informe de Loterías cuando participar exige un «desembolso» y el
+    ganador sale al azar; un sorteo gratuito en principio no la necesita,
+    pero la ley no lo dice expresamente: confirmarlo con un abogado o con
+    Loterías antes de ofrecerlo.
+  - **Decisión del dueño (2026-12-13):** consultar a Meta antes de
+    construir. Sorteos en pausa hasta su respuesta.
 - **Orden sugerido:** encuestas con botones → reporte de respuestas →
   Flows → sorteos.
 
