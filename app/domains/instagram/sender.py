@@ -15,9 +15,13 @@ attachment per message**, so each becomes its own send, and it downloads
 link (:func:`~app.domains.conversations.attachments_router.public_attachment_url`)
 rather than the internal object-store URL.
 
+A person's reply sent more than 24 h after the contact's last message
+(and within 7 days) goes with the ``HUMAN_AGENT`` tag (F21, step 9):
+Meta's only way past the 24-hour window on Instagram. It needs the
+"Human Agent" permission on the Meta app; without it Meta refuses the send
+and the message shows why. Never for the AI or automations.
+
 Deferred:
-  * ``HUMAN_AGENT`` tag toggle — gated by an installation feature flag
-    (Phase 9 admin config).
   * ``appsecret_proof`` HMAC signing — production hardening (Phase 9).
   * The legacy IG-via-FB-page send path
     (``Channel::FacebookPage.instagram_id``) — sub-phase 5e.6.
@@ -27,12 +31,20 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+from sqlalchemy import func
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.domains.conversations.models import Attachment, Message
+from app.domains.conversations.models import (
+    MESSAGE_TYPE_INCOMING,
+    SENDER_TYPE_USER,
+    Attachment,
+    Message,
+)
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import InstagramChannel
 from app.domains.instagram import buttons, cards, quick_replies
@@ -80,6 +92,34 @@ def _send_attachment_type(file_type: str) -> str:
     return file_type if file_type in _IG_SEND_TYPES else "file"
 
 
+STANDARD_WINDOW = timedelta(hours=24)
+HUMAN_AGENT_WINDOW = timedelta(days=7)
+
+
+async def human_agent_tag(session: AsyncSession, message: Message) -> dict[str, Any]:
+    """``{"messaging_type": "MESSAGE_TAG", "tag": "HUMAN_AGENT"}`` for a
+    person's reply between 24 h and 7 days after the contact last wrote;
+    ``{}`` otherwise (inside 24 h no tag is needed, past 7 days none helps)."""
+    if message.sender_type != SENDER_TYPE_USER or message.conversation_id is None:
+        return {}
+    last = (
+        await session.exec(
+            select(func.max(Message.created_at)).where(
+                Message.conversation_id == message.conversation_id,
+                Message.message_type == MESSAGE_TYPE_INCOMING,
+            )
+        )
+    ).one()
+    if last is None:
+        return {}
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+    age = datetime.now(UTC) - last
+    if STANDARD_WINDOW < age <= HUMAN_AGENT_WINDOW:
+        return {"messaging_type": "MESSAGE_TAG", "tag": "HUMAN_AGENT"}
+    return {}
+
+
 async def _post_send(
     session: AsyncSession,
     *,
@@ -95,6 +135,7 @@ async def _post_send(
     message with attachments ends up carrying the last mid.
     """
     url = await _channel_api_url(session, channel)
+    body = {**body, **await human_agent_tag(session, message)}
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(url, json=body)
