@@ -238,6 +238,8 @@ MESSAGES: dict[str, str] = {
     "agent.tool.list_publication_channels.failed": "채널을 조회할 수 없습니다",
     "agent.tool.list_media.done": "미디어 라이브러리를 확인했습니다",
     "agent.tool.list_media.failed": "미디어 라이브러리를 확인할 수 없습니다",
+    "agent.tool.find_tools.done": "도구를 찾았습니다",
+    "agent.tool.find_tools.failed": "도구를 찾을 수 없습니다",
     "agent.tool.list_publications.done": "캘린더를 확인했습니다",
     "agent.tool.list_publications.failed": "캘린더를 확인할 수 없습니다",
     "agent.tool.get_publishing_analytics.done": "통계를 조회했습니다",

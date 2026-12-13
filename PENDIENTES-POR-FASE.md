@@ -2794,14 +2794,16 @@ envío. Se suma cuando cada tipo ande en Instagram.
 
 ## Pendientes sueltos (no son de una fase)
 
-- **Tope de 128 herramientas del agente (F20, agente A, 2026-12-13, sin
-  dueño):** el agente le manda a OpenAI todas las herramientas del MCP y a
-  un administrador le tocan todas; OpenAI rechaza un pedido con más de 128.
-  Quedan 126 después de juntar las de encuestas y formularios, y la prueba
-  `test_a_read_tool_runs_and_the_agent_answers` falla si se pasa el tope.
-  Antes de sumar más de dos herramientas nuevas hay que decidir cómo: juntar
-  otras parecidas, o mandar solo un grupo fijo y una herramienta que busque
-  y sume las demás cuando hacen falta (más trabajo, pero sin tope).
+- **Tope de 128 herramientas del agente (F20, agente A, 2026-12-13,
+  resuelto en la rama `feat/agente-buscar-herramientas`):** OpenAI rechaza
+  un pedido con más de 128 herramientas. Mientras entren todas, el agente
+  las sigue recibiendo todas (hoy 126, sin cambio). Si se pasan, recibe un
+  grupo fijo (`CORE_TOOLS` en `app/domains/agent/service.py`: chats,
+  contactos, publicaciones, encuestas, ayuda), las que ya usó o sumó en ese
+  chat y `find_tools`, que lista el resto y las suma por nombre o por
+  palabras; se ven en el chat como «Buscó herramientas». Una herramienta
+  nueva no necesita nada más; si es de uso diario, conviene sumarla a
+  `CORE_TOOLS`.
 - **Fórmulas en los CSV exportados (revisión de F20, 2026-12-12, sin
   dueño):** `rows_to_csv` (`app/core/exporters.py`) copia cada valor tal
   cual, y Excel toma como fórmula lo que empieza con `=`, `+`, `-` o `@`

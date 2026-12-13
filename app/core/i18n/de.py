@@ -242,6 +242,8 @@ MESSAGES: dict[str, str] = {
     "agent.tool.list_publication_channels.failed": "Konnte deine Kanäle nicht abfragen",
     "agent.tool.list_media.done": "Hat deine Mediathek durchsucht",
     "agent.tool.list_media.failed": "Konnte die Mediathek nicht durchsuchen",
+    "agent.tool.find_tools.done": "Hat Werkzeuge gesucht",
+    "agent.tool.find_tools.failed": "Konnte keine Werkzeuge suchen",
     "agent.tool.list_publications.done": "Hat deinen Kalender geprüft",
     "agent.tool.list_publications.failed": "Konnte den Kalender nicht prüfen",
     "agent.tool.get_publishing_analytics.done": "Hat die Statistiken abgefragt",

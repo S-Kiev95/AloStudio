@@ -240,6 +240,8 @@ MESSAGES: dict[str, str] = {
     "agent.tool.list_publication_channels.failed": "Couldn't look up your channels",
     "agent.tool.list_media.done": "Checked your media library",
     "agent.tool.list_media.failed": "Couldn't check the media library",
+    "agent.tool.find_tools.done": "Looked up tools",
+    "agent.tool.find_tools.failed": "Couldn't look up tools",
     "agent.tool.list_publications.done": "Checked your calendar",
     "agent.tool.list_publications.failed": "Couldn't check the calendar",
     "agent.tool.get_publishing_analytics.done": "Looked up the stats",
