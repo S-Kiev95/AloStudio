@@ -240,6 +240,8 @@ MESSAGES: dict[str, str] = {
     "agent.tool.list_publication_channels.failed": "チャネルを確認できませんでした",
     "agent.tool.list_media.done": "メディアライブラリを確認しました",
     "agent.tool.list_media.failed": "メディアライブラリを確認できませんでした",
+    "agent.tool.find_tools.done": "ツールを探しました",
+    "agent.tool.find_tools.failed": "ツールを探せませんでした",
     "agent.tool.list_publications.done": "カレンダーを確認しました",
     "agent.tool.list_publications.failed": "カレンダーを確認できませんでした",
     "agent.tool.get_publishing_analytics.done": "統計を確認しました",

@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -71,6 +73,43 @@ TOOL_RESULT_LIMIT = 12_000
 # How long a turn may hold its chat before another request can take it over.
 BUSY_TIMEOUT = timedelta(minutes=5)
 TITLE_LENGTH = 60
+# OpenAI refuses a request with more tools than this.
+OPENAI_MAX_TOOLS = 128
+# When the user's tools don't fit in one request, the model gets these, the
+# ones the chat already used or added, and FIND_TOOLS to add the rest.
+FIND_TOOLS = "find_tools"
+CORE_TOOLS: frozenset[str] = frozenset(
+    {
+        "whoami",
+        "get_account_summary",
+        "search_alostudio_help",
+        "list_inboxes",
+        "list_agents",
+        "list_labels",
+        "list_conversations",
+        "show_conversation",
+        "list_messages",
+        "search_messages",
+        "send_message",
+        "draft_message",
+        "add_private_note",
+        "list_contacts",
+        "show_contact",
+        "search_knowledge",
+        "list_appointments",
+        "list_campaigns",
+        "list_surveys",
+        "get_survey_stats",
+        "list_publication_channels",
+        "list_publications",
+        "list_media",
+        "create_publication",
+        "cancel_publication",
+        "get_publishing_analytics",
+    }
+)
+# How many tools one find_tools call adds at most.
+FIND_LIMIT = 12
 # Date arguments of the tools (see :func:`_localize_dates`).
 _DATE_ARGUMENTS: tuple[str, ...] = (
     "scheduled_for",
@@ -571,9 +610,9 @@ async def _run_model(
 ) -> None:
     """Call the model until it answers in text or proposes a write."""
     names = await allowed_tools(ctx)
-    tools = await _tool_specs(names)
     for step in range(MAX_MODEL_CALLS):
         rows = await _history(session, thread.id)  # type: ignore[arg-type]
+        tools = await _tool_specs(_offered_tools(names, rows), names)
         messages = [{"role": "system", "content": _system_prompt(ctx, thread, page)}]
         messages += [m for m in (_as_openai(r) for r in rows) if m is not None]
         try:
@@ -636,6 +675,10 @@ async def _handle_call(
     arguments = _localize_dates(arguments, thread.timezone)
     arguments = await _with_offset(name, arguments, thread.timezone)
     row.tool_arguments = arguments
+    if name == FIND_TOOLS:
+        row.status = TOOL_STATUS_DONE
+        row.content = _dump(await _find_tools(arguments, names))
+        return proposed
     if name not in names:
         row.status = TOOL_STATUS_ERROR
         row.content = _dump({"error": f"La herramienta {name} no está disponible."})
@@ -693,10 +736,138 @@ async def _with_offset(
     return {**arguments, "utc_offset_hours": hours}
 
 
-async def _tool_specs(names: tuple[str, ...]) -> list[dict[str, Any]]:
-    """The tools as OpenAI functions, straight from the MCP server."""
+def _offered_tools(allowed: tuple[str, ...], rows: list[AgentMessage]) -> tuple[str, ...]:
+    """The tools sent to the model: every one the user may use while they
+    fit in one OpenAI request. Past that, the core ones (sorted, always the
+    same: the start of the request OpenAI caches), the ones this chat
+    already used or added with find_tools, in that order (the newest when
+    they don't all fit), and find_tools itself."""
+    if len(allowed) <= OPENAI_MAX_TOOLS:
+        return allowed
+    core = [name for name in allowed if name in CORE_TOOLS][: OPENAI_MAX_TOOLS - 1]
+    room = OPENAI_MAX_TOOLS - 1 - len(core)
+    added = [name for name in _added_tools(rows) if name in allowed and name not in CORE_TOOLS]
+    kept = added[len(added) - room :] if room else []
+    return (*core, *kept, FIND_TOOLS)
+
+
+def _added_tools(rows: list[AgentMessage]) -> list[str]:
+    """The tools this chat called or added with find_tools, oldest first
+    (each name where it last appeared; a find_tools answer's best match
+    last, so it is the last one dropped)."""
+    seen: list[str] = []
+    for row in rows:
+        if row.role != AGENT_ROLE_TOOL or not row.tool_name:
+            continue
+        names = [row.tool_name]
+        if row.tool_name == FIND_TOOLS:
+            tools = load_json(row.content).get("tools") or []
+            names = [tool.get("name") for tool in reversed(tools) if isinstance(tool, dict)]
+        for name in names:
+            if isinstance(name, str):
+                if name in seen:
+                    seen.remove(name)
+                seen.append(name)
+    return seen
+
+
+def load_json(content: str | None) -> dict[str, Any]:
+    try:
+        value = json.loads(content or "{}")
+    except ValueError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+# Words that say nothing about what a tool does.
+_FILLER = frozenset(
+    {"the", "and", "for", "you", "with", "from", "that", "this", "are", "its", "one", "how"}
+)
+
+
+def _words(text: str) -> set[str]:
+    """Lowercase words without accents, filler or a plural ``s``
+    (webhooks and webhook match)."""
+    folded = unicodedata.normalize("NFKD", text.lower())
+    plain = "".join(c for c in folded if not unicodedata.combining(c))
+    words = set()
+    for word in re.split(r"[^a-z0-9]+", plain):
+        if len(word) < 3 or word in _FILLER:
+            continue
+        words.add(word[:-1] if len(word) > 3 and word.endswith("s") else word)
+    return words
+
+
+async def _find_tools(arguments: dict[str, Any], allowed: tuple[str, ...]) -> dict[str, Any]:
+    """find_tools: the named tools and the ones whose name or description
+    shares the most words with ``query``; from the next step on the model
+    can call them."""
+    raw = arguments.get("names")
+    if isinstance(raw, str):
+        raw = [raw]
+    requested = list(dict.fromkeys(str(n).strip() for n in raw)) if isinstance(raw, list) else []
+    picked = [name for name in requested if name in allowed]
+    unknown = [name for name in requested if name not in allowed]
+    query = _words(str(arguments.get("query") or ""))
+    if query:
+        scored = []
+        # Not the core ones: the model always has those.
+        for name in (n for n in allowed if n not in CORE_TOOLS):
+            tool = await _mcp_server().get_tool(name)
+            in_name = _words(name.replace("_", " "))
+            in_text = _words((tool.description or "") if tool else "")
+            score = len(query & in_name) * 3 + len(query & in_text)
+            if score and name not in picked:
+                scored.append((-score, name))
+        picked += [name for _, name in sorted(scored)]
+    found = []
+    for name in picked[:FIND_LIMIT]:
+        tool = await _mcp_server().get_tool(name)
+        summary = (tool.description or "").strip().split("\n\n")[0] if tool else ""
+        found.append({"name": name, "description": summary[:300]})
+    result: dict[str, Any] = {"tools": found}
+    if unknown:
+        result["unknown"] = unknown
+    if not found:
+        result["hint"] = (
+            "No encontré herramientas así: probá con otras palabras en inglés o con names."
+        )
+    return result
+
+
+def _find_tools_spec(allowed: tuple[str, ...]) -> dict[str, Any]:
+    others = ", ".join(name for name in allowed if name not in CORE_TOOLS)
+    return {
+        "type": "function",
+        "function": {
+            "name": FIND_TOOLS,
+            "description": (
+                "Adds AloStudio tools you don't have yet; you can call them from your next "
+                "step on. Use it before saying you can't do something. Give `names` (exact, "
+                f"from this list) or `query` (English words of what you need). The others: {others}."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "names": {"type": "array", "items": {"type": "string"}},
+                    "query": {"type": "string"},
+                },
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
+async def _tool_specs(
+    names: tuple[str, ...], allowed: tuple[str, ...] | None = None
+) -> list[dict[str, Any]]:
+    """The tools as OpenAI functions, straight from the MCP server;
+    find_tools lists the rest of ``allowed``."""
     specs: list[dict[str, Any]] = []
     for name in names:
+        if name == FIND_TOOLS:
+            specs.append(_find_tools_spec(allowed or ()))
+            continue
         tool = await _mcp_server().get_tool(name)
         if tool is None:
             continue
