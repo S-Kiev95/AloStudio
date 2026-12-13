@@ -784,6 +784,11 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
     Loterías antes de ofrecerlo.
   - **Decisión del dueño (2026-12-13):** consultar a Meta antes de
     construir. Sorteos en pausa hasta su respuesta.
+  - **Consulta mandada (2026-12-13):** Direct Support de Skiev Dev
+    (business.facebook.com/direct-support), «Dev: Account & WABA → Account
+    Activity Issues» (no hay tema de políticas), cuenta de prueba
+    551865941342281, caso 29095308580172212 («Are free-to-enter giveaways
+    allowed under the WhatsApp Business Messaging Policy?»).
 - **Orden sugerido:** encuestas con botones → reporte de respuestas →
   Flows → sorteos.
 
