@@ -35,7 +35,11 @@ _TOLERANCE_SECONDS = 5 * 60
 
 def api_base() -> str:
     server = (get_settings().polar_server or "sandbox").strip().lower()
-    return "https://api.polar.sh/v1" if server == "production" else "https://sandbox-api.polar.sh/v1"
+    if server in {"production", "prod"}:
+        return "https://api.polar.sh/v1"
+    if server != "sandbox":
+        log.warning("billing.polar.unknown_server server=%r falling_back_to=sandbox", server)
+    return "https://sandbox-api.polar.sh/v1"
 
 
 def _unprocessable(message: str) -> ChatwootHTTPException:
@@ -101,7 +105,9 @@ def _detail_message(detail: Any) -> str | None:
 
 def _price_of(product: dict[str, Any]) -> dict[str, Any]:
     prices = [p for p in product.get("prices") or [] if isinstance(p, dict) and not p.get("is_archived")]
-    price = prices[0] if prices else {}
+    # When a plan carries both a base fixed price and an extra-user unit price,
+    # pick the fixed base price first so PlanPicker shows the monthly plan fee.
+    price = next((p for p in prices if p.get("amount_type") == "fixed"), prices[0] if prices else {})
     return {
         "amount": (price.get("price_amount") or 0) / 100 if price.get("price_amount") is not None else None,
         "currency": (price.get("price_currency") or "").upper() or None,
@@ -121,8 +127,17 @@ def _trial_days(product: dict[str, Any]) -> int | None:
     return unit * count
 
 
+def _is_subscription_plan(product: dict[str, Any]) -> bool:
+    """Exclude recurring add-ons (like ``kind: extra_user``) from the plan picker."""
+    metadata = product.get("metadata")
+    if not isinstance(metadata, dict):
+        return True
+    kind = str(metadata.get("kind") or "").strip().lower()
+    return kind in {"", "plan"}
+
+
 async def list_plans() -> list[dict[str, Any]]:
-    """The active recurring products of the organisation, cheapest first."""
+    """The active recurring plan products of the organisation, cheapest first."""
     body = await _call("GET", "/products/", params={"is_archived": "false", "is_recurring": "true", "limit": 100})
     items = body.get("items") if isinstance(body, dict) else None
     plans = [
@@ -134,7 +149,7 @@ async def list_plans() -> list[dict[str, Any]]:
             **_price_of(p),
         }
         for p in items or []
-        if isinstance(p, dict) and p.get("id")
+        if isinstance(p, dict) and p.get("id") and _is_subscription_plan(p)
     ]
     return sorted(plans, key=lambda p: (p["amount"] is None, p["amount"] or 0))
 
