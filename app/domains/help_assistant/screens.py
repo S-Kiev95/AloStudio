@@ -41,6 +41,11 @@ SCREENS: dict[str, Screen] = {
     "whatsapp": Screen("WhatsApp", "whatsapp"),
     "help_center": Screen("Help Center", "help-center"),
     "campanas": Screen("Campañas", "campaigns"),
+    # Plain labels, not "Campañas → Encuestas": an arrow would make Campañas
+    # a menu whose only entries are these, and "Campañas → Nueva campaña"
+    # would read as invented (see knowledge.invented_menus).
+    "encuestas": Screen("Encuestas", "polls"),
+    "formularios": Screen("Formularios", "forms"),
     "reportes": Screen("Reportes", "reports"),
     "notificaciones": Screen("Notificaciones", "notifications"),
     "ajustes_agentes": Screen("Ajustes → Operadores", "settings/agents", admin=True),

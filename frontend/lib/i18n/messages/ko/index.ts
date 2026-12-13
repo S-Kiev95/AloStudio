@@ -5,6 +5,7 @@ import { companies } from "./companies";
 import { quotes } from "./quotes";
 import { polls } from "./polls";
 import { whatsappForms } from "./whatsappForms";
+import { surveyStats } from "./surveyStats";
 import { activities } from "./activities";
 import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
@@ -81,6 +82,7 @@ export const ko: Messages = {
   quotes,
   polls,
   whatsappForms,
+  surveyStats,
   activities,
   metaCatalog,
   calls,

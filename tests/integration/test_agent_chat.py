@@ -22,6 +22,7 @@ from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.agent.models import AgentThread
 from app.domains.conversations import models as _conversations  # noqa: F401
+from app.domains.polls.models import Poll
 from app.domains.publishing import service as publishing_svc
 from app.domains.publishing.models import Publication, PublishingChannel
 from app.domains.teams import models as _teams  # noqa: F401
@@ -299,6 +300,32 @@ async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai
 
     threads = (await client.get(f"{base}/threads", headers=h)).json()["threads"]
     assert [(t["id"], t["has_pending_action"]) for t in threads] == [(chat["id"], False)]
+
+
+async def test_the_statistics_count_days_in_the_chats_zone(client, db_session, openai):
+    owner, h = await _seed(db_session, "-zone")
+    poll = Poll(account_id=owner.account.id, question="¿Qué curso?", options=["A", "B"])
+    db_session.add(poll)
+    await db_session.flush()
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    # The model leaves the zone out.
+    openai.queue(
+        call("get_poll_stats", {"poll_id": poll.id, "since": "2026-12-01"}, "call_1"),
+        say("Nadie respondió todavía."),
+    )
+
+    r = await client.post(
+        f"{base}/threads", headers=h, json={"content": "¿Cómo va la encuesta?", "timezone": ZONE}
+    )
+    assert r.status_code == 200, r.text
+    assert [i.get("status") for i in r.json()["items"] if i["kind"] == "tool"] == ["done"]
+    _, second = openai.requests
+    (answer,) = [m for m in second["messages"] if m["role"] == "tool"]
+    stats = json.loads(answer["content"])
+    stats = stats.get("result", stats)
+    # Uruguay is UTC-3: its days, and the 1st from its midnight.
+    assert stats["filters"]["utc_offset_minutes"] == -180
+    assert stats["filters"]["since"] == "2026-12-01T03:00:00+00:00"
 
 
 async def test_a_publication_waits_for_confirmation(client, db_session, openai):

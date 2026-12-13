@@ -4,12 +4,16 @@ import { ArrowLeft, ClipboardList, Download, ExternalLink, Eye, Plus, Trash2 } f
 import { useState } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
+import { FormCrosstab, useCrosstabPick } from "@/components/survey-stats/form-crosstab";
+import { SurveyStatsView, useSurveyFilters } from "@/components/survey-stats/survey-stats-view";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Select } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FormBuilder } from "@/components/whatsapp-forms/form-builder";
 import { useInboxes } from "@/lib/api/inboxes";
 import { useIsAccountAdmin } from "@/lib/api/profile";
+import { formStatsExportUrl, useFormStats } from "@/lib/api/survey-stats";
 import {
   type WhatsappForm,
   answerText,
@@ -131,6 +135,11 @@ function FormReportView({
   const { data, isLoading, isError } = useWhatsappFormReport(accountId, formId);
   const remove = useDeleteWhatsappForm(accountId);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<"stats" | "submissions">("stats");
+  const filters = useSurveyFilters();
+  const stats = useFormStats(accountId, formId, filters.query);
+  // Kept here so the questions picked stay when switching tabs.
+  const pick = useCrosstabPick(data?.questions ?? []);
 
   async function onDelete() {
     if (!data) return;
@@ -161,36 +170,18 @@ function FormReportView({
           <PageHeader
             title={data.title}
             actions={
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={whatsappFormExportUrl(accountId, formId, "csv")}
-                  download
-                  className={buttonVariants({ size: "sm", variant: "secondary" })}
+              isAdmin ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  loading={remove.isPending}
+                  onClick={() => void onDelete()}
                 >
-                  <Download className="h-4 w-4" aria-hidden />
-                  {t("whatsappForms.exportCsv")}
-                </a>
-                <a
-                  href={whatsappFormExportUrl(accountId, formId, "xlsx")}
-                  download
-                  className={buttonVariants({ size: "sm", variant: "secondary" })}
-                >
-                  <Download className="h-4 w-4" aria-hidden />
-                  {t("whatsappForms.exportXlsx")}
-                </a>
-                {isAdmin ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    loading={remove.isPending}
-                    onClick={() => void onDelete()}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                    {t("whatsappForms.delete")}
-                  </Button>
-                ) : null}
-              </div>
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                  {t("whatsappForms.delete")}
+                </Button>
+              ) : null
             }
           />
           {error ? (
@@ -201,92 +192,100 @@ function FormReportView({
 
           <FormPreview accountId={accountId} formId={formId} />
 
-          {data.summary.length > 0 ? (
-            <section className="space-y-4 rounded-md border border-glass bg-surface p-4">
-              <h2 className="flex items-baseline justify-between text-sm font-semibold text-fg">
-                {t("whatsappForms.results")}
-                <span className="text-xs font-normal text-fg-muted">
-                  {responsesText(data, t)}
-                </span>
-              </h2>
-              {data.summary.map((question) => {
-                const top = Math.max(1, ...question.results.map((r) => r.count));
-                return (
-                  <div key={question.key} className="space-y-2">
-                    <h3 className="text-sm text-fg">{question.label}</h3>
-                    <ul className="space-y-2">
-                      {question.results.map((r) => (
-                        <li key={r.option} className="space-y-1">
-                          <div className="flex justify-between gap-4 text-sm">
-                            <span className="text-fg">{r.option}</span>
-                            <span className="tabular-nums text-fg-muted">{r.count}</span>
-                          </div>
-                          <div className="h-2 overflow-hidden rounded-full bg-surface-2">
-                            <div
-                              className="h-full rounded-full bg-neon"
-                              style={{ width: `${(r.count / top) * 100}%` }}
-                            />
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </section>
-          ) : null}
+          <Tabs value={tab} onValueChange={(next) => setTab(next as "stats" | "submissions")}>
+            <TabsList aria-label={data.title}>
+              <TabsTrigger value="stats">{t("surveyStats.tabStats")}</TabsTrigger>
+              <TabsTrigger value="submissions">{t("whatsappForms.submissions")}</TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-          <section className="overflow-hidden rounded-md border border-glass bg-surface">
-            <h2 className="border-b border-glass px-4 py-3 text-sm font-semibold text-fg">
-              {t("whatsappForms.submissions")}
-            </h2>
-            {data.submissions.length === 0 ? (
-              <p className="p-6 text-center text-sm text-fg-muted">
-                {t("whatsappForms.noSubmissions")}
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="text-left text-xs text-fg-muted">
-                    <tr>
-                      <th className="whitespace-nowrap px-4 py-2 font-medium">
-                        {t("whatsappForms.contact")}
-                      </th>
-                      <th className="whitespace-nowrap px-4 py-2 font-medium">
-                        {t("whatsappForms.date")}
-                      </th>
-                      {data.questions.map((q) => (
-                        <th
-                          key={q.key}
-                          title={q.label}
-                          className="max-w-48 truncate px-4 py-2 font-medium"
-                        >
-                          {q.label}
+          {tab === "stats" ? (
+            <SurveyStatsView
+              accountId={accountId}
+              stats={stats.data}
+              isLoading={stats.isLoading}
+              isError={stats.isError}
+              isRefreshing={stats.isPlaceholderData}
+              filters={filters}
+              agentPrompt={t("surveyStats.agentPromptForm", { title: data.title, id: formId })}
+              exportUrl={(format) => formStatsExportUrl(accountId, formId, filters.query, format)}
+            >
+              <FormCrosstab accountId={accountId} formId={formId} pick={pick} query={filters.query} />
+            </SurveyStatsView>
+          ) : (
+            <section className="overflow-hidden rounded-md border border-glass bg-surface">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-glass px-4 py-3">
+                <h2 className="text-sm font-semibold text-fg">
+                  {t("whatsappForms.submissions")}
+                  <span className="ml-2 text-xs font-normal text-fg-muted">{responsesText(data, t)}</span>
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={whatsappFormExportUrl(accountId, formId, "csv")}
+                    download
+                    className={buttonVariants({ size: "sm", variant: "secondary" })}
+                  >
+                    <Download className="h-4 w-4" aria-hidden />
+                    {t("whatsappForms.exportCsv")}
+                  </a>
+                  <a
+                    href={whatsappFormExportUrl(accountId, formId, "xlsx")}
+                    download
+                    className={buttonVariants({ size: "sm", variant: "secondary" })}
+                  >
+                    <Download className="h-4 w-4" aria-hidden />
+                    {t("whatsappForms.exportXlsx")}
+                  </a>
+                </div>
+              </div>
+              {data.submissions.length === 0 ? (
+                <p className="p-6 text-center text-sm text-fg-muted">
+                  {t("whatsappForms.noSubmissions")}
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-xs text-fg-muted">
+                      <tr>
+                        <th className="whitespace-nowrap px-4 py-2 font-medium">
+                          {t("whatsappForms.contact")}
                         </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-glass">
-                    {data.submissions.map((s) => (
-                      <tr key={s.id}>
-                        <td className="whitespace-nowrap px-4 py-2 text-fg">
-                          {s.contact_name || s.phone_number || "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-2 text-fg-muted">
-                          {new Date(s.submitted_at).toLocaleString(INTL_TAGS[locale])}
-                        </td>
+                        <th className="whitespace-nowrap px-4 py-2 font-medium">
+                          {t("whatsappForms.date")}
+                        </th>
                         {data.questions.map((q) => (
-                          <td key={q.key} className="px-4 py-2 text-fg">
-                            {answerText(s.answers[q.key]) || "—"}
-                          </td>
+                          <th
+                            key={q.key}
+                            title={q.label}
+                            className="max-w-48 truncate px-4 py-2 font-medium"
+                          >
+                            {q.label}
+                          </th>
                         ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
+                    </thead>
+                    <tbody className="divide-y divide-glass">
+                      {data.submissions.map((s) => (
+                        <tr key={s.id}>
+                          <td className="whitespace-nowrap px-4 py-2 text-fg">
+                            {s.contact_name || s.phone_number || "—"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2 text-fg-muted">
+                            {new Date(s.submitted_at).toLocaleString(INTL_TAGS[locale])}
+                          </td>
+                          {data.questions.map((q) => (
+                            <td key={q.key} className="px-4 py-2 text-fg">
+                              {answerText(s.answers[q.key]) || "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
         </>
       )}
     </>

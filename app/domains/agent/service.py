@@ -634,6 +634,7 @@ async def _handle_call(
         row.content = _dump({"error": "Los argumentos no son un objeto JSON válido."})
         return proposed
     arguments = _localize_dates(arguments, thread.timezone)
+    arguments = await _with_offset(name, arguments, thread.timezone)
     row.tool_arguments = arguments
     if name not in names:
         row.status = TOOL_STATUS_ERROR
@@ -674,6 +675,22 @@ def _localize_dates(arguments: dict[str, Any], zone_name: str | None) -> dict[st
         if parsed.tzinfo is None:
             localized[key] = parsed.replace(tzinfo=zone).isoformat()
     return localized
+
+
+async def _with_offset(
+    name: str, arguments: dict[str, Any], zone_name: str | None
+) -> dict[str, Any]:
+    """A tool that counts days and hours in the user's zone
+    (``utc_offset_hours``: the statistics of polls and forms) gets the
+    chat's when the model leaves it out."""
+    if arguments.get("utc_offset_hours") is not None:
+        return arguments
+    tool = await _mcp_server().get_tool(name)
+    if tool is None or "utc_offset_hours" not in (tool.parameters or {}).get("properties", {}):
+        return arguments
+    offset = datetime.now(ZoneInfo(zone_name or "UTC")).utcoffset()
+    hours = offset.total_seconds() / 3600 if offset is not None else 0
+    return {**arguments, "utc_offset_hours": hours}
 
 
 async def _tool_specs(names: tuple[str, ...]) -> list[dict[str, Any]]:
@@ -839,8 +856,8 @@ def _system_prompt(ctx: AccountContext, thread: AgentThread, page: str | None = 
         f"Ahora es {_WEEKDAYS[now.weekday()]} {now:%Y-%m-%d %H:%M} en la zona "
         f"{zone.key} (UTC{offset[:3]}:{offset[3:]}).",
         "Ayudás con lo que se hace en AloStudio: buscar y responder "
-        "conversaciones, contactos, CRM, Agenda, productos, publicaciones y "
-        "reportes, con las herramientas que tenés.",
+        "conversaciones, contactos, CRM, Agenda, productos, publicaciones, "
+        "encuestas, formularios y reportes, con las herramientas que tenés.",
         "",
         "Reglas:",
         "- Respondé en el idioma en que te escribe el usuario, breve y claro, "
@@ -872,6 +889,16 @@ def _system_prompt(ctx: AccountContext, thread: AgentThread, page: str | None = 
         lines.append(
             "- Es administrador: ve toda la cuenta y puede cambiar la "
             "configuración que exponen las herramientas."
+        )
+        lines.append(
+            "- Encuestas y formularios: los números salen de get_poll_stats y "
+            "get_form_stats (get_form_crosstab cruza dos preguntas de opciones): "
+            "no inventes cifras. Al analizarlos, decí qué opción gana y con qué %, cuántos "
+            "respondieron de los que lo recibieron, cuántos faltan, en qué días "
+            "y horas responden más y qué dicen las respuestas de texto, y "
+            "recomendá pasos concretos (recordarle a los que faltan, mandar en "
+            "esos horarios, ajustar preguntas que dejan vacías). Con pocas "
+            "respuestas, avisá que las conclusiones son tentativas."
         )
     else:
         lines.append(

@@ -7,6 +7,12 @@
   who answered).
 * ``GET    /api/v1/accounts/{id}/forms/{form_id}/export?format=csv|xlsx`` —
   the same, administrators only.
+* ``GET    /api/v1/accounts/{id}/forms/{form_id}/stats`` — its statistics
+  (sends, answers, timing, sources, each question) in a period (``since``
+  and ``until`` in Unix seconds) and from a ``source``; administrators
+  only. ``/stats/export?format=csv|xlsx`` is its breakdown table.
+* ``GET    /api/v1/accounts/{id}/forms/{form_id}/crosstab?row=&column=`` —
+  two option questions crossed; ``/crosstab/export`` as a spreadsheet.
 * ``DELETE /api/v1/accounts/{id}/forms/{form_id}`` — administrators only;
   its submissions go with it and its Flows are retired on Meta.
 * ``POST   /api/v1/accounts/{id}/forms/{form_id}/preview`` — Meta's web
@@ -27,7 +33,8 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.core.exporters import CSV_MEDIA_TYPE, XLSX_MEDIA_TYPE, rows_to_csv, rows_to_xlsx
-from app.core.i18n import user_locale
+from app.core.i18n import t, user_locale
+from app.domains.campaigns import survey_stats
 from app.domains.conversations.presenters import present_message_create
 from app.domains.conversations.router import (
     _load_conversation_by_display_id,
@@ -35,6 +42,7 @@ from app.domains.conversations.router import (
 )
 from app.domains.conversations.service import MessageBuilderParams, create_message
 from app.domains.forms import service as svc
+from app.domains.forms import stats as form_stats
 from app.domains.inboxes.models import (
     CHANNEL_TYPE_WHATSAPP,
     WHATSAPP_PROVIDER_CLOUD,
@@ -145,6 +153,110 @@ async def form_export_endpoint(
         content=body,
         media_type=media,
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _export_format(fmt: str) -> str:
+    fmt_l = (fmt or "csv").lower()
+    if fmt_l not in ("csv", "xlsx"):
+        raise _unprocessable("format must be 'csv' or 'xlsx'")
+    return fmt_l
+
+
+def _spreadsheet(
+    fmt_l: str, headers: list[str], table: list[list[Any]], sheet: str, filename: str
+) -> Response:
+    if fmt_l == "csv":
+        body, media = rows_to_csv(headers, table), CSV_MEDIA_TYPE
+    else:
+        body, media = rows_to_xlsx(sheet, headers, table), XLSX_MEDIA_TYPE
+    return Response(
+        content=body,
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{filename}.{fmt_l}"'},
+    )
+
+
+@router.get("/forms/{form_id}/stats")
+async def form_stats_endpoint(
+    form_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    since: str | None = Query(None),
+    until: str | None = Query(None),
+    source: str | None = Query(None),
+    timezone_offset: str | None = Query(None),
+) -> dict[str, Any]:
+    assert ctx.account.id is not None
+    form = await svc.get_form(session, ctx.account.id, form_id)
+    filters = survey_stats.filters_from_query(since, until, source, timezone_offset)
+    return await form_stats.form_stats(session, form, filters, user_locale(ctx.user))
+
+
+@router.get("/forms/{form_id}/stats/export")
+async def form_stats_export_endpoint(
+    form_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    since: str | None = Query(None),
+    until: str | None = Query(None),
+    source: str | None = Query(None),
+    timezone_offset: str | None = Query(None),
+    fmt: str = Query("csv", alias="format"),
+) -> Response:
+    assert ctx.account.id is not None
+    fmt_l = _export_format(fmt)
+    form = await svc.get_form(session, ctx.account.id, form_id)
+    filters = survey_stats.filters_from_query(since, until, source, timezone_offset)
+    locale = user_locale(ctx.user)
+    body = await form_stats.form_stats(session, form, filters, locale)
+    headers, table = survey_stats.breakdown_table(body, locale)
+    return _spreadsheet(
+        fmt_l, headers, table, f"Formulario {form_id}", f"formulario-{form_id}-estadisticas"
+    )
+
+
+@router.get("/forms/{form_id}/crosstab")
+async def form_crosstab_endpoint(
+    form_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    row: str = Query(...),
+    column: str = Query(...),
+    since: str | None = Query(None),
+    until: str | None = Query(None),
+    source: str | None = Query(None),
+    timezone_offset: str | None = Query(None),
+) -> dict[str, Any]:
+    assert ctx.account.id is not None
+    form = await svc.get_form(session, ctx.account.id, form_id)
+    filters = survey_stats.filters_from_query(since, until, source, timezone_offset)
+    return await form_stats.form_crosstab(session, form, row, column, filters)
+
+
+@router.get("/forms/{form_id}/crosstab/export")
+async def form_crosstab_export_endpoint(
+    form_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    row: str = Query(...),
+    column: str = Query(...),
+    since: str | None = Query(None),
+    until: str | None = Query(None),
+    source: str | None = Query(None),
+    timezone_offset: str | None = Query(None),
+    fmt: str = Query("csv", alias="format"),
+) -> Response:
+    assert ctx.account.id is not None
+    fmt_l = _export_format(fmt)
+    form = await svc.get_form(session, ctx.account.id, form_id)
+    filters = survey_stats.filters_from_query(since, until, source, timezone_offset)
+    crosstab = await form_stats.form_crosstab(session, form, row, column, filters)
+    headers, table = form_stats.crosstab_table(
+        crosstab, t(user_locale(ctx.user), "survey_stats.total")
+    )
+    return _spreadsheet(
+        fmt_l, headers, table, f"Formulario {form_id}", f"formulario-{form_id}-cruce"
     )
 
 

@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { requestAgent } from "@/components/agent/agent-request";
 
 import { HelpButton } from "./help-button";
 
@@ -118,6 +120,22 @@ describe("HelpButton", () => {
     // Following the link closes it.
     fireEvent.click(link);
     expect(panel).toHaveClass("hidden");
+  });
+
+  it("opens a new chat with the question a button left ready, in Fast", async () => {
+    window.localStorage.setItem("alostudio:help-mode", "free");
+    renderButton();
+    await screen.findByRole("button", { name: "Ayuda" });
+    act(() => requestAgent({ accountId: "1", prompt: "Analizá la encuesta (id 4).", mode: "fast" }));
+    expect(screen.getByRole("dialog", { name: "Ayuda" })).toHaveClass("flex");
+    expect(await screen.findByLabelText("Mensaje para el agente")).toHaveValue("Analizá la encuesta (id 4).");
+    expect(await screen.findByRole("radio", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
+    // Nothing is sent until the person sends it; their saved mode stays.
+    expect(created).toBeNull();
+    expect(window.localStorage.getItem("alostudio:help-mode")).toBe("free");
+    // A new chat starts empty.
+    fireEvent.click(screen.getByRole("button", { name: /Nuevo chat/ }));
+    expect(await screen.findByLabelText("Mensaje para el agente")).toHaveValue("");
   });
 
   it("closes with the X and keeps the chosen mode", async () => {
