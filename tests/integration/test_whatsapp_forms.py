@@ -306,7 +306,7 @@ async def test_each_page_is_a_screen_and_the_last_one_sends_everything(client, d
     }
     email = last["layout"]["children"][1]
     assert email["type"] == "TextInput" and email["input-type"] == "email"
-    # The contact reads the buttons in the account's language.
+    # It speaks the language it is given.
     english = flow_json(form, "en")
     assert english["screens"][0]["layout"]["children"][-1]["label"] == "Next"
 
@@ -326,7 +326,10 @@ async def test_sends_the_form_publishing_it_once(client, db_session):
     sent_flow = json.loads(create.calls.last.request.content)
     assert sent_flow["categories"] == ["SURVEY"]
     assert sent_flow["name"].startswith("Inscripción 2027 · AloStudio")
-    assert json.loads(sent_flow["flow_json"])["version"] == "7.3"
+    uploaded = json.loads(sent_flow["flow_json"])
+    assert uploaded["version"] == "7.3"
+    # In Spanish, like everything else the business sends.
+    assert uploaded["screens"][-1]["layout"]["children"][-1]["label"] == "Enviar"
 
     form = await db_session.get(WhatsappForm, created["id"])
     assert form is not None

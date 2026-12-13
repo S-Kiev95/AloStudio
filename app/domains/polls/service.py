@@ -158,8 +158,8 @@ def present_poll(poll: Poll, answers: int = 0) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 def poll_message(poll: Poll, locale: str) -> tuple[str, dict[str, Any]]:
     """``(content, content_attributes)`` of the message that sends it. The
-    list's button and section say their words in the account's language,
-    since the contact reads them."""
+    list's button and section say their words in ``locale``, since the
+    contact reads them."""
     options = list(poll.options or [])
     lines = [poll.question, *(f"• {o}" for o in options)]
     locale = normalize_locale(locale)
