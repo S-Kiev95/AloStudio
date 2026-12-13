@@ -315,6 +315,15 @@ async def test_connect_manual_endpoint(client, db_session):
     assert settings.status_code == 200
     assert settings.json()["can_delete_media"] is False
 
+    # Another account's admin can't read this channel's settings.
+    other, other_headers = await _seed(db_session, "-ep-other")
+    foreign = await client.get(
+        f"/api/v1/accounts/{other.account.id}/instagram_channels/"
+        f"{body['channel_instagram_id']}/settings",
+        headers=other_headers,
+    )
+    assert foreign.status_code == 404
+
 
 async def test_connect_manual_invalid_login_type(client, db_session):
     owner, headers = await _seed(db_session, "-epinv")
