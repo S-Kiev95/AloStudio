@@ -101,10 +101,14 @@ client as that message, through `requires`.
 ### Campaigns
 
   * `list_campaigns()`, `get_campaign_result(campaign_id)` — read
-  * `list_polls()`, `get_poll_results(poll_id)` — read; WhatsApp polls (F20)
-    and who answered what
-  * `list_forms()`, `get_form_results(form_id)` — read; WhatsApp forms (F20,
-    WhatsApp Flows) and every submission
+  * `list_surveys()`, `get_survey_results(poll_id? | form_id?)` — read;
+    WhatsApp polls and forms (F20, forms are WhatsApp Flows) and who
+    answered what
+  * `get_survey_stats(poll_id? | form_id?, since?, until?, source?,
+    utc_offset_hours?, row?, column?)` — read; a poll's or form's
+    statistics or, with `row` and `column`, two option questions of a form
+    crossed. Polls and forms share these tools so the agent's list stays
+    within OpenAI's 128 tools per request
   * `create_campaign(title, inbox_id, contact_ids, message, scheduled_at,
     template_name?, template_language?, template_params?, poll_id?)` — write; one-off,
     WhatsApp needs an approved template without a file header

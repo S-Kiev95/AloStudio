@@ -253,12 +253,16 @@ async def test_whatsapp_campaign_needs_a_template_and_own_contacts(mcp_session):
         assert [c["title"] for c in listed] == ["Inscripciones"]
         result = _body(await client.call_tool("get_campaign_result", {"campaign_id": campaign["id"]}))
         assert result["campaign"]["id"] == campaign["id"]
-        assert _body(await client.call_tool("list_polls", {}))["polls"] == []
+        assert _body(await client.call_tool("list_surveys", {})) == {"polls": [], "forms": []}
         with pytest.raises(ToolError):
-            await client.call_tool("get_poll_results", {"poll_id": 999999})
-        assert _body(await client.call_tool("list_forms", {}))["forms"] == []
+            await client.call_tool("get_survey_results", {"poll_id": 999999})
         with pytest.raises(ToolError):
-            await client.call_tool("get_form_results", {"form_id": 999999})
+            await client.call_tool("get_survey_results", {"form_id": 999999})
+        # One of the two, never both or neither.
+        with pytest.raises(ToolError):
+            await client.call_tool("get_survey_results", {})
+        with pytest.raises(ToolError):
+            await client.call_tool("get_survey_results", {"poll_id": 1, "form_id": 1})
 
 
 async def test_poll_and_form_statistics(mcp_session):
@@ -365,8 +369,18 @@ async def test_poll_and_form_statistics(mcp_session):
     await _use_token(mcp_session, owner)
 
     async with Client(build_server()) as client:
+        listed = _body(await client.call_tool("list_surveys", {}))
+        assert [p["id"] for p in listed["polls"]] == [poll.id]
+        # Forms without their questions: many still fit what the agent reads.
+        (listed_form,) = listed["forms"]
+        assert "questions" not in listed_form
+        assert (listed_form["id"], listed_form["question_count"], listed_form["responses"]) == (
+            form.id,
+            2,
+            1,
+        )
         stats = _body(
-            await client.call_tool("get_poll_stats", {"poll_id": poll.id, "utc_offset_hours": -3})
+            await client.call_tool("get_survey_stats", {"poll_id": poll.id, "utc_offset_hours": -3})
         )
         assert stats["funnel"]["response_rate"] == 100.0
         assert stats["timing"]["median_minutes"] == 15.0
@@ -375,18 +389,35 @@ async def test_poll_and_form_statistics(mcp_session):
         assert "breakdown" not in stats and "by_weekday_hour" not in stats
         assert stats["activity"]["per"] == "day"
         assert all(i["sends"] or i["answers"] for i in stats["activity"]["items"])
-        form_stats = _body(await client.call_tool("get_form_stats", {"form_id": form.id}))
+        form_stats = _body(await client.call_tool("get_survey_stats", {"form_id": form.id}))
         assert form_stats["answers"]["total"] == 1
-        cross = _body(
+        assert "crosstab" not in form_stats
+        crossed = _body(
             await client.call_tool(
-                "get_form_crosstab", {"form_id": form.id, "row": "turno", "column": "curso"}
+                "get_survey_stats", {"form_id": form.id, "row": "turno", "column": "curso"}
             )
         )
-        assert cross["rows"][0]["cells"][0]["count"] == 1
+        # Only the crosstab: the stats again would fill the chat for nothing.
+        assert list(crossed) == ["crosstab"]
+        assert crossed["crosstab"]["rows"][0]["cells"][0]["count"] == 1
+        # Empty means not given, as models send it.
+        blank = _body(
+            await client.call_tool(
+                "get_survey_stats", {"poll_id": poll.id, "row": "", "column": ""}
+            )
+        )
+        assert blank["funnel"]["response_rate"] == 100.0
         with pytest.raises(ToolError):
-            await client.call_tool("get_poll_stats", {"poll_id": 999999})
+            await client.call_tool("get_survey_stats", {"poll_id": 999999})
         with pytest.raises(ToolError):
-            await client.call_tool("get_form_stats", {"form_id": form.id, "since": "ayer"})
+            await client.call_tool("get_survey_stats", {"form_id": form.id, "since": "ayer"})
+        # A crosstab needs both questions, and only forms have them.
+        with pytest.raises(ToolError):
+            await client.call_tool("get_survey_stats", {"form_id": form.id, "row": "turno"})
+        with pytest.raises(ToolError):
+            await client.call_tool(
+                "get_survey_stats", {"poll_id": poll.id, "row": "turno", "column": "curso"}
+            )
 
 
 async def test_publishing_presets_and_networks(mcp_session):

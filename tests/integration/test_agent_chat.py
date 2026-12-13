@@ -32,6 +32,8 @@ from app.main import app
 pytestmark = pytest.mark.integration
 
 OPENAI = "https://api.openai.com/v1/chat/completions"
+# The most tools OpenAI takes in one request.
+OPENAI_MAX_TOOLS = 128
 ZONE = "America/Montevideo"
 
 
@@ -290,6 +292,9 @@ async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai
     names = _tool_names(first)
     assert names == sorted(names)
     assert {"list_publication_channels", "create_publication", "send_message"} <= set(names)
+    # An administrator gets every tool, and OpenAI refuses a request with
+    # more than 128: a new tool past that breaks the agent for them.
+    assert len(names) <= OPENAI_MAX_TOOLS
     assert first["parallel_tool_calls"] is False
     assert first["model"] == get_settings().openai_agent_model
     system = first["messages"][0]
@@ -310,7 +315,7 @@ async def test_the_statistics_count_days_in_the_chats_zone(client, db_session, o
     base = f"/api/v1/accounts/{owner.account.id}/agent"
     # The model leaves the zone out.
     openai.queue(
-        call("get_poll_stats", {"poll_id": poll.id, "since": "2026-12-01"}, "call_1"),
+        call("get_survey_stats", {"poll_id": poll.id, "since": "2026-12-01"}, "call_1"),
         say("Nadie respondió todavía."),
     )
 

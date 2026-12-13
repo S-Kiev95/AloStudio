@@ -891,8 +891,8 @@ def _system_prompt(ctx: AccountContext, thread: AgentThread, page: str | None = 
             "configuración que exponen las herramientas."
         )
         lines.append(
-            "- Encuestas y formularios: los números salen de get_poll_stats y "
-            "get_form_stats (get_form_crosstab cruza dos preguntas de opciones): "
+            "- Encuestas y formularios: los números salen de get_survey_stats "
+            "(con row y column cruza dos preguntas de opciones de un formulario): "
             "no inventes cifras. Al analizarlos, decí qué opción gana y con qué %, cuántos "
             "respondieron de los que lo recibieron, cuántos faltan, en qué días "
             "y horas responden más y qué dicen las respuestas de texto, y "
