@@ -116,3 +116,13 @@ async def test_a_product_meta_does_not_have_yet_is_named(client, db_session) -> 
 
     assert resp.status_code == 422
     assert "Inglés" in resp.json()["message"]
+
+
+def test_metas_invalid_product_error_says_what_to_connect() -> None:
+    from app.domains.instagram.graph import meta_error_text
+
+    resp = httpx.Response(
+        400,
+        json={"error": {"message": "(#100) Identificador de producto no válido", "code": 100, "error_subcode": 2018320}},
+    )
+    assert "conectado a la cuenta de Instagram" in meta_error_text(resp)
