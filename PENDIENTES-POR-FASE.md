@@ -2768,7 +2768,15 @@ va a hacer:
   permisos de shopping que la app aún no tiene) o, mientras tanto, lo
   recuerda por cuenta en `integrations_hooks.settings.instagram_links`:
   «Ya lo conecté» lo marca, un envío que sale lo confirma y el rechazo
-  2018320 lo desmarca. Falta crear la tienda en Commerce Manager con
+  2018320 lo desmarca. **Para que Meta responda** (`available_catalogs`,
+  revisado 2026-12-13) hacen falta tres cosas: los permisos
+  `catalog_management` (en la revisión en curso), `instagram_shopping_tag_products`
+  (rechazado antes; hoy solo acceso estándar, y Meta pide 1 llamada de
+  prueba) e `instagram_basic` (ya aprobado); que el login del canal pida
+  esos permisos y el canal se reconecte; y, sobre todo, que la cuenta
+  tenga una **tienda de Instagram aprobada** con el catálogo. Sin tienda
+  Meta no devuelve nada aunque estén los permisos. No se puede agregar
+  nada a la revisión hasta que termine la que está en curso. Falta crear la tienda en Commerce Manager con
   ctcsalto_demobot (decisión del dueño; Meta puede revisarla y depende
   del país) y volver a probar.
 - **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta
