@@ -335,7 +335,7 @@ anota en esta sección y lo decide el dueño.
   `/oauth/register` al backend (404 de Next): agregado (respaldo en
   `~/backups/edge-nginx.conf.20261211`). Ahora `/mcp`, `/oauth/*`,
   `/.well-known/oauth-*`, `/privacidad` y `/terminos` responden bien en
-  alostudio.sideradev.com. Falta el envío a los directorios oficiales (dueño).
+  alostudio.sideradev.com. **Registro oficial de MCP (2026-12-13):** publicado como `io.github.S-Kiev95/alostudio` 1.0.0 apuntando a `https://alostudio.sideradev.com/mcp` (`docs/conector/server.json`, con `mcp-publisher` 1.8.28 y login de GitHub del dueño); lo leen VS Code y GitHub Copilot. Para cambiar el dominio, subir `version` y volver a publicar. Falta: directorios de Claude y ChatGPT (cuando haya producción: cuenta demo para revisores con contraseñas del dueño) y la extensión de Gemini.
 - **Etapa 4, acciones con confirmación (2026-12-11, rama
   `feat/vigilante-acciones`):** el dueño eligió probar la restauración,
   reiniciar backend/worker/panel y vaciar la cola. Botones en Telegram,
