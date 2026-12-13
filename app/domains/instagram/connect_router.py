@@ -271,8 +271,15 @@ async def show_channel_settings(
     """Connection capabilities for a channel (login_type + whether
     DELETE media is available)."""
     assert ctx.account.id is not None
-    setting = await connect_service.get_channel_setting(
-        session, channel_instagram_id=channel_id
+    from app.domains.inboxes.models import InstagramChannel
+
+    # Only a channel of this account: the id alone would let an admin of
+    # any account read another's connection details.
+    channel = await session.get(InstagramChannel, channel_id)
+    setting = (
+        await connect_service.get_channel_setting(session, channel_instagram_id=channel_id)
+        if channel is not None and channel.account_id == ctx.account.id
+        else None
     )
     if setting is None:
         raise ChatwootHTTPException(
