@@ -342,3 +342,65 @@ async def test_attachments_are_sent_before_the_text(db_session):
     second = json.loads(route.calls[1].request.content)
     assert "attachment" in first["message"]
     assert second["message"]["text"] == "mirá esto"
+
+
+# ---------------------------------------------------------------------------
+# F21 step 9: HUMAN_AGENT past the 24-hour window
+# ---------------------------------------------------------------------------
+async def _wrote(db_session, conv, inbox, hours_ago: float) -> None:
+    db_session.add(
+        Message(
+            account_id=conv.account_id,
+            inbox_id=inbox.id,
+            conversation_id=conv.id,
+            message_type=0,
+            content_type=0,
+            content="hola",
+            private=False,
+            created_at=datetime.now(UTC) - timedelta(hours=hours_ago),
+        )
+    )
+    await db_session.flush()
+
+
+@pytest.mark.parametrize(
+    ("hours_ago", "sender_type", "tagged"),
+    [
+        (2, "User", False),  # inside 24 h: no tag needed
+        (30, "User", True),  # a person, between 24 h and 7 days
+        (30, "AgentBot", False),  # never for the AI
+        (24 * 8, "User", False),  # past 7 days nothing helps
+    ],
+)
+@respx.mock
+async def test_human_agent_tag_only_for_a_person_between_24h_and_7_days(
+    db_session, hours_ago, sender_type, tagged
+):
+    channel, inbox, conv, user = await _seed(db_session, suffix=f"-ha{hours_ago}{sender_type}")
+    await _wrote(db_session, conv, inbox, hours_ago)
+    msg = Message(
+        account_id=channel.account_id,
+        inbox_id=inbox.id,
+        conversation_id=conv.id,
+        message_type=MESSAGE_TYPE_OUTGOING,
+        content_type=0,
+        content="te respondo",
+        sender_type=sender_type,
+        sender_id=user.id,
+        private=False,
+    )
+    db_session.add(msg)
+    await db_session.flush()
+    route = respx.post(_expected_url(channel)).mock(
+        return_value=httpx.Response(200, json={"message_id": "ig.mid.ha"})
+    )
+
+    assert await send_text_message_instagram(
+        db_session, channel=channel, message=msg, to_igsid="IGSID-OUT-42"
+    )
+    body = json.loads(route.calls.last.request.content)
+    if tagged:
+        assert body["messaging_type"] == "MESSAGE_TAG"
+        assert body["tag"] == "HUMAN_AGENT"
+    else:
+        assert "tag" not in body

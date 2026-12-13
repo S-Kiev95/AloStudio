@@ -2723,7 +2723,22 @@ va a hacer:
    la IA de la bandeja (la conversación quedó abierta y sin asignar, porque
    la IA la pasó a una persona).
 9. **Responder hasta 7 días** con la etiqueta `HUMAN_AGENT`: necesita que
-   Meta apruebe el permiso «Human Agent» en la app (dueño).
+   Meta apruebe el permiso «Human Agent» en la app (dueño). Código hecho
+   (rama `feat/f21-instagram-agente-humano`): `sender.human_agent_tag`
+   suma `messaging_type: MESSAGE_TAG, tag: HUMAN_AGENT` solo si el mensaje
+   lo manda una persona (`sender_type = User`, nunca la IA ni una
+   automatización) y el último mensaje del cliente tiene entre 24 h y 7
+   días. Dentro de 24 h no hace falta; pasados 7 días no sirve. Sin el
+   permiso aprobado, Meta rechaza ese envío y el mensaje muestra el motivo.
+   **Permiso (2026-12-13):** desde Chrome se apretó «Agregar a revisión de
+   la app» en Human Agent (caso de uso de Instagram; Meta lo suma también a
+   Messenger), pero Meta no deja agregar ni enviar nada mientras siga en
+   revisión la solicitud anterior (catalog_management y
+   whatsapp_business_manage_events, sin screencast). Hoy Human Agent tiene
+   acceso estándar (solo cuentas con rol en la app) y un rechazo viejo.
+   Cuando termine esa revisión: agregarlo, cargar descripción y screencast
+   (una persona respondiendo en AloStudio a las 30 h de un mensaje) y
+   enviar.
 10. **Tarjeta de producto** (*product template*) del catálogo de Meta:
     necesita el catálogo conectado a la cuenta de Instagram.
 
