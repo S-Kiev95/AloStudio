@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import {
   formatPrice,
   useCatalogProducts,
+  useConfirmInstagramCatalog,
+  useInstagramCatalogProducts,
   useSendProducts,
 } from "@/lib/api/whatsapp-catalog";
 import { useT } from "@/lib/i18n/provider";
@@ -35,7 +37,10 @@ export function ProductPicker({
   const t = useT();
   const instagram = channel === "instagram";
   const max = instagram ? MAX_INSTAGRAM_ITEMS : MAX_ITEMS;
-  const productsQ = useCatalogProducts(accountId);
+  const whatsappQ = useCatalogProducts(accountId, !instagram);
+  const instagramQ = useInstagramCatalogProducts(accountId, displayId, instagram);
+  const productsQ = instagram ? instagramQ : whatsappQ;
+  const confirm = useConfirmInstagramCatalog(accountId, displayId);
   const send = useSendProducts(accountId, displayId, channel);
   const [selected, setSelected] = useState<number[]>([]);
   const [query, setQuery] = useState("");
@@ -105,6 +110,23 @@ export function ProductPicker({
           </Link>
           .
         </p>
+      ) : instagram && instagramQ.data?.linked !== true ? (
+        <div className="space-y-2 text-xs text-fg-muted">
+          <p>
+            {instagramQ.data?.linked === false
+              ? t("instagram.products.notLinked")
+              : t("instagram.products.unknown")}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            loading={confirm.isPending}
+            onClick={() => confirm.mutate()}
+          >
+            {t("instagram.products.confirm")}
+          </Button>
+        </div>
       ) : products.length === 0 ? (
         <p className="text-xs text-fg-muted">{t("whatsapp.productPicker.empty")}</p>
       ) : (

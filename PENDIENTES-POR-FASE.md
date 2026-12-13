@@ -2762,7 +2762,13 @@ va a hacer:
   Identificador de producto no válido» (subcódigo 2018320). Los productos
   están publicados en el catálogo, pero el catálogo no tiene tienda ni
   está conectado a ninguna cuenta de Instagram. Ese error ahora dice qué
-  conectar. Falta crear la tienda en Commerce Manager con
+  conectar. Además el botón «Productos» de Instagram ya no ofrece
+  productos hasta saber que el catálogo está en esa cuenta: lo pregunta a
+  Meta (`/{ig-user}/available_catalogs`, que pide catalog_management y
+  permisos de shopping que la app aún no tiene) o, mientras tanto, lo
+  recuerda por cuenta en `integrations_hooks.settings.instagram_links`:
+  «Ya lo conecté» lo marca, un envío que sale lo confirma y el rechazo
+  2018320 lo desmarca. Falta crear la tienda en Commerce Manager con
   ctcsalto_demobot (decisión del dueño; Meta puede revisarla y depende
   del país) y volver a probar.
 - **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta

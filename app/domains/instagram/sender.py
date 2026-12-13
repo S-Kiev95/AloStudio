@@ -328,12 +328,19 @@ async def send_products_instagram(
     template = products.for_meta(spec)
     if template is None:
         return False
-    return await _post_send(
+    sent = await _post_send(
         session,
         channel=channel,
         message=message,
         body={"recipient": {"id": to_igsid}, "message": template},
     )
+    # What this send says about the catalogue being on the account.
+    from app.domains.instagram.graph import PRODUCT_NOT_ON_ACCOUNT_TEXT
+
+    error = (message.content_attributes or {}).get("external_error")
+    if sent or error == PRODUCT_NOT_ON_ACCOUNT_TEXT:
+        await products.remember_link(session, channel.account_id, channel.instagram_id, sent)
+    return sent
 
 
 async def send_private_reply_instagram(

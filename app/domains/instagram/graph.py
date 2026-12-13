@@ -39,6 +39,10 @@ def host_for_login_type(login_type: str | None) -> str:
 
 
 PRODUCT_NOT_ON_ACCOUNT_SUBCODE = 2018320
+PRODUCT_NOT_ON_ACCOUNT_TEXT = (
+    "Instagram no encuentra esos productos en esta cuenta: el catálogo "
+    "tiene que estar conectado a la cuenta de Instagram (Commerce Manager → Tiendas)."
+)
 
 
 def meta_error_text(resp: httpx.Response) -> str:
@@ -50,10 +54,7 @@ def meta_error_text(resp: httpx.Response) -> str:
     # F21: a product template whose products aren't in a catalogue linked to
     # the Instagram account (Commerce Manager → shop) gets this subcode.
     if error.get("error_subcode") == PRODUCT_NOT_ON_ACCOUNT_SUBCODE:
-        return (
-            "Instagram no encuentra esos productos en esta cuenta: el catálogo "
-            "tiene que estar conectado a la cuenta de Instagram (Commerce Manager → Tiendas)."
-        )
+        return PRODUCT_NOT_ON_ACCOUNT_TEXT
     return str(
         error.get("error_user_msg")
         or error.get("message")

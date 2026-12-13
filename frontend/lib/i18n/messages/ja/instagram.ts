@@ -276,6 +276,9 @@ export const instagram: Strings<typeof es> = {
     sendingNote: "AloStudio のフォームを選択してください。お客様には開くボタン付きのメッセージが届きます。",
   },
   products: {
+    unknown: "Instagram で商品を送るには、カタログをこの Instagram アカウントに接続する必要があります（コマースマネージャ → ショップ）。接続したらここでお知らせください。",
+    notLinked: "カタログがこの Instagram アカウントに接続されていないため、Instagram が商品を拒否しました。コマースマネージャ → ショップで接続し、ここでお知らせください。",
+    confirm: "接続しました",
     hint: "Instagram の商品カードとして届きます（最大10件）。カタログを Instagram アカウントに接続しておく必要があります。",
   },
 };
