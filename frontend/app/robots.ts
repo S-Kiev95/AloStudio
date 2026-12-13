@@ -3,17 +3,32 @@ import type { MetadataRoute } from "next";
 /**
  * Public crawl policy.
  *
- * /hc/* is the public Help Center — crawl it. Everything else (auth,
- * dashboard under /accounts, BFF under /api/backend) stays out of the
- * index since it's either user-specific or requires login.
+ * The landing page, pricing, legal pages and public Help Center (/hc/*) are
+ * indexable. Auth screens, the dashboard (/accounts) and the BFF (/api/*)
+ * stay out of search indexes.
  */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/hc/"],
-        disallow: ["/accounts/", "/api/", "/login", "/forgot-password", "/reset-password", "/confirm"],
+        allow: [
+          "/",
+          "/precios",
+          "/hc/",
+          "/privacidad",
+          "/terminos",
+          "/eliminacion-de-datos",
+        ],
+        disallow: [
+          "/accounts/",
+          "/api/",
+          "/login",
+          "/registro",
+          "/forgot-password",
+          "/reset-password",
+          "/confirm",
+        ],
       },
     ],
   };
