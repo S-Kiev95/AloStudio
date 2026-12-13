@@ -2776,7 +2776,12 @@ va a hacer:
   esos permisos y el canal se reconecte; y, sobre todo, que la cuenta
   tenga una **tienda de Instagram aprobada** con el catálogo. Sin tienda
   Meta no devuelve nada aunque estén los permisos. No se puede agregar
-  nada a la revisión hasta que termine la que está en curso. Falta crear la tienda en Commerce Manager con
+  nada a la revisión hasta que termine la que está en curso.
+  **Tienda (2026-12-13):** Meta no tiene API para crear tiendas (solo las
+  lee). En Commerce Manager, con Uruguay como mercado, dice «Las tiendas
+  no están disponibles en tu país» y no deja empezar. O sea: la tarjeta
+  de producto de Instagram no se puede usar desde Uruguay; queda para
+  cuentas de países con tiendas. No se cambió el país del negocio. Falta crear la tienda en Commerce Manager con
   ctcsalto_demobot (decisión del dueño; Meta puede revisarla y depende
   del país) y volver a probar.
 - **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta
