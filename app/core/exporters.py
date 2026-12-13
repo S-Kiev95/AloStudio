@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 import zipfile
 from typing import Any
 from xml.sax.saxutils import escape, quoteattr
@@ -27,16 +28,36 @@ XLSX_MEDIA_TYPE = (
 CSV_MEDIA_TYPE = "text/csv; charset=utf-8"
 
 
+# Excel (and LibreOffice, Google Sheets) run a cell that starts with one
+# of these as a formula, e.g. a form answer ``=HYPERLINK(...)``.
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+# A number or a phone written as text (``-5``, ``1,5``, ``+598 99 123 456``)
+# is data, not a formula: it stays as it is.
+_NUMBER_OR_PHONE = re.compile(r"[+-]?\d[\d\s().,/-]*")
+
+
+def _csv_cell(value: Any) -> Any:
+    """``value`` as a CSV cell that a spreadsheet won't run: text that
+    starts like a formula gets a leading ``'`` (shown as text, the usual
+    defence). Numbers, dates and phones are left alone."""
+    if not isinstance(value, str) or not value.startswith(_FORMULA_START):
+        return value
+    if _NUMBER_OR_PHONE.fullmatch(value.strip()):
+        return value
+    return f"'{value}"
+
+
 def rows_to_csv(headers: list[str], rows: list[list[Any]]) -> bytes:
     """Serialise to UTF-8 CSV with a BOM.
 
     The leading BOM makes Excel open the file as UTF-8 (so accented
     Spanish names render correctly) rather than the locale codepage.
+    Cells that would run as a formula are escaped (:func:`_csv_cell`).
     """
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(headers)
-    writer.writerows(rows)
+    writer.writerow([_csv_cell(h) for h in headers])
+    writer.writerows([_csv_cell(v) for v in row] for row in rows)
     return ("\ufeff" + buf.getvalue()).encode("utf-8")
 
 

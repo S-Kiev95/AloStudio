@@ -2814,14 +2814,16 @@ envío. Se suma cuando cada tipo ande en Instagram.
   palabras; se ven en el chat como «Buscó herramientas». Una herramienta
   nueva no necesita nada más; si es de uso diario, conviene sumarla a
   `CORE_TOOLS`.
-- **Fórmulas en los CSV exportados (revisión de F20, 2026-12-12, sin
-  dueño):** `rows_to_csv` (`app/core/exporters.py`) copia cada valor tal
-  cual, y Excel toma como fórmula lo que empieza con `=`, `+`, `-` o `@`
-  (por ejemplo una respuesta de formulario `=HYPERLINK(...)`). El Excel
-  (XLSX) no tiene el problema. Ya era así en todas las exportaciones; los
-  formularios de F20 son las primeras llenas de texto que escriben los
-  contactos. Arreglo propuesto: anteponer `'` a esos valores en el CSV,
-  salvo los que son un número o un teléfono (`+598…`), para no romperlos.
+- **Fórmulas en los CSV exportados (revisión de F20, 2026-12-12; arreglado
+  el 2026-12-13 en la rama `fix/csv-formulas`, agente A):** `rows_to_csv`
+  (`app/core/exporters.py`) antepone `'` a un texto que empieza con `=`,
+  `+`, `-`, `@`, tabulación o retorno, salvo que sea un número o un teléfono
+  (`-5`, `1,5`, `+598 99 123 456`); Excel lo muestra como texto y no lo
+  ejecuta. Cubre los CSV de reportes, encuestas, formularios y sus
+  estadísticas; el XLSX no tenía el problema. **Queda afuera, a decidir:**
+  la exportación de datos de la cuenta (`data_export/service.py`) escribe
+  su propio CSV y copia todo tal cual (mensajes incluidos), para que el
+  archivo sea fiel a la base.
 - **Tablero de Oportunidades (F11, agente B, 2026-12-03, rama
   `fix/crm-tablero-instantaneo`, pedido del dueño):** mover una tarjeta de
   columna se ve al instante (la lista guardada cambia antes de que conteste
