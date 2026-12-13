@@ -30,6 +30,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
 from app.core.errors import ChatwootHTTPException
+from app.domains.conversations.models import Conversation
 from app.domains.conversations.presenters import present_message_create
 from app.domains.conversations.service import MessageBuilderParams, create_message
 from app.domains.inboxes.models import Inbox, InstagramChannel
@@ -144,7 +145,9 @@ def for_meta(spec: dict[str, Any]) -> dict[str, Any] | None:
 router = APIRouter(prefix="/api/v1/accounts/{account_id}", tags=["instagram"])
 
 
-async def _instagram_conversation(session: AsyncSession, ctx: AccountContext, display_id: int):
+async def _instagram_conversation(
+    session: AsyncSession, ctx: AccountContext, display_id: int
+) -> tuple[Conversation, InstagramChannel]:
     from app.domains.conversations.router import _load_conversation_by_display_id
 
     conv = await _load_conversation_by_display_id(session, ctx=ctx, display_id=display_id)
