@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-10.
+Última actualización: 2026-12-11.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -13,6 +13,8 @@ el estado y lo que queda.
 > el director dé una publicación real). Lo nuevo es para AloStudio general;
 > los datos de CTC se pueden leer para medir, sin planificar en función de
 > ellos. Donde abajo diga «llega a CTC con el próximo despliegue», ya no.
+> **Desde el 2026-12-11 `main` ya no es lo que corre CTC:** el dueño aprobó
+> pasar develop a main (`12c2f92`); CTC sigue con `7106fbb`, sin desplegar.
 
 ## Reparto entre los dos agentes
 
@@ -183,9 +185,9 @@ anota en esta sección y lo decide el dueño.
 |---|---|---|
 | F1 Respaldos | — | Hecha en CTC |
 | F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). Falta también la landing de precios y pasar Polar a producción (página de precios y producción de Polar: **para Carbon**, decidido por el dueño el 2026-12-01) |
-| F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok espera el correo de empresa |
-| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Falta publicar rutas en el proxy del VPS, `/privacidad` + `/terminos` (F2 Paso 7) y enviar a directorios (**más adelante**, dueño 2026-12-01) |
-| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): falta probarlos con un chat real. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en develop y staging (2026-12-09, merge `a6cc28d`): falta ver la pausa con un envío real |
+| F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok: el agente A hace el alta (dueño, 2026-12-11). Cuenta de TikTok for Business nueva con el correo de empresa ezequiel@sidera.com (casilla en Hostinger) y paso 1 del registro de desarrollador hecho (política antidiscriminación y términos de desarrollador aceptados); el paso 2 queda en espera: TikTok espera el sitio web de la empresa (página provisoria en sidera.com, anotada a futuro en F3 de `PLAN.fases-futuras.md`) |
+| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Rutas y páginas legales verificadas el 2026-12-13 en `https://alostudio.sideradev.com` (nginx del VPS de staging): `/mcp` da 401 con `WWW-Authenticate` que apunta a `/.well-known/oauth-protected-resource/mcp`, la metadata RFC 8414 y 9728 responde con ese dominio, el registro dinámico creó un cliente («Prueba F4 (Claude, borrar)», con la vuelta de claude.ai) y `/oauth/authorize` abre; `/privacidad` y `/terminos` ya tienen las secciones de asistentes externos, MCP y OAuth (10/12). En `vmi3426238.tail34088e.ts.net` falta `/oauth/register`, pero los clientes usan el dominio de la metadata. Conectado de verdad el 2026-12-13 desde Claude (conector personalizado «Sideradev MCP» con `https://alostudio.sideradev.com/mcp`, autorizado por el dueño en Demo Co con permiso de escritura): `whoami`, `list_surveys`, `get_survey_stats` y `search_alostudio_help` respondieron con los datos reales. Detalle: la guía de ayuda no tiene una sección de encuestas y formularios (solo encuentra la pantalla Encuestas). Falta enviar a directorios (**más adelante**, dueño 2026-12-01) |
+| F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): probados con un chat real el 2026-12-13 (bandeja 1 de staging, celular del dueño): el worker lo mandó al minuto programado y llegó al celular. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en develop y staging (2026-12-09, merge `a6cc28d`): falta ver la pausa con un envío real |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
@@ -200,7 +202,8 @@ anota en esta sección y lo decide el dueño.
 | F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): la redirección /google-calendar/callback ya está en el cliente «AloStudio web» del proyecto AloStudio (revisado el 2026-12-01); falta probarlo con una cuenta real desde Mi perfil. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
 | F18 Predicciones con ML | B | **Etapas 1 a 10 hechas (2026-11-30 a 2026-12-06):** conversaciones por día y por hora con TimesFM 2.5, aciertos y redes, gasto a fin de mes, días fuera de lo normal, resumen en palabras, espera de la primera respuesta, mañana y el fin de semana, y respuestas a campañas; etapas 9 y 10 (2026-12-06): cuánto rinde una publicación nueva y la mejor hora para publicar, con el historial de Instagram. Faltan turnos, Meta Ads y contactos que se enfrían (casi todo espera datos de CTC); detalle abajo |
 | F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. **Paso 7 (2026-12-05, en develop y staging):** las consultas se borran a los 12 meses, y Ajustes → Exportar datos arma un ZIP con una planilla por tabla de la cuenta (y los archivos si se piden), para administradores y también sin plan pago; se descarga 7 días. Probado en staging con y sin archivos (Demo Co: 59 tablas y 179 archivos). Falta: cargar los topes en los productos de Polar producción. Tesseract instalado en staging; en CTC falta al llevarlo. Plan en `PLAN.fases-futuras.md` |
-| F20 Encuestas y sorteos | — | Idea del dueño (2026-12-08): encuestas por WhatsApp con botones y sorteos. Plan en `PLAN.fases-futuras.md`; empezar por encuestas con botones. Antes de los sorteos, revisar las reglas de Meta y de Uruguay |
+| F20 Encuestas y sorteos | A | Idea del dueño (2026-12-08); la toma el agente A (2026-12-11). **Encuestas con botones en develop y staging (2026-12-12, merge `22cc5ac`, migración `e7a9c1d3f5b7`, respaldo `~/backups/alostudio-antes-encuestas-20261212-0330.dump`):** una pregunta con 2 a 10 opciones que sale en el chat de WhatsApp como botones (hasta 3) o lista (más de 3), botón «Encuesta» en la bandeja, la respuesta de cada contacto guardada (una por encuesta; si contesta de nuevo la reemplaza) y, si se pide, copiada a un atributo del contacto; página Campañas → Encuestas con resultados, quién contestó y exportación CSV/Excel (solo administradores); herramientas MCP `list_polls` y `get_poll_results` (desde el 2026-12-13, `list_surveys` y `get_survey_results`, compartidas con los formularios); en la exportación de datos de la cuenta; migración `e7a9c1d3f5b7`. Probada con Meta real el 2026-12-13 (bandeja 1 de staging, celular del dueño): llegaron los 3 botones, al tocar «Inglés» quedó la respuesta, el mensaje en el chat y el atributo del contacto. **Segunda parte en develop y staging (2026-12-12, merge `6da0503b`, sin migración, respaldo `~/backups/alostudio-antes-encuestas-plantilla-20261212-0349.dump`):** fuera de las 24 h, una campaña de WhatsApp lleva la encuesta en su plantilla si sus botones de respuesta rápida son las opciones (mismo orden); cada botón sale con su payload y el toque queda como respuesta; el formulario de campañas ofrece las encuestas que coinciden o crear una con esos botones; `create_campaign` del MCP acepta `poll_id` y `list_whatsapp_templates` muestra los botones. Falta: probar con Meta real (las plantillas necesitan la tarjeta de Skiev Dev). **Tercera parte en develop y staging (2026-12-12, merge `a702e548`, migración `f8b0d2e4a6c8`, respaldo `~/backups/alostudio-antes-formularios-20261212-1722.dump`):** formularios de WhatsApp (Flows) de una o más páginas, con texto corto y largo, número, correo, teléfono, fecha, una opción y varias opciones (hasta 30 preguntas, 20 por página y 10 páginas); página Campañas → Formularios para armarlos, verlos con la vista previa de Meta y ver lo que mandó cada contacto (exportación CSV/Excel, solo administradores); botón «Formulario» en la bandeja dentro de las 24 h y, fuera, botón de formulario en las plantillas; cada envío queda guardado (no se reemplaza) y, si se pide, una respuesta se copia a un atributo del contacto; Meta publica el formulario la primera vez que se manda (solo con negocios verificados) y al borrarlo lo retira (no se borra mientras una plantilla lo abre o si Meta no lo retira, para no perder lo que manden); lo que Meta crea se guarda en el momento, así un reintento no duplica formularios en Meta; herramientas MCP `list_forms` y `get_form_results` (desde el 2026-12-13, `list_surveys` y `get_survey_results`), y `list_whatsapp_templates` marca las plantillas que abren uno (`opens_form`); en la exportación de datos. Meta real aceptó el JSON de un formulario con los 8 tipos de pregunta (borrador sin errores, borrado enseguida). **Arreglos tras la prueba en staging, en develop y staging (2026-12-13, merge `4bec0b4a`, sin migración, respaldo `~/backups/alostudio-antes-vista-previa-20261213-0643.dump`):** la vista previa no ofrecía ninguna bandeja, porque el listado de bandejas no trae el proveedor de las de WhatsApp: ahora ofrece todas, como el botón del chat, y el backend rechaza las que no son de Cloud. Además, lo que lee el cliente en encuestas y formularios («Ver opciones», «Siguiente», «Enviar» y las etiquetas genéricas) salía en inglés, porque el idioma de cuenta siempre da inglés: ahora va en español, como las llamadas y el agente de IA. Meta ya validó con la bandeja 1 el formulario de prueba de Demo Co («Prueba de formulario», los 8 tipos en 2 páginas), ya en español; el borrador en inglés se borró de Meta. **Probado con Meta real (2026-12-13):** el formulario de prueba de Demo Co se publicó y se mandó en el chat de la bandeja 1; el dueño lo completó desde su celular con los 8 tipos, y la respuesta llegó al chat, a los resultados (con los conteos por opción) y al atributo `email_prueba` del contacto. **Estadísticas en develop y staging desde el 2026-12-13 (sin migración; respaldo previo `~/backups/alostudio-antes-estadisticas-20261213-1753.dump`; con los datos reales de staging, el formulario de prueba da 2 envíos, 2 respondieron y 3 respuestas, y lo que lee el agente ocupa unos 3.400 caracteres):** Probadas en el navegador el 2026-12-13: números, filtros, cruce, las cuatro exportaciones y las dos pestañas, sin errores en la consola. Arreglos en develop y staging desde el 2026-12-13 (respaldo previo `~/backups/alostudio-antes-plurales-20261213-1817.dump`; comprobados en el navegador): los textos con cantidades ahora son «Etiqueta: número» en los 7 idiomas, porque con 1 se leía «1 contactos respondieron» o «1 respuestas distintas», y las fechas de las preguntas de fecha salen como las escribe quien lee («14 set. 2010», no «2010-09-14»); la tabla de desglose las deja como AAAA-MM-DD, igual que el archivo exportado. El botón «Analizar con el agente» se probó el 2026-12-13 con Fast permitido en Demo Co (casilla «Permitir el modo Fast en esta cuenta», en Agente, que gasta en OpenAI; queda tildada): abre el «?» en Fast con la pregunta lista, pero el agente falló para los administradores porque OpenAI acepta hasta 128 herramientas por pedido y con las 3 de estadísticas eran 130 (fallaba desde el despliegue de las estadísticas, a las 17:53). Arreglo en develop y staging desde el 2026-12-13 (respaldo previo `~/backups/alostudio-antes-herramientas-20261213-1855.dump`; probado en el navegador con Fast: el agente llamó a `get_survey_stats` con el formulario y la zona de Uruguay, respondió con los números reales y recomendó pasos, avisando que con pocas respuestas son tentativos; un detalle del modelo: llamó «obligatorias» a preguntas que todos respondieron sin serlo): las 7 herramientas de encuestas y formularios pasan a 3 (`list_surveys`, `get_survey_results`, `get_survey_stats`, que reciben `poll_id` o `form_id`), quedan 126, y la prueba del agente con un administrador falla si le llegan más de 128. cada encuesta y cada formulario abren en la pestaña «Estadísticas», al lado de la de respuestas: embudo por contacto (alcanzados, lo recibieron, lo leyeron, respondieron, faltan, con sus %; quien respondió cuenta como que lo recibió y lo leyó), cuánto tardan (mediana, primera hora, primer día), respuestas y envíos por día, día de la semana × hora en la zona de quien mira, cada origen (chat, Instagram, cada campaña, sin envío registrado) y cada pregunta según su tipo (opciones con su %, números con promedio, mediana, rango y tramos, fechas por mes, textos repetidos y últimos, dominios de correo); filtros de período (todo, 7, 30, 90 días) y de origen; tabla de desglose exportable a CSV y Excel; en los formularios, el cruce de dos preguntas de opciones, también exportable. Solo para administradores (`/stats`, `/stats/export`, `/crosstab`, `/crosstab/export`). El agente las lee con `get_survey_stats` (con `row` y `column`, el cruce; hasta el 2026-12-13 eran `get_poll_stats`, `get_form_stats` y `get_form_crosstab`) y tiene la regla de recomendar con esos números; el botón «Analizar con el agente» abre el «?» en Fast con la pregunta lista (solo si Fast está activo), y puede enlazar las pantallas `encuestas` y `formularios`. La exportación de quién respondió pasó de la cabecera a su pestaña. Cómo se cuenta: una respuesta es del último envío (que no falló) que recibió el contacto antes de responder, así que un recordatorio por chat se lleva las respuestas que llegaron después de él y no la campaña anterior; solo cuentan los envíos desde que se creó la encuesta o el formulario; las plantillas con botón de formulario se reconocen por su nombre en todos los números de esa cuenta de WhatsApp (si se renombra o se borra en Meta, sus envíos viejos dejan de contar); los números se leen con hasta 2 decimales («1.500» es 1500, «1,5» es 1,5) y se descartan los mayores a un billón; los tramos van de «De 18 a 24» para que Excel no los tome como fechas. Al agente le llegan primero los números que importan y la actividad por día, semana o mes según lo largo, y si no pasa la zona horaria usa la del chat. Falta: con la bandeja 14 (negocio Ingenia Labs, sin verificar) solo anda la vista previa, y fuera de las 24 h la plantilla con botón de formulario necesita la tarjeta de Skiev Dev. Después, sorteos (con la opción de que completar una encuesta o un formulario sea una forma de participar, idea del dueño del 2026-12-12; antes, revisar las reglas de Meta y de Uruguay) |
+| F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 
 ### Reglas para no pisarse
 
@@ -311,9 +314,53 @@ anota en esta sección y lo decide el dueño.
   (arreglado: usa python3). `GUARDIAN_BACKUP_LOG=/home/zeek/respaldo/respaldo.log`
   en el `.env`: el Guardián avisa si un respaldo falla o si pasan más de 26 h
   sin uno (las horas del log son locales del servidor; corregido).
-- **Falta:** el bot de Telegram (lo crea el dueño; el token va al servidor),
-  y las
-  etapas 3b a 5 (preguntas libres, acciones con permiso, el Soporte).
+- **Telegram (2026-12-11, rama `feat/telegram-vigilante`):** el dueño creó el
+  bot. `ops/observabilidad/cargar-telegram.sh` (copiado a `~/cargar-telegram.sh`
+  en staging) pide el token sin mostrarlo, encuentra el chat con el primer
+  mensaje al bot y lo deja en `~/observabilidad/.env` (alertas de Grafana) y en
+  `~/AloStudio/.env` (`GUARDIAN_TELEGRAM_*`, informe diario). **Cargado el
+  2026-12-11** con el bot @alicia_publica_bot (el primero, @alicIA_telegram_bot,
+  no dejaba leer sus mensajes; probablemente lo usa otro sistema con webhook,
+  no se tocó). Mensaje de prueba y un informe del Guardián llegaron.
+- **Correo (2026-12-11, rama `fix/imap-reintento`):** los ~15 «connect_failed»
+  diarios de la bandeja de correo 1 eran conexiones sueltas que Gmail no
+  contesta (~2 %; IPv4 e IPv6 andan). Un reintento a los 3 s.
+- **Etapa 3b, preguntas por Telegram (2026-12-11, rama
+  `feat/vigilante-preguntas`):** el dueño le pregunta al bot y el Guardián
+  responde con los datos del servidor; `/informe` y `/ayuda`. Solo su chat.
+  Detalle en `PLAN.vigilante.md` §8.
+  - **Para el agente A:** otra línea en `app/workers/scheduler.py`:
+    `cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120)`.
+- **Conector MCP (2026-12-11):** el nginx de borde de staging no pasaba
+  `/oauth/register` al backend (404 de Next): agregado (respaldo en
+  `~/backups/edge-nginx.conf.20261211`). Ahora `/mcp`, `/oauth/*`,
+  `/.well-known/oauth-*`, `/privacidad` y `/terminos` responden bien en
+  alostudio.sideradev.com. Falta el envío a los directorios oficiales (dueño).
+- **Etapa 4, acciones con confirmación (2026-12-11, rama
+  `feat/vigilante-acciones`):** el dueño eligió probar la restauración,
+  reiniciar backend/worker/panel y vaciar la cola. Botones en Telegram,
+  confirmación que vence a los 15 min, tabla `guardian_actions` (migración
+  `d6f8b0c2e4a5`). Detalle en `PLAN.vigilante.md` §9.
+  - **Para el agente A:** en `app/workers/scheduler.py` sumé
+    `func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1)`.
+  - `alembic check` se caía comparando un `server_default` de una columna
+    `json` (Postgres no tiene `=` para `json`). **Arreglado (2026-12-11, rama
+    `fix/alembic-check-json`):** `alembic/env.py` compara esos como texto.
+    Ahora el chequeo corre entero y muestra una deriva vieja entre modelos y
+    base, que no es del Guardián: 7 tablas sin modelo (`sla_policies`,
+    `applied_slas`, `audits`, `message_embeddings`, tres de respuestas de
+    Instagram), 65 índices de la base que los modelos no declaran, 7 fechas
+    sin zona y 6 restricciones únicas. **No tocar a ciegas:** un
+    `alembic revision --autogenerate` hoy propondría borrar esas tablas.
+    Cada una necesita decidir si se declara en el modelo o se borra.
+  - Probada en staging el 2026-12-11 desde Telegram: un reinicio cancelado y
+    una prueba de restauración confirmada (44 s, conteos iguales).
+- **Prueba mensual y panel (2026-12-11, rama `feat/vigilante-prueba-y-panel`):**
+  el informe lee las líneas «prueba:» del registro de respaldos: problema si
+  la última prueba falló, «para mirar» si no hay ninguna buena en 35 días.
+  La pantalla del Vigilante muestra las acciones pedidas por Telegram
+  (`GET /api/v1/installation/guardian/actions`, solo el operador).
+- **Falta:** la etapa 5 (el Soporte, depende del Agente de IA del agente A).
 
 ## F2. Multitenant (en `develop` desde 2026-11-25, `4057fa5`)
 
@@ -394,11 +441,18 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   revocar; detalle en `PLAN.multitenant.md`). Topes por plan hechos el
   2026-11-16: Basic solo redes de Meta (más correo, chat web y API),
   llamadas solo en Max, tope de IA + WhatsApp de USD 5 / 15 / 40 desde la
-  metadata de Polar. Falta: avisos al 80/100 % del tope del plan, ocultar
-  en la interfaz lo que el plan no incluye, prueba gratis una sola vez por
-  cliente, pago rechazado y renovación en sandbox, motivo del error en el
-  registro, traducir registro y Embedded Signup, y avisos de los
-  créditos. Créditos de IA hechos y probados en sandbox el 2026-11-16
+  metadata de Polar. **Revisado el 2026-12-11 (agente B, a pedido del
+  dueño):** ya estaban hechos los avisos al 80/100 % del tope (`864fcbc`),
+  apagar en el panel lo que el plan no incluye (`9bee5fa`), una sola prueba
+  gratis por cuenta (`a7d8cbf`), los avisos de créditos (`476f7a7`), el motivo
+  del error en el registro y la traducción del registro y del Embedded Signup.
+  **Falta de verdad:** una renovación cobrada bien en sandbox (en Polar hay 16
+  órdenes de renovación, todas impagas de la prueba de pago rechazado, y
+  ninguna cobrada): el dueño hace un checkout con tarjeta de prueba en un plan
+  de período corto y se mira que la cuenta siga `active` al renovar; y el
+  2026-12-17, que «Prueba Polar» pase a `canceled`. La prueba gratis es por
+  cuenta: una persona que abre otra cuenta con otro correo vuelve a tener 30
+  días (decidir si importa). Créditos de IA hechos y probados en sandbox el 2026-11-16
   (monto libre desde USD 5, margen 50 / 35 / 25 %, sin vencimiento, solo
   IA; el tope del plan pasó a ser solo de IA). El webhook
   de pagos no puede tirar excepciones.
@@ -1133,6 +1187,25 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   oportunidad. Dijo «te paso con una persona» sin derivar (el cliente
   después pidió que no). **El correo, otra vez:** lo deletreó bien al final,
   el cliente confirmó y no usó `save_contact_details` (tercera vez).
+- **Dos redes más en código (2026-12-11, agente A, rama `fix/voz-redes`),
+  por las fallas de la llamada 26:**
+  - **El correo confirmado y no guardado.** Al terminar la llamada se busca
+    en la transcripción el último correo que la IA leyó en voz alta y el
+    cliente aprobó («sí, es correcto»), y se pasa de deletreo a dirección
+    (`spelled_email`, `confirmed_email`: «V, E, Z, … cinco, ocho, arroba
+    Gmail punto com» → `vezequiel58@gmail.com`; «be larga» / «ve corta»,
+    «doble ve», «guion bajo»). Si la IA no lo guardó, se guarda por la misma
+    herramienta (sólo si el contacto no tiene correo, marcado
+    `email_from_ai`). Si no se puede —ya tiene otro, es de otro contacto o la
+    bandeja no deja tocar el CRM— queda una nota privada con el correo para
+    que lo vea el equipo. Ojo: la herramienta nunca pisa un correo que ya
+    está, así que en la llamada 26 tampoco se habría guardado aunque la IA
+    la usara; ahora al menos queda la nota.
+  - **«Te paso con una persona» sin derivar.** La red que deriva si la IA
+    prometió contacto ahora también atrapa «te paso / te comunico / te
+    transfiero / te derivo con una persona, alguien, un asesor…».
+  - Falta una llamada real que pase por las dos. **Al desplegar, reiniciar
+    también `alostudio-voice`.**
 - **A planificar más adelante (pedido del dueño, 2026-12-04): un agente de
   voz que se adapte.** El correo es solo un caso: en el día a día una
   llamada toma muchos caminos y tapar cada uno con una regla más no
@@ -2134,7 +2207,7 @@ Detalle en `PLAN.i18n.md`.
 | 5 | Resumen de llamadas con IA | Sí, en el plan más caro; lo prende el superadmin de cada instalación y gasta créditos de IA. **Hecho** (agente B, 2026-11-18): Instalación → Llamadas → "Resumen de llamadas con IA"; el resumen sale en la burbuja de la llamada cuando hay transcripción y el gasto va a Gastos como `call_summary`. Para F2/multitenant: atarlo al plan más caro |
 | 6 | Agente de IA que atiende llamadas | Contemplado (F7 paso 3). Lo hace el agente A junto con el 12 (2026-11-17) |
 | 7 | Etapas del contacto | Sí, con la nomenclatura de respond.io |
-| 8 | TikTok como canal de mensajes | Sí. En espera (2026-11-18): primero el dueño pide a TikTok el acceso a la Business Messaging API. 2026-11-20: con la cuenta de TikTok for Business de CTC ya se aceptó la política de anuncios; el registro de desarrollador (business-api.tiktok.com) quedó frenado porque pide un correo de empresa, no Gmail (revisión de seguridad; cuenta de empresa con acceso avanzado o verificada, que acepte DMs de todos). Con eso, el agente B porta el canal de TikTok de Chatwoot |
+| 8 | TikTok como canal de mensajes | Sí. En espera (2026-11-18): primero el dueño pide a TikTok el acceso a la Business Messaging API. 2026-11-20: con la cuenta de TikTok for Business de CTC ya se aceptó la política de anuncios; el registro de desarrollador (business-api.tiktok.com) quedó frenado porque pide un correo de empresa, no Gmail. 2026-12-11: el agente A creó una cuenta nueva con ezequiel@sidera.com e hizo el paso 1; el paso 2 (empresa, sitio web, región) espera el sitio web (revisión de seguridad; cuenta de empresa con acceso avanzado o verificada, que acepte DMs de todos). Con eso, el agente B porta el canal de TikTok de Chatwoot |
 | 9 | Llamadas de Messenger y telefonía VoIP | Sin decidir (el dueño preguntó qué es VoIP) |
 | 10 | Ocultar el teléfono y el correo del cliente a los agentes | Tentativo |
 | 11 | Integraciones | Google, login y Calendar: sí. HubSpot, Salesforce, Zapier y Make: no. n8n: ver el 3. Calendar **hecho** (agente B, 2026-11-18): cada agente lo conecta en Mi perfil; sus citas y tareas con fecha van a su calendario, en una dirección |
@@ -2493,8 +2566,252 @@ Detalle en `PLAN.i18n.md`.
 
 ---
 
+## F21. Mensajes especiales de Instagram (agente B)
+
+Pedida por el dueño el 2026-12-12. Hoy Instagram manda y recibe texto,
+fotos, videos, audios y archivos, y responde comentarios por privado. Lo
+que la API de mensajes de Instagram permite y falta, en el orden en que se
+va a hacer:
+
+1. **Respuestas rápidas** (*quick replies*): hasta 13 botones de hasta 20
+   caracteres debajo de un texto; el toque vuelve como mensaje del cliente
+   con su `payload`. **Hecho (2026-12-12, rama
+   `feat/f21-instagram-respuestas-rapidas`):** botón «Botones» en la
+   bandeja de Instagram (no en notas privadas), que agrega hasta 13
+   opciones debajo del texto; se guardan en
+   `content_attributes.quick_replies` y el envío las manda como
+   `quick_replies` (`instagram/quick_replies.py`). Lo que Meta rechazaría
+   (más de 13, más de 20 caracteres, sin texto) da 422 antes de mandarlo.
+   El toque del cliente llega como su mensaje con
+   `content_attributes.quick_reply.payload` y la burbuja dice «Tocó un
+   botón». 7 idiomas. Se llaman «Botones» en la bandeja porque «Respuestas
+   rápidas» ya es el nombre de las respuestas guardadas. En develop y
+   staging (merge `cb29fc29`); probado con Meta real el 2026-12-12 (los
+   botones salen a la derecha, del lado del cliente: así los dibuja
+   Instagram). Falta que la IA del agente A pueda mandarlos (anotarle).
+2. **Mensaje con botones** (*button template*): texto con hasta 3 botones
+   que abren un link o mandan una respuesta. **Hecho (2026-12-12, rama
+   `feat/f21-instagram-botones`):** el recuadro «Botones» de la bandeja
+   elige «Debajo» (respuestas rápidas) o «Dentro del mensaje» (hasta 3,
+   cada uno con link opcional, texto de hasta 640 caracteres);
+   `content_attributes.instagram_buttons`, `instagram/buttons.py`. Un botón
+   sin link vuelve como evento `postback`: llega como mensaje del cliente
+   con `content_attributes.postback.payload` y la marca «Tocó un botón».
+   Sirve también para las preguntas de inicio y el menú fijo (paso 5), que
+   llegan igual. Los canales nuevos se suscriben a `messaging_postbacks`
+   (los dos logins). En develop y staging (merge `cd81cfcc`). **Meta
+   (2026-12-12, con OK del dueño):** la app AloStudio (2913274559045232)
+   suma `messaging_postbacks` en Instagram y en la página; s_kiev995
+   (Instagram Login) y yoruguamaps (página) se volvieron a suscribir con su
+   token y Meta los lista con `messaging_postbacks`. Ojo: la página de
+   yoruguamaps quedó suscrita a la app **1248493466251829** (la del token de
+   esa página), que no está entre las apps del conector de Meta; si esa app
+   no tiene `messaging_postbacks` en su webhook, los toques de esa página no
+   llegan. ctcsalto_demobot también se volvió a suscribir (OK del dueño).
+   **Probado con Meta real el 2026-12-12** (s_kiev995 escribiéndole a
+   ctcsalto_demobot): el mensaje con «Ver la web» (link) y «Hablar con
+   alguien» llegó con los botones dentro, y el toque entró en la bandeja
+   de ctcsalto_demobot con `postback`. Cuando el que toca también es un
+   canal nuestro, Meta le avisa su propio toque: se guarda como mensaje
+   propio (eco), no como de un cliente (rama `fix/f21-postback-propio`).
+3. ✅ **Tarjetas y carrusel** (*generic template*): hasta 10 tarjetas con foto,
+   título, subtítulo y hasta 3 botones cada una. Hecho (rama
+   `feat/f21-instagram-tarjetas`): «Tarjetas» en la caja de escribir de
+   Instagram; cada tarjeta lleva título (≤80), texto (≤80), foto subida o
+   por link, link al tocarla y hasta 3 botones (link, o respuesta que vuelve
+   como `postback`). Meta pide título y además texto, foto o botón. Se
+   guardan en `content_attributes.instagram_cards` y salen después del
+   texto, como un mensaje aparte (la plantilla no lleva texto). La foto
+   usa la subida de publicaciones: link público firmado por 30 días, que
+   Meta descarga. **Probado con Meta real el 2026-12-12:** el carrusel de
+   dos tarjetas (foto subida, link y botón) llegó a Instagram y el toque de
+   «Quiero inscribirme» entró en la bandeja. Dos arreglos tras la prueba
+   (rama `fix/f21-tarjetas-link-foto`): el link de la foto se cortaba al
+   escribirlo, y cuando la cuenta propia toca el botón de otro negocio
+   Meta se lo avisa con la misma forma que el toque de un cliente (el
+   arreglo por id no alcanzaba): ahora un toque cuenta como de cliente
+   solo si el botón salió de un mensaje nuestro en esa conversación (los
+   últimos 50). El menú fijo y las preguntas de inicio también
+   llegan como `postback` sin mensaje nuestro: el paso 5 los suma a esa
+   regla por el prefijo.
+4. ✅ **Formulario web dentro de Instagram:** un botón que abre en el
+   navegador de Instagram un formulario de AloStudio (los de F20, agente A),
+   con las respuestas guardadas igual que las de WhatsApp. Es lo más
+   parecido a los Flows de WhatsApp, que Instagram no tiene. Hecho por el
+   agente B con OK del dueño (rama `feat/f21-instagram-formulario`), sin
+   coordinar con A: en `app/domains/forms/service.py` solo se separó
+   `response_for(form, data)` de `response_from_message` (mismo
+   comportamiento). Lo nuevo vive en `app/domains/instagram/web_form.py`:
+   «Formulario» en el composer de Instagram manda el mensaje del formulario
+   con un botón-link a `/f/<token>` (página pública, sin login); el token
+   va firmado por conversación y formulario (`sign_permanent`). Lo que el
+   cliente manda entra a la conversación como su mensaje con
+   `form_response` y se guarda en `whatsapp_form_responses`
+   (`record_response`), así el informe del formulario cuenta WhatsApp e
+   Instagram juntos. Tope de 20 respuestas por formulario y conversación.
+   Las preguntas van todas en una página (se ignora `new_page`).
+   **En staging y probado con Meta real el 2026-12-12:** desde la bandeja
+   de ctcsalto_demobot se mandó «Prueba de formulario» a s_kiev995; Meta
+   aceptó el mensaje con el botón. El link abrió la página, se completó y
+   la respuesta entró a la conversación como mensaje del cliente («Respuesta
+   al formulario») y a `whatsapp_form_responses`. Falta ver el botón en la
+   app de Instagram del celular (estaba bloqueado); en Instagram web se ve
+   bien, con su botón «Abrir formulario».
+5. ✅ **Preguntas de inicio** (*ice breakers*, hasta 4) y **menú fijo**
+   (*persistent menu*), configurables por bandeja. Hecho (rama
+   `feat/f21-instagram-menu`): tarjeta «Menú y preguntas de Instagram» en
+   los ajustes de la bandeja; preguntas ≤80 caracteres, menú hasta 20
+   opciones de ≤30 (Meta recomienda 5), con link o sin link. No se guarda
+   en nuestra base: se lee y se escribe en `/me/messenger_profile` de Meta
+   (host según el login), y una lista vacía es un DELETE. Las respuestas
+   llevan prefijo (`ib:` / `menu:`), así el toque cuenta como del cliente
+   (regla del paso 3). Meta no muestra las preguntas en la computadora, y
+   los cambios tardan: en el celular hay que refrescar los mensajes.
+   **Probado con Meta real el 2026-12-12** (celular por depuración
+   inalámbrica): el menú de ctcsalto_demobot aparece en el chat con sus
+   dos opciones y el toque de «Hablar con alguien» llegó a su bandeja. Como
+   s_kiev995 también es nuestra, el toque entró además en su bandeja como
+   de cliente: ahora las respuestas llevan el id de la cuenta
+   (`menu:{instagram_id}:…`) y cada cuenta reconoce solo su menú (rama
+   `fix/f21-menu-propio`). Hay que volver a guardar el menú de las bandejas
+   que ya lo tenían. Las preguntas de inicio no se probaron en el celular:
+   solo aparecen en un chat nuevo.
+6. ✅ **Reacciones:** recibirlas y mostrarlas sobre el mensaje, y mandarlas.
+   Hecho (rama `feat/f21-instagram-reacciones`): el evento
+   `message_reactions` cae sobre el mensaje que nombra (nunca como mensaje
+   nuevo), en `content_attributes.reactions` con un lado por persona
+   (`contact` / `business`), igual que WhatsApp; `unreact` la quita. Desde
+   la bandeja, el botón de la carita en cada mensaje de Instagram manda
+   cualquiera de 6 emojis (`sender_action: react`; repetir el mismo la
+   quita). Los canales piden `message_reactions` al suscribirse. **Meta
+   (2026-12-12, con OK del dueño):** la app AloStudio (2913274559045232)
+   suma `message_reactions` en Instagram y en la página, y s_kiev995,
+   yoruguamaps y ctcsalto_demobot se volvieron a suscribir. **Probado con
+   Meta real el 2026-12-12:** ❤️ desde la bandeja de ctcsalto_demobot al
+   «hola» de s_kiev995: Meta la aceptó y le avisó a s_kiev995, que la
+   guardó del lado del contacto; quitarla la sacó de las dos bandejas. De paso se arregló que un canal con login de
+   Instagram mandara sus respuestas al host de Facebook (`graph.facebook.com`):
+   ahora cada envío usa el host del canal.
+7. ✅ **Respuestas a historias:** mostrar a qué historia respondió el cliente
+   (`reply_to.story`). Hecho (rama `feat/f21-instagram-historias`): antes
+   se guardaba solo el texto. Ahora se baja una copia de la historia (Meta
+   la borra a las 24 h) como adjunto `ig_story`, y el mensaje lleva
+   `content_attributes.story_reply = {id}`; si ya no se puede bajar, queda
+   `unavailable: true`. La burbuja pone arriba «Respondió a tu historia»
+   con la foto o el video, y después el texto; una mención en la historia
+   del cliente (`story_mention`) dice «Te mencionó en su historia».
+   **En staging y probado con Meta real el 2026-12-13:** con OK del dueño
+   se publicó desde AloStudio una historia de prueba en ctcsalto_demobot
+   (la imagen «AloStudio · Publicado desde AloStudio»); s_kiev995 la
+   respondió desde Instagram web. Llegó a las dos bandejas con
+   `story_reply` y la copia `ig_story`; en la de CTC Salto se ve
+   «Respondió a tu historia», la historia y el texto.
+8. ✅ **«Escribiendo…»** (`sender_action: typing_on`) mientras responde la IA.
+   Hecho por el agente B con OK del dueño (rama
+   `feat/f21-instagram-escribiendo`): `app/domains/instagram/typing.py`
+   manda `typing_on` / `typing_off` al host del canal. En
+   `app/domains/ai_agent/service.py` (agente A) se sumaron 8 líneas en
+   `answer()`: en modo en vivo, antes de llamar al modelo prende los puntos
+   en Instagram, y los apaga si no sale respuesta (falla del modelo, pase
+   a una persona sin texto). Nunca frena la respuesta: si Meta lo rechaza
+   o no hay red, sigue igual. Meta los saca solo a los ~20 s o cuando
+   llega el mensaje.
+   **En staging y probado con Meta real el 2026-12-13** desde Instagram web
+   (s_kiev995 escribiéndole a ctcsalto_demobot): con la IA «Marcos» puesta
+   un rato en la bandeja 11 y la conversación a su cargo, aparecieron los
+   puntos de CTC Salto y se fueron al llegar la respuesta. Después se sacó
+   la IA de la bandeja (la conversación quedó abierta y sin asignar, porque
+   la IA la pasó a una persona).
+9. **Responder hasta 7 días** con la etiqueta `HUMAN_AGENT`: necesita que
+   Meta apruebe el permiso «Human Agent» en la app (dueño). Código hecho
+   (rama `feat/f21-instagram-agente-humano`): `sender.human_agent_tag`
+   suma `messaging_type: MESSAGE_TAG, tag: HUMAN_AGENT` solo si el mensaje
+   lo manda una persona (`sender_type = User`, nunca la IA ni una
+   automatización) y el último mensaje del cliente tiene entre 24 h y 7
+   días. Dentro de 24 h no hace falta; pasados 7 días no sirve. Sin el
+   permiso aprobado, Meta rechaza ese envío y el mensaje muestra el motivo.
+   **Permiso (2026-12-13):** desde Chrome se apretó «Agregar a revisión de
+   la app» en Human Agent (caso de uso de Instagram; Meta lo suma también a
+   Messenger), pero Meta no deja agregar ni enviar nada mientras siga en
+   revisión la solicitud anterior (catalog_management y
+   whatsapp_business_manage_events, sin screencast). Hoy Human Agent tiene
+   acceso estándar (solo cuentas con rol en la app) y un rechazo viejo.
+   Cuando termine esa revisión: agregarlo, cargar descripción y screencast
+   (una persona respondiendo en AloStudio a las 30 h de un mensaje) y
+   enviar.
+10. ✅ **Tarjeta de producto** (*product template*) del catálogo de Meta:
+    necesita el catálogo conectado a la cuenta de Instagram. Hecho (rama
+    `feat/f21-instagram-producto`): «Productos» en el composer de
+    Instagram usa el mismo selector que WhatsApp (hasta 10, sin título de
+    lista) y `POST …/conversations/{id}/instagram/products`. El template
+    pide el id de Meta de cada producto, no el `retailer_id`: se busca en el
+    catálogo (`/{catalog_id}/products?filter=retailer_id is_any`) al armar
+    el mensaje, y queda en `content_attributes.instagram_products.items[].meta_id`.
+    Al cliente le llega el texto (si hay) y después las tarjetas; el
+    resumen de `content` es solo para la bandeja, que dibuja los productos
+    igual que en WhatsApp. Si Meta todavía no tiene un producto, 422 con su
+    nombre.
+
+**Pruebas pendientes de F21** (todo lo demás se probó con Meta real el
+2026-12-12/13):
+- **Paso 10, tarjeta de producto:** probar en staging con el catálogo
+  «AloStudio develop (prueba)» (cuenta 1, 3 productos sincronizados). Antes
+  hay que confirmar en Commerce Manager que ese catálogo está conectado a
+  la cuenta de Instagram ctcsalto_demobot; si no, Meta rechaza el envío.
+  **Probado el 2026-12-13:** Meta rechazó el envío con «(#100)
+  Identificador de producto no válido» (subcódigo 2018320). Los productos
+  están publicados en el catálogo, pero el catálogo no tiene tienda ni
+  está conectado a ninguna cuenta de Instagram. Ese error ahora dice qué
+  conectar. Además el botón «Productos» de Instagram ya no ofrece
+  productos hasta saber que el catálogo está en esa cuenta: lo pregunta a
+  Meta (`/{ig-user}/available_catalogs`, que pide catalog_management y
+  permisos de shopping que la app aún no tiene) o, mientras tanto, lo
+  recuerda por cuenta en `integrations_hooks.settings.instagram_links`:
+  «Ya lo conecté» lo marca, un envío que sale lo confirma y el rechazo
+  2018320 lo desmarca. **Para que Meta responda** (`available_catalogs`,
+  revisado 2026-12-13) hacen falta tres cosas: los permisos
+  `catalog_management` (en la revisión en curso), `instagram_shopping_tag_products`
+  (rechazado antes; hoy solo acceso estándar, y Meta pide 1 llamada de
+  prueba) e `instagram_basic` (ya aprobado); que el login del canal pida
+  esos permisos y el canal se reconecte; y, sobre todo, que la cuenta
+  tenga una **tienda de Instagram aprobada** con el catálogo. Sin tienda
+  Meta no devuelve nada aunque estén los permisos. No se puede agregar
+  nada a la revisión hasta que termine la que está en curso. Falta crear la tienda en Commerce Manager con
+  ctcsalto_demobot (decisión del dueño; Meta puede revisarla y depende
+  del país) y volver a probar.
+- **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta
+  cierre la revisión en curso (ver el paso 9) y, con el permiso aprobado,
+  responder desde la bandeja a un cliente que escribió hace más de 24 h y
+  menos de 7 días.
+- **Paso 5, preguntas de inicio:** solo se ven en un chat nuevo y en el
+  celular; probar desde una cuenta que nunca le escribió a CTC Salto.
+- **Pasos 4 y 6 en la app del celular:** el botón «Abrir formulario» y una
+  reacción hecha desde la app de Instagram (se probaron desde Instagram
+  web y desde la bandeja).
+
+Lo mismo sirve casi sin cambios para Messenger (Facebook): misma API de
+envío. Se suma cuando cada tipo ande en Instagram.
+
 ## Pendientes sueltos (no son de una fase)
 
+- **Tope de 128 herramientas del agente (F20, agente A, 2026-12-13,
+  resuelto en la rama `feat/agente-buscar-herramientas`):** OpenAI rechaza
+  un pedido con más de 128 herramientas. Mientras entren todas, el agente
+  las sigue recibiendo todas (hoy 126, sin cambio). Si se pasan, recibe un
+  grupo fijo (`CORE_TOOLS` en `app/domains/agent/service.py`: chats,
+  contactos, publicaciones, encuestas, ayuda), las que ya usó o sumó en ese
+  chat y `find_tools`, que lista el resto y las suma por nombre o por
+  palabras; se ven en el chat como «Buscó herramientas». Una herramienta
+  nueva no necesita nada más; si es de uso diario, conviene sumarla a
+  `CORE_TOOLS`.
+- **Fórmulas en los CSV exportados (revisión de F20, 2026-12-12, sin
+  dueño):** `rows_to_csv` (`app/core/exporters.py`) copia cada valor tal
+  cual, y Excel toma como fórmula lo que empieza con `=`, `+`, `-` o `@`
+  (por ejemplo una respuesta de formulario `=HYPERLINK(...)`). El Excel
+  (XLSX) no tiene el problema. Ya era así en todas las exportaciones; los
+  formularios de F20 son las primeras llenas de texto que escriben los
+  contactos. Arreglo propuesto: anteponer `'` a esos valores en el CSV,
+  salvo los que son un número o un teléfono (`+598…`), para no romperlos.
 - **Tablero de Oportunidades (F11, agente B, 2026-12-03, rama
   `fix/crm-tablero-instantaneo`, pedido del dueño):** mover una tarjeta de
   columna se ve al instante (la lista guardada cambia antes de que conteste

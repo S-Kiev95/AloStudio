@@ -68,6 +68,7 @@ from app.domains.email.templates_router import router as email_templates_router
 from app.domains.facebook.connect_router import router as facebook_connect_router
 from app.domains.facebook.router import router as facebook_webhook_router
 from app.domains.forecasts.router import router as forecasts_router
+from app.domains.forms.router import router as forms_router
 from app.domains.google_calendar.router import router as google_calendar_router
 from app.domains.guardian.router import router as guardian_router
 from app.domains.handoff.router import router as handoff_router
@@ -84,8 +85,12 @@ from app.domains.instagram.connect_router import (
 from app.domains.instagram.connect_router import (
     router as instagram_connect_router,
 )
+from app.domains.instagram.products import router as instagram_products_router
+from app.domains.instagram.profile import router as instagram_profile_router
 from app.domains.instagram.publishing_router import router as instagram_publishing_router
 from app.domains.instagram.router import router as instagram_webhook_router
+from app.domains.instagram.web_form import public_router as instagram_form_public_router
+from app.domains.instagram.web_form import router as instagram_form_router
 from app.domains.installation.router import router as installation_router
 from app.domains.integrations.router import router as integrations_router
 from app.domains.knowledge.router import router as knowledge_router
@@ -106,6 +111,7 @@ from app.domains.oauth.router import apps_router as oauth_apps_router
 from app.domains.oauth.router import authorizations_router as oauth_authorizations_router
 from app.domains.oauth.router import consent_router as oauth_consent_router
 from app.domains.oauth.router import protocol_router as oauth_protocol_router
+from app.domains.polls.router import router as polls_router
 from app.domains.portals.public_router import public_router as portals_public_router
 from app.domains.portals.router import router as portals_router
 from app.domains.products.router import router as products_router
@@ -371,6 +377,10 @@ def create_app() -> FastAPI:
     # Manual/advanced connect (paste token) + channel capability view +
     # OAuth start. The OAuth callback is account-less (state-authed).
     app.include_router(instagram_connect_router)
+    app.include_router(instagram_profile_router)
+    app.include_router(instagram_products_router)
+    app.include_router(instagram_form_router)
+    app.include_router(instagram_form_public_router)
     app.include_router(instagram_oauth_callback_router)
     # Product catalogue (feat/instagram-graph I.11). Account-scoped CRUD;
     # posts/stories link to products for AI/CRM context.
@@ -403,6 +413,8 @@ def create_app() -> FastAPI:
     app.include_router(ai_agent_router)
     # Messages scheduled in a conversation, sent at their time (F5).
     app.include_router(scheduled_messages_router)
+    app.include_router(polls_router)
+    app.include_router(forms_router)
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.
     app.include_router(publishing_router)

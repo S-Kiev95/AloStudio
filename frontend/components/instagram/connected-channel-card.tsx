@@ -1,10 +1,9 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 
 import { Instagram } from "@/components/ui/brand-icons";
 import { type Inbox, useChannelSettings } from "@/lib/api/instagram";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 
 /** One connected Instagram channel + its capabilities (login type). */
@@ -31,23 +30,13 @@ export function ConnectedChannelCard({
         <p className="truncate text-sm font-medium text-fg">{inbox.name}</p>
         <p className="text-xs text-fg-muted">
           {loginType === "instagram" ? "Instagram Login" : "Facebook Login"}
+          {/* Meta's Instagram Login API has no delete: say where it's done. */}
+          {canDelete ? null : ` · ${t("instagram.connect.deleteInApp")}`}
         </p>
       </div>
-      <span
-        className={cn(
-          "flex items-center gap-1 rounded-full px-2 py-0.5 text-xs",
-          canDelete
-            ? "bg-success/10 text-success"
-            : "bg-warning/10 text-warning",
-        )}
-        title={
-          canDelete
-            ? t("instagram.connect.canDelete")
-            : t("instagram.connect.cannotDelete")
-        }
-      >
-        <Trash2 className="h-3 w-3" aria-hidden />
-        {canDelete ? t("instagram.connect.deleteYes") : t("instagram.connect.deleteNo")}
+      <span className="flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 text-xs text-success">
+        <CircleCheck className="h-3 w-3" aria-hidden />
+        {t("instagram.connect.connected")}
       </span>
     </div>
   );

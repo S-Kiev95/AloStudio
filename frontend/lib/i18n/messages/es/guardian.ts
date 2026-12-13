@@ -1,5 +1,5 @@
 export const guardian = {
-  intro: "Un informe diario del servidor: si la app, la base y Redis respondieron, cómo están el disco, la memoria y el procesador, y qué errores se repitieron. Solo lee; no cambia nada.",
+  intro: "Un informe diario del servidor: si la app, la base y Redis respondieron, cómo están el disco, la memoria y el procesador, y qué errores se repitieron. Solo cambia algo cuando se lo pedís por Telegram y lo confirmás.",
   operatorOnly: "Sólo el operador de la instalación puede ver esta pantalla.",
   loadFailed: "No se pudieron cargar los informes.",
   runNow: "Generar ahora",
@@ -27,5 +27,23 @@ export const guardian = {
     http5xx: "Errores 5xx",
     tracebacks: "Errores sin manejar",
     ssh: "Intentos de SSH",
+  },
+  actions: {
+    title: "Acciones pedidas por Telegram",
+    empty: "Todavía no se pidió ninguna acción.",
+    off: "Las acciones están apagadas en este servidor (GUARDIAN_ACTIONS_ENABLED).",
+    kind: {
+      restore_test: "Probar la restauración",
+      restart: "Reiniciar el {target}",
+      clear_queue: "Vaciar la cola",
+    },
+    status: {
+      pending: "Esperando confirmación",
+      running: "En marcha",
+      done: "Hecha",
+      failed: "Falló",
+      cancelled: "Cancelada",
+      expired: "Venció",
+    },
   },
 };

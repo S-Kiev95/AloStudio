@@ -1,6 +1,9 @@
 "use client";
 
+import { CardsView } from "@/components/instagram/cards-editor";
+import { QuickRepliesView } from "@/components/instagram/quick-replies";
 import {
+  CircleDashed,
   Download,
   FileText,
   Film,
@@ -9,6 +12,7 @@ import {
   Paperclip,
   Pause,
   Play,
+  SmilePlus,
   Trash2,
   UserRound,
   X,
@@ -33,6 +37,8 @@ import {
   VoiceCallMessage,
 } from "@/components/calls/voice-call-message";
 import { CommerceMessage, isCommerceMessage } from "@/components/whatsapp/commerce-message";
+import { PollMessage, isPollMessage } from "@/components/polls/poll-message";
+import { FormMessage, isFormMessage } from "@/components/whatsapp-forms/form-message";
 
 type Attachment = NonNullable<Message["attachments"]>[number];
 
@@ -562,11 +568,17 @@ export function MessageBubble({
   message,
   contactName,
   onDelete,
+  onReact,
+  reactError,
   footer,
 }: {
   message: Message;
   contactName?: string;
   onDelete?: (id: number) => void;
+  /** F21: react from the account; an empty emoji takes it back. */
+  onReact?: (id: number, emoji: string) => void;
+  /** Why the last reaction on this message didn't go out. */
+  reactError?: string | null;
   /** Replaces the author and time under the bubble. */
   footer?: ReactNode;
 }) {
@@ -584,6 +596,15 @@ export function MessageBubble({
   const isPrivate = message.private;
   const deleted = message.content_attributes?.deleted === true;
   const canDelete = Boolean(onDelete) && !deleted;
+  // F21: the story a contact replied to goes on top, before their text.
+  const storyAtt = message.content_attributes?.story_reply
+    ? message.attachments?.find((att) => att.file_type === "ig_story")
+    : undefined;
+  const canReact = Boolean(onReact) && !deleted && !isPrivate && Boolean(message.source_id);
+  const ownReaction =
+    typeof message.content_attributes?.reactions === "object" && message.content_attributes?.reactions
+      ? ((message.content_attributes.reactions as Record<string, string>).business ?? "")
+      : "";
 
   const author =
     message.sender?.name?.trim() || (!outgoing ? contactName?.trim() : "");
@@ -666,12 +687,18 @@ export function MessageBubble({
             </p>
           ) : (
             <>
+              <StoryHeader message={message} />
+              {storyAtt ? <AttachmentView att={storyAtt} /> : null}
               {isVoiceCallMessage(message) ? (
                 <VoiceCallMessage message={message} />
               ) : isCallPermissionMessage(message) ? (
                 <CallPermissionNote message={message} />
               ) : isCommerceMessage(message) ? (
                 <CommerceMessage message={message} />
+              ) : isPollMessage(message) ? (
+                <PollMessage message={message} />
+              ) : isFormMessage(message) ? (
+                <FormMessage message={message} />
               ) : unsupported ? (
                 <p
                   className={cn(
@@ -691,16 +718,29 @@ export function MessageBubble({
                   {message.content}
                 </p>
               ) : null}
-              {message.attachments?.map((att) => (
-                <AttachmentView key={att.id} att={att} />
-              ))}
+              <CardsView message={message} />
+              <QuickRepliesView message={message} />
+              {message.attachments
+                ?.filter((att) => att !== storyAtt)
+                .map((att) => <AttachmentView key={att.id} att={att} />)}
             </>
           )}
         </div>
         {canDelete && !outgoing ? (
           <DeleteButton onClick={() => onDelete?.(message.id)} />
         ) : null}
+        {canReact ? (
+          <ReactButton
+            current={ownReaction}
+            onPick={(emoji) => onReact?.(message.id, emoji === ownReaction ? "" : emoji)}
+          />
+        ) : null}
       </div>
+      {reactError ? (
+        <span role="alert" className="mt-1 max-w-[80%] text-[11px] text-danger">
+          {reactError}
+        </span>
+      ) : null}
       {reactions.length > 0 && !deleted ? (
         <span
           role="img"
@@ -798,6 +838,83 @@ export function PendingMessageBubble({
         )
       }
     />
+  );
+}
+
+/** F21: what an Instagram message was about — a reply to one of the
+ *  account's stories, or a mention in the contact's own story. */
+function StoryHeader({ message }: { message: Message }) {
+  const t = useT();
+  const reply = message.content_attributes?.story_reply as { unavailable?: boolean } | undefined;
+  const mention = message.attachments?.some((att) => att.file_type === "story_mention");
+  if (!reply && !mention) return null;
+  const text = reply
+    ? reply.unavailable
+      ? t("conversations.bubble.storyReplyGone")
+      : t("conversations.bubble.storyReply")
+    : t("conversations.bubble.storyMention");
+  return (
+    <span className="mb-1 flex items-center gap-1 text-[11px] font-medium opacity-80">
+      <CircleDashed className="h-3 w-3 shrink-0" aria-hidden />
+      {text}
+    </span>
+  );
+}
+
+/** The emojis offered to react with; Instagram takes any. */
+export const REACTION_CHOICES = ["❤️", "😂", "😮", "😢", "😡", "👍"];
+
+/** Hover-revealed reaction picker (F21: Instagram). Picking the emoji
+ *  already there takes it back. */
+function ReactButton({ current, onPick }: { current: string; onPick: (emoji: string) => void }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label={t("conversations.bubble.react")}
+        title={t("conversations.bubble.react")}
+        className={cn(
+          "rounded-md p-1 text-fg-muted transition hover:bg-hover-glass hover:text-fg focus-visible:opacity-100 group-hover:opacity-100",
+          open ? "opacity-100" : "opacity-0",
+        )}
+      >
+        <SmilePlus className="h-3.5 w-3.5" aria-hidden />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label={t("conversations.bubble.react")}
+          className="absolute bottom-full left-1/2 z-10 mb-1 flex -translate-x-1/2 gap-0.5 rounded-pill border border-glass bg-surface-2 p-1 shadow-lg"
+        >
+          {REACTION_CHOICES.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              role="menuitem"
+              aria-label={
+                emoji === current
+                  ? t("conversations.bubble.unreactWith", { emoji })
+                  : t("conversations.bubble.reactWith", { emoji })
+              }
+              onClick={() => {
+                setOpen(false);
+                onPick(emoji);
+              }}
+              className={cn(
+                "rounded-full px-1.5 text-lg leading-7 transition hover:scale-110",
+                emoji === current && "bg-focused",
+              )}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

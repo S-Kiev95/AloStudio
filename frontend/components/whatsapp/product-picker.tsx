@@ -9,12 +9,16 @@ import { Input } from "@/components/ui/input";
 import {
   formatPrice,
   useCatalogProducts,
+  useConfirmInstagramCatalog,
+  useInstagramCatalogProducts,
   useSendProducts,
 } from "@/lib/api/whatsapp-catalog";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
 const MAX_ITEMS = 30;
+// Instagram's product template takes up to 10, and has no list title.
+const MAX_INSTAGRAM_ITEMS = 10;
 
 /** Pick catalogue products and send them in the open WhatsApp chat: one goes
  *  as a product card, several as a list the contact can order from. */
@@ -22,14 +26,22 @@ export function ProductPicker({
   accountId,
   displayId,
   onClose,
+  channel = "whatsapp",
 }: {
   accountId: string;
   displayId: number;
   onClose: () => void;
+  /** F21: on Instagram they go as Meta's product cards. */
+  channel?: "whatsapp" | "instagram";
 }) {
   const t = useT();
-  const productsQ = useCatalogProducts(accountId);
-  const send = useSendProducts(accountId, displayId);
+  const instagram = channel === "instagram";
+  const max = instagram ? MAX_INSTAGRAM_ITEMS : MAX_ITEMS;
+  const whatsappQ = useCatalogProducts(accountId, !instagram);
+  const instagramQ = useInstagramCatalogProducts(accountId, displayId, instagram);
+  const productsQ = instagram ? instagramQ : whatsappQ;
+  const confirm = useConfirmInstagramCatalog(accountId, displayId);
+  const send = useSendProducts(accountId, displayId, channel);
   const [selected, setSelected] = useState<number[]>([]);
   const [query, setQuery] = useState("");
   const [header, setHeader] = useState("");
@@ -45,7 +57,7 @@ export function ProductPicker({
     setSelected((prev) =>
       prev.includes(id)
         ? prev.filter((x) => x !== id)
-        : prev.length >= MAX_ITEMS
+        : prev.length >= max
           ? prev
           : [...prev, id],
     );
@@ -54,7 +66,11 @@ export function ProductPicker({
   async function submit() {
     setError(null);
     try {
-      await send.mutateAsync({ productIds: selected, body, header: many ? header : undefined });
+      await send.mutateAsync({
+        productIds: selected,
+        body,
+        header: many && !instagram ? header : undefined,
+      });
       onClose();
     } catch (err) {
       setError((err as Error).message || t("whatsapp.productPicker.sendError"));
@@ -94,6 +110,23 @@ export function ProductPicker({
           </Link>
           .
         </p>
+      ) : instagram && instagramQ.data?.linked !== true ? (
+        <div className="space-y-2 text-xs text-fg-muted">
+          <p>
+            {instagramQ.data?.linked === false
+              ? t("instagram.products.notLinked")
+              : t("instagram.products.unknown")}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            loading={confirm.isPending}
+            onClick={() => confirm.mutate()}
+          >
+            {t("instagram.products.confirm")}
+          </Button>
+        </div>
       ) : products.length === 0 ? (
         <p className="text-xs text-fg-muted">{t("whatsapp.productPicker.empty")}</p>
       ) : (
@@ -143,7 +176,7 @@ export function ProductPicker({
               );
             })}
           </ul>
-          {many ? (
+          {many && !instagram ? (
             <Input
               aria-label={t("whatsapp.productPicker.listTitleAria")}
               value={header}
@@ -170,7 +203,9 @@ export function ProductPicker({
           ) : null}
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-fg-muted">
-              {selected.length === 0
+              {instagram
+                ? t("instagram.products.hint")
+                : selected.length === 0
                 ? t("whatsapp.productPicker.hintEmpty")
                 : many
                   ? t("whatsapp.productPicker.hintMany", { count: selected.length })

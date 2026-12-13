@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { Message } from "@/lib/api/conversations";
 
@@ -201,5 +201,91 @@ describe("MessageBubble — cada tipo de mensaje", () => {
       "href",
       "https://www.google.com/maps?q=-31.38,-57.96",
     );
+  });
+});
+
+describe("Reacciones (F21)", () => {
+  const base = {
+    id: 9,
+    content: "hola",
+    message_type: 0,
+    content_type: "text",
+    status: "sent",
+    created_at: 1700000000,
+    private: false,
+    source_id: "ig.mid.9",
+    content_attributes: { reactions: { business: "❤️" } },
+  } as unknown as Message;
+
+  it("elige un emoji, y el que ya está lo quita", () => {
+    const onReact = vi.fn();
+    render(<MessageBubble message={base} onReact={onReact} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reaccionar" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Reaccionar con 😂" }));
+    expect(onReact).toHaveBeenLastCalledWith(9, "😂");
+    fireEvent.click(screen.getByRole("button", { name: "Reaccionar" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Quitar ❤️" }));
+    expect(onReact).toHaveBeenLastCalledWith(9, "");
+  });
+
+  it("no se ofrece en notas privadas ni sin id de Meta", () => {
+    const { rerender } = render(
+      <MessageBubble message={{ ...base, private: true } as Message} onReact={vi.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Reaccionar" })).toBeNull();
+    rerender(<MessageBubble message={{ ...base, source_id: null } as Message} onReact={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Reaccionar" })).toBeNull();
+  });
+
+  it("muestra por qué no salió", () => {
+    render(<MessageBubble message={base} onReact={vi.fn()} reactError="Instagram no la aceptó: x" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Instagram no la aceptó");
+  });
+});
+
+describe("Historias (F21)", () => {
+  const story = {
+    id: 3,
+    file_type: "ig_story",
+    data_url: "https://cdn.example/story.jpg",
+    extension: "jpg",
+  };
+  const base = {
+    id: 11,
+    content: "¡Qué lindo!",
+    message_type: 0,
+    content_type: "text",
+    status: "sent",
+    created_at: 1700000000,
+    private: false,
+  };
+
+  it("pone la historia arriba del texto", () => {
+    render(
+      <MessageBubble
+        message={{ ...base, content_attributes: { story_reply: { id: "1" } }, attachments: [story] } as unknown as Message}
+      />,
+    );
+    const label = screen.getByText("Respondió a tu historia");
+    const text = screen.getByText("¡Qué lindo!");
+    expect(label.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("avisa si la historia ya no está", () => {
+    render(
+      <MessageBubble
+        message={{ ...base, content_attributes: { story_reply: { id: "1", unavailable: true } } } as unknown as Message}
+      />,
+    );
+    expect(screen.getByText("Respondió a una historia que ya no está")).toBeInTheDocument();
+  });
+
+  it("nombra una mención en su historia", () => {
+    render(
+      <MessageBubble
+        message={{ ...base, content: null, attachments: [{ ...story, file_type: "story_mention" }] } as unknown as Message}
+      />,
+    );
+    expect(screen.getByText("Te mencionó en su historia")).toBeInTheDocument();
   });
 });

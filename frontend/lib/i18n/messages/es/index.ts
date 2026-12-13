@@ -11,6 +11,9 @@ import type { Strings } from "../types";
 import { core } from "./core";
 import { companies } from "./companies";
 import { quotes } from "./quotes";
+import { polls } from "./polls";
+import { whatsappForms } from "./whatsappForms";
+import { surveyStats } from "./surveyStats";
 import { activities } from "./activities";
 import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
@@ -85,6 +88,9 @@ export const es = {
   ...core,
   companies,
   quotes,
+  polls,
+  whatsappForms,
+  surveyStats,
   activities,
   metaCatalog,
   calls,

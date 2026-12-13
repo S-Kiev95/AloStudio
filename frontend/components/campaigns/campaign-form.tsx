@@ -31,6 +31,7 @@ import {
   templateHeaderParams,
   templateHeaderReady,
 } from "@/components/whatsapp/template-header-fields";
+import { TemplatePollField } from "@/components/polls/template-poll-field";
 import { cn } from "@/lib/utils";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 
@@ -127,6 +128,10 @@ export function CampaignForm({
       } | null
     )?.processed_params?.header,
   );
+  // A poll riding on the template's quick-reply buttons (F20).
+  const [pollId, setPollId] = useState<number | null>(
+    (initial?.template_params as { poll_id?: number } | null)?.poll_id ?? null,
+  );
   const [templateHeaderFile, setTemplateHeaderFile] = useState(savedHeader.file);
   const [templateHeaderVar, setTemplateHeaderVar] = useState(savedHeader.headerVar);
   const selectedInbox = inboxes.data?.find((ib) => String(ib.id) === inboxId);
@@ -196,6 +201,9 @@ export function CampaignForm({
         name: templateName,
         language: selectedTemplate.language,
         processed_params: header ? { header, body } : { body },
+        ...(pollId != null && (selectedTemplate.quick_replies?.length ?? 0) >= 2
+          ? { poll_id: pollId }
+          : {}),
       };
     }
 
@@ -361,6 +369,7 @@ export function CampaignForm({
                   onChange={(e) => {
                     setTemplateName(e.target.value);
                     setTemplateVars({});
+                    setPollId(null);
                     releaseHeaderFile(templateHeaderFile);
                     setTemplateHeaderFile(null);
                     setTemplateHeaderVar("");
@@ -389,6 +398,15 @@ export function CampaignForm({
                 <p className="whitespace-pre-wrap rounded-md border border-glass bg-surface p-2 text-sm text-fg-muted">
                   {selectedTemplate.body_text}
                 </p>
+              ) : null}
+              {selectedTemplate && (selectedTemplate.quick_replies?.length ?? 0) >= 2 ? (
+                <TemplatePollField
+                  accountId={accountId}
+                  quickReplies={selectedTemplate.quick_replies ?? []}
+                  question={(selectedTemplate.body_text || title).replace(/\{\{\s*\d+\s*\}\}/g, "…")}
+                  value={pollId}
+                  onChange={setPollId}
+                />
               ) : null}
               {(selectedTemplate?.variables ?? []).map((n) => (
                 <div key={n} className="space-y-1.5">

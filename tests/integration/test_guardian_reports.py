@@ -15,6 +15,7 @@ from tests.integration.test_installation_configs import _seed
 pytestmark = pytest.mark.integration
 
 REPORTS = "/api/v1/installation/guardian/reports"
+ACTIONS = "/api/v1/installation/guardian/actions"
 
 FACTS = {
     "window_hours": 24,
@@ -83,3 +84,19 @@ async def test_an_account_admin_cannot_see_the_server(client, db_session) -> Non
 
     assert (await client.get(REPORTS, headers=headers)).status_code == 401
     assert (await client.post(REPORTS, headers=headers)).status_code == 401
+
+
+async def test_the_actions_asked_on_telegram_are_listed(client, db_session) -> None:
+    from app.domains.guardian import actions
+
+    _owner, headers = await _seed(db_session, "-guard3", super_admin=True)
+    action = await actions.propose(db_session, choice="restart_panel", chat_id="42")
+    await actions.decide(db_session, action_id=action.id, chat_id="42", confirm=False)
+
+    listed = await client.get(ACTIONS, headers=headers)
+
+    assert listed.status_code == 200
+    row = listed.json()["payload"][0]
+    assert (row["kind"], row["target"], row["status"]) == ("restart", "panel", "cancelled")
+    _other, account_admin = await _seed(db_session, "-guard4")
+    assert (await client.get(ACTIONS, headers=account_admin)).status_code == 401

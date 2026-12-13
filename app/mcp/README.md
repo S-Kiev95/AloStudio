@@ -47,7 +47,8 @@ client as that message, through `requires`.
   * `send_message(conversation_id, content?, private=false, attachments?)`
     — write; `attachments: [{"url": "https://…", "file_type": "image"}]`
   * `list_whatsapp_templates(inbox_id)` — read, approved ones only, with
-    their `header` (TEXT, IMAGE, VIDEO, DOCUMENT)
+    their `header` (TEXT, IMAGE, VIDEO, DOCUMENT), `quick_replies` and
+    `opens_form` (a button opens a WhatsApp form)
   * `send_whatsapp_template(conversation_id, name, language, body_params?)`
     — write; the way to write after WhatsApp's 24 h window (not templates
     with a file header: their file is picked in the inbox)
@@ -100,8 +101,16 @@ client as that message, through `requires`.
 ### Campaigns
 
   * `list_campaigns()`, `get_campaign_result(campaign_id)` — read
+  * `list_surveys()`, `get_survey_results(poll_id? | form_id?)` — read;
+    WhatsApp polls and forms (F20, forms are WhatsApp Flows) and who
+    answered what
+  * `get_survey_stats(poll_id? | form_id?, since?, until?, source?,
+    utc_offset_hours?, row?, column?)` — read; a poll's or form's
+    statistics or, with `row` and `column`, two option questions of a form
+    crossed. Polls and forms share these tools so the agent's list stays
+    within OpenAI's 128 tools per request
   * `create_campaign(title, inbox_id, contact_ids, message, scheduled_at,
-    template_name?, template_language?, template_params?)` — write; one-off,
+    template_name?, template_language?, template_params?, poll_id?)` — write; one-off,
     WhatsApp needs an approved template without a file header
 
 ### Macros, catalogue and appointments

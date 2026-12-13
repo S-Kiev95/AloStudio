@@ -110,6 +110,11 @@ SHEETS: tuple[Sheet, ...] = (
     ),
     Sheet("conversations/messages.csv", "messages"),
     Sheet("conversations/scheduled_messages.csv", "scheduled_messages"),
+    Sheet("conversations/polls.csv", "polls"),
+    Sheet("conversations/poll_answers.csv", "poll_answers"),
+    # Where Meta keeps each form (its Flow ids) is plumbing, not the form.
+    Sheet("conversations/forms.csv", "whatsapp_forms", drop=("meta_flows",)),
+    Sheet("conversations/form_responses.csv", "whatsapp_form_responses"),
     Sheet("conversations/attachments.csv", "attachments", file="external_url"),
     Sheet("conversations/csat_survey_responses.csv", "csat_survey_responses"),
     Sheet("conversations/conversation_closings.csv", "conversation_closings"),
@@ -236,6 +241,7 @@ NOT_EXPORTED: dict[str, str] = {
     "publishing_channel_posts": DERIVED,
     "installation_configs": INSTALLATION,
     "guardian_reports": INSTALLATION,
+    "guardian_actions": INSTALLATION,
 }
 
 

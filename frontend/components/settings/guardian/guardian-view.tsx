@@ -6,9 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError } from "@/lib/api/errors";
 import {
+  type GuardianAction,
+  type GuardianActionStatus,
   type GuardianFacts,
   type GuardianReport,
   type GuardianStatus,
+  useGuardianActions,
   useGuardianReports,
   useRunGuardianReport,
 } from "@/lib/api/guardian";
@@ -26,6 +29,15 @@ const STATUS_LABEL: Record<GuardianStatus, MessageKey> = {
   ok: "guardian.status.ok",
   watch: "guardian.status.watch",
   problem: "guardian.status.problem",
+};
+
+const ACTION_STYLE: Record<GuardianActionStatus, string> = {
+  pending: "bg-warning/10 text-warning",
+  running: "bg-warning/10 text-warning",
+  done: "bg-success/10 text-success",
+  failed: "bg-danger/10 text-danger",
+  cancelled: "bg-surface-2 text-fg-muted",
+  expired: "bg-surface-2 text-fg-muted",
 };
 
 function StatusBadge({ status }: { status: GuardianStatus }) {
@@ -90,6 +102,8 @@ export function GuardianView() {
       {latest ? <LatestReport report={latest} /> : (
         <p className="text-sm text-fg-muted">{t("guardian.empty")}</p>
       )}
+
+      <ActionsCard />
 
       {previous.length > 0 ? (
         <Card>
@@ -224,6 +238,69 @@ function PreviousReport({ report }: { report: GuardianReport }) {
           <span className="truncate text-fg">{report.summary.split("\n")[0]}</span>
         </summary>
         <p className="mt-2 whitespace-pre-line text-sm text-fg">{report.summary}</p>
+      </details>
+    </li>
+  );
+}
+
+function ActionsCard() {
+  const t = useT();
+  const when = useWhen();
+  const query = useGuardianActions();
+  if (!query.data) return null;
+  const { enabled, payload } = query.data;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("guardian.actions.title")}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {!enabled ? <p className="text-sm text-fg-muted">{t("guardian.actions.off")}</p> : null}
+        {payload.length === 0 ? (
+          <p className="text-sm text-fg-muted">{t("guardian.actions.empty")}</p>
+        ) : (
+          <ul className="divide-y divide-glass">
+            {payload.map((action) => (
+              <ActionRow key={action.id} action={action} when={when} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ActionRow({
+  action,
+  when,
+}: {
+  action: GuardianAction;
+  when: (iso: string | null) => string;
+}) {
+  const t = useT();
+  const label = t(`guardian.actions.kind.${action.kind}` as MessageKey, {
+    target: action.target,
+  });
+  const head = (
+    <span className="flex flex-wrap items-center gap-3 text-sm">
+      <span
+        className={cn(
+          "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+          ACTION_STYLE[action.status],
+        )}
+      >
+        {t(`guardian.actions.status.${action.status}` as MessageKey)}
+      </span>
+      <span className="text-fg-muted">{when(action.created_at)}</span>
+      <span className="text-fg">{label}</span>
+    </span>
+  );
+  if (!action.result) return <li className="py-2">{head}</li>;
+  return (
+    <li className="py-2">
+      <details>
+        <summary className="cursor-pointer list-none">{head}</summary>
+        <p className="mt-2 whitespace-pre-line text-xs text-fg">{action.result}</p>
       </details>
     </li>
   );

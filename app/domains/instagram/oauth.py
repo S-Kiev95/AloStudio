@@ -100,6 +100,10 @@ PAGE_WEBHOOK_FIELDS: tuple[str, ...] = (
     "messages",
     "message_echoes",
     "message_reads",
+    # F21: a tap on a button inside our message arrives as a postback.
+    "messaging_postbacks",
+    # F21: reactions to a message.
+    "message_reactions",
 )
 
 # Instagram Login scopes (the ``instagram_business_*`` family) — no
@@ -240,9 +244,7 @@ def build_facebook_login_url(
 # ---------------------------------------------------------------------------
 # Step 2 — code → short-lived user token
 # ---------------------------------------------------------------------------
-async def exchange_code_for_token(
-    *, code: str, redirect_uri: str
-) -> OAuthTokenResult:
+async def exchange_code_for_token(*, code: str, redirect_uri: str) -> OAuthTokenResult:
     settings = get_settings()
     params = {
         "client_id": settings.meta_app_id,
@@ -281,15 +283,11 @@ async def _token_get(url: str, params: dict[str, Any]) -> OAuthTokenResult:
         )
     if resp.status_code >= 400:
         code, message = _extract_error(resp)
-        return OAuthTokenResult(
-            ok=False, error_code=code, error_message=message
-        )
+        return OAuthTokenResult(ok=False, error_code=code, error_message=message)
     try:
         payload = resp.json()
     except ValueError:
-        return OAuthTokenResult(
-            ok=False, error_code="bad_json", error_message=resp.text[:500]
-        )
+        return OAuthTokenResult(ok=False, error_code="bad_json", error_message=resp.text[:500])
     token = payload.get("access_token") if isinstance(payload, dict) else None
     if not token:
         return OAuthTokenResult(
@@ -331,19 +329,13 @@ async def list_pages(*, user_token: str) -> PagesResult:
     try:
         payload = resp.json()
     except ValueError:
-        return PagesResult(
-            ok=False, error_code="bad_json", error_message=resp.text[:500]
-        )
+        return PagesResult(ok=False, error_code="bad_json", error_message=resp.text[:500])
     pages: list[PageInfo] = []
     for raw in (payload.get("data") or []) if isinstance(payload, dict) else []:
         if not isinstance(raw, dict) or not raw.get("id"):
             continue
         iba = raw.get("instagram_business_account")
-        iba_id = (
-            str(iba["id"])
-            if isinstance(iba, dict) and iba.get("id")
-            else None
-        )
+        iba_id = str(iba["id"]) if isinstance(iba, dict) and iba.get("id") else None
         pages.append(
             PageInfo(
                 id=str(raw["id"]),
@@ -358,9 +350,7 @@ async def list_pages(*, user_token: str) -> PagesResult:
 # ---------------------------------------------------------------------------
 # Step 5 — IG account for a page (fallback)
 # ---------------------------------------------------------------------------
-async def get_page_ig_account(
-    *, page_id: str, page_token: str
-) -> str | None:
+async def get_page_ig_account(*, page_id: str, page_token: str) -> str | None:
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.get(
@@ -402,9 +392,7 @@ def build_instagram_login_url(*, redirect_uri: str, state: str) -> str:
     return f"https://www.instagram.com/oauth/authorize?{query}"
 
 
-async def exchange_instagram_code(
-    *, code: str, redirect_uri: str
-) -> InstagramTokenResult:
+async def exchange_instagram_code(*, code: str, redirect_uri: str) -> InstagramTokenResult:
     """``POST https://api.instagram.com/oauth/access_token`` — code →
     short-lived token + the IG user id."""
     settings = get_settings()
@@ -417,9 +405,7 @@ async def exchange_instagram_code(
     }
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(
-                "https://api.instagram.com/oauth/access_token", data=body
-            )
+            resp = await client.post("https://api.instagram.com/oauth/access_token", data=body)
     except (httpx.RequestError, httpx.TimeoutException) as exc:
         return InstagramTokenResult(
             ok=False,
@@ -430,15 +416,11 @@ async def exchange_instagram_code(
         )
     if resp.status_code >= 400:
         code_s, message = _extract_error(resp)
-        return InstagramTokenResult(
-            ok=False, error_code=code_s, error_message=message
-        )
+        return InstagramTokenResult(ok=False, error_code=code_s, error_message=message)
     try:
         payload = resp.json()
     except ValueError:
-        return InstagramTokenResult(
-            ok=False, error_code="bad_json", error_message=resp.text[:500]
-        )
+        return InstagramTokenResult(ok=False, error_code="bad_json", error_message=resp.text[:500])
     # Newer API: flat ``{access_token, user_id, permissions}``.
     # Older: ``{"data": [{...}]}``.
     if (
@@ -456,14 +438,10 @@ async def exchange_instagram_code(
             error_code="no_access_token",
             error_message=str(payload)[:500],
         )
-    return InstagramTokenResult(
-        ok=True, access_token=str(token), user_id=str(user_id)
-    )
+    return InstagramTokenResult(ok=True, access_token=str(token), user_id=str(user_id))
 
 
-async def exchange_instagram_long_lived(
-    *, short_token: str
-) -> InstagramTokenResult:
+async def exchange_instagram_long_lived(*, short_token: str) -> InstagramTokenResult:
     """``GET https://graph.instagram.com/access_token`` with
     ``grant_type=ig_exchange_token`` → ~60-day token."""
     settings = get_settings()
@@ -474,9 +452,7 @@ async def exchange_instagram_long_lived(
     }
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.get(
-                "https://graph.instagram.com/access_token", params=params
-            )
+            resp = await client.get("https://graph.instagram.com/access_token", params=params)
     except (httpx.RequestError, httpx.TimeoutException) as exc:
         return InstagramTokenResult(
             ok=False,
@@ -487,15 +463,11 @@ async def exchange_instagram_long_lived(
         )
     if resp.status_code >= 400:
         code_s, message = _extract_error(resp)
-        return InstagramTokenResult(
-            ok=False, error_code=code_s, error_message=message
-        )
+        return InstagramTokenResult(ok=False, error_code=code_s, error_message=message)
     try:
         payload = resp.json()
     except ValueError:
-        return InstagramTokenResult(
-            ok=False, error_code="bad_json", error_message=resp.text[:500]
-        )
+        return InstagramTokenResult(ok=False, error_code="bad_json", error_message=resp.text[:500])
     token = payload.get("access_token") if isinstance(payload, dict) else None
     if not token:
         return InstagramTokenResult(
@@ -569,9 +541,7 @@ async def fetch_profile(
         url, fields = f"{_base()}/{instagram_id}", "username"
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.get(
-                url, params={"fields": fields, "access_token": access_token}
-            )
+            resp = await client.get(url, params={"fields": fields, "access_token": access_token})
     except (httpx.RequestError, httpx.TimeoutException):
         # Class name only — never str(exc) — so a token can't leak.
         return None, None
@@ -595,9 +565,7 @@ async def fetch_profile(
     )
 
 
-async def subscribe_page_webhooks(
-    *, page_id: str, page_token: str
-) -> tuple[bool, str | None]:
+async def subscribe_page_webhooks(*, page_id: str, page_token: str) -> tuple[bool, str | None]:
     """Install our app on the Page's ``subscribed_apps`` edge.
 
     The Facebook-Login half of this integration delivers Instagram events
@@ -618,9 +586,7 @@ async def subscribe_page_webhooks(
     }
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(
-                f"{_base()}/{page_id}/subscribed_apps", params=params
-            )
+            resp = await client.post(f"{_base()}/{page_id}/subscribed_apps", params=params)
     except (httpx.RequestError, httpx.TimeoutException) as exc:
         # Class name only — never str(exc) — so a token can't leak.
         return False, type(exc).__name__
@@ -649,12 +615,16 @@ async def subscribe_instagram_messages(
     Best-effort: returns ``(ok, error_message)``. The caller logs a
     failure but does not abort the connection (an admin can re-run it).
     """
-    params = {"subscribed_fields": "messages", "access_token": access_token}
+    # F21: ``messaging_postbacks`` carries the taps on buttons inside a
+    # message; quick replies come with ``messages``; reactions with
+    # ``message_reactions``.
+    params = {
+        "subscribed_fields": "messages,messaging_postbacks,message_reactions",
+        "access_token": access_token,
+    }
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(
-                f"{_ig_base()}/{instagram_id}/subscribed_apps", params=params
-            )
+            resp = await client.post(f"{_ig_base()}/{instagram_id}/subscribed_apps", params=params)
     except (httpx.RequestError, httpx.TimeoutException) as exc:
         # Class name only — never str(exc) — so a token can't leak.
         return False, type(exc).__name__

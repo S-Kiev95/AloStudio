@@ -242,6 +242,8 @@ export function AgentChatView({
   page,
   embedded = false,
   defaultMode,
+  initialDraft,
+  initialMode,
 }: {
   accountId: string;
   threadId: number | null;
@@ -251,15 +253,21 @@ export function AgentChatView({
   embedded?: boolean;
   /** The mode when the person never picked one (the «?»: Free, no cost). */
   defaultMode?: AgentMode;
+  /** A question a button left ready in the composer (``requestAgent``). */
+  initialDraft?: string;
+  /** The mode that question needs, over the one picked before. */
+  initialMode?: AgentMode;
 }) {
   const t = useT();
   const router = useRouter();
   const shell = useAgentShell();
-  const [pickedMode, setPickedMode] = useState<AgentMode | null>(() => readMode());
+  const [pickedMode, setPickedMode] = useState<AgentMode | null>(
+    () => initialMode ?? readMode(),
+  );
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const [createdThreadId, setCreatedThreadId] = useState<number | null>(null);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(initialDraft ?? "");
   const [media, setMedia] = useState<AgentMedia>({});
   const [optimisticUserMessage, setOptimisticUserMessage] = useState<
     string | null
@@ -271,12 +279,12 @@ export function AgentChatView({
 
   useEffect(() => {
     setCreatedThreadId(null);
-    setDraft("");
+    setDraft(initialDraft ?? "");
     setMedia({});
     setOptimisticUserMessage(null);
     setComposerError(null);
     setActionError(null);
-  }, [threadId, resetSignal]);
+  }, [threadId, resetSignal, initialDraft]);
 
   const effectiveThreadId = threadId ?? createdThreadId;
   const invalidThreadParam =

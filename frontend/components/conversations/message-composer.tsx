@@ -2,8 +2,12 @@
 
 import {
   CalendarClock,
+  ClipboardList,
   FileText,
+  ListChecks,
   Lock,
+  GalleryHorizontal,
+  MousePointerClick,
   Paperclip,
   Send,
   ShoppingBag,
@@ -25,6 +29,20 @@ import {
   templateHeaderReady,
 } from "@/components/whatsapp/template-header-fields";
 import { ProductPicker } from "@/components/whatsapp/product-picker";
+import { PollPicker } from "@/components/polls/poll-picker";
+import {
+  type ButtonsDraft,
+  ButtonsEditor,
+  draftToSend,
+  emptyButtonsDraft,
+} from "@/components/instagram/quick-replies";
+import {
+  type CardDraft,
+  CardsEditor,
+  cardsToSend,
+  emptyCard,
+} from "@/components/instagram/cards-editor";
+import { FormPicker } from "@/components/whatsapp-forms/form-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
 import {
   ScheduleForm,
@@ -91,6 +109,11 @@ export function MessageComposer({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [productsOpen, setProductsOpen] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
+  // Instagram (F21): buttons under the next message; null = editor closed.
+  const [buttons, setButtons] = useState<ButtonsDraft | null>(null);
+  const [cards, setCards] = useState<CardDraft[] | null>(null);
   const [selectedTemplateName, setSelectedTemplateName] = useState("");
   const [templateVars, setTemplateVars] = useState<Record<string, string>>({});
   const [templateHeaderFile, setTemplateHeaderFile] = useState<TemplateHeaderFile | null>(null);
@@ -121,6 +144,7 @@ export function MessageComposer({
   const inboxId = inboxIdProp ?? conv.data?.inbox_id ?? null;
   const canReply = canReplyProp ?? conv.data?.can_reply ?? true;
   const isWhatsapp = channel === "Channel::Whatsapp";
+  const isInstagram = channel === "Channel::Instagram";
   const windowClosed = isWhatsapp && !canReply;
   // WhatsApp free text can only be scheduled before the window closes.
   const textUntil = isWhatsapp ? (conv.data?.schedule_text_until ?? null) : undefined;
@@ -259,13 +283,23 @@ export function MessageComposer({
   function submit() {
     if (windowClosed && !isPrivate) return;
     const text = content.trim();
-    if ((!text && attachments.length === 0) || uploading) return;
+    const cardsOut = isInstagram && !isPrivate && cards ? cardsToSend(cards) : [];
+    // An incomplete card: the editor says what is missing.
+    if (cardsOut === null) return;
+    const hasCards = cardsOut.length > 0;
+    if ((!text && attachments.length === 0 && !hasCards) || uploading) return;
+    const withButtons = isInstagram && !isPrivate && buttons ? draftToSend(buttons) : {};
+    const hasButtons = Object.keys(withButtons).length > 0;
+    // Instagram shows buttons only with a text.
+    if (hasButtons && !text) return;
     // The thread shows it right away (and keeps it if it fails), so the box
     // is free for the next message.
     send.mutate({
       content: text || undefined,
       isPrivate,
       aiReplyId: !isPrivate && aiReplyId ? aiReplyId : undefined,
+      ...withButtons,
+      ...(hasCards ? { instagramCards: cardsOut } : {}),
       attachments: attachments.length
         ? attachments.map((a) => ({
             external_url: a.external_url,
@@ -274,6 +308,8 @@ export function MessageComposer({
         : undefined,
     });
     setContent("");
+    if (hasButtons) setButtons(null);
+    if (hasCards) setCards(null);
     if (!isPrivate) setAiReplyId(null);
     setPickerOpen(false);
     attachments.forEach(
@@ -397,11 +433,47 @@ export function MessageComposer({
         />
       ) : null}
 
-      {isWhatsapp && productsOpen && !windowClosed ? (
+      {((isWhatsapp && !windowClosed) || (isInstagram && !isPrivate)) && productsOpen ? (
         <ProductPicker
+          channel={isInstagram ? "instagram" : "whatsapp"}
           accountId={accountId}
           displayId={displayId}
           onClose={() => setProductsOpen(false)}
+        />
+      ) : null}
+
+      {isInstagram && buttons !== null && !isPrivate ? (
+        <ButtonsEditor
+          draft={buttons}
+          onChange={setButtons}
+          onClose={() => setButtons(null)}
+          text={content}
+        />
+      ) : null}
+
+      {isInstagram && cards !== null && !isPrivate ? (
+        <CardsEditor
+          accountId={accountId}
+          cards={cards}
+          onChange={setCards}
+          onClose={() => setCards(null)}
+        />
+      ) : null}
+
+      {isWhatsapp && pollOpen && !windowClosed ? (
+        <PollPicker
+          accountId={accountId}
+          displayId={displayId}
+          onClose={() => setPollOpen(false)}
+        />
+      ) : null}
+
+      {((isWhatsapp && !windowClosed) || (isInstagram && !isPrivate)) && formOpen ? (
+        <FormPicker
+          accountId={accountId}
+          displayId={displayId}
+          channel={isInstagram ? "instagram" : "whatsapp"}
+          onClose={() => setFormOpen(false)}
         />
       ) : null}
 
@@ -726,12 +798,14 @@ export function MessageComposer({
           </button>
         ) : null}
 
-        {isWhatsapp && !windowClosed ? (
+        {(isWhatsapp && !windowClosed) || (isInstagram && !isPrivate) ? (
           <button
             type="button"
             onClick={() => {
               setProductsOpen((v) => !v);
               setTemplateOpen(false);
+              setPollOpen(false);
+              setFormOpen(false);
             }}
             aria-expanded={productsOpen}
             className={cn(
@@ -744,6 +818,87 @@ export function MessageComposer({
           >
             <ShoppingBag className="h-3.5 w-3.5" aria-hidden />
             Productos
+          </button>
+        ) : null}
+
+        {isWhatsapp && !windowClosed ? (
+          <button
+            type="button"
+            onClick={() => {
+              setPollOpen((v) => !v);
+              setProductsOpen(false);
+              setTemplateOpen(false);
+              setFormOpen(false);
+            }}
+            aria-expanded={pollOpen}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              pollOpen
+                ? "border-neon bg-focused text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+            )}
+          >
+            <ListChecks className="h-3.5 w-3.5" aria-hidden />
+            {t("polls.composerButton")}
+          </button>
+        ) : null}
+
+        {(isWhatsapp && !windowClosed) || (isInstagram && !isPrivate) ? (
+          <button
+            type="button"
+            onClick={() => {
+              setFormOpen((v) => !v);
+              setPollOpen(false);
+              setProductsOpen(false);
+              setTemplateOpen(false);
+            }}
+            aria-expanded={formOpen}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              formOpen
+                ? "border-neon bg-focused text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+            )}
+          >
+            <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+            {t("whatsappForms.composerButton")}
+          </button>
+        ) : null}
+
+        {isInstagram && !isPrivate ? (
+          <button
+            type="button"
+            onClick={() => setButtons((v) => (v === null ? emptyButtonsDraft() : null))}
+            aria-expanded={buttons !== null}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              buttons !== null
+                ? "border-neon bg-focused text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+            )}
+          >
+            <MousePointerClick className="h-3.5 w-3.5" aria-hidden />
+            {t("instagram.buttons.composerButton")}
+          </button>
+        ) : null}
+        {isInstagram && !isPrivate ? (
+          <button
+            type="button"
+            onClick={() => setCards((v) => (v === null ? [emptyCard()] : null))}
+            aria-pressed={cards !== null}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1.5 text-xs font-medium transition-colors",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+              cards !== null
+                ? "border-neon bg-focused text-lit"
+                : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+            )}
+          >
+            <GalleryHorizontal className="h-3.5 w-3.5" aria-hidden />
+            {t("instagram.cards.composerButton")}
           </button>
         ) : null}
 
@@ -802,7 +957,9 @@ export function MessageComposer({
               disabled={
                 uploading ||
                 (windowClosed && !isPrivate) ||
-                (!content.trim() && attachments.length === 0)
+                (!content.trim() &&
+                  attachments.length === 0 &&
+                  !(isInstagram && !isPrivate && cards && cardsToSend(cards)?.length))
               }
               aria-label={t("actions.send")}
               title={t("actions.send")}

@@ -39,6 +39,7 @@ import logging
 import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -819,9 +820,15 @@ def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
     return (total / Decimal(1_000_000)).quantize(Decimal("0.000001"))
 
 
-# The AI told the customer somebody will get in touch.
+# The AI told the customer somebody will get in touch — or that it is
+# passing them to someone right now («te paso con una persona del equipo»,
+# call 26), which nobody hears about unless it really handed over.
 _PROMISED_A_PERSON = re.compile(
-    r"\b(una persona|alguien)\b.{0,60}\b(contact|comunic|llam|escrib)", re.IGNORECASE
+    r"\b(una persona|alguien)\b.{0,60}\b(contact|comunic|llam|escrib)"
+    r"|\bte (paso|comunico|transfiero|derivo)\b.{0,30}"
+    r"\b(una persona|alguien|un agente|una agente|un asesor|una asesora"
+    r"|el equipo|un compañero|una compañera)",
+    re.IGNORECASE,
 )
 _SENTENCE = re.compile(r"[^.?!]+[.?!]?")
 
@@ -836,6 +843,154 @@ def promised_a_person(segments: list[dict[str, Any]]) -> bool:
         for sentence in _SENTENCE.findall(str(segment.get("text") or "")):
             if not sentence.rstrip().endswith("?") and _PROMISED_A_PERSON.search(sentence):
                 return True
+    return False
+
+
+# Spelling an email out loud, as the AI repeats it back before saving.
+_LETTER_NAMES = {
+    "a": "a", "be": "b", "ce": "c", "de": "d", "e": "e", "efe": "f", "ge": "g",
+    "hache": "h", "i": "i", "jota": "j", "ka": "k", "ele": "l", "eme": "m",
+    "ene": "n", "eñe": "ñ", "o": "o", "pe": "p", "cu": "q", "erre": "r",
+    "ese": "s", "te": "t", "u": "u", "uve": "v", "ve": "v", "equis": "x",
+    "ye": "y", "zeta": "z", "ceta": "z",
+}
+_DIGITS = {
+    "cero": "0", "uno": "1", "dos": "2", "tres": "3", "cuatro": "4",
+    "cinco": "5", "seis": "6", "siete": "7", "ocho": "8", "nueve": "9",
+}
+_SYMBOLS = {"punto": ".", "guion": "-", "guión": "-"}
+# Words that come right before the spelling («tu correo es …»): where the
+# address starts when walking back from «arroba».
+_LEAD_IN = {
+    "es", "correo", "email", "mail", "e-mail", "electrónico", "electronico",
+    "tu", "su", "mi", "el", "la", "dirección", "direccion", "confirmar",
+    "para", "entonces", "perfecto", "sería", "seria", "queda", "decir",
+    "o", "sea", "bien", "listo", "dale", "confirmo", "repito",
+}
+_EMAIL_SHAPE = re.compile(r"^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$")
+_AFFIRMATIVE = re.compile(
+    r"^\W*(s[ií]|correcto|exacto|eso|as[ií] es|perfecto|tal cual|est[aá] bien|dale)\b",
+    re.IGNORECASE,
+)
+
+
+def _spelled_part(words: list[str]) -> str:
+    """Letters, digits and symbols, as heard, into characters."""
+    out: list[str] = []
+    i = 0
+    while i < len(words):
+        w = words[i]
+        nxt = words[i + 1] if i + 1 < len(words) else ""
+        if w in ("doble", "uve") and nxt in ("ve", "u", "doble"):
+            out.append("w")
+            i += 2
+            continue
+        if w == "i" and nxt == "griega":
+            out.append("y")
+            i += 2
+            continue
+        if (w == "guion" and nxt == "bajo") or (w == "guión" and nxt == "bajo"):
+            out.append("_")
+            i += 2
+            continue
+        if nxt in ("larga", "corta") and (len(w) == 1 or w in ("be", "ve")):
+            # How b and v are told apart here: the descriptor decides.
+            out.append("b" if nxt == "larga" else "v")
+            i += 2
+            continue
+        if w in _DIGITS:
+            out.append(_DIGITS[w])
+        elif w in _SYMBOLS:
+            out.append(_SYMBOLS[w])
+        elif w in _LETTER_NAMES:
+            out.append(_LETTER_NAMES[w])
+        elif w.isalnum():
+            out.append(w)  # a whole word: «ezequiel», «gmail»
+        i += 1
+    return "".join(out)
+
+
+def spelled_email(text: str) -> str | None:
+    """The email spelled out in one line of the AI, or None.
+
+    «Perfecto, es V, E, Z, E, Q, U, I, E, L, cinco, ocho, arroba Gmail
+    punto com. ¿Es correcto?» → vezequiel58@gmail.com. Walks back from
+    «arroba» while the words still sound like spelling, and forward until
+    the sentence ends."""
+    low = text.lower()
+    at = low.find("arroba")
+    if at < 0:
+        return None
+    left = re.findall(r"[\wñ\-]+", low[:at])
+    right_text = re.split(r"[?!¿]|\.(?=\s|$)", low[at + len("arroba") :])[0]
+    right = re.findall(r"[\wñ\-]+", right_text)
+    local: list[str] = []
+    for w in reversed(left):
+        if w in _LEAD_IN:
+            break
+        local.append(w)
+    local.reverse()
+    email = f"{_spelled_part(local)}@{_spelled_part(right)}"
+    return email if _EMAIL_SHAPE.match(email) else None
+
+
+def confirmed_email(segments: list[dict[str, Any]]) -> str | None:
+    """The last email the AI read back and the customer said yes to.
+
+    The rule tells the AI to save it then; on call 26 it read it back, the
+    customer said «sí, es correcto», and save_contact_details never ran —
+    for the third time. Reading it from the transcript doesn't depend on
+    the model remembering."""
+    found = None
+    for spoken, answer in pairwise(segments):
+        if spoken.get("speaker") != "business" or answer.get("speaker") != "customer":
+            continue
+        email = spelled_email(str(spoken.get("text") or ""))
+        if email and _AFFIRMATIVE.match(str(answer.get("text") or "")):
+            found = email
+    return found
+
+
+async def save_confirmed_email(
+    session: AsyncSession, *, provider_call_id: str, email: str
+) -> bool:
+    """After the call: save an email the customer confirmed, the way the AI
+    would have (only if the contact has none, marked as given to the AI). If
+    it can't be saved — the contact already has another one, it belongs to
+    another contact, or this inbox doesn't let the AI touch the CRM — leave
+    it as a private note, so the team sees it instead of it being lost."""
+    from app.domains.ai_agent import tools as ai_tools
+    from app.domains.conversations.service import MessageBuilderParams, create_message
+    from app.domains.knowledge.models import VIA_VOICE
+
+    call = await calls.by_provider_id(session, provider_call_id)
+    if call is None or not call.ai_answered:
+        return False
+    conversation = await session.get(Conversation, call.conversation_id)
+    row = await calls.inbox_settings(session, call.inbox_id)
+    if conversation is None or row is None:
+        return False
+    reason = t(DEFAULT_LOCALE, "calls.ai.email_not_allowed")
+    if row.ai_can_update_crm:
+        run = ai_tools.ToolRun(
+            conversation=conversation, config=tool_config(row), live=True, knowledge=False, via=VIA_VOICE
+        )
+        result = await ai_tools.run_tool(session, run, ai_tools.TOOL_CONTACT, {"email": email})
+        if result.get("saved") and result.get("email"):
+            log.info("calls.voice.email_net call_id=%s saved=1", call.id)
+            return True
+        reason = str(result.get("reason") or result.get("error") or "-")
+    await create_message(
+        session,
+        conversation=conversation,
+        params=MessageBuilderParams(
+            content=t(DEFAULT_LOCALE, "calls.ai.email_note", email=email, reason=reason[:300]),
+            message_type="outgoing",
+            private=True,
+        ),
+        user_id=None,
+    )
+    log.info("calls.voice.email_net call_id=%s saved=0", call.id)
     return False
 
 

@@ -37,6 +37,8 @@ export type MCPDraft = {
 
 export type Message = {
   id: number;
+  /** The channel's own id for it (Meta's ``mid`` on Instagram). */
+  source_id?: string | null;
   content: string | null;
   message_type: number;
   content_type: string;
@@ -389,6 +391,12 @@ export type SendMessageInput = {
   templateParams?: MessageTemplateParams;
   /** The AI suggestion this message started from (shadow mode, 2b). */
   aiReplyId?: number;
+  /** Instagram only (F21): buttons under the text. */
+  quickReplies?: string[];
+  /** Instagram only (F21): buttons inside the message, maybe with a link. */
+  instagramButtons?: { title: string; url?: string }[];
+  /** F21: cards or a carousel on Instagram (a generic template). */
+  instagramCards?: Record<string, unknown>[];
 };
 
 export type PendingMessage = {
@@ -423,7 +431,22 @@ export function useSendMessage(accountId: string, displayId: number) {
           cc_emails: input.ccEmails || undefined,
           bcc_emails: input.bccEmails || undefined,
           template_params: input.templateParams || undefined,
-          content_attributes: input.aiReplyId ? { ai_reply_id: input.aiReplyId } : undefined,
+          content_attributes:
+            input.aiReplyId ||
+            input.quickReplies?.length ||
+            input.instagramButtons?.length ||
+            input.instagramCards?.length
+              ? {
+                  ...(input.aiReplyId ? { ai_reply_id: input.aiReplyId } : {}),
+                  ...(input.quickReplies?.length ? { quick_replies: input.quickReplies } : {}),
+                  ...(input.instagramButtons?.length
+                    ? { instagram_buttons: input.instagramButtons }
+                    : {}),
+                  ...(input.instagramCards?.length
+                    ? { instagram_cards: input.instagramCards }
+                    : {}),
+                }
+              : undefined,
         }),
       }),
     onSuccess: async (message) => {
@@ -518,6 +541,22 @@ export function useDeleteMessage(accountId: string, displayId: number) {
         `${base(accountId)}/${displayId}/messages/${messageId}`,
         { method: "DELETE" },
       ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] });
+    },
+  });
+}
+
+/** React to a message from the account (F21: Instagram); an empty emoji
+ *  takes the reaction back. */
+export function useReactToMessage(accountId: string, displayId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: number; emoji: string }) =>
+      apiFetch<Message>(`${base(accountId)}/${displayId}/messages/${messageId}/reaction`, {
+        method: "POST",
+        body: JSON.stringify({ emoji }),
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] });
     },

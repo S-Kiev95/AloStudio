@@ -24,6 +24,7 @@ from app.domains.agent.models import (
     AgentThread,
 )
 from app.domains.agent.service import PUBLICATION_TOOLS, is_read_tool
+from app.domains.agent.service import load_json as _load
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import Conversation
 from app.domains.conversations.permission import can_view_conversation, can_view_inbox
@@ -44,6 +45,8 @@ _LABELLED_TOOLS: frozenset[str] = frozenset(
         "get_publishing_analytics",
         "create_publication",
         "cancel_publication",
+        # The agent adding tools to the chat (service.FIND_TOOLS).
+        "find_tools",
     }
 )
 # The publications have their own card; any other write shows its
@@ -191,12 +194,6 @@ def _present_item(
     }
 
 
-def _load(content: str | None) -> dict[str, Any]:
-    try:
-        value = json.loads(content or "{}")
-    except ValueError:
-        return {}
-    return value if isinstance(value, dict) else {}
 
 
 def _parse_datetime(raw: Any) -> datetime | None:

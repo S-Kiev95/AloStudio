@@ -17,6 +17,8 @@ export type WhatsappTemplate = {
   header_format?: string | null;
   header_text?: string | null;
   header_variables?: number[];
+  /** Its quick-reply buttons, in order; a poll can ride on them (F20). */
+  quick_replies?: string[];
 };
 
 /** Header formats that carry a file. */
@@ -39,6 +41,17 @@ export type WhatsappTemplateButton =
       type: "PHONE_NUMBER";
       text: string;
       phone_number: string;
+    }
+  | {
+      /** Opens a WhatsApp form (F20). On save, `form_id` names one of the
+       *  account's forms: the server publishes it on Meta and sends its
+       *  `flow_id` instead. */
+      type: "FLOW";
+      text: string;
+      form_id?: number;
+      flow_id?: string | number;
+      flow_action?: string;
+      navigate_screen?: string;
     };
 
 export type WhatsappTemplateComponent =

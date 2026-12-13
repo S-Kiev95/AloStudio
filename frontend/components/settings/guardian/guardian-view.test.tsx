@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { GuardianView } from "./guardian-view";
 
 const REPORTS = "*/api/v1/installation/guardian/reports";
+const ACTIONS = "*/api/v1/installation/guardian/actions";
 
 const latest = {
   id: 2,
@@ -33,6 +34,7 @@ const older = { ...latest, id: 1, status: "ok", summary: "Todo bien.", facts: un
 
 const server = setupServer(
   http.get(REPORTS, () => HttpResponse.json({ enabled: false, payload: [latest, older] })),
+  http.get(ACTIONS, () => HttpResponse.json({ enabled: true, payload: [] })),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
@@ -79,5 +81,44 @@ describe("Vigilante", () => {
     server.use(http.get(REPORTS, () => HttpResponse.json({ error: "no" }, { status: 401 })));
     renderView();
     expect(await screen.findByRole("alert")).toHaveTextContent("operador");
+  });
+
+  it("lista las acciones pedidas por Telegram", async () => {
+    server.use(
+      http.get(ACTIONS, () =>
+        HttpResponse.json({
+          enabled: true,
+          payload: [
+            {
+              id: 2,
+              kind: "restore_test",
+              target: "",
+              status: "done",
+              created_at: "2026-12-11T18:40:00Z",
+              confirmed_at: "2026-12-11T18:40:45Z",
+              finished_at: "2026-12-11T18:41:30Z",
+              result: "La copia se restauró bien y los números coinciden.",
+            },
+            {
+              id: 1,
+              kind: "restart",
+              target: "panel",
+              status: "cancelled",
+              created_at: "2026-12-11T18:39:00Z",
+              confirmed_at: null,
+              finished_at: "2026-12-11T18:39:20Z",
+              result: "",
+            },
+          ],
+        }),
+      ),
+    );
+    renderView();
+    expect(await screen.findByText("Acciones pedidas por Telegram")).toBeInTheDocument();
+    expect(screen.getByText("Probar la restauración")).toBeInTheDocument();
+    expect(screen.getByText("Hecha")).toBeInTheDocument();
+    expect(screen.getByText("Reiniciar el panel")).toBeInTheDocument();
+    expect(screen.getByText("Cancelada")).toBeInTheDocument();
+    expect(screen.getByText(/se restauró bien/)).toBeInTheDocument();
   });
 });

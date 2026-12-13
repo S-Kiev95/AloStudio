@@ -233,3 +233,68 @@ async def test_the_voice_ai_knows_a_saved_email_may_be_wrong(
     assert "Ya hay un email guardado para este cliente y puede estar mal" in instructions
     # The address itself stays out of what goes to the model.
     assert "viejo@example.com" not in instructions
+
+
+# ---------------------------------------------------------------------------
+# After the call: the email the customer confirmed and the AI never saved
+# (call 26, the third time).
+# ---------------------------------------------------------------------------
+async def _notes_and_activity(db_session, conversation_id):
+    rows = (
+        await db_session.exec(select(Message).where(Message.conversation_id == conversation_id))
+    ).all()
+    notes = [m.content for m in rows if m.private]
+    activity = [m.content for m in rows if m.message_type == MESSAGE_TYPE_ACTIVITY]
+    return notes, activity
+
+
+async def test_a_confirmed_email_is_saved_after_the_call(db_session, seeded, voice_ready, queued):
+    await _allow(db_session, seeded, ai_can_update_crm=True)
+    _sent, call = await _answered(db_session, seeded)
+    call.status = "completed"  # it runs once the call is over
+    db_session.add(call)
+    await db_session.flush()
+
+    assert await voice.save_confirmed_email(
+        db_session, provider_call_id="wacid.ABC", email="vezequiel58@gmail.com"
+    )
+    contact = await db_session.get(Contact, call.contact_id)
+    await db_session.refresh(contact)
+    assert contact.email == "vezequiel58@gmail.com"
+    # Same mark as when the AI saves it: given to the AI, not verified.
+    assert contact.additional_attributes.get("email_from_ai") is True
+    _notes, activity = await _notes_and_activity(db_session, call.conversation_id)
+    assert any("vezequiel58@gmail.com" in a for a in activity)
+
+
+async def test_another_email_on_file_is_kept_and_the_team_is_told(
+    db_session, seeded, voice_ready, queued
+):
+    await _allow(db_session, seeded, ai_can_update_crm=True)
+    _sent, call = await _answered(db_session, seeded)
+    contact = await db_session.get(Contact, call.contact_id)
+    contact.email = "besequiel58@gmail.com"  # the wrong one from before
+    db_session.add(contact)
+    await db_session.flush()
+
+    assert not await voice.save_confirmed_email(
+        db_session, provider_call_id="wacid.ABC", email="vezequiel58@gmail.com"
+    )
+    await db_session.refresh(contact)
+    assert contact.email == "besequiel58@gmail.com"  # never overwritten by the AI
+    notes, _activity = await _notes_and_activity(db_session, call.conversation_id)
+    assert any("vezequiel58@gmail.com" in n for n in notes)
+
+
+async def test_without_crm_permission_it_only_leaves_a_note(db_session, seeded, voice_ready, queued):
+    await _allow(db_session, seeded, ai_can_update_crm=False)
+    _sent, call = await _answered(db_session, seeded)
+
+    assert not await voice.save_confirmed_email(
+        db_session, provider_call_id="wacid.ABC", email="vezequiel58@gmail.com"
+    )
+    contact = await db_session.get(Contact, call.contact_id)
+    await db_session.refresh(contact)
+    assert not contact.email
+    notes, _activity = await _notes_and_activity(db_session, call.conversation_id)
+    assert any("no deja que la IA guarde" in n for n in notes)

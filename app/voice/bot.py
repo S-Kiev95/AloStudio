@@ -193,6 +193,8 @@ class _Notes(BaseObserver):
         # speaking again clears it.
         self.goodbye_at: float | None = None
         self.segments: list[dict[str, Any]] = []
+        # save_contact_details stored an email during the call.
+        self.email_saved = False
         self.usage = {
             "input_tokens": 0,
             "output_tokens": 0,
@@ -466,6 +468,13 @@ async def start_call(
             name=params.function_name,
             arguments=dict(params.arguments or {}),
         )
+        if (
+            params.function_name == "save_contact_details"
+            and isinstance(result, dict)
+            and result.get("saved")
+            and result.get("email")
+        ):
+            notes.email_saved = True
         await params.result_callback(
             result if isinstance(result, dict) else {"error": "No se pudo hacer."}
         )
@@ -505,6 +514,14 @@ async def start_call(
                 usage=usage,
                 segments=list(notes.segments),
             )
+            email = None if notes.email_saved else calls_voice.confirmed_email(notes.segments)
+            if email:
+                # The customer confirmed it and the AI never saved it.
+                await _in_session(
+                    calls_voice.save_confirmed_email,
+                    provider_call_id=provider_call_id,
+                    email=email,
+                )
             if not call.handed_off and calls_voice.promised_a_person(notes.segments):
                 # It told the customer somebody will get in touch but never
                 # handed over: without this, nobody would know.

@@ -56,6 +56,42 @@ export function formatPrice(amount: number | null, currency: string | null): str
   return currency ? `${currency} ${value}` : value;
 }
 
+type InstagramCatalog = {
+  catalog_id: string | null;
+  /** Whether the catalogue is on the conversation's Instagram account; null
+   *  when nobody knows yet. Products come only when it is. */
+  linked: boolean | null;
+  products: CatalogProduct[];
+};
+
+/** F21: the catalogue products an Instagram chat can send. */
+export function useInstagramCatalogProducts(accountId: string, displayId: number, enabled = true) {
+  return useQuery({
+    queryKey: ["instagram-catalog-products", accountId, displayId],
+    queryFn: () =>
+      apiFetch<InstagramCatalog>(
+        `/api/v1/accounts/${accountId}/conversations/${displayId}/instagram/products`,
+      ),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+/** «Ya lo conecté»: the catalogue was connected to the Instagram account. */
+export function useConfirmInstagramCatalog(accountId: string, displayId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<InstagramCatalog>(
+        `/api/v1/accounts/${accountId}/conversations/${displayId}/instagram/products/linked`,
+        { method: "POST" },
+      ),
+    onSuccess: (data) => {
+      qc.setQueryData(["instagram-catalog-products", accountId, displayId], data);
+    },
+  });
+}
+
 export function useCatalogProducts(accountId: string, enabled = true) {
   return useQuery({
     queryKey: ["whatsapp-catalog-products", accountId],
@@ -68,12 +104,18 @@ export function useCatalogProducts(accountId: string, enabled = true) {
   });
 }
 
-export function useSendProducts(accountId: string, displayId: number) {
+/** Sends catalogue products in the chat: WhatsApp's product messages, or
+ *  on Instagram (F21) Meta's product template. */
+export function useSendProducts(
+  accountId: string,
+  displayId: number,
+  channel: "whatsapp" | "instagram" = "whatsapp",
+) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { productIds: number[]; body?: string; header?: string }) =>
       apiFetch<Message>(
-        `/api/v1/accounts/${accountId}/conversations/${displayId}/whatsapp/products`,
+        `/api/v1/accounts/${accountId}/conversations/${displayId}/${channel}/products`,
         {
           method: "POST",
           body: JSON.stringify({

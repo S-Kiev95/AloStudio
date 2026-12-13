@@ -20,8 +20,10 @@ from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
-from app.domains.agent.models import AgentThread
+from app.domains.agent import service as agent_service
+from app.domains.agent.models import AgentMessage, AgentThread
 from app.domains.conversations import models as _conversations  # noqa: F401
+from app.domains.polls.models import Poll
 from app.domains.publishing import service as publishing_svc
 from app.domains.publishing.models import Publication, PublishingChannel
 from app.domains.teams import models as _teams  # noqa: F401
@@ -31,6 +33,8 @@ from app.main import app
 pytestmark = pytest.mark.integration
 
 OPENAI = "https://api.openai.com/v1/chat/completions"
+# The most tools OpenAI takes in one request.
+OPENAI_MAX_TOOLS = 128
 ZONE = "America/Montevideo"
 
 
@@ -256,6 +260,92 @@ async def test_without_openai_the_free_help_model_answers(client, db_session, mo
     assert r.json()["message"] == "Servicios de AI temporalmente fuera, intenta mañana."
 
 
+async def test_every_core_tool_exists():
+    names = set((await agent_service._tool_catalog()).names)
+    assert names >= agent_service.CORE_TOOLS
+    assert agent_service.FIND_TOOLS not in names
+
+
+async def test_past_openais_limit_the_agent_finds_the_tools_it_needs(
+    client, db_session, openai, monkeypatch
+):
+    # Every tool fits today; this is what happens once they don't.
+    monkeypatch.setattr(agent_service, "OPENAI_MAX_TOOLS", 30)
+    owner, h = await _seed(db_session, "-find")
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    openai.queue(
+        call("find_tools", {"query": "webhooks"}, "call_1"),
+        call("list_webhooks", {}, "call_2"),
+        say("No tenés webhooks."),
+    )
+
+    r = await client.post(
+        f"{base}/threads", headers=h, json={"content": "¿Qué webhooks tengo?", "timezone": ZONE}
+    )
+    assert r.status_code == 200, r.text
+    chat = r.json()
+    tools = [(i["tool"], i["status"], i["label"]) for i in chat["items"] if i["kind"] == "tool"]
+    assert tools == [
+        ("find_tools", "done", "Buscó herramientas"),
+        ("list_webhooks", "done", "Consultó la cuenta"),
+    ]
+
+    first, second, _third = openai.requests
+    offered = _tool_names(first)
+    assert len(offered) <= 30
+    assert offered[-1] == "find_tools" and "whoami" in offered
+    assert "list_webhooks" not in offered
+    (spec,) = [t for t in first["tools"] if t["function"]["name"] == "find_tools"]
+    assert "list_webhooks" in spec["function"]["description"]
+    (found,) = [m for m in second["messages"] if m["role"] == "tool"]
+    assert "list_webhooks" in found["content"]
+    assert "list_webhooks" in _tool_names(second)
+
+    # The next question in the chat keeps what it added.
+    openai.queue(say("Siguen sin webhooks."))
+    r = await client.post(
+        f"{base}/threads/{chat['id']}/messages", headers=h, json={"content": "¿Y ahora?"}
+    )
+    assert r.status_code == 200, r.text
+    assert "list_webhooks" in _tool_names(openai.requests[-1])
+
+
+async def test_find_tools_by_name_skips_what_the_user_cannot_use(db_session):
+    allowed = ("list_webhooks", "whoami")
+    found = await agent_service._find_tools(
+        {"names": ["list_webhooks", "delete_everything"]}, allowed
+    )
+    assert [t["name"] for t in found["tools"]] == ["list_webhooks"]
+    assert found["unknown"] == ["delete_everything"]
+    nothing = await agent_service._find_tools({"query": "zzz"}, allowed)
+    assert nothing["tools"] == [] and "hint" in nothing
+    # One name as a string, repeated: still found once.
+    once = await agent_service._find_tools({"names": "list_webhooks"}, allowed)
+    assert [t["name"] for t in once["tools"]] == ["list_webhooks"]
+
+
+async def test_find_tools_skips_the_core_and_reads_plurals():
+    allowed = (await agent_service._tool_catalog()).names
+    found = await agent_service._find_tools({"query": "the webhook"}, allowed)
+    names = [t["name"] for t in found["tools"]]
+    assert {"list_webhooks", "create_webhook", "delete_webhook"} <= set(names)
+    assert not set(names) & agent_service.CORE_TOOLS
+
+
+def test_when_the_added_tools_dont_fit_the_newest_best_matches_stay(monkeypatch):
+    monkeypatch.setattr(agent_service, "OPENAI_MAX_TOOLS", 4)
+    allowed = ("a_tool", "best", "list_webhooks", "whoami", "worse", "worst", "z_tool")
+    found = AgentMessage(
+        thread_id=1,
+        role="tool",
+        tool_name="find_tools",
+        content=json.dumps({"tools": [{"name": n} for n in ("best", "worse", "worst")]}),
+    )
+    offered = agent_service._offered_tools(allowed, [found])
+    # whoami is core; two places left, for the best two of the search.
+    assert offered == ("whoami", "worse", "best", "find_tools")
+
+
 async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai):
     owner, h = await _seed(db_session, "-read")
     await _channel(db_session, owner.account)
@@ -289,6 +379,9 @@ async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai
     names = _tool_names(first)
     assert names == sorted(names)
     assert {"list_publication_channels", "create_publication", "send_message"} <= set(names)
+    # An administrator gets every tool, and OpenAI refuses a request with
+    # more than 128: a new tool past that breaks the agent for them.
+    assert len(names) <= OPENAI_MAX_TOOLS
     assert first["parallel_tool_calls"] is False
     assert first["model"] == get_settings().openai_agent_model
     system = first["messages"][0]
@@ -299,6 +392,32 @@ async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai
 
     threads = (await client.get(f"{base}/threads", headers=h)).json()["threads"]
     assert [(t["id"], t["has_pending_action"]) for t in threads] == [(chat["id"], False)]
+
+
+async def test_the_statistics_count_days_in_the_chats_zone(client, db_session, openai):
+    owner, h = await _seed(db_session, "-zone")
+    poll = Poll(account_id=owner.account.id, question="¿Qué curso?", options=["A", "B"])
+    db_session.add(poll)
+    await db_session.flush()
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    # The model leaves the zone out.
+    openai.queue(
+        call("get_survey_stats", {"poll_id": poll.id, "since": "2026-12-01"}, "call_1"),
+        say("Nadie respondió todavía."),
+    )
+
+    r = await client.post(
+        f"{base}/threads", headers=h, json={"content": "¿Cómo va la encuesta?", "timezone": ZONE}
+    )
+    assert r.status_code == 200, r.text
+    assert [i.get("status") for i in r.json()["items"] if i["kind"] == "tool"] == ["done"]
+    _, second = openai.requests
+    (answer,) = [m for m in second["messages"] if m["role"] == "tool"]
+    stats = json.loads(answer["content"])
+    stats = stats.get("result", stats)
+    # Uruguay is UTC-3: its days, and the 1st from its midnight.
+    assert stats["filters"]["utc_offset_minutes"] == -180
+    assert stats["filters"]["since"] == "2026-12-01T03:00:00+00:00"
 
 
 async def test_a_publication_waits_for_confirmation(client, db_session, openai):

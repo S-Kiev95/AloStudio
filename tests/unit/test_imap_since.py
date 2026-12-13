@@ -111,9 +111,55 @@ async def test_a_server_that_stops_answering_is_tried_again_next_poll(monkeypatc
 
     monkeypatch.setattr(imap_fetch, "_connect_and_select", connect)
     channel = SimpleNamespace(
-        id=1, imap_enabled=True, imap_address="imap.example.com", imap_port=993,
-        imap_login="desk", imap_fetch_since=None,
+        id=1,
+        imap_enabled=True,
+        imap_address="imap.example.com",
+        imap_port=993,
+        imap_login="desk",
+        imap_fetch_since=None,
     )
     inbox = SimpleNamespace(channel_type=CHANNEL_TYPE_EMAIL)
     assert await imap_fetch.fetch_inbox_once(None, channel=channel, inbox=inbox) == 0
     assert imap.logged_out
+
+
+async def test_a_connect_timeout_is_retried_once(monkeypatch) -> None:
+    """Gmail drops a connect now and then; one retry hides it."""
+    from types import SimpleNamespace
+
+    from app.domains.email import imap_fetch
+
+    calls = []
+
+    async def flaky(channel):
+        calls.append(1)
+        if len(calls) == 1:
+            raise TimeoutError
+        return "imap"
+
+    async def no_wait(_seconds):
+        return None
+
+    monkeypatch.setattr(imap_fetch, "_connect_and_select", flaky)
+    monkeypatch.setattr(imap_fetch.asyncio, "sleep", no_wait)
+    channel = SimpleNamespace(id=1)
+
+    assert await imap_fetch._connect_with_retry(channel) == "imap"
+    assert len(calls) == 2
+
+
+async def test_a_login_error_is_not_retried(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from app.domains.email import imap_fetch
+
+    calls = []
+
+    async def bad_login(channel):
+        calls.append(1)
+        raise RuntimeError("IMAP login failed")
+
+    monkeypatch.setattr(imap_fetch, "_connect_and_select", bad_login)
+
+    assert await imap_fetch._connect_with_retry(SimpleNamespace(id=1)) is None
+    assert len(calls) == 1

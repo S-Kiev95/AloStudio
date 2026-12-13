@@ -352,6 +352,7 @@ async def test_whatsapp_templates_list_and_send(mcp_session):
         async with Client(build_server()) as client:
             listed = _body(await client.call_tool("list_whatsapp_templates", {"inbox_id": inbox.id}))
             assert [(t["name"], t["variables"]) for t in listed["templates"]] == [("recordatorio", 2)]
+            assert listed["templates"][0]["opens_form"] is False
             conv = _body(
                 await client.call_tool(
                     "create_conversation", {"inbox_id": inbox.id, "contact_id": contact.id}

@@ -3,8 +3,9 @@ that :func:`app.domains.whatsapp.templates.send_template_message` expects.
 
 Focused port of ``Whatsapp::TemplateProcessorService``: name + language, the
 header (its ``{{1}}`` or its image / video / document) and the body
-``{{1}},{{2}}`` parameters. Buttons and named parameters are a follow-up
-(they'd extend :func:`_build_components`).
+``{{1}},{{2}}`` parameters and the quick-reply buttons' payloads (what the
+contact's tap sends back). Named parameters are a follow-up (they'd extend
+:func:`_build_components`).
 
 ``template_params`` (stored on ``message.additional_attributes['template_params']``
 by ``create_message``) is expected to look like::
@@ -15,7 +16,10 @@ by ``create_message``) is expected to look like::
                                      "media_type": "image"}}}
 
 ``header`` is ``{"1": "…"}`` for a text header instead; ``media_name`` is the
-file name a document header shows.
+file name a document header shows. ``buttons`` maps a quick-reply button's
+position among the template's buttons to its payload: ``{"0": "poll:5:0"}``.
+A FLOW button (it opens a WhatsApp form) always gets its ``flow`` component,
+with Meta's default token: the form's answers name the form by themselves.
 
 We validate the template exists + is APPROVED in the channel's synced
 ``message_templates`` before sending, so a stale/unknown name doesn't fire a
@@ -95,7 +99,46 @@ def _build_components(template_params: dict[str, Any]) -> list[dict[str, Any]]:
     body = processed.get("body")
     if isinstance(body, dict) and (params := _text_params(body)):
         components.append({"type": "body", "parameters": params})
+    buttons = processed.get("buttons")
+    if isinstance(buttons, dict):
+        for index in sorted(buttons, key=_order):
+            payload = str(buttons[index] or "").strip()
+            if payload:
+                components.append(
+                    {
+                        "type": "button",
+                        "sub_type": "quick_reply",
+                        "index": str(index),
+                        "parameters": [{"type": "payload", "payload": payload}],
+                    }
+                )
     return components
+
+
+def _buttons(template: dict[str, Any]) -> list[Any]:
+    for comp in template.get("components") or []:
+        if isinstance(comp, dict) and str(comp.get("type", "")).upper() == "BUTTONS":
+            return list(comp.get("buttons") or [])
+    return []
+
+
+def flow_buttons(template: dict[str, Any]) -> list[int]:
+    """Positions of the template's FLOW buttons (each opens a form)."""
+    return [
+        i
+        for i, b in enumerate(_buttons(template))
+        if isinstance(b, dict) and str(b.get("type", "")).upper() == "FLOW"
+    ]
+
+
+def quick_replies(template: dict[str, Any]) -> list[tuple[int, str]]:
+    """The template's quick-reply buttons as ``(position, text)``; the
+    position counts every button, as Meta's ``index`` does."""
+    return [
+        (i, str(b.get("text") or ""))
+        for i, b in enumerate(_buttons(template))
+        if isinstance(b, dict) and str(b.get("type", "")).upper() == "QUICK_REPLY"
+    ]
 
 
 def process_template_params(
@@ -116,12 +159,23 @@ def process_template_params(
     language = template_params.get("language") or template_params.get(
         "lang_code"
     )
-    if _find_template(message_templates, name, language) is None:
+    template = _find_template(message_templates, name, language)
+    if template is None:
         return None
+    components = _build_components(template_params)
+    for index in flow_buttons(template):
+        components.append(
+            {
+                "type": "button",
+                "sub_type": "flow",
+                "index": str(index),
+                "parameters": [{"type": "action", "action": {"flow_token": "unused"}}],
+            }
+        )
     return {
         "name": name,
         "lang_code": language,
-        "parameters": _build_components(template_params),
+        "parameters": components,
     }
 
 
@@ -144,6 +198,8 @@ find_approved_template = _find_template
 __all__ = [
     "FILE_HEADERS",
     "find_approved_template",
+    "flow_buttons",
     "header_format",
     "process_template_params",
+    "quick_replies",
 ]

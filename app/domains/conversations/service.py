@@ -1106,6 +1106,25 @@ async def create_message(
         additional_attrs["template_params"] = params.template_params
 
     content_attrs = dict(params.content_attributes or {})
+    if "quick_replies" in content_attrs:
+        # F21: buttons under an Instagram text; refused here, not by Meta.
+        from app.domains.instagram.quick_replies import normalize as normalize_quick_replies
+
+        content_attrs["quick_replies"] = normalize_quick_replies(
+            content_attrs["quick_replies"], content=params.content
+        )
+    if "instagram_cards" in content_attrs:
+        # F21: cards or a carousel on Instagram (a generic template).
+        from app.domains.instagram.cards import normalize as normalize_cards
+
+        content_attrs["instagram_cards"] = normalize_cards(content_attrs["instagram_cards"])
+    if "instagram_buttons" in content_attrs:
+        # F21: buttons inside an Instagram message (a button template).
+        from app.domains.instagram.buttons import normalize as normalize_buttons
+
+        content_attrs["instagram_buttons"] = normalize_buttons(
+            content_attrs["instagram_buttons"], content=params.content
+        )
     if params.external_created_at is not None:
         content_attrs["external_created_at"] = params.external_created_at.isoformat()
 
@@ -1514,6 +1533,52 @@ async def _maybe_send_outbound_whatsapp(
                 )
                 return
 
+        # A form (F20) goes out as a message whose button opens it.
+        form = (message.content_attributes or {}).get("whatsapp_form")
+        if (
+            isinstance(form, dict)
+            and not template_params
+            and channel.provider == WHATSAPP_PROVIDER_CLOUD
+        ):
+            from app.domains.forms.service import interactive_for as form_interactive
+            from app.domains.whatsapp.cloud_provider import (
+                send_interactive_message_cloud,
+            )
+
+            interactive = form_interactive(form)
+            if interactive is not None:
+                await send_interactive_message_cloud(
+                    session,
+                    channel=channel,
+                    message=message,
+                    to_phone=to_phone,
+                    interactive=interactive,
+                )
+                return
+
+        # A poll (F20) goes out as reply buttons or a list.
+        poll = (message.content_attributes or {}).get("whatsapp_poll")
+        if (
+            isinstance(poll, dict)
+            and not template_params
+            and channel.provider == WHATSAPP_PROVIDER_CLOUD
+        ):
+            from app.domains.polls.service import interactive_for as poll_interactive
+            from app.domains.whatsapp.cloud_provider import (
+                send_interactive_message_cloud,
+            )
+
+            interactive = poll_interactive(poll)
+            if interactive is not None:
+                await send_interactive_message_cloud(
+                    session,
+                    channel=channel,
+                    message=message,
+                    to_phone=to_phone,
+                    interactive=interactive,
+                )
+                return
+
         if template_params:
             from app.domains.usage.limits import limit_reached
 
@@ -1693,6 +1758,8 @@ async def _maybe_send_outbound_instagram(
     from app.domains.inboxes.models import InstagramChannel
     from app.domains.instagram.sender import (
         send_attachment_message_instagram,
+        send_cards_instagram,
+        send_products_instagram,
         send_text_message_instagram,
     )
 
@@ -1744,8 +1811,25 @@ async def _maybe_send_outbound_instagram(
                 to_igsid=str(ci.source_id),
                 attachment=att,
             )
-        if (message.content or "").strip():
+        # F21: catalogue products go as Meta's product template; the
+        # content is only the inbox's summary of them.
+        if (message.content_attributes or {}).get("instagram_products"):
+            await send_products_instagram(
+                session,
+                channel=channel,
+                message=message,
+                to_igsid=str(ci.source_id),
+            )
+        elif (message.content or "").strip():
             await send_text_message_instagram(
+                session,
+                channel=channel,
+                message=message,
+                to_igsid=str(ci.source_id),
+            )
+        # F21: cards go after the text; a template has no text of its own.
+        if (message.content_attributes or {}).get("instagram_cards"):
+            await send_cards_instagram(
                 session,
                 channel=channel,
                 message=message,

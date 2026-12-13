@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from logging.config import fileConfig
+from typing import Any
 
-from sqlalchemy import pool
+from sqlalchemy import JSON, pool
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlmodel import SQLModel
@@ -33,6 +35,23 @@ def _url() -> str:
     return get_settings().database_url
 
 
+def _compare_server_default(
+    context: object,
+    inspected_column: object,
+    metadata_column: Any,
+    inspected_default: str | None,
+    metadata_default: object,
+    rendered_metadata_default: str | None,
+) -> bool | None:
+    """Alembic compares defaults by asking Postgres ``SELECT a = b``, and the
+    plain ``json`` type has no ``=``: the whole check used to crash on it.
+    For those columns compare the text instead; None = Alembic's own way."""
+    if not isinstance(metadata_column.type, JSON) or isinstance(metadata_column.type, JSONB):
+        return None
+    norm = lambda value: (value or "").split("::")[0].strip("'\" ")  # noqa: E731
+    return norm(inspected_default) != norm(rendered_metadata_default)
+
+
 def run_migrations_offline() -> None:
     context.configure(
         url=_url(),
@@ -40,7 +59,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
-        compare_server_default=True,
+        compare_server_default=_compare_server_default,
     )
     with context.begin_transaction():
         context.run_migrations()
@@ -51,7 +70,7 @@ def do_run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         compare_type=True,
-        compare_server_default=True,
+        compare_server_default=_compare_server_default,
     )
     with context.begin_transaction():
         context.run_migrations()

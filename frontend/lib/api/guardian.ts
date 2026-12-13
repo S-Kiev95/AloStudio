@@ -63,3 +63,37 @@ export function useRunGuardianReport() {
     onSuccess: () => qc.invalidateQueries({ queryKey: KEY }),
   });
 }
+
+export type GuardianActionKind = "restore_test" | "restart" | "clear_queue";
+
+export type GuardianActionStatus =
+  | "pending"
+  | "running"
+  | "done"
+  | "failed"
+  | "cancelled"
+  | "expired";
+
+export type GuardianAction = {
+  id: number;
+  kind: GuardianActionKind;
+  /** The service for a restart (backend, worker, panel); empty otherwise. */
+  target: string;
+  status: GuardianActionStatus;
+  created_at: string | null;
+  confirmed_at: string | null;
+  finished_at: string | null;
+  result: string;
+};
+
+/** What the owner asked the Guardian to do on Telegram (etapa 4). */
+export function useGuardianActions() {
+  return useQuery({
+    queryKey: ["guardian-actions"],
+    queryFn: () =>
+      apiFetch<{ enabled: boolean; payload: GuardianAction[] }>(
+        "/api/v1/installation/guardian/actions",
+      ),
+    retry: false,
+  });
+}

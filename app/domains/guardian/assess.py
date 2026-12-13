@@ -81,6 +81,10 @@ def _errors(loki: dict[str, Any], findings: list[dict[str, str]]) -> None:
         _add(findings, STATUS_WATCH, f"{ssh:.0f} intentos fallidos de entrar por SSH.")
 
 
+# The restore test runs on the 1st of each month.
+TEST_MAX_DAYS = 35
+
+
 def _backups(backups: dict[str, Any], findings: list[dict[str, str]]) -> None:
     if not backups.get("configured"):
         return
@@ -94,6 +98,18 @@ def _backups(backups: dict[str, Any], findings: list[dict[str, str]]) -> None:
         _add(findings, STATUS_PROBLEM, "No hay ningún respaldo terminado en el registro.")
     elif hours > 26:
         _add(findings, STATUS_PROBLEM, f"El último respaldo bueno es de hace {hours:.0f} horas.")
+    test = backups.get("restore_test") or {}
+    if test.get("failed_after_last_ok"):
+        _add(findings, STATUS_PROBLEM, "La última prueba de restauración falló.")
+    days = test.get("days_since_ok")
+    if days is None:
+        _add(findings, STATUS_WATCH, "Todavía no hay ninguna prueba de restauración buena.")
+    elif days > TEST_MAX_DAYS:
+        _add(
+            findings,
+            STATUS_WATCH,
+            f"La última prueba de restauración buena es de hace {days:.0f} días.",
+        )
 
 
 def assess(facts: dict[str, Any]) -> tuple[str, list[dict[str, str]]]:

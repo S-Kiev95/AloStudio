@@ -51,9 +51,8 @@ Deferred:
     attach the media with the right ``file_type`` but skip the extra calls.
   * ``update_attachment_file_type`` — Rails re-derives ``share`` /
     ``story_mention`` into a concrete type from the downloaded content-type.
-  * Story replies (``message.reply_to.story``).
-  * Reactions.
-  * Postbacks / quick_replies — same as Messenger.
+  * Reactions — F21, :mod:`app.domains.instagram.reactions`.
+  * Postbacks — same as Messenger. Quick replies are read (F21).
   * Watermark-based bulk read (``messaging.read.watermark`` to mark
     every message before T as read).
 """
@@ -77,6 +76,7 @@ from app.domains.conversations.ad_referral import (
 )
 from app.domains.conversations.models import (
     MESSAGE_STATUS_READ,
+    MESSAGE_TYPE_OUTGOING,
     Attachment,
     Conversation,
     Message,
@@ -96,6 +96,7 @@ from app.domains.inboxes.models import (
     Inbox,
     InstagramChannel,
 )
+from app.domains.instagram import buttons, quick_replies
 from app.domains.instagram.graph import fetch_contact_name, graph_host
 from app.domains.instagram.media import (
     delete_stored_ig_media,
@@ -249,6 +250,36 @@ async def _build_ig_attachments(
     return specs, content_fallback
 
 
+STORY_REPLY_KEY = "story_reply"
+
+
+async def _story_reply(
+    *, account_id: int, message_block: dict[str, Any], mid: str
+) -> tuple[dict[str, Any] | None, _AttachmentSpec | None]:
+    """``(content_attributes["story_reply"], the story's copy)`` for a reply
+    to a story (``message.reply_to.story``), or ``(None, None)``. A story
+    already gone, or that can't be fetched, is still named as one."""
+    reply_to = message_block.get("reply_to")
+    story = reply_to.get("story") if isinstance(reply_to, dict) else None
+    if not isinstance(story, dict):
+        return None, None
+    info: dict[str, Any] = {"id": str(story.get("id") or "")}
+    url = str(story.get("url") or "")
+    stored = (
+        await download_and_store_ig_media(account_id=account_id, url=url, key_hint=f"{mid}:story")
+        if url
+        else None
+    )
+    if stored is None:
+        info["unavailable"] = True
+        return info, None
+    return info, _AttachmentSpec(
+        file_type="ig_story",
+        external_url=stored["external_url"],
+        extension=stored["extension"],
+    )
+
+
 # ---------------------------------------------------------------------------
 # Channel resolution
 # ---------------------------------------------------------------------------
@@ -258,9 +289,7 @@ async def _resolve_channel(
     """Look up the InstagramChannel + Inbox by IG id."""
     channel = (
         await session.exec(
-            select(InstagramChannel).where(
-                InstagramChannel.instagram_id == instagram_id
-            )
+            select(InstagramChannel).where(InstagramChannel.instagram_id == instagram_id)
         )
     ).first()
     if channel is None:
@@ -418,16 +447,12 @@ async def _process_unsent_event(
     ).first()
     if msg is None:
         return None
-    attachments = await session.exec(
-        select(Attachment).where(Attachment.message_id == msg.id)
-    )
+    attachments = await session.exec(select(Attachment).where(Attachment.message_id == msg.id))
     for attachment in attachments.all():
         if attachment.external_url:
             await delete_stored_ig_media(attachment.external_url)
         await session.delete(attachment)
-    return await soft_delete_message(
-        session, message=msg, deleted_content=UNSENT_CONTENT
-    )
+    return await soft_delete_message(session, message=msg, deleted_content=UNSENT_CONTENT)
 
 
 # ---------------------------------------------------------------------------
@@ -475,7 +500,21 @@ async def process_instagram_webhook(
                     )
                 )
                 continue
+            if "reaction" in event:
+                # F21: a reaction lands on the message it names.
+                from app.domains.instagram import reactions
+
+                await reactions.apply_incoming(session, inbox=inbox, event=event)
+                continue
             message_block = event.get("message")
+            if not isinstance(message_block, dict):
+                # F21: a tap on a button inside one of our messages.
+                message_block = buttons.message_from_postback(event)
+                sender_id = str((event.get("sender") or {}).get("id") or "")
+                if isinstance(message_block, dict) and sender_id == ig_id:
+                    # The account itself tapped a button in another
+                    # business's message: its own message, like an echo.
+                    message_block["is_echo"] = True
             if not isinstance(message_block, dict):
                 continue
             msg = await _process_message_event(
@@ -489,6 +528,29 @@ async def process_instagram_webhook(
                 out.append(msg)
 
     return out
+
+
+async def _we_offered(
+    session: AsyncSession, conversation_id: int | None, payload: str, instagram_id: str
+) -> bool:
+    """Whether one of our recent messages here offered that reply button,
+    or it is one of our ice breakers or menu options."""
+    from app.domains.instagram import profile
+
+    if profile.is_ours(payload, instagram_id):
+        return True
+    rows = (
+        await session.exec(
+            select(Message.content_attributes)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.message_type == MESSAGE_TYPE_OUTGOING,
+            )
+            .order_by(Message.id.desc())  # type: ignore[union-attr]
+            .limit(50)
+        )
+    ).all()
+    return any(buttons.offered(attrs, payload) for attrs in rows)
 
 
 async def _process_message_event(
@@ -505,26 +567,18 @@ async def _process_message_event(
         return None
 
     if message_block.get("is_deleted"):
-        return await _process_unsent_event(
-            session, account_id=channel.account_id, mid=str(mid)
-        )
+        return await _process_unsent_event(session, account_id=channel.account_id, mid=str(mid))
 
     is_echo = bool(message_block.get("is_echo"))
     # Our own send coming back: the send records it. Storing it here too
     # would race that send for the same ``source_id``.
-    if is_echo and str(message_block.get("app_id") or "") == str(
-        get_settings().meta_app_id or "-"
-    ):
+    if is_echo and str(message_block.get("app_id") or "") == str(get_settings().meta_app_id or "-"):
         return None
     sender_block = event.get("sender") or {}
     recipient_block = event.get("recipient") or {}
 
     # Echoes: IGSID lives in ``recipient``. Inbound: in ``sender``.
-    igsid = (
-        recipient_block.get("id")
-        if is_echo
-        else sender_block.get("id")
-    )
+    igsid = recipient_block.get("id") if is_echo else sender_block.get("id")
     igsid = str(igsid or "")
     if not igsid:
         return None
@@ -543,9 +597,7 @@ async def _process_message_event(
 
     body = str(message_block.get("text") or "")
     if not body and _all_ig_attachments_unsupported(message_block):
-        log.info(
-            "instagram.inbound.skip reason=unsupported_attachments mid=%s", mid
-        )
+        log.info("instagram.inbound.skip reason=unsupported_attachments mid=%s", mid)
         return None
 
     # Resolve the media before touching the DB: an event that yields neither
@@ -555,15 +607,20 @@ async def _process_message_event(
         message_block=message_block,
         mid=str(mid),
     )
+    # F21: a reply to one of the account's stories. Meta deletes the story
+    # after 24 h, so a copy is kept with the message.
+    story_reply, story_attachment = await _story_reply(
+        account_id=channel.account_id, message_block=message_block, mid=str(mid)
+    )
+    if story_attachment is not None:
+        attachments = [story_attachment, *attachments]
     if not body and not content_fallback and not attachments:
         # Rails would land an empty row here; an empty bubble is worse than
         # no bubble, and the unhandled_attachment log above names the shape.
         log.info("instagram.inbound.skip reason=nothing_to_store mid=%s", mid)
         return None
 
-    contact = await find_or_create_ig_contact(
-        session, account_id=channel.account_id, igsid=igsid
-    )
+    contact = await find_or_create_ig_contact(session, account_id=channel.account_id, igsid=igsid)
     await _name_contact(session, contact=contact, channel=channel, igsid=igsid)
     await enqueue_first_fetch(contact)
     contact_inbox = await ContactInboxBuilder(
@@ -572,20 +629,41 @@ async def _process_message_event(
         inbox=inbox,
         source_id=igsid,
     ).perform()
-    conversation = await find_or_create_ig_conversation(
-        session, contact_inbox=contact_inbox
-    )
+    conversation = await find_or_create_ig_conversation(session, contact_inbox=contact_inbox)
     # Ad attribution — only on genuine inbound; an echo is our own outgoing
     # message coming back and never carries a referral.
-    if not is_echo and stamp_conversation(
-        conversation, parse_messenger_referral(event)
-    ):
+    if not is_echo and stamp_conversation(conversation, parse_messenger_referral(event)):
         session.add(conversation)
         from app.domains.crm.origin import stamp_from_referral
 
         await stamp_from_referral(session, conversation)
 
     message_type = "outgoing" if is_echo else "incoming"
+    content_attributes: dict[str, Any] | None = None
+    if is_echo:
+        # Someone else on the account already sent it; don't send it again.
+        content_attributes = {"external_echo": True}
+    else:
+        # F21: the contact tapped one of our quick replies.
+        tapped = quick_replies.answer_from_event(message_block)
+        if tapped is not None:
+            content_attributes = {quick_replies.ANSWER_KEY: tapped}
+        postback = message_block.get(buttons.ANSWER_KEY)
+        if isinstance(postback, dict):
+            content_attributes = {buttons.ANSWER_KEY: postback}
+            if not await _we_offered(
+                session,
+                conversation.id,
+                str(postback.get("payload") or ""),
+                str(channel.instagram_id),
+            ):
+                # Not a button of ours: the account itself tapped one in
+                # another business's message, and Meta tells it too, with
+                # the same shape as a customer's tap. Its own message.
+                message_type = "outgoing"
+                content_attributes = {"external_echo": True}
+    if story_reply is not None:
+        content_attributes = {**(content_attributes or {}), STORY_REPLY_KEY: story_reply}
 
     try:
         # A savepoint, so losing the race below rolls back only this insert
@@ -599,8 +677,7 @@ async def _process_message_event(
                     message_type=message_type,
                     source_id=str(mid),
                     attachments=attachments or None,
-                    # Someone else on the account already sent it; don't send it again.
-                    content_attributes={"external_echo": True} if is_echo else None,
+                    content_attributes=content_attributes,
                 ),
                 user_id=None,
             )

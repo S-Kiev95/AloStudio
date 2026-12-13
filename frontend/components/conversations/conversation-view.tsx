@@ -23,6 +23,7 @@ import {
   useDiscardConversationDraft,
   useMarkSeen,
   useDeleteMessage,
+  useReactToMessage,
   useMessages,
   usePendingMessages,
   useSendMessage,
@@ -38,6 +39,7 @@ import { ConversationActions } from "./conversation-actions";
 import { ConversationParticipants } from "./conversation-participants";
 import { EmailComposer } from "./email-composer";
 import { EmailMessage } from "./email-message";
+import { ApiError } from "@/lib/api/errors";
 import { useInboxPanels } from "./inbox-shell";
 import { MessageBubble, PendingMessageBubble } from "./message-bubble";
 import { MessageComposer } from "./message-composer";
@@ -159,6 +161,22 @@ export function ConversationView({
   const closing = useClosingSettings(accountId);
   const [closingOpen, setClosingOpen] = useState(false);
   const del = useDeleteMessage(accountId, displayId);
+  const react = useReactToMessage(accountId, displayId);
+  const [reactError, setReactError] = useState<{ id: number; text: string } | null>(null);
+
+  function handleReact(id: number, emoji: string) {
+    setReactError(null);
+    react.mutate(
+      { messageId: id, emoji },
+      {
+        onError: (err) =>
+          setReactError({
+            id,
+            text: err instanceof ApiError ? err.message : t("conversations.bubble.reactFailed"),
+          }),
+      },
+    );
+  }
   const sendDraft = useSendMessage(accountId, displayId);
   const discardDraft = useDiscardConversationDraft(accountId, displayId);
   const mcpDraft = conv.data?.additional_attributes?.mcp_draft ?? null;
@@ -196,6 +214,7 @@ export function ConversationView({
   // thread you scan rather than scroll.
   const isEmail = conv.data?.meta?.channel === "Channel::Email";
   const isWhatsapp = conv.data?.meta?.channel === "Channel::Whatsapp";
+  const isInstagram = conv.data?.meta?.channel === "Channel::Instagram";
   const subject = conv.data?.additional_attributes?.mail_subject ?? null;
 
   // The chat follows the newest message, unless the agent scrolled up to
@@ -489,6 +508,8 @@ export function ConversationView({
                     message={m}
                     contactName={conv.data?.meta?.sender?.name}
                     onDelete={handleDelete}
+                    onReact={isInstagram ? handleReact : undefined}
+                    reactError={reactError?.id === m.id ? reactError.text : null}
                   />
                 </div>
               ),

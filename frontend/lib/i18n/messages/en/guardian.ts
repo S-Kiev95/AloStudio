@@ -1,5 +1,5 @@
 export const guardian = {
-  intro: "A daily report on the server: whether the app, the database and Redis answered, how disk, memory and CPU are doing, and which errors repeated. It only reads; it changes nothing.",
+  intro: "A daily report on the server: whether the app, the database and Redis answered, how disk, memory and CPU are doing, and which errors repeated. It only changes something when you ask on Telegram and confirm.",
   operatorOnly: "Only the installation's operator can see this screen.",
   loadFailed: "Couldn't load the reports.",
   runNow: "Generate now",
@@ -27,5 +27,23 @@ export const guardian = {
     http5xx: "5xx errors",
     tracebacks: "Unhandled errors",
     ssh: "SSH attempts",
+  },
+  actions: {
+    title: "Actions asked on Telegram",
+    empty: "No action has been asked yet.",
+    off: "Actions are off on this server (GUARDIAN_ACTIONS_ENABLED).",
+    kind: {
+      restore_test: "Test the restore",
+      restart: "Restart the {target}",
+      clear_queue: "Clear the queue",
+    },
+    status: {
+      pending: "Waiting for confirmation",
+      running: "Running",
+      done: "Done",
+      failed: "Failed",
+      cancelled: "Cancelled",
+      expired: "Expired",
+    },
   },
 };

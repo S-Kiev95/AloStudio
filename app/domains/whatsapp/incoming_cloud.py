@@ -972,7 +972,26 @@ async def _process_value(
             reply = permission_reply(msg)
             if reply is not None:
                 body, call_attrs = reply
-        content_attributes = order_attrs or call_attrs
+        # A tap on a poll's button or list row, or on the quick-reply button
+        # of a template that carried a poll (F20).
+        poll_attrs: dict[str, Any] | None = None
+        if msg_type in ("interactive", "button") and call_attrs is None:
+            from app.domains.polls.service import answer_from_message
+
+            answer = answer_from_message(msg)
+            if answer is not None:
+                body, poll_attrs = answer
+        # A finished form (F20): Meta's ``nfm_reply`` with the answers.
+        form_attrs: dict[str, Any] | None = None
+        if msg_type == "interactive" and call_attrs is None and poll_attrs is None:
+            from app.domains.forms.service import response_from_message
+
+            response = await response_from_message(
+                session, account_id=channel.account_id, msg=msg
+            )
+            if response is not None:
+                body, form_attrs = response
+        content_attributes = order_attrs or call_attrs or poll_attrs or form_attrs
         if not (body or media_caption or attachments or content_attributes):
             # Nothing the panel can draw (a poll, a view-once photo, a Flows
             # reply, a file that didn't download): a note says something came.
@@ -1014,6 +1033,14 @@ async def _process_value(
             await open_opportunity_for_order(
                 session, message=inserted, conversation=conversation
             )
+        if poll_attrs is not None:
+            from app.domains.polls.service import record_answer
+
+            await record_answer(session, message=inserted, conversation=conversation)
+        if form_attrs is not None:
+            from app.domains.forms.service import record_response
+
+            await record_response(session, message=inserted, conversation=conversation)
         out.append(inserted)
 
     return out

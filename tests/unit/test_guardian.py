@@ -92,9 +92,36 @@ def test_backups_from_the_script_log(tmp_path) -> None:
     assert backups["hours_since_ok"] == 32.3
     status, findings = assess({"unavailable": [], "backups": backups})
     assert status == "problem"
-    assert len(findings) == 2
+    # The failure, the 32 h without a good one, and no restore test yet.
+    assert len(findings) == 3
     assert read_backups("", now) == {"configured": False}
     assert read_backups(str(tmp_path / "missing.log"), now)["readable"] is False
+
+
+def test_the_monthly_restore_test_is_read_apart(tmp_path) -> None:
+    log = tmp_path / "respaldo.log"
+    log.write_text(
+        "2026-11-01 05:00:00 prueba: empieza (staging)\n"
+        "2026-11-01 05:02:00 prueba: termina bien\n"
+        "2026-12-01 05:00:00 prueba: empieza (staging)\n"
+        "2026-12-01 05:01:00 prueba: FALLA: 2 conteos no coinciden\n"
+        "2026-12-10 03:31:00 termina bien\n",
+        encoding="utf-8",
+    )
+
+    backups = read_backups(str(log), datetime(2026, 12, 10, 12, 0))
+
+    test = backups["restore_test"]
+    assert test["failed_after_last_ok"] is True
+    assert test["days_since_ok"] > 35
+    # A test line is not a backup: the backup itself is fine.
+    assert backups["failed_after_last_ok"] is False
+    assert backups["hours_since_ok"] < 9
+    status, findings = assess({"unavailable": [], "backups": backups})
+    assert status == "problem"
+    texts = [f["text"] for f in findings]
+    assert "La última prueba de restauración falló." in texts
+    assert any("hace 39 días" in t for t in texts)
 
 
 def test_backup_times_are_the_servers_local_time(tmp_path) -> None:
@@ -108,3 +135,28 @@ def test_backup_times_are_the_servers_local_time(tmp_path) -> None:
     backups = read_backups(str(log), datetime.now(UTC))
 
     assert 0 <= backups["hours_since_ok"] < 0.1
+
+
+async def test_the_report_goes_to_telegram_only_when_configured(monkeypatch) -> None:
+    import httpx
+    import respx
+
+    from app.core.config import get_settings
+    from app.domains.guardian.models import GuardianReport
+    from app.domains.guardian.service import send_to_telegram
+
+    report = GuardianReport(status="watch", summary="Un corte de 2 min.")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "guardian_telegram_bot_token", "")
+    assert await send_to_telegram(report) is False
+
+    monkeypatch.setattr(settings, "guardian_telegram_bot_token", "123:abc")
+    monkeypatch.setattr(settings, "guardian_telegram_chat_id", "42")
+    with respx.mock:
+        route = respx.post("https://api.telegram.org/bot123:abc/sendMessage").mock(
+            return_value=httpx.Response(200, json={"ok": True})
+        )
+        assert await send_to_telegram(report) is True
+    body = route.calls[0].request.read().decode()
+    assert '"chat_id":"42"' in body.replace(" ", "")
+    assert "Para mirar" in body and "Un corte de 2 min." in body

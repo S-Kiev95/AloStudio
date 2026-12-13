@@ -15,9 +15,13 @@ attachment per message**, so each becomes its own send, and it downloads
 link (:func:`~app.domains.conversations.attachments_router.public_attachment_url`)
 rather than the internal object-store URL.
 
+A person's reply sent more than 24 h after the contact's last message
+(and within 7 days) goes with the ``HUMAN_AGENT`` tag (F21, step 9):
+Meta's only way past the 24-hour window on Instagram. It needs the
+"Human Agent" permission on the Meta app; without it Meta refuses the send
+and the message shows why. Never for the AI or automations.
+
 Deferred:
-  * ``HUMAN_AGENT`` tag toggle — gated by an installation feature flag
-    (Phase 9 admin config).
   * ``appsecret_proof`` HMAC signing — production hardening (Phase 9).
   * The legacy IG-via-FB-page send path
     (``Channel::FacebookPage.instagram_id``) — sub-phase 5e.6.
@@ -27,14 +31,23 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+from sqlalchemy import func
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.domains.conversations.models import Attachment, Message
+from app.domains.conversations.models import (
+    MESSAGE_TYPE_INCOMING,
+    SENDER_TYPE_USER,
+    Attachment,
+    Message,
+)
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import InstagramChannel
+from app.domains.instagram import buttons, cards, quick_replies
 from app.domains.instagram.graph import graph_base, meta_error_text
 
 log = logging.getLogger(__name__)
@@ -63,9 +76,48 @@ def _api_url(channel: InstagramChannel) -> str:
     return f"{graph_base()}/me/messages?access_token={channel.access_token}"
 
 
+async def _channel_api_url(session: AsyncSession, channel: InstagramChannel) -> str:
+    """:func:`_api_url` on the channel's own host: an Instagram-Login
+    channel sends through ``graph.instagram.com``. Nothing set it on the
+    send path, so those channels sent to the Facebook host and failed."""
+    from app.domains.instagram.graph import graph_host
+    from app.domains.instagram.publishing_service import _graph_host_for_channel
+
+    with graph_host(await _graph_host_for_channel(session, channel)):
+        return _api_url(channel)
+
+
 def _send_attachment_type(file_type: str) -> str:
     """Rails' ``attachment_type`` — anything Meta doesn't know is a file."""
     return file_type if file_type in _IG_SEND_TYPES else "file"
+
+
+STANDARD_WINDOW = timedelta(hours=24)
+HUMAN_AGENT_WINDOW = timedelta(days=7)
+
+
+async def human_agent_tag(session: AsyncSession, message: Message) -> dict[str, Any]:
+    """``{"messaging_type": "MESSAGE_TAG", "tag": "HUMAN_AGENT"}`` for a
+    person's reply between 24 h and 7 days after the contact last wrote;
+    ``{}`` otherwise (inside 24 h no tag is needed, past 7 days none helps)."""
+    if message.sender_type != SENDER_TYPE_USER or message.conversation_id is None:
+        return {}
+    last = (
+        await session.exec(
+            select(func.max(Message.created_at)).where(
+                Message.conversation_id == message.conversation_id,
+                Message.message_type == MESSAGE_TYPE_INCOMING,
+            )
+        )
+    ).one()
+    if last is None:
+        return {}
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+    age = datetime.now(UTC) - last
+    if STANDARD_WINDOW < age <= HUMAN_AGENT_WINDOW:
+        return {"messaging_type": "MESSAGE_TAG", "tag": "HUMAN_AGENT"}
+    return {}
 
 
 async def _post_send(
@@ -82,9 +134,11 @@ async def _post_send(
     ``process_response`` stamps ``source_id`` on every successful send, so a
     message with attachments ends up carrying the last mid.
     """
+    url = await _channel_api_url(session, channel)
+    body = {**body, **await human_agent_tag(session, message)}
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
-            resp = await client.post(_api_url(channel), json=body)
+            resp = await client.post(url, json=body)
     except (httpx.RequestError, httpx.TimeoutException) as exc:
         log.warning(
             "instagram.send.transport_error channel_id=%s err=%s",
@@ -161,9 +215,15 @@ async def send_text_message_instagram(
         "recipient": {"id": to_igsid},
         "message": {"text": message.content or ""},
     }
-    return await _post_send(
-        session, channel=channel, message=message, body=body
-    )
+    # F21: buttons inside the message (a button template) replace the text.
+    inside = (message.content_attributes or {}).get(buttons.KEY)
+    if isinstance(inside, list) and inside:
+        body["message"] = buttons.for_meta(message.content or "", inside)
+    # F21: options shown as buttons under the text.
+    options = (message.content_attributes or {}).get(quick_replies.KEY)
+    if isinstance(options, list) and options:
+        body["message"]["quick_replies"] = quick_replies.for_meta([str(o) for o in options])
+    return await _post_send(session, channel=channel, message=message, body=body)
 
 
 async def send_attachment_message_instagram(
@@ -184,8 +244,7 @@ async def send_attachment_message_instagram(
         return False
     if attachment.id is None or not attachment.external_url:
         log.warning(
-            "instagram.send.skip reason=attachment_without_blob channel_id=%s "
-            "message_id=%s",
+            "instagram.send.skip reason=attachment_without_blob channel_id=%s message_id=%s",
             channel.id,
             message.id,
         )
@@ -205,9 +264,27 @@ async def send_attachment_message_instagram(
             }
         },
     }
-    return await _post_send(
-        session, channel=channel, message=message, body=body
-    )
+    return await _post_send(session, channel=channel, message=message, body=body)
+
+
+async def send_cards_instagram(
+    session: AsyncSession,
+    *,
+    channel: InstagramChannel,
+    message: Message,
+    to_igsid: str,
+) -> bool:
+    """POST the message's cards (F21, a generic template) to Meta."""
+    if not _can_send(channel, message, to_igsid):
+        return False
+    items = (message.content_attributes or {}).get(cards.KEY)
+    if not isinstance(items, list) or not items:
+        return False
+    body: dict[str, Any] = {
+        "recipient": {"id": to_igsid},
+        "message": cards.for_meta(items),
+    }
+    return await _post_send(session, channel=channel, message=message, body=body)
 
 
 @dataclass
@@ -226,6 +303,44 @@ class PrivateReplyResult:
 
     def __bool__(self) -> bool:
         return self.ok
+
+
+async def send_products_instagram(
+    session: AsyncSession,
+    *,
+    channel: InstagramChannel,
+    message: Message,
+    to_igsid: str,
+) -> bool:
+    """F21: the catalogue products of ``content_attributes["instagram_products"]``
+    as Meta's product template; the message's own text (if any) first."""
+    from app.domains.instagram import products
+
+    spec = (message.content_attributes or {}).get(products.KEY) or {}
+    intro = str(spec.get("body") or "").strip()
+    if intro:
+        await _post_send(
+            session,
+            channel=channel,
+            message=message,
+            body={"recipient": {"id": to_igsid}, "message": {"text": intro}},
+        )
+    template = products.for_meta(spec)
+    if template is None:
+        return False
+    sent = await _post_send(
+        session,
+        channel=channel,
+        message=message,
+        body={"recipient": {"id": to_igsid}, "message": template},
+    )
+    # What this send says about the catalogue being on the account.
+    from app.domains.instagram.graph import PRODUCT_NOT_ON_ACCOUNT_TEXT
+
+    error = (message.content_attributes or {}).get("external_error")
+    if sent or error == PRODUCT_NOT_ON_ACCOUNT_TEXT:
+        await products.remember_link(session, channel.account_id, channel.instagram_id, sent)
+    return sent
 
 
 async def send_private_reply_instagram(
@@ -291,6 +406,8 @@ async def send_private_reply_instagram(
 __all__ = [
     "PrivateReplyResult",
     "send_attachment_message_instagram",
+    "send_cards_instagram",
     "send_private_reply_instagram",
+    "send_products_instagram",
     "send_text_message_instagram",
 ]
