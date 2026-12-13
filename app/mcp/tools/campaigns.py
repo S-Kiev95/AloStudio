@@ -106,6 +106,25 @@ def _for_agent(stats: dict[str, Any], about: str) -> dict[str, Any]:
     }
 
 
+async def _survey(poll_id: int | None, form_id: int | None) -> Poll | WhatsappForm:
+    """The account's poll or form a survey tool was given: one of the two
+    (polls and forms share their tools, so the agent's list stays within
+    OpenAI's 128 tools)."""
+    ctx = current_mcp_context()
+    assert ctx.account.id is not None
+    if (poll_id is None) == (form_id is None):
+        raise ValueError("give poll_id or form_id, one of the two")
+    if poll_id is not None:
+        poll = await ctx.session.get(Poll, poll_id)
+        if poll is None or poll.account_id != ctx.account.id:
+            raise ValueError(f"poll {poll_id} not found in this account")
+        return poll
+    form = await ctx.session.get(WhatsappForm, form_id)
+    if form is None or form.account_id != ctx.account.id:
+        raise ValueError(f"form {form_id} not found in this account")
+    return form
+
+
 def register(mcp: FastMCP) -> None:
     @mcp.tool(name="list_campaigns")
     @requires("read", panel_admin=True)
@@ -142,13 +161,13 @@ def register(mcp: FastMCP) -> None:
         and ``template_params`` for its ``{{1}}``, ``{{2}}``… Meta charges
         each template delivered.
 
-        ``poll_id`` (list_polls) sends the template as that poll: its
+        ``poll_id`` (list_surveys) sends the template as that poll: its
         quick-reply buttons must be the poll's options, in order, and each
-        contact's tap is recorded as their answer (get_poll_results).
+        contact's tap is recorded as their answer (get_survey_results).
 
         A template whose ``opens_form`` is true (list_whatsapp_templates)
         has a button that opens a form; what each contact sends there comes
-        back in get_form_results."""
+        back in get_survey_results."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         if not contact_ids:
@@ -235,147 +254,112 @@ def register(mcp: FastMCP) -> None:
             ),
         }
 
-    @mcp.tool(name="list_polls")
+    @mcp.tool(name="list_surveys")
     @requires("read", panel_admin=True)
-    async def list_polls() -> dict[str, Any]:
-        """The account's WhatsApp polls (a question with buttons or a list,
-        sent from a chat), newest first, with how many contacts answered.
-        ``id`` is the one get_poll_results and get_poll_stats take."""
+    async def list_surveys() -> dict[str, Any]:
+        """The account's WhatsApp polls (one question with buttons or a
+        list, sent from a chat or a campaign) and forms (several questions
+        on one or more pages, opened from a chat message or a template
+        button), newest first: each poll with its options and how many
+        contacts answered, each form with how many questions it has and how
+        many times it was sent back (its questions come with
+        get_survey_results). Their ``id`` is the ``poll_id`` or ``form_id``
+        that get_survey_results and get_survey_stats take."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
-        return {"polls": await poll_service.list_polls(ctx.session, ctx.account.id)}
+        forms = await form_service.list_forms(ctx.session, ctx.account.id)
+        return {
+            "polls": await poll_service.list_polls(ctx.session, ctx.account.id),
+            # Without their questions, so many forms still fit in what the
+            # agent reads of one result.
+            "forms": [
+                {
+                    "id": f["id"],
+                    "title": f["title"],
+                    "question_count": len(f["questions"]),
+                    "responses": f["responses"],
+                    "created_at": f["created_at"],
+                }
+                for f in forms
+            ],
+        }
 
-    @mcp.tool(name="get_poll_results")
+    @mcp.tool(name="get_survey_results")
     @requires("read", panel_admin=True)
-    async def get_poll_results(poll_id: int) -> dict[str, Any]:
-        """How many contacts chose each option of a poll, and who answered
-        what (a contact who answers again replaces their answer)."""
+    async def get_survey_results(
+        poll_id: int | None = None, form_id: int | None = None
+    ) -> dict[str, Any]:
+        """Who answered what in one poll (``poll_id``) or one form
+        (``form_id``); give one of the two. A poll: how many contacts chose
+        each option and each one's answer (a contact who answers again
+        replaces it). A form: every submission (who, when and their answers
+        by question ``key``), newest first, and how many chose each option
+        of its option questions; a contact may send a form more than once."""
         ctx = current_mcp_context()
-        assert ctx.account.id is not None
-        poll = await ctx.session.get(Poll, poll_id)
-        if poll is None or poll.account_id != ctx.account.id:
-            raise ValueError(f"poll {poll_id} not found in this account")
-        return await poll_service.poll_report(ctx.session, poll)
+        survey = await _survey(poll_id, form_id)
+        if isinstance(survey, Poll):
+            return await poll_service.poll_report(ctx.session, survey)
+        return await form_service.form_report(ctx.session, survey)
 
-    @mcp.tool(name="list_forms")
+    @mcp.tool(name="get_survey_stats")
     @requires("read", panel_admin=True)
-    async def list_forms() -> dict[str, Any]:
-        """The account's WhatsApp forms (several questions on one or more
-        pages, opened from a chat message or a template button), newest
-        first, with their questions and how many times they were sent back.
-        ``id`` is the one get_form_results, get_form_stats and
-        get_form_crosstab take."""
-        ctx = current_mcp_context()
-        assert ctx.account.id is not None
-        return {"forms": await form_service.list_forms(ctx.session, ctx.account.id)}
-
-    @mcp.tool(name="get_form_results")
-    @requires("read", panel_admin=True)
-    async def get_form_results(form_id: int) -> dict[str, Any]:
-        """Every submission of a form (who, when and their answers by
-        question ``key``), newest first, and how many chose each option of
-        its option questions. A contact may send a form more than once."""
-        ctx = current_mcp_context()
-        assert ctx.account.id is not None
-        form = await ctx.session.get(WhatsappForm, form_id)
-        if form is None or form.account_id != ctx.account.id:
-            raise ValueError(f"form {form_id} not found in this account")
-        return await form_service.form_report(ctx.session, form)
-
-    @mcp.tool(name="get_poll_stats")
-    @requires("read", panel_admin=True)
-    async def get_poll_stats(
-        poll_id: int,
+    async def get_survey_stats(
+        poll_id: int | None = None,
+        form_id: int | None = None,
         since: str | None = None,
         until: str | None = None,
         source: str | None = None,
         utc_offset_hours: float | None = None,
+        row: str | None = None,
+        column: str | None = None,
     ) -> dict[str, Any]:
-        """A poll's statistics, to explain how it went and recommend what to
+        """The statistics of one poll (``poll_id``) or one form (``form_id``;
+        give one of the two), to explain how it went and recommend what to
         do next: ``funnel`` (per contact, for the sends of the period:
         reached, delivered, read, answered, still ``pending``, and the
         rates in %), ``timing`` (minutes from the send to the answer),
         ``sources`` (chat, each campaign, Instagram: their funnel; an
-        answer belongs to the last send before it), ``questions`` (each
-        option with its count and % of those who answered),
-        ``answers_by_weekday`` (Monday first) and ``answers_by_hour`` (when
+        answer belongs to the last send before it), ``questions``,
+        ``answers_by_weekday`` (Monday first), ``answers_by_hour`` (when
         people answer) and ``activity`` (sends and answers per day, or per
-        week or month when it's long). Each contact has one answer, the last
-        one.
-        ``since`` / ``until`` (ISO 8601, optional; without an offset, in
-        the asker's zone) limit the period;
-        ``source`` (optional) keeps one origin: ``chat``, ``instagram``,
-        ``campaign:<id>`` or ``other`` (answers with no send recorded), as
-        ``sources`` names them. ``utc_offset_hours`` is the zone of the
-        person asking (e.g. -3): days and hours are counted in it.
-        """
-        ctx = current_mcp_context()
-        assert ctx.account.id is not None
-        poll = await ctx.session.get(Poll, poll_id)
-        if poll is None or poll.account_id != ctx.account.id:
-            raise ValueError(f"poll {poll_id} not found in this account")
-        filters = survey_stats.filters_for_agent(since, until, source, utc_offset_hours)
-        stats = await poll_stats.poll_stats(ctx.session, poll, filters, user_locale(ctx.user))
-        return _for_agent(stats, "poll")
-
-    @mcp.tool(name="get_form_stats")
-    @requires("read", panel_admin=True)
-    async def get_form_stats(
-        form_id: int,
-        since: str | None = None,
-        until: str | None = None,
-        source: str | None = None,
-        utc_offset_hours: float | None = None,
-    ) -> dict[str, Any]:
-        """A form's statistics, to explain how it went and recommend what to
-        do next: ``funnel``, ``timing``, ``sources``, ``answers_by_weekday``,
-        ``answers_by_hour`` and ``activity`` as in get_poll_stats, and
+        week or month when it's long). In a poll each contact has one
+        answer, the last one.
         ``questions``: per question how many answered or left it blank, and
-        by type the options with their % (``multi``: a person counts in
-        each option they picked), numbers (average, median, range,
-        ``buckets`` from ``low`` to ``high``), dates (first, last, per
-        month) or texts (a few of the answers repeated most and of the
-        latest ones: read them for the themes).
+        by type the options with their % of those who answered (``multi``:
+        a person counts in each option they picked), numbers (average,
+        median, range, ``buckets`` from ``low`` to ``high``), dates (first,
+        last, per month) or texts (a few of the answers repeated most and
+        of the latest ones: read them for the themes).
         ``since`` / ``until`` (ISO 8601, optional; without an offset, in
-        the asker's zone) limit the period;
-        ``source`` (optional) keeps one origin: ``chat``, ``instagram``,
-        ``campaign:<id>`` or ``other`` (answers with no send recorded), as
-        ``sources`` names them. ``utc_offset_hours`` is the zone of the
-        person asking (e.g. -3): days and hours are counted in it.
+        the asker's zone) limit the period; ``source`` (optional) keeps one
+        origin: ``chat``, ``instagram``, ``campaign:<id>`` or ``other``
+        (answers with no send recorded), as ``sources`` names them.
+        ``utc_offset_hours`` is the zone of the person asking (e.g. -3):
+        days and hours are counted in it.
+        With ``row`` and ``column`` (together, keys of two option questions
+        of a form, from ``questions``) it returns only ``crosstab``: on the
+        submissions that answered both, how many chose each pair of options
+        and each cell's % of its row (e.g. of those who chose the morning
+        shift, how many want Excel).
         """
         ctx = current_mcp_context()
-        assert ctx.account.id is not None
-        form = await ctx.session.get(WhatsappForm, form_id)
-        if form is None or form.account_id != ctx.account.id:
-            raise ValueError(f"form {form_id} not found in this account")
+        survey = await _survey(poll_id, form_id)
+        # A model may send an empty string for "not given".
+        row, column = row or None, column or None
+        if (row is None) != (column is None):
+            raise ValueError("row and column go together")
         filters = survey_stats.filters_for_agent(since, until, source, utc_offset_hours)
-        stats = await form_stats.form_stats(ctx.session, form, filters, user_locale(ctx.user))
-        return _for_agent(stats, "form")
-
-    @mcp.tool(name="get_form_crosstab")
-    @requires("read", panel_admin=True)
-    async def get_form_crosstab(
-        form_id: int,
-        row: str,
-        column: str,
-        since: str | None = None,
-        until: str | None = None,
-        source: str | None = None,
-        utc_offset_hours: float | None = None,
-    ) -> dict[str, Any]:
-        """Two option questions of a form crossed (``row`` and ``column`` are
-        question keys, from get_form_stats): on the submissions that
-        answered both, how many chose each pair of options and each cell's
-        % of its row (e.g. of those who chose the morning shift, how many
-        want Excel). ``since``, ``until``, ``source`` and
-        ``utc_offset_hours`` as in get_form_stats."""
-        ctx = current_mcp_context()
-        assert ctx.account.id is not None
-        form = await ctx.session.get(WhatsappForm, form_id)
-        if form is None or form.account_id != ctx.account.id:
-            raise ValueError(f"form {form_id} not found in this account")
-        filters = survey_stats.filters_for_agent(since, until, source, utc_offset_hours)
-        return await form_stats.form_crosstab(ctx.session, form, row, column, filters)
+        locale = user_locale(ctx.user)
+        if isinstance(survey, Poll):
+            if row is not None:
+                raise ValueError("row and column cross two questions of a form")
+            return _for_agent(
+                await poll_stats.poll_stats(ctx.session, survey, filters, locale), "poll"
+            )
+        if row is not None and column is not None:
+            crosstab = await form_stats.form_crosstab(ctx.session, survey, row, column, filters)
+            return {"crosstab": crosstab}
+        return _for_agent(await form_stats.form_stats(ctx.session, survey, filters, locale), "form")
 
 
 __all__ = ["register"]
