@@ -34,7 +34,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
-from app.core.i18n import normalize_locale, t
+from app.core.i18n import DEFAULT_LOCALE, normalize_locale, t
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import Conversation, Message
 from app.domains.forms.models import WhatsappForm, WhatsappFormResponse
@@ -324,8 +324,8 @@ def _fields(question: dict[str, Any], locale: str) -> list[dict[str, Any]]:
 def flow_json(form: WhatsappForm, locale: str) -> dict[str, Any]:
     """The form as Meta's Flow JSON. The last page's button finishes it and
     sends back every field (earlier pages by their screen) and the form's
-    key; the words of the buttons and of the generic labels are in the
-    account's language, since the contact reads them."""
+    key; the words of the buttons and of the generic labels are in
+    ``locale``, since the contact reads them."""
     locale = normalize_locale(locale)
     pages = _pages([q for q in form.questions or [] if isinstance(q, dict)])
     screens: list[dict[str, Any]] = []
@@ -383,15 +383,15 @@ async def ensure_flow(
     refusing the template the button goes in, say) can't roll it back, so a
     retry reuses the Flow instead of making another. The form's row is
     locked until then, so two first sends at once make one Flow."""
-    from app.domains.accounts.models import Account
     from app.domains.whatsapp.templates import _graph_call, _waba
 
     waba, _ = _waba(channel)
     await session.refresh(form, ["meta_flows"], with_for_update=True)
     entry = (form.meta_flows or {}).get(waba)
     if not isinstance(entry, dict):
-        account = await session.get(Account, form.account_id)
-        locale = account.locale_code if account is not None else "es"
+        # In Spanish, like everything else the business sends (calls, the AI
+        # agent): an account's own language code is always English.
+        locale = DEFAULT_LOCALE
         body = await _graph_call(
             channel,
             "POST",

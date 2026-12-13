@@ -24,7 +24,7 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.core.exporters import CSV_MEDIA_TYPE, XLSX_MEDIA_TYPE, rows_to_csv, rows_to_xlsx
-from app.core.i18n import user_locale
+from app.core.i18n import DEFAULT_LOCALE, user_locale
 from app.domains.conversations.presenters import present_message_create
 from app.domains.conversations.router import (
     _load_conversation_by_display_id,
@@ -158,7 +158,9 @@ async def send_poll_endpoint(
             "Pasaron 24 h desde el último mensaje del contacto: mandá una plantilla."
         )
     poll = await svc.get_poll(session, ctx.account.id, payload.poll_id)
-    content, attrs = svc.poll_message(poll, ctx.account.locale_code)
+    # In Spanish, like everything else the business sends: an account's own
+    # language code is always English.
+    content, attrs = svc.poll_message(poll, DEFAULT_LOCALE)
     msg = await create_message(
         session,
         conversation=conv,

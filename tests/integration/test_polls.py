@@ -16,7 +16,6 @@ from sqlmodel import select
 
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
-from app.core.i18n import t
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder, ContactMergeAction
@@ -207,8 +206,8 @@ async def test_sends_buttons_or_a_list(client, db_session):
         sent = json.loads(route.calls.last.request.content)["interactive"]
         assert sent["type"] == "list"
         rows = sent["action"]["sections"][0]["rows"]
-        # The contact reads the list's button in the account's language.
-        assert sent["action"]["button"] == t(owner.account.locale_code, "polls.list_button")
+        # In Spanish, like everything else the business sends.
+        assert sent["action"]["button"] == "Ver opciones"
         assert [r["id"] for r in rows] == [f"poll:{listed['id']}:{i}" for i in range(4)]
     msg = await db_session.get(Message, one.json()["id"])
     assert msg is not None
