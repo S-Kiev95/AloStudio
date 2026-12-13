@@ -63,6 +63,7 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
+from app.domains.instagram import typing as instagram_typing
 from app.domains.usage.ai import ai_usage
 from app.domains.usage.models import UsageRecord
 
@@ -362,6 +363,8 @@ async def answer(session: AsyncSession, *, conversation_id: int, message_id: int
     # What the tools write is undone if the answer doesn't go out (the
     # model fails, or the run went stale): no booking the customer never
     # hears about.
+    # F21: the customer sees «escribiendo…» on Instagram while it writes.
+    typing = config.mode == MODE_LIVE and await instagram_typing.start(session, conversation)
     run_scope = await session.begin_nested()
     usage_before = _usage_ids(session)
     try:
@@ -369,7 +372,12 @@ async def answer(session: AsyncSession, *, conversation_id: int, message_id: int
     except llm.LlmError as exc:
         log.warning("ai_agent: conversation %s model call failed: %s", conversation_id, exc)
         await _undo_run(session, run_scope, usage_before)
+        if typing:
+            await instagram_typing.stop(session, conversation)
         return await _finish_failed(session, conversation, reply)
+    if typing and (not reply.content or reply.status == STATUS_FAILED):
+        # No answer goes out: don't leave the dots on.
+        await instagram_typing.stop(session, conversation)
     if await _stale(session, conversation, bot, message_id):
         await _undo_run(session, run_scope, usage_before)
         # Kept for the record; another run answers the newer message.
