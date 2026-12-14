@@ -20,6 +20,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { FloatingLogos } from "@/components/brand/floating-logos";
+import { FeatureIndex } from "@/components/public/feature-index";
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
 import { WorkspacePreview } from "@/components/public/workspace-preview";
@@ -29,7 +31,8 @@ import { getPublicPlans } from "@/lib/billing/public-plans";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
-  title: "AloStudio · Atención al cliente, redes sociales, CRM e IA en un solo panel",
+  title:
+    "AloStudio · Atención al cliente, redes sociales, CRM e IA en un solo panel",
   description:
     "Reuní WhatsApp, Instagram, Messenger, correo y chat web en una sola bandeja, programá publicaciones en tus redes, gestioná tu CRM y sumá IA entrenada con tu base de conocimiento.",
   openGraph: {
@@ -57,12 +60,36 @@ export const metadata: Metadata = {
   },
 };
 
+const HIGHLIGHTS = [
+  {
+    icon: Users,
+    label: "5 usuarios incluidos",
+    detail: "En Basic, Pro y Max",
+  },
+  {
+    icon: PhoneCall,
+    label: "WhatsApp Cloud API",
+    detail: "Coexistencia por QR y llamadas",
+  },
+  {
+    icon: Database,
+    label: "Base de conocimiento",
+    detail: "Docs, OCR, audio y video",
+  },
+  {
+    icon: Bot,
+    label: "Conector MCP y OAuth",
+    detail: "Claude, ChatGPT, Codex y más",
+  },
+] as const;
+
 const FEATURE_BLOCKS = [
   {
     id: "bandeja",
     icon: Inbox,
     aiAccent: false,
-    eyebrow: "Bandeja unificada",
+    name: "Bandeja unificada",
+    short: "Bandeja unificada",
     title: "Todos tus mensajes en el mismo lugar, sin perder el ritmo",
     summary:
       "WhatsApp Cloud API (incluso con coexistencia por QR para seguir usando la app de WhatsApp Business en el celular), Instagram, Facebook Messenger, correo, chat web, Telegram, SMS y API llegan a una sola bandeja para todo el equipo.",
@@ -77,8 +104,10 @@ const FEATURE_BLOCKS = [
     id: "ia",
     icon: Sparkles,
     aiAccent: true,
-    eyebrow: "Inteligencia artificial y Base de conocimiento",
-    title: "IA que atiende chats y llamadas usando la documentación de tu negocio",
+    name: "Inteligencia artificial y Base de conocimiento",
+    short: "IA y conocimiento",
+    title:
+      "IA que atiende chats y llamadas usando la documentación de tu negocio",
     summary:
       "Activá bots de IA en modo sombra (proponen la respuesta para que tu equipo apruebe) o en vivo para responder, agendar citas, cargar datos en el CRM y derivar a una persona con resumen.",
     bullets: [
@@ -92,7 +121,8 @@ const FEATURE_BLOCKS = [
     id: "crm",
     icon: Users,
     aiAccent: false,
-    eyebrow: "CRM, agenda y cobranzas",
+    name: "CRM, agenda y cobranzas",
+    short: "CRM y cobranzas",
     title: "Seguí cada cliente desde la primera consulta hasta el cobro",
     summary:
       "Tu equipo trabaja sobre la misma ficha de contacto sin cambiar de herramienta: historial de chats, etapas, oportunidades, presupuestos, citas y cuotas pendientes.",
@@ -107,7 +137,8 @@ const FEATURE_BLOCKS = [
     id: "redes",
     icon: CalendarDays,
     aiAccent: false,
-    eyebrow: "Publicación y estadísticas en redes",
+    name: "Publicación y estadísticas en redes",
+    short: "Redes sociales",
     title: "Programá contenido y medí resultados en todas tus cuentas",
     summary:
       "Conectá únicamente las cuentas propias de tu negocio en Facebook, Instagram, Threads, YouTube, TikTok, LinkedIn, X, Telegram, Discord y Slack.",
@@ -121,7 +152,8 @@ const FEATURE_BLOCKS = [
     id: "campanas",
     icon: Megaphone,
     aiAccent: false,
-    eyebrow: "Campañas, encuestas y formularios de WhatsApp",
+    name: "Campañas, encuestas y formularios de WhatsApp",
+    short: "Campañas y encuestas",
     title: "Comunicá a escala y medí cada respuesta sin salir de WhatsApp",
     summary:
       "Enviá campañas masivas por etiquetas o bandeja usando plantillas aprobadas por Meta, respetando la calidad del número, el ritmo diario y las bajas automáticas cuando un contacto escribe BAJA.",
@@ -135,8 +167,10 @@ const FEATURE_BLOCKS = [
     id: "conector",
     icon: Plug,
     aiAccent: true,
-    eyebrow: "Reportes, gastos y «Traé tu agente»",
-    title: "Conectá tu propio asistente por MCP y llevate tus datos cuando quieras",
+    name: "Reportes, gastos y «Traé tu agente»",
+    short: "Conector y reportes",
+    title:
+      "Conectá tu propio asistente por MCP y llevate tus datos cuando quieras",
     summary:
       "Usá AloStudio desde el panel o conectá Claude, ChatGPT, Codex, Antigravity o Copilot con tu usuario y permisos mediante MCP y OAuth 2.0, además de tokens para automatizaciones.",
     bullets: [
@@ -149,24 +183,42 @@ const FEATURE_BLOCKS = [
 
 const STEPS = [
   {
-    number: "01",
+    n: 1,
     title: "Creá tu cuenta",
     text: "Registrate en un minuto, confirmá tu correo y sumá hasta 5 personas de tu equipo sin costo adicional en cualquier plan.",
   },
   {
-    number: "02",
+    n: 2,
     title: "Conectá tus canales",
     text: "Vinculá WhatsApp Cloud API (con número nuevo o escaneando el QR de coexistencia), Instagram, Facebook, correo y tus redes.",
   },
   {
-    number: "03",
+    n: 3,
     title: "Cargá tu información",
     text: "Subí tus documentos, precios, audios o manuales a la Base de conocimiento y definí si la IA sugiere respuestas o atiende en vivo.",
   },
   {
-    number: "04",
+    n: 4,
     title: "Atendé, vendé y medí",
     text: "Seguí oportunidades, citas, cobros, campañas y reportes desde el panel o conectando tu asistente externo por MCP.",
+  },
+] as const;
+
+const OPERATIONAL = [
+  {
+    icon: ClipboardList,
+    title: "Encuestas y Flows de WhatsApp",
+    text: "Embudo, tiempos de respuesta y cruce de preguntas exportables.",
+  },
+  {
+    icon: BarChart3,
+    title: "Reportes y control de gastos",
+    text: "Métricas por bandeja y topes mensuales de IA y WhatsApp.",
+  },
+  {
+    icon: Download,
+    title: "Tus datos son tuyos",
+    text: "Exportación en ZIP con planillas y archivos adjuntos.",
   },
 ] as const;
 
@@ -197,6 +249,10 @@ const FAQS = [
   },
 ] as const;
 
+/** Section titles: Tilt Neon lettering left unlit, so the hero stays the one sign. */
+const SECTION_TITLE =
+  "text-balance font-display text-3xl leading-tight text-fg sm:text-4xl";
+
 /**
  * Public landing page (`/`).
  * Signed-in users go straight to `/accounts`. Anonymous visitors (including
@@ -214,212 +270,208 @@ export default async function Home() {
       <PublicHeader active="home" />
 
       <main id="main-content">
-        {/* Hero */}
-        <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-24 lg:pt-20">
-          <div className="mx-auto max-w-3xl text-center">
-            <p className="inline-flex items-center gap-2 rounded-pill border border-glass bg-surface/70 px-3.5 py-1 text-xs font-medium text-fg-muted">
-              <span className="h-2 w-2 rounded-full bg-neon" aria-hidden />
-              Bandeja unificada · Redes sociales · CRM · IA con tu conocimiento
-            </p>
+        {/* Hero: the 3D channel logos drift through the room and bounce off
+            the sign, the actions and the panel (every `data-bounce` block). */}
+        <section
+          aria-labelledby="hero-title"
+          className="relative isolate overflow-hidden"
+        >
+          <FloatingLogos />
 
-            <h1 className="neon-sign mt-6 text-4xl leading-[1.15] sm:text-5xl lg:text-[56px]">
-              Atención al cliente, redes y CRM en un solo panel
-            </h1>
-
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-fg-muted sm:text-lg">
-              AloStudio reúne WhatsApp, Instagram, Messenger, correo y chat web
-              en la misma bandeja, programa tus publicaciones en redes y suma IA
-              que responde chats y llamadas con los documentos reales de tu
-              negocio.
-            </p>
-
-            <p className="mx-auto mt-3 max-w-2xl text-xs leading-relaxed text-fg-muted" lang="en">
-              AloStudio is an omnichannel customer service, CRM and social
-              publishing workspace for businesses. Each business connects only
-              its own accounts.
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link
-                href="/registro"
-                className={cn(
-                  buttonVariants({ variant: "primary", size: "md" }),
-                  "h-11 px-7 text-sm",
-                )}
+          <div className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pt-20 lg:pb-24 lg:pt-24">
+            <div data-bounce className="mx-auto max-w-3xl text-center">
+              <h1
+                id="hero-title"
+                className="neon-sign text-balance text-4xl leading-[1.15] sm:text-5xl lg:text-[56px]"
               >
-                Crear cuenta
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-              <Link
-                href="/login"
-                className={cn(
-                  buttonVariants({ variant: "secondary", size: "md" }),
-                  "h-11 px-6 text-sm",
-                )}
-              >
-                Iniciar sesión
-              </Link>
-              <Link
-                href="/precios"
-                className={cn(
-                  buttonVariants({ variant: "simple", size: "md" }),
-                  "h-11 px-5 text-sm",
-                )}
-              >
-                Ver precios
-              </Link>
+                Atención al cliente, redes y CRM en un solo panel
+              </h1>
+
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-fg-muted sm:text-lg">
+                AloStudio reúne WhatsApp, Instagram, Messenger, correo y chat
+                web en la misma bandeja, programa tus publicaciones en redes y
+                suma IA que responde chats y llamadas con los documentos reales
+                de tu negocio.
+              </p>
             </div>
-          </div>
 
-          {/* Neon workspace illustration */}
-          <div className="mx-auto mt-12 max-w-5xl">
-            <WorkspacePreview />
-          </div>
-
-          {/* Key verified capability strip */}
-          <div className="mx-auto mt-8 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                icon: Users,
-                label: "5 usuarios incluidos",
-                detail: "En Basic, Pro y Max",
-              },
-              {
-                icon: PhoneCall,
-                label: "WhatsApp Cloud API",
-                detail: "Coexistencia por QR y llamadas",
-              },
-              {
-                icon: Database,
-                label: "Base de conocimiento",
-                detail: "Docs, OCR, audio y video",
-              },
-              {
-                icon: Bot,
-                label: "Conector MCP y OAuth",
-                detail: "Claude, ChatGPT, Codex y más",
-              },
-            ].map((stat) => {
-              const Icon = stat.icon;
-              return (
-                <div
-                  key={stat.label}
-                  className="glass-card flex items-center gap-3 rounded-md px-4 py-3"
+            <div
+              data-bounce
+              className="mx-auto mt-8 flex w-fit max-w-full flex-col items-center gap-4"
+            >
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/registro"
+                  className={cn(
+                    buttonVariants({ variant: "primary", size: "md" }),
+                    "h-11 px-7 text-sm",
+                  )}
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-glass bg-field text-neon">
-                    <Icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-fg">{stat.label}</p>
-                    <p className="text-xs text-fg-muted">{stat.detail}</p>
-                  </div>
-                </div>
-              );
-            })}
+                  Crear cuenta
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+                <Link
+                  href="/precios"
+                  className={cn(
+                    buttonVariants({ variant: "secondary", size: "md" }),
+                    "h-11 px-6 text-sm",
+                  )}
+                >
+                  Ver precios
+                </Link>
+              </div>
+              <p className="text-balance text-center text-xs text-fg-muted">
+                30 días de prueba gratis en Basic y Pro · 5 usuarios incluidos
+                en todos los planes
+              </p>
+            </div>
+
+            <div data-bounce className="mx-auto mt-14 max-w-5xl sm:mt-16">
+              <WorkspacePreview />
+            </div>
+
+            <ul
+              data-bounce
+              className="glass-card mx-auto mt-6 grid max-w-5xl divide-y divide-glass rounded-panel lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+            >
+              {HIGHLIGHTS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li
+                    key={item.label}
+                    className="flex items-center gap-3 px-5 py-4"
+                  >
+                    <Icon className="h-5 w-5 shrink-0 text-neon" aria-hidden />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-fg">
+                        {item.label}
+                      </p>
+                      <p className="text-xs text-fg-muted">{item.detail}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </section>
 
-        {/* Features */}
+        {/* Features: a directory of modules, lit like the panel's sidebar. */}
         <section
           id="funciones"
-          className="border-t border-glass bg-surface/35 py-16 sm:py-20"
+          aria-labelledby="funciones-title"
+          className="scroll-mt-24 border-t border-glass bg-surface/35 py-20 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-2xl space-y-3">
-              <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-                Qué incluye el panel
-              </p>
-              <h2 className="neon-sign text-3xl sm:text-4xl">
+            <div className="max-w-2xl">
+              <h2 id="funciones-title" className={SECTION_TITLE}>
                 Herramientas reales para operar todos los días
               </h2>
-              <p className="text-sm leading-relaxed text-fg-muted sm:text-base">
+              <p className="mt-4 text-sm leading-relaxed text-fg-muted sm:text-base">
                 Cada módulo comparte contactos, historial y permisos para que tu
                 equipo deje de saltar entre cinco pestañas distintas.
               </p>
             </div>
 
-            <div className="mt-10 grid gap-5 lg:grid-cols-2">
-              {FEATURE_BLOCKS.map((feature) => {
-                const Icon = feature.icon;
-                return (
-                  <article
-                    key={feature.id}
-                    className="glass-card flex flex-col gap-4 rounded-panel p-6"
-                  >
-                    <div className="flex items-start gap-3.5">
-                      <span
-                        className={cn(
-                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-control border",
-                          feature.aiAccent
-                            ? "border-electrode/40 bg-electrode/15 text-electrode"
-                            : "border-glass bg-field text-neon",
-                        )}
-                      >
-                        <Icon className="h-5 w-5" aria-hidden />
-                      </span>
-                      <div className="space-y-1">
-                        <p
+            <div className="mt-12 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
+              <div className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+                <FeatureIndex
+                  items={FEATURE_BLOCKS.map((feature) => {
+                    const Icon = feature.icon;
+                    return {
+                      id: feature.id,
+                      label: feature.short,
+                      icon: <Icon />,
+                    };
+                  })}
+                />
+              </div>
+
+              <div className="divide-y divide-glass">
+                {FEATURE_BLOCKS.map((feature) => {
+                  const Icon = feature.icon;
+                  return (
+                    <article
+                      key={feature.id}
+                      id={feature.id}
+                      aria-labelledby={`${feature.id}-title`}
+                      className="scroll-mt-24 py-10 first:pt-0 last:pb-0 sm:py-12"
+                    >
+                      <div className="flex items-center gap-3.5">
+                        <span
                           className={cn(
-                            "text-xs font-medium uppercase tracking-[0.08em]",
-                            feature.aiAccent ? "text-electrode" : "text-neon",
+                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-control border",
+                            feature.aiAccent
+                              ? "border-electrode/40 bg-electrode/15 text-electrode"
+                              : "border-glass bg-field text-neon",
                           )}
                         >
-                          {feature.eyebrow}
-                        </p>
-                        <h3 className="text-lg font-medium leading-snug text-fg">
-                          {feature.title}
+                          <Icon className="h-5 w-5" aria-hidden />
+                        </span>
+                        <h3
+                          id={`${feature.id}-title`}
+                          className="text-balance font-display text-xl leading-tight text-fg sm:text-2xl"
+                        >
+                          {feature.name}
                         </h3>
                       </div>
-                    </div>
 
-                    <p className="text-sm leading-relaxed text-fg-muted">
-                      {feature.summary}
-                    </p>
+                      <p className="mt-5 max-w-[60ch] text-lg font-medium leading-snug text-fg">
+                        {feature.title}
+                      </p>
+                      <p className="mt-3 max-w-[70ch] text-sm leading-relaxed text-fg-muted sm:text-base">
+                        {feature.summary}
+                      </p>
 
-                    <ul className="space-y-2 border-t border-glass pt-4 text-sm leading-relaxed text-fg-muted">
-                      {feature.bullets.map((bullet) => (
-                        <li key={bullet} className="flex items-start gap-2.5">
-                          <span
-                            className={cn(
-                              "mt-2 h-1.5 w-1.5 shrink-0 rounded-full",
-                              feature.aiAccent ? "bg-electrode" : "bg-neon",
-                            )}
-                            aria-hidden
-                          />
-                          <span>{bullet}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </article>
-                );
-              })}
+                      <ul className="mt-6 grid gap-x-10 gap-y-3 text-sm leading-relaxed text-fg-muted md:grid-cols-2">
+                        {feature.bullets.map((bullet) => (
+                          <li key={bullet} className="flex items-start gap-2.5">
+                            <span
+                              className={cn(
+                                "mt-2 h-1.5 w-1.5 shrink-0 rounded-full",
+                                feature.aiAccent ? "bg-electrode" : "bg-neon",
+                              )}
+                              aria-hidden
+                            />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </section>
 
-        {/* How it works */}
-        <section id="como-funciona" className="border-t border-glass py-16 sm:py-20">
+        {/* How it works: four stops along one unlit tube. */}
+        <section
+          id="como-funciona"
+          aria-labelledby="como-funciona-title"
+          className="scroll-mt-24 border-t border-glass py-20 sm:py-24"
+        >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-2xl space-y-3">
-              <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-                Cómo funciona
-              </p>
-              <h2 className="neon-sign text-3xl sm:text-4xl">
-                Poné a andar tu operación en cuatro pasos
-              </h2>
-            </div>
+            <h2
+              id="como-funciona-title"
+              className={cn(SECTION_TITLE, "max-w-2xl")}
+            >
+              Poné a andar tu operación en cuatro pasos
+            </h2>
 
-            <ol className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Each stop draws the tube to the next one: down on phones, across on desktop. */}
+            <ol className="mt-12 grid gap-10 lg:grid-cols-4 lg:gap-8">
               {STEPS.map((step) => (
                 <li
-                  key={step.number}
-                  className="glass-card flex flex-col gap-3 rounded-panel p-5"
+                  key={step.n}
+                  className="relative pl-16 after:absolute after:left-5 after:top-10 after:h-full after:w-px after:bg-glass after:content-[''] last:after:hidden lg:pl-0 lg:pt-16 lg:after:left-10 lg:after:top-5 lg:after:h-px lg:after:w-[calc(100%-0.5rem)]"
                 >
-                  <span className="font-display text-2xl tabular-nums text-neon">
-                    {step.number}
+                  <span className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-pill border border-glass bg-bg font-display text-lg tabular-nums text-lit">
+                    {step.n}
                   </span>
-                  <h3 className="text-base font-medium text-fg">{step.title}</h3>
-                  <p className="text-sm leading-relaxed text-fg-muted">
+                  <h3 className="text-base font-medium text-fg">
+                    {step.title}
+                  </h3>
+                  <p className="mt-2 max-w-[42ch] text-sm leading-relaxed text-fg-muted">
                     {step.text}
                   </p>
                 </li>
@@ -431,18 +483,16 @@ export default async function Home() {
         {/* Pricing summary */}
         <section
           id="precios"
-          className="border-t border-glass bg-surface/35 py-16 sm:py-20"
+          aria-labelledby="precios-title"
+          className="scroll-mt-24 border-t border-glass bg-surface/35 py-20 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div className="max-w-2xl space-y-3">
-                <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-                  Planes y precios
-                </p>
-                <h2 className="neon-sign text-3xl sm:text-4xl">
+            <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+              <div className="max-w-2xl">
+                <h2 id="precios-title" className={SECTION_TITLE}>
                   Precios claros, con 5 usuarios incluidos
                 </h2>
-                <p className="text-sm leading-relaxed text-fg-muted sm:text-base">
+                <p className="mt-4 text-sm leading-relaxed text-fg-muted sm:text-base">
                   Arrancá con 30 días de prueba en Basic o Pro, o elegí Max si
                   necesitás llamadas de WhatsApp e IA de voz.
                 </p>
@@ -451,7 +501,7 @@ export default async function Home() {
                 href="/precios"
                 className={cn(
                   buttonVariants({ variant: "secondary", size: "md" }),
-                  "shrink-0 self-start sm:self-auto",
+                  "shrink-0 self-start whitespace-nowrap sm:self-auto",
                 )}
               >
                 Comparar planes en detalle
@@ -475,7 +525,10 @@ export default async function Home() {
                   </div>
                   <Link
                     href="/precios"
-                    className={buttonVariants({ variant: "primary", size: "md" })}
+                    className={buttonVariants({
+                      variant: "primary",
+                      size: "md",
+                    })}
                   >
                     Ir a Precios
                   </Link>
@@ -486,45 +539,55 @@ export default async function Home() {
         </section>
 
         {/* Transparency, YouTube / Google & Data Privacy (required for Google & Meta verification) */}
-        <section className="border-t border-glass py-16 sm:py-20">
+        <section
+          aria-label="YouTube, Google y tus datos"
+          className="border-t border-glass py-20 sm:py-24"
+        >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid gap-5 lg:grid-cols-2">
-              <article className="glass-card space-y-3 rounded-panel p-6">
-                <div className="flex items-center gap-2.5">
-                  <Youtube className="h-5 w-5 text-neon" aria-hidden />
-                  <h2 className="text-xl font-semibold tracking-tight text-fg">
+            <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+              <article className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <Youtube className="h-6 w-6 shrink-0 text-neon" aria-hidden />
+                  <h2 className="font-display text-2xl leading-tight text-fg">
                     YouTube
                   </h2>
                 </div>
-                <p className="text-sm leading-relaxed text-fg-muted">
+                <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
                   Con permiso del dueño del canal, AloStudio sube los videos que
                   el negocio programa en su calendario, lee y responde los
                   comentarios de esos videos y muestra las estadísticas del
                   canal. Nunca actúa sin una acción explícita del negocio.
                 </p>
-                <p className="text-sm leading-relaxed text-fg-muted">
+                <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
                   Con Google Calendar, cada usuario puede sincronizar sus citas
                   de la Agenda y sus tareas con fecha desde Ajustes → Mi perfil.
                 </p>
               </article>
 
-              <article className="glass-card space-y-3 rounded-panel p-6">
-                <div className="flex items-center gap-2.5">
-                  <ShieldCheck className="h-5 w-5 text-neon" aria-hidden />
-                  <h2 className="text-xl font-semibold tracking-tight text-fg">
+              <article className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <ShieldCheck
+                    className="h-6 w-6 shrink-0 text-neon"
+                    aria-hidden
+                  />
+                  <h2 className="font-display text-2xl leading-tight text-fg">
                     Tus datos y control de acceso
                   </h2>
                 </div>
-                <p className="text-sm leading-relaxed text-fg-muted">
+                <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
                   AloStudio usa los datos de las cuentas conectadas (Meta,
                   Google, YouTube y otros canales) solo para prestar el servicio
                   al negocio que las conectó: no los vende, no los usa para
                   publicidad y no entrena modelos con ellos.
                 </p>
-                <p className="text-sm leading-relaxed text-fg-muted">
-                  Podés revocar integraciones, pedir borrado o exportar tu cuenta
-                  completa en ZIP en cualquier momento. Revisá el detalle en la{" "}
-                  <Link href="/privacidad" className="text-info hover:underline">
+                <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
+                  Podés revocar integraciones, pedir borrado o exportar tu
+                  cuenta completa en ZIP en cualquier momento. Revisá el detalle
+                  en la{" "}
+                  <Link
+                    href="/privacidad"
+                    className="text-info hover:underline"
+                  >
                     política de privacidad
                   </Link>
                   , los{" "}
@@ -540,77 +603,63 @@ export default async function Home() {
                   </Link>
                   .
                 </p>
+                <p
+                  className="max-w-[65ch] text-xs leading-relaxed text-fg-muted"
+                  lang="en"
+                >
+                  AloStudio is an omnichannel customer service, CRM and social
+                  publishing workspace for businesses. Each business connects
+                  only its own accounts.
+                </p>
               </article>
             </div>
 
-            {/* Extra verified operational highlights */}
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
-              {[
-                {
-                  icon: ClipboardList,
-                  title: "Encuestas y Flows de WhatsApp",
-                  text: "Embudo, tiempos de respuesta y cruce de preguntas exportables.",
-                },
-                {
-                  icon: BarChart3,
-                  title: "Reportes y control de gastos",
-                  text: "Métricas por bandeja y topes mensuales de IA y WhatsApp.",
-                },
-                {
-                  icon: Download,
-                  title: "Tus datos son tuyos",
-                  text: "Exportación en ZIP con planillas y archivos adjuntos.",
-                },
-              ].map((item) => {
+            <ul className="mt-14 grid gap-6 border-t border-glass pt-10 sm:grid-cols-3">
+              {OPERATIONAL.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div
-                    key={item.title}
-                    className="glass-card flex items-start gap-3 rounded-md p-4"
-                  >
-                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-neon" aria-hidden />
+                  <li key={item.title} className="flex items-start gap-3">
+                    <Icon
+                      className="mt-0.5 h-5 w-5 shrink-0 text-neon"
+                      aria-hidden
+                    />
                     <div>
-                      <p className="text-sm font-medium text-fg">{item.title}</p>
-                      <p className="mt-0.5 text-xs leading-relaxed text-fg-muted">
+                      <p className="text-sm font-medium text-fg">
+                        {item.title}
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed text-fg-muted">
                         {item.text}
                       </p>
                     </div>
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           </div>
         </section>
 
         {/* FAQ */}
         <section
           id="preguntas"
-          className="border-t border-glass bg-surface/35 py-16 sm:py-20"
+          aria-labelledby="preguntas-title"
+          className="scroll-mt-24 border-t border-glass bg-surface/35 py-20 sm:py-24"
         >
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <div className="space-y-3">
-              <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-                Preguntas frecuentes
-              </p>
-              <h2 className="neon-sign text-3xl sm:text-4xl">
-                Dudas comunes antes de empezar
-              </h2>
-            </div>
+            <h2 id="preguntas-title" className={SECTION_TITLE}>
+              Dudas comunes antes de empezar
+            </h2>
 
-            <div className="mt-8 space-y-3">
+            <div className="glass-card mt-10 divide-y divide-glass rounded-panel">
               {FAQS.map((item) => (
-                <details
-                  key={item.q}
-                  className="glass-card group rounded-md px-5 py-4"
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-fg sm:text-base">
+                <details key={item.q} className="group px-5 sm:px-6">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-medium text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon sm:text-base [&::-webkit-details-marker]:hidden">
                     <span>{item.q}</span>
                     <ChevronDown
                       className="h-4 w-4 shrink-0 text-fg-muted transition-transform duration-200 group-open:rotate-180"
                       aria-hidden
                     />
                   </summary>
-                  <p className="mt-3 border-t border-glass pt-3 text-sm leading-relaxed text-fg-muted">
+                  <p className="max-w-[70ch] pb-5 text-sm leading-relaxed text-fg-muted">
                     {item.a}
                   </p>
                 </details>
@@ -619,18 +668,18 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Closing CTA */}
-        <section className="border-t border-glass py-16">
+        {/* Closing CTA: the second lit sign, at the way out. */}
+        <section className="border-t border-glass py-20">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <div className="glass-panel rounded-panel p-8 text-center sm:p-10">
-              <h2 className="neon-sign text-3xl sm:text-4xl">
+            <div className="glass-panel rounded-panel p-8 text-center sm:p-12">
+              <h2 className="neon-sign text-balance text-3xl sm:text-4xl">
                 Ordená tu atención y tus redes en un solo panel
               </h2>
-              <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-fg-muted sm:text-base">
+              <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-fg-muted sm:text-base">
                 Creá tu cuenta, invitá a tu equipo y conectá tus canales en
                 minutos.
               </p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <Link
                   href="/registro"
                   className={buttonVariants({ variant: "primary", size: "md" })}
@@ -640,7 +689,10 @@ export default async function Home() {
                 </Link>
                 <Link
                   href="/precios"
-                  className={buttonVariants({ variant: "secondary", size: "md" })}
+                  className={buttonVariants({
+                    variant: "secondary",
+                    size: "md",
+                  })}
                 >
                   Ver planes y precios
                 </Link>

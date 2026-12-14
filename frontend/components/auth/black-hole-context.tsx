@@ -392,8 +392,10 @@ export function AuthSingularityShell({
 
         {background}
 
-        {/* CSS fallback accretion disk when WebGL is disabled/unavailable */}
-        {!webglReady && status === "active" ? (
+        {/* CSS fallback accretion disk when WebGL is disabled/unavailable.
+            Mounted (invisible) before the transition starts, so its ref is
+            there when the animation reads it. */}
+        {!webglReady ? (
           <div
             ref={fallbackDiskRef}
             aria-hidden

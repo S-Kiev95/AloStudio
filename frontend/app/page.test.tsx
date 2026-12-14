@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
@@ -118,6 +118,18 @@ describe("Portada / Landing", () => {
     expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 2, name: "YouTube" }),
+    ).toBeInTheDocument();
+
+    // El índice de módulos lleva a cada bloque de funciones.
+    const modules = screen.getByRole("navigation", { name: "Módulos" });
+    expect(
+      within(modules).getByRole("link", { name: "IA y conocimiento" }),
+    ).toHaveAttribute("href", "#ia");
+    expect(
+      screen.getByRole("heading", {
+        level: 3,
+        name: "Inteligencia artificial y Base de conocimiento",
+      }),
     ).toBeInTheDocument();
 
     const privacidad = screen.getAllByRole("link", { name: /privacidad/i });

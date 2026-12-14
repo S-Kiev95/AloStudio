@@ -27,7 +27,7 @@ const NAV_LINKS = [
 export function PublicHeader({ active = "home" }: PublicHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-glass bg-bg/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <div className="flex items-center gap-3">
           <Link
             href="/"
@@ -42,13 +42,16 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
               className="rounded-md"
               priority
             />
-            <NeonWordmark as="span" className="text-[28px] sm:text-[32px]" />
+            <NeonWordmark
+              as="span"
+              className="text-[24px] max-[359px]:hidden sm:text-[32px]"
+            />
           </Link>
         </div>
 
         <nav
           aria-label="Navegación principal"
-          className="hidden items-center gap-1 md:flex"
+          className="hidden items-center gap-1 lg:flex"
         >
           {NAV_LINKS.map((item) => {
             const isCurrent = item.key === "pricing" && active === "pricing";
@@ -58,7 +61,7 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
                 href={item.href}
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
-                  "rounded-control px-3 py-2 font-display text-[15px] transition-colors",
+                  "whitespace-nowrap rounded-control px-3 py-2 font-display text-[15px] transition-colors",
                   isCurrent
                     ? "bg-focused-glass text-lit"
                     : "text-fg-muted hover:bg-hover-glass hover:text-fg",
@@ -76,7 +79,7 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
             href="/login"
             className={cn(
               buttonVariants({ variant: "secondary", size: "sm" }),
-              "px-3 sm:px-4",
+              "whitespace-nowrap px-3 sm:px-4",
             )}
           >
             Iniciar sesión
@@ -85,7 +88,7 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
             href="/registro"
             className={cn(
               buttonVariants({ variant: "primary", size: "sm" }),
-              "hidden sm:inline-flex",
+              "hidden whitespace-nowrap sm:inline-flex",
             )}
           >
             Crear cuenta
@@ -96,7 +99,7 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
       {/* Compact secondary nav on mobile so pricing and sections stay one tap away */}
       <nav
         aria-label="Secciones"
-        className="flex items-center gap-1 overflow-x-auto border-t border-glass/60 px-4 py-1.5 md:hidden"
+        className="flex items-center gap-1 overflow-x-auto border-t border-glass/60 px-4 py-1.5 lg:hidden"
       >
         {NAV_LINKS.map((item) => {
           const isCurrent = item.key === "pricing" && active === "pricing";
