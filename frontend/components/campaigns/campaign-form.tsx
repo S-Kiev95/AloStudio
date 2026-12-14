@@ -37,6 +37,34 @@ import { useIntlTag, useT } from "@/lib/i18n/provider";
 
 const selectClass = selectClassName();
 
+/** What a template variable carries: the same text for everyone, or a field
+ *  of each contact. A field travels as ``{campo|respaldo}``; the backend
+ *  swaps it per contact and uses the fallback when the contact lacks it. */
+type ContactField = "primer_nombre" | "nombre" | "telefono" | "email";
+type VarSource = "fixed" | ContactField;
+type TemplateVar = { source: VarSource; text: string; fallback: string };
+
+const FIELD_TOKEN = /^\{(primer_nombre|nombre|telefono|email)(?:\|([^{}]*))?\}$/;
+
+function parseVar(value: string): TemplateVar {
+  const m = FIELD_TOKEN.exec(value.trim());
+  if (m) return { source: m[1] as ContactField, text: "", fallback: m[2] ?? "" };
+  return { source: "fixed", text: value, fallback: "" };
+}
+
+function encodeVar(v: TemplateVar): string {
+  if (v.source === "fixed") return v.text.trim();
+  return `{${v.source}|${v.fallback.trim()}}`;
+}
+
+/** Sample contact for the preview under the variables. */
+const SAMPLE: Record<ContactField, string> = {
+  primer_nombre: "Juan",
+  nombre: "Juan Pérez",
+  telefono: "+598 99 123 456",
+  email: "juan@ejemplo.com",
+};
+
 /** One-off audience: the chosen labels, or everyone who wrote to the
  *  inbox when none is chosen (as the form says). */
 function audienceFor(labelIds: Set<number>): AudienceEntry[] {
@@ -111,16 +139,27 @@ export function CampaignForm({
   const [templateName, setTemplateName] = useState<string>(
     (initial?.template_params as { name?: string } | null)?.name ?? "",
   );
-  const [templateVars, setTemplateVars] = useState<Record<string, string>>(
-    () => {
-      const body = (
-        initial?.template_params as {
-          processed_params?: { body?: Record<string, string> };
-        } | null
-      )?.processed_params?.body;
-      return body && typeof body === "object" ? { ...body } : {};
-    },
-  );
+  const [templateVars, setTemplateVars] = useState<
+    Record<string, TemplateVar>
+  >(() => {
+    const body = (
+      initial?.template_params as {
+        processed_params?: { body?: Record<string, string> };
+      } | null
+    )?.processed_params?.body;
+    if (!body || typeof body !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(body).map(([k, v]) => [k, parseVar(String(v))]),
+    );
+  });
+  const varOf = (n: number | string): TemplateVar =>
+    templateVars[String(n)] ?? { source: "fixed", text: "", fallback: "" };
+  function setVar(n: number | string, patch: Partial<TemplateVar>) {
+    setTemplateVars((prev) => ({
+      ...prev,
+      [String(n)]: { ...varOf(n), ...patch },
+    }));
+  }
   const savedHeader = headerFromParams(
     (
       initial?.template_params as {
@@ -167,13 +206,17 @@ export function CampaignForm({
       return setError(t("campaigns.form.needsDate"));
     if (isWhatsapp && !templateName)
       return setError(t("campaigns.form.pickTemplate"));
-    if (
-      isWhatsapp &&
-      (selectedTemplate?.variables ?? []).some(
-        (n) => !(templateVars[String(n)] ?? "").trim(),
-      )
-    )
-      return setError(t("campaigns.form.fillVariables"));
+    if (isWhatsapp) {
+      const vars = (selectedTemplate?.variables ?? []).map(varOf);
+      if (vars.some((v) => v.source === "fixed" && !v.text.trim()))
+        return setError(t("campaigns.form.fillVariables"));
+      if (vars.some((v) => v.source === "fixed" && /[{}]/.test(v.text)))
+        return setError(t("campaigns.form.variableBraces"));
+      if (vars.some((v) => v.source !== "fixed" && !v.fallback.trim()))
+        return setError(t("campaigns.form.needsFallback"));
+      if (vars.some((v) => v.source !== "fixed" && /[{}|]/.test(v.fallback)))
+        return setError(t("campaigns.form.variableBraces"));
+    }
     if (
       isWhatsapp &&
       selectedTemplate &&
@@ -190,7 +233,7 @@ export function CampaignForm({
     if (isWhatsapp && templateName && selectedTemplate) {
       const body: Record<string, string> = {};
       for (const n of selectedTemplate.variables) {
-        body[String(n)] = (templateVars[String(n)] ?? "").trim();
+        body[String(n)] = encodeVar(varOf(n));
       }
       const header = templateHeaderParams(
         selectedTemplate,
@@ -412,23 +455,79 @@ export function CampaignForm({
                   onChange={setPollId}
                 />
               ) : null}
-              {(selectedTemplate?.variables ?? []).map((n) => (
-                <div key={n} className="space-y-1.5">
-                  <Label htmlFor={`c-var-${n}`} required>
-                    {`Variable {{${n}}}`}
-                  </Label>
-                  <Input
-                    id={`c-var-${n}`}
-                    value={templateVars[String(n)] ?? ""}
-                    onChange={(e) =>
-                      setTemplateVars((prev) => ({
-                        ...prev,
-                        [String(n)]: e.target.value,
-                      }))
-                    }
-                  />
+              {(selectedTemplate?.variables ?? []).map((n) => {
+                const v = varOf(n);
+                return (
+                  <div key={n} className="space-y-1.5">
+                    <Label htmlFor={`c-var-${n}`} required>
+                      {`Variable {{${n}}}`}
+                    </Label>
+                    <select
+                      aria-label={`${t("campaigns.form.variableSource")} {{${n}}}`}
+                      className={selectClass}
+                      value={v.source}
+                      onChange={(e) =>
+                        setVar(n, { source: e.target.value as VarSource })
+                      }
+                    >
+                      <option value="fixed">{t("campaigns.form.sourceFixed")}</option>
+                      <option value="primer_nombre">
+                        {t("campaigns.form.sourceFirstName")}
+                      </option>
+                      <option value="nombre">{t("campaigns.form.sourceFullName")}</option>
+                      <option value="telefono">{t("campaigns.form.sourcePhone")}</option>
+                      <option value="email">{t("campaigns.form.sourceEmail")}</option>
+                    </select>
+                    {v.source === "fixed" ? (
+                      <Input
+                        id={`c-var-${n}`}
+                        value={v.text}
+                        placeholder={t("campaigns.form.fixedPlaceholder")}
+                        onChange={(e) => setVar(n, { text: e.target.value })}
+                      />
+                    ) : (
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor={`c-var-${n}`}
+                          className="text-xs font-normal text-fg-muted"
+                        >
+                          {t("campaigns.form.fallbackLabel")}
+                        </Label>
+                        <Input
+                          id={`c-var-${n}`}
+                          value={v.fallback}
+                          placeholder={t("campaigns.form.fallbackPlaceholder")}
+                          onChange={(e) =>
+                            setVar(n, { fallback: e.target.value })
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {selectedTemplate?.body_text &&
+              (selectedTemplate.variables ?? []).length > 0 ? (
+                <div className="space-y-1">
+                  <p className="text-xs text-fg-muted">
+                    {t("campaigns.form.previewTitle")}
+                  </p>
+                  <p
+                    data-testid="template-preview"
+                    className="whitespace-pre-wrap rounded-md border border-glass bg-surface p-2 text-sm text-fg"
+                  >
+                    {selectedTemplate.body_text.replace(
+                      /\{\{(\w+)\}\}/g,
+                      (whole, key: string) => {
+                        const v = varOf(key);
+                        const value =
+                          v.source === "fixed" ? v.text.trim() : SAMPLE[v.source];
+                        return value || whole;
+                      },
+                    )}
+                  </p>
                 </div>
-              ))}
+              ) : null}
             </>
           )}
         </div>
