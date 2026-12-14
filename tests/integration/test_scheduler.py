@@ -229,6 +229,73 @@ async def test_oneoff_delivers_to_audience(db_session):
         )
 
 
+async def test_disabled_oneoff_is_not_fired(db_session):
+    owner = await _seed_account(db_session, "-dis")
+    inbox = await _seed_inbox(db_session, owner)
+    c = _make_campaign(owner, inbox, scheduled_at=datetime.now(UTC) - timedelta(hours=1))
+    c.enabled = False
+    db_session.add(c)
+    await db_session.flush()
+
+    assert await fire_due_oneoff_campaigns(db_session) == 0
+    await db_session.refresh(c)
+    assert c.campaign_status == CAMPAIGN_STATUS_ACTIVE
+
+
+async def test_oneoff_cut_by_time_resumes_without_resending(db_session, monkeypatch):
+    """A tick that runs out of time keeps what it sent; the next one goes on
+    with the rest and nobody gets the campaign twice."""
+    import types
+
+    from app.workers import scheduler
+
+    owner = await _seed_account(db_session, "-cut")
+    inbox = await _seed_inbox(db_session, owner)
+    contacts = [
+        Contact(account_id=owner.account.id, name=n, email=f"{n}@cut.example.com")
+        for n in ("a", "b", "c")
+    ]
+    for contact in contacts:
+        db_session.add(contact)
+    await db_session.flush()
+    campaign = _make_campaign(owner, inbox, scheduled_at=datetime.now(UTC) - timedelta(hours=1))
+    campaign.audience = [{"type": "Contact", "id": contact.id} for contact in contacts]
+    db_session.add(campaign)
+    await db_session.flush()
+
+    # Clock: the deadline is set at 0, the first contact starts at 0 and the
+    # second one finds the time already spent.
+    ticks = iter([0.0, 0.0, 1000.0])
+    monkeypatch.setattr(scheduler, "time", types.SimpleNamespace(monotonic=lambda: next(ticks)))
+    assert await fire_due_oneoff_campaigns(db_session, budget_s=10) == 0
+    await db_session.refresh(campaign)
+    assert campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE
+
+    async def campaign_messages() -> list[Message]:
+        return list(
+            (
+                await db_session.exec(
+                    select(Message)
+                    .join(Conversation, Conversation.id == Message.conversation_id)
+                    .where(
+                        Conversation.inbox_id == inbox.id,
+                        Message.message_type == MESSAGE_TYPE_OUTGOING,
+                    )
+                )
+            ).all()
+        )
+
+    assert len(await campaign_messages()) == 1
+
+    monkeypatch.setattr(scheduler, "time", __import__("time"))
+    assert await fire_due_oneoff_campaigns(db_session) == 1
+    await db_session.refresh(campaign)
+    assert campaign.campaign_status == CAMPAIGN_STATUS_COMPLETED
+    msgs = await campaign_messages()
+    assert len(msgs) == 3
+    assert len({m.conversation_id for m in msgs}) == 3
+
+
 async def test_oneoff_reaches_existing_conversation_once(db_session):
     """A mass send goes to contacts who already talked to the business:
     into their latest conversation, and only once per campaign."""

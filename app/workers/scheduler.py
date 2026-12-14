@@ -9,11 +9,13 @@ Ported from:
 
 Two tasks run every 5 minutes:
 
-  1. ``fire_due_oneoff_campaigns``  — find every ``one_off`` campaign
-     in ``[now - 3d, now]`` whose ``campaign_status == active``,
+  1. ``fire_due_oneoff_campaigns``  — find every enabled ``one_off``
+     campaign in ``[now - 3d, now]`` whose ``campaign_status == active``,
      deliver it to its audience (one conversation + outgoing message
      per Contact, via ``_deliver_oneoff_campaign``), then mark it
-     ``completed``.
+     ``completed``. Each contact is committed as soon as its message is
+     out and a tick stops after ``_CAMPAIGN_BUDGET_S``: a big audience
+     finishes over several ticks and nobody gets the message twice.
   2. ``reopen_snoozed_conversations`` — flip every snoozed
      conversation whose ``snoozed_until <= now()`` back to ``open``.
      Mirrors ``Conversations::ReopenSnoozedConversationsJob``.
@@ -25,6 +27,7 @@ worker just wraps them in the scheduler cadence.
 from __future__ import annotations
 
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 
@@ -49,6 +52,11 @@ log = logging.getLogger(__name__)
 # Chatwoot's window: 3 days back from now.
 _ONEOFF_WINDOW_DAYS = 3
 
+# Seconds a tick spends delivering campaigns. Well under the 5-minute job
+# timeout, so the tick ends on its own instead of being cancelled (which
+# rolled back what was sent and made the next tick send it again).
+_CAMPAIGN_BUDGET_S = 180.0
+
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
@@ -57,11 +65,15 @@ def _utcnow() -> datetime:
 # ---------------------------------------------------------------------------
 # One-off campaigns
 # ---------------------------------------------------------------------------
-async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
+async def fire_due_oneoff_campaigns(
+    session: AsyncSession, *, budget_s: float = _CAMPAIGN_BUDGET_S
+) -> int:
     """Find one-off campaigns due in the [now - 3d, now] window and
     flip them to ``completed``.
 
-    Returns the number of campaigns fired. Per-channel send pipeline
+    Returns the number of campaigns completed in this call. A campaign
+    whose audience doesn't fit in ``budget_s`` stays ``active`` and the
+    next tick goes on with the contacts it hasn't messaged yet. Per-channel send pipeline
     (Twilio / SMS / WhatsApp ``OneoffCampaignService``) defers to
     follow-up; this milestone ships the state flip so the dashboard's
     "Completed" filter behaves correctly.
@@ -71,30 +83,45 @@ async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
     """
     now = _utcnow()
     window_start = now - timedelta(days=_ONEOFF_WINDOW_DAYS)
+    deadline = time.monotonic() + budget_s
     stmt = select(Campaign).where(
         Campaign.campaign_type == CAMPAIGN_TYPE_ONE_OFF,
         Campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE,
+        Campaign.enabled.is_(True),  # type: ignore[attr-defined]
         Campaign.scheduled_at.is_not(None),  # type: ignore[union-attr]
         Campaign.scheduled_at >= window_start,  # type: ignore[operator]
         Campaign.scheduled_at <= now,  # type: ignore[operator]
     )
     rows = list((await session.exec(stmt)).all())
+    completed = 0
     for campaign in rows:
-        sent = await _deliver_oneoff_campaign(session, campaign)
+        sent, finished = await _deliver_oneoff_campaign(
+            session, campaign, deadline=deadline
+        )
+        if not finished:
+            log.info(
+                "scheduler.campaign.partial campaign_id=%s display_id=%s sent=%s",
+                campaign.id,
+                campaign.display_id,
+                sent,
+            )
+            break
         campaign.campaign_status = CAMPAIGN_STATUS_COMPLETED
         session.add(campaign)
+        await session.commit()
+        completed += 1
         log.info(
             "scheduler.campaign.fired campaign_id=%s display_id=%s sent=%s",
             campaign.id,
             campaign.display_id,
             sent,
         )
-    if rows:
-        await session.flush()
-    return len(rows)
+    return completed
 
 
-async def _deliver_oneoff_campaign(session: AsyncSession, campaign: Campaign) -> int:
+async def _deliver_oneoff_campaign(
+    session: AsyncSession, campaign: Campaign, *, deadline: float
+) -> tuple[int, bool]:
     """Create a conversation + outgoing message per audience Contact.
 
     Ports ``Campaigns::CampaignConversationBuilder``: for each
@@ -108,7 +135,11 @@ async def _deliver_oneoff_campaign(session: AsyncSession, campaign: Campaign) ->
 
     A failure on one contact is logged and skipped — it never aborts the
     rest of the audience (mirrors the builder's ``rescue StandardError``).
-    Returns the number of conversations actually created.
+    Each contact runs in its own savepoint and is committed right after
+    its message goes out, so a later failure or a cut tick never undoes a
+    message that WhatsApp already delivered (the "already sent" guard
+    then skips it next time). Stops at ``deadline`` (``time.monotonic``).
+    Returns ``(messages created, whole audience done)``.
     """
     from app.domains.campaigns.builder import build_campaign_conversation
     from app.domains.contacts.models import Contact, ContactInbox
@@ -119,43 +150,46 @@ async def _deliver_oneoff_campaign(session: AsyncSession, campaign: Campaign) ->
         await session.exec(select(Inbox).where(Inbox.id == campaign.inbox_id))
     ).first()
     if inbox is None:
-        return 0
+        return 0, True
 
     from app.domains.campaigns.service import resolve_audience_contact_ids
 
     sent = 0
     for contact_id in await resolve_audience_contact_ids(session, campaign=campaign):
+        if time.monotonic() >= deadline:
+            return sent, False
         try:
-            contact = (
-                await session.exec(
-                    select(Contact).where(
-                        Contact.id == contact_id,
-                        Contact.account_id == campaign.account_id,
+            async with session.begin_nested():
+                contact = (
+                    await session.exec(
+                        select(Contact).where(
+                            Contact.id == contact_id,
+                            Contact.account_id == campaign.account_id,
+                        )
                     )
-                )
-            ).first()
-            if contact is None:
-                continue
-            contact_inbox = (
-                await session.exec(
-                    select(ContactInbox).where(
-                        ContactInbox.contact_id == contact.id,
-                        ContactInbox.inbox_id == inbox.id,
+                ).first()
+                if contact is None:
+                    continue
+                contact_inbox = (
+                    await session.exec(
+                        select(ContactInbox).where(
+                            ContactInbox.contact_id == contact.id,
+                            ContactInbox.inbox_id == inbox.id,
+                        )
                     )
+                ).first()
+                if contact_inbox is None:
+                    contact_inbox = await ContactInboxBuilder(
+                        session=session, contact=contact, inbox=inbox
+                    ).perform()
+                conv = await build_campaign_conversation(
+                    session,
+                    campaign=campaign,
+                    contact_inbox=contact_inbox,
+                    reuse_existing=True,
                 )
-            ).first()
-            if contact_inbox is None:
-                contact_inbox = await ContactInboxBuilder(
-                    session=session, contact=contact, inbox=inbox
-                ).perform()
-            conv = await build_campaign_conversation(
-                session,
-                campaign=campaign,
-                contact_inbox=contact_inbox,
-                reuse_existing=True,
-            )
-            if conv is not None:
-                sent += 1
+                if conv is not None:
+                    sent += 1
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "scheduler.campaign.contact_failed campaign_id=%s "
@@ -165,7 +199,9 @@ async def _deliver_oneoff_campaign(session: AsyncSession, campaign: Campaign) ->
                 exc,
             )
             continue
-    return sent
+        # The message is out: keep it even if a later contact or the tick fails.
+        await session.commit()
+    return sent, True
 
 
 # ---------------------------------------------------------------------------
