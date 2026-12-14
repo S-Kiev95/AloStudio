@@ -38,3 +38,14 @@ def test_template_params_are_filled_per_contact():
     assert out["processed_params"]["body"] == {"1": "Ana", "2": "viernes 20"}
     # The campaign's own params are not modified.
     assert params["processed_params"]["body"]["1"] == "{primer_nombre|amigo}"
+
+
+def test_inbox_text_shows_the_values_sent():
+    from app.domains.campaigns.builder import _shown
+
+    params = {"processed_params": {"body": {"1": "Ana", "2": "viernes"}}}
+    text = "Hola {{1}}, te esperamos el {{ 2 }}. Código {{3}}."
+    assert _shown(text, params) == "Hola Ana, te esperamos el viernes. Código {{3}}."
+    assert _shown(text, None) == text
+    assert _shown(None, params) is None
+
