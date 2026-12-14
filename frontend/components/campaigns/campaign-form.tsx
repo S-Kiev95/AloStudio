@@ -219,7 +219,11 @@ export function CampaignForm({
     const input: CampaignInput = {
       title: title.trim(),
       description: description.trim() || null,
-      message: message.trim() || null,
+      // WhatsApp sends the template, so its text is the campaign's message
+      // (the API requires one; the field is hidden for WhatsApp).
+      message: isWhatsapp
+        ? selectedTemplate?.body_text?.trim() || templateName
+        : message.trim() || null,
       inbox_id: Number(inboxId),
       sender_id: senderId ? Number(senderId) : null,
       enabled,
