@@ -181,6 +181,106 @@ describe("CampaignForm — a quién le llega", () => {
   });
 });
 
+function mockWhatsapp() {
+  server.use(
+    http.get("*/inboxes", () =>
+      HttpResponse.json({
+        payload: [
+          { id: 5, channel_id: 1, name: "WhatsApp CTC", channel_type: "Channel::Whatsapp" },
+        ],
+      }),
+    ),
+    http.get("*/whatsapp/templates", () =>
+      HttpResponse.json({
+        templates: [
+          {
+            name: "recordatorio",
+            language: "es",
+            status: "APPROVED",
+            category: "MARKETING",
+            body_text: "Hola {{1}}, te esperamos el {{2}}.",
+            variables: [1, 2],
+          },
+        ],
+        last_updated: null,
+      }),
+    ),
+  );
+}
+
+function renderWithVars(body: Record<string, string>) {
+  const onSubmit = vi.fn().mockResolvedValue(undefined);
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <CampaignForm
+        accountId="1"
+        initial={
+          {
+            ...oneOff,
+            message: "",
+            template_params: {
+              name: "recordatorio",
+              language: "es",
+              processed_params: { body },
+            },
+          } as unknown as Campaign
+        }
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  return onSubmit;
+}
+
+describe("CampaignForm — variables de la plantilla", () => {
+  it("usa el nombre de cada contacto con su respaldo y un texto fijo para todos", async () => {
+    mockWhatsapp();
+    const onSubmit = renderWithVars({ "1": "", "2": "viernes 20" });
+
+    const source = await screen.findByRole("combobox", { name: /Qué va en esta variable \{\{1\}\}/ });
+    fireEvent.change(source, { target: { value: "primer_nombre" } });
+    fireEvent.change(screen.getByLabelText(/Si el contacto no tiene ese dato/), {
+      target: { value: "estudiante" },
+    });
+
+    expect(screen.getByTestId("template-preview")).toHaveTextContent(
+      "Hola Juan, te esperamos el viernes 20.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0].template_params.processed_params.body).toEqual({
+      "1": "{primer_nombre|estudiante}",
+      "2": "viernes 20",
+    });
+  });
+
+  it("no deja guardar llaves escritas a mano, como {{Numero}}", async () => {
+    mockWhatsapp();
+    const onSubmit = renderWithVars({ "1": "{{Numero}}", "2": "viernes 20" });
+
+    await screen.findByDisplayValue("{{Numero}}");
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    expect(await screen.findByText(/Las variables no llevan llaves/)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("pide el respaldo cuando la variable usa un dato del contacto", async () => {
+    mockWhatsapp();
+    const onSubmit = renderWithVars({ "1": "{nombre|}", "2": "viernes 20" });
+
+    const source = await screen.findByRole("combobox", { name: /Qué va en esta variable \{\{1\}\}/ });
+    expect(source).toHaveValue("nombre");
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    expect(await screen.findByText(/Completá qué usar cuando el contacto/)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
 describe("CampaignForm — WhatsApp", () => {
   it("manda el texto de la plantilla como mensaje, porque el campo está oculto", async () => {
     server.use(

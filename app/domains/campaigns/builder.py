@@ -17,13 +17,16 @@ conversation, so a re-trigger never double-sends (mirrors the builder's
 One-off campaigns (``reuse_existing``) are mass sends to contacts that
 usually already talked to the business: the message goes into the
 contact's latest conversation, and the guard is "this campaign already
-messaged this contact" instead. ``{nombre}`` / ``{primer_nombre}`` in the
-message and the template variables become the contact's name.
+messaged this contact" instead. ``{nombre}``, ``{primer_nombre}``,
+``{telefono}`` and ``{email}`` in the message and the template variables
+become that contact's data; ``{primer_nombre|amigo}`` uses the text after the
+bar when the contact has no such data (WhatsApp rejects an empty variable).
 """
 
 from __future__ import annotations
 
 import copy
+import re
 from typing import Any
 
 from sqlmodel import select
@@ -139,17 +142,28 @@ async def reached_contact_ids(session: AsyncSession, campaign: Campaign) -> set[
     return {contact_id for contact_id in rows if contact_id is not None}
 
 
+# ``{campo}`` or ``{campo|respaldo}`` for each contact field a campaign can use.
+_TOKEN = re.compile(r"\{(nombre|primer_nombre|telefono|email)(?:\|([^{}]*))?\}")
+
+
 def _names(contact: Contact | None) -> dict[str, str]:
-    full = (contact.name or "").strip() if contact is not None else ""
-    return {"{nombre}": full, "{primer_nombre}": full.split(" ")[0] if full else ""}
+    if contact is None:
+        return {}
+    full = (contact.name or "").strip()
+    return {
+        "nombre": full,
+        "primer_nombre": full.split(" ")[0] if full else "",
+        "telefono": (contact.phone_number or "").strip(),
+        "email": (contact.email or "").strip(),
+    }
 
 
 def _fill(text: str | None, names: dict[str, str]) -> str | None:
     if not text:
         return text
-    for token, value in names.items():
-        text = text.replace(token, value)
-    return text
+    return _TOKEN.sub(
+        lambda m: names.get(m.group(1)) or (m.group(2) or "").strip(), text
+    )
 
 
 def _fill_params(
