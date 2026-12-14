@@ -110,3 +110,64 @@ describe("CampaignForm — a quién le llega", () => {
     expect(await screen.findByText(/van 1.$/)).toBeInTheDocument();
   });
 });
+
+describe("CampaignForm — WhatsApp", () => {
+  it("manda el texto de la plantilla como mensaje, porque el campo está oculto", async () => {
+    server.use(
+      http.get("*/inboxes", () =>
+        HttpResponse.json({
+          payload: [
+            { id: 5, channel_id: 1, name: "WhatsApp CTC", channel_type: "Channel::Whatsapp" },
+          ],
+        }),
+      ),
+      http.get("*/whatsapp/templates", () =>
+        HttpResponse.json({
+          templates: [
+            {
+              name: "recordatorio",
+              language: "es",
+              status: "APPROVED",
+              category: "MARKETING",
+              body_text: "Hola {{1}}, te esperamos esta semana.",
+              variables: [1],
+            },
+          ],
+          last_updated: null,
+        }),
+      ),
+    );
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <CampaignForm
+          accountId="1"
+          initial={
+            {
+              ...oneOff,
+              message: "",
+              template_params: {
+                name: "recordatorio",
+                language: "es",
+                processed_params: { body: { "1": "Nombre" } },
+              },
+            } as unknown as Campaign
+          }
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("Hola {{1}}, te esperamos esta semana.");
+    expect(screen.queryByLabelText(/^Mensaje/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /guardar/i }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({
+      message: "Hola {{1}}, te esperamos esta semana.",
+      template_params: { name: "recordatorio" },
+    });
+  });
+});
