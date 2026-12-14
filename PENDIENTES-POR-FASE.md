@@ -23,6 +23,25 @@ el estado y lo que queda.
 > `.next` con un reinicio, sin cortar el horario. Respaldo
 > `~/backups/alostudio-antes-campania-whatsapp-20261214-1244.dump`; el
 > build anterior quedó en `frontend/.next-anterior` para volver atrás.
+> **Segunda excepción del 2026-12-14 (14:22 UY, con el OK del dueño):**
+> la campaña «Cierre Anticipadas» (228 contactos) se reenvió cada 5 minutos
+> (14:00, 14:05, 14:10): el ciclo de 5 minutos mandaba todo en una sola
+> transacción, pasaba el tope de 300 s, se cancelaba y deshacía lo guardado,
+> pero los WhatsApp ya habían salido. ~75 contactos lo recibieron 2 o 3
+> veces y ~150 nunca; esos envíos no quedaron en la base. Se cortó a mano
+> (campaña 3 desactivada y marcada terminada, worker reiniciado). Completar
+> a los ~150 que faltan lo decide el dueño. Arreglo en
+> `release/ctc-campania` (`23b596ac`): cada contacto se confirma apenas sale
+> y el ciclo corta a los 180 s; la campaña sigue en el próximo ciclo sin
+> repetir, y una campaña desactivada no se dispara. develop y main ya
+> tenían su propio arreglo (F5), así que ahí no va. Además (`f79bfda3`;
+> develop `35bc93df`, main `b6afebdb`): cada variable de la plantilla usa
+> un dato del contacto (`{primer_nombre|respaldo}`, `{nombre}`,
+> `{telefono}`, `{email}`) o un texto fijo, con vista previa, y el
+> formulario rechaza llaves a mano como `{{Numero}}` (el director lo
+> mandó así). Probado en CTC con una campaña «test» desactivada para 2030,
+> después borrada. Respaldo
+> `~/backups/alostudio-antes-campania-variables-20261214-1422.dump`.
 
 ## Reparto entre los dos agentes
 
