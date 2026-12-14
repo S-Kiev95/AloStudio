@@ -15,6 +15,14 @@ el estado y lo que queda.
 > ellos. Donde abajo diga «llega a CTC con el próximo despliegue», ya no.
 > **Desde el 2026-12-11 `main` ya no es lo que corre CTC:** el dueño aprobó
 > pasar develop a main (`12c2f92`); CTC sigue con `7106fbb`, sin desplegar.
+> **Excepción del 2026-12-14 (con el OK del dueño):** CTC corre la rama
+> `release/ctc-campania` = `7106fbb` + `69d2a9a7`, solo el arreglo de
+> campañas de WhatsApp (el formulario mandaba el mensaje vacío y la API lo
+> rechazaba con «Falta completar: Mensaje.»; también en develop `23cef8d9`
+> y main `84e59214`). Solo panel: build en una carpeta aparte y cambio de
+> `.next` con un reinicio, sin cortar el horario. Respaldo
+> `~/backups/alostudio-antes-campania-whatsapp-20261214-1244.dump`; el
+> build anterior quedó en `frontend/.next-anterior` para volver atrás.
 
 ## Reparto entre los dos agentes
 
