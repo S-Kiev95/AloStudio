@@ -44,6 +44,8 @@ const POINTER_RADIUS = 46;
 const MAX_TILT = 0.55;
 /** Share of the free space the logos may cover between them. */
 const COVERAGE = 0.2;
+/** Room a logo keeps from every block, so it never shivers in a tight slot. */
+const CLEARANCE = 10;
 
 const ACCRETION_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -146,6 +148,10 @@ interface Body {
   sx: number;
   sy: number;
   absorbDelay: number;
+  /** Still overlapping a block at the last check (see `restage`). */
+  stuck: boolean;
+  /** No room for it right now: hidden and out of the physics (see `restage`). */
+  offstage: boolean;
 }
 
 interface Rect {
@@ -313,21 +319,81 @@ function readObstacles(host: Element, origin: DOMRect): Rect[] {
   });
 }
 
-/** A free spot: inside the area, off every obstacle and every body. */
+/**
+ * Stretches an obstacle to the side of the area when the gutter beside it is
+ * narrower than the widest logo, so no logo gets wedged there (phones).
+ */
+function sealGutters(obstacles: Rect[], w: number, gap: number): Rect[] {
+  return obstacles.map((o) => ({
+    ...o,
+    left: o.left < gap ? 0 : o.left,
+    right: w - o.right < gap ? w : o.right,
+  }));
+}
+
+/**
+ * A free spot inside the area, `CLEARANCE` away from every obstacle and off
+ * every body, or null when there is no room for a logo this size.
+ */
 function spawn(r: number, w: number, h: number, obstacles: Rect[], others: Body[]) {
-  let x = r;
-  let y = r;
-  for (let attempt = 0; attempt < 80; attempt++) {
-    x = r + Math.random() * Math.max(1, w - 2 * r);
-    y = r + Math.random() * Math.max(1, h - 2 * r);
+  if (w < 2 * r || h < 2 * r) return null;
+  const c = r + CLEARANCE;
+  for (let attempt = 0; attempt < 240; attempt++) {
+    const x = r + Math.random() * (w - 2 * r);
+    const y = r + Math.random() * (h - 2 * r);
     const blocked =
       obstacles.some(
         (o) =>
-          x > o.left - r && x < o.right + r && y > o.top - r && y < o.bottom + r,
+          x > o.left - c && x < o.right + c && y > o.top - c && y < o.bottom + c,
       ) || others.some((b) => Math.hypot(b.x - x, b.y - y) < b.r + r + 8);
-    if (!blocked) break;
+    if (!blocked) return { x, y };
   }
-  return { x, y };
+  return null;
+}
+
+/**
+ * A logo overlapping a block, or pushed out of the area by one, on two checks
+ * in a row was closed in by the layout (a block grew or moved onto it): it
+ * starts again in free space, or waits off stage when there is none. A logo
+ * off stage comes back as soon as there is room for it.
+ */
+function restage(bodies: Body[], obstacles: Rect[], w: number, h: number) {
+  for (const b of bodies) {
+    const others = bodies.filter((o) => o !== b && !o.offstage);
+    if (b.offstage) {
+      const spot = spawn(b.r, w, h, obstacles, others);
+      if (spot) {
+        b.x = spot.x;
+        b.y = spot.y;
+        b.offstage = false;
+      }
+      continue;
+    }
+    const trapped =
+      b.x < 0 ||
+      b.x > w ||
+      b.y < 0 ||
+      b.y > h ||
+      obstacles.some((o) => {
+        const cx = Math.max(o.left, Math.min(b.x, o.right));
+        const cy = Math.max(o.top, Math.min(b.y, o.bottom));
+        return Math.hypot(b.x - cx, b.y - cy) < b.r * 0.9;
+      });
+    if (trapped && b.stuck) {
+      const spot = spawn(b.r, w, h, obstacles, others);
+      if (spot) {
+        b.x = spot.x;
+        b.y = spot.y;
+      } else {
+        b.offstage = true;
+      }
+      b.s = 0;
+      b.sv = 0;
+      b.stuck = false;
+      continue;
+    }
+    b.stuck = trapped;
+  }
 }
 
 export function FloatingLogos() {
@@ -340,6 +406,14 @@ export function FloatingLogos() {
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
     if (!canvas || !host) return;
+    // Decorative only: a data-saving connection skips three.js and the models.
+    const connection = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
+    if (connection?.saveData) {
+      singularityRef.current?.registerWebGL(false);
+      return;
+    }
     let disposed = false;
     let cleanup = () => {};
 
@@ -511,9 +585,9 @@ export function FloatingLogos() {
         nodes.push({ squash, unsquash, model: holder });
 
         const a = Math.random() * Math.PI * 2;
-        const spot = spawn(r, w, h, obstacles, bodies);
         bodies.push({
-          ...spot,
+          x: 0,
+          y: 0,
           vx: Math.cos(a) * CRUISE,
           vy: Math.sin(a) * CRUISE,
           r,
@@ -525,10 +599,28 @@ export function FloatingLogos() {
           tvx: 0,
           tvy: 0,
           phase: Math.random() * Math.PI * 2,
-          sx: spot.x,
-          sy: spot.y,
+          sx: 0,
+          sy: 0,
           absorbDelay: (i / Math.max(1, names.length)) * 0.28,
+          stuck: false,
+          offstage: false,
         });
+      });
+      // Placed once every size is known, so gutters too narrow for the
+      // widest logo are already sealed. A logo with no room waits off stage.
+      const gap = 2 * Math.max(0, ...bodies.map((b) => b.r));
+      obstacles = sealGutters(obstacles, w, gap);
+      bodies.forEach((b, i) => {
+        const placed = bodies.slice(0, i).filter((o) => !o.offstage);
+        const spot = spawn(b.r, w, h, obstacles, placed);
+        if (!spot) {
+          b.offstage = true;
+          return;
+        }
+        b.x = spot.x;
+        b.y = spot.y;
+        b.sx = spot.x;
+        b.sy = spot.y;
       });
 
       const pointer = { x: 0, y: 0, active: false };
@@ -603,7 +695,7 @@ export function FloatingLogos() {
             const vanish =
               localT > 0.78 ? 1 - clamp01((localT - 0.78) / 0.22) : 1;
 
-            n.squash.visible = vanish > 0.01;
+            n.squash.visible = !b.offstage && vanish > 0.01;
             n.squash.position.set(x - w / 2, h / 2 - y, 20);
             n.squash.rotation.z = toCenterAxis;
             n.squash.scale.set(
@@ -659,6 +751,7 @@ export function FloatingLogos() {
         bodies.forEach((b, i) => {
           const n = nodes[i]!;
           const axis = -b.axis;
+          n.squash.visible = !b.offstage;
           n.squash.position.set(b.x - w / 2, h / 2 - b.y, 0);
           n.squash.rotation.z = axis;
           n.squash.scale.set(1 - b.s, 1 + b.s * 0.6, 1);
@@ -688,38 +781,51 @@ export function FloatingLogos() {
           if (sinceRects > 0.3) {
             sinceRects = 0;
             origin = canvas.getBoundingClientRect();
-            obstacles = readObstacles(host, origin);
+            obstacles = sealGutters(readObstacles(host, origin), w, gap);
+            restage(bodies, obstacles, w, h);
           }
-          step(bodies, obstacles, w, h, pointer, dt / 2);
-          step(bodies, obstacles, w, h, pointer, dt / 2);
+          const onStage = bodies.filter((b) => !b.offstage);
+          step(onStage, obstacles, w, h, pointer, dt / 2);
+          step(onStage, obstacles, w, h, pointer, dt / 2);
         }
         draw(now / 1000);
       };
-      const onVisibility = () => {
+      // Renders only while the tab is visible and the canvas is on screen
+      // (the landing hero scrolls away; the login never does).
+      let onScreen = true;
+      const sync = () => {
         cancelAnimationFrame(raf);
-        if (!document.hidden && !still) {
+        if (disposed) return;
+        if (!document.hidden && !still && onScreen) {
           last = performance.now();
           raf = requestAnimationFrame(frame);
         }
       };
+      const onVisibility = sync;
+      const viewport = new IntersectionObserver((entries) => {
+        onScreen = entries[entries.length - 1]?.isIntersecting ?? true;
+        sync();
+      });
       const onResize = () => {
         resize();
-        obstacles = readObstacles(host, origin);
+        obstacles = sealGutters(readObstacles(host, origin), w, gap);
         if (still) draw(0);
       };
 
       const observer = new ResizeObserver(onResize);
       observer.observe(host);
+      viewport.observe(canvas);
       window.addEventListener("pointermove", onMove);
       document.addEventListener("pointerleave", onLeave);
       document.addEventListener("visibilitychange", onVisibility);
       if (still) draw(0);
-      else raf = requestAnimationFrame(frame);
+      else sync();
       canvas.style.opacity = "1";
 
       cleanup = () => {
         cancelAnimationFrame(raf);
         observer.disconnect();
+        viewport.disconnect();
         window.removeEventListener("pointermove", onMove);
         document.removeEventListener("pointerleave", onLeave);
         document.removeEventListener("visibilitychange", onVisibility);

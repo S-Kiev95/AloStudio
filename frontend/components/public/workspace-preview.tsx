@@ -43,12 +43,12 @@ export function WorkspacePreview() {
         {/* Left mini sidebar + conversation queue */}
         <div className="space-y-2 md:col-span-4">
           <div className="rounded-md border border-glass bg-field/80 p-2.5">
-            <div className="mb-2 flex items-center justify-between text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
               <span className="flex items-center gap-1.5">
                 <Inbox className="h-3.5 w-3.5 text-neon" aria-hidden />
                 Conversaciones
               </span>
-              <span className="font-numeric tabular-nums text-lit">3 abiertas</span>
+              <span className="whitespace-nowrap font-numeric tabular-nums text-lit">3 abiertas</span>
             </div>
 
             <ul className="space-y-1.5 text-xs">
@@ -90,12 +90,12 @@ export function WorkspacePreview() {
             </ul>
           </div>
 
-          <div className="glass-card flex items-center justify-between rounded-md px-3 py-2 text-xs">
-            <span className="flex items-center gap-1.5 text-fg-muted">
+          <div className="glass-card flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md px-3 py-2 text-xs">
+            <span className="flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
               <PhoneCall className="h-3.5 w-3.5 text-neon" aria-hidden />
               Llamadas de WhatsApp
             </span>
-            <span className="text-[11px] font-medium text-fg">IA de voz o equipo</span>
+            <span className="whitespace-nowrap text-[11px] font-medium text-fg">IA de voz o equipo</span>
           </div>
         </div>
 

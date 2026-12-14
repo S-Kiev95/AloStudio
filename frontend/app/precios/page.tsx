@@ -93,10 +93,7 @@ function ComparisonTable({ catalog }: { catalog: PublicPlansCatalog }) {
     <section className="border-t border-glass py-16">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-            Comparativa completa
-          </p>
-          <h2 className="neon-sign text-3xl sm:text-4xl">
+          <h2 className="text-balance font-display text-3xl leading-tight text-fg sm:text-4xl">
             Qué incluye cada plan, sin letra chica
           </h2>
           <p className="text-sm text-fg-muted">
@@ -310,14 +307,9 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
                 <span className="flex h-9 w-9 items-center justify-center rounded-control border border-glass bg-field text-neon">
                   <Users className="h-4 w-4" aria-hidden />
                 </span>
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-                    Equipos más grandes
-                  </p>
-                  <h2 className="text-xl font-semibold text-fg">
-                    Usuarios adicionales por unidad
-                  </h2>
-                </div>
+                <h2 className="text-xl font-semibold text-fg">
+                  Usuarios adicionales por unidad
+                </h2>
               </div>
 
               <p className="text-sm leading-relaxed text-fg-muted">
@@ -366,14 +358,9 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
                 <span className="flex h-9 w-9 items-center justify-center rounded-control border border-electrode/40 bg-electrode/15 text-electrode">
                   <Sparkles className="h-4 w-4" aria-hidden />
                 </span>
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-electrode">
-                    Consumo flexible de IA
-                  </p>
-                  <h2 className="text-xl font-semibold text-fg">
-                    Créditos de IA prepagos
-                  </h2>
-                </div>
+                <h2 className="text-xl font-semibold text-fg">
+                  Créditos de IA prepagos
+                </h2>
               </div>
 
               <p className="text-sm leading-relaxed text-fg-muted">
@@ -447,17 +434,16 @@ export default async function PreciosPage() {
       <main id="main-content">
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="inline-flex items-center gap-2 rounded-pill border border-glass bg-surface/70 px-3.5 py-1 text-xs font-medium text-fg-muted">
-              <span className="h-2 w-2 rounded-full bg-neon" aria-hidden />
-              Planes mensuales en USD · 5 usuarios incluidos en todos
-            </p>
-            <h1 className="neon-sign mt-5 text-4xl leading-[1.15] sm:text-5xl">
+            <h1 className="neon-sign text-balance text-4xl leading-[1.15] sm:text-5xl">
               Elegí el plan que acompaña a tu equipo
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-fg-muted">
               Empezá con 30 días de prueba gratis en Basic o Pro, o pasá directo
               a Max si necesitás llamadas de WhatsApp e IA de voz. Cambiás de
               plan o cancelás cuando quieras desde el portal de pagos.
+            </p>
+            <p className="mt-3 text-sm text-fg-muted">
+              Planes mensuales en USD · 5 usuarios incluidos en todos
             </p>
           </div>
 
@@ -509,14 +495,9 @@ export default async function PreciosPage() {
             {/* Common features included in every tier */}
             <section className="border-t border-glass bg-surface/35 py-16">
               <div className="mx-auto max-w-6xl px-4 sm:px-6">
-                <div className="max-w-2xl space-y-2">
-                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-                    Base común
-                  </p>
-                  <h2 className="neon-sign text-3xl sm:text-4xl">
-                    Incluido en Basic, Pro y Max
-                  </h2>
-                </div>
+                <h2 className="max-w-2xl text-balance font-display text-3xl leading-tight text-fg sm:text-4xl">
+                  Incluido en Basic, Pro y Max
+                </h2>
                 <ul className="mt-8 grid gap-3 sm:grid-cols-2">
                   {catalog.common_features.map((feature) => (
                     <li
@@ -539,14 +520,9 @@ export default async function PreciosPage() {
         {/* Billing FAQ */}
         <section className="border-t border-glass py-16">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <div className="space-y-2">
-              <p className="text-xs font-medium uppercase tracking-[0.08em] text-neon">
-                Facturación
-              </p>
-              <h2 className="neon-sign text-3xl sm:text-4xl">
-                Preguntas sobre pagos y planes
-              </h2>
-            </div>
+            <h2 className="text-balance font-display text-3xl leading-tight text-fg sm:text-4xl">
+              Preguntas sobre pagos y planes
+            </h2>
 
             <div className="mt-8 space-y-3">
               {BILLING_FAQS.map((item) => (
