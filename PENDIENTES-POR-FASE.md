@@ -42,6 +42,11 @@ el estado y lo que queda.
 > mandó así). Probado en CTC con una campaña «test» desactivada para 2030,
 > después borrada. Respaldo
 > `~/backups/alostudio-antes-campania-variables-20261214-1422.dump`.
+> 14:40: prueba real solo al dueño (etiqueta «test»): un mensaje, con
+> «Ezequiel» en la variable; confirmado en su celular. 14:50: `5af60a01`
+> (develop `a00f65e2`, main `a362bc4d`): la bandeja guarda el mensaje de
+> campaña con los valores enviados en lugar de «{{1}}». Respaldo
+> `~/backups/alostudio-antes-campania-bandeja-20261214-1450.dump`.
 
 ## Reparto entre los dos agentes
 
