@@ -86,17 +86,18 @@ async def build_campaign_conversation(
         await session.flush()
     contact = await session.get(Contact, contact_inbox.contact_id)
     names = _names(contact)
+    template_params = _fill_params(campaign.template_params, names)
     await create_message(
         session,
         conversation=conv,
         params=MessageBuilderParams(
-            content=_fill(campaign.message, names),
+            content=_shown(_fill(campaign.message, names), template_params),
             message_type="outgoing",
             campaign_id=campaign.id,
             # WhatsApp campaigns carry a template — the outbound sender
             # (``_maybe_send_outbound_whatsapp``) turns these into a template
             # send instead of free-form text.
-            template_params=_fill_params(campaign.template_params, names),
+            template_params=template_params,
         ),
         user_id=campaign.sender_id,
     )
@@ -142,6 +143,22 @@ def _fill(text: str | None, names: dict[str, str]) -> str | None:
         return text
     return _TOKEN.sub(
         lambda m: names.get(m.group(1)) or (m.group(2) or "").strip(), text
+    )
+
+
+# ``{{1}}`` in a WhatsApp template body.
+_TEMPLATE_VAR = re.compile(r"\{\{\s*(\w+)\s*\}\}")
+
+
+def _shown(text: str | None, params: dict[str, Any] | None) -> str | None:
+    """The template body as the contact gets it, for the inbox: each
+    ``{{n}}`` replaced by the value sent to Meta for that contact."""
+    processed = (params or {}).get("processed_params")
+    body = processed.get("body") if isinstance(processed, dict) else None
+    if not text or not isinstance(body, dict):
+        return text
+    return _TEMPLATE_VAR.sub(
+        lambda m: str(body.get(m.group(1)) or m.group(0)), text
     )
 
 
