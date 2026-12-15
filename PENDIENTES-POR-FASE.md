@@ -441,6 +441,24 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   provisorias con el logo) y mirar el panel con sesión en staging. El
   2026-12-15 se sumó el ojo para mostrar la contraseña (`7a4b8b6a`) y los
   cambios del panel llegaron a CTC (`release/ctc-estetica`).
+- **Cambios de B en la landing y el panel, a pedido del dueño (2026-12-15):**
+  (1) el menú lateral se abre con el logo redondo y «>>» y se cierra con
+  «<<» (`b62c5494`, `staggered-menu.tsx`); (2) el cuadro «Bandeja unificada ·
+  CRM · Redes» del inicio (`workspace-preview.tsx`, borrado) pasó a ser una
+  laptop estilo Mac con una pera en la tapa y un celular, modelados en
+  Blender: `design/3d/build_devices.py` genera `public/landing/devices.glb`
+  (194 KB, con meshopt). Cuando se ve el inicio, la laptop se abre y se
+  prende con el logo, y el celular, boca arriba y apagado, se para a su lado
+  y se prende; después las dos pantallas rotan capturas del panel con datos
+  de demo (`public/landing/*.webp`). Sin WebGL 2 o con Save-Data se ve una
+  captura plana; con movimiento reducido, la escena quieta en su pose final
+  (`components/public/device-showcase.tsx`). Si el panel cambia mucho, hay
+  que rehacer las capturas: se sacaron con Playwright sobre el seed de demo,
+  1440×900 la laptop y 390×794 el celular. Al tocar el modelo: la compresión
+  meshopt redondea las posiciones (unos 11 bits por vértice), así que lo que
+  va sobre otra cara queda a `LAYER` (0,004) de ella; más cerca, el teclado
+  parpadeaba contra el metal (`45917021`). Pasó a `develop` y staging el
+  2026-12-15.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 
