@@ -61,15 +61,16 @@ describe("DashboardShell — barra superior móvil y cajón", () => {
     const heading = screen.getByRole("heading", { level: 1, name: "Bandeja" });
     expect(heading.className).not.toContain("max-lg:truncate");
 
-    // Open mobile drawer and verify Escape closes it.
-    fireEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
+    // Open the menu and verify Escape closes it.
+    const toggle = screen.getByRole("button", { name: "Abrir menú" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(
       screen.getAllByRole("button", { name: "Cerrar menú" }).length,
     ).toBeGreaterThan(0);
 
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(
-      screen.queryAllByRole("button", { name: "Cerrar menú" }),
-    ).toHaveLength(0);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveAccessibleName("Abrir menú");
   });
 });

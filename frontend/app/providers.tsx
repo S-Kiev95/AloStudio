@@ -11,6 +11,7 @@ import type { Messages } from "@/lib/i18n/messages/es";
 import { I18nProvider } from "@/lib/i18n/provider";
 import { makeQueryClient } from "@/lib/query";
 import { listenForClientErrors } from "@/lib/report-error";
+import { listenForBorderGlow, listenForSpecularLight } from "@/lib/specular-light";
 
 /**
  * App-wide client providers. TanStack Query holds all server state;
@@ -29,6 +30,8 @@ export function Providers({
 }) {
   const [queryClient] = useState(makeQueryClient);
   useEffect(() => listenForClientErrors(), []);
+  useEffect(() => listenForSpecularLight(), []);
+  useEffect(() => listenForBorderGlow(), []);
 
   return (
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>

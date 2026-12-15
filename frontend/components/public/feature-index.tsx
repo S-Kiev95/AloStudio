@@ -65,7 +65,7 @@ export function FeatureIndex({
                 )}
               >
                 <span
-                  className="flex h-4 w-4 shrink-0 items-center justify-center [&>svg]:h-4 [&>svg]:w-4"
+                  className="flex shrink-0 items-center justify-center"
                   aria-hidden
                 >
                   {item.icon}

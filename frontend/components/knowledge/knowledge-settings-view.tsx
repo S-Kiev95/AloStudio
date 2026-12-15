@@ -13,7 +13,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { type DragEvent, useEffect, useRef, useState } from "react";
 
 import { ContactPicker, type PickedContact } from "@/components/crm/contact-picker";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,7 @@ import {
   audiencePayload,
   audienceProblem,
 } from "./audience-fields";
+import { FOLDER_MAX_PAGES, type FolderPage, PaperFolder } from "./paper-folder";
 
 const STATUS: Record<KnowledgeStatus, { key: MessageKey; tone: string }> = {
   pending: { key: "knowledge.status.pending", tone: "text-fg-muted border-glass" },
@@ -105,19 +106,170 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
             <p role="alert" className="text-sm text-danger">
               {t("knowledge.loadFailed")}
             </p>
-          ) : (docs.data ?? []).length === 0 ? (
-            <p className="text-sm text-fg-muted">{t("knowledge.empty")}</p>
           ) : (
-            <ul className="divide-y divide-glass">
-              {(docs.data ?? []).map((doc) => (
-                <DocumentRow key={doc.id} accountId={accountId} doc={doc} isAdmin={isAdmin} />
-              ))}
-            </ul>
+            <>
+              <KnowledgeFolder accountId={accountId} docs={docs.data ?? []} isAdmin={isAdmin} />
+              {(docs.data ?? []).length === 0 ? (
+                <p className="mt-4 text-sm text-fg-muted">{t("knowledge.empty")}</p>
+              ) : (
+                <ul className="mt-4 divide-y divide-glass">
+                  {(docs.data ?? []).map((doc) => (
+                    <DocumentRow key={doc.id} accountId={accountId} doc={doc} isAdmin={isAdmin} />
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </CardContent>
       </Card>
 
       <SearchCard accountId={accountId} isAdmin={isAdmin} />
+    </div>
+  );
+}
+
+/** Whether a dragged file's name is one the knowledge base takes. */
+function accepted(filename: string): boolean {
+  const name = filename.toLowerCase();
+  return KNOWLEDGE_ACCEPT.split(",").some((ext) => name.endsWith(ext));
+}
+
+/** The newest documents as pages in a folder: an admin drags a page out to
+ *  delete it (after a confirmation) and drops files on it to upload them,
+ *  for the whole team and no customers, like the form's defaults. */
+function KnowledgeFolder({
+  accountId,
+  docs,
+  isAdmin,
+}: {
+  accountId: string;
+  docs: KnowledgeDocument[];
+  isAdmin: boolean;
+}) {
+  const t = useT();
+  const confirm = useConfirm();
+  const remove = useDeleteKnowledge(accountId);
+  const upload = useUploadKnowledge(accountId);
+  const deskRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState(1);
+  const [over, setOver] = useState(false);
+  const [pending, setPending] = useState<{ key: string; title: string }[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    const desk = deskRef.current;
+    if (!desk || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) =>
+      setSize(Math.min(1.2, Math.max(0.7, entry.contentRect.width / 600))),
+    );
+    observer.observe(desk);
+    return () => observer.disconnect();
+  }, []);
+
+  const shown = docs.slice(0, Math.max(0, FOLDER_MAX_PAGES - pending.length));
+  const pages: FolderPage[] = [
+    ...shown.map((doc) => ({
+      key: `doc-${doc.id}`,
+      title: doc.title,
+      description: `${doc.filename.split(".").pop()?.toUpperCase() ?? ""} · ${formatBytes(doc.size_bytes)}`,
+      busy: doc.status === "pending" || doc.status === "processing",
+    })),
+    // New files go last so they drop in behind the others, sticking out on top.
+    ...pending.map((p) => ({ key: p.key, title: p.title, description: t("knowledge.folderUploading"), busy: true })),
+  ];
+
+  async function takeOut(page: FolderPage): Promise<boolean> {
+    const doc = shown.find((d) => `doc-${d.id}` === page.key);
+    if (!doc) return false;
+    const ok = await confirm({
+      message: t("knowledge.deleteConfirm", { title: doc.title }),
+      destructive: true,
+      confirmLabel: t("knowledge.delete"),
+    });
+    if (!ok) return false;
+    try {
+      await remove.mutateAsync(doc.id);
+      setProblem(null);
+      return true;
+    } catch (err) {
+      setProblem(errorMessage(err, t("knowledge.saveFailed")));
+      return false;
+    }
+  }
+
+  async function add(files: File[]) {
+    setProblem(null);
+    for (const file of files) {
+      if (!accepted(file.name)) {
+        setProblem(t("knowledge.folderNotAccepted", { name: file.name }));
+        continue;
+      }
+      const limit = knowledgeMaxBytes(file.name);
+      if (file.size > limit) {
+        setProblem(t("knowledge.tooBig", { mb: limit / (1024 * 1024) }));
+        continue;
+      }
+      const key = `new-${file.name}-${Date.now()}`;
+      setPending((list) => [...list, { key, title: file.name }]);
+      try {
+        await upload.mutateAsync({ file, title: "", ...audiencePayload(EMPTY_AUDIENCE) });
+      } catch (err) {
+        setProblem(errorMessage(err, t("knowledge.saveFailed")));
+      } finally {
+        setPending((list) => list.filter((p) => p.key !== key));
+      }
+    }
+  }
+
+  const hasFiles = (e: DragEvent) => isAdmin && Array.from(e.dataTransfer.types).includes("Files");
+
+  return (
+    <div className="space-y-2">
+      <div
+        ref={deskRef}
+        data-over={over ? "" : undefined}
+        className="knowledge-desk relative flex items-end justify-center overflow-hidden rounded-md border border-dashed border-glass transition-colors"
+        style={{ height: 410 * size, paddingBottom: 24 * size }}
+        onDragEnter={(e) => {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragOver={(e) => {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false);
+        }}
+        onDrop={(e) => {
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          setOver(false);
+          void add(Array.from(e.dataTransfer.files));
+        }}
+      >
+        <PaperFolder
+          pages={pages}
+          label={t("knowledge.folderLabel")}
+          folderLabel={t("knowledge.folderAria")}
+          color="#3d6bff"
+          size={size}
+          draggable={isAdmin}
+          receiving={over}
+          onItemOut={takeOut}
+        />
+      </div>
+      <p className="text-xs text-fg-muted">
+        {isAdmin ? t("knowledge.folderHint") : t("knowledge.folderHintReadOnly")}
+        {docs.length > shown.length ? ` ${t("knowledge.folderMore", { n: docs.length - shown.length })}` : ""}
+      </p>
+      {problem ? (
+        <p role="alert" className="text-sm text-danger">
+          {problem}
+        </p>
+      ) : null}
     </div>
   );
 }

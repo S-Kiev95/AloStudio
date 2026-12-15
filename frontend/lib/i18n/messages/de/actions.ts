@@ -24,4 +24,5 @@ export const actions: Strings<typeof es> = {
   save: "Speichern",
   confirm: "Bestätigen",
   confirmTitle: "Aktion bestätigen",
+  holdToConfirm: "Halte die Taste gedrückt, um zu bestätigen.",
 };

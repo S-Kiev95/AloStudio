@@ -31,6 +31,8 @@ export const core: Strings<typeof es> = {
   shell: {
     skipToContent: "本文へスキップ",
     openMenu: "メニューを開く",
+    menuWord: "メニュー",
+    closeWord: "閉じる",
     closeMenu: "メニューを閉じる",
     expandSidebar: "サイドバーを展開",
     collapseSidebar: "サイドバーを折りたたむ",

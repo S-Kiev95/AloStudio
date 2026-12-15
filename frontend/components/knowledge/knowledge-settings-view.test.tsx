@@ -177,25 +177,25 @@ function renderView() {
 describe("KnowledgeSettingsView", () => {
   it("lists each document with its state and who sees it", async () => {
     renderView();
-    const contract = (await screen.findByText("Contrato de Juan Pérez")).closest("li")!;
+    const contract = (await screen.findByText("Contrato de Juan Pérez", { selector: "li span" })).closest("li")!;
     expect(within(contract).getByText("Cliente: Juan Pérez")).toBeInTheDocument();
     expect(await within(contract).findByText("Equipo: Ventas, Ana Ventas")).toBeInTheDocument();
     expect(within(contract).getByText(/contrato\.pdf · 1\.0 MB · 1 fragmentos/)).toBeInTheDocument();
 
-    const prices = screen.getByText("Lista de precios 2027").closest("li")!;
+    const prices = screen.getByText("Lista de precios 2027", { selector: "li span" }).closest("li")!;
     expect(within(prices).getByText("Clientes: todos")).toBeInTheDocument();
     expect(within(prices).getByText("Listo")).toBeInTheDocument();
 
-    const scan = screen.getByText("Escaneo").closest("li")!;
+    const scan = screen.getByText("Escaneo", { selector: "li span" }).closest("li")!;
     expect(within(scan).getByText("No se pudo leer")).toBeInTheDocument();
     expect(within(scan).getByRole("alert")).toHaveTextContent("falta instalar el OCR");
 
     // A recording shows how long it is.
-    const lesson = screen.getByText("Clase grabada").closest("li")!;
+    const lesson = screen.getByText("Clase grabada", { selector: "li span" }).closest("li")!;
     expect(within(lesson).getByText(/clase\.mp3 · 4\.0 MB · 25 min · 4 fragmentos/)).toBeInTheDocument();
 
     // Ready, with what was left out said quietly (not as an error).
-    const signed = screen.getByText("Contrato firmado").closest("li")!;
+    const signed = screen.getByText("Contrato firmado", { selector: "li span" }).closest("li")!;
     expect(within(signed).getByText(/La página 3 es una imagen/)).toBeInTheDocument();
     expect(within(signed).queryByRole("alert")).not.toBeInTheDocument();
   });
@@ -258,6 +258,41 @@ describe("KnowledgeSettingsView", () => {
     expect((sent.file as File).name).toBe("reglamento.txt");
   });
 
+  it("uploads files dropped on the folder for the team and no customers", async () => {
+    const sent: Record<string, FormDataEntryValue> = {};
+    const append = FormData.prototype.append as (
+      this: FormData,
+      name: string,
+      value: string | Blob,
+      filename?: string,
+    ) => void;
+    vi.spyOn(FormData.prototype, "append").mockImplementation(function (
+      this: FormData,
+      name: string,
+      value: string | Blob,
+      filename?: string,
+    ) {
+      sent[name] = value as FormDataEntryValue;
+      return filename === undefined ? append.call(this, name, value) : append.call(this, name, value, filename);
+    });
+    renderView();
+    const folder = await screen.findByRole("button", { name: "Carpeta con los documentos más nuevos" });
+    const desk = folder.closest(".knowledge-desk")!;
+    const drop = (file: File) =>
+      fireEvent.drop(desk, { dataTransfer: { files: [file], types: ["Files"], dropEffect: "copy" } });
+
+    drop(new File(["x"], "programa.exe"));
+    expect(await screen.findByText("Ese tipo de archivo no se puede subir: programa.exe")).toBeInTheDocument();
+    expect(uploads).toBe(0);
+
+    drop(new File(["Horarios de atención"], "horarios.txt", { type: "text/plain" }));
+    await waitFor(() => expect(uploads).toBe(1));
+    expect(sent.title).toBe("");
+    expect(sent.customers).toBe("none");
+    expect(sent.team).toBe("all");
+    expect((sent.file as File).name).toBe("horarios.txt");
+  });
+
   it("tries the search as another user", async () => {
     renderView();
     fireEvent.change(await screen.findByLabelText("Pregunta"), {
@@ -279,7 +314,7 @@ describe("KnowledgeSettingsView", () => {
 
   it("shows an administrator who looked a document up", async () => {
     renderView();
-    const contract = (await screen.findByText("Contrato de Juan Pérez")).closest("li")!;
+    const contract = (await screen.findByText("Contrato de Juan Pérez", { selector: "li span" })).closest("li")!;
     fireEvent.click(within(contract).getByRole("button", { name: "Quién lo consultó" }));
     const list = await within(contract).findByRole("list", { name: "Quién lo consultó" });
     expect(within(list).getByText("«cuota mensual»")).toBeInTheDocument();
@@ -290,7 +325,7 @@ describe("KnowledgeSettingsView", () => {
   it("someone who is not an administrator only reads and searches as themselves", async () => {
     role = 0;
     renderView();
-    expect(await screen.findByText("Lista de precios 2027")).toBeInTheDocument();
+    expect(await screen.findByText("Lista de precios 2027", { selector: "li span" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Subir" })).not.toBeInTheDocument());
     expect(screen.queryByLabelText("Como")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Quién lo ve" })).not.toBeInTheDocument();

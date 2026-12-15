@@ -20,15 +20,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { FloatingLogos } from "@/components/brand/floating-logos";
+import { NeonWordmark } from "@/components/brand/neon-wordmark";
+import { AnimatedContent } from "@/components/public/animated-content";
+import { AboutSection } from "@/components/public/about-section";
+import { BlurText } from "@/components/public/blur-text";
+import { ChannelCarousel } from "@/components/public/channel-carousel";
 import { FeatureIndex } from "@/components/public/feature-index";
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
+import { VoiceAgentSection } from "@/components/public/voice-agent-section";
 import { WorkspacePreview } from "@/components/public/workspace-preview";
 import { buttonVariants } from "@/components/ui/button";
 import { getAuthTokens } from "@/lib/auth/session";
 import { getPublicPlans } from "@/lib/billing/public-plans";
 import { cn } from "@/lib/utils";
+import { GLASS_SEQUENCE, GlassIcon } from "@/components/ui/glass-icon";
 
 export const metadata: Metadata = {
   title:
@@ -270,33 +276,30 @@ export default async function Home() {
       <PublicHeader active="home" />
 
       <main id="main-content">
-        {/* Hero: the 3D channel logos drift through the room and bounce off
-            the sign, the actions and the panel (every `data-bounce` block). */}
         <section
           aria-labelledby="hero-title"
           className="relative isolate overflow-hidden"
         >
-          <FloatingLogos />
-
           <div className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pt-20 lg:pb-24 lg:pt-24">
-            <div data-bounce className="mx-auto max-w-3xl text-center">
-              <h1
-                id="hero-title"
-                className="neon-sign text-balance text-4xl leading-[1.15] sm:text-5xl lg:text-[56px]"
-              >
-                Atención al cliente, redes y CRM en un solo panel
+            <div className="mx-auto max-w-3xl text-center">
+              <h1 id="hero-title" className="leading-none">
+                <NeonWordmark
+                  as="span"
+                  className="text-[72px] sm:text-[104px] lg:text-[136px]"
+                />
               </h1>
 
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-fg-muted sm:text-lg">
-                AloStudio reúne WhatsApp, Instagram, Messenger, correo y chat
-                web en la misma bandeja, programa tus publicaciones en redes y
-                suma IA que responde chats y llamadas con los documentos reales
-                de tu negocio.
-              </p>
+              <BlurText
+                text="AloStudio reúne WhatsApp, Instagram, Messenger, correo y chat web en la misma bandeja, programa tus publicaciones en redes y suma IA que responde chats y llamadas con los documentos reales de tu negocio."
+                animateBy="words"
+                direction="top"
+                trigger="load"
+                delay={40}
+                className="mx-auto mt-5 max-w-2xl justify-center text-base leading-relaxed text-fg-muted sm:text-lg"
+              />
             </div>
 
             <div
-              data-bounce
               className="mx-auto mt-8 flex w-fit max-w-full flex-col items-center gap-4"
             >
               <div className="flex flex-wrap items-center justify-center gap-3">
@@ -326,22 +329,31 @@ export default async function Home() {
               </p>
             </div>
 
-            <div data-bounce className="mx-auto mt-14 max-w-5xl sm:mt-16">
+            <AnimatedContent
+              distance={80}
+              scale={0.96}
+              delay={0.2}
+              className="mx-auto mt-14 max-w-5xl sm:mt-16"
+            >
               <WorkspacePreview />
-            </div>
+            </AnimatedContent>
 
-            <ul
-              data-bounce
+            <AnimatedContent
+              as="ul"
+              distance={40}
+              stagger={0.08}
               className="glass-card mx-auto mt-6 grid max-w-5xl divide-y divide-glass rounded-panel lg:grid-cols-4 lg:divide-x lg:divide-y-0"
             >
-              {HIGHLIGHTS.map((item) => {
+              {HIGHLIGHTS.map((item, i) => {
                 const Icon = item.icon;
                 return (
                   <li
                     key={item.label}
                     className="flex items-center gap-3 px-5 py-4"
                   >
-                    <Icon className="h-5 w-5 shrink-0 text-neon" aria-hidden />
+                    <GlassIcon color={GLASS_SEQUENCE[i % GLASS_SEQUENCE.length]} size={34}>
+                      <Icon aria-hidden />
+                    </GlassIcon>
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-fg">
                         {item.label}
@@ -351,7 +363,7 @@ export default async function Home() {
                   </li>
                 );
               })}
-            </ul>
+            </AnimatedContent>
           </div>
         </section>
 
@@ -375,38 +387,43 @@ export default async function Home() {
             <div className="mt-12 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
               <div className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
                 <FeatureIndex
-                  items={FEATURE_BLOCKS.map((feature) => {
+                  items={FEATURE_BLOCKS.map((feature, i) => {
                     const Icon = feature.icon;
                     return {
                       id: feature.id,
                       label: feature.short,
-                      icon: <Icon />,
+                      icon: (
+                        <GlassIcon
+                          color={feature.aiAccent ? "purple" : GLASS_SEQUENCE[i % GLASS_SEQUENCE.length]}
+                          size={22}
+                        >
+                          <Icon />
+                        </GlassIcon>
+                      ),
                     };
                   })}
                 />
               </div>
 
               <div className="divide-y divide-glass">
-                {FEATURE_BLOCKS.map((feature) => {
+                {FEATURE_BLOCKS.map((feature, i) => {
                   const Icon = feature.icon;
                   return (
-                    <article
+                    <AnimatedContent
+                      as="article"
+                      distance={60}
                       key={feature.id}
                       id={feature.id}
                       aria-labelledby={`${feature.id}-title`}
                       className="scroll-mt-24 py-10 first:pt-0 last:pb-0 sm:py-12"
                     >
                       <div className="flex items-center gap-3.5">
-                        <span
-                          className={cn(
-                            "flex h-10 w-10 shrink-0 items-center justify-center rounded-control border",
-                            feature.aiAccent
-                              ? "border-electrode/40 bg-electrode/15 text-electrode"
-                              : "border-glass bg-field text-neon",
-                          )}
+                        <GlassIcon
+                          color={feature.aiAccent ? "purple" : GLASS_SEQUENCE[i % GLASS_SEQUENCE.length]}
+                          size={42}
                         >
-                          <Icon className="h-5 w-5" aria-hidden />
-                        </span>
+                          <Icon aria-hidden />
+                        </GlassIcon>
                         <h3
                           id={`${feature.id}-title`}
                           className="text-balance font-display text-xl leading-tight text-fg sm:text-2xl"
@@ -436,13 +453,19 @@ export default async function Home() {
                           </li>
                         ))}
                       </ul>
-                    </article>
+
+                      {feature.id === "bandeja" && (
+                        <ChannelCarousel className="mt-6" />
+                      )}
+                    </AnimatedContent>
                   );
                 })}
               </div>
             </div>
           </div>
         </section>
+
+        <VoiceAgentSection />
 
         {/* How it works: four stops along one unlit tube. */}
         <section
@@ -459,7 +482,12 @@ export default async function Home() {
             </h2>
 
             {/* Each stop draws the tube to the next one: down on phones, across on desktop. */}
-            <ol className="mt-12 grid gap-10 lg:grid-cols-4 lg:gap-8">
+            <AnimatedContent
+              as="ol"
+              distance={50}
+              stagger={0.12}
+              className="mt-12 grid gap-10 lg:grid-cols-4 lg:gap-8"
+            >
               {STEPS.map((step) => (
                 <li
                   key={step.n}
@@ -476,7 +504,7 @@ export default async function Home() {
                   </p>
                 </li>
               ))}
-            </ol>
+            </AnimatedContent>
           </div>
         </section>
 
@@ -509,7 +537,7 @@ export default async function Home() {
               </Link>
             </div>
 
-            <div className="mt-10">
+            <AnimatedContent distance={60} className="mt-10">
               {catalog ? (
                 <PlansGrid catalog={catalog} mode="summary" />
               ) : (
@@ -534,7 +562,7 @@ export default async function Home() {
                   </Link>
                 </div>
               )}
-            </div>
+            </AnimatedContent>
           </div>
         </section>
 
@@ -544,7 +572,11 @@ export default async function Home() {
           className="border-t border-glass py-20 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+            <AnimatedContent
+              distance={50}
+              stagger={0.12}
+              className="grid gap-12 lg:grid-cols-2 lg:gap-16"
+            >
               <article className="space-y-4">
                 <div className="flex items-center gap-3">
                   <Youtube className="h-6 w-6 shrink-0 text-neon" aria-hidden />
@@ -612,17 +644,21 @@ export default async function Home() {
                   only its own accounts.
                 </p>
               </article>
-            </div>
+            </AnimatedContent>
 
-            <ul className="mt-14 grid gap-6 border-t border-glass pt-10 sm:grid-cols-3">
-              {OPERATIONAL.map((item) => {
+            <AnimatedContent
+              as="ul"
+              distance={40}
+              stagger={0.1}
+              className="mt-14 grid gap-6 border-t border-glass pt-10 sm:grid-cols-3"
+            >
+              {OPERATIONAL.map((item, i) => {
                 const Icon = item.icon;
                 return (
                   <li key={item.title} className="flex items-start gap-3">
-                    <Icon
-                      className="mt-0.5 h-5 w-5 shrink-0 text-neon"
-                      aria-hidden
-                    />
+                    <GlassIcon color={GLASS_SEQUENCE[(i + 2) % GLASS_SEQUENCE.length]} size={34}>
+                      <Icon aria-hidden />
+                    </GlassIcon>
                     <div>
                       <p className="text-sm font-medium text-fg">
                         {item.title}
@@ -634,9 +670,11 @@ export default async function Home() {
                   </li>
                 );
               })}
-            </ul>
+            </AnimatedContent>
           </div>
         </section>
+
+        <AboutSection titleClassName={SECTION_TITLE} />
 
         {/* FAQ */}
         <section
@@ -649,7 +687,10 @@ export default async function Home() {
               Dudas comunes antes de empezar
             </h2>
 
-            <div className="glass-card mt-10 divide-y divide-glass rounded-panel">
+            <AnimatedContent
+              distance={50}
+              className="glass-card mt-10 divide-y divide-glass rounded-panel"
+            >
               {FAQS.map((item) => (
                 <details key={item.q} className="group px-5 sm:px-6">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-medium text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon sm:text-base [&::-webkit-details-marker]:hidden">
@@ -664,14 +705,18 @@ export default async function Home() {
                   </p>
                 </details>
               ))}
-            </div>
+            </AnimatedContent>
           </div>
         </section>
 
         {/* Closing CTA: the second lit sign, at the way out. */}
         <section className="border-t border-glass py-20">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
-            <div className="glass-panel rounded-panel p-8 text-center sm:p-12">
+            <AnimatedContent
+              distance={60}
+              scale={0.95}
+              className="glass-panel rounded-panel p-8 text-center sm:p-12"
+            >
               <h2 className="neon-sign text-balance text-3xl sm:text-4xl">
                 Ordená tu atención y tus redes en un solo panel
               </h2>
@@ -697,7 +742,7 @@ export default async function Home() {
                   Ver planes y precios
                 </Link>
               </div>
-            </div>
+            </AnimatedContent>
           </div>
         </section>
       </main>
