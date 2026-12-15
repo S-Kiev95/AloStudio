@@ -47,6 +47,15 @@ el estado y lo que queda.
 > (develop `a00f65e2`, main `a362bc4d`): la bandeja guarda el mensaje de
 > campaña con los valores enviados en lugar de «{{1}}». Respaldo
 > `~/backups/alostudio-antes-campania-bandeja-20261214-1450.dump`.
+> **2026-12-15 00:50 UY (con el OK del dueño):** CTC corre
+> `release/ctc-estetica` = `release/ctc-campania` + los cambios estéticos
+> de develop (`8f8d4054`, sin la landing pública, que CTC no tiene: su
+> raíz sigue mandando al login) + el ojo para mostrar la contraseña en
+> login, registro y nueva contraseña (`51bda28b`; develop `7a4b8b6a`).
+> Solo panel, build en `~/build-estetica` y cambio de `.next`; el anterior
+> quedó en `frontend/.next-anterior`. Respaldo
+> `~/backups/alostudio-antes-estetica-20261215-0034.dump`. La prueba
+> `app/dev/iconos` ya fallaba en la rama de CTC antes de este cambio.
 
 ## Reparto entre los dos agentes
 
@@ -429,7 +438,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   LatticeLoader en el chat del agente, carpeta de papeles en la base de
   conocimiento, borrados con botón de mantener apretado y 404 con FuzzyText.
   Falta: las fotos reales del equipo para «Sobre nosotros» (hoy son tarjetas
-  provisorias con el logo) y mirar el panel con sesión en staging.
+  provisorias con el logo) y mirar el panel con sesión en staging. El
+  2026-12-15 se sumó el ojo para mostrar la contraseña (`7a4b8b6a`) y los
+  cambios del panel llegaron a CTC (`release/ctc-estetica`).
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 
