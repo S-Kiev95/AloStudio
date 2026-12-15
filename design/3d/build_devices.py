@@ -7,9 +7,14 @@ Run headless from the repo root:
 It models a Mac-style laptop with a pear on its lid and a phone, and writes:
 
     frontend/public/landing/devices.glb   what the landing loads
+    design/3d/keyboard.json               where each key sits, and what it says
     design/3d/devices.blend               the scene, to open and tweak
     design/3d/devices-open.png            the end pose, screens on
     design/3d/devices-closed.png          the start pose: lid shut, phone flat
+
+Then draw the keys' legends from keyboard.json, with a Python that has Pillow:
+
+    .venv/Scripts/python design/3d/keyboard_legends.py
 
 Units are decimetres: the laptop is 3.04 wide, like a 13" one. Blender's -Y is
 the front. The glTF export turns Blender's Z-up into the web's Y-up, so the
@@ -28,10 +33,10 @@ The scene the page animates:
       PhoneScreen   UV 0..1 over the 390x844 captures
 """
 
+import json
 import math
 import os
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -39,6 +44,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LANDING = os.path.join(ROOT, "frontend", "public", "landing")
 GLB = os.path.join(LANDING, "devices.glb")
+KEYBOARD = os.path.join(HERE, "keyboard.json")
 
 # Laptop.
 W, D = 3.04, 2.15  # footprint
@@ -103,7 +109,7 @@ def add_spline(curve, pts):
         clean.pop()
     spline = curve.splines.new("POLY")
     spline.points.add(len(clean) - 1)
-    for p, (x, y) in zip(spline.points, clean):
+    for p, (x, y) in zip(spline.points, clean, strict=True):
         p.co = (x, y, 0, 1)
     spline.use_cyclic_u = True
 
@@ -362,17 +368,33 @@ ROWS = [
     (0.155, [2.25] + [1] * 10 + [2.75]),
     (0.155, [1, 1, 1, 1.25, 5.5, 1.25, 1, "arrows"]),
 ]
+# What each key says, in the order of ROWS (the arrows: left, down, up,
+# right). A string sits in the middle; a pair is the shifted symbol over the
+# plain one; a leading "<" or ">" puts it in the bottom-left or bottom-right
+# corner, as on a Mac's wide keys. A Latin American layout, with symbols for
+# the modifiers, as Apple prints them outside the US.
+LEGENDS = [
+    ["esc"] + [f"F{i}" for i in range(1, 13)] + [""],
+    [("°", "|"), ("!", "1"), ('"', "2"), ("#", "3"), ("$", "4"), ("%", "5"), ("&", "6"),
+     ("/", "7"), ("(", "8"), (")", "9"), ("=", "0"), ("?", "'"), ("¡", "¿"), ">⌫"],
+    ["<⇥", *"QWERTYUIOP", ("¨", "´"), ("*", "+"), ("]", "}")],  # noqa: RUF001 (the key's accent)
+    ["<⇪", *"ASDFGHJKL", "Ñ", ("[", "{"), ">↩"],
+    ["<⇧", *"ZXCVBNM", (";", ","), (":", "."), ("_", "-"), ">⇧"],
+    ["fn", "⌃", "⌥", "⌘", "", "⌘", "⌥", "◀", "▼", "▲", "▶"],
+]
 UNIT, GAP = 0.18, 0.028
 WELL_W = 15 * UNIT - GAP + 0.07
 WELL_H = sum(h for h, _ in ROWS) + GAP * (len(ROWS) - 1) + 0.07
 WELL_BACK = D / 2 - 0.12
 
 
-def key_outlines():
+def key_layout():
+    """Every key as (centre x, centre y, width, depth, corner radius, legend)."""
     keys = []
     top = WELL_BACK - 0.035
     left = -(15 * UNIT - GAP) / 2
-    for height, widths in ROWS:
+    for (height, widths), legends in zip(ROWS, LEGENDS, strict=True):
+        says = iter(legends)
         total = sum(3 if w == "arrows" else w for w in widths)
         stretch = 15 / total
         x = left
@@ -386,14 +408,39 @@ def key_outlines():
                     cx = x + col * UNIT + size / 2
                     for row in rows:
                         cy = bottom + half / 2 + row * (half + GAP / 2)
-                        keys.append(rect(size, half, 0.012, cx, cy, steps=3))
+                        keys.append((cx, cy, size, half, 0.012, next(says)))
                 x += 3 * UNIT
                 continue
             span = w * stretch * UNIT
-            keys.append(rect(span - GAP, height, 0.018, x + (span - GAP) / 2, top - height / 2, steps=3))
+            keys.append((x + (span - GAP) / 2, top - height / 2, span - GAP, height, 0.018, next(says)))
             x += span
+        assert next(says, None) is None, f"row of {len(widths)} keys has more legends"
         top -= height + GAP
     return keys
+
+
+def key_outlines():
+    return [rect(w, h, r, cx, cy, steps=3) for cx, cy, w, h, r, _ in key_layout()]
+
+
+def write_keyboard():
+    """keyboard.json for keyboard_legends.py: each key's box as fractions of
+    the well, from its back-left corner (the page maps the legends onto the
+    keys across the well's bounds)."""
+    left, back = -WELL_W / 2, WELL_BACK
+    keys = [
+        {
+            "x": round((cx - w / 2 - left) / WELL_W, 6),
+            "y": round((back - cy - h / 2) / WELL_H, 6),
+            "w": round(w / WELL_W, 6),
+            "h": round(h / WELL_H, 6),
+            "legend": legend,
+        }
+        for cx, cy, w, h, _, legend in key_layout()
+    ]
+    with open(KEYBOARD, "w", encoding="utf-8") as out:
+        json.dump({"well": [round(WELL_W, 6), round(WELL_H, 6)], "keys": keys}, out, ensure_ascii=False, indent=1)
+        out.write("\n")
 
 
 def laptop(mats):
@@ -630,6 +677,7 @@ def main():
     laptop_root, pivot = laptop(mats)
     phone_root = phone(mats)
     export([laptop_root, phone_root])
+    write_keyboard()
     for root in (laptop_root, phone_root):
         verts = sum(len(o.data.vertices) for o in tree(root) if o.type == "MESH")
         print("DEVICES", root.name, "verts:", verts)

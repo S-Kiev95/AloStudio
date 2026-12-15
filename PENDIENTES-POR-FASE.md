@@ -458,7 +458,16 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   meshopt redondea las posiciones (unos 11 bits por vértice), así que lo que
   va sobre otra cara queda a `LAYER` (0,004) de ella; más cerca, el teclado
   parpadeaba contra el metal (`45917021`). Pasó a `develop` y staging el
-  2026-12-15.
+  2026-12-15. Después, también a pedido del dueño: (3) las teclas tienen
+  letras y símbolos (distribución latinoamericana con Ñ, modificadores de Mac
+  en símbolos). `build_devices.py` escribe `design/3d/keyboard.json` y
+  `design/3d/keyboard_legends.py` (Pillow, se corre con el `.venv`) dibuja
+  `public/landing/keyboard.webp`, que la página aplica sobre las teclas; si
+  cambian las filas del teclado, hay que correr los dos. (4) Al encender, las
+  pantallas muestran el logo redondo, como en la barra. (5) Un click en la
+  laptop o en el celular apaga las pantallas y los vuelve a la pose del
+  inicio; a los 5 s se abren solos, y otro click mientras están cerrados los
+  abre en el momento. Con movimiento reducido el click no hace nada.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 

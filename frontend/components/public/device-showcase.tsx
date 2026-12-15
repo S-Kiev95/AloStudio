@@ -6,8 +6,10 @@
  * public/landing/devices.glb). When the hero comes into view the laptop opens
  * and lights up with AloStudio, and the phone lying face up beside it stands
  * up and switches on; then both screens take turns through captures of the
- * panel (demo data, public/landing/*.webp). Reduced motion shows the end pose;
- * with no WebGL 2, or with Save-Data on, a flat capture stands in.
+ * panel (demo data, public/landing/*.webp). Clicking either device switches
+ * both off and puts them back as they started; REOPEN_AFTER seconds later
+ * they open again. Reduced motion shows the end pose, still; with no WebGL 2,
+ * or with Save-Data on, a flat capture stands in.
  */
 
 import Image from "next/image";
@@ -18,6 +20,8 @@ import { cn } from "@/lib/utils";
 
 const MODEL = "/landing/devices.glb";
 const LOGO = "/brand/alostudio-icon-512.png";
+// The keys' legends, drawn by design/3d/keyboard_legends.py.
+const KEYBOARD = "/landing/keyboard.webp";
 const LAPTOP_SHOTS = [
   "/landing/laptop-bandeja.webp",
   "/landing/laptop-inicio.webp",
@@ -61,6 +65,8 @@ const MARGIN = { x: 0.04, y: 0.06 };
 // How much of the room the black glass (screens and bezels) reflects: enough
 // to read as glass, too little to wash out a capture.
 const GLASS_REFLECTION = 0.04;
+// Seconds the devices stay shut after a click switches them off.
+const REOPEN_AFTER = 5;
 
 type Mode = "loading" | "live" | "flat";
 type View = { position: Three.Vector3; target: Three.Vector3 };
@@ -95,7 +101,19 @@ function bootScreen(width: number, height: number, logo: HTMLImageElement, font:
   g.fillStyle = glow;
   g.fillRect(0, 0, width, height);
   const size = Math.min(width, height) * 0.24;
+  // The icon is square: as in the bubble of the page's navigation bar, it
+  // shows as a circle with a faint rim.
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, size / 2, 0, Math.PI * 2);
+  g.clip();
   g.drawImage(logo, cx - size / 2, cy - size / 2, size, size);
+  g.restore();
+  g.lineWidth = size * 0.02;
+  g.strokeStyle = "rgba(255, 255, 255, 0.1)";
+  g.beginPath();
+  g.arc(cx, cy, (size - g.lineWidth) / 2, 0, Math.PI * 2);
+  g.stroke();
   g.fillStyle = "rgba(235, 240, 255, 0.92)";
   g.font = `600 ${Math.round(size * 0.3)}px ${font}`;
   g.textAlign = "center";
@@ -204,12 +222,15 @@ export function DeviceShowcase({ className }: { className?: string }) {
       let logo: HTMLImageElement;
       let laptopFirst: HTMLImageElement;
       let phoneFirst: HTMLImageElement;
+      let keyboard: HTMLImageElement | null;
       try {
-        [gltf, logo, laptopFirst, phoneFirst] = await Promise.all([
+        [gltf, logo, laptopFirst, phoneFirst, keyboard] = await Promise.all([
           loader.loadAsync(MODEL),
           loadImage(LOGO),
           loadImage(LAPTOP_SHOTS[0]),
           loadImage(PHONE_SHOTS[0]),
+          // Without it the keys are just blank.
+          loadImage(KEYBOARD).catch(() => null),
         ]);
       } catch {
         renderer.dispose();
@@ -322,10 +343,12 @@ export function DeviceShowcase({ className }: { className?: string }) {
         texture(phoneFrame(phoneFirst, font)),
       );
 
+      const parts = new Map<string, Three.Mesh>();
       model.traverse((object) => {
         const mesh = object as Three.Mesh;
         const material = mesh.material as Three.MeshStandardMaterial | undefined;
         if (!mesh.isMesh || !material) return;
+        parts.set(material.name, mesh);
         if (material.name === "Pear") {
           // A mirror that sees less of the room than the aluminium does reads
           // darker against it, like a Mac's logo in a dark room, with a hint
@@ -340,6 +363,33 @@ export function DeviceShowcase({ className }: { className?: string }) {
           material.envMapIntensity = GLASS_REFLECTION;
         }
       });
+
+      // The legends: an image of the whole keyboard well, laid onto the keys
+      // from above. The keys come without UVs, so they get them here, across
+      // the well's bounds (the image's top edge is the back of the well).
+      const keys = parts.get("Keys");
+      const well = parts.get("KeyboardWell");
+      if (keyboard && keys && well) {
+        const bounds = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+        const edge = well.geometry.getAttribute("position");
+        for (let i = 0; i < edge.count; i += 1) {
+          bounds.x0 = Math.min(bounds.x0, edge.getX(i));
+          bounds.x1 = Math.max(bounds.x1, edge.getX(i));
+          bounds.z0 = Math.min(bounds.z0, edge.getZ(i));
+          bounds.z1 = Math.max(bounds.z1, edge.getZ(i));
+        }
+        const position = keys.geometry.getAttribute("position");
+        const uv = new Float32Array(position.count * 2);
+        for (let i = 0; i < position.count; i += 1) {
+          uv[i * 2] = (position.getX(i) - bounds.x0) / (bounds.x1 - bounds.x0);
+          uv[i * 2 + 1] = (position.getZ(i) - bounds.z0) / (bounds.z1 - bounds.z0);
+        }
+        keys.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        const material = keys.material as Three.MeshStandardMaterial;
+        material.color.set(0xffffff); // the image carries the keys' colour
+        material.map = texture(keyboard);
+        material.needsUpdate = true;
+      }
 
       // Soft shadows under the devices.
       const radial = (stops: Array<[number, string]>) => {
@@ -582,7 +632,12 @@ export function DeviceShowcase({ className }: { className?: string }) {
         timers.push({ kill: () => call.kill() });
       };
 
+      // waiting: not seen yet; open: opening or open; closing: a click is
+      // switching them off; closed: shut, until REOPEN_AFTER is up.
+      let phase: "waiting" | "open" | "closing" | "closed" = still ? "open" : "waiting";
       let intro: ReturnType<typeof gsap.timeline> | null = null;
+      let shutdown: ReturnType<typeof gsap.timeline> | null = null;
+      let reopen: ReturnType<typeof gsap.delayedCall> | null = null;
       if (still) {
         Object.assign(pose, { lid: LID_OPEN, laptop: 1, stand: 1, phone: 1, view: 1 });
         for (const target of [laptopScreen, phoneScreen]) {
@@ -624,6 +679,40 @@ export function DeviceShowcase({ className }: { className?: string }) {
         })();
       }
 
+      // A click puts them back in the intro's start pose, so the intro can
+      // just play again from there.
+      const switchOn = () => {
+        reopen?.kill();
+        reopen = null;
+        phase = "open";
+        intro?.restart();
+      };
+      const switchOff = () => {
+        intro?.pause();
+        timers.forEach((timer) => timer.kill());
+        timers.length = 0;
+        gsap.killTweensOf([laptopScreen.mix, phoneScreen.mix]);
+        phase = "closing";
+        shutdown = gsap
+          .timeline({
+            onComplete: () => {
+              // Dark by now: back to the boot screen for the next start.
+              for (const target of [laptopScreen, phoneScreen]) {
+                target.material.emissiveMap = target.shots[0];
+                target.to.value = target.shots[0];
+                target.mix.value = 0;
+                target.index = 0;
+              }
+              phase = "closed";
+              reopen = gsap.delayedCall(REOPEN_AFTER, switchOn);
+            },
+          })
+          .to(pose, { laptop: 0, phone: 0, duration: 0.4, ease: "power2.in" }, 0)
+          .to(pose, { view: 0, duration: 1.8, ease: "power2.inOut" }, 0.1)
+          .to(pose, { stand: 0, duration: 1.25, ease: "power3.inOut" }, 0.2)
+          .to(pose, { lid: LID_SHUT, duration: 1.4, ease: "power3.inOut" }, 0.25);
+      };
+
       let raf = 0;
       // With an IntersectionObserver, nothing plays until its first report.
       let onScreen = typeof IntersectionObserver !== "function";
@@ -636,6 +725,10 @@ export function DeviceShowcase({ className }: { className?: string }) {
         time += dt;
         apply(time, dt);
         render();
+        if (hover) {
+          canvas.style.cursor = phase !== "closing" && onDevice(hover.x, hover.y) ? "pointer" : "";
+          hover = null;
+        }
       };
       // Draws only while the hero is on screen and the tab is visible; the
       // intro waits for the first time it is seen.
@@ -643,7 +736,10 @@ export function DeviceShowcase({ className }: { className?: string }) {
         cancelAnimationFrame(raf);
         raf = 0;
         if (disposed || still || !onScreen || document.hidden) return;
-        if (intro?.paused()) intro.play();
+        if (phase === "waiting") {
+          phase = "open";
+          intro?.play();
+        }
         last = performance.now();
         raf = requestAnimationFrame(loop);
       };
@@ -665,6 +761,31 @@ export function DeviceShowcase({ className }: { className?: string }) {
         pointer.tx = (event.clientX / window.innerWidth) * 2 - 1;
         pointer.ty = (event.clientY / window.innerHeight) * 2 - 1;
       };
+      // Whether a point of the page lands on the laptop or the phone, as last
+      // drawn.
+      const raycaster = new THREE.Raycaster();
+      const aim = new THREE.Vector2();
+      const onDevice = (x: number, y: number) => {
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        aim.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
+        raycaster.setFromCamera(aim, camera);
+        return raycaster.intersectObject(model, true).length > 0;
+      };
+      const onClick = (event: MouseEvent) => {
+        if (!onDevice(event.clientX, event.clientY)) return;
+        if (phase === "open") switchOff();
+        else if (phase === "closed") switchOn();
+      };
+      // The hand cursor over the devices, checked once a frame.
+      let hover: { x: number; y: number } | null = null;
+      const onHover = (event: PointerEvent) => {
+        if (event.pointerType === "mouse") hover = { x: event.clientX, y: event.clientY };
+      };
+      const onLeave = () => {
+        hover = null;
+        canvas.style.cursor = "";
+      };
 
       frame();
       apply(0, 0);
@@ -673,17 +794,28 @@ export function DeviceShowcase({ className }: { className?: string }) {
       viewport?.observe(host);
       resizer?.observe(host);
       window.addEventListener("pointermove", onPointer, { passive: true });
+      if (!still) {
+        canvas.addEventListener("click", onClick);
+        canvas.addEventListener("pointermove", onHover, { passive: true });
+        canvas.addEventListener("pointerleave", onLeave);
+      }
       document.addEventListener("visibilitychange", sync);
       sync();
 
       cleanup = () => {
         cancelAnimationFrame(raf);
         intro?.kill();
+        shutdown?.kill();
+        reopen?.kill();
         timers.forEach((timer) => timer.kill());
         gsap.killTweensOf([laptopScreen.mix, phoneScreen.mix, pose]);
         viewport?.disconnect();
         resizer?.disconnect();
         window.removeEventListener("pointermove", onPointer);
+        canvas.removeEventListener("click", onClick);
+        canvas.removeEventListener("pointermove", onHover);
+        canvas.removeEventListener("pointerleave", onLeave);
+        canvas.style.cursor = "";
         document.removeEventListener("visibilitychange", sync);
         scene.traverse((object) => {
           const mesh = object as Three.Mesh;
