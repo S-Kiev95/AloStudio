@@ -467,7 +467,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   pantallas muestran el logo redondo, como en la barra. (5) Un click en la
   laptop o en el celular apaga las pantallas y los vuelve a la pose del
   inicio; a los 5 s se abren solos, y otro click mientras están cerrados los
-  abre en el momento. Con movimiento reducido el click no hace nada.
+  abre en el momento. Con movimiento reducido el click no hace nada. (6) En
+  el hero, los equipos van justo debajo del nombre y antes del texto y los
+  botones, con el ancho limitado por el alto de la pantalla para que entren
+  enteros al abrir la página (`app/page.tsx`: los 14, 17 y 20rem del `calc`
+  son lo que ocupan arriba la barra, el padding y el nombre; si cambian,
+  hay que ajustarlos).
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 
