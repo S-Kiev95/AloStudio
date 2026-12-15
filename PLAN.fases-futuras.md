@@ -796,6 +796,63 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
 atributos y etiquetas del contacto), F3 (comentarios de Instagram) y los
 reportes.
 
+## F21. Landing profesional: idiomas, legales y medición (para planificar)
+
+Pedido del dueño el 2026-12-15, para planificarlo con el agente B. Estado
+revisado ese día en `develop`:
+
+**1. Idiomas.** El panel ya está en 7 idiomas (es, en, pt, fr, de, ja, ko,
+en `lib/i18n/messages`), pero la landing pública no: `app/page.tsx` (unos
+60 textos), `components/public/*` (carrusel de redes, agente de voz,
+precios, «Sobre nosotros», barra) y las páginas legales tienen el español
+escrito en el código.
+- Pasar esos textos a un archivo `landing` por idioma, como los del panel.
+- Elegir cómo se ve cada idioma: `?lang=`, prefijo `/en`, o el idioma del
+  navegador con el selector que ya tiene el login. Pensar en SEO:
+  `hreflang`, `<html lang>`, título y descripción por idioma.
+- Los textos legales traducidos deben decir cuál versión vale si hay
+  diferencias (la española).
+
+**2. Páginas legales.** Ya existen `/privacidad`, `/terminos` y
+`/eliminacion-de-datos` (`lib/legal/*.ts`, con datos del responsable en
+`lib/legal/operator.ts` desde `NEXT_PUBLIC_LEGAL_*`; hoy cae por defecto
+en el nombre y el correo personales del dueño). Para vender como SaaS
+falta:
+- Datos de la empresa que vende (razón social, RUT, domicilio, correo de
+  contacto de la empresa) en vez de los personales.
+- Política de cookies, y un aviso de cookies si se suma medición que lo
+  necesite (ver punto 3).
+- Cancelación y reembolsos de las suscripciones (Polar la pide y cobra
+  como «merchant of record»: revisar qué dice Polar y no contradecirlo).
+- Lista de proveedores que tratan datos (Meta, Polar, Groq, NVIDIA,
+  Google, Cloudflare R2, el hosting) y dónde están.
+- Acuerdo de tratamiento de datos (DPA) para clientes que lo pidan.
+- Revisar privacidad y términos para la versión multitenant (hoy pensados
+  para una instalación como la de CTC) y el cumplimiento de la ley
+  uruguaya 18.331, más el RGPD si hay clientes en Europa.
+- Enlaces a todo eso en el pie de la landing, el registro y el checkout.
+- Conviene que lo revise un abogado; el agente redacta el borrador.
+
+**3. Medición de visitas.** Hoy no hay ninguna (ni Google Analytics, ni
+Plausible, ni nada). Lo que pidió el dueño: saber quién entra, cuánto se
+queda, hasta dónde baja y si vuelve.
+- Opciones a comparar: Plausible o Umami (sin cookies, se pueden alojar
+  en el mismo servidor, no piden aviso de cookies), PostHog (además graba
+  sesiones y mapas de calor, más pesado), Microsoft Clarity (gratis, con
+  grabaciones, pide aviso de cookies), Google Analytics (pide aviso de
+  cookies).
+- Qué medir: visitas y origen (UTM de campañas), tiempo en la página,
+  hasta qué sección bajan, clics en «Crear cuenta» y «Ver precios»,
+  registros y pagos (embudo landing → registro → checkout → pago), y
+  cuántos vuelven.
+- Respetar la privacidad: sin datos personales en los eventos, IP
+  anonimizada, y el aviso de cookies solo si la herramienta lo necesita.
+- Medir solo la landing y las páginas públicas, no el panel de los
+  clientes (ahí hay datos de terceros).
+
+**Orden sugerido:** legales con datos de la empresa → medición sin
+cookies → idiomas de la landing → cookies y DPA si hacen falta.
+
 ## Descartado
 
 - **Consultas de Telegram respondidas por el bot de Meta** (2026-11-09): se
