@@ -13,6 +13,8 @@ import {
 } from "react";
 
 import { Button } from "@/components/ui/button";
+import { GlassIcon } from "@/components/ui/glass-icon";
+import { HoldButton } from "@/components/ui/hold-button";
 import { useT } from "@/lib/i18n/provider";
 import { animateDialogIn } from "@/lib/motion/neon-motion";
 
@@ -35,8 +37,9 @@ const ConfirmContext = createContext<ConfirmFn | null>(null);
 
 /**
  * Shared confirmation modal following "The Hand-Bent Neon Room" design system
- * (replaces browser-native `window.confirm`). Focus starts on Cancel so
- * destructive actions cannot be triggered accidentally with Enter.
+ * (replaces browser-native `window.confirm`). Focus starts on Cancel, and
+ * destructive actions use a press-and-hold button, so neither Enter nor a
+ * stray click can trigger them.
  */
 export function ConfirmDialog({
   open,
@@ -100,12 +103,9 @@ export function ConfirmDialog({
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             {destructive ? (
-              <span
-                aria-hidden
-                className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-danger/40 bg-danger/10 text-danger"
-              >
-                <AlertTriangle className="h-4 w-4" />
-              </span>
+              <GlassIcon color="red" size={36} className="mt-0.5 shrink-0">
+                <AlertTriangle />
+              </GlassIcon>
             ) : null}
             <div className="min-w-0">
               <h2
@@ -142,14 +142,22 @@ export function ConfirmDialog({
           >
             {cancelLabel ?? t("actions.cancel")}
           </Button>
-          <Button
-            type="button"
-            variant={destructive ? "destructive" : "primary"}
-            size="sm"
-            onClick={onConfirm}
-          >
-            {confirmLabel ?? t("actions.confirm")}
-          </Button>
+          {destructive ? (
+            // Destructive actions confirm with press-and-hold: the button
+            // fills red and fires once full, so a stray click can't delete.
+            <HoldButton
+              size="sm"
+              hint={t("actions.holdToConfirm")}
+              resetAfter={0}
+              onHold={onConfirm}
+            >
+              {confirmLabel ?? t("actions.confirm")}
+            </HoldButton>
+          ) : (
+            <Button type="button" variant="primary" size="sm" onClick={onConfirm}>
+              {confirmLabel ?? t("actions.confirm")}
+            </Button>
+          )}
         </div>
       </div>
     </dialog>

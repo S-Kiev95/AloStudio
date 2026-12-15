@@ -31,6 +31,8 @@ export const core: Strings<typeof es> = {
   shell: {
     skipToContent: "Zum Inhalt springen",
     openMenu: "Menü öffnen",
+    menuWord: "Menü",
+    closeWord: "Schließen",
     closeMenu: "Menü schließen",
     expandSidebar: "Seitenleiste ausklappen",
     collapseSidebar: "Seitenleiste einklappen",

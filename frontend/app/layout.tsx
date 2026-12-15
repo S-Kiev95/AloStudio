@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geologica, Neonderthaw, Tilt_Neon } from "next/font/google";
 
+import { FiberBackdrop } from "@/components/shell/fiber-backdrop";
 import { getLocale } from "@/lib/i18n/server";
 import { messagesFor } from "@/lib/i18n/dictionaries";
 import { createTranslate } from "@/lib/i18n/translate";
@@ -56,6 +57,7 @@ export default async function RootLayout({
         >
           {t("shell.skipToContent")}
         </a>
+        <FiberBackdrop />
         <Providers locale={locale} messages={messagesFor(locale)}>
           {children}
         </Providers>

@@ -31,6 +31,8 @@ export const core: Strings<typeof es> = {
   shell: {
     skipToContent: "본문으로 건너뛰기",
     openMenu: "메뉴 열기",
+    menuWord: "메뉴",
+    closeWord: "닫기",
     closeMenu: "메뉴 닫기",
     expandSidebar: "사이드바 펼치기",
     collapseSidebar: "사이드바 접기",

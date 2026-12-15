@@ -337,7 +337,7 @@ describe("Agente — enviar un mensaje, burbuja optimista, 'Pensando…' y compo
     ).toBeInTheDocument();
     const thinking = screen.getByText("Pensando…");
     expect(thinking).toBeInTheDocument();
-    expect(thinking).toHaveClass("animate-pulse");
+    expect(thinking.closest(".lattice-loader")).toHaveAttribute("data-status", "working");
     expect(textarea).toHaveValue("");
 
     await waitFor(() =>

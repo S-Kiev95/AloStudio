@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { GlassIcon } from "@/components/ui/glass-icon";
 import { usePathname } from "next/navigation";
 
 import { useT } from "@/lib/i18n/provider";
@@ -21,12 +24,16 @@ export function SidebarNav({
   onNavigate,
   collapsed = false,
   hiddenKeys = [],
+  staggered = false,
 }: {
   accountId: string;
   onNavigate?: () => void;
   collapsed?: boolean;
   /** Items this account has nothing for (WhatsApp without a WhatsApp inbox). */
   hiddenKeys?: string[];
+  /** Inside the staggered menu: each row sits in a clipping wrap and rises
+   *  into place when the menu opens (see staggered-menu.tsx). */
+  staggered?: boolean;
 }) {
   const pathname = usePathname() ?? "";
   const activeKey = activeNavItemKey(pathname, accountId);
@@ -34,7 +41,10 @@ export function SidebarNav({
 
   return (
     <nav
-      className="flex flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-[10px] pb-3"
+      className={cn(
+        "flex flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden px-[10px] pb-3",
+        staggered && "sm-nav",
+      )}
       aria-label={t("nav.main")}
     >
       {NAV_GROUPS.map((group, i) => {
@@ -48,9 +58,14 @@ export function SidebarNav({
             )}
           >
             {group.label && !collapsed ? (
-              <p className="px-[14px] pb-0.5 pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted">
-                {group.label}
-              </p>
+              <Wrap staggered={staggered}>
+                <p
+                  data-sm-item={staggered ? "" : undefined}
+                  className="px-[14px] pb-0.5 pt-2 text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted"
+                >
+                  {group.label}
+                </p>
+              </Wrap>
             ) : null}
             {group.keys.map((key) => {
               const item = BY_KEY.get(key);
@@ -60,8 +75,9 @@ export function SidebarNav({
               const Icon = item.icon;
               const label = t(item.label);
               return (
+                <Wrap key={item.key} staggered={staggered}>
                 <Link
-                  key={item.key}
+                  data-sm-item={staggered ? "" : undefined}
                   href={href}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
@@ -76,13 +92,16 @@ export function SidebarNav({
                       : "neon-nav hover:bg-hover-glass",
                   )}
                 >
-                  <Icon
-                    className="h-5 w-5 shrink-0"
-                    animate={active ? "none" : "hover"}
-                    aria-hidden
-                  />
+                  <GlassIcon color={item.color}>
+                    <Icon
+                      className="h-5 w-5 shrink-0"
+                      animate={active ? "none" : "hover"}
+                      aria-hidden
+                    />
+                  </GlassIcon>
                   {collapsed ? null : label}
                 </Link>
+                </Wrap>
               );
             })}
           </div>
@@ -90,4 +109,9 @@ export function SidebarNav({
       })}
     </nav>
   );
+}
+
+/** In the staggered menu, the clipping box a row rises out of. */
+function Wrap({ staggered, children }: { staggered: boolean; children: ReactNode }) {
+  return staggered ? <div className="sm-item-wrap">{children}</div> : <>{children}</>;
 }
