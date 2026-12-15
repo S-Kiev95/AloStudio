@@ -454,7 +454,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   captura plana; con movimiento reducido, la escena quieta en su pose final
   (`components/public/device-showcase.tsx`). Si el panel cambia mucho, hay
   que rehacer las capturas: se sacaron con Playwright sobre el seed de demo,
-  1440×900 la laptop y 390×794 el celular.
+  1440×900 la laptop y 390×794 el celular. Al tocar el modelo: la compresión
+  meshopt redondea las posiciones (unos 11 bits por vértice), así que lo que
+  va sobre otra cara queda a `LAYER` (0,004) de ella; más cerca, el teclado
+  parpadeaba contra el metal (`45917021`). Pasó a `develop` y staging el
+  2026-12-15.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 
