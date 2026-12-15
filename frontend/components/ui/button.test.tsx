@@ -27,6 +27,17 @@ describe("Button", () => {
     expect(screen.getByRole("button").className).toContain("bg-electrode");
   });
 
+  it("gives every variant the specular edge light", () => {
+    const { rerender } = render(<Button>Entrar</Button>);
+    expect(screen.getByRole("button").className).toContain("specular");
+
+    rerender(<Button variant="secondary">Cancelar</Button>);
+    expect(screen.getByRole("button").className).toContain("specular-ink");
+
+    rerender(<Button variant="ghost">Más</Button>);
+    expect(screen.getByRole("button").className).toContain("specular-ghost");
+  });
+
   it("is disabled + busy while loading", () => {
     render(<Button loading>Entrar</Button>);
     const btn = screen.getByRole("button", { name: "Entrar" });

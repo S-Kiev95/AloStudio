@@ -34,9 +34,37 @@ describe("ConfirmDialogProvider y useConfirm", () => {
     expect(screen.getByText("¿Eliminar este elemento?")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus();
 
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-    await waitFor(() => expect(onResult).toHaveBeenCalledWith(true));
+    // A plain click is not enough: the destructive button must be held.
+    const confirmBtn = screen.getByRole("button", { name: /Confirmar/ });
+    fireEvent.click(confirmBtn);
+    expect(onResult).not.toHaveBeenCalled();
+    expect(confirmBtn).toHaveAccessibleDescription(
+      "Mantené apretado el botón para confirmar.",
+    );
+
+    fireEvent.keyDown(confirmBtn, { key: " " });
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(true), {
+      timeout: 3000,
+    });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("suelta antes de tiempo y no confirma", async () => {
+    const onResult = vi.fn();
+    render(
+      <ConfirmDialogProvider>
+        <Demo onResult={onResult} />
+      </ConfirmDialogProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Borrar" }));
+    await screen.findByRole("alertdialog");
+    const confirmBtn = screen.getByRole("button", { name: /Confirmar/ });
+    fireEvent.keyDown(confirmBtn, { key: " " });
+    fireEvent.keyUp(confirmBtn, { key: " " });
+    await new Promise((r) => setTimeout(r, 1800));
+    expect(onResult).not.toHaveBeenCalled();
+    expect(confirmBtn).toHaveAttribute("data-phase", "idle");
   });
 
   it("resuelve false al cancelar o presionar Escape", async () => {

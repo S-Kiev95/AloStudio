@@ -19,6 +19,7 @@ import {
   StatsIcon,
   WhatsappNavIcon,
 } from "./app-icons";
+import type { GlassColor } from "@/components/ui/glass-icon";
 
 const SettingsNavIcon: AppIconComponent = ({
   className,
@@ -33,64 +34,66 @@ export type NavItem = {
   segment: string; // "" = account home
   /** Additional segments under `/accounts/[accountId]/` that activate this item. */
   matchSegments?: string[];
+  /** Color of the card behind the icon's glass tile. */
+  color: GlassColor;
 };
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: "home", label: "nav.home", icon: HomeIcon, segment: "" },
+  { key: "home", color: "blue", label: "nav.home", icon: HomeIcon, segment: "" },
   {
-    key: "calendar",
+    key: "calendar", color: "orange",
     label: "nav.calendar",
     icon: CalendarIcon,
     segment: "publications",
   },
   {
-    key: "agent",
+    key: "agent", color: "purple",
     label: "nav.agent",
     icon: AgentIcon,
     segment: "agent",
   },
   {
-    key: "analytics",
+    key: "analytics", color: "teal",
     label: "nav.analytics",
     icon: StatsIcon,
     segment: "publications/analytics",
   },
   {
-    key: "media",
+    key: "media", color: "pink",
     label: "nav.media",
     icon: MediaIcon,
     segment: "publications/media",
   },
   {
-    key: "conversations",
+    key: "conversations", color: "indigo",
     label: "nav.conversations",
     icon: InboxIcon,
     segment: "conversations",
   },
   {
-    key: "crm",
+    key: "crm", color: "green",
     label: "nav.crm",
     icon: PeopleIcon,
     segment: "contacts",
     matchSegments: ["contacts", "companies", "opportunities", "tasks", "products", "agenda"],
   },
-  { key: "instagram", label: "nav.instagram", icon: InstagramNavIcon, segment: "instagram" },
-  { key: "whatsapp", label: "nav.whatsapp", icon: WhatsappNavIcon, segment: "whatsapp" },
+  { key: "instagram", color: "pink", label: "nav.instagram", icon: InstagramNavIcon, segment: "instagram" },
+  { key: "whatsapp", color: "green", label: "nav.whatsapp", icon: WhatsappNavIcon, segment: "whatsapp" },
   {
-    key: "help-center",
+    key: "help-center", color: "teal",
     label: "nav.helpCenter",
     icon: BookIcon,
     segment: "help-center",
   },
   {
-    key: "campaigns",
+    key: "campaigns", color: "red",
     label: "nav.campaigns",
     icon: MegaphoneIcon,
     segment: "campaigns",
   },
-  { key: "reports", label: "nav.reports", icon: BarsIcon, segment: "reports" },
-  { key: "costs", label: "nav.costs", icon: CoinIcon, segment: "costs" },
-  { key: "settings", label: "nav.settings", icon: SettingsNavIcon, segment: "settings" },
+  { key: "reports", color: "indigo", label: "nav.reports", icon: BarsIcon, segment: "reports" },
+  { key: "costs", color: "orange", label: "nav.costs", icon: CoinIcon, segment: "costs" },
+  { key: "settings", color: "graphite", label: "nav.settings", icon: SettingsNavIcon, segment: "settings" },
 ];
 
 /** Flat main section list up top with Ajustes pinned to the bottom (DESIGN.md). */

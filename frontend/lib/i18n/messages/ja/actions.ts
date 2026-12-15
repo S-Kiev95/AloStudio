@@ -24,4 +24,5 @@ export const actions: Strings<typeof es> = {
   save: "保存",
   confirm: "確認",
   confirmTitle: "操作の確認",
+  holdToConfirm: "ボタンを長押しして確定します。",
 };

@@ -1,6 +1,7 @@
 import { Check, PhoneCall, Sparkles, TrendingUp, Users } from "lucide-react";
 import Link from "next/link";
 
+import { ReflectiveCard } from "@/components/public/reflective-card";
 import { buttonVariants } from "@/components/ui/button";
 import {
   type PublicPlanItem,
@@ -10,6 +11,16 @@ import {
   formatUsdFromCents,
 } from "@/lib/billing/public-plans";
 import { cn } from "@/lib/utils";
+import { type GlassColor, GlassIcon } from "@/components/ui/glass-icon";
+
+/** Card color behind each plan feature's glass icon. */
+const PLAN_ICON_COLOR = new Map<unknown, GlassColor>([
+  [Users, "blue"],
+  [Check, "teal"],
+  [PhoneCall, "orange"],
+  [TrendingUp, "green"],
+  [Sparkles, "purple"],
+]);
 
 type PlansGridProps = {
   catalog: PublicPlansCatalog;
@@ -82,13 +93,9 @@ function PlanHighlights({ plan, mode }: { plan: PublicPlanItem; mode: "summary" 
         const Icon = item.icon;
         return (
           <li key={item.text} className="flex items-start gap-2.5">
-            <Icon
-              className={cn(
-                "mt-0.5 h-4 w-4 shrink-0",
-                item.accent ? "text-electrode" : "text-neon",
-              )}
-              aria-hidden
-            />
+            <GlassIcon color={item.accent ? "purple" : PLAN_ICON_COLOR.get(item.icon) ?? "teal"} size={22}>
+              <Icon aria-hidden />
+            </GlassIcon>
             <span>{item.text}</span>
           </li>
         );
@@ -99,8 +106,9 @@ function PlanHighlights({ plan, mode }: { plan: PublicPlanItem; mode: "summary" 
 
 /**
  * Shared 3-column plan grid used by both the landing summary and `/precios`.
- * Honors DESIGN.md: selection uses Focused Glass + Lit Text (no decorative halos
- * on cards), tabular numerals on prices, and the lit tube only on primary CTAs.
+ * Each plan sits on a chrome-blue ReflectiveCard (brushed metal that catches
+ * the cursor); the highlighted plan adds a cobalt rim and Lit Text, prices use
+ * tabular numerals, and the lit tube stays only on primary CTAs.
  */
 export function PlansGrid({ catalog, mode = "full" }: PlansGridProps) {
   const extraPriceLabel =
@@ -109,71 +117,76 @@ export function PlansGrid({ catalog, mode = "full" }: PlansGridProps) {
       : "Usuarios extra: a consultar";
 
   return (
-    <div className="grid gap-5 lg:grid-cols-3">
+    <div className="grid gap-5 md:grid-cols-3 md:gap-4 lg:gap-5">
       {catalog.plans.map((plan) => (
-        <article
+        <ReflectiveCard
           key={plan.slug}
-          className={cn(
-            "glass-card flex h-full flex-col justify-between rounded-panel p-6",
-            plan.highlighted && "border-neon/60 bg-focused-glass/60",
-          )}
+          tint="#7fa6ff"
+          lightTint="#d4e0ff"
+          roughness={0.35}
+          shine={1.1}
+          glare={0.55}
+          radius={16}
+          className={cn(plan.highlighted && "reflective-card--lit")}
         >
-          <div className="space-y-5">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <h3
-                  className={cn(
-                    "font-display text-2xl",
-                    plan.highlighted ? "text-lit" : "text-fg",
-                  )}
-                >
-                  {plan.name}
-                </h3>
-                {plan.highlighted ? (
-                  <span className="rounded-sm border border-neon/40 bg-focused-glass px-2.5 py-0.5 text-xs font-medium text-lit">
-                    Más elegido
-                  </span>
-                ) : null}
+          <article className="flex h-full flex-col justify-between p-6">
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3
+                    className={cn(
+                      "font-display text-2xl",
+                      plan.highlighted ? "text-lit" : "text-fg",
+                    )}
+                  >
+                    {plan.name}
+                  </h3>
+                  {plan.highlighted ? (
+                    <span className="rounded-sm border border-neon/40 bg-focused-glass px-2.5 py-0.5 text-xs font-medium text-lit">
+                      Más elegido
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-sm text-fg-muted">{plan.tagline}</p>
               </div>
-              <p className="text-sm text-fg-muted">{plan.tagline}</p>
+
+              <div className="border-y border-glass py-4">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-numeric text-3xl font-semibold tabular-nums text-fg">
+                    {formatUsdFromCents(plan.price_usd_cents)}
+                  </span>
+                  <span className="text-sm text-fg-muted">/ mes</span>
+                </div>
+                <p className="mt-1.5 text-xs text-fg-muted">
+                  {plan.trial_days
+                    ? `${plan.trial_days} días de prueba gratis · `
+                    : "Sin prueba gratis · "}
+                  {extraPriceLabel}
+                </p>
+              </div>
+
+              <PlanHighlights plan={plan} mode={mode} />
             </div>
 
-            <div className="border-y border-glass py-4">
-              <div className="flex items-baseline gap-1.5">
-                <span className="font-numeric text-3xl font-semibold tabular-nums text-fg">
-                  {formatUsdFromCents(plan.price_usd_cents)}
-                </span>
-                <span className="text-sm text-fg-muted">/ mes</span>
-              </div>
-              <p className="mt-1.5 text-xs text-fg-muted">
-                {plan.trial_days
-                  ? `${plan.trial_days} días de prueba gratis · `
-                  : "Sin prueba gratis · "}
-                {extraPriceLabel}
+            <div className="mt-6 pt-4">
+              <Link
+                href="/registro"
+                className={cn(
+                  buttonVariants({
+                    variant: plan.highlighted ? "primary" : "secondary",
+                    size: "md",
+                  }),
+                  "w-full",
+                )}
+              >
+                Crear cuenta
+              </Link>
+              <p className="mt-2 text-center text-xs text-fg-muted">
+                Elegís el plan {plan.name} al ingresar al panel.
               </p>
             </div>
-
-            <PlanHighlights plan={plan} mode={mode} />
-          </div>
-
-          <div className="mt-6 pt-4">
-            <Link
-              href="/registro"
-              className={cn(
-                buttonVariants({
-                  variant: plan.highlighted ? "primary" : "secondary",
-                  size: "md",
-                }),
-                "w-full",
-              )}
-            >
-              Crear cuenta
-            </Link>
-            <p className="mt-2 text-center text-xs text-fg-muted">
-              Elegís el plan {plan.name} al ingresar al panel.
-            </p>
-          </div>
-        </article>
+          </article>
+        </ReflectiveCard>
       ))}
     </div>
   );

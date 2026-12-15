@@ -29,6 +29,8 @@ export const core = {
   shell: {
     skipToContent: "Saltar al contenido",
     openMenu: "Abrir menú",
+    menuWord: "Menú",
+    closeWord: "Cerrar",
     closeMenu: "Cerrar menú",
     expandSidebar: "Expandir barra lateral",
     collapseSidebar: "Colapsar barra lateral",

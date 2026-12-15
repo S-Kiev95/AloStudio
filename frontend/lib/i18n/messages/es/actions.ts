@@ -21,4 +21,5 @@ export const actions = {
   save: "Guardar",
   confirm: "Confirmar",
   confirmTitle: "Confirmar acción",
+  holdToConfirm: "Mantené apretado el botón para confirmar.",
 };

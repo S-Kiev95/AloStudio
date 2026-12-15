@@ -24,4 +24,5 @@ export const actions: Strings<typeof es> = {
   save: "Save",
   confirm: "Confirm",
   confirmTitle: "Confirm action",
+  holdToConfirm: "Press and hold the button to confirm.",
 };

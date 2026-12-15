@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { NeonWordmark } from "@/components/brand/neon-wordmark";
+import { PillNav } from "@/components/public/pill-nav";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { LEGAL_PAGES, OPERATOR } from "@/lib/legal/operator";
@@ -15,65 +15,32 @@ const NAV_LINKS = [
   { href: "/#funciones", label: "Funciones", key: "features" },
   { href: "/#como-funciona", label: "Cómo funciona", key: "how" },
   { href: "/precios", label: "Precios", key: "pricing" },
+  { href: "/#nosotros", label: "Nosotros", key: "about" },
   { href: "/#preguntas", label: "Preguntas", key: "faq" },
 ] as const;
 
 /**
- * Public top navigation shared by the landing page and `/precios`.
- * Follows "The Hand-Bent Neon Room" (DESIGN.md): frosted cobalt-glass bar,
- * Neonderthaw wordmark only for the brand, Tilt Neon nav labels, and a single
- * lit-tube primary CTA.
+ * Public top navigation shared by the landing page and `/precios`: the
+ * AloStudio mark and the section links in a cobalt PillNav (it folds into a
+ * menu button when the links no longer fit), then theme and session actions.
  */
 export function PublicHeader({ active = "home" }: PublicHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-glass bg-bg/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 rounded-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon"
-            aria-label="AloStudio — Inicio"
-          >
-            <Image
-              src="/brand/alostudio-icon-192.png"
-              alt=""
-              width={32}
-              height={32}
-              className="rounded-md"
-              priority
-            />
-            <NeonWordmark
-              as="span"
-              className="text-[24px] max-[359px]:hidden sm:text-[32px]"
-            />
-          </Link>
+        <div className="min-w-0 flex-1">
+          <PillNav
+            items={NAV_LINKS.map(({ href, label }) => ({ href, label }))}
+            logo={<Image src="/brand/alostudio-icon-192.png" unoptimized alt="" width={28} height={28} priority />}
+            logoAlt="AloStudio — Inicio"
+            logoHref="/"
+            linkComponent={Link}
+            activeHref={active === "pricing" ? "/precios" : undefined}
+            defaultActiveIndex={-1}
+          />
         </div>
 
-        <nav
-          aria-label="Navegación principal"
-          className="hidden items-center gap-1 lg:flex"
-        >
-          {NAV_LINKS.map((item) => {
-            const isCurrent = item.key === "pricing" && active === "pricing";
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isCurrent ? "page" : undefined}
-                className={cn(
-                  "whitespace-nowrap rounded-control px-3 py-2 font-display text-[15px] transition-colors",
-                  isCurrent
-                    ? "bg-focused-glass text-lit"
-                    : "text-fg-muted hover:bg-hover-glass hover:text-fg",
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle />
           <Link
             href="/login"
@@ -95,31 +62,6 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
           </Link>
         </div>
       </div>
-
-      {/* Compact secondary nav on mobile so pricing and sections stay one tap away */}
-      <nav
-        aria-label="Secciones"
-        className="flex items-center gap-1 overflow-x-auto border-t border-glass/60 px-4 py-1.5 lg:hidden"
-      >
-        {NAV_LINKS.map((item) => {
-          const isCurrent = item.key === "pricing" && active === "pricing";
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={isCurrent ? "page" : undefined}
-              className={cn(
-                "shrink-0 rounded-md px-2.5 py-1 font-display text-sm transition-colors",
-                isCurrent
-                  ? "bg-focused-glass text-lit"
-                  : "text-fg-muted hover:bg-hover-glass hover:text-fg",
-              )}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
     </header>
   );
 }
@@ -138,6 +80,7 @@ export function PublicFooter() {
             <div className="flex items-center gap-2.5">
               <Image
                 src="/brand/alostudio-icon-192.png"
+              unoptimized
                 alt=""
                 width={32}
                 height={32}
