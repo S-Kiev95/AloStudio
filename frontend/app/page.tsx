@@ -25,11 +25,11 @@ import { AnimatedContent } from "@/components/public/animated-content";
 import { AboutSection } from "@/components/public/about-section";
 import { BlurText } from "@/components/public/blur-text";
 import { ChannelCarousel } from "@/components/public/channel-carousel";
+import { DeviceShowcase } from "@/components/public/device-showcase";
 import { FeatureIndex } from "@/components/public/feature-index";
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
 import { VoiceAgentSection } from "@/components/public/voice-agent-section";
-import { WorkspacePreview } from "@/components/public/workspace-preview";
 import { buttonVariants } from "@/components/ui/button";
 import { getAuthTokens } from "@/lib/auth/session";
 import { getPublicPlans } from "@/lib/billing/public-plans";
@@ -329,14 +329,7 @@ export default async function Home() {
               </p>
             </div>
 
-            <AnimatedContent
-              distance={80}
-              scale={0.96}
-              delay={0.2}
-              className="mx-auto mt-14 max-w-5xl sm:mt-16"
-            >
-              <WorkspacePreview />
-            </AnimatedContent>
+            <DeviceShowcase className="mx-auto mt-10 max-w-5xl sm:mt-12" />
 
             <AnimatedContent
               as="ul"

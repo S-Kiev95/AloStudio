@@ -29,6 +29,11 @@ if (typeof globalThis.IntersectionObserver === "undefined") {
   } as unknown as typeof IntersectionObserver;
 }
 
+// Nor HTMLImageElement.decode: the landing's canvases wait for their images with it.
+if (typeof HTMLImageElement !== "undefined" && typeof HTMLImageElement.prototype.decode !== "function") {
+  HTMLImageElement.prototype.decode = () => Promise.resolve();
+}
+
 // jsdom has no matchMedia; GSAP (landing animations) calls it when it loads.
 if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   window.matchMedia = (query: string) =>
