@@ -45,8 +45,15 @@ W, D = 3.04, 2.15  # footprint
 BASE_T = 0.075  # base thickness
 CORNER = 0.12  # corner radius seen from above
 LID_H, LID_T = 2.12, 0.042
+# A part laid over another face (the keyboard, the trackpad, the screens, the
+# logo, the phone's island) sits LAYER above it. EXT_meshopt_compression keeps
+# about 11 bits per vertex, so at this size a coordinate moves up to 0.001
+# (0.002 past 2): closer layers end up on the same plane in the browser and
+# flicker against the face below.
+LAYER = 0.004
+KEY_T = 0.006
 PIVOT_Y = D / 2 - 0.03  # hinge line: the shut lid ends flush with the front
-PIVOT_Z = BASE_T + 0.009  # a hair above the keys
+PIVOT_Z = BASE_T + LAYER + KEY_T + LAYER + 0.002  # the shut lid's screen clears the keys
 SCREEN_W = 2.86
 SCREEN_H = SCREEN_W * 900 / 1440
 SCREEN_BOTTOM = 0.2  # the chin under the screen
@@ -393,9 +400,10 @@ def laptop(mats):
     root = empty("Laptop")
 
     shell = solid(shape("base", rect(W, D, CORNER, steps=16)), mats["aluminum"], BASE_T, 0.02, z=BASE_T / 2)
-    well = flat(shape("well", rect(WELL_W, WELL_H, 0.03, cy=WELL_BACK - WELL_H / 2)), mats["well"], BASE_T + 0.0005)
-    keys = solid(shape("keys", *key_outlines()), mats["keys"], 0.006, 0.0016, z=BASE_T + 0.0008 + 0.003, bevel_res=1)
-    pad = flat(shape("trackpad", rect(1.30, 0.74, 0.05, cy=-D / 2 + 0.11 + 0.37)), mats["trackpad"], BASE_T + 0.0005)
+    well = flat(shape("well", rect(WELL_W, WELL_H, 0.03, cy=WELL_BACK - WELL_H / 2)), mats["well"], BASE_T + LAYER)
+    # The keys stand on the well: their bottoms are hidden under them.
+    keys = solid(shape("keys", *key_outlines()), mats["keys"], KEY_T, 0.0016, z=BASE_T + LAYER + KEY_T / 2, bevel_res=1)
+    pad = flat(shape("trackpad", rect(1.30, 0.74, 0.05, cy=-D / 2 + 0.11 + 0.37)), mats["trackpad"], BASE_T + LAYER)
     bpy.ops.mesh.primitive_cylinder_add(
         vertices=24,
         radius=0.03,
@@ -417,20 +425,20 @@ def laptop(mats):
     cam = flat(
         shape("camera", circle(0.013, 0, LID_H - top_bezel / 2, steps=20)),
         mats["lens"],
-        0.0006,
+        LAYER,
     )
     logo = pear(mats["pear"], 0.42)
     # Turn it over to face out of the back, stem towards the hinge: with the
     # lid shut it stands upright for someone in front, where the page's camera
     # starts (a Mac's logo is the other way up, for people facing the open lid).
     logo.data.transform(Matrix.Rotation(math.radians(180), 4, "X"))
-    logo.data.transform(Matrix.Translation((0, LID_H / 2, -LID_T - 0.0014)))
+    logo.data.transform(Matrix.Translation((0, LID_H / 2, -LID_T - LAYER)))
     lid = join("LaptopLid", [lid_shell, cam, logo])
     shown = screen(
         "LaptopScreen",
         rect(SCREEN_W, SCREEN_H, 0.022, cy=SCREEN_BOTTOM + SCREEN_H / 2, steps=6),
         mats["screen"],
-        0.0009,
+        LAYER,
     )
     stand_up(lid, shown)
     pivot = empty("LidPivot", (0, PIVOT_Y, PIVOT_Z), parent=root)
@@ -447,7 +455,7 @@ def phone(mats):
     body = to_mesh(solid(shape("phone", rect(PW, PH, PR, cy=PH / 2, steps=14)), mats["frame"], PT, 0.016))
     paint_caps(body, up=mats["glass"], down=mats["back"])
     top = PH / 2 + PSH / 2
-    island = flat(shape("island", rect(0.19, 0.055, 0.0275, cy=top - 0.03 - 0.0275, steps=8)), mats["island"], PT / 2 + 0.0014)
+    island = flat(shape("island", rect(0.19, 0.055, 0.0275, cy=top - 0.03 - 0.0275, steps=8)), mats["island"], PT / 2 + 2 * LAYER)
     parts = [body, island]
     # Buttons: action, volume up and down on the left, power on the right.
     for side, cy, length in ((-1, 1.21, 0.07), (-1, 1.07, 0.12), (-1, 0.92, 0.12), (1, 1.02, 0.18)):
@@ -459,7 +467,7 @@ def phone(mats):
     for lx, ly in ((bx - 0.065, by + 0.065), (bx + 0.065, by - 0.065)):
         parts.append(solid(shape("lens", circle(0.052, lx, ly, steps=28)), mats["lens"], 0.016, 0.005, z=-PT / 2 - 0.008))
     shell = join("PhoneBody", parts)
-    shown = screen("PhoneScreen", rect(PSW, PSH, PR - (PW - PSW) / 2, cy=PH / 2, steps=12), mats["screen"], PT / 2 + 0.0008)
+    shown = screen("PhoneScreen", rect(PSW, PSH, PR - (PW - PSW) / 2, cy=PH / 2, steps=12), mats["screen"], PT / 2 + LAYER)
     stand_up(shell, shown)
     adopt(root, shell, shown)
     return root

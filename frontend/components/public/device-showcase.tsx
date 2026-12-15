@@ -249,7 +249,9 @@ export function DeviceShowcase({ className }: { className?: string }) {
       const rim = new THREE.DirectionalLight(0x6b8cff, 2.4);
       rim.position.set(4, 3.5, -5);
       scene.add(key, rim);
-      const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 80);
+      // The framing keeps the camera some 5 units or more from the devices:
+      // a near plane closer than that would only waste depth precision.
+      const camera = new THREE.PerspectiveCamera(FOV, 1, 2, 40);
 
       const textures: Three.Texture[] = [];
       const texture = (source: HTMLImageElement | HTMLCanvasElement) => {
