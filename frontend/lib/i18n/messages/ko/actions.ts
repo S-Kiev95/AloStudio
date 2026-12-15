@@ -24,5 +24,7 @@ export const actions: Strings<typeof es> = {
   save: "저장",
   confirm: "확인",
   confirmTitle: "작업 확인",
+  showPassword: "비밀번호 표시",
+  hidePassword: "비밀번호 숨기기",
   holdToConfirm: "버튼을 길게 눌러 확인하세요.",
 };

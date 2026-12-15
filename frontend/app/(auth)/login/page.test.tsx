@@ -61,7 +61,7 @@ function submitValidCredentials() {
   fireEvent.change(screen.getByLabelText(/email/i), {
     target: { value: "zeek@alostudio.test" },
   });
-  fireEvent.change(screen.getByLabelText(/contraseña/i), {
+  fireEvent.change(screen.getByLabelText(/contraseña/i, { selector: "input" }), {
     target: { value: "secreto123" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Entrar" }));

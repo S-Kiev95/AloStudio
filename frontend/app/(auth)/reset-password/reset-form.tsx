@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { errorKey, type ResetInput, resetSchema } from "@/lib/auth/schemas";
 import { useT } from "@/lib/i18n/provider";
@@ -74,9 +74,8 @@ export function ResetForm({ token }: { token: string }) {
         <Label htmlFor="password" required>
           {t("auth.reset.newPassword")}
         </Label>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="new-password"
           aria-invalid={Boolean(errors.password)}
           {...register("password")}
@@ -91,9 +90,8 @@ export function ResetForm({ token }: { token: string }) {
         <Label htmlFor="passwordConfirmation" required>
           {t("auth.reset.repeatPassword")}
         </Label>
-        <Input
+        <PasswordInput
           id="passwordConfirmation"
-          type="password"
           autoComplete="new-password"
           aria-invalid={Boolean(errors.passwordConfirmation)}
           {...register("passwordConfirmation")}
