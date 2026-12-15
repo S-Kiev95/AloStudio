@@ -420,8 +420,16 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   suscripción no tiene prueba gratis (`f771bd5`, en staging); (2) el **2026-12-17**
   Polar deja de reintentar (21 días) y cancela: comprobar que la cuenta pase
   a `canceled`, siga en 402 y no pierda datos.
-- Landing con sección de precios: no la hace el agente A; se la pedimos a
-  Neon cuando el dueño diga.
+- Landing con sección de precios: hecha. El **2026-12-15** pasó a `develop`
+  y staging (`724da637`) con los componentes de React Bits que eligió el
+  dueño: PillNav, carrusel de redes, bento, agente de voz (Strands), precios
+  cromados y «Sobre nosotros» (Lanyard). En todo el sitio: fondo
+  GhostFibers, luz especular en botones y en la tarjeta del login, brillo de
+  borde en tarjetas y modales, íconos de vidrio, menú escalonado,
+  LatticeLoader en el chat del agente, carpeta de papeles en la base de
+  conocimiento, borrados con botón de mantener apretado y 404 con FuzzyText.
+  Falta: las fotos reales del equipo para «Sobre nosotros» (hoy son tarjetas
+  provisorias con el logo) y mirar el panel con sesión en staging.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 
