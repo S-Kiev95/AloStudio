@@ -173,7 +173,7 @@ describe("Navigation and CRM tabs", () => {
 
     const toggle = screen.getByRole("button", { name: "Abrir menú" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveTextContent("Menú");
+    expect(toggle.querySelector("img")).not.toBeNull(); // the round AloStudio icon
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
 

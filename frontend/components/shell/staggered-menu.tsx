@@ -4,9 +4,11 @@
 // slide in one after another, then the panel, then its rows rise into place.
 // Here it is AloStudio's navigation: the panel holds whatever the shell puts
 // in it (the same nav as before), the layers use the theme's cobalt, and the
-// toggle reads «Menú» / «Cerrar». Styles: app/globals.css under `.sm-`.
+// toggle is the round icon with ">>" to open and "<<" to close. Styles: app/globals.css under `.sm-`.
 
 import { gsap } from "gsap";
+import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import Image from "next/image";
 import { type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useT } from "@/lib/i18n/provider";
@@ -15,8 +17,8 @@ import { cn } from "@/lib/utils";
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
-/** «Menú» with a plus; on open its words roll to «Cerrar» and the plus turns
- *  into an ×. `open` drives the roll, so the same toggle works both ways. */
+/** Closed: AloStudio's round icon with ">>" opens the menu. Open (inside the
+ *  panel): "<<" closes it. Same component both ways, driven by `open`. */
 export function MenuToggle({
   open,
   onClick,
@@ -29,45 +31,6 @@ export function MenuToggle({
   className?: string;
 }) {
   const t = useT();
-  const menu = t("shell.menuWord");
-  const close = t("shell.closeWord");
-  const iconRef = useRef<HTMLSpanElement>(null);
-  const innerRef = useRef<HTMLSpanElement>(null);
-  const [lines, setLines] = useState([open ? close : menu]);
-  const first = useRef(true);
-
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    const inner = innerRef.current;
-    const icon = iconRef.current;
-    if (!inner || !icon) return;
-    const from = open ? menu : close;
-    const to = open ? close : menu;
-    const seq = [from, to, from, to];
-    setLines(seq);
-    if (reduced()) {
-      setLines([to]);
-      gsap.set(icon, { rotate: open ? 225 : 0 });
-      return;
-    }
-    gsap.set(inner, { yPercent: 0 });
-    const tween = gsap.to(inner, {
-      yPercent: -((seq.length - 1) / seq.length) * 100,
-      duration: 0.5 + seq.length * 0.07,
-      ease: "power4.out",
-    });
-    const spin = gsap.to(icon, open
-      ? { rotate: 225, duration: 0.8, ease: "power4.out" }
-      : { rotate: 0, duration: 0.35, ease: "power3.inOut" });
-    return () => {
-      tween.kill();
-      spin.kill();
-    };
-  }, [open, menu, close]);
-
   return (
     <button
       ref={buttonRef}
@@ -76,25 +39,28 @@ export function MenuToggle({
       aria-expanded={open}
       aria-controls="staggered-menu-panel"
       aria-label={open ? t("shell.closeMenu") : t("shell.openMenu")}
+      title={open ? t("shell.closeMenu") : t("shell.openMenu")}
       className={cn(
-        "sm-toggle inline-flex h-11 shrink-0 items-center gap-2 rounded-control px-3 font-display text-[15px] text-fg-muted hover:bg-hover-glass hover:text-fg",
+        "sm-toggle group inline-flex h-11 shrink-0 items-center gap-1 rounded-full px-1.5 text-fg-muted transition-colors hover:bg-hover-glass hover:text-fg",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
         className,
       )}
     >
-      <span ref={iconRef} className="sm-icon" style={{ transform: open ? "rotate(225deg)" : undefined }} aria-hidden="true">
-        <span className="sm-icon-line" />
-        <span className="sm-icon-line sm-icon-line-v" />
-      </span>
-      <span className="sm-toggle-textWrap" aria-hidden="true">
-        <span ref={innerRef} className="sm-toggle-textInner">
-          {lines.map((line, i) => (
-            <span className="sm-toggle-line" key={i}>
-              {line}
-            </span>
-          ))}
-        </span>
-      </span>
+      {open ? (
+        <ChevronsLeft className="h-5 w-5 transition-transform group-hover:-translate-x-0.5" aria-hidden />
+      ) : (
+        <>
+          <Image
+            src="/brand/alostudio-icon-192.png"
+            unoptimized
+            alt=""
+            width={36}
+            height={36}
+            className="h-9 w-9 rounded-full shadow-[0_0_14px_rgba(80,120,255,0.45)]"
+          />
+          <ChevronsRight className="h-5 w-5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </>
+      )}
     </button>
   );
 }
