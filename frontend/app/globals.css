@@ -3773,8 +3773,17 @@
     left: 0;
     display: flex;
     gap: 2px;
+    /* Takes no room: at its real width it widened the page on phones. */
+    width: 0;
+    height: 0;
+    overflow: hidden;
     visibility: hidden;
     pointer-events: none;
+  }
+
+  .pill-nav__measure > * {
+    flex: none;
+    width: max-content;
   }
 
   @media (prefers-reduced-motion: reduce) {

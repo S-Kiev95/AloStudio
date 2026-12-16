@@ -1,6 +1,8 @@
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 
+import { LANDING } from "@/lib/i18n/landing";
+
 import { PillNav } from "./pill-nav";
 import { PublicHeader } from "./public-chrome";
 
@@ -32,7 +34,13 @@ describe("PublicHeader", () => {
     // page's data arrives, React waits inside the menu's wrapper <div>, redoes
     // it on resuming, matches it against the <nav> inside and throws the
     // whole page's HTML away (minified React error #418).
-    const menu = findElement(PublicHeader({ active: "pricing" }), PillNav);
+    const menu = findElement(
+      PublicHeader({
+        active: "pricing",
+        locale: "es",
+        urlLocale: null,
+        text: LANDING.es.chrome,
+      }), PillNav);
     expect(menu).not.toBeNull();
     const components = Object.entries(menu!.props)
       .filter(([, value]) => isComponent(value))

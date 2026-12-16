@@ -2,45 +2,72 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { PillNav } from "@/components/public/pill-nav";
+import { PublicLanguage } from "@/components/public/public-language";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
-import { LEGAL_PAGES, OPERATOR } from "@/lib/legal/operator";
+import type { Locale } from "@/lib/i18n/config";
+import type { LandingText } from "@/lib/i18n/landing";
+import { publicHref } from "@/lib/i18n/public-url";
+import { OPERATOR } from "@/lib/legal/operator";
 import { cn } from "@/lib/utils";
 
-type PublicHeaderProps = {
-  active?: "home" | "pricing";
+type PublicChromeProps = {
+  locale: Locale;
+  /** The language in the address (`/en`), which the links keep. */
+  urlLocale: Locale | null;
+  text: LandingText["chrome"];
 };
 
 const NAV_LINKS = [
-  { href: "/#funciones", label: "Funciones", key: "features" },
-  { href: "/#como-funciona", label: "Cómo funciona", key: "how" },
-  { href: "/precios", label: "Precios", key: "pricing" },
-  { href: "/#nosotros", label: "Nosotros", key: "about" },
-  { href: "/#preguntas", label: "Preguntas", key: "faq" },
+  { path: "/#funciones", key: "features" },
+  { path: "/#como-funciona", key: "how" },
+  { path: "/precios", key: "pricing" },
+  { path: "/#nosotros", key: "about" },
+  { path: "/#preguntas", key: "faq" },
+] as const;
+
+/** Addresses registered in the Meta app; they only exist in Spanish. */
+const LEGAL_LINKS = [
+  { href: "/privacidad", key: "privacy" },
+  { href: "/terminos", key: "terms" },
+  { href: "/eliminacion-de-datos", key: "deletion" },
 ] as const;
 
 /**
  * Public top navigation shared by the landing page and `/precios`: the
  * AloStudio mark and the section links in a cobalt PillNav (it folds into a
- * menu button when the links no longer fit), then theme and session actions.
+ * menu button when the links no longer fit), then language, theme and session
+ * actions.
  */
-export function PublicHeader({ active = "home" }: PublicHeaderProps) {
+export function PublicHeader({
+  active = "home",
+  locale,
+  urlLocale,
+  text,
+}: PublicChromeProps & { active?: "home" | "pricing" }) {
   return (
     <header className="sticky top-0 z-30 border-b border-glass bg-bg/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <div className="min-w-0 flex-1">
           {/* Data only: the menu brings its own Link (see `linkComponent`). */}
           <PillNav
-            items={NAV_LINKS.map(({ href, label }) => ({ href, label }))}
+            items={NAV_LINKS.map(({ path, key }) => ({
+              href: publicHref(urlLocale, path),
+              label: text.nav[key],
+            }))}
             logo={<Image src="/brand/alostudio-icon-192.png" unoptimized alt="" width={28} height={28} priority />}
-            logoAlt="AloStudio — Inicio"
-            logoHref="/"
-            activeHref={active === "pricing" ? "/precios" : undefined}
+            logoAlt={text.home}
+            logoHref={publicHref(urlLocale, "/")}
+            ariaLabel={text.navLabel}
+            openLabel={text.openMenu}
+            closeLabel={text.closeMenu}
+            activeHref={active === "pricing" ? publicHref(urlLocale, "/precios") : undefined}
             defaultActiveIndex={-1}
           />
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <PublicLanguage locale={locale} path={active === "pricing" ? "/precios" : "/"} />
           <ThemeToggle />
           <Link
             href="/login"
@@ -49,7 +76,7 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
               "whitespace-nowrap px-3 sm:px-4",
             )}
           >
-            Iniciar sesión
+            {text.login}
           </Link>
           <Link
             href="/registro"
@@ -58,7 +85,7 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
               "hidden whitespace-nowrap sm:inline-flex",
             )}
           >
-            Crear cuenta
+            {text.signup}
           </Link>
         </div>
       </div>
@@ -71,7 +98,7 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
  * Always exposes the legal pages required by Google and Meta verification
  * plus the operator contact email.
  */
-export function PublicFooter() {
+export function PublicFooter({ locale, urlLocale, text }: PublicChromeProps) {
   return (
     <footer className="border-t border-glass bg-surface/60">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
@@ -89,12 +116,10 @@ export function PublicFooter() {
               <span className="font-display text-lg text-fg">AloStudio</span>
             </div>
             <p className="max-w-md text-sm leading-relaxed text-fg-muted">
-              Atención al cliente, redes sociales, CRM e inteligencia artificial
-              en un solo panel para equipos y negocios. Cada negocio conecta
-              únicamente sus propias cuentas.
+              {text.about}
             </p>
             <p className="text-xs text-fg-muted">
-              Responsable: <strong className="text-fg">{OPERATOR.legalName}</strong>{" "}
+              {text.operator} <strong className="text-fg">{OPERATOR.legalName}</strong>{" "}
               ({OPERATOR.address ? `${OPERATOR.address}, ${OPERATOR.country}` : OPERATOR.country}) ·{" "}
               <a
                 href={`mailto:${OPERATOR.contactEmail}`}
@@ -107,27 +132,27 @@ export function PublicFooter() {
 
           <div className="space-y-3">
             <p className="text-xs font-medium uppercase tracking-[0.08em] text-fg-muted">
-              Producto
+              {text.product}
             </p>
             <ul className="space-y-2 text-sm">
               <li>
-                <Link href="/#funciones" className="text-fg-muted hover:text-fg">
-                  Funciones
+                <Link href={publicHref(urlLocale, "/#funciones")} className="text-fg-muted hover:text-fg">
+                  {text.nav.features}
                 </Link>
               </li>
               <li>
-                <Link href="/precios" className="text-fg-muted hover:text-fg">
-                  Planes y precios
+                <Link href={publicHref(urlLocale, "/precios")} className="text-fg-muted hover:text-fg">
+                  {text.plansAndPricing}
                 </Link>
               </li>
               <li>
                 <Link href="/registro" className="text-fg-muted hover:text-fg">
-                  Crear cuenta
+                  {text.signup}
                 </Link>
               </li>
               <li>
                 <Link href="/login" className="text-fg-muted hover:text-fg">
-                  Iniciar sesión
+                  {text.login}
                 </Link>
               </li>
             </ul>
@@ -135,19 +160,23 @@ export function PublicFooter() {
 
           <div className="space-y-3">
             <p className="text-xs font-medium uppercase tracking-[0.08em] text-fg-muted">
-              Legal y datos
+              {text.legal}
             </p>
-            <nav aria-label="Enlaces legales" className="flex flex-col space-y-2 text-sm">
-              {LEGAL_PAGES.map((page) => (
+            <nav aria-label={text.legalLabel} className="flex flex-col space-y-2 text-sm">
+              {LEGAL_LINKS.map((page) => (
                 <Link
                   key={page.href}
                   href={page.href}
+                  hrefLang="es"
                   className="text-info hover:underline"
                 >
-                  {page.label}
+                  {text[page.key]}
                 </Link>
               ))}
             </nav>
+            {locale !== "es" ? (
+              <p className="text-xs text-fg-muted">{text.legalNote}</p>
+            ) : null}
           </div>
         </div>
       </div>

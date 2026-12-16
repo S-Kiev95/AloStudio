@@ -303,7 +303,7 @@ function phoneFrame(shot: HTMLImageElement, font: string) {
   return canvas;
 }
 
-export function DeviceShowcase({ className }: { className?: string }) {
+export function DeviceShowcase({ label, className }: { label: string; className?: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [mode, setMode] = useState<Mode>("loading");
@@ -1008,7 +1008,7 @@ export function DeviceShowcase({ className }: { className?: string }) {
     <div
       ref={hostRef}
       role="img"
-      aria-label="AloStudio en una laptop y en un celular: la bandeja de conversaciones, el inicio y el CRM"
+      aria-label={label}
       className={cn("relative aspect-[4/3] w-full sm:aspect-[16/10] lg:aspect-[16/9]", className)}
     >
       <canvas

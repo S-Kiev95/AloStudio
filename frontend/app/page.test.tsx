@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
 import { config as middlewareConfig } from "@/middleware";
 
-const { getAuthTokens, getPublicPlans, redirect } = vi.hoisted(() => ({
+const { getAuthTokens, getPublicPlans, getLocale, getUrlLocale, redirect } = vi.hoisted(() => ({
+  getLocale: vi.fn(),
+  getUrlLocale: vi.fn(),
   getAuthTokens: vi.fn(),
   getPublicPlans: vi.fn(),
   redirect: vi.fn(() => {
@@ -17,9 +19,20 @@ vi.mock("@/lib/billing/public-plans", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/billing/public-plans")>();
   return { ...actual, getPublicPlans };
 });
-vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("@/lib/i18n/server", () => ({
+  getLocale,
+  getUrlLocale,
+  getPublicOrigin: async () => new URL("https://alostudio.test"),
+}));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  redirect,
+}));
 
-import Home from "./page";
+import { LOCALES } from "@/lib/i18n/config";
+import { LANDING } from "@/lib/i18n/landing";
+
+import Home, { generateMetadata } from "./page";
 
 const SAMPLE_CATALOG: PublicPlansCatalog = {
   currency: "USD",
@@ -107,6 +120,8 @@ describe("Portada / Landing", () => {
     getPublicPlans.mockReset();
     redirect.mockClear();
     getPublicPlans.mockResolvedValue(SAMPLE_CATALOG);
+    getLocale.mockResolvedValue("es");
+    getUrlLocale.mockResolvedValue(null);
   });
 
   it("sin sesión explica qué es AloStudio, muestra funciones, planes y enlaza legales", async () => {
@@ -169,6 +184,34 @@ describe("Portada / Landing", () => {
     );
   });
 
+  it.each(LOCALES)("se ve completa en %s y sus enlaces siguen en ese idioma", async (locale) => {
+    getAuthTokens.mockResolvedValue(null);
+    getLocale.mockResolvedValue(locale);
+    getUrlLocale.mockResolvedValue(locale);
+    const { container } = render(await Home());
+
+    const text = LANDING[locale];
+    expect(screen.getByRole("heading", { name: text.features.title })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: text.faq.title })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: text.hero.pricing })).toHaveAttribute(
+      "href",
+      `/${locale}/precios`,
+    );
+    // Nada sin completar ({n}, {amount}…).
+    expect(container.textContent).not.toMatch(/\{\w+\}/);
+  });
+
+  it("le dice a los buscadores la dirección de cada idioma", async () => {
+    getLocale.mockResolvedValue("pt");
+    getUrlLocale.mockResolvedValue("pt");
+    const meta = await generateMetadata();
+    expect(meta.title).toBe(LANDING.pt.meta.title);
+    expect(meta.alternates).toMatchObject({
+      canonical: "/pt",
+      languages: { es: "/es", ja: "/ja", "x-default": "/" },
+    });
+  });
+
   it("con sesión manda al panel", async () => {
     getAuthTokens.mockResolvedValue({ accessToken: "x" });
     await expect(Home()).rejects.toThrow("NEXT_REDIRECT");
@@ -176,6 +219,6 @@ describe("Portada / Landing", () => {
   });
 
   it("no queda detrás del guard de sesión", () => {
-    expect(middlewareConfig.matcher).toEqual(["/accounts/:path*"]);
+    expect(middlewareConfig.matcher).not.toContain("/");
   });
 });

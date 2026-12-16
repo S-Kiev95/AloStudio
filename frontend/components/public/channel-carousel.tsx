@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { type CSSProperties, useMemo } from "react";
 
 import {
   Discord,
@@ -18,32 +18,36 @@ import {
   XLogo,
   YouTube,
 } from "@/components/ui/brand-icons";
+import type { LandingText } from "@/lib/i18n/landing/es";
 import { cn } from "@/lib/utils";
 
 import { CircularCarousel } from "./circular-carousel";
 
+type CarouselText = LandingText["carousel"];
+type NetworkKey = keyof CarouselText["uses"];
+
 // Every network AloStudio works with and what it does there (inbox channels in
 // app/domains/<network>, publishing in app/domains/publishing/adapters).
-const NETWORKS: { key: string; label: string; use: string; icon: IconComponent; tint: string }[] = [
-  { key: "whatsapp", label: "WhatsApp", use: "Chats, llamadas, plantillas y campañas", icon: WhatsApp, tint: "37, 211, 102" },
-  { key: "instagram", label: "Instagram", use: "Mensajes, comentarios y publicaciones", icon: Instagram, tint: "225, 48, 108" },
-  { key: "messenger", label: "Messenger", use: "Mensajes de tu página en la bandeja", icon: Messenger, tint: "0, 132, 255" },
-  { key: "facebook", label: "Facebook", use: "Publicaciones y estadísticas de tu página", icon: Facebook, tint: "8, 102, 255" },
-  { key: "gmail", label: "Correo", use: "Correos en la bandeja, con plantillas", icon: Gmail, tint: "234, 67, 53" },
-  { key: "telegram", label: "Telegram", use: "Chats con tu bot y posts en canales", icon: Telegram, tint: "38, 165, 228" },
-  { key: "threads", label: "Threads", use: "Publicaciones programadas y estadísticas", icon: Threads, tint: "160, 160, 170" },
-  { key: "tiktok", label: "TikTok", use: "Videos programados", icon: TikTok, tint: "37, 244, 238" },
-  { key: "x", label: "X", use: "Posts programados", icon: XLogo, tint: "160, 160, 170" },
-  { key: "youtube", label: "YouTube", use: "Videos programados", icon: YouTube, tint: "255, 0, 0" },
-  { key: "linkedin", label: "LinkedIn", use: "Publicaciones programadas", icon: LinkedIn, tint: "10, 102, 194" },
-  { key: "discord", label: "Discord", use: "Mensajes programados en tus canales", icon: Discord, tint: "88, 101, 242" },
-  { key: "slack", label: "Slack", use: "Mensajes programados en tus canales", icon: Slack, tint: "236, 178, 46" },
+const NETWORKS: { key: NetworkKey; label: string; icon: IconComponent; tint: string }[] = [
+  { key: "whatsapp", label: "WhatsApp", icon: WhatsApp, tint: "37, 211, 102" },
+  { key: "instagram", label: "Instagram", icon: Instagram, tint: "225, 48, 108" },
+  { key: "messenger", label: "Messenger", icon: Messenger, tint: "0, 132, 255" },
+  { key: "facebook", label: "Facebook", icon: Facebook, tint: "8, 102, 255" },
+  { key: "gmail", label: "Correo", icon: Gmail, tint: "234, 67, 53" },
+  { key: "telegram", label: "Telegram", icon: Telegram, tint: "38, 165, 228" },
+  { key: "threads", label: "Threads", icon: Threads, tint: "160, 160, 170" },
+  { key: "tiktok", label: "TikTok", icon: TikTok, tint: "37, 244, 238" },
+  { key: "x", label: "X", icon: XLogo, tint: "160, 160, 170" },
+  { key: "youtube", label: "YouTube", icon: YouTube, tint: "255, 0, 0" },
+  { key: "linkedin", label: "LinkedIn", icon: LinkedIn, tint: "10, 102, 194" },
+  { key: "discord", label: "Discord", icon: Discord, tint: "88, 101, 242" },
+  { key: "slack", label: "Slack", icon: Slack, tint: "236, 178, 46" },
 ];
 
-const ITEMS = NETWORKS.map(({ key, label, use, icon: Icon, tint }) => ({
+const itemsIn = (text: CarouselText) => NETWORKS.map(({ key, label, icon: Icon, tint }) => ({
   key,
-  title: label,
-  subtitle: use,
+  title: key === "gmail" ? text.email : label,
+  subtitle: text.uses[key],
   content: (
     <span
       style={
@@ -60,11 +64,13 @@ const ITEMS = NETWORKS.map(({ key, label, use, icon: Icon, tint }) => ({
 }));
 
 /** Unified inbox visual: every network AloStudio works with, turning on a 3D ring. */
-export function ChannelCarousel({ className }: { className?: string }) {
+export function ChannelCarousel({ text, className }: { text: CarouselText; className?: string }) {
+  const items = useMemo(() => itemsIn(text), [text]);
   return (
     <CircularCarousel
-      items={ITEMS}
-      ariaLabel="Redes con las que trabaja AloStudio"
+      items={items}
+      ariaLabel={text.label}
+      labels={text}
       className={cn("h-[420px] text-fg sm:h-[480px]", className)}
       preset="cylinder"
       intro="rise"

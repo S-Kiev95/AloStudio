@@ -107,6 +107,8 @@ type PillNavProps = {
   intro?: boolean;
   collapse?: "auto" | "always" | "never";
   ariaLabel?: string;
+  openLabel?: string;
+  closeLabel?: string;
   className?: string;
   style?: CSSProperties;
 };
@@ -125,6 +127,8 @@ export function PillNav({
   intro = true,
   collapse = "auto",
   ariaLabel = "Navegación principal",
+  openLabel = "Abrir menú",
+  closeLabel = "Cerrar menú",
   className = "",
   style,
 }: PillNavProps) {
@@ -578,7 +582,7 @@ export function PillNav({
           className="pill-nav__toggle pill-nav__surface"
           aria-expanded={open}
           aria-controls={panelId}
-          aria-label={open ? "Cerrar menú" : "Abrir menú"}
+          aria-label={open ? closeLabel : openLabel}
           onClick={toggle}
         >
           <span className="pill-nav__burger" aria-hidden="true">

@@ -92,12 +92,12 @@ export async function getPublicPlans(): Promise<PublicPlansCatalog | null> {
   }
 }
 
-/** Format cents as Rioplatense USD, e.g. `1000` -> `USD 10`, `2550` -> `USD 25,50`. */
-export function formatUsdFromCents(cents: number): string {
+/** Format cents as USD with the language's separators, by default Rioplatense: `1000` -> `USD 10`, `2550` -> `USD 25,50`. */
+export function formatUsdFromCents(cents: number, tag = "es-UY"): string {
   const dollars = cents / 100;
   const formatted = Number.isInteger(dollars)
-    ? dollars.toLocaleString("es-UY", { maximumFractionDigits: 0 })
-    : dollars.toLocaleString("es-UY", {
+    ? dollars.toLocaleString(tag, { maximumFractionDigits: 0 })
+    : dollars.toLocaleString(tag, {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       });
@@ -105,14 +105,14 @@ export function formatUsdFromCents(cents: number): string {
 }
 
 /** Format megabytes into human-friendly units (`200` -> `200 MB`, `1024` -> `1 GB`). */
-export function formatStorageMb(mb: number): string {
+export function formatStorageMb(mb: number, tag = "es-UY"): string {
   if (mb >= 1024 && mb % 1024 === 0) {
     return `${mb / 1024} GB`;
   }
-  return `${mb.toLocaleString("es-UY")} MB`;
+  return `${mb.toLocaleString(tag)} MB`;
 }
 
-/** Format integer counts with es-UY thousand separators (`1000` -> `1.000`). */
-export function formatCount(value: number): string {
-  return value.toLocaleString("es-UY");
+/** Format integer counts with the language's thousand separators (`1000` -> `1.000`). */
+export function formatCount(value: number, tag = "es-UY"): string {
+  return value.toLocaleString(tag);
 }

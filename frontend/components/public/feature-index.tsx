@@ -16,8 +16,10 @@ export type FeatureIndexItem = {
  * halo, and the mark follows the visitor while they scroll.
  */
 export function FeatureIndex({
+  label,
   items,
 }: {
+  label: string;
   items: readonly FeatureIndexItem[];
 }) {
   const [active, setActive] = useState<string | null>(null);
@@ -47,7 +49,7 @@ export function FeatureIndex({
   }, [items]);
 
   return (
-    <nav aria-label="Módulos">
+    <nav aria-label={label}>
       <ul className="space-y-1">
         {items.map((item) => {
           const current = item.id === active;

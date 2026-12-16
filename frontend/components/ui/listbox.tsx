@@ -41,6 +41,8 @@ export interface ListboxProps<T extends string = string> {
   size?: "sm" | "md";
   /** Preferred horizontal edge to anchor the popup to. Clamped to viewport. */
   align?: "start" | "end";
+  /** Shorter text for the trigger, in place of the selected label. */
+  triggerLabel?: string;
   /** Optional icon placed before the selected label inside the trigger. */
   leadingIcon?: ReactNode;
   "aria-label"?: string;
@@ -147,6 +149,7 @@ export function Listbox<T extends string = string>({
   variant = "field",
   size = "md",
   align = "start",
+  triggerLabel,
   leadingIcon,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
@@ -588,7 +591,7 @@ export function Listbox<T extends string = string>({
               !selectedOption && "text-fg-muted",
             )}
           >
-            {selectedOption?.label ?? placeholder ?? ""}
+            {triggerLabel ?? selectedOption?.label ?? placeholder ?? ""}
           </span>
         </span>
         <ChevronDown

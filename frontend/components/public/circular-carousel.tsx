@@ -137,10 +137,18 @@ export type CircularCarouselProps = {
   cornerRadius?: number;
   captions?: boolean;
   ariaLabel?: string;
+  /** Texts for screen readers; `position` takes {title}, {n} and {count}. */
+  labels?: { role: string; cardRole: string; position: string };
   onChange?: (index: number) => void;
   onItemClick?: (item: CarouselItem, index: number) => void;
   className?: string;
   style?: CSSProperties;
+};
+
+const DEFAULT_LABELS = {
+  role: "carrusel",
+  cardRole: "tarjeta",
+  position: "{title}, {n} de {count}",
 };
 
 const itemKey = (item: CarouselItem, index: number) => item.key ?? item.src ?? String(index);
@@ -172,6 +180,7 @@ export function CircularCarousel({
   cornerRadius = 12,
   captions = false,
   ariaLabel = "Carrusel",
+  labels = DEFAULT_LABELS,
   onChange,
   onItemClick,
   className,
@@ -864,6 +873,12 @@ export function CircularCarousel({
     );
   };
 
+  const position = (title: string | number, index: number) =>
+    labels.position
+      .replace("{title}", String(title))
+      .replace("{n}", String(index + 1))
+      .replace("{count}", String(count));
+
   return (
     <div
       ref={rootRef}
@@ -877,7 +892,7 @@ export function CircularCarousel({
         } as CSSProperties
       }
       role="region"
-      aria-roledescription="carrusel"
+      aria-roledescription={labels.role}
       aria-label={ariaLabel}
       tabIndex={0}
       data-axis={axis}
@@ -907,8 +922,8 @@ export function CircularCarousel({
                   className="circular-carousel__card"
                   data-cc-index={index}
                   role="group"
-                  aria-roledescription="tarjeta"
-                  aria-label={`${item.title || item.alt || index + 1}, ${index + 1} de ${count}`}
+                  aria-roledescription={labels.cardRole}
+                  aria-label={position(item.title || item.alt || index + 1, index)}
                 >
                   {tiles.map((tile) => renderTile(item, tile, false, index))}
                   {layout.backfaces && tiles.map((tile) => renderTile(item, tile, true, index))}
@@ -944,7 +959,7 @@ export function CircularCarousel({
         </div>
       )}
       <div className="circular-carousel__live" aria-live="polite" aria-atomic="true">
-        {`${label}, ${active + 1} de ${count}`}
+        {position(label, active)}
       </div>
     </div>
   );

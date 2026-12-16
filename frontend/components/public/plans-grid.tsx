@@ -10,6 +10,8 @@ import {
   formatStorageMb,
   formatUsdFromCents,
 } from "@/lib/billing/public-plans";
+import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
+import { catalogText, fill, type LandingText } from "@/lib/i18n/landing";
 import { cn } from "@/lib/utils";
 import { type GlassColor, GlassIcon } from "@/components/ui/glass-icon";
 
@@ -24,19 +26,32 @@ const PLAN_ICON_COLOR = new Map<unknown, GlassColor>([
 
 type PlansGridProps = {
   catalog: PublicPlansCatalog;
+  locale: Locale;
+  text: LandingText;
   mode?: "summary" | "full";
 };
 
-function PlanHighlights({ plan, mode }: { plan: PublicPlanItem; mode: "summary" | "full" }) {
+function PlanHighlights({
+  plan,
+  mode,
+  locale,
+  text: { plans: text },
+}: {
+  plan: PublicPlanItem;
+  mode: "summary" | "full";
+  locale: Locale;
+  text: LandingText;
+}) {
+  const tag = INTL_TAGS[locale];
   const channelsLine =
     plan.channels_scope === "meta"
-      ? "Meta (WhatsApp, Instagram, Facebook y Threads) + correo, chat web y API"
-      : "Todos los canales y redes (Meta, correo, chat web, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord y Slack)";
+      ? text.metaChannels
+      : text.allChannels;
 
   const items = [
     {
       icon: Users,
-      text: `${plan.included_users} usuarios incluidos (administradores y operadores)`,
+      text: fill(text.users, { count: plan.included_users }),
       accent: false,
     },
     {
@@ -46,12 +61,18 @@ function PlanHighlights({ plan, mode }: { plan: PublicPlanItem; mode: "summary" 
     },
     {
       icon: Sparkles,
-      text: `Tope mensual de IA de ${formatUsdFromCents(plan.ai_usage_cap_usd_cents)} + recarga de créditos sin vencimiento`,
+      text: fill(text.aiCap, {
+        amount: formatUsdFromCents(plan.ai_usage_cap_usd_cents, tag),
+      }),
       accent: true,
     },
     {
       icon: Check,
-      text: `Base de conocimiento: ${formatCount(plan.knowledge.documents)} documentos · ${formatStorageMb(plan.knowledge.mb)} · ${formatCount(plan.knowledge.minutes)} min/mes de audio y video`,
+      text: fill(text.knowledge, {
+        documents: formatCount(plan.knowledge.documents, tag),
+        storage: formatStorageMb(plan.knowledge.mb, tag),
+        minutes: formatCount(plan.knowledge.minutes, tag),
+      }),
       accent: false,
     },
   ];
@@ -60,14 +81,14 @@ function PlanHighlights({ plan, mode }: { plan: PublicPlanItem; mode: "summary" 
     if (plan.forecasts) {
       items.push({
         icon: TrendingUp,
-        text: "Predicciones con ML (demanda, gasto y rendimiento de publicaciones)",
+        text: text.forecasts,
         accent: false,
       });
     }
     if (plan.whatsapp_calls) {
       items.push({
         icon: PhoneCall,
-        text: "Llamadas de WhatsApp desde el navegador, grabación, resumen e IA de voz",
+        text: text.calls,
         accent: false,
       });
     }
@@ -75,13 +96,13 @@ function PlanHighlights({ plan, mode }: { plan: PublicPlanItem; mode: "summary" 
     if (plan.whatsapp_calls) {
       items.push({
         icon: PhoneCall,
-        text: "Llamadas de WhatsApp e IA de voz + predicciones con ML",
+        text: text.callsAndForecasts,
         accent: false,
       });
     } else if (plan.forecasts) {
       items.push({
         icon: TrendingUp,
-        text: "Incluye predicciones con ML",
+        text: text.hasForecasts,
         accent: false,
       });
     }
@@ -110,11 +131,14 @@ function PlanHighlights({ plan, mode }: { plan: PublicPlanItem; mode: "summary" 
  * the cursor); the highlighted plan adds a cobalt rim and Lit Text, prices use
  * tabular numerals, and the lit tube stays only on primary CTAs.
  */
-export function PlansGrid({ catalog, mode = "full" }: PlansGridProps) {
+export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridProps) {
+  const tag = INTL_TAGS[locale];
   const extraPriceLabel =
     catalog.extra_user.price_usd_cents !== null
-      ? `${formatUsdFromCents(catalog.extra_user.price_usd_cents)}/mes por usuario extra`
-      : "Usuarios extra: a consultar";
+      ? fill(text.plans.extraUser, {
+          amount: formatUsdFromCents(catalog.extra_user.price_usd_cents, tag),
+        })
+      : text.plans.extraUserAsk;
 
   return (
     <div className="grid gap-5 md:grid-cols-3 md:gap-4 lg:gap-5">
@@ -143,29 +167,30 @@ export function PlansGrid({ catalog, mode = "full" }: PlansGridProps) {
                   </h3>
                   {plan.highlighted ? (
                     <span className="rounded-sm border border-neon/40 bg-focused-glass px-2.5 py-0.5 text-xs font-medium text-lit">
-                      Más elegido
+                      {text.plans.popular}
                     </span>
                   ) : null}
                 </div>
-                <p className="text-sm text-fg-muted">{plan.tagline}</p>
+                <p className="text-sm text-fg-muted">{catalogText(text, plan.tagline)}</p>
               </div>
 
               <div className="border-y border-glass py-4">
                 <div className="flex items-baseline gap-1.5">
                   <span className="font-numeric text-3xl font-semibold tabular-nums text-fg">
-                    {formatUsdFromCents(plan.price_usd_cents)}
+                    {formatUsdFromCents(plan.price_usd_cents, tag)}
                   </span>
-                  <span className="text-sm text-fg-muted">/ mes</span>
+                  <span className="text-sm text-fg-muted">{text.plans.perMonth}</span>
                 </div>
                 <p className="mt-1.5 text-xs text-fg-muted">
                   {plan.trial_days
-                    ? `${plan.trial_days} días de prueba gratis · `
-                    : "Sin prueba gratis · "}
+                    ? fill(text.plans.trial, { days: plan.trial_days })
+                    : text.plans.noTrial}
+                  {" · "}
                   {extraPriceLabel}
                 </p>
               </div>
 
-              <PlanHighlights plan={plan} mode={mode} />
+              <PlanHighlights plan={plan} mode={mode} locale={locale} text={text} />
             </div>
 
             <div className="mt-6 pt-4">
@@ -179,10 +204,10 @@ export function PlansGrid({ catalog, mode = "full" }: PlansGridProps) {
                   "w-full",
                 )}
               >
-                Crear cuenta
+                {text.chrome.signup}
               </Link>
               <p className="mt-2 text-center text-xs text-fg-muted">
-                Elegís el plan {plan.name} al ingresar al panel.
+                {fill(text.plans.choose, { plan: plan.name })}
               </p>
             </div>
           </article>

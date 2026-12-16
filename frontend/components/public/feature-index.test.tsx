@@ -46,7 +46,7 @@ describe("FeatureIndex", () => {
   });
 
   it("enlaza cada módulo y enciende el que se está leyendo", () => {
-    render(<FeatureIndex items={ITEMS} />);
+    render(<FeatureIndex label="Módulos" items={ITEMS} />);
 
     const ia = screen.getByRole("link", { name: "IA y conocimiento" });
     const bandeja = screen.getByRole("link", { name: "Bandeja unificada" });
@@ -72,7 +72,7 @@ describe("FeatureIndex", () => {
 
   it("sin IntersectionObserver queda como enlaces comunes", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
-    render(<FeatureIndex items={ITEMS} />);
+    render(<FeatureIndex label="Módulos" items={ITEMS} />);
 
     expect(screen.getAllByRole("link")).toHaveLength(2);
     expect(observed).toEqual([]);

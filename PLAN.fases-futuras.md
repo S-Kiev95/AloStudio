@@ -810,6 +810,14 @@ escrito en el código.
 - Elegir cómo se ve cada idioma: `?lang=`, prefijo `/en`, o el idioma del
   navegador con el selector que ya tiene el login. Pensar en SEO:
   `hreflang`, `<html lang>`, título y descripción por idioma.
+- **Hecho el 2026-12-16 (A, rama `feat/landing-idiomas`), salvo los
+  legales:** `/` y `/precios` en los 7 idiomas. Textos en
+  `frontend/lib/i18n/landing/`, uno por idioma (solo del servidor, no van
+  al panel). `/` usa la cookie o el idioma del navegador; `/en`,
+  `/pt/precios`, etc. quedan fijos, con `hreflang`. Los textos de los
+  planes que manda `catalog.py` se traducen por su texto en español: si se
+  cambia uno ahí, hay que cambiarlo en `landing/*.ts` (una prueba avisa).
+  Las capturas del panel en la laptop y el celular siguen en español.
 - Los textos legales traducidos deben decir cuál versión vale si hay
   diferencias (la española).
 

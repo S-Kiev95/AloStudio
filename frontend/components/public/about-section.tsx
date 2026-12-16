@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { AnimatedContent } from "@/components/public/animated-content";
 import { Lanyard } from "@/components/public/lanyard";
+import type { LandingText } from "@/lib/i18n/landing/es";
 
 /**
  * «Sobre nosotros»: the team, each person as an ID card hanging from a cobalt
@@ -13,8 +14,6 @@ import { Lanyard } from "@/components/public/lanyard";
  */
 
 type Member = {
-  /** Shown to screen readers; the card itself is a canvas. */
-  label: string;
   front: string;
   back?: string;
 };
@@ -22,9 +21,9 @@ type Member = {
 const PLACEHOLDER = "/brand/alostudio-icon-1024.png";
 
 const TEAM: Member[] = [
-  { label: "Tarjeta del equipo 1", front: PLACEHOLDER },
-  { label: "Tarjeta del equipo 2", front: PLACEHOLDER },
-  { label: "Tarjeta del equipo 3", front: PLACEHOLDER },
+  { front: PLACEHOLDER },
+  { front: PLACEHOLDER },
+  { front: PLACEHOLDER },
 ];
 
 /** How far a swinging card may travel past its column before it is clipped. */
@@ -85,7 +84,13 @@ function useStrapPrint() {
   return print;
 }
 
-export function AboutSection({ titleClassName }: { titleClassName: string }) {
+export function AboutSection({
+  text,
+  titleClassName,
+}: {
+  text: LandingText["about"];
+  titleClassName: string;
+}) {
   const strapPrint = useStrapPrint();
 
   return (
@@ -97,10 +102,10 @@ export function AboutSection({ titleClassName }: { titleClassName: string }) {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl">
           <h2 id="nosotros-title" className={titleClassName}>
-            Sobre nosotros
+            {text.title}
           </h2>
           <p className="mt-4 text-pretty text-base leading-relaxed text-fg-muted">
-            Las personas detrás de AloStudio. Agarrá una tarjeta, tirala o tocala para darla vuelta.
+            {text.text}
           </p>
         </div>
 
@@ -109,8 +114,13 @@ export function AboutSection({ titleClassName }: { titleClassName: string }) {
           stagger={0.12}
           className="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
         >
-          {TEAM.map((member) => (
-            <div key={member.label} role="img" aria-label={member.label} className="h-[440px] sm:h-[520px]">
+          {TEAM.map((member, i) => (
+            <div key={i}
+              role="img"
+              // The card itself is a canvas: this is for screen readers.
+              aria-label={text.card.replace("{n}", String(i + 1))}
+              className="h-[440px] sm:h-[520px]"
+            >
               <Lanyard
                 frontImage={member.front}
                 backImage={member.back}
