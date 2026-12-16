@@ -501,13 +501,17 @@ export function createSticker(options: StickerOptions): Sticker {
   const up = new THREE.Vector3();
   const origin = new THREE.Vector3();
   const hit = new THREE.Vector3();
-  const placePlane = () => {
+  const placePlane = (raise = 0) => {
     object.updateWorldMatrix(true, false);
     camera.updateMatrixWorld();
     up.set(0, 1, 0).transformDirection(object.matrixWorld);
-    origin.setFromMatrixPosition(object.matrixWorld);
+    origin.setFromMatrixPosition(object.matrixWorld).addScaledVector(up, raise);
     plane.setFromNormalAndCoplanarPoint(up, origin);
   };
+  // A sticker being dragged is lifted off the palm rest, and the camera sees
+  // it from the front: the pointer is then taken on the plane it's lifted to,
+  // so the point held stays under it.
+  const held = () => (state.press ? Math.max(0, state.lift) * 26 * PX : 0);
   const onPalmRest = (clientX: number, clientY: number): Point | null => {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
@@ -550,7 +554,7 @@ export function createSticker(options: StickerOptions): Sticker {
     if (!press.moving && Math.hypot(event.clientX - press.origin.x, event.clientY - press.origin.y) > 3) {
       press.moving = true;
     }
-    placePlane();
+    placePlane(held());
     const point = onPalmRest(event.clientX, event.clientY);
     if (!point) return;
     press.pointer = point;
@@ -612,9 +616,9 @@ export function createSticker(options: StickerOptions): Sticker {
   };
 
   const update = (dt: number) => {
-    placePlane();
     const live = interactive && enabled();
     if (!live && state.press) release();
+    placePlane(held());
     const at = live && pointer ? onPalmRest(pointer.x, pointer.y) : null;
     const press = state.press;
     // The laptop floats and turns under a still pointer: what it holds is
