@@ -459,6 +459,27 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   va sobre otra cara queda a `LAYER` (0,004) de ella; más cerca, el teclado
   parpadeaba contra el metal (`45917021`). Pasó a `develop` y staging el
   2026-12-15.
+- **Borrar publicaciones ya publicadas (B, a pedido del dueño, 2026-12-15).**
+  En CTC, Sofía no pudo borrar dos reels (publicaciones 14 y 16): el
+  servidor solo dejaba borrar borradores, programadas y fallidas, y el panel
+  le mostró «Borrar» porque tenía la lista abierta desde antes de que
+  salieran. Ahora se puede borrar cualquier publicación menos la que está
+  saliendo en ese momento. Lo que ya salió se baja primero de cada red que lo
+  permite (`supports_delete` y `delete_post` en el adaptador): Instagram, con
+  el mismo borrado de la pantalla de Instagram (solo cuentas conectadas por
+  Facebook Login, permiso `instagram_manage_contents`; una historia vencida
+  ya no está), y Facebook, con `POST /{id}` y `method=delete` en la Página
+  (`pages_manage_posts`; si ya no existe, cuenta como borrada). En las demás
+  redes queda publicada, y la confirmación (mantener apretado) dice dónde se
+  borra y dónde queda. Si una red se niega, la publicación no se borra y el
+  error la nombra; lo ya bajado queda marcado (`extra.removed`) y el próximo
+  intento solo reintenta el resto. El detalle vuelve a leer la publicación
+  al abrirse, para no ofrecer acciones según un estado viejo. Falta: sumar el
+  borrado a otras redes que lo permitan (Threads, YouTube, Telegram,
+  Discord…) y probarlo contra Meta de verdad; en CTC las dos cuentas de
+  Instagram están conectadas por Facebook Login y ya borraron dos veces
+  desde la pantalla de Instagram, pero CTC está congelado: llevarlo allá
+  necesita el OK del dueño.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 

@@ -69,6 +69,7 @@ const PARTIAL_PUB: Publication = {
       },
       metrics_updated_at: new Date(Date.now() - 15 * 60_000).toISOString(),
       metrics_error: null,
+      supports_delete: true,
     },
     {
       id: 9002,
@@ -178,7 +179,7 @@ describe("PublicationDetailDialog", () => {
     expect(screen.queryByRole("button", { name: /Editar/i })).toBeNull();
   });
 
-  it("habilita Reintentar y Actualizar estadísticas para un administrador en partially_published y Borrar en failed", async () => {
+  it("habilita Reintentar, Actualizar estadísticas y Borrar para un administrador, y avisa en qué redes se borra", async () => {
     let retried = false;
     let refreshed = false;
     let deleted = false;
@@ -210,12 +211,18 @@ describe("PublicationDetailDialog", () => {
     );
     await waitFor(() => expect(refreshed).toBe(true));
 
-    // partially_published cannot be deleted according to state rules
-    expect(screen.queryByRole("button", { name: /Borrar/i })).toBeNull();
+    // What already went out can be deleted too: the confirmation says it is
+    // taken down from Instagram, and that it stays up where it can't be.
+    const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: /Borrar/i }));
+    await waitFor(() => expect(ask).toHaveBeenCalled());
+    expect(String(ask.mock.calls[0]?.[0])).toContain(
+      "Ya salió en Instagram: se borra también de ahí.",
+    );
     unmount();
 
-    // Failed publication CAN be deleted (with confirmation)
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    // A failed publication is deleted after the confirmation.
+    ask.mockReturnValue(true);
     const onClose = vi.fn();
     renderDetail({ publication: FAILED_PUB, isAdmin: true, onClose });
 

@@ -24,6 +24,7 @@ from app.domains.inboxes.models import (
     InstagramChannel,
 )
 from app.domains.publishing.adapters.base import (
+    DeleteResult,
     MetricsResult,
     PublishingAdapter,
     PublishResult,
@@ -77,6 +78,7 @@ def build_instagram_post(
 
 class InstagramAdapter(PublishingAdapter):
     network = "instagram"
+    supports_delete = True
 
     def supports(self, inbox: Inbox) -> bool:
         return inbox.channel_type == CHANNEL_TYPE_INSTAGRAM
@@ -164,6 +166,36 @@ class InstagramAdapter(PublishingAdapter):
             error_message=post.error_message or "Instagram no pudo publicar el contenido.",
             retryable=is_throttle_error(post.error_code),
         )
+
+    async def delete_post(
+        self, session: AsyncSession, target: PublicationTarget
+    ) -> DeleteResult:
+        """Through the Instagram screen's own delete, so the post there is
+        marked deleted too. Only connections made with Facebook Login can
+        delete; the error says so for Instagram Login ones."""
+        from app.domains.instagram import publishing_service as ig
+
+        if not target.external_id:
+            return DeleteResult(ok=True)
+        if (
+            _post_type(target) == "story"
+            and target.published_at is not None
+            and datetime.now(UTC) - target.published_at > STORY_LIFETIME
+        ):
+            return DeleteResult(ok=True)  # Instagram already took it down.
+        post_id = (target.extra or {}).get("instagram_post_id")
+        if post_id is None:
+            return DeleteResult(
+                ok=False,
+                error_message="No se encontró la publicación de Instagram para borrarla.",
+            )
+        try:
+            await ig.delete_media_on_meta(session, account_id=target.account_id, post_id=post_id)
+        except ChatwootHTTPException as exc:
+            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            message = detail.get("message") or "Instagram no respondió."
+            return DeleteResult(ok=False, error_message=f"Instagram no la dejó borrar: {message}")
+        return DeleteResult(ok=True)
 
     async def fetch_post_metrics(
         self, session: AsyncSession, target: PublicationTarget
