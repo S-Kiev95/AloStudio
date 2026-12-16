@@ -4,12 +4,19 @@ Run headless from the repo root:
 
     blender -b -P design/3d/build_devices.py
 
-It models a Mac-style laptop with a pear on its lid and a phone, and writes:
+It models a Mac-style laptop with half an avocado on its lid and a phone, and
+writes:
 
     frontend/public/landing/devices.glb   what the landing loads
+    design/3d/keyboard.json               where each key sits, and what it says
     design/3d/devices.blend               the scene, to open and tweak
     design/3d/devices-open.png            the end pose, screens on
     design/3d/devices-closed.png          the start pose: lid shut, phone flat
+    design/3d/devices-logo.png            the avocado on the lid, up close
+
+Then draw the keys' legends from keyboard.json, with a Python that has Pillow:
+
+    .venv/Scripts/python design/3d/keyboard_legends.py
 
 Units are decimetres: the laptop is 3.04 wide, like a 13" one. Blender's -Y is
 the front. The glTF export turns Blender's Z-up into the web's Y-up, so the
@@ -21,17 +28,17 @@ The scene the page animates:
       LaptopBase    aluminium base, keyboard, trackpad
       LidPivot      empty on the hinge; rotation.x 0 = lid upright,
                     +pi/2 = shut, negative = leaning back
-        LaptopLid   shell, black glass, camera, the pear on the back
+        LaptopLid   shell, black glass, camera, the avocado on the back
         LaptopScreen  16:10, UV 0..1 over the 1440x900 captures
     Phone           empty at the middle of the bottom edge, phone upright
       PhoneBody     frame, glass, island, buttons, cameras
       PhoneScreen   UV 0..1 over the 390x844 captures
 """
 
+import json
 import math
 import os
 
-import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -39,6 +46,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LANDING = os.path.join(ROOT, "frontend", "public", "landing")
 GLB = os.path.join(LANDING, "devices.glb")
+KEYBOARD = os.path.join(HERE, "keyboard.json")
 
 # Laptop.
 W, D = 3.04, 2.15  # footprint
@@ -103,7 +111,7 @@ def add_spline(curve, pts):
         clean.pop()
     spline = curve.splines.new("POLY")
     spline.points.add(len(clean) - 1)
-    for p, (x, y) in zip(spline.points, clean):
+    for p, (x, y) in zip(spline.points, clean, strict=True):
         p.co = (x, y, 0, 1)
     spline.use_cyclic_u = True
 
@@ -275,78 +283,119 @@ def adopt(parent, *children):
         child.matrix_parent_inverse = Matrix.Identity(4)
 
 
-# ── the pear ─────────────────────────────────────────────────────────────────
+# ── the logo: half an avocado ────────────────────────────────────────────────
+
+# Drawn about 1 tall and scaled to fit: a round bottom and a narrower top
+# melted together (a smooth union of two circles, like the pear before it),
+# with the pit low in the round part. (x, y, radius) each.
+AVOCADO_BOTTOM = (0.0, -0.16, 0.335)
+AVOCADO_TOP = (0.0, 0.26, 0.19)
+AVOCADO_MELT = 0.30
+AVOCADO_PIT = (0.0, -0.14, 0.158)
+# A short stem out of the top, leaning a little more than the fruit: from,
+# to and radius, and how softly it melts into the fruit.
+AVOCADO_STEM = ((0.0, 0.40), (0.018, 0.525), 0.026)
+AVOCADO_STEM_MELT = 0.03
+AVOCADO_LEAN = math.radians(-14)  # its top leans to the right
 
 
-def pear_outline(n=180):
-    """The fruit: a round bottom and a narrower top melted together (a smooth
-    union of two circles), traced by casting rays from inside it."""
-    ax, ay, ar = 0.0, -0.20, 0.40
-    bx, by, br = 0.03, 0.27, 0.235
-    k = 0.30
-
-    def sdf(x, y):
-        d1 = math.hypot(x - ax, y - ay) - ar
-        d2 = math.hypot(x - bx, y - by) - br
-        h = min(1.0, max(0.0, 0.5 + 0.5 * (d2 - d1) / k))
-        return d2 + (d1 - d2) * h - k * h * (1.0 - h)
-
-    ox, oy = 0.01, 0.02
-    pts = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        dx, dy = math.cos(a), math.sin(a)
-        t = 0.0
-        while sdf(ox + dx * t, oy + dy * t) < 0:
-            t += 0.004
-        lo, hi = t - 0.004, t
-        for _ in range(24):
-            mid = (lo + hi) / 2
-            if sdf(ox + dx * mid, oy + dy * mid) < 0:
-                lo = mid
-            else:
-                hi = mid
-        pts.append((ox + dx * hi, oy + dy * hi))
-    return pts
+def smooth_union(d1, d2, k):
+    h = min(1.0, max(0.0, 0.5 + 0.5 * (d2 - d1) / k))
+    return d2 + (d1 - d2) * h - k * h * (1.0 - h)
 
 
-def rotated(pts, angle, cx, cy):
-    c, s = math.cos(angle), math.sin(angle)
-    return [(cx + x * c - y * s, cy + x * s + y * c) for x, y in pts]
+def avocado_sdf(x, y):
+    """Signed distance to the fruit's outline, negative inside."""
+    ax, ay, ar = AVOCADO_BOTTOM
+    bx, by, br = AVOCADO_TOP
+    fruit = smooth_union(math.hypot(x - ax, y - ay) - ar, math.hypot(x - bx, y - by) - br, AVOCADO_MELT)
+    (sx, sy), (tx, ty), sr = AVOCADO_STEM
+    dx, dy = tx - sx, ty - sy
+    h = min(1.0, max(0.0, ((x - sx) * dx + (y - sy) * dy) / (dx * dx + dy * dy)))
+    stem = math.hypot(x - sx - dx * h, y - sy - dy * h) - sr
+    return smooth_union(fruit, stem, AVOCADO_STEM_MELT)
 
 
-def leaf_outline(length=0.27, half_w=0.07, n=28):
-    """A leaf along +X from the origin: pointed at both ends."""
-    top = [(length * i / n, half_w * math.sin(math.pi * i / n)) for i in range(n + 1)]
-    bottom = [(x, -y) for x, y in reversed(top[1:-1])]
-    return top + bottom
+def contour(sdf, start, step=0.003):
+    """The outline where `sdf` is 0, through `start`, walked counter-clockwise
+    in short steps, each pulled back onto it."""
+    e = 1e-6
+
+    def grad(x, y):
+        return (sdf(x + e, y) - sdf(x - e, y)) / (2 * e), (sdf(x, y + e) - sdf(x, y - e)) / (2 * e)
+
+    def settle(x, y):
+        for _ in range(6):
+            gx, gy = grad(x, y)
+            d = sdf(x, y) / (gx * gx + gy * gy)
+            x, y = x - d * gx, y - d * gy
+        return x, y
+
+    pts = [settle(*start)]
+    for _ in range(20000):
+        x, y = pts[-1]
+        gx, gy = grad(x, y)
+        n = math.hypot(gx, gy)
+        nxt = settle(x - gy / n * step, y + gx / n * step)
+        if len(pts) > 20 and math.dist(nxt, pts[0]) < step:
+            return pts
+        pts.append(nxt)
+    raise AssertionError("the outline never closes")
 
 
-def pear(mat, height):
-    """The pear logo, `height` tall, centred on the origin and facing +Z."""
-    body = solid(shape("pear", pear_outline()), mat, 0.0036, 0.0008, bevel_res=2)
-    # The stem and the leaf sit a little lower, so where they overlap the
-    # body (or each other) their faces stay hidden inside it.
-    stem = solid(
-        shape("pear-stem", rotated(rect(0.05, 0.22, 0.025), math.radians(-16), 0.06, 0.55)),
-        mat,
-        0.0030,
-        0.0008,
-        bevel_res=2,
-    )
-    leaf = solid(
-        shape("pear-leaf", rotated(leaf_outline(), math.radians(28), 0.07, 0.585)),
-        mat,
-        0.0026,
-        0.0008,
-        bevel_res=2,
-    )
-    obj = join("pear", [body, stem, leaf])
-    ys = [v.co.y for v in obj.data.vertices]
-    xs = [v.co.x for v in obj.data.vertices]
+def simplify(pts, tolerance):
+    """Fewer points for a closed outline, none of it moving more than
+    `tolerance` (Ramer-Douglas-Peucker)."""
+    ring = [*pts, pts[0]]
+    far = max(range(len(pts)), key=lambda i: math.dist(pts[0], pts[i]))
+    keep = {0, far}
+    spans = [(0, far), (far, len(pts))]
+    while spans:
+        i, j = spans.pop()
+        (ax, ay), (bx, by) = ring[i], ring[j]
+        length = math.hypot(bx - ax, by - ay)
+        worst, at = 0.0, None
+        for k in range(i + 1, j):
+            px, py = ring[k]
+            off = abs((px - ax) * (by - ay) - (py - ay) * (bx - ax)) / length
+            if off > worst:
+                worst, at = off, k
+        if at is not None and worst > tolerance:
+            keep.add(at)
+            spans += [(i, at), (at, j)]
+    return [pts[i] for i in sorted(keep)]
+
+
+def avocado(mat, height):
+    """Half an avocado as a Mac's logo: one polished piece, `height` long with
+    its stem, centred on the origin and standing from inside the lid to LAYER
+    over it (z = 0 is the lid's back), facing +Z: the least that keeps it apart
+    from the lid once meshopt rounds the positions. The pit is a hole: there the
+    lid's own metal shows, smooth."""
+    outline = simplify(contour(avocado_sdf, (0.0, -0.6)), 0.0004)
+    px, py, pr = AVOCADO_PIT
+    ys = [y for _, y in outline]
     scale = height / (max(ys) - min(ys))
-    centre = Vector(((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, 0))
-    obj.data.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-centre))
+    c, s = math.cos(AVOCADO_LEAN), math.sin(AVOCADO_LEAN)
+
+    def place(pts):
+        return [((x * c - y * s) * scale, (x * s + y * c) * scale) for x, y in pts]
+
+    sink = 0.002
+    obj = to_mesh(
+        solid(
+            shape("avocado", place(outline), place(circle(pr, px, py, steps=72))),
+            mat,
+            LAYER + sink,
+            0.0015,
+            z=(LAYER - sink) / 2,
+            bevel_res=2,
+        )
+    )
+    xs = [v.co.x for v in obj.data.vertices]
+    ys = [v.co.y for v in obj.data.vertices]
+    obj.data.transform(Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0)))
+    print("DEVICES avocado outline points:", len(outline))
     return obj
 
 
@@ -362,17 +411,33 @@ ROWS = [
     (0.155, [2.25] + [1] * 10 + [2.75]),
     (0.155, [1, 1, 1, 1.25, 5.5, 1.25, 1, "arrows"]),
 ]
+# What each key says, in the order of ROWS (the arrows: left, down, up,
+# right). A string sits in the middle; a pair is the shifted symbol over the
+# plain one; a leading "<" or ">" puts it in the bottom-left or bottom-right
+# corner, as on a Mac's wide keys. A Latin American layout, with symbols for
+# the modifiers, as Apple prints them outside the US.
+LEGENDS = [
+    ["esc"] + [f"F{i}" for i in range(1, 13)] + [""],
+    [("°", "|"), ("!", "1"), ('"', "2"), ("#", "3"), ("$", "4"), ("%", "5"), ("&", "6"),
+     ("/", "7"), ("(", "8"), (")", "9"), ("=", "0"), ("?", "'"), ("¡", "¿"), ">⌫"],
+    ["<⇥", *"QWERTYUIOP", ("¨", "´"), ("*", "+"), ("]", "}")],  # noqa: RUF001 (the key's accent)
+    ["<⇪", *"ASDFGHJKL", "Ñ", ("[", "{"), ">↩"],
+    ["<⇧", *"ZXCVBNM", (";", ","), (":", "."), ("_", "-"), ">⇧"],
+    ["fn", "⌃", "⌥", "⌘", "", "⌘", "⌥", "◀", "▼", "▲", "▶"],
+]
 UNIT, GAP = 0.18, 0.028
 WELL_W = 15 * UNIT - GAP + 0.07
 WELL_H = sum(h for h, _ in ROWS) + GAP * (len(ROWS) - 1) + 0.07
 WELL_BACK = D / 2 - 0.12
 
 
-def key_outlines():
+def key_layout():
+    """Every key as (centre x, centre y, width, depth, corner radius, legend)."""
     keys = []
     top = WELL_BACK - 0.035
     left = -(15 * UNIT - GAP) / 2
-    for height, widths in ROWS:
+    for (height, widths), legends in zip(ROWS, LEGENDS, strict=True):
+        says = iter(legends)
         total = sum(3 if w == "arrows" else w for w in widths)
         stretch = 15 / total
         x = left
@@ -386,14 +451,39 @@ def key_outlines():
                     cx = x + col * UNIT + size / 2
                     for row in rows:
                         cy = bottom + half / 2 + row * (half + GAP / 2)
-                        keys.append(rect(size, half, 0.012, cx, cy, steps=3))
+                        keys.append((cx, cy, size, half, 0.012, next(says)))
                 x += 3 * UNIT
                 continue
             span = w * stretch * UNIT
-            keys.append(rect(span - GAP, height, 0.018, x + (span - GAP) / 2, top - height / 2, steps=3))
+            keys.append((x + (span - GAP) / 2, top - height / 2, span - GAP, height, 0.018, next(says)))
             x += span
+        assert next(says, None) is None, f"row of {len(widths)} keys has more legends"
         top -= height + GAP
     return keys
+
+
+def key_outlines():
+    return [rect(w, h, r, cx, cy, steps=3) for cx, cy, w, h, r, _ in key_layout()]
+
+
+def write_keyboard():
+    """keyboard.json for keyboard_legends.py: each key's box as fractions of
+    the well, from its back-left corner (the page maps the legends onto the
+    keys across the well's bounds)."""
+    left, back = -WELL_W / 2, WELL_BACK
+    keys = [
+        {
+            "x": round((cx - w / 2 - left) / WELL_W, 6),
+            "y": round((back - cy - h / 2) / WELL_H, 6),
+            "w": round(w / WELL_W, 6),
+            "h": round(h / WELL_H, 6),
+            "legend": legend,
+        }
+        for cx, cy, w, h, _, legend in key_layout()
+    ]
+    with open(KEYBOARD, "w", encoding="utf-8") as out:
+        json.dump({"well": [round(WELL_W, 6), round(WELL_H, 6)], "keys": keys}, out, ensure_ascii=False, indent=1)
+        out.write("\n")
 
 
 def laptop(mats):
@@ -427,12 +517,12 @@ def laptop(mats):
         mats["lens"],
         LAYER,
     )
-    logo = pear(mats["pear"], 0.42)
-    # Turn it over to face out of the back, stem towards the hinge: with the
+    logo = avocado(mats["logo"], 0.46)
+    # Turn it over to face out of the back, its top towards the hinge: with the
     # lid shut it stands upright for someone in front, where the page's camera
     # starts (a Mac's logo is the other way up, for people facing the open lid).
     logo.data.transform(Matrix.Rotation(math.radians(180), 4, "X"))
-    logo.data.transform(Matrix.Translation((0, LID_H / 2, -LID_T - LAYER)))
+    logo.data.transform(Matrix.Translation((0, LID_H / 2, -LID_T)))
     lid = join("LaptopLid", [lid_shell, cam, logo])
     shown = screen(
         "LaptopScreen",
@@ -587,41 +677,41 @@ def render_previews(pivot, phone_root):
     scene.render.filepath = os.path.join(HERE, "devices-closed.png")
     bpy.ops.render.render(write_still=True)
 
-    # The pear up close, from above the shut lid, as the page first shows it. Its
-    # mirror finish would only show the lights, so it goes matte for this one.
+    # The avocado up close, from above the shut lid, as the page first shows it.
+    # The chrome would only mirror the dark world here, so it goes matte.
     top.hide_render = True
     rim.hide_render = True
-    bsdf = bpy.data.materials["Pear"].node_tree.nodes["Principled BSDF"]
+    bsdf = bpy.data.materials["Aluminum"].node_tree.nodes["Principled BSDF"]
     finish = [bsdf.inputs[k].default_value for k in ("Metallic", "Roughness")]
-    colour = tuple(bsdf.inputs["Base Color"].default_value)
     bsdf.inputs["Metallic"].default_value = 0.0
     bsdf.inputs["Roughness"].default_value = 0.6
-    bsdf.inputs["Base Color"].default_value = linear("#1e2a55")
     cam.data.type = "ORTHO"
     cam.data.ortho_scale = 0.75
     cam.location = (0, PIVOT_Y - LID_H / 2, 2)
     cam.rotation_euler = (0, 0, 0)
     scene.render.resolution_x = 900
     scene.render.resolution_y = 900
-    scene.render.filepath = os.path.join(HERE, "devices-pear.png")
+    scene.render.filepath = os.path.join(HERE, "devices-logo.png")
     bpy.ops.render.render(write_still=True)
     bsdf.inputs["Metallic"].default_value, bsdf.inputs["Roughness"].default_value = finish
-    bsdf.inputs["Base Color"].default_value = colour
     top.hide_render = rim.hide_render = False
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = {
-        "aluminum": material("Aluminum", "#d3d6db", roughness=0.36, metallic=1.0),
+        # Polished like chrome: the page gives it a studio to mirror.
+        "aluminum": material("Aluminum", "#eceff3", roughness=0.1, metallic=1.0),
         "well": material("KeyboardWell", "#101114", roughness=0.7),
         "keys": material("Keys", "#1a1b1f", roughness=0.5),
-        "trackpad": material("Trackpad", "#b7bbc2", roughness=0.2, metallic=0.85),
+        # Satin, so it reads as a pad on the mirror.
+        "trackpad": material("Trackpad", "#b7bbc2", roughness=0.38, metallic=1.0),
         "hinge": material("Hinge", "#2a2c31", roughness=0.45, metallic=0.8),
         "bezel": material("Bezel", "#050507", roughness=0.1),
         "screen": material("Screen", "#000000", roughness=0.12),
         "lens": material("Lens", "#0a0c12", roughness=0.06),
-        "pear": material("Pear", "#eef0f4", roughness=0.07, metallic=1.0),
+        # Like a Mac's logo: polished, and only a little darker than the lid.
+        "logo": material("Logo", "#c9ced6", roughness=0.03, metallic=1.0),
         "frame": material("PhoneFrame", "#5b6987", roughness=0.3, metallic=1.0),
         "glass": material("PhoneGlass", "#040405", roughness=0.08),
         "back": material("PhoneBack", "#2b3858", roughness=0.32),
@@ -630,6 +720,7 @@ def main():
     laptop_root, pivot = laptop(mats)
     phone_root = phone(mats)
     export([laptop_root, phone_root])
+    write_keyboard()
     for root in (laptop_root, phone_root):
         verts = sum(len(o.data.vertices) for o in tree(root) if o.type == "MESH")
         print("DEVICES", root.name, "verts:", verts)

@@ -445,7 +445,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   (1) el menú lateral se abre con el logo redondo y «>>» y se cierra con
   «<<» (`b62c5494`, `staggered-menu.tsx`); (2) el cuadro «Bandeja unificada ·
   CRM · Redes» del inicio (`workspace-preview.tsx`, borrado) pasó a ser una
-  laptop estilo Mac con una pera en la tapa y un celular, modelados en
+  laptop estilo Mac con una pera en la tapa (hoy media palta, ver (7)) y un
+  celular, modelados en
   Blender: `design/3d/build_devices.py` genera `public/landing/devices.glb`
   (194 KB, con meshopt). Cuando se ve el inicio, la laptop se abre y se
   prende con el logo, y el celular, boca arriba y apagado, se para a su lado
@@ -458,7 +459,54 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   meshopt redondea las posiciones (unos 11 bits por vértice), así que lo que
   va sobre otra cara queda a `LAYER` (0,004) de ella; más cerca, el teclado
   parpadeaba contra el metal (`45917021`). Pasó a `develop` y staging el
-  2026-12-15.
+  2026-12-15. Después, también a pedido del dueño: (3) las teclas tienen
+  letras y símbolos (distribución latinoamericana con Ñ, modificadores de Mac
+  en símbolos). `build_devices.py` escribe `design/3d/keyboard.json` y
+  `design/3d/keyboard_legends.py` (Pillow, se corre con el `.venv`) dibuja
+  `public/landing/keyboard.webp`, que la página aplica sobre las teclas; si
+  cambian las filas del teclado, hay que correr los dos. (4) Al encender, las
+  pantallas muestran el logo redondo, como en la barra. (5) Un click en la
+  laptop o en el celular apaga las pantallas y los vuelve a la pose del
+  inicio; a los 5 s se abren solos, y otro click mientras están cerrados los
+  abre en el momento. Con movimiento reducido el click no hace nada. (6) En
+  el hero, los equipos van justo debajo del nombre y antes del texto y los
+  botones, con el ancho limitado por el alto de la pantalla para que entren
+  enteros al abrir la página (`app/page.tsx`: los 14, 17 y 20rem del `calc`
+  son lo que ocupan arriba la barra, el padding y el nombre; si cambian,
+  hay que ajustarlos). (7) En la tapa, en lugar de la pera, va media palta
+  de una sola pieza, como el logo de Apple: con más punta arriba, un cabito e
+  inclinada hacia la derecha (la variante que eligió el dueño). Resalta
+  apenas, a pedido del dueño: es metal pulido solo un poco más oscuro que la
+  tapa y sobresale `LAYER`, lo mínimo para que meshopt no la junte con la
+  tapa. El hueso es un hueco donde se ve el metal liso de la tapa. La forma
+  son dos círculos y el cabito fundidos (`avocado_sdf` en `build_devices.py`).
+  La A de Neonderthaw que estuvo antes en la tapa se sacó (con `logo-a.json`
+  y `extract_logo_a.py`). El metal pasó a cromado: el aluminio es más claro y
+  casi espejo (el acabado de cada metal está en `build_devices.py`), y
+  refleja un estudio de fotos que arma la página (`studio()` en
+  `device-showcase.tsx`: cúpula oscura abajo y clara arriba, con paneles de
+  luz puestos para que la tapa cerrada y el apoyamanos abierto muestren
+  reflejos). Con el `RoomEnvironment` gris de antes se veía como pintura
+  gris. Si cambia la altura de la cámara (`ELEVATION_FROM` y
+  `ELEVATION_TO`), hay que mover los paneles: el comentario de `studio()`
+  dice qué ángulos refleja cada pose. El trackpad quedó satinado y el modelo
+  pasó a 186 KB. (8) A la izquierda del trackpad hay un sticker de AloStudio
+  (el logo redondo con borde blanco troquelado), hecho a partir del
+  componente `StickerPeel` de React Bits pero dentro de la escena 3D
+  (`components/public/laptop-sticker.ts`), porque el componente dibuja en un
+  canvas plano propio y no puede quedar pegado a una laptop que se inclina,
+  flota y se cierra. Desde el 2026-12-16 queda pegado, a pedido del dueño: no
+  se despega ni se mueve, y un click sobre él apaga los equipos como en el
+  resto de la laptop. El código para despegarlo y arrastrarlo sigue en el
+  archivo, apagado (`interactive: false` en `device-showcase.tsx`). Está a
+  la izquierda porque en pantallas angostas el celular tapa el lado derecho.
+  (9) El texto del hero («AloStudio reúne WhatsApp…») va en el azul neón del
+  título «Ordená tu atención y tus redes en un solo panel»: la clase
+  `.neon-text` de `globals.css` tiene el color y el brillo de `.neon-sign`,
+  con el brillo más chico para el tamaño del texto y la letra del texto, para
+  que se siga leyendo bien. En modo claro queda en el azul de la marca, sin
+  brillo, como el título. Del (3) al (9) pasaron a `develop` y
+  staging el 2026-12-16.
 - **Borrar publicaciones ya publicadas (B, a pedido del dueño, 2026-12-15).**
   En CTC, Sofía no pudo borrar dos reels (publicaciones 14 y 16): el
   servidor solo dejaba borrar borradores, programadas y fallidas, y el panel

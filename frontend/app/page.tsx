@@ -280,22 +280,35 @@ export default async function Home() {
           aria-labelledby="hero-title"
           className="relative isolate overflow-hidden"
         >
-          <div className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 sm:pt-20 lg:pb-24 lg:pt-24">
-            <div className="mx-auto max-w-3xl text-center">
-              <h1 id="hero-title" className="leading-none">
-                <NeonWordmark
-                  as="span"
-                  className="text-[72px] sm:text-[104px] lg:text-[136px]"
-                />
-              </h1>
+          <div className="relative z-10 mx-auto max-w-6xl px-4 pb-16 pt-10 sm:px-6 sm:pt-14 lg:pb-24 lg:pt-16">
+            <h1 id="hero-title" className="text-center leading-none">
+              <NeonWordmark
+                as="span"
+                className="text-[72px] sm:text-[104px] lg:text-[136px]"
+              />
+            </h1>
 
+            <DeviceShowcase
+              className={cn(
+                "mx-auto mt-5 sm:mt-6",
+                // Right under the name and as big as the first screen allows:
+                // the header, the padding and the name take about 14, 17 and
+                // 20rem above it at each breakpoint, where the showcase is
+                // 4:3, 16:10 and 16:9.
+                "w-[min(100%,64rem,max(18rem,calc((100svh_-_14rem)*4/3)))]",
+                "sm:w-[min(100%,64rem,max(18rem,calc((100svh_-_17rem)*16/10)))]",
+                "lg:w-[min(100%,64rem,max(18rem,calc((100svh_-_20rem)*16/9)))]",
+              )}
+            />
+
+            <div className="mx-auto mt-8 max-w-3xl text-center">
               <BlurText
                 text="AloStudio reúne WhatsApp, Instagram, Messenger, correo y chat web en la misma bandeja, programa tus publicaciones en redes y suma IA que responde chats y llamadas con los documentos reales de tu negocio."
                 animateBy="words"
                 direction="top"
                 trigger="load"
                 delay={40}
-                className="mx-auto mt-5 max-w-2xl justify-center text-base leading-relaxed text-fg-muted sm:text-lg"
+                className="neon-text mx-auto max-w-2xl justify-center text-base leading-relaxed sm:text-lg"
               />
             </div>
 
@@ -329,13 +342,11 @@ export default async function Home() {
               </p>
             </div>
 
-            <DeviceShowcase className="mx-auto mt-10 max-w-5xl sm:mt-12" />
-
             <AnimatedContent
               as="ul"
               distance={40}
               stagger={0.08}
-              className="glass-card mx-auto mt-6 grid max-w-5xl divide-y divide-glass rounded-panel lg:grid-cols-4 lg:divide-x lg:divide-y-0"
+              className="glass-card mx-auto mt-12 grid max-w-5xl divide-y divide-glass rounded-panel lg:grid-cols-4 lg:divide-x lg:divide-y-0"
             >
               {HIGHLIGHTS.map((item, i) => {
                 const Icon = item.icon;
