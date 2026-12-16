@@ -523,6 +523,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   demorado 2 s, la landing fallaba en 5 de 17 cargas antes y en 0 de 20
   después. Es código de A (`components/public/pill-nav.tsx` y
   `public-chrome.tsx`). Pasó a `develop` y staging el 2026-12-16.
+  (11) La punta de la palta de la tapa es más fina (el círculo de arriba pasa
+  de radio 0,19 a 0,155 en `design/3d/build_devices.py`; `devices.glb`
+  rehecho), y el cabito se tuerce más a la derecha. Está en la rama
+  `feat/palta-punta-fina`; falta pasarlo a
+  `develop` y staging.
 - **Borrar publicaciones ya publicadas (B, a pedido del dueño, 2026-12-15).**
   En CTC, Sofía no pudo borrar dos reels (publicaciones 14 y 16): el
   servidor solo dejaba borrar borradores, programadas y fallidas, y el panel
