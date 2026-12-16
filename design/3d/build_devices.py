@@ -289,7 +289,7 @@ def adopt(parent, *children):
 # melted together (a smooth union of two circles, like the pear before it),
 # with the pit low in the round part. (x, y, radius) each.
 AVOCADO_BOTTOM = (0.0, -0.16, 0.335)
-AVOCADO_TOP = (0.0, 0.26, 0.19)
+AVOCADO_TOP = (0.0, 0.265, 0.155)
 AVOCADO_MELT = 0.30
 AVOCADO_PIT = (0.0, -0.14, 0.158)
 # A short stem out of the top, leaning a little more than the fruit: from,
