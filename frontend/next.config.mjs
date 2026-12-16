@@ -1,3 +1,5 @@
+const PUBLIC_LOCALES = "es|en|pt|fr|de|ja|ko";
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -17,6 +19,10 @@ const nextConfig = {
         source: "/:file(tiktok[A-Za-z0-9_-]+\.txt)",
         destination: `${backend}/public/:file`,
       },
+      // The public pages with their language in the address (LOCALES); the
+      // middleware passes the language on in a header.
+      { source: `/:locale(${PUBLIC_LOCALES})`, destination: "/" },
+      { source: `/:locale(${PUBLIC_LOCALES})/precios`, destination: "/precios" },
     ];
   },
 };

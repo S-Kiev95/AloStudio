@@ -5,6 +5,7 @@ import { AUTH_COOKIES } from "@/lib/auth/cookies";
 import { LOCALES } from "@/lib/i18n/config";
 
 import { config, middleware } from "./middleware";
+import nextConfig from "./next.config.mjs";
 
 /**
  * The guard sent signed-out visitors to a machine that was not theirs.
@@ -129,25 +130,32 @@ describe("the dashboard guard", () => {
 });
 
 describe("the public pages with their language in the address", () => {
-  it("serves the same page in that language and remembers it", () => {
+  it("passes the language on and remembers it", () => {
     const res = middleware(request("/pt/precios"));
-    expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/precios");
+    // A rewrite from here answers 500 behind the https proxy.
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
     expect(res.headers.get("x-middleware-request-x-alo-locale")).toBe("pt");
     expect(res.cookies.get("alo_locale")?.value).toBe("pt");
   });
 
   it("leaves a signed-in user's language alone", () => {
     const res = middleware(request("/en", {}, true));
-    expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/");
+    expect(res.headers.get("x-middleware-request-x-alo-locale")).toBe("en");
     expect(res.cookies.get("alo_locale")).toBeUndefined();
   });
 
-  it("lists every language in the matcher", () => {
+  it("lists every language in the matcher and the rewrites", async () => {
     const group = `(${LOCALES.join("|")})`;
     expect(config.matcher).toEqual([
       "/accounts/:path*",
       `/:locale${group}`,
       `/:locale${group}/precios`,
     ]);
+    expect(await nextConfig.rewrites?.()).toEqual(
+      expect.arrayContaining([
+        { source: `/:locale${group}`, destination: "/" },
+        { source: `/:locale${group}/precios`, destination: "/precios" },
+      ]),
+    );
   });
 });
