@@ -478,8 +478,10 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   borrado a otras redes que lo permitan (Threads, YouTube, Telegram,
   Discord…) y probarlo contra Meta de verdad; en CTC las dos cuentas de
   Instagram están conectadas por Facebook Login y ya borraron dos veces
-  desde la pantalla de Instagram, pero CTC está congelado: llevarlo allá
-  necesita el OK del dueño.
+  desde la pantalla de Instagram. Con el OK del dueño pasó a `develop`
+  (`9ad21492`), a staging y a CTC (`release/ctc-estetica`, `9e9cb05e`, el
+  mismo commit sin el cambio de PENDIENTES) el 2026-12-15; los dos reels de
+  Sofía (14 y 16) siguen publicados hasta que ella los borre.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 
