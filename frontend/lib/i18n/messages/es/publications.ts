@@ -165,6 +165,8 @@ export const publications = {
     retryFailed: "No se pudo reintentar la publicación.",
     refreshFailed: "No se pudieron actualizar las estadísticas.",
     deleteConfirm: "¿Borrar esta publicación?",
+    deleteTakesDown: "Ya salió en {networks}: se borra también de ahí.",
+    deleteStaysUp: "En {networks} queda publicada: borrala desde ahí.",
     deleteFailed: "No se pudo borrar la publicación.",
     title: "Detalle de publicación",
     viewOnNetwork: "Ver en la red",

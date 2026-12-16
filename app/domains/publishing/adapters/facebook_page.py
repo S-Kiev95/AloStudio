@@ -12,6 +12,9 @@ stores. Shapes:
   * one video            → ``POST /{page-id}/videos`` (``file_url``,
                            ``description``) on the video host
 
+Deleting a published post is ``DELETE /{post-or-video-id}``, sent as a POST
+with ``method=delete`` so the token stays in the body.
+
 Publishing needs the ``pages_manage_posts`` permission on the Page token;
 without it Meta answers with a permission error, which is reported to the
 user in plain words instead of raised.
@@ -31,6 +34,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import get_settings
 from app.domains.inboxes.models import CHANNEL_TYPE_FACEBOOK, FacebookPage, Inbox
 from app.domains.publishing.adapters.base import (
+    DeleteResult,
     MetricsResult,
     PublishingAdapter,
     PublishResult,
@@ -55,17 +59,22 @@ _TOKEN_ERROR_CODES = {190}
 _RATE_LIMIT_CODES = {4, 17, 32, 613, 80001}
 _TRANSIENT_CODES = {1, 2}
 _PERMISSION_CODES = {10} | set(range(200, 300))
+# ``(#100) … does not exist`` comes with this subcode: the post is gone.
+_MISSING_OBJECT_SUBCODE = 33
 
 _URL_RE = re.compile(r"https?://\S+")
 _MISSING_PAGE = "La página de Facebook ya no está conectada."
 
 
 class _GraphError(Exception):
-    def __init__(self, result: PublishResult, meta_message: str = "") -> None:
+    def __init__(
+        self, result: PublishResult, meta_message: str = "", subcode: int | None = None
+    ) -> None:
         super().__init__(result.error_message)
         self.result = result
         # Meta's own text, for messages other than the publishing ones.
         self.meta_message = meta_message
+        self.subcode = subcode
 
 
 def _graph_error(status: int, payload: Any) -> PublishResult:
@@ -131,6 +140,7 @@ def _metrics_error(exc: _GraphError) -> str:
 
 class FacebookPageAdapter(PublishingAdapter):
     network = "facebook_page"
+    supports_delete = True
 
     def supports(self, inbox: Inbox) -> bool:
         return inbox.channel_type == CHANNEL_TYPE_FACEBOOK
@@ -220,6 +230,33 @@ class FacebookPageAdapter(PublishingAdapter):
                 retryable=True,
             )
         return PublishResult(ok=True, external_id=post_id, permalink=permalink)
+
+    async def delete_post(
+        self, session: AsyncSession, target: PublicationTarget
+    ) -> DeleteResult:
+        if not target.external_id:
+            return DeleteResult(ok=True)
+        _page, api = await self._page_api(session, target.channel_id)
+        if api is None:
+            return DeleteResult(ok=False, error_message=_MISSING_PAGE)
+        try:
+            async with httpx.AsyncClient(timeout=30.0) as client:
+                api.client = client
+                await api.delete(target.external_id)
+        except _GraphError as exc:
+            if exc.subcode == _MISSING_OBJECT_SUBCODE:
+                return DeleteResult(ok=True)
+            code = exc.result.error_code
+            if code and code.isdigit() and (
+                int(code) in _TOKEN_ERROR_CODES or int(code) in _PERMISSION_CODES
+            ):
+                message = exc.result.error_message
+            else:
+                message = f"Facebook no la dejó borrar: {exc.meta_message}".strip()
+            return DeleteResult(ok=False, error_message=message)
+        except httpx.HTTPError:
+            return DeleteResult(ok=False, error_message="No se pudo conectar con Facebook.")
+        return DeleteResult(ok=True)
 
     async def fetch_post_metrics(
         self, session: AsyncSession, target: PublicationTarget
@@ -312,9 +349,12 @@ class _Graph:
             isinstance(payload, dict) and "error" in payload
         ):
             err = payload.get("error", {}) if isinstance(payload, dict) else {}
+            err = err if isinstance(err, dict) else {}
+            subcode = err.get("error_subcode")
             raise _GraphError(
                 _graph_error(resp.status_code, payload),
-                str(err.get("message") or "") if isinstance(err, dict) else "",
+                str(err.get("message") or ""),
+                subcode if isinstance(subcode, int) else None,
             )
         return payload if isinstance(payload, dict) else {}
 
@@ -358,6 +398,9 @@ class _Graph:
             "POST", f"{self.video_base}/{page_id}/videos", data
         )
         return str(res["id"])
+
+    async def delete(self, object_id: str) -> None:
+        await self._request("POST", f"{self.base}/{object_id}", {"method": "delete"})
 
     async def permalink(self, object_id: str) -> str | None:
         """Best-effort: the post is already out, so a missing permalink

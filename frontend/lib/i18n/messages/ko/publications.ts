@@ -168,6 +168,8 @@ export const publications: Strings<typeof es> = {
     retryFailed: "게시를 다시 시도하지 못했습니다.",
     refreshFailed: "통계를 업데이트하지 못했습니다.",
     deleteConfirm: "이 게시물을 삭제할까요?",
+    deleteTakesDown: "{networks}에 이미 게시되었습니다. 그곳에서도 삭제됩니다.",
+    deleteStaysUp: "{networks}에는 게시된 채로 남습니다. 그곳에서 삭제하세요.",
     deleteFailed: "게시물을 삭제하지 못했습니다.",
     title: "게시물 세부 정보",
     viewOnNetwork: "SNS에서 보기",

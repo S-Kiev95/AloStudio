@@ -168,6 +168,8 @@ export const publications: Strings<typeof es> = {
     retryFailed: "Couldn't retry the post.",
     refreshFailed: "Couldn't refresh the stats.",
     deleteConfirm: "Delete this post?",
+    deleteTakesDown: "It already went out on {networks}: it is deleted there too.",
+    deleteStaysUp: "It stays up on {networks}: delete it there.",
     deleteFailed: "Couldn't delete the post.",
     title: "Post details",
     viewOnNetwork: "View on the network",
