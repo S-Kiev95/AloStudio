@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { AUTH_COOKIES } from "@/lib/auth/cookies";
-import { LOCALE_COOKIE } from "@/lib/i18n/config";
+import { LOCALE_COOKIE, type Locale } from "@/lib/i18n/config";
 import { parseLocaleUrl, URL_LOCALE_HEADER } from "@/lib/i18n/public-url";
 
 /**
@@ -13,7 +13,7 @@ import { parseLocaleUrl, URL_LOCALE_HEADER } from "@/lib/i18n/public-url";
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const localized = parseLocaleUrl(pathname);
-  if (localized) return localizedPage(req, localized);
+  if (localized) return localizedPage(req, localized.locale);
   if (pathname.startsWith("/login") || pathname.startsWith("/registro")) {
     return NextResponse.next();
   }
@@ -29,20 +29,21 @@ export function middleware(req: NextRequest) {
 }
 
 /**
- * `/en/precios` is `/precios` with its language fixed by the address. The
+ * `/en/precios` is `/precios` with its language fixed by the address:
+ * `next.config.mjs` serves the page, this says which language. (Not a
+ * `NextResponse.rewrite` here: behind the https proxy Next takes it for
+ * another server, `https://localhost:3000`, and answers 500.) The
  * choice is remembered for the screens that have no language in theirs
  * (login, registration), except for signed-in users: their language is the
  * one in their profile, and a shared link must not change it.
  */
 function localizedPage(
   req: NextRequest,
-  { locale, path }: NonNullable<ReturnType<typeof parseLocaleUrl>>,
+  locale: Locale,
 ): NextResponse {
-  const url = req.nextUrl.clone();
-  url.pathname = path;
   const headers = new Headers(req.headers);
   headers.set(URL_LOCALE_HEADER, locale);
-  const res = NextResponse.rewrite(url, { request: { headers } });
+  const res = NextResponse.next({ request: { headers } });
   if (!req.cookies.get(AUTH_COOKIES.accessToken)?.value) {
     res.cookies.set(LOCALE_COOKIE, locale, {
       path: "/",
