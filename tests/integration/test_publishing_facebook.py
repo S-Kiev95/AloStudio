@@ -259,3 +259,46 @@ async def test_validate_rejects_mixed_video_and_empty_posts(db_session):
     publication.media = []
     publication.content = "  "
     assert any("texto o al menos" in e for e in adapter.validate(publication, target))
+
+
+@respx.mock
+async def test_delete_takes_the_post_down(db_session):
+    _publication, target = await _target(db_session, "-del", content="Hola", media=[])
+    target.external_id = f"{PAGE_ID}_9"
+    call = respx.post(f"{_graph()}/{PAGE_ID}_9").mock(
+        return_value=httpx.Response(200, json={"success": True})
+    )
+
+    result = await FacebookPageAdapter().delete_post(db_session, target)
+
+    assert result.ok
+    # Sent as a POST with ``method=delete``: the token stays out of the URL.
+    assert _form(call.calls.last.request) == {"method": "delete", "access_token": "PAGE-TOKEN"}
+
+
+@respx.mock
+async def test_delete_of_a_post_already_gone_counts_as_deleted(db_session):
+    _publication, target = await _target(db_session, "-gone", content="Hola", media=[])
+    target.external_id = "VIDEO1"
+    respx.post(f"{_graph()}/VIDEO1").mock(
+        return_value=httpx.Response(
+            400,
+            json={"error": {"code": 100, "error_subcode": 33, "message": "Object does not exist"}},
+        )
+    )
+
+    assert (await FacebookPageAdapter().delete_post(db_session, target)).ok
+
+
+@respx.mock
+async def test_delete_refused_says_why_in_spanish(db_session):
+    _publication, target = await _target(db_session, "-deny", content="Hola", media=[])
+    target.external_id = "VIDEO2"
+    respx.post(f"{_graph()}/VIDEO2").mock(
+        return_value=httpx.Response(400, json={"error": {"code": 200, "message": "Permissions error"}})
+    )
+
+    result = await FacebookPageAdapter().delete_post(db_session, target)
+
+    assert not result.ok
+    assert "pages_manage_posts" in (result.error_message or "")

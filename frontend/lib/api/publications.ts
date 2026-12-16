@@ -147,6 +147,9 @@ export type PublicationTarget = {
   metrics_error: string | null;
   /** Its comments can be read and answered from AloStudio (YouTube). */
   supports_comments?: boolean;
+  /** Deleting the publication takes it down from this network too
+   * (Instagram, Facebook); elsewhere the post stays up there. */
+  supports_delete?: boolean;
   /** Problems after it went out (a YouTube thumbnail or playlist). */
   warnings?: string[];
 };
@@ -430,8 +433,10 @@ export function canEditPublication(state: PublicationState): boolean {
   return state === "draft" || state === "scheduled";
 }
 
+/** Anything but what is going out right now: what already went out is
+ * taken down from the networks that allow it when deleted. */
 export function canDeletePublication(state: PublicationState): boolean {
-  return state === "draft" || state === "scheduled" || state === "failed";
+  return state !== "publishing";
 }
 
 export function canRetryPublication(state: PublicationState): boolean {
@@ -607,6 +612,9 @@ export function usePublication(
       apiFetch<Publication>(`${base(accountId)}/${publicationId}`),
     enabled: publicationId !== null,
     initialData,
+    // The list it comes from may be minutes old (a scheduled post that has
+    // since gone out): read it again when the detail opens.
+    initialDataUpdatedAt: 0,
   });
 }
 

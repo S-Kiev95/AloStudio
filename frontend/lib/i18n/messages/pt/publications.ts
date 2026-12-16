@@ -168,6 +168,8 @@ export const publications: Strings<typeof es> = {
     retryFailed: "Não foi possível tentar a publicação de novo.",
     refreshFailed: "Não foi possível atualizar as estatísticas.",
     deleteConfirm: "Excluir esta publicação?",
+    deleteTakesDown: "Já saiu em {networks}: também será excluída de lá.",
+    deleteStaysUp: "Em {networks} continua publicada: exclua por lá.",
     deleteFailed: "Não foi possível excluir a publicação.",
     title: "Detalhes da publicação",
     viewOnNetwork: "Ver na rede",

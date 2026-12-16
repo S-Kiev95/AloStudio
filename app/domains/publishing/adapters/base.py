@@ -61,6 +61,15 @@ class MetricsResult:
 
 
 @dataclass
+class DeleteResult:
+    """Outcome of taking a published target down from its network; like
+    publishing, failures come back here (``error_message`` in Spanish)."""
+
+    ok: bool
+    error_message: str | None = None
+
+
+@dataclass
 class CommentsResult:
     """Comments of a published target, read live from the network: each is
     ``{id, author, author_avatar, text, published_at, like_count, replies}``
@@ -135,6 +144,10 @@ class PublishingAdapter(ABC):
     plug_kinds: ClassVar[tuple[PlugKind, ...]] = ()
     #: Comments on a published target can be read and answered here.
     supports_comments: ClassVar[bool] = False
+    #: A published target can be taken down from the network here
+    #: (``delete_post``). Elsewhere, deleting a publication only removes it
+    #: from AloStudio and the post stays up on the network.
+    supports_delete: ClassVar[bool] = False
 
     def supports(self, inbox: Inbox) -> bool:
         """Whether this adapter publishes through the inbox (networks that
@@ -233,6 +246,13 @@ class PublishingAdapter(ABC):
     ) -> CommentsResult:
         """Answer a comment as the channel; the new reply comes back as the
         only item of ``comments``."""
+        raise NotImplementedError
+
+    async def delete_post(
+        self, session: AsyncSession, target: PublicationTarget
+    ) -> DeleteResult:
+        """Take a published target down from the network (networks that
+        ``supports_delete``). A post that is already gone counts as deleted."""
         raise NotImplementedError
 
     async def fetch_post_metrics(
