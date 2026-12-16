@@ -525,9 +525,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   `public-chrome.tsx`). Pasó a `develop` y staging el 2026-12-16.
   (11) La punta de la palta de la tapa es más fina (el círculo de arriba pasa
   de radio 0,19 a 0,155 en `design/3d/build_devices.py`; `devices.glb`
-  rehecho), y el cabito se tuerce más a la derecha. Está en la rama
-  `feat/palta-punta-fina`; falta pasarlo a
-  `develop` y staging.
+  rehecho), y el cabito se tuerce más a la derecha. Pasó a `develop` y
+  staging el 2026-12-16.
 - **Borrar publicaciones ya publicadas (B, a pedido del dueño, 2026-12-15).**
   En CTC, Sofía no pudo borrar dos reels (publicaciones 14 y 16): el
   servidor solo dejaba borrar borradores, programadas y fallidas, y el panel
