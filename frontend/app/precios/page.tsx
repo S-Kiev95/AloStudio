@@ -460,7 +460,7 @@ export default async function PreciosPage() {
   const page = text.pricingPage;
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-clip">
       <PublicHeader
         active="pricing"
         locale={locale}
