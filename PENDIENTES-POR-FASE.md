@@ -506,7 +506,23 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   con el brillo más chico para el tamaño del texto y la letra del texto, para
   que se siga leyendo bien. En modo claro queda en el azul de la marca, sin
   brillo, como el título. Del (3) al (9) pasaron a `develop` y
-  staging el 2026-12-16.
+  staging el 2026-12-16. (10) El error de hidratación que salía a veces en
+  `/` y `/precios` (React #418 en la consola, en 2 o 3 de cada 10 cargas y
+  solo en el build de producción: React tiraba el HTML del servidor y
+  dibujaba la página de nuevo) venía del menú de la barra. `PublicHeader`,
+  que es de servidor, le pasaba `Link` a `PillNav` como propiedad, y un
+  componente pasado así viaja como referencia a su módulo. Si ese código
+  todavía está bajando cuando llegan los datos de la página, React cambia el
+  menú entero por un pendiente y espera dentro del `div` que lo envuelve; al
+  retomar, React 19.2 rehace ese `div` sin volver atrás en el HTML del
+  servidor, lo compara con el `<nav>` de adentro y no coinciden. Ahora
+  `PillNav` usa `Link` por su cuenta y la barra solo le pasa datos (lo cuida
+  `public-chrome.test.tsx`). Regla: desde un componente de servidor no
+  pasarle componentes como propiedad a uno de cliente que quede directo
+  dentro de una etiqueta HTML. Con un build local y el código de la página
+  demorado 2 s, la landing fallaba en 5 de 17 cargas antes y en 0 de 20
+  después. Es código de A (`components/public/pill-nav.tsx` y
+  `public-chrome.tsx`). Pasó a `develop` y staging el 2026-12-16.
 - **Borrar publicaciones ya publicadas (B, a pedido del dueño, 2026-12-15).**
   En CTC, Sofía no pudo borrar dos reels (publicaciones 14 y 16): el
   servidor solo dejaba borrar borradores, programadas y fallidas, y el panel
