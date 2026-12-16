@@ -294,7 +294,7 @@ AVOCADO_MELT = 0.30
 AVOCADO_PIT = (0.0, -0.14, 0.158)
 # A short stem out of the top, leaning a little more than the fruit: from,
 # to and radius, and how softly it melts into the fruit.
-AVOCADO_STEM = ((0.0, 0.40), (0.018, 0.525), 0.026)
+AVOCADO_STEM = ((0.0, 0.40), (0.05, 0.52), 0.026)
 AVOCADO_STEM_MELT = 0.03
 AVOCADO_LEAN = math.radians(-14)  # its top leans to the right
 
