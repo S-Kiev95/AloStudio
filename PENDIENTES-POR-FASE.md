@@ -445,8 +445,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   (1) el menú lateral se abre con el logo redondo y «>>» y se cierra con
   «<<» (`b62c5494`, `staggered-menu.tsx`); (2) el cuadro «Bandeja unificada ·
   CRM · Redes» del inicio (`workspace-preview.tsx`, borrado) pasó a ser una
-  laptop estilo Mac con una pera en la tapa (hoy la A de AloStudio, ver
-  (7)) y un celular, modelados en
+  laptop estilo Mac con una pera en la tapa (hoy media palta, ver (7)) y un
+  celular, modelados en
   Blender: `design/3d/build_devices.py` genera `public/landing/devices.glb`
   (194 KB, con meshopt). Cuando se ve el inicio, la laptop se abre y se
   prende con el logo, y el celular, boca arriba y apagado, se para a su lado
@@ -473,12 +473,22 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   botones, con el ancho limitado por el alto de la pantalla para que entren
   enteros al abrir la página (`app/page.tsx`: los 14, 17 y 20rem del `calc`
   son lo que ocupan arriba la barra, el padding y el nombre; si cambian,
-  hay que ajustarlos). (7) En la tapa, en lugar de la pera, va la A del
-  nombre (la de Neonderthaw, la fuente del logo), en tubos azules que
-  brillan como el neón del título. Su contorno está en
-  `design/3d/logo-a.json`, que escribe `design/3d/extract_logo_a.py` con
-  Blender a partir del archivo de la fuente (el .woff2 latino que next/font
-  baja a `frontend/.next/static/media`); el modelo pasó a 225 KB. (8) A la
+  hay que ajustarlos). (7) En la tapa, en lugar de la pera, va media palta
+  de una sola pieza, como el logo de Apple: con más punta arriba e inclinada
+  hacia la derecha (la variante que eligió el dueño), en metal pulido más
+  oscuro que la tapa. El hueso es un hueco donde se ve el metal liso de la
+  tapa. La forma son dos círculos fundidos (`avocado_sdf` en
+  `build_devices.py`). La A de Neonderthaw que estuvo antes en la tapa se
+  sacó (con `logo-a.json` y `extract_logo_a.py`). El metal pasó a cromado: el
+  aluminio es más claro y casi espejo (el acabado de cada metal está en
+  `build_devices.py`), y refleja un estudio de fotos que arma la página
+  (`studio()` en `device-showcase.tsx`: cúpula oscura abajo y clara arriba,
+  con paneles de luz puestos para que la tapa cerrada y el apoyamanos
+  abierto muestren reflejos). Con el
+  `RoomEnvironment` gris de antes se veía como pintura gris. Si cambia la
+  altura de la cámara (`ELEVATION_FROM` y `ELEVATION_TO`), hay que mover los
+  paneles: el comentario de `studio()` dice qué ángulos refleja cada pose.
+  El trackpad quedó satinado y el modelo pasó a 188 KB. (8) A la
   izquierda del trackpad hay un sticker de AloStudio (el logo redondo con
   borde blanco troquelado), hecho a partir del componente `StickerPeel` de
   React Bits pero dentro de la escena 3D, porque el componente dibuja en un

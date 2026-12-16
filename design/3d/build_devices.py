@@ -4,7 +4,7 @@ Run headless from the repo root:
 
     blender -b -P design/3d/build_devices.py
 
-It models a Mac-style laptop with AloStudio's A on its lid and a phone, and
+It models a Mac-style laptop with half an avocado on its lid and a phone, and
 writes:
 
     frontend/public/landing/devices.glb   what the landing loads
@@ -12,7 +12,7 @@ writes:
     design/3d/devices.blend               the scene, to open and tweak
     design/3d/devices-open.png            the end pose, screens on
     design/3d/devices-closed.png          the start pose: lid shut, phone flat
-    design/3d/devices-logo.png            the A on the lid, up close
+    design/3d/devices-logo.png            the avocado on the lid, up close
 
 Then draw the keys' legends from keyboard.json, with a Python that has Pillow:
 
@@ -28,7 +28,7 @@ The scene the page animates:
       LaptopBase    aluminium base, keyboard, trackpad
       LidPivot      empty on the hinge; rotation.x 0 = lid upright,
                     +pi/2 = shut, negative = leaning back
-        LaptopLid   shell, black glass, camera, the A on the back
+        LaptopLid   shell, black glass, camera, the avocado on the back
         LaptopScreen  16:10, UV 0..1 over the 1440x900 captures
     Phone           empty at the middle of the bottom edge, phone upright
       PhoneBody     frame, glass, island, buttons, cameras
@@ -41,14 +41,12 @@ import os
 
 import bpy
 from mathutils import Matrix, Vector
-from mathutils.geometry import interpolate_bezier
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LANDING = os.path.join(ROOT, "frontend", "public", "landing")
 GLB = os.path.join(LANDING, "devices.glb")
 KEYBOARD = os.path.join(HERE, "keyboard.json")
-LOGO_A = os.path.join(HERE, "logo-a.json")
 
 # Laptop.
 W, D = 3.04, 2.15  # footprint
@@ -285,36 +283,71 @@ def adopt(parent, *children):
         child.matrix_parent_inverse = Matrix.Identity(4)
 
 
-# ── the logo ─────────────────────────────────────────────────────────────────
+# ── the logo: half an avocado ────────────────────────────────────────────────
+
+# Drawn about 1 tall and scaled to fit: a round bottom and a narrower top
+# melted together (a smooth union of two circles, like the pear before it),
+# with the pit low in the round part. (x, y, radius) each.
+AVOCADO_BOTTOM = (0.0, -0.16, 0.335)
+AVOCADO_TOP = (0.0, 0.26, 0.19)
+AVOCADO_MELT = 0.30
+AVOCADO_PIT = (0.0, -0.14, 0.158)
+AVOCADO_LEAN = math.radians(-14)  # its top leans to the right
 
 
-def logo_outlines():
-    """The A of the AloStudio wordmark as closed outlines in font units: six
-    thin strokes, the neon tubes of Neonderthaw's A (logo-a.json, written by
-    extract_logo_a.py)."""
-    with open(LOGO_A, encoding="utf-8") as f:
-        beziers = json.load(f)
-    outlines = []
-    for knots in beziers:
-        pts = []
-        for (a, _, a_out), (b, b_in, _) in zip(knots, knots[1:] + knots[:1], strict=True):
-            span = math.dist(a, a_out) + math.dist(a_out, b_in) + math.dist(b_in, b)
-            steps = min(12, max(2, math.ceil(span / 0.016)))
-            seg = interpolate_bezier(*(Vector((*p, 0)) for p in (a, a_out, b_in, b)), steps + 1)
-            pts += [(p.x, p.y) for p in seg[:-1]]
-        outlines.append(pts)
-    return outlines
+def avocado_sdf(x, y):
+    """Signed distance to the fruit's outline, negative inside."""
+    ax, ay, ar = AVOCADO_BOTTOM
+    bx, by, br = AVOCADO_TOP
+    k = AVOCADO_MELT
+    d1 = math.hypot(x - ax, y - ay) - ar
+    d2 = math.hypot(x - bx, y - by) - br
+    h = min(1.0, max(0.0, 0.5 + 0.5 * (d2 - d1) / k))
+    return d2 + (d1 - d2) * h - k * h * (1.0 - h)
 
 
-def logo_a(mat, height):
-    """The A, `height` tall, centred on the origin and facing +Z: tubes with a
-    rounded top, half as high as they are wide."""
-    obj = to_mesh(solid(shape("logo", *logo_outlines()), mat, 0.006, 0.0025, bevel_res=1))
-    ys = [v.co.y for v in obj.data.vertices]
-    xs = [v.co.x for v in obj.data.vertices]
+def avocado_outline(n=144):
+    """The fruit's outline, traced by casting rays from the pit's centre
+    (every ray from there crosses it once)."""
+    ox, oy, _ = AVOCADO_PIT
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        dx, dy = math.cos(a), math.sin(a)
+        t = 0.0
+        while avocado_sdf(ox + dx * t, oy + dy * t) < 0:
+            t += 0.004
+        lo, hi = t - 0.004, t
+        for _ in range(24):
+            mid = (lo + hi) / 2
+            if avocado_sdf(ox + dx * mid, oy + dy * mid) < 0:
+                lo = mid
+            else:
+                hi = mid
+        pts.append((ox + dx * hi, oy + dy * hi))
+    return pts
+
+
+def avocado(mat, height):
+    """Half an avocado as a Mac's logo: one polished piece, `height` long,
+    centred on the origin and standing from inside the lid to just over it
+    (z = 0 is the lid's back), facing +Z. The pit is a hole: there the lid's
+    own metal shows, smooth."""
+    outline = avocado_outline()
+    px, py, pr = AVOCADO_PIT
+    ys = [y for _, y in outline]
     scale = height / (max(ys) - min(ys))
-    centre = Vector(((max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2, 0))
-    obj.data.transform(Matrix.Scale(scale, 4) @ Matrix.Translation(-centre))
+    c, s = math.cos(AVOCADO_LEAN), math.sin(AVOCADO_LEAN)
+
+    def place(pts):
+        return [((x * c - y * s) * scale, (x * s + y * c) * scale) for x, y in pts]
+
+    obj = to_mesh(
+        solid(shape("avocado", place(outline), place(circle(pr, px, py, steps=72))), mat, 0.008, 0.002, z=0.002, bevel_res=2)
+    )
+    xs = [v.co.x for v in obj.data.vertices]
+    ys = [v.co.y for v in obj.data.vertices]
+    obj.data.transform(Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0)))
     return obj
 
 
@@ -436,12 +469,12 @@ def laptop(mats):
         mats["lens"],
         LAYER,
     )
-    logo = logo_a(mats["logo"], 0.34)
+    logo = avocado(mats["logo"], 0.46)
     # Turn it over to face out of the back, its top towards the hinge: with the
     # lid shut it stands upright for someone in front, where the page's camera
     # starts (a Mac's logo is the other way up, for people facing the open lid).
     logo.data.transform(Matrix.Rotation(math.radians(180), 4, "X"))
-    logo.data.transform(Matrix.Translation((0, LID_H / 2, -LID_T - LAYER)))
+    logo.data.transform(Matrix.Translation((0, LID_H / 2, -LID_T)))
     lid = join("LaptopLid", [lid_shell, cam, logo])
     shown = screen(
         "LaptopScreen",
@@ -596,16 +629,14 @@ def render_previews(pivot, phone_root):
     scene.render.filepath = os.path.join(HERE, "devices-closed.png")
     bpy.ops.render.render(write_still=True)
 
-    # The A up close, from above the shut lid, as the page first shows it. Its
-    # mirror finish would only show the lights, so it goes matte for this one.
+    # The avocado up close, from above the shut lid, as the page first shows it.
+    # The chrome would only mirror the dark world here, so it goes matte.
     top.hide_render = True
     rim.hide_render = True
-    bsdf = bpy.data.materials["Logo"].node_tree.nodes["Principled BSDF"]
+    bsdf = bpy.data.materials["Aluminum"].node_tree.nodes["Principled BSDF"]
     finish = [bsdf.inputs[k].default_value for k in ("Metallic", "Roughness")]
-    colour = tuple(bsdf.inputs["Base Color"].default_value)
     bsdf.inputs["Metallic"].default_value = 0.0
     bsdf.inputs["Roughness"].default_value = 0.6
-    bsdf.inputs["Base Color"].default_value = linear("#1e2a55")
     cam.data.type = "ORTHO"
     cam.data.ortho_scale = 0.75
     cam.location = (0, PIVOT_Y - LID_H / 2, 2)
@@ -615,22 +646,24 @@ def render_previews(pivot, phone_root):
     scene.render.filepath = os.path.join(HERE, "devices-logo.png")
     bpy.ops.render.render(write_still=True)
     bsdf.inputs["Metallic"].default_value, bsdf.inputs["Roughness"].default_value = finish
-    bsdf.inputs["Base Color"].default_value = colour
     top.hide_render = rim.hide_render = False
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = {
-        "aluminum": material("Aluminum", "#d3d6db", roughness=0.36, metallic=1.0),
+        # Polished like chrome: the page gives it a studio to mirror.
+        "aluminum": material("Aluminum", "#eceff3", roughness=0.1, metallic=1.0),
         "well": material("KeyboardWell", "#101114", roughness=0.7),
         "keys": material("Keys", "#1a1b1f", roughness=0.5),
-        "trackpad": material("Trackpad", "#b7bbc2", roughness=0.2, metallic=0.85),
+        # Satin, so it reads as a pad on the mirror.
+        "trackpad": material("Trackpad", "#b7bbc2", roughness=0.38, metallic=1.0),
         "hinge": material("Hinge", "#2a2c31", roughness=0.45, metallic=0.8),
         "bezel": material("Bezel", "#050507", roughness=0.1),
         "screen": material("Screen", "#000000", roughness=0.12),
         "lens": material("Lens", "#0a0c12", roughness=0.06),
-        "logo": material("Logo", "#eef0f4", roughness=0.07, metallic=1.0),
+        # Polished and darker than the lid, like a Mac's logo.
+        "logo": material("Logo", "#7a808c", roughness=0.04, metallic=1.0),
         "frame": material("PhoneFrame", "#5b6987", roughness=0.3, metallic=1.0),
         "glass": material("PhoneGlass", "#040405", roughness=0.08),
         "back": material("PhoneBack", "#2b3858", roughness=0.32),

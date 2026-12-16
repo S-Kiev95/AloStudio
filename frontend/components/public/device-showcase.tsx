@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The landing hero's devices: a Mac-style laptop with AloStudio's A on its
- * lid and a phone, modelled in Blender (design/3d/build_devices.py writes
+ * The landing hero's devices: a chrome Mac-style laptop with half an avocado
+ * on its lid and a phone, modelled in Blender (design/3d/build_devices.py writes
  * public/landing/devices.glb). When the hero comes into view the laptop opens
  * and lights up with AloStudio, and the phone lying face up beside it stands
  * up and switches on; then both screens take turns through captures of the
@@ -67,6 +67,9 @@ const MARGIN = { x: 0.04, y: 0.06 };
 // How much of the room the black glass (screens and bezels) reflects: enough
 // to read as glass, too little to wash out a capture.
 const GLASS_REFLECTION = 0.04;
+// The parts that mirror the studio rather than the room. How polished each
+// one is comes from Blender.
+const METALS = new Set(["Aluminum", "Logo", "Trackpad", "Hinge", "PhoneFrame"]);
 // Seconds the devices stay shut after a click switches them off.
 const REOPEN_AFTER = 5;
 
@@ -96,6 +99,99 @@ function canvas2d(width: number, height: number) {
   canvas.width = width;
   canvas.height = height;
   return { canvas, g: canvas.getContext("2d") };
+}
+
+/**
+ * What the chrome mirrors: a photo studio, dark below the horizon and pale
+ * above, with softboxes. Chrome is only as good as the room it reflects: with
+ * the gray RoomEnvironment it read as gray paint. Angles are in degrees: an
+ * azimuth of 0 is straight behind the devices (where a flat face seen from
+ * the camera reflects), positive to the right; elevation 0 is the horizon.
+ * The shut lid, seen from ELEVATION_FROM, reflects about 30-40 degrees up; the
+ * open palm rest, from ELEVATION_TO, about 18-20.
+ */
+function studio(THREE: typeof Three) {
+  const scene = new THREE.Scene();
+  const radius = 30;
+  const rad = THREE.MathUtils.degToRad;
+  // The dome's colour from straight down (-1) to straight up (1).
+  const bands: [number, string][] = [
+    [-1, "#020308"],
+    [-0.06, "#080b14"],
+    [0, "#1e263b"],
+    [0.2, "#36415f"],
+    [0.5, "#66728f"],
+    [0.8, "#b4bccf"],
+    [1, "#e9ecf3"],
+  ];
+  const dome = new THREE.SphereGeometry(radius, 64, 32);
+  const position = dome.getAttribute("position");
+  const colours = new Float32Array(position.count * 3);
+  const from = new THREE.Color();
+  const to = new THREE.Color();
+  for (let i = 0; i < position.count; i += 1) {
+    const h = position.getY(i) / radius;
+    let k = 1;
+    while (k < bands.length - 1 && h > bands[k][0]) k += 1;
+    const [h0, c0] = bands[k - 1];
+    const [h1, c1] = bands[k];
+    from.set(c0).lerp(to.set(c1), THREE.MathUtils.clamp((h - h0) / (h1 - h0), 0, 1));
+    from.toArray(colours, i * 3);
+  }
+  dome.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  scene.add(
+    new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })),
+  );
+  const softbox = (
+    azimuth: number,
+    elevation: number,
+    width: number,
+    height: number,
+    hex: string,
+    intensity: number,
+    distance = 24,
+  ) => {
+    const panel = new THREE.Mesh(
+      new THREE.PlaneGeometry(
+        2 * distance * Math.tan(rad(width / 2)),
+        2 * distance * Math.tan(rad(height / 2)),
+      ),
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(hex).multiplyScalar(intensity),
+        side: THREE.DoubleSide,
+      }),
+    );
+    const across = Math.cos(rad(elevation)) * distance;
+    panel.position.set(
+      Math.sin(rad(azimuth)) * across,
+      Math.sin(rad(elevation)) * distance,
+      -Math.cos(rad(azimuth)) * across,
+    );
+    panel.lookAt(0, 0, 0);
+    scene.add(panel);
+  };
+  // Over the shut lid's left: its bright corner, fading out across it.
+  softbox(-26, 37, 34, 12, "#ffffff", 2.4);
+  softbox(-26, 37, 50, 22, "#ffffff", 0.45, 26);
+  // Low behind, for the open palm rest: white towards its front edge, a
+  // little of the page's cobalt further back.
+  softbox(0, 23, 80, 7, "#eef2ff", 1.5);
+  softbox(0, 15, 80, 9, "#9db4ff", 0.55);
+  // Overhead and at the sides, for the edges.
+  softbox(0, 72, 60, 20, "#ffffff", 1.6);
+  softbox(-95, 18, 14, 30, "#ffffff", 1.8);
+  softbox(95, 18, 14, 30, "#ffffff", 1.2);
+  // A white card low in front, for the front edges.
+  softbox(180, -6, 90, 5, "#ffffff", 0.9);
+  return scene;
+}
+
+function disposeScene(scene: Three.Scene) {
+  scene.traverse((object) => {
+    const mesh = object as Three.Mesh;
+    mesh.geometry?.dispose();
+    (mesh.material as Three.Material | undefined)?.dispose();
+  });
 }
 
 /** What a screen shows while it switches on: the logo and the name. */
@@ -304,6 +400,9 @@ export function DeviceShowcase({ className }: { className?: string }) {
       const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
       scene.environment = environment;
       scene.environmentIntensity = 0.85;
+      const room = studio(THREE);
+      const chrome = pmrem.fromScene(room, 0.02).texture;
+      disposeScene(room);
       const key = new THREE.DirectionalLight(0xffffff, 1.3);
       key.position.set(-3, 6, 5);
       // A cobalt light from behind picks out the edges, like the page's glow.
@@ -389,14 +488,8 @@ export function DeviceShowcase({ className }: { className?: string }) {
         const material = mesh.material as Three.MeshStandardMaterial | undefined;
         if (!mesh.isMesh || !material) return;
         parts.set(material.name, mesh);
-        if (material.name === "Logo") {
-          // AloStudio's A, lit like the neon name over the hero: cobalt tubes
-          // that glow on the aluminium.
-          material.color.set(0x24346f);
-          material.metalness = 0.2;
-          material.roughness = 0.3;
-          material.emissive.set(0x5a7dff);
-          material.emissiveIntensity = 1.1;
+        if (METALS.has(material.name)) {
+          material.envMap = chrome;
         } else if (material.name === "Bezel" || material.name === "PhoneGlass") {
           material.envMap = environment;
           material.envMapIntensity = GLASS_REFLECTION;
@@ -896,6 +989,7 @@ export function DeviceShowcase({ className }: { className?: string }) {
         });
         textures.forEach((map) => map.dispose());
         environment.dispose();
+        chrome.dispose();
         pmrem.dispose();
         renderer.dispose();
       };
