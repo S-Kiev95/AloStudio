@@ -4,13 +4,15 @@ Run headless from the repo root:
 
     blender -b -P design/3d/build_devices.py
 
-It models a Mac-style laptop with a pear on its lid and a phone, and writes:
+It models a Mac-style laptop with AloStudio's A on its lid and a phone, and
+writes:
 
     frontend/public/landing/devices.glb   what the landing loads
     design/3d/keyboard.json               where each key sits, and what it says
     design/3d/devices.blend               the scene, to open and tweak
     design/3d/devices-open.png            the end pose, screens on
     design/3d/devices-closed.png          the start pose: lid shut, phone flat
+    design/3d/devices-logo.png            the A on the lid, up close
 
 Then draw the keys' legends from keyboard.json, with a Python that has Pillow:
 
@@ -26,7 +28,7 @@ The scene the page animates:
       LaptopBase    aluminium base, keyboard, trackpad
       LidPivot      empty on the hinge; rotation.x 0 = lid upright,
                     +pi/2 = shut, negative = leaning back
-        LaptopLid   shell, black glass, camera, the pear on the back
+        LaptopLid   shell, black glass, camera, the A on the back
         LaptopScreen  16:10, UV 0..1 over the 1440x900 captures
     Phone           empty at the middle of the bottom edge, phone upright
       PhoneBody     frame, glass, island, buttons, cameras
@@ -39,12 +41,14 @@ import os
 
 import bpy
 from mathutils import Matrix, Vector
+from mathutils.geometry import interpolate_bezier
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LANDING = os.path.join(ROOT, "frontend", "public", "landing")
 GLB = os.path.join(LANDING, "devices.glb")
 KEYBOARD = os.path.join(HERE, "keyboard.json")
+LOGO_A = os.path.join(HERE, "logo-a.json")
 
 # Laptop.
 W, D = 3.04, 2.15  # footprint
@@ -281,73 +285,31 @@ def adopt(parent, *children):
         child.matrix_parent_inverse = Matrix.Identity(4)
 
 
-# ── the pear ─────────────────────────────────────────────────────────────────
+# ── the logo ─────────────────────────────────────────────────────────────────
 
 
-def pear_outline(n=180):
-    """The fruit: a round bottom and a narrower top melted together (a smooth
-    union of two circles), traced by casting rays from inside it."""
-    ax, ay, ar = 0.0, -0.20, 0.40
-    bx, by, br = 0.03, 0.27, 0.235
-    k = 0.30
-
-    def sdf(x, y):
-        d1 = math.hypot(x - ax, y - ay) - ar
-        d2 = math.hypot(x - bx, y - by) - br
-        h = min(1.0, max(0.0, 0.5 + 0.5 * (d2 - d1) / k))
-        return d2 + (d1 - d2) * h - k * h * (1.0 - h)
-
-    ox, oy = 0.01, 0.02
-    pts = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        dx, dy = math.cos(a), math.sin(a)
-        t = 0.0
-        while sdf(ox + dx * t, oy + dy * t) < 0:
-            t += 0.004
-        lo, hi = t - 0.004, t
-        for _ in range(24):
-            mid = (lo + hi) / 2
-            if sdf(ox + dx * mid, oy + dy * mid) < 0:
-                lo = mid
-            else:
-                hi = mid
-        pts.append((ox + dx * hi, oy + dy * hi))
-    return pts
+def logo_outlines():
+    """The A of the AloStudio wordmark as closed outlines in font units: six
+    thin strokes, the neon tubes of Neonderthaw's A (logo-a.json, written by
+    extract_logo_a.py)."""
+    with open(LOGO_A, encoding="utf-8") as f:
+        beziers = json.load(f)
+    outlines = []
+    for knots in beziers:
+        pts = []
+        for (a, _, a_out), (b, b_in, _) in zip(knots, knots[1:] + knots[:1], strict=True):
+            span = math.dist(a, a_out) + math.dist(a_out, b_in) + math.dist(b_in, b)
+            steps = min(12, max(2, math.ceil(span / 0.016)))
+            seg = interpolate_bezier(*(Vector((*p, 0)) for p in (a, a_out, b_in, b)), steps + 1)
+            pts += [(p.x, p.y) for p in seg[:-1]]
+        outlines.append(pts)
+    return outlines
 
 
-def rotated(pts, angle, cx, cy):
-    c, s = math.cos(angle), math.sin(angle)
-    return [(cx + x * c - y * s, cy + x * s + y * c) for x, y in pts]
-
-
-def leaf_outline(length=0.27, half_w=0.07, n=28):
-    """A leaf along +X from the origin: pointed at both ends."""
-    top = [(length * i / n, half_w * math.sin(math.pi * i / n)) for i in range(n + 1)]
-    bottom = [(x, -y) for x, y in reversed(top[1:-1])]
-    return top + bottom
-
-
-def pear(mat, height):
-    """The pear logo, `height` tall, centred on the origin and facing +Z."""
-    body = solid(shape("pear", pear_outline()), mat, 0.0036, 0.0008, bevel_res=2)
-    # The stem and the leaf sit a little lower, so where they overlap the
-    # body (or each other) their faces stay hidden inside it.
-    stem = solid(
-        shape("pear-stem", rotated(rect(0.05, 0.22, 0.025), math.radians(-16), 0.06, 0.55)),
-        mat,
-        0.0030,
-        0.0008,
-        bevel_res=2,
-    )
-    leaf = solid(
-        shape("pear-leaf", rotated(leaf_outline(), math.radians(28), 0.07, 0.585)),
-        mat,
-        0.0026,
-        0.0008,
-        bevel_res=2,
-    )
-    obj = join("pear", [body, stem, leaf])
+def logo_a(mat, height):
+    """The A, `height` tall, centred on the origin and facing +Z: tubes with a
+    rounded top, half as high as they are wide."""
+    obj = to_mesh(solid(shape("logo", *logo_outlines()), mat, 0.006, 0.0025, bevel_res=1))
     ys = [v.co.y for v in obj.data.vertices]
     xs = [v.co.x for v in obj.data.vertices]
     scale = height / (max(ys) - min(ys))
@@ -474,8 +436,8 @@ def laptop(mats):
         mats["lens"],
         LAYER,
     )
-    logo = pear(mats["pear"], 0.42)
-    # Turn it over to face out of the back, stem towards the hinge: with the
+    logo = logo_a(mats["logo"], 0.34)
+    # Turn it over to face out of the back, its top towards the hinge: with the
     # lid shut it stands upright for someone in front, where the page's camera
     # starts (a Mac's logo is the other way up, for people facing the open lid).
     logo.data.transform(Matrix.Rotation(math.radians(180), 4, "X"))
@@ -634,11 +596,11 @@ def render_previews(pivot, phone_root):
     scene.render.filepath = os.path.join(HERE, "devices-closed.png")
     bpy.ops.render.render(write_still=True)
 
-    # The pear up close, from above the shut lid, as the page first shows it. Its
+    # The A up close, from above the shut lid, as the page first shows it. Its
     # mirror finish would only show the lights, so it goes matte for this one.
     top.hide_render = True
     rim.hide_render = True
-    bsdf = bpy.data.materials["Pear"].node_tree.nodes["Principled BSDF"]
+    bsdf = bpy.data.materials["Logo"].node_tree.nodes["Principled BSDF"]
     finish = [bsdf.inputs[k].default_value for k in ("Metallic", "Roughness")]
     colour = tuple(bsdf.inputs["Base Color"].default_value)
     bsdf.inputs["Metallic"].default_value = 0.0
@@ -650,7 +612,7 @@ def render_previews(pivot, phone_root):
     cam.rotation_euler = (0, 0, 0)
     scene.render.resolution_x = 900
     scene.render.resolution_y = 900
-    scene.render.filepath = os.path.join(HERE, "devices-pear.png")
+    scene.render.filepath = os.path.join(HERE, "devices-logo.png")
     bpy.ops.render.render(write_still=True)
     bsdf.inputs["Metallic"].default_value, bsdf.inputs["Roughness"].default_value = finish
     bsdf.inputs["Base Color"].default_value = colour
@@ -668,7 +630,7 @@ def main():
         "bezel": material("Bezel", "#050507", roughness=0.1),
         "screen": material("Screen", "#000000", roughness=0.12),
         "lens": material("Lens", "#0a0c12", roughness=0.06),
-        "pear": material("Pear", "#eef0f4", roughness=0.07, metallic=1.0),
+        "logo": material("Logo", "#eef0f4", roughness=0.07, metallic=1.0),
         "frame": material("PhoneFrame", "#5b6987", roughness=0.3, metallic=1.0),
         "glass": material("PhoneGlass", "#040405", roughness=0.08),
         "back": material("PhoneBack", "#2b3858", roughness=0.32),

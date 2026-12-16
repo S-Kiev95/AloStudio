@@ -1,15 +1,17 @@
 "use client";
 
 /**
- * The landing hero's devices: a Mac-style laptop with a pear on its lid and a
- * phone, modelled in Blender (design/3d/build_devices.py writes
+ * The landing hero's devices: a Mac-style laptop with AloStudio's A on its
+ * lid and a phone, modelled in Blender (design/3d/build_devices.py writes
  * public/landing/devices.glb). When the hero comes into view the laptop opens
  * and lights up with AloStudio, and the phone lying face up beside it stands
  * up and switches on; then both screens take turns through captures of the
  * panel (demo data, public/landing/*.webp). Clicking either device switches
  * both off and puts them back as they started; REOPEN_AFTER seconds later
- * they open again. Reduced motion shows the end pose, still; with no WebGL 2,
- * or with Save-Data on, a flat capture stands in.
+ * they open again. Left of the trackpad there's an AloStudio sticker that
+ * peels and can be dragged around (laptop-sticker.ts). Reduced motion shows
+ * the end pose, still; with no WebGL 2, or with Save-Data on, a flat capture
+ * stands in.
  */
 
 import Image from "next/image";
@@ -68,6 +70,14 @@ const GLASS_REFLECTION = 0.04;
 // Seconds the devices stay shut after a click switches them off.
 const REOPEN_AFTER = 5;
 
+// The sticker, on the palm rest left of the trackpad, where the phone never
+// stands in front of it. In build_devices.py's terms (here y is the laptop's
+// +Z, its front): the base is 3.04 by 2.15 with its top at 0.075, the
+// trackpad spans x -0.65 to 0.65 and the keyboard well ends at y 0.115. The
+// sticker lies two LAYERs over the aluminium, one over the trackpad.
+const STICKER = { x: -1.085, y: 0.6, size: 0.5, rotate: -0.2 };
+const PALM_REST = { x0: -1.49, x1: 1.49, y0: 0.145, y1: 1.045, top: 0.083 };
+
 type Mode = "loading" | "live" | "flat";
 type View = { position: Three.Vector3; target: Three.Vector3 };
 
@@ -119,6 +129,28 @@ function bootScreen(width: number, height: number, logo: HTMLImageElement, font:
   g.textAlign = "center";
   g.textBaseline = "top";
   g.fillText("AloStudio", cx, cy + size / 2 + size * 0.14);
+  return canvas;
+}
+
+/** The sticker: the round icon inside a white die-cut border. */
+function stickerArt(logo: HTMLImageElement) {
+  const size = 512;
+  const { canvas, g } = canvas2d(size, size);
+  if (!g) return canvas;
+  const c = size / 2;
+  g.fillStyle = "#f4f6fb";
+  g.beginPath();
+  g.arc(c, c, c - 1, 0, Math.PI * 2);
+  g.fill();
+  g.save();
+  g.beginPath();
+  g.arc(c, c, c * 0.9, 0, Math.PI * 2);
+  g.clip();
+  // The icon's ring is 0.37 of it across: this keeps it and its glow inside
+  // the border, on a dark margin.
+  const icon = size * 1.08;
+  g.drawImage(logo, c - icon / 2, c - icon / 2, icon, icon);
+  g.restore();
   return canvas;
 }
 
@@ -193,14 +225,21 @@ export function DeviceShowcase({ className }: { className?: string }) {
         setMode("flat");
         return;
       }
-      const [THREE, { GLTFLoader }, { RoomEnvironment }, { MeshoptDecoder }, { gsap }] =
-        await Promise.all([
-          import("three"),
-          import("three/addons/loaders/GLTFLoader.js"),
-          import("three/addons/environments/RoomEnvironment.js"),
-          import("three/addons/libs/meshopt_decoder.module.js"),
-          import("gsap"),
-        ]);
+      const [
+        THREE,
+        { GLTFLoader },
+        { RoomEnvironment },
+        { MeshoptDecoder },
+        { gsap },
+        { createSticker },
+      ] = await Promise.all([
+        import("three"),
+        import("three/addons/loaders/GLTFLoader.js"),
+        import("three/addons/environments/RoomEnvironment.js"),
+        import("three/addons/libs/meshopt_decoder.module.js"),
+        import("gsap"),
+        import("./laptop-sticker"),
+      ]);
       if (disposed) return;
 
       let renderer: Three.WebGLRenderer;
@@ -238,11 +277,12 @@ export function DeviceShowcase({ className }: { className?: string }) {
         return;
       }
       const model = gltf.scene;
+      const laptop = model.getObjectByName("Laptop");
       const lid = model.getObjectByName("LidPivot");
       const phone = model.getObjectByName("Phone");
       const laptopGlass = model.getObjectByName("LaptopScreen") as Three.Mesh | undefined;
       const phoneGlass = model.getObjectByName("PhoneScreen") as Three.Mesh | undefined;
-      if (disposed || !lid || !phone || !laptopGlass?.isMesh || !phoneGlass?.isMesh) {
+      if (disposed || !laptop || !lid || !phone || !laptopGlass?.isMesh || !phoneGlass?.isMesh) {
         renderer.dispose();
         if (!disposed) setMode("flat");
         return;
@@ -349,15 +389,14 @@ export function DeviceShowcase({ className }: { className?: string }) {
         const material = mesh.material as Three.MeshStandardMaterial | undefined;
         if (!mesh.isMesh || !material) return;
         parts.set(material.name, mesh);
-        if (material.name === "Pear") {
-          // A mirror that sees less of the room than the aluminium does reads
-          // darker against it, like a Mac's logo in a dark room, with a hint
-          // of the page's cobalt.
-          material.envMap = environment;
-          material.envMapIntensity = 0.3;
-          material.roughness = 0.08;
-          material.emissive.set(0x5876ff);
-          material.emissiveIntensity = 0.18;
+        if (material.name === "Logo") {
+          // AloStudio's A, lit like the neon name over the hero: cobalt tubes
+          // that glow on the aluminium.
+          material.color.set(0x24346f);
+          material.metalness = 0.2;
+          material.roughness = 0.3;
+          material.emissive.set(0x5a7dff);
+          material.emissiveIntensity = 1.1;
         } else if (material.name === "Bezel" || material.name === "PhoneGlass") {
           material.envMap = environment;
           material.envMapIntensity = GLASS_REFLECTION;
@@ -713,6 +752,22 @@ export function DeviceShowcase({ className }: { className?: string }) {
           .to(pose, { lid: LID_SHUT, duration: 1.4, ease: "power3.inOut" }, 0.25);
       };
 
+      // The sticker only answers while the lid is open, leaning back.
+      const sticker = createSticker({
+        art: stickerArt(logo),
+        size: STICKER.size,
+        at: STICKER,
+        area: PALM_REST,
+        canvas,
+        camera,
+        keyLight: key.position.clone().normalize(),
+        enabled: () => phase === "open" && pose.lid <= 0,
+        interactive: !still,
+        anisotropy,
+      });
+      sticker.object.position.y = PALM_REST.top;
+      laptop.add(sticker.object);
+
       let raf = 0;
       // With an IntersectionObserver, nothing plays until its first report.
       let onScreen = typeof IntersectionObserver !== "function";
@@ -724,10 +779,15 @@ export function DeviceShowcase({ className }: { className?: string }) {
         last = now;
         time += dt;
         apply(time, dt);
+        sticker.update(dt);
         render();
-        if (hover) {
+        const grab = sticker.cursor();
+        if (grab) {
+          canvas.style.cursor = grab;
+          moved = true; // off the sticker, the devices' cursor comes back
+        } else if (hover && moved) {
           canvas.style.cursor = phase !== "closing" && onDevice(hover.x, hover.y) ? "pointer" : "";
-          hover = null;
+          moved = false;
         }
       };
       // Draws only while the hero is on screen and the tab is visible; the
@@ -753,6 +813,7 @@ export function DeviceShowcase({ className }: { className?: string }) {
       const onResize = () => {
         frame();
         apply(time, 0);
+        sticker.update(0);
         render();
       };
       const resizer = typeof ResizeObserver === "function" ? new ResizeObserver(onResize) : null;
@@ -773,14 +834,18 @@ export function DeviceShowcase({ className }: { className?: string }) {
         return raycaster.intersectObject(model, true).length > 0;
       };
       const onClick = (event: MouseEvent) => {
-        if (!onDevice(event.clientX, event.clientY)) return;
+        if (sticker.tookClick() || !onDevice(event.clientX, event.clientY)) return;
         if (phase === "open") switchOff();
         else if (phase === "closed") switchOn();
       };
-      // The hand cursor over the devices, checked once a frame.
+      // The hand cursor over the devices, checked once a frame after the
+      // mouse moves; the sticker's own cursor wins over it.
       let hover: { x: number; y: number } | null = null;
+      let moved = false;
       const onHover = (event: PointerEvent) => {
-        if (event.pointerType === "mouse") hover = { x: event.clientX, y: event.clientY };
+        if (event.pointerType !== "mouse") return;
+        hover = { x: event.clientX, y: event.clientY };
+        moved = true;
       };
       const onLeave = () => {
         hover = null;
@@ -789,6 +854,7 @@ export function DeviceShowcase({ className }: { className?: string }) {
 
       frame();
       apply(0, 0);
+      sticker.update(0);
       render();
       setMode("live");
       viewport?.observe(host);
@@ -804,6 +870,7 @@ export function DeviceShowcase({ className }: { className?: string }) {
 
       cleanup = () => {
         cancelAnimationFrame(raf);
+        sticker.dispose();
         intro?.kill();
         shutdown?.kill();
         reopen?.kill();

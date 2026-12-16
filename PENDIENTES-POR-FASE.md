@@ -445,7 +445,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   (1) el menú lateral se abre con el logo redondo y «>>» y se cierra con
   «<<» (`b62c5494`, `staggered-menu.tsx`); (2) el cuadro «Bandeja unificada ·
   CRM · Redes» del inicio (`workspace-preview.tsx`, borrado) pasó a ser una
-  laptop estilo Mac con una pera en la tapa y un celular, modelados en
+  laptop estilo Mac con una pera en la tapa (hoy la A de AloStudio, ver
+  (7)) y un celular, modelados en
   Blender: `design/3d/build_devices.py` genera `public/landing/devices.glb`
   (194 KB, con meshopt). Cuando se ve el inicio, la laptop se abre y se
   prende con el logo, y el celular, boca arriba y apagado, se para a su lado
@@ -472,7 +473,24 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   botones, con el ancho limitado por el alto de la pantalla para que entren
   enteros al abrir la página (`app/page.tsx`: los 14, 17 y 20rem del `calc`
   son lo que ocupan arriba la barra, el padding y el nombre; si cambian,
-  hay que ajustarlos).
+  hay que ajustarlos). (7) En la tapa, en lugar de la pera, va la A del
+  nombre (la de Neonderthaw, la fuente del logo), en tubos azules que
+  brillan como el neón del título. Su contorno está en
+  `design/3d/logo-a.json`, que escribe `design/3d/extract_logo_a.py` con
+  Blender a partir del archivo de la fuente (el .woff2 latino que next/font
+  baja a `frontend/.next/static/media`); el modelo pasó a 225 KB. (8) A la
+  izquierda del trackpad hay un sticker de AloStudio (el logo redondo con
+  borde blanco troquelado), hecho a partir del componente `StickerPeel` de
+  React Bits pero dentro de la escena 3D, porque el componente dibuja en un
+  canvas plano propio y no puede quedar pegado a una laptop que se inclina,
+  flota y se cierra (`components/public/laptop-sticker.ts`). Con el mouse
+  encima se despega el borde más cercano; apretado, se despega más; se
+  puede arrastrar y tirar por el apoyamanos (rebota en los bordes y no se
+  sube al teclado), con su sombra y el brillo que sigue al puntero. Un click
+  en el sticker no apaga los equipos. Con el dedo, el sticker se arrastra en
+  lugar de la página; fuera de él la página baja como siempre. Solo responde
+  con la tapa abierta; con movimiento reducido queda quieto. Está a la
+  izquierda porque en pantallas angostas el celular tapa el lado derecho.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 
