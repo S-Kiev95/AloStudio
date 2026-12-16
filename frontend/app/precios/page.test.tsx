@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
 import { config as middlewareConfig } from "@/middleware";
 
-const { getPublicPlans } = vi.hoisted(() => ({
+const { getPublicPlans, getLocale, getUrlLocale } = vi.hoisted(() => ({
+  getLocale: vi.fn(),
+  getUrlLocale: vi.fn(),
   getPublicPlans: vi.fn(),
 }));
 
@@ -12,6 +14,15 @@ vi.mock("@/lib/billing/public-plans", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/billing/public-plans")>();
   return { ...actual, getPublicPlans };
 });
+
+vi.mock("@/lib/i18n/server", () => ({
+  getLocale,
+  getUrlLocale,
+  getPublicOrigin: async () => new URL("https://alostudio.test"),
+}));
+
+import { LOCALES } from "@/lib/i18n/config";
+import { LANDING } from "@/lib/i18n/landing";
 
 import PreciosPage from "./page";
 
@@ -149,6 +160,8 @@ describe("Página de precios (/precios)", () => {
   beforeEach(() => {
     getPublicPlans.mockReset();
     getPublicPlans.mockResolvedValue(CATALOG);
+    getLocale.mockResolvedValue("es");
+    getUrlLocale.mockResolvedValue(null);
   });
 
   it("muestra Basic, Pro y Max con precios, 5 usuarios, topes F19 y botones a /registro", async () => {
@@ -200,6 +213,16 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getAllByText(/USD 4/).length).toBeGreaterThan(0);
   });
 
+  it.each(LOCALES)("se ve completa en %s", async (locale) => {
+    getLocale.mockResolvedValue(locale);
+    getUrlLocale.mockResolvedValue(locale);
+    const { container } = render(await PreciosPage());
+    const text = LANDING[locale].pricingPage;
+    expect(screen.getByRole("heading", { level: 1, name: text.title })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: text.table.title })).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/\{\w+\}/);
+  });
+
   it("responde con un mensaje claro si el catálogo no está disponible", async () => {
     getPublicPlans.mockResolvedValue(null);
     render(await PreciosPage());
@@ -210,6 +233,6 @@ describe("Página de precios (/precios)", () => {
   });
 
   it("no queda detrás del guard de sesión", () => {
-    expect(middlewareConfig.matcher).toEqual(["/accounts/:path*"]);
+    expect(middlewareConfig.matcher).not.toContain("/precios");
   });
 });

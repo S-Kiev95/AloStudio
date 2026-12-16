@@ -10,7 +10,7 @@ vi.mock("three", () => {
 
 import { DeviceShowcase } from "./device-showcase";
 
-const LABEL = /AloStudio en una laptop y en un celular/;
+const LABEL = "AloStudio en una laptop y en un celular";
 
 async function expectFlatCapture(container: HTMLElement) {
   await waitFor(() =>
@@ -28,7 +28,7 @@ describe("DeviceShowcase", () => {
   });
 
   it("sin WebGL 2 muestra una captura del panel en lugar de la escena 3D", async () => {
-    const { container } = render(<DeviceShowcase />);
+    const { container } = render(<DeviceShowcase label={LABEL} />);
 
     expect(screen.getByRole("img", { name: LABEL })).toBeInTheDocument();
     await expectFlatCapture(container);
@@ -41,7 +41,7 @@ describe("DeviceShowcase", () => {
       configurable: true,
     });
 
-    const { container } = render(<DeviceShowcase />);
+    const { container } = render(<DeviceShowcase label={LABEL} />);
 
     expect(screen.getByRole("img", { name: LABEL })).toBeInTheDocument();
     await expectFlatCapture(container);

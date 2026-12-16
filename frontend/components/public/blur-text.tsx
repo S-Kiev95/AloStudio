@@ -57,6 +57,19 @@ const PIECE_STYLE: CSSProperties = {
 };
 const WORD_STYLE: CSSProperties = { display: "inline-flex" };
 
+/** Kana: Korean and the Latin languages put spaces between words, Japanese doesn't. */
+const JAPANESE = /[\u3040-\u30ff]/;
+
+/**
+ * The pieces that may go to the next line. Japanese has no spaces, so each
+ * character is one, with Latin names kept whole and punctuation stuck to
+ * the character before it (a line never starts with one).
+ */
+function splitWords(text: string): string[] {
+  if (!JAPANESE.test(text)) return text.split(" ");
+  return text.match(/[「(]*(?:[A-Za-z0-9.]+(?: [A-Za-z0-9.]+)*|.)[、。」)ー・ゃゅょっャュョッ]*/gu) ?? [text];
+}
+
 const blurTo = (px: number) => `blur(${Math.max(0, px)}px)`;
 
 type EffectSpec = {
@@ -308,23 +321,24 @@ export function BlurText({
   const exitDuration = stepDuration * 1.3;
   const exitStagger = stagger * 0.4;
 
-  const words = useMemo(() => text.split(" "), [text]);
+  const words = useMemo(() => splitWords(text), [text]);
+  const space = JAPANESE.test(text) ? "" : "\u00a0";
 
   const pieces = useMemo(() => {
     const list: { word: number; content: string; key: string }[] = [];
     words.forEach((word, w) => {
       const isLast = w === words.length - 1;
       if (animateBy === "words") {
-        list.push({ word: w, content: isLast ? word : `${word} `, key: `word-${w}` });
+        list.push({ word: w, content: isLast ? word : `${word}${space}`, key: `word-${w}` });
         return;
       }
       Array.from(word).forEach((char, c) =>
         list.push({ word: w, content: char, key: `char-${w}-${c}` }),
       );
-      if (!isLast) list.push({ word: w, content: " ", key: `space-${w}` });
+      if (!isLast && space) list.push({ word: w, content: space, key: `space-${w}` });
     });
     return list;
-  }, [words, animateBy]);
+  }, [words, animateBy, space]);
 
   const groups = useMemo(() => {
     const list: number[][] = words.map(() => []);

@@ -19,86 +19,105 @@ import {
   formatUsdFromCents,
   getPublicPlans,
 } from "@/lib/billing/public-plans";
+import { INTL_TAGS, type Locale } from "@/lib/i18n/config";
+import { catalogText, fill, LANDING, type LandingText } from "@/lib/i18n/landing";
+import { publicAlternates, publicHref } from "@/lib/i18n/public-url";
+import { rich } from "@/lib/i18n/rich";
+import { getLocale, getPublicOrigin, getUrlLocale } from "@/lib/i18n/server";
 import { OPERATOR } from "@/lib/legal/operator";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Precios y planes · AloStudio",
-  description:
-    "Planes Basic, Pro y Max de AloStudio con 5 usuarios incluidos, tope mensual de IA, créditos prepagos sin vencimiento y límites claros de Base de conocimiento.",
-  openGraph: {
-    title: "Precios y planes · AloStudio",
-    description:
-      "Elegí entre Basic (USD 10/mes), Pro (USD 25/mes) y Max (USD 50/mes), todos con 5 usuarios incluidos.",
-    type: "website",
-    locale: "es_UY",
-    siteName: "AloStudio",
-    images: [
-      {
-        url: "/brand/alostudio-icon-512.png",
-        width: 512,
-        height: 512,
-        alt: "AloStudio",
-      },
-    ],
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const [locale, urlLocale, metadataBase] = await Promise.all([
+    getLocale(),
+    getUrlLocale(),
+    getPublicOrigin(),
+  ]);
+  const text = LANDING[locale].pricingPage.meta;
+  return {
+    metadataBase,
+    title: text.title,
+    description: text.description,
+    alternates: publicAlternates(urlLocale, "/precios"),
+    openGraph: {
+      title: text.title,
+      description: text.ogDescription,
+      type: "website",
+      locale: INTL_TAGS[locale].replace("-", "_"),
+      siteName: "AloStudio",
+      images: [
+        {
+          url: "/brand/alostudio-icon-512.png",
+          width: 512,
+          height: 512,
+          alt: "AloStudio",
+        },
+      ],
+    },
+  };
+}
+
+type SectionProps = {
+  catalog: PublicPlansCatalog;
+  locale: Locale;
+  text: LandingText;
 };
 
-const BILLING_FAQS = [
-  {
-    q: "¿Cómo se cobran los impuestos y las facturas?",
-    a: "Los cobros se procesan a través de Polar como Merchant of Record. Los precios publicados son en USD sin impuestos; al momento del pago Polar aplica los impuestos correspondientes a tu país y emite los comprobantes desde el portal de facturación.",
-  },
-  {
-    q: "¿Cuántas pruebas gratis puedo usar?",
-    a: "Los planes Basic y Pro ofrecen 30 días de prueba gratis (una prueba por cuenta; Max no incluye prueba). Podés cancelar en cualquier momento desde Ajustes → Facturación antes de que termine el período.",
-  },
-  {
-    q: "¿Qué pasa si falla un pago de renovación?",
-    a: "Si una renovación falla, la cuenta mantiene el acceso durante 7 días de gracia mientras Polar reintenta el cobro y te avisamos para actualizar la tarjeta. Pasado ese plazo la cuenta queda en pausa sin borrar ningún dato hasta regularizar.",
-  },
-  {
-    q: "¿El costo de las plantillas de WhatsApp está incluido?",
-    a: "No. Al conectar tu número por Embedded Signup, Meta te factura directamente las plantillas de WhatsApp que entrega. El tope del plan y los créditos prepagos se destinan únicamente al consumo de inteligencia artificial dentro de AloStudio.",
-  },
-] as const;
-
-function BoolCell({ enabled, label }: { enabled: boolean; label?: string }) {
+function BoolCell({
+  enabled,
+  text,
+}: {
+  enabled: boolean;
+  text: LandingText["pricingPage"]["table"];
+}) {
   if (enabled) {
     return (
       <span className="inline-flex items-center gap-1.5 text-fg">
         <Check className="h-4 w-4 text-success" aria-hidden />
-        <span>{label ?? "Incluido"}</span>
+        <span>{text.included}</span>
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-fg-muted">
       <Minus className="h-4 w-4" aria-hidden />
-      <span>No incluido</span>
+      <span>{text.notIncluded}</span>
     </span>
   );
 }
 
-function ComparisonTable({ catalog }: { catalog: PublicPlansCatalog }) {
+function ContactLink() {
+  return (
+    <a
+      href={`mailto:${OPERATOR.contactEmail}`}
+      className="text-info hover:underline"
+    >
+      {OPERATOR.contactEmail}
+    </a>
+  );
+}
+
+function ComparisonTable({ catalog, locale, text }: SectionProps) {
+  const table = text.pricingPage.table;
+  const tag = INTL_TAGS[locale];
+  const perMonth = text.plans.perMonth;
   const { plans, extra_user } = catalog;
   const extraPriceText =
     extra_user.price_usd_cents !== null
-      ? `${formatUsdFromCents(extra_user.price_usd_cents)} / mes`
-      : "A consultar";
+      ? `${formatUsdFromCents(extra_user.price_usd_cents, tag)} ${perMonth}`
+      : text.pricingPage.extra.ask;
 
   return (
     <section className="border-t border-glass py-16">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl space-y-2">
           <h2 className="text-balance font-display text-3xl leading-tight text-fg sm:text-4xl">
-            Qué incluye cada plan, sin letra chica
+            {table.title}
           </h2>
           <p className="text-sm text-fg-muted">
-            Todos los límites corresponden a la configuración real de cada plan
-            en AloStudio.
+            {table.text}
           </p>
         </div>
 
@@ -107,7 +126,7 @@ function ComparisonTable({ catalog }: { catalog: PublicPlansCatalog }) {
             <thead>
               <tr className="border-b border-glass bg-surface-2/80 text-fg-muted">
                 <th scope="col" className="px-5 py-3.5 font-medium">
-                  Concepto
+                  {table.concept}
                 </th>
                 {plans.map((plan) => (
                   <th
@@ -126,46 +145,48 @@ function ComparisonTable({ catalog }: { catalog: PublicPlansCatalog }) {
             <tbody className="divide-y divide-glass">
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Precio mensual
+                  {table.price}
                 </th>
                 {plans.map((plan) => (
                   <td
                     key={plan.slug}
                     className="px-5 py-3.5 font-numeric font-medium tabular-nums text-fg"
                   >
-                    {formatUsdFromCents(plan.price_usd_cents)} / mes
+                    {formatUsdFromCents(plan.price_usd_cents, tag)} {perMonth}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Prueba gratis
+                  {table.trial}
                 </th>
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
-                    {plan.trial_days ? `${plan.trial_days} días` : "Sin prueba"}
+                    {plan.trial_days
+                      ? fill(table.trialDays, { days: plan.trial_days })
+                      : table.noTrial}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Usuarios incluidos
+                  {table.users}
                 </th>
                 {plans.map((plan) => (
                   <td
                     key={plan.slug}
                     className="px-5 py-3.5 font-numeric tabular-nums text-fg"
                   >
-                    {plan.included_users} usuarios
+                    {fill(table.usersCount, { count: plan.included_users })}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Usuario extra (por unidad)
+                  {table.extraUser}
                 </th>
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
@@ -176,18 +197,20 @@ function ComparisonTable({ catalog }: { catalog: PublicPlansCatalog }) {
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Canales en Bandeja unificada
+                  {table.inbox}
                 </th>
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
-                    {plan.inbox_channels.join(", ")}
+                    {plan.inbox_channels
+                      .map((channel) => catalogText(text, channel))
+                      .join(", ")}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Publicación en redes
+                  {table.networks}
                 </th>
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
@@ -198,89 +221,93 @@ function ComparisonTable({ catalog }: { catalog: PublicPlansCatalog }) {
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Llamadas de WhatsApp e IA de voz
+                  {table.calls}
                 </th>
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5">
-                    <BoolCell enabled={plan.whatsapp_calls} />
+                    <BoolCell enabled={plan.whatsapp_calls} text={table} />
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Predicciones con ML (demanda, gasto y redes)
+                  {table.forecasts}
                 </th>
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5">
-                    <BoolCell enabled={plan.forecasts} />
+                    <BoolCell enabled={plan.forecasts} text={table} />
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Tope mensual de IA incluido
+                  {table.aiCap}
                 </th>
                 {plans.map((plan) => (
                   <td
                     key={plan.slug}
                     className="px-5 py-3.5 font-numeric font-medium tabular-nums text-fg"
                   >
-                    {formatUsdFromCents(plan.ai_usage_cap_usd_cents)} / mes
+                    {formatUsdFromCents(plan.ai_usage_cap_usd_cents, tag)} {perMonth}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Base de conocimiento · Documentos
+                  {table.documents}
                 </th>
                 {plans.map((plan) => (
                   <td
                     key={plan.slug}
                     className="px-5 py-3.5 font-numeric tabular-nums text-fg"
                   >
-                    Hasta {formatCount(plan.knowledge.documents)}
+                    {fill(table.documentsCount, {
+                      count: formatCount(plan.knowledge.documents, tag),
+                    })}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Base de conocimiento · Almacenamiento
+                  {table.storage}
                 </th>
                 {plans.map((plan) => (
                   <td
                     key={plan.slug}
                     className="px-5 py-3.5 font-numeric tabular-nums text-fg"
                   >
-                    {formatStorageMb(plan.knowledge.mb)}
+                    {formatStorageMb(plan.knowledge.mb, tag)}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  Base de conocimiento · Audio y video / mes
+                  {table.media}
                 </th>
                 {plans.map((plan) => (
                   <td
                     key={plan.slug}
                     className="px-5 py-3.5 font-numeric tabular-nums text-fg"
                   >
-                    {formatCount(plan.knowledge.minutes)} min / mes
+                    {fill(table.mediaCount, {
+                      count: formatCount(plan.knowledge.minutes, tag),
+                    })}
                   </td>
                 ))}
               </tr>
 
               <tr>
                 <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  CRM, campañas, encuestas, formularios, MCP y exportación ZIP
+                  {table.rest}
                 </th>
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5">
-                    <BoolCell enabled />
+                    <BoolCell enabled text={table} />
                   </td>
                 ))}
               </tr>
@@ -292,7 +319,9 @@ function ComparisonTable({ catalog }: { catalog: PublicPlansCatalog }) {
   );
 }
 
-function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
+function AiCreditsSection({ catalog, locale, text }: SectionProps) {
+  const { extra, credits } = text.pricingPage;
+  const tag = INTL_TAGS[locale];
   const { ai_credits, extra_user } = catalog;
   const tiers = ai_credits.tiers;
 
@@ -308,30 +337,30 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
                   <Users className="h-4 w-4" aria-hidden />
                 </span>
                 <h2 className="text-xl font-semibold text-fg">
-                  Usuarios adicionales por unidad
+                  {extra.title}
                 </h2>
               </div>
 
               <p className="text-sm leading-relaxed text-fg-muted">
-                {extra_user.note}
+                {catalogText(text, extra_user.note)}
               </p>
 
               <div className="rounded-md border border-glass bg-field px-4 py-3">
                 <p className="text-xs uppercase tracking-[0.08em] text-fg-muted">
-                  Precio por usuario extra
+                  {extra.priceLabel}
                 </p>
                 {extra_user.price_usd_cents !== null ? (
                   <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-                    {formatUsdFromCents(extra_user.price_usd_cents)}{" "}
+                    {formatUsdFromCents(extra_user.price_usd_cents, tag)}{" "}
                     <span className="text-sm font-normal text-fg-muted">
-                      / usuario / mes
+                      {extra.unit}
                     </span>
                   </p>
                 ) : (
                   <p className="mt-1 text-lg font-medium text-fg">
-                    A consultar{" "}
+                    {extra.ask}{" "}
                     <span className="text-sm font-normal text-fg-muted">
-                      (precio por unidad a confirmar)
+                      {extra.askNote}
                     </span>
                   </p>
                 )}
@@ -339,15 +368,7 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
             </div>
 
             <p className="text-xs text-fg-muted">
-              ¿Necesitás una instalación dedicada o más usuarios desde el día
-              uno? Escribinos a{" "}
-              <a
-                href={`mailto:${OPERATOR.contactEmail}`}
-                className="text-info hover:underline"
-              >
-                {OPERATOR.contactEmail}
-              </a>
-              .
+              {rich(extra.contact, { email: <ContactLink /> })}
             </p>
           </article>
 
@@ -359,19 +380,18 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
                   <Sparkles className="h-4 w-4" aria-hidden />
                 </span>
                 <h2 className="text-xl font-semibold text-fg">
-                  Créditos de IA prepagos
+                  {credits.title}
                 </h2>
               </div>
 
               <p className="text-sm leading-relaxed text-fg-muted">
-                Si un mes superás el tope de IA incluido en tu plan, podés
-                cargar saldo libre desde{" "}
-                <strong className="font-numeric tabular-nums text-fg">
-                  USD {ai_credits.minimum_usd}
-                </strong>{" "}
-                directo desde Ajustes → Facturación. El saldo{" "}
-                {ai_credits.expires ? "tiene vencimiento" : "no vence"} y se
-                descuenta al costo real del proveedor.
+                {rich(ai_credits.expires ? credits.textExpires : credits.text, {
+                  amount: (
+                    <strong className="font-numeric tabular-nums text-fg">
+                      USD {ai_credits.minimum_usd}
+                    </strong>
+                  ),
+                })}
               </p>
 
               <div className="overflow-hidden rounded-md border border-glass bg-field">
@@ -379,10 +399,10 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
                   <thead>
                     <tr className="border-b border-glass bg-surface-2/80 text-fg-muted">
                       <th scope="col" className="px-4 py-2.5 font-medium">
-                        Carga (USD, sin impuestos)
+                        {credits.load}
                       </th>
                       <th scope="col" className="px-4 py-2.5 font-medium">
-                        Se acredita en saldo de IA
+                        {credits.credited}
                       </th>
                     </tr>
                   </thead>
@@ -390,8 +410,14 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
                     {tiers.map((tier, index) => {
                       const next = tiers[index + 1];
                       const rangeLabel = next
-                        ? `USD ${tier.from_usd} a ${(next.from_usd - 0.01).toLocaleString("es-UY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                        : `USD ${tier.from_usd} o más`;
+                        ? fill(credits.range, {
+                            from: tier.from_usd,
+                            to: (next.from_usd - 0.01).toLocaleString(tag, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            }),
+                          })
+                        : fill(credits.rangeLast, { from: tier.from_usd });
                       const pct = Math.round(tier.share * 100);
                       return (
                         <tr key={tier.from_usd}>
@@ -399,7 +425,7 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
                             {rangeLabel}
                           </td>
                           <td className="px-4 py-2.5 font-numeric font-medium tabular-nums text-electrode">
-                            {pct} % del monto cargado
+                            {fill(credits.share, { pct })}
                           </td>
                         </tr>
                       );
@@ -410,7 +436,7 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
             </div>
 
             <p className="text-xs text-fg-muted">
-              A mayor carga, menor margen y más crédito real para tu operación.
+              {credits.note}
             </p>
           </article>
         </div>
@@ -420,66 +446,73 @@ function AiCreditsSection({ catalog }: { catalog: PublicPlansCatalog }) {
 }
 
 /**
- * Public pricing page (`/precios`).
- * Reads plans, included users, AI caps, F19 knowledge limits and AI credit
+ * Public pricing page (`/precios`, and `/en/precios`… in a fixed
+ * language). Reads plans, included users, AI caps, F19 knowledge limits and AI credit
  * tiers from the single backend source of truth (`GET /api/v1/billing/plans/public`).
  */
 export default async function PreciosPage() {
-  const catalog = await getPublicPlans();
+  const [catalog, locale, urlLocale] = await Promise.all([
+    getPublicPlans(),
+    getLocale(),
+    getUrlLocale(),
+  ]);
+  const text = LANDING[locale];
+  const page = text.pricingPage;
 
   return (
     <div className="min-h-screen">
-      <PublicHeader active="pricing" />
+      <PublicHeader
+        active="pricing"
+        locale={locale}
+        urlLocale={urlLocale}
+        text={text.chrome}
+      />
 
       <main id="main-content">
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16">
           <div className="mx-auto max-w-3xl text-center">
             <h1 className="neon-sign text-balance text-4xl leading-[1.15] sm:text-5xl">
-              Elegí el plan que acompaña a tu equipo
+              {page.title}
             </h1>
             <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-fg-muted">
-              Empezá con 30 días de prueba gratis en Basic o Pro, o pasá directo
-              a Max si necesitás llamadas de WhatsApp e IA de voz. Cambiás de
-              plan o cancelás cuando quieras desde el portal de pagos.
+              {page.text}
             </p>
             <p className="mt-3 text-sm text-fg-muted">
-              Planes mensuales en USD · 5 usuarios incluidos en todos
+              {page.note}
             </p>
           </div>
 
           <div className="mt-12">
             {catalog ? (
-              <PlansGrid catalog={catalog} mode="full" />
+              <PlansGrid
+                catalog={catalog}
+                locale={locale}
+                text={text}
+                mode="full"
+              />
             ) : (
               <div
                 role="status"
                 className="glass-card mx-auto max-w-2xl space-y-4 rounded-panel p-8 text-center"
               >
                 <h2 className="text-xl font-medium text-fg">
-                  No pudimos cargar el detalle de los planes en este momento
+                  {page.unavailableTitle}
                 </h2>
                 <p className="text-sm text-fg-muted">
-                  Intentá recargar en unos segundos o escribinos a{" "}
-                  <a
-                    href={`mailto:${OPERATOR.contactEmail}`}
-                    className="text-info hover:underline"
-                  >
-                    {OPERATOR.contactEmail}
-                  </a>
-                  .
+                  {rich(page.unavailableText, { email: <ContactLink /> })}
                 </p>
                 <div className="flex justify-center gap-3 pt-2">
                   <Link
                     href="/registro"
                     className={buttonVariants({ variant: "primary", size: "md" })}
                   >
-                    Crear cuenta
+                    {text.chrome.signup}
                   </Link>
                   <Link
-                    href="/"
+                    href={publicHref(urlLocale, "/")}
                     className={buttonVariants({ variant: "secondary", size: "md" })}
                   >
-                    Volver al inicio
+                    {page.backHome}
                   </Link>
                 </div>
               </div>
@@ -489,14 +522,14 @@ export default async function PreciosPage() {
 
         {catalog ? (
           <>
-            <AiCreditsSection catalog={catalog} />
-            <ComparisonTable catalog={catalog} />
+            <AiCreditsSection catalog={catalog} locale={locale} text={text} />
+            <ComparisonTable catalog={catalog} locale={locale} text={text} />
 
             {/* Common features included in every tier */}
             <section className="border-t border-glass bg-surface/35 py-16">
               <div className="mx-auto max-w-6xl px-4 sm:px-6">
                 <h2 className="max-w-2xl text-balance font-display text-3xl leading-tight text-fg sm:text-4xl">
-                  Incluido en Basic, Pro y Max
+                  {page.commonTitle}
                 </h2>
                 <ul className="mt-8 grid gap-3 sm:grid-cols-2">
                   {catalog.common_features.map((feature) => (
@@ -508,7 +541,7 @@ export default async function PreciosPage() {
                         className="mt-0.5 h-4 w-4 shrink-0 text-success"
                         aria-hidden
                       />
-                      <span>{feature}</span>
+                      <span>{catalogText(text, feature)}</span>
                     </li>
                   ))}
                 </ul>
@@ -521,11 +554,11 @@ export default async function PreciosPage() {
         <section className="border-t border-glass py-16">
           <div className="mx-auto max-w-4xl px-4 sm:px-6">
             <h2 className="text-balance font-display text-3xl leading-tight text-fg sm:text-4xl">
-              Preguntas sobre pagos y planes
+              {page.faqTitle}
             </h2>
 
             <div className="mt-8 space-y-3">
-              {BILLING_FAQS.map((item) => (
+              {page.faqs.map((item) => (
                 <details
                   key={item.q}
                   className="glass-card group rounded-md px-5 py-4"
@@ -547,10 +580,10 @@ export default async function PreciosPage() {
             <div className="glass-panel mt-12 flex flex-col items-start justify-between gap-4 rounded-panel p-6 sm:flex-row sm:items-center sm:p-8">
               <div className="space-y-1">
                 <h3 className="text-lg font-medium text-fg">
-                  ¿Listo para probar AloStudio con tu equipo?
+                  {page.ctaTitle}
                 </h3>
                 <p className="text-sm text-fg-muted">
-                  Creá tu cuenta y elegí el plan al ingresar al panel.
+                  {page.ctaText}
                 </p>
               </div>
               <Link
@@ -560,7 +593,7 @@ export default async function PreciosPage() {
                   "shrink-0",
                 )}
               >
-                Crear cuenta
+                {text.chrome.signup}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>
@@ -568,7 +601,7 @@ export default async function PreciosPage() {
         </section>
       </main>
 
-      <PublicFooter />
+      <PublicFooter locale={locale} urlLocale={urlLocale} text={text.chrome} />
     </div>
   );
 }

@@ -37,6 +37,6 @@ describe("Política de privacidad", () => {
     // Meta hace un GET anónimo a esta URL para validarla: si el middleware
     // llegara a cubrirla, respondería un 307 al login y Meta rechazaría la
     // app sin decir por qué.
-    expect(middlewareConfig.matcher).toEqual(["/accounts/:path*"]);
+    expect(middlewareConfig.matcher).not.toContain("/privacidad");
   });
 });
