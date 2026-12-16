@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   type CSSProperties,
   type ElementType,
@@ -92,6 +93,14 @@ type PillNavProps = {
   activeHref?: string;
   defaultActiveIndex?: number;
   onItemClick?: (item: PillNavItem, index: number, event: ReactMouseEvent) => void;
+  /**
+   * What draws the links; Next's `Link` unless told otherwise. A Server
+   * Component must not pass a component here: it reaches the menu as a
+   * reference to its module, and when that code is still loading as the
+   * page's data arrives, React redoes the element around the menu while
+   * hydrating, matches it against this <nav> and redraws the whole page
+   * (minified React error #418).
+   */
   linkComponent?: ElementType;
   size?: Size;
   bounce?: number;
@@ -110,7 +119,7 @@ export function PillNav({
   activeHref,
   defaultActiveIndex = 0,
   onItemClick,
-  linkComponent: LinkComponent = "a",
+  linkComponent: LinkComponent = Link,
   size = "md",
   bounce = 0.3,
   intro = true,

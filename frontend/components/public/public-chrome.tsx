@@ -29,12 +29,12 @@ export function PublicHeader({ active = "home" }: PublicHeaderProps) {
     <header className="sticky top-0 z-30 border-b border-glass bg-bg/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
         <div className="min-w-0 flex-1">
+          {/* Data only: the menu brings its own Link (see `linkComponent`). */}
           <PillNav
             items={NAV_LINKS.map(({ href, label }) => ({ href, label }))}
             logo={<Image src="/brand/alostudio-icon-192.png" unoptimized alt="" width={28} height={28} priority />}
             logoAlt="AloStudio — Inicio"
             logoHref="/"
-            linkComponent={Link}
             activeHref={active === "pricing" ? "/precios" : undefined}
             defaultActiveIndex={-1}
           />
