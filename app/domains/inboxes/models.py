@@ -154,7 +154,8 @@ WEB_WIDGET_DEFAULT_PRE_CHAT_FORM_OPTIONS: dict[str, Any] = {
 WEB_WIDGET_DEFAULT_FEATURE_FLAGS = 7
 
 # ``widget_color`` default Chatwoot ships.
-WEB_WIDGET_DEFAULT_COLOR = "#1f93ff"
+# AloStudio's blue. Chatwoot's (#1f93ff) is too light for white text.
+WEB_WIDGET_DEFAULT_COLOR = "#2f5bf0"
 
 
 def sender_name_type_to_str(value: int) -> str:
@@ -329,6 +330,12 @@ class WebWidget(TimestampMixin, table=True):
     allowed_domains: str | None = Field(
         default="",
         sa_column=Column(Text, nullable=True, server_default=""),
+    )
+    # F22: the button's side and text, the chat's language and theme. Not
+    # Chatwoot's; read it through ``web_widget.settings.appearance``.
+    appearance: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONB, nullable=False, server_default="{}"),
     )
 
     # FlagShihTzu bit positions (1-indexed, matching the Ruby ``has_flags``).

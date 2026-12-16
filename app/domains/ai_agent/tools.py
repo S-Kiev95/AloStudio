@@ -501,7 +501,7 @@ async def _save_contact(session: AsyncSession, run: ToolRun, args: dict[str, Any
     changes: dict[str, str] = {}
     name = " ".join(str(args.get("name") or "").split())[:80]
     # Only what's missing: a name never set (or just the phone), an email.
-    if name and (not (contact.name or "").strip() or contact.name == contact.phone_number):
+    if name and (contact.is_unnamed or contact.name == contact.phone_number):
         changes["name"] = name
     email = str(args.get("email") or "").strip().lower()[:255]
     if email:

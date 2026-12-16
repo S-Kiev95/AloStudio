@@ -101,6 +101,7 @@ from app.domains.inboxes.service import (
     update_inbox,
 )
 from app.domains.users.models import AccountUser, User
+from app.domains.web_widget.settings import clean_updates
 from app.domains.whatsapp.embedded_signup import release_waba
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/inboxes", tags=["inboxes"])
@@ -290,6 +291,9 @@ async def update_inbox_endpoint(
             # and nobody finds out until a customer says so.
             raise ChatwootHTTPException(status_code=422, detail={"message": str(exc)}) from exc
         channel_updates["template_html"] = cleaned_html
+
+    if isinstance(channel, WebWidget):
+        channel_updates = clean_updates(channel, channel_updates)
 
     if "email_template_id" in channel_updates and channel_updates["email_template_id"] is not None:
         from app.domains.email.templates_service import get_template as get_email_template

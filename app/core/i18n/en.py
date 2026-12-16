@@ -352,4 +352,8 @@ MESSAGES: dict[str, str] = {
     "notif.health.unlimited": "unlimited new contacts per day",
     "scheduled_messages.activity.window_closed": "A scheduled message was not sent: 24 hours have passed since the customer's last message and WhatsApp only accepts approved templates",
     "scheduled_messages.activity.send_failed": "A scheduled message could not be sent",
+    "web_chat.visitor": "Visitor {code}",
+    "web_chat.note.phone": "They left this phone number in the website chat: {phone}. It has no country code, so it was not saved to their contact.",
+    "web_chat.note.email": "They left this email in the website chat: {email}. It doesn't look like a valid address, so it was not saved to their contact.",
+    "web_chat.note.taken": "They typed {value}, which already belongs to another contact: {contact}. The two were not merged because nobody checked that it is the same person.",
 }

@@ -141,37 +141,53 @@ MCP_WRITE_LIMIT = 15
 MCP_WINDOW_SECONDS = 60
 
 
-async def allow_signup(address: str | None) -> bool:
-    """Whether one more signup from ``address`` may go ahead. Unknown
-    addresses are not limited (see :func:`client_address`); fails open."""
-    if not address:
-        return True
-    key = f"throttle:signup:ip:{address}"
+# The website chat (F22): its endpoints are public, anybody can call them.
+# ``action: (per address, per inbox, window in seconds)``. The second one
+# holds when the address is unknown or made up.
+WIDGET_LIMITS: dict[str, tuple[int, int, int]] = {
+    "visitor": (30, 300, 3600),
+    "message": (60, 300, 60),
+    "upload": (60, 200, 3600),
+}
+
+
+async def _allow(key: str, limit: int, window_seconds: int) -> bool:
+    """Count one more on ``key`` and say whether it fits; fails open."""
     try:
         r = _redis()
         count = await r.incr(key)
         if count == 1:
-            await r.expire(key, SIGNUP_WINDOW_SECONDS)
-        return int(count) <= SIGNUP_LIMIT
+            await r.expire(key, window_seconds)
+        return int(count) <= limit
     except (RedisError, OSError) as exc:
         log.warning("throttle.unavailable err=%s", type(exc).__name__)
         return True
+
+
+async def allow_signup(address: str | None) -> bool:
+    """Whether one more signup from ``address`` may go ahead. Unknown
+    addresses are not limited (see :func:`client_address`); fails open."""
+    return not address or await _allow(
+        f"throttle:signup:ip:{address}", SIGNUP_LIMIT, SIGNUP_WINDOW_SECONDS
+    )
 
 
 async def allow_oauth_register(address: str | None) -> bool:
     """Rate limit RFC 7591 dynamic client registrations per IP; fails open."""
-    if not address:
-        return True
-    key = f"throttle:oauth_register:ip:{address}"
-    try:
-        r = _redis()
-        count = await r.incr(key)
-        if count == 1:
-            await r.expire(key, OAUTH_REGISTER_WINDOW_SECONDS)
-        return int(count) <= OAUTH_REGISTER_LIMIT
-    except (RedisError, OSError) as exc:
-        log.warning("throttle.unavailable err=%s", type(exc).__name__)
-        return True
+    return not address or await _allow(
+        f"throttle:oauth_register:ip:{address}",
+        OAUTH_REGISTER_LIMIT,
+        OAUTH_REGISTER_WINDOW_SECONDS,
+    )
+
+
+async def allow_widget(action: str, *, inbox_id: int | None, address: str | None) -> bool:
+    """Whether a website visitor may do ``action`` once more; fails open."""
+    per_address, per_inbox, window = WIDGET_LIMITS[action]
+    key = f"throttle:widget:{action}:{inbox_id}"
+    if address and not await _allow(f"{key}:ip:{address}", per_address, window):
+        return False
+    return await _allow(key, per_inbox, window)
 
 
 async def allow_mcp_call(
@@ -213,11 +229,13 @@ __all__ = [
     "OAUTH_REGISTER_WINDOW_SECONDS",
     "SIGNUP_LIMIT",
     "SIGNUP_WINDOW_SECONDS",
+    "WIDGET_LIMITS",
     "WINDOW_SECONDS",
     "Verdict",
     "allow_mcp_call",
     "allow_oauth_register",
     "allow_signup",
+    "allow_widget",
     "check",
     "client_address",
     "record_failure",

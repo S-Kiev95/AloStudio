@@ -23,6 +23,7 @@ from app.domains.inboxes.models import (
     CHANNEL_TYPE_SMS,
     CHANNEL_TYPE_TELEGRAM,
     CHANNEL_TYPE_TWILIO_SMS,
+    CHANNEL_TYPE_WEB_WIDGET,
     CHANNEL_TYPE_WHATSAPP,
     ApiChannel,
     Inbox,
@@ -184,6 +185,13 @@ def present_inbox(
                     ),
                 }
             )
+
+    # The website chat: its look and the code to paste (F22). Nothing secret:
+    # the website shows it all to its visitors.
+    if inbox.channel_type == CHANNEL_TYPE_WEB_WIDGET and channel is not None:
+        from app.domains.web_widget.settings import panel_settings
+
+        body.update(panel_settings(channel))
 
     # A WhatsApp number that stays on the WhatsApp Business app: how its
     # import went and whether it was disconnected. Everyone on the inbox

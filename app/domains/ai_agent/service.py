@@ -661,7 +661,9 @@ async def _system_prompt(
         f'Atendés a los clientes de "{account.name if account else ""}" por chat, '
         f"en nombre del negocio. Tu nombre es {bot.name or 'el asistente'}.",
         f"Ahora es {now:%Y-%m-%d %H:%M} ({zone.key}).",
-        f"El cliente se llama {' '.join(contact.name.split())[:80]}." if contact is not None and contact.name else "",
+        f"El cliente se llama {' '.join(contact.name.split())[:80]}."
+        if contact is not None and not contact.is_unnamed
+        else "",
         "",
         "Reglas:",
         "- Respondé en el idioma del cliente, breve y amable, como en un chat: "

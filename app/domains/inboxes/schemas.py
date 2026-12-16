@@ -128,6 +128,17 @@ class ChannelUpdate(BaseModel):
     smtp_password: str | None = None
     smtp_enable_ssl_tls: bool | None = None
     smtp_enable_starttls_auto: bool | None = None
+    # Channel::WebWidget, the website chat (F22), checked by
+    # ``web_widget.settings.clean_updates``.
+    website_url: str | None = None
+    widget_color: str | None = None
+    welcome_title: str | None = None
+    welcome_tagline: str | None = None
+    allowed_domains: str | None = None
+    selected_feature_flags: list[str] | None = None
+    pre_chat_form_enabled: bool | None = None
+    pre_chat_form_options: dict[str, Any] | None = None
+    appearance: dict[str, Any] | None = None
 
 
 class InboxUpdateRequest(BaseModel):
