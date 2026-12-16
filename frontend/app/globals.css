@@ -3242,6 +3242,11 @@
     --bg-c3: color-mix(in srgb, rgb(var(--info-rgb)) 55%, white);
     isolation: isolate;
   }
+  /* On phones the cards sit closer to the edge of the screen than the halo is
+     wide, and the page scrolled sideways. */
+  @media (max-width: 639px) {
+    .glass-card { --bg-pad: 16px; }
+  }
   /* Modal dialogs are already fixed in the top layer; cards anchor the light. */
   .glass-card { position: relative; }
   dialog.glass-dialog { --bg-r: 16px; }
