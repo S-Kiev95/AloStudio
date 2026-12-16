@@ -7,7 +7,8 @@
  * nearest the pointer, pressing peels it further, and it can be dragged and
  * thrown around the palm rest, swinging round the point held. Its gloss
  * follows the pointer, and it casts a shadow on the aluminium and the peeled
- * flap one on the part still stuck down.
+ * flap one on the part still stuck down. The landing keeps it stuck down
+ * (`interactive: false`): the owner asked for it not to peel.
  *
  * Lengths are the model's decimetres, on the palm rest: x to the right, y to
  * the laptop's front (its +Z), the art's top towards the keyboard. The

@@ -660,6 +660,18 @@
       0 0 22px var(--neon-halo),
       0 0 44px var(--neon-halo);
   }
+  /* The sign's light on running text (the hero's intro): its colour, with the
+     glow scaled down to body sizes and the text's own font, to stay legible. */
+  .neon-text {
+    color: var(--neon-core);
+  }
+  .dark .neon-text {
+    color: var(--neon-lit-text);
+    text-shadow:
+      0 0 1px var(--neon-lit-text),
+      0 0 6px var(--neon-core),
+      0 0 16px var(--neon-halo);
+  }
 
   /* Main sidebar navigation: Humming Sidebar Exception in night, flat in daylight. */
   .neon-nav {

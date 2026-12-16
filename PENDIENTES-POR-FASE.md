@@ -474,33 +474,38 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   enteros al abrir la página (`app/page.tsx`: los 14, 17 y 20rem del `calc`
   son lo que ocupan arriba la barra, el padding y el nombre; si cambian,
   hay que ajustarlos). (7) En la tapa, en lugar de la pera, va media palta
-  de una sola pieza, como el logo de Apple: con más punta arriba e inclinada
-  hacia la derecha (la variante que eligió el dueño), en metal pulido más
-  oscuro que la tapa. El hueso es un hueco donde se ve el metal liso de la
-  tapa. La forma son dos círculos fundidos (`avocado_sdf` en
-  `build_devices.py`). La A de Neonderthaw que estuvo antes en la tapa se
-  sacó (con `logo-a.json` y `extract_logo_a.py`). El metal pasó a cromado: el
-  aluminio es más claro y casi espejo (el acabado de cada metal está en
-  `build_devices.py`), y refleja un estudio de fotos que arma la página
-  (`studio()` en `device-showcase.tsx`: cúpula oscura abajo y clara arriba,
-  con paneles de luz puestos para que la tapa cerrada y el apoyamanos
-  abierto muestren reflejos). Con el
-  `RoomEnvironment` gris de antes se veía como pintura gris. Si cambia la
-  altura de la cámara (`ELEVATION_FROM` y `ELEVATION_TO`), hay que mover los
-  paneles: el comentario de `studio()` dice qué ángulos refleja cada pose.
-  El trackpad quedó satinado y el modelo pasó a 188 KB. (8) A la
-  izquierda del trackpad hay un sticker de AloStudio (el logo redondo con
-  borde blanco troquelado), hecho a partir del componente `StickerPeel` de
-  React Bits pero dentro de la escena 3D, porque el componente dibuja en un
+  de una sola pieza, como el logo de Apple: con más punta arriba, un cabito e
+  inclinada hacia la derecha (la variante que eligió el dueño). Resalta
+  apenas, a pedido del dueño: es metal pulido solo un poco más oscuro que la
+  tapa y sobresale `LAYER`, lo mínimo para que meshopt no la junte con la
+  tapa. El hueso es un hueco donde se ve el metal liso de la tapa. La forma
+  son dos círculos y el cabito fundidos (`avocado_sdf` en `build_devices.py`).
+  La A de Neonderthaw que estuvo antes en la tapa se sacó (con `logo-a.json`
+  y `extract_logo_a.py`). El metal pasó a cromado: el aluminio es más claro y
+  casi espejo (el acabado de cada metal está en `build_devices.py`), y
+  refleja un estudio de fotos que arma la página (`studio()` en
+  `device-showcase.tsx`: cúpula oscura abajo y clara arriba, con paneles de
+  luz puestos para que la tapa cerrada y el apoyamanos abierto muestren
+  reflejos). Con el `RoomEnvironment` gris de antes se veía como pintura
+  gris. Si cambia la altura de la cámara (`ELEVATION_FROM` y
+  `ELEVATION_TO`), hay que mover los paneles: el comentario de `studio()`
+  dice qué ángulos refleja cada pose. El trackpad quedó satinado y el modelo
+  pasó a 186 KB. (8) A la izquierda del trackpad hay un sticker de AloStudio
+  (el logo redondo con borde blanco troquelado), hecho a partir del
+  componente `StickerPeel` de React Bits pero dentro de la escena 3D
+  (`components/public/laptop-sticker.ts`), porque el componente dibuja en un
   canvas plano propio y no puede quedar pegado a una laptop que se inclina,
-  flota y se cierra (`components/public/laptop-sticker.ts`). Con el mouse
-  encima se despega el borde más cercano; apretado, se despega más; se
-  puede arrastrar y tirar por el apoyamanos (rebota en los bordes y no se
-  sube al teclado), con su sombra y el brillo que sigue al puntero. Un click
-  en el sticker no apaga los equipos. Con el dedo, el sticker se arrastra en
-  lugar de la página; fuera de él la página baja como siempre. Solo responde
-  con la tapa abierta; con movimiento reducido queda quieto. Está a la
-  izquierda porque en pantallas angostas el celular tapa el lado derecho.
+  flota y se cierra. Desde el 2026-12-16 queda pegado, a pedido del dueño: no
+  se despega ni se mueve, y un click sobre él apaga los equipos como en el
+  resto de la laptop. El código para despegarlo y arrastrarlo sigue en el
+  archivo, apagado (`interactive: false` en `device-showcase.tsx`). Está a
+  la izquierda porque en pantallas angostas el celular tapa el lado derecho.
+  (9) El texto del hero («AloStudio reúne WhatsApp…») va en el azul neón del
+  título «Ordená tu atención y tus redes en un solo panel»: la clase
+  `.neon-text` de `globals.css` tiene el color y el brillo de `.neon-sign`,
+  con el brillo más chico para el tamaño del texto y la letra del texto, para
+  que se siga leyendo bien. En modo claro queda en el azul de la marca, sin
+  brillo, como el título.
 - Pasar a producción: crear los planes en Polar producción, token y webhook
   nuevos, `POLAR_SERVER=production`.
 

@@ -292,48 +292,87 @@ AVOCADO_BOTTOM = (0.0, -0.16, 0.335)
 AVOCADO_TOP = (0.0, 0.26, 0.19)
 AVOCADO_MELT = 0.30
 AVOCADO_PIT = (0.0, -0.14, 0.158)
+# A short stem out of the top, leaning a little more than the fruit: from,
+# to and radius, and how softly it melts into the fruit.
+AVOCADO_STEM = ((0.0, 0.40), (0.018, 0.525), 0.026)
+AVOCADO_STEM_MELT = 0.03
 AVOCADO_LEAN = math.radians(-14)  # its top leans to the right
+
+
+def smooth_union(d1, d2, k):
+    h = min(1.0, max(0.0, 0.5 + 0.5 * (d2 - d1) / k))
+    return d2 + (d1 - d2) * h - k * h * (1.0 - h)
 
 
 def avocado_sdf(x, y):
     """Signed distance to the fruit's outline, negative inside."""
     ax, ay, ar = AVOCADO_BOTTOM
     bx, by, br = AVOCADO_TOP
-    k = AVOCADO_MELT
-    d1 = math.hypot(x - ax, y - ay) - ar
-    d2 = math.hypot(x - bx, y - by) - br
-    h = min(1.0, max(0.0, 0.5 + 0.5 * (d2 - d1) / k))
-    return d2 + (d1 - d2) * h - k * h * (1.0 - h)
+    fruit = smooth_union(math.hypot(x - ax, y - ay) - ar, math.hypot(x - bx, y - by) - br, AVOCADO_MELT)
+    (sx, sy), (tx, ty), sr = AVOCADO_STEM
+    dx, dy = tx - sx, ty - sy
+    h = min(1.0, max(0.0, ((x - sx) * dx + (y - sy) * dy) / (dx * dx + dy * dy)))
+    stem = math.hypot(x - sx - dx * h, y - sy - dy * h) - sr
+    return smooth_union(fruit, stem, AVOCADO_STEM_MELT)
 
 
-def avocado_outline(n=144):
-    """The fruit's outline, traced by casting rays from the pit's centre
-    (every ray from there crosses it once)."""
-    ox, oy, _ = AVOCADO_PIT
-    pts = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        dx, dy = math.cos(a), math.sin(a)
-        t = 0.0
-        while avocado_sdf(ox + dx * t, oy + dy * t) < 0:
-            t += 0.004
-        lo, hi = t - 0.004, t
-        for _ in range(24):
-            mid = (lo + hi) / 2
-            if avocado_sdf(ox + dx * mid, oy + dy * mid) < 0:
-                lo = mid
-            else:
-                hi = mid
-        pts.append((ox + dx * hi, oy + dy * hi))
-    return pts
+def contour(sdf, start, step=0.003):
+    """The outline where `sdf` is 0, through `start`, walked counter-clockwise
+    in short steps, each pulled back onto it."""
+    e = 1e-6
+
+    def grad(x, y):
+        return (sdf(x + e, y) - sdf(x - e, y)) / (2 * e), (sdf(x, y + e) - sdf(x, y - e)) / (2 * e)
+
+    def settle(x, y):
+        for _ in range(6):
+            gx, gy = grad(x, y)
+            d = sdf(x, y) / (gx * gx + gy * gy)
+            x, y = x - d * gx, y - d * gy
+        return x, y
+
+    pts = [settle(*start)]
+    for _ in range(20000):
+        x, y = pts[-1]
+        gx, gy = grad(x, y)
+        n = math.hypot(gx, gy)
+        nxt = settle(x - gy / n * step, y + gx / n * step)
+        if len(pts) > 20 and math.dist(nxt, pts[0]) < step:
+            return pts
+        pts.append(nxt)
+    raise AssertionError("the outline never closes")
+
+
+def simplify(pts, tolerance):
+    """Fewer points for a closed outline, none of it moving more than
+    `tolerance` (Ramer-Douglas-Peucker)."""
+    ring = [*pts, pts[0]]
+    far = max(range(len(pts)), key=lambda i: math.dist(pts[0], pts[i]))
+    keep = {0, far}
+    spans = [(0, far), (far, len(pts))]
+    while spans:
+        i, j = spans.pop()
+        (ax, ay), (bx, by) = ring[i], ring[j]
+        length = math.hypot(bx - ax, by - ay)
+        worst, at = 0.0, None
+        for k in range(i + 1, j):
+            px, py = ring[k]
+            off = abs((px - ax) * (by - ay) - (py - ay) * (bx - ax)) / length
+            if off > worst:
+                worst, at = off, k
+        if at is not None and worst > tolerance:
+            keep.add(at)
+            spans += [(i, at), (at, j)]
+    return [pts[i] for i in sorted(keep)]
 
 
 def avocado(mat, height):
-    """Half an avocado as a Mac's logo: one polished piece, `height` long,
-    centred on the origin and standing from inside the lid to just over it
-    (z = 0 is the lid's back), facing +Z. The pit is a hole: there the lid's
-    own metal shows, smooth."""
-    outline = avocado_outline()
+    """Half an avocado as a Mac's logo: one polished piece, `height` long with
+    its stem, centred on the origin and standing from inside the lid to LAYER
+    over it (z = 0 is the lid's back), facing +Z: the least that keeps it apart
+    from the lid once meshopt rounds the positions. The pit is a hole: there the
+    lid's own metal shows, smooth."""
+    outline = simplify(contour(avocado_sdf, (0.0, -0.6)), 0.0004)
     px, py, pr = AVOCADO_PIT
     ys = [y for _, y in outline]
     scale = height / (max(ys) - min(ys))
@@ -342,12 +381,21 @@ def avocado(mat, height):
     def place(pts):
         return [((x * c - y * s) * scale, (x * s + y * c) * scale) for x, y in pts]
 
+    sink = 0.002
     obj = to_mesh(
-        solid(shape("avocado", place(outline), place(circle(pr, px, py, steps=72))), mat, 0.008, 0.002, z=0.002, bevel_res=2)
+        solid(
+            shape("avocado", place(outline), place(circle(pr, px, py, steps=72))),
+            mat,
+            LAYER + sink,
+            0.0015,
+            z=(LAYER - sink) / 2,
+            bevel_res=2,
+        )
     )
     xs = [v.co.x for v in obj.data.vertices]
     ys = [v.co.y for v in obj.data.vertices]
     obj.data.transform(Matrix.Translation((-(max(xs) + min(xs)) / 2, -(max(ys) + min(ys)) / 2, 0)))
+    print("DEVICES avocado outline points:", len(outline))
     return obj
 
 
@@ -662,8 +710,8 @@ def main():
         "bezel": material("Bezel", "#050507", roughness=0.1),
         "screen": material("Screen", "#000000", roughness=0.12),
         "lens": material("Lens", "#0a0c12", roughness=0.06),
-        # Polished and darker than the lid, like a Mac's logo.
-        "logo": material("Logo", "#7a808c", roughness=0.04, metallic=1.0),
+        # Like a Mac's logo: polished, and only a little darker than the lid.
+        "logo": material("Logo", "#c9ced6", roughness=0.03, metallic=1.0),
         "frame": material("PhoneFrame", "#5b6987", roughness=0.3, metallic=1.0),
         "glass": material("PhoneGlass", "#040405", roughness=0.08),
         "back": material("PhoneBack", "#2b3858", roughness=0.32),

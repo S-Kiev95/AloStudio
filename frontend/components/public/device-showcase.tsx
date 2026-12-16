@@ -8,8 +8,9 @@
  * up and switches on; then both screens take turns through captures of the
  * panel (demo data, public/landing/*.webp). Clicking either device switches
  * both off and puts them back as they started; REOPEN_AFTER seconds later
- * they open again. Left of the trackpad there's an AloStudio sticker that
- * peels and can be dragged around (laptop-sticker.ts). Reduced motion shows
+ * they open again. Left of the trackpad there's an AloStudio sticker, stuck
+ * down (laptop-sticker.ts can peel it and drag it around, but the landing
+ * keeps it still). Reduced motion shows
  * the end pose, still; with no WebGL 2, or with Save-Data on, a flat capture
  * stands in.
  */
@@ -845,7 +846,8 @@ export function DeviceShowcase({ className }: { className?: string }) {
           .to(pose, { lid: LID_SHUT, duration: 1.4, ease: "power3.inOut" }, 0.25);
       };
 
-      // The sticker only answers while the lid is open, leaning back.
+      // Stuck down: it never peels or moves, and a click on it is the
+      // laptop's, as anywhere else on it.
       const sticker = createSticker({
         art: stickerArt(logo),
         size: STICKER.size,
@@ -855,7 +857,7 @@ export function DeviceShowcase({ className }: { className?: string }) {
         camera,
         keyLight: key.position.clone().normalize(),
         enabled: () => phase === "open" && pose.lid <= 0,
-        interactive: !still,
+        interactive: false,
         anisotropy,
       });
       sticker.object.position.y = PALM_REST.top;

@@ -308,7 +308,7 @@ export default async function Home() {
                 direction="top"
                 trigger="load"
                 delay={40}
-                className="mx-auto max-w-2xl justify-center text-base leading-relaxed text-fg-muted sm:text-lg"
+                className="neon-text mx-auto max-w-2xl justify-center text-base leading-relaxed sm:text-lg"
               />
             </div>
 
