@@ -441,6 +441,13 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   provisorias con el logo) y mirar el panel con sesión en staging. El
   2026-12-15 se sumó el ojo para mostrar la contraseña (`7a4b8b6a`) y los
   cambios del panel llegaron a CTC (`release/ctc-estetica`).
+- **Landing y precios en los 7 idiomas (A, 2026-12-16):** en `develop` y
+  staging (`d820edd3`). Selector en la barra, `/en`, `/pt/precios`, etc. con
+  `hreflang`; textos en `frontend/lib/i18n/landing/`. La reescritura de esas
+  direcciones va en `next.config.mjs`: hecha en el middleware daba 500 detrás
+  del proxy https. Falta: traducir las páginas legales (cuando tengan los
+  datos de la empresa), las capturas de la laptop y el celular, y que alguien
+  nativo lea los textos antes de hacer publicidad en otros idiomas.
 - **Cambios de B en la landing y el panel, a pedido del dueño (2026-12-15):**
   (1) el menú lateral se abre con el logo redondo y «>>» y se cierra con
   «<<» (`b62c5494`, `staggered-menu.tsx`); (2) el cuadro «Bandeja unificada ·
