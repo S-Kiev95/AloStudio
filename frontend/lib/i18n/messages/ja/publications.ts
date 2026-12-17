@@ -168,6 +168,8 @@ export const publications: Strings<typeof es> = {
     retryFailed: "投稿を再試行できませんでした。",
     refreshFailed: "統計を更新できませんでした。",
     deleteConfirm: "この投稿を削除しますか？",
+    deleteTakesDown: "{networks} にはすでに投稿済みです。そちらからも削除されます。",
+    deleteStaysUp: "{networks} では公開されたままです。そちらで削除してください。",
     deleteFailed: "投稿を削除できませんでした。",
     title: "投稿の詳細",
     viewOnNetwork: "SNS で見る",

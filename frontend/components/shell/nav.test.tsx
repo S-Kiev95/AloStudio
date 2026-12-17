@@ -4,10 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CrmTabs } from "@/components/crm/crm-tabs";
 import type { Profile } from "@/lib/auth/profile";
 
-import {
-  DashboardShell,
-  SIDEBAR_COLLAPSED_STORAGE_KEY,
-} from "./dashboard-shell";
+import { DashboardShell } from "./dashboard-shell";
 import { createTranslate } from "@/lib/i18n/translate";
 
 import { activeNavItemKey, NAV_ITEMS } from "./nav";
@@ -90,6 +87,7 @@ describe("Navigation and CRM tabs", () => {
         <div>Gastos</div>
       </DashboardShell>,
     );
+    fireEvent.click(screen.getByRole("button", { name: "Abrir menú" }));
     const costsLink = screen.getByRole("link", { name: "Gastos" });
     expect(costsLink).toHaveAttribute("href", "/accounts/1/costs");
     expect(costsLink).toHaveAttribute("aria-current", "page");
@@ -165,72 +163,36 @@ describe("Navigation and CRM tabs", () => {
     );
   });
 
-  it("colapsa y abre la barra lateral con el botón, cambia aria-expanded, mantiene nombres accesibles y recuerda en localStorage", () => {
+  it("abre el menú escalonado con todas las opciones e íconos y lo cierra con Escape o al elegir una", () => {
     mockPathname = "/accounts/1/conversations";
-    const { unmount } = render(
-      <DashboardShell accountId="1" profile={MOCK_PROFILE}>
-        <div>Contenido</div>
-      </DashboardShell>,
-    );
-
-    const collapseBtn = screen.getByRole("button", {
-      name: "Colapsar barra lateral",
-    });
-    expect(collapseBtn).toHaveAttribute("aria-expanded", "true");
-
-    const wordmark = screen.getByRole("link", { name: "AloStudio" });
-    expect(wordmark.querySelectorAll("span")).toHaveLength(9);
-
-    fireEvent.click(collapseBtn);
-
-    const expandBtn = screen.getByRole("button", {
-      name: "Expandir barra lateral",
-    });
-    expect(expandBtn).toHaveAttribute("aria-expanded", "false");
-    expect(
-      window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY),
-    ).toBe("1");
-
-    // Muestra solo la "A" de AloStudio arriba
-    const collapsedWordmark = screen.getByRole("link", { name: "AloStudio" });
-    const letterSpans = collapsedWordmark.querySelectorAll("span");
-    expect(letterSpans).toHaveLength(1);
-    expect(letterSpans[0]).toHaveTextContent("A");
-
-    // Todos los ítems del menú (incluido Ajustes) siguen accesibles con title y el activo se distingue
-    const nav = screen.getByRole("navigation", { name: "Principal" });
-    for (const item of NAV_ITEMS) {
-      const label = createTranslate("es")(item.label);
-      const link = within(nav).getByRole("link", { name: label });
-      expect(link).toHaveAttribute("title", label);
-      expect(link).toHaveTextContent("");
-    }
-    expect(
-      within(nav).getByRole("link", { name: "Bandeja" }),
-    ).toHaveAttribute("aria-current", "page");
-
-    // Al desmontar y volver a montar recuerda el estado colapsado
-    unmount();
     render(
       <DashboardShell accountId="1" profile={MOCK_PROFILE}>
         <div>Contenido</div>
       </DashboardShell>,
     );
 
-    const rememberedExpandBtn = screen.getByRole("button", {
-      name: "Expandir barra lateral",
-    });
-    expect(rememberedExpandBtn).toHaveAttribute("aria-expanded", "false");
+    const toggle = screen.getByRole("button", { name: "Abrir menú" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle.querySelector("img")).not.toBeNull(); // the round AloStudio icon
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
 
-    // Vuelve a abrir
-    fireEvent.click(rememberedExpandBtn);
-    const reopenedCollapseBtn = screen.getByRole("button", {
-      name: "Colapsar barra lateral",
-    });
-    expect(reopenedCollapseBtn).toHaveAttribute("aria-expanded", "true");
-    expect(
-      window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY),
-    ).toBe("0");
+    const nav = screen.getByRole("navigation", { name: "Principal" });
+    for (const item of NAV_ITEMS) {
+      const label = createTranslate("es")(item.label);
+      const link = within(nav).getByRole("link", { name: label });
+      expect(link).toHaveAttribute("data-sm-item");
+      expect(link.querySelector("svg")).not.toBeNull();
+    }
+    expect(within(nav).getByRole("link", { name: "Bandeja" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "AloStudio" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(toggle);
+    fireEvent.click(within(nav).getByRole("link", { name: "CRM" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
   it("mantiene quieto el ícono del ítem activo y anima solo en hover los inactivos del menú", () => {

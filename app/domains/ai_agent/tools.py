@@ -31,6 +31,7 @@ from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.ai_agent.gate import AiConfig
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import Conversation
+from app.domains.inboxes.models import CHANNEL_TYPE_WEB_WIDGET
 from app.domains.knowledge.models import VIA_CHAT
 
 log = logging.getLogger(__name__)
@@ -87,8 +88,8 @@ _READ_SPECS = [
     ),
     _spec(
         TOOL_PRODUCTS,
-        "Lista los productos y servicios activos del negocio, con precio. Con query "
-        "filtra por nombre o descripción.",
+        "Lista los productos y servicios activos del negocio, con precio. Con query van "
+        "primero los que más coinciden. Muestra hasta 20; total dice cuántos hay.",
         {"query": _TEXT},
         [],
     ),
@@ -202,6 +203,20 @@ class ToolRun:
     actions: list[str] = field(default_factory=list)
 
 
+def proved_contact_id(conversation: Conversation) -> int | None:
+    """The contact they surely are. None on a website's chat (F22) until they
+    verify their email: there anybody can say they are a customer, and the
+    team can believe it and join them to that customer's record."""
+    inbox, visitor = conversation.inbox, conversation.contact_inbox
+    if (
+        inbox is not None
+        and inbox.channel_type == CHANNEL_TYPE_WEB_WIDGET
+        and not (visitor is not None and visitor.hmac_verified)
+    ):
+        return None
+    return conversation.contact_id
+
+
 class _Refused(Exception):
     """Back to the model as an error it can explain or fix."""
 
@@ -299,17 +314,28 @@ async def _search_help_center(session: AsyncSession, run: ToolRun, args: dict[st
 
 
 async def _products(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
+    """The best matches first, but never only them: a model searches «*» or
+    the customer's whole sentence, and with nothing back it tells them there
+    is nothing (staging, 2026-12-17)."""
     from app.domains.products.models import Product
 
-    query = str(args.get("query") or "").strip()
-    stmt = select(Product).where(
-        Product.account_id == run.conversation.account_id, col(Product.enabled).is_(True)
-    )
-    if query:
-        pattern = f"%{query}%"
-        stmt = stmt.where(or_(col(Product.name).ilike(pattern), col(Product.description).ilike(pattern)))
-    rows = (await session.exec(stmt.order_by(col(Product.name)).limit(20))).all()
+    rows = (
+        await session.exec(
+            select(Product)
+            .where(
+                Product.account_id == run.conversation.account_id, col(Product.enabled).is_(True)
+            )
+            .order_by(col(Product.name))
+        )
+    ).all()
+    words = re.findall(r"\w{3,}", _folded(str(args.get("query") or "")))
+
+    def missing(product: Product) -> int:
+        text = _folded(f"{product.name} {product.description or ''}")
+        return sum(word not in text for word in words)
+
     return {
+        "total": len(rows),
         "products": [
             {
                 "name": p.name,
@@ -318,8 +344,8 @@ async def _products(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -
                 "currency": p.currency,
                 "url": p.url,
             }
-            for p in rows
-        ]
+            for p in sorted(rows, key=missing)[:20]
+        ],
     }
 
 
@@ -501,7 +527,7 @@ async def _save_contact(session: AsyncSession, run: ToolRun, args: dict[str, Any
     changes: dict[str, str] = {}
     name = " ".join(str(args.get("name") or "").split())[:80]
     # Only what's missing: a name never set (or just the phone), an email.
-    if name and (not (contact.name or "").strip() or contact.name == contact.phone_number):
+    if name and (contact.is_unnamed or contact.name == contact.phone_number):
         changes["name"] = name
     email = str(args.get("email") or "").strip().lower()[:255]
     if email:
@@ -517,6 +543,11 @@ async def _save_contact(session: AsyncSession, run: ToolRun, args: dict[str, Any
                 )
             ).first()
             if taken is not None:
+                if proved_contact_id(run.conversation) is None:
+                    raise _Refused(
+                        "No se guardó. No le digas por qué: pedile que verifique su correo con "
+                        "el enlace que está abajo en el chat."
+                    )
                 raise _Refused("Ese email ya es de otro contacto: pasá la conversación a una persona.")
             changes["email"] = email
     if not changes:
@@ -529,6 +560,7 @@ async def _save_contact(session: AsyncSession, run: ToolRun, args: dict[str, Any
             contact.additional_attributes = {
                 **(contact.additional_attributes or {}),
                 "email_from_ai": True,
+                "told_email": contact.email,
             }
         session.add(contact)
         await session.flush()
@@ -628,7 +660,9 @@ async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str,
     query = str(args.get("query") or "").strip()
     if not query:
         raise _Refused("Decí qué buscar.")
-    viewer = Viewer.for_customer(run.conversation.account_id, run.conversation.contact_id)
+    viewer = Viewer.for_customer(
+        run.conversation.account_id, proved_contact_id(run.conversation)
+    )
     return await search_for_model(session, viewer, query, via=run.via)
 
 

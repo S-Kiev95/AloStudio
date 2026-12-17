@@ -27,6 +27,7 @@ from tests.integration.test_ai_agent import (
     _incoming,
     _member,
     _seed_user,
+    _web_inbox,
 )
 from tests.integration.test_voice_tools import _allow, _answered
 
@@ -132,6 +133,40 @@ async def test_the_chat_ai_searches_only_its_customers_documents(db_session, sto
     ana_id = next(d.id for d in ana_doc if d.title == "Contrato de Ana")
     assert (kept.via, kept.contact_id, kept.user_id, kept.document_ids) == ("chat", conv.contact_id, None, [ana_id])
     assert kept.query == "cuota mensual contrato"
+
+
+async def test_on_a_website_a_customers_documents_wait_for_the_code(
+    db_session, store, recorder, monkeypatch
+):
+    """The team may have joined a stranger to Ana, who said they were her."""
+    monkeypatch.setattr("app.workers.ai_agent.enqueue_after_commit", lambda *a, **k: None)
+    owner, _ = await _seed_user(db_session, "kb-web")
+    inbox = await _web_inbox(db_session, owner)
+    await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    await _doc(
+        db_session, owner.account.id, "ana.txt", "Contrato de Ana: cuota mensual de 3200 pesos.",
+        title="Contrato de Ana", customers="contact", contact_id=conv.contact_id,
+    )
+    await _doc(
+        db_session, owner.account.id, "precios.txt", "La cuota mensual de cada curso.", title="Precios"
+    )
+
+    async def read() -> list[str]:
+        message = await _incoming(db_session, conv, "¿Cuánto es mi cuota mensual?")
+        recorder.replies = [
+            _call("search_knowledge", {"query": "cuota mensual"}),
+            {"content": "Listo."},
+        ]
+        await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+        results = json.loads(recorder.calls[-1][-1]["content"])["results"]
+        return sorted(r["document"] for r in results)
+
+    assert await read() == ["Precios"]
+    conv.contact_inbox.hmac_verified = True
+    db_session.add(conv.contact_inbox)
+    await db_session.flush()
+    assert await read() == ["Contrato de Ana", "Precios"]
 
 
 async def test_without_documents_for_the_customer_the_tool_is_not_offered(

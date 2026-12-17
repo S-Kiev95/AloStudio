@@ -250,6 +250,23 @@ class Contact(TimestampMixin, table=True):
     def contact_type_str(self) -> str:
         return contact_type_to_str(self.contact_type)
 
+    @property
+    def is_unnamed(self) -> bool:
+        """Nobody knows their name yet: empty, or the «Visitante 4F2A» the
+        website chat gave them so the team can tell them apart (F22)."""
+        name = (self.name or "").strip()
+        return not name or name == (self.additional_attributes or {}).get("placeholder_name")
+
+    @property
+    def email_is_only_told(self) -> bool:
+        """Somebody said in a chat that this is their email (typed it on the
+        website's, or gave it to an AI) and nobody checked it. Not so once
+        the team changes it."""
+        extra = self.additional_attributes or {}
+        if "told_email" in extra:
+            return extra["told_email"] == self.email
+        return bool(extra.get("email_from_ai"))
+
 
 # =========================================================================
 # ContactInbox

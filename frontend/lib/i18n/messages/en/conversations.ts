@@ -25,6 +25,8 @@ export const conversations: Strings<typeof es> = {
     loading: "Loading contact…",
     loadFailed: "Couldn't load the contact.",
     blocked: "Blocked",
+    emailVerified: "Verified with a code",
+    emailUnverified: "Not verified",
     fullProfile: "See full profile",
     customAttributes: "Custom attributes",
     recentNotes: "Recent notes",

@@ -28,6 +28,8 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_membership, require_billing_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.billing import polar
+from app.domains.billing.catalog import get_public_plans_catalog
+from app.domains.billing.schemas import PublicPlansCatalogResponse
 from app.domains.billing.service import (
     CREDIT_MINIMUM_CENTS,
     CREDIT_TIERS,
@@ -46,7 +48,15 @@ from app.domains.usage.limits import ai_month_spend, credit_balance
 log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/billing", tags=["billing"])
+public_router = APIRouter(prefix="/api/v1/billing", tags=["billing"])
 webhook_router = APIRouter(tags=["billing"])
+
+
+@public_router.get("/plans/public", response_model=PublicPlansCatalogResponse)
+async def public_billing_plans() -> PublicPlansCatalogResponse:
+    """Read-only catalog of plans, included users and caps for the public
+    landing and ``/precios`` pages. No session and no Polar API call needed."""
+    return get_public_plans_catalog()
 
 
 class CheckoutBody(BaseModel):
@@ -213,4 +223,4 @@ async def polar_webhook(
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
-__all__ = ["router", "webhook_router"]
+__all__ = ["public_router", "router", "webhook_router"]

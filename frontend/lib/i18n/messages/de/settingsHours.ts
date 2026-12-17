@@ -7,7 +7,7 @@ export const settingsHours: Strings<typeof es> = {
   loadFailed: "Die Öffnungszeiten konnten nicht geladen werden.",
   weekly: "Wöchentliche Zeiten",
   useHours: "Diese Zeiten im Posteingang verwenden",
-  useHoursHint: "Die KI bietet Termine nur innerhalb dieser Zeiten an, und die Sprach-KI nutzt sie für „außerhalb der Zeiten“ und um Anrufe live weiterzugeben.",
+  useHoursHint: "Die KI bietet Termine nur innerhalb dieser Zeiten an, die Sprach-KI nutzt sie für „außerhalb der Zeiten“ und um Anrufe live weiterzugeben, und der Chat deiner Website sagt Bescheid, wenn niemand da ist.",
   timezone: "Zeitzone",
   closed: "Geschlossen",
   allDay: "24 Stunden",

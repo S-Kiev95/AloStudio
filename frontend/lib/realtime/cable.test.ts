@@ -39,10 +39,14 @@ describe("createCable", () => {
     const identifier = { channel: "RoomChannel", pubsub_token: "TKN" };
     const idStr = JSON.stringify(identifier);
     const received: CableMessage[] = [];
-    const dispose = createCable("ws://x/cable", identifier, (m) =>
-      received.push(m),
+    const live: boolean[] = [];
+    const dispose = createCable(
+      "ws://x/cable",
+      identifier,
+      (m) => received.push(m),
+      (now) => live.push(now),
     );
-    return { ws: FakeWS.instances[0], idStr, received, dispose };
+    return { ws: FakeWS.instances[0], idStr, received, live, dispose };
   }
 
   it("subscribes with the identifier after the welcome frame", () => {
@@ -70,9 +74,21 @@ describe("createCable", () => {
   });
 
   it("closes the socket on dispose", () => {
-    const { ws, dispose } = setup();
+    const { ws, live, dispose } = setup();
     dispose();
     expect(ws.closed).toBe(true);
+    expect(live).toEqual([]);
+  });
+
+  it("says when it is connected, and when it stops being so", () => {
+    const { ws, idStr, live, dispose } = setup();
+    ws.emit({ type: "welcome" });
+    expect(live).toEqual([]);
+    ws.emit({ type: "confirm_subscription", identifier: idStr });
+    expect(live).toEqual([true]);
+    ws.close();
+    expect(live).toEqual([true, false]);
+    dispose();
   });
 });
 
@@ -119,6 +135,17 @@ describe("useCable invalidations", () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ["conversations", "1"] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ["conversation", "1", 42] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ["messages", "1", 42] });
+
+    const contact = { queryKey: ["contact", "1"] };
+    const said = (message_type: number) =>
+      ws.emit({
+        identifier: idStr,
+        message: { event: "message.created", data: { conversation_id: 42, message_type } },
+      });
+    said(0);
+    expect(spy).not.toHaveBeenCalledWith(contact);
+    said(2); // «Verificó que … es su correo».
+    expect(spy).toHaveBeenCalledWith(contact);
 
     unmount();
   });

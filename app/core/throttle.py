@@ -16,12 +16,13 @@ person who mistypes twice and then gets it right starts clean.
 
 Two decisions that matter more than the numbers:
 
-* **The address is only believed from our own proxy.** Browsers reach the
-  backend through the Next BFF on the same host, so every request arrives
-  from ``127.0.0.1``. Keying on that would put every visitor in one bucket
-  and let one attacker lock *everyone* out. So the client address comes
-  from ``X-Forwarded-For`` when — and only when — the peer is loopback;
-  when there is no real address, the per-address limit is skipped rather
+* **The address is only believed from our own proxies.** Browsers reach the
+  backend through the Next BFF on the same host, often with others in front
+  (nginx, Traefik in Docker), so every request arrives from ``127.0.0.1`` or
+  a private address. Keying on that would put every visitor in one bucket
+  and let one attacker lock *everyone* out. So the client address is the
+  last one in ``X-Forwarded-For`` that is not ours, and only when the peer
+  is; when there is no real address, the per-address limit is skipped rather
   than applied to the whole world. The per-account limit still holds.
 * **Fails open.** If Redis is down the login keeps working, with a
   warning in the log. Locking every user out because a cache is
@@ -38,6 +39,7 @@ import asyncio
 import hashlib
 import logging
 from dataclasses import dataclass
+from ipaddress import ip_address, ip_network
 
 from redis import asyncio as redis_asyncio
 from redis.exceptions import RedisError
@@ -51,7 +53,18 @@ WINDOW_SECONDS = 15 * 60
 EMAIL_LIMIT = 10
 IP_LIMIT = 30
 
-_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+# Where our own proxies are: this host and the private networks around it.
+_OURS = tuple(
+    ip_network(net)
+    for net in (
+        "127.0.0.0/8",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "::1/128",
+        "fc00::/7",
+    )
+)
 
 # One client per event loop: an asyncio Redis connection belongs to the loop
 # that opened it, and reusing it from another (tests run one loop per test)
@@ -74,18 +87,26 @@ def _redis() -> redis_asyncio.Redis:
     return client
 
 
+def _is_ours(hop: str) -> bool:
+    try:
+        address = ip_address(hop)
+    except ValueError:
+        return hop == "localhost"
+    address = getattr(address, "ipv4_mapped", None) or address
+    return any(address in net for net in _OURS)
+
+
 def client_address(request: Request) -> str | None:
     """The visitor's address, or ``None`` when we cannot know it."""
-    peer = request.client.host if request.client else None
-    if peer in _LOOPBACK:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        first = forwarded.split(",")[0].strip()
-        # A proxy that saw no real client forwards its own peer; loopback
-        # here is "unknown", not an address to key everybody on.
-        if not first or first in _LOOPBACK:
-            return None
-        return first
-    return peer
+    hops = request.headers.get("x-forwarded-for", "").split(",")
+    if request.client:
+        hops.append(request.client.host)
+    # From the nearest back: the first one that isn't ours is who reached our
+    # proxies. Whatever comes before it, they may have written themselves.
+    for hop in reversed(hops):
+        if (hop := hop.strip()) and not _is_ours(hop):
+            return hop
+    return None
 
 
 def _keys(email: str, address: str | None) -> list[tuple[str, int]]:
@@ -141,37 +162,71 @@ MCP_WRITE_LIMIT = 15
 MCP_WINDOW_SECONDS = 60
 
 
-async def allow_signup(address: str | None) -> bool:
-    """Whether one more signup from ``address`` may go ahead. Unknown
-    addresses are not limited (see :func:`client_address`); fails open."""
-    if not address:
-        return True
-    key = f"throttle:signup:ip:{address}"
+# The website chat (F22): its endpoints are public, anybody can call them.
+# ``action: (per address, per inbox, window in seconds)``. The second one
+# holds when the address is unknown or made up.
+WIDGET_LIMITS: dict[str, tuple[int, int, int]] = {
+    "visitor": (30, 300, 3600),
+    "message": (60, 300, 60),
+    "upload": (60, 200, 3600),
+    "code": (10, 200, 3600),
+}
+
+# The codes that prove a visitor's email. Per address too, so nobody's
+# mailbox gets flooded from many places; and few tries, for six digits.
+CODE_SECONDS = 600
+CODES_PER_EMAIL = 5
+CODE_TRIES = 5
+
+
+async def _allow(key: str, limit: int, window_seconds: int) -> bool:
+    """Count one more on ``key`` and say whether it fits; fails open."""
     try:
         r = _redis()
         count = await r.incr(key)
         if count == 1:
-            await r.expire(key, SIGNUP_WINDOW_SECONDS)
-        return int(count) <= SIGNUP_LIMIT
+            await r.expire(key, window_seconds)
+        return int(count) <= limit
     except (RedisError, OSError) as exc:
         log.warning("throttle.unavailable err=%s", type(exc).__name__)
         return True
+
+
+async def allow_signup(address: str | None) -> bool:
+    """Whether one more signup from ``address`` may go ahead. Unknown
+    addresses are not limited (see :func:`client_address`); fails open."""
+    return not address or await _allow(
+        f"throttle:signup:ip:{address}", SIGNUP_LIMIT, SIGNUP_WINDOW_SECONDS
+    )
 
 
 async def allow_oauth_register(address: str | None) -> bool:
     """Rate limit RFC 7591 dynamic client registrations per IP; fails open."""
-    if not address:
-        return True
-    key = f"throttle:oauth_register:ip:{address}"
-    try:
-        r = _redis()
-        count = await r.incr(key)
-        if count == 1:
-            await r.expire(key, OAUTH_REGISTER_WINDOW_SECONDS)
-        return int(count) <= OAUTH_REGISTER_LIMIT
-    except (RedisError, OSError) as exc:
-        log.warning("throttle.unavailable err=%s", type(exc).__name__)
-        return True
+    return not address or await _allow(
+        f"throttle:oauth_register:ip:{address}",
+        OAUTH_REGISTER_LIMIT,
+        OAUTH_REGISTER_WINDOW_SECONDS,
+    )
+
+
+async def allow_widget(action: str, *, inbox_id: int | None, address: str | None) -> bool:
+    """Whether a website visitor may do ``action`` once more; fails open."""
+    per_address, per_inbox, window = WIDGET_LIMITS[action]
+    key = f"throttle:widget:{action}:{inbox_id}"
+    if address and not await _allow(f"{key}:ip:{address}", per_address, window):
+        return False
+    return await _allow(key, per_inbox, window)
+
+
+async def allow_widget_code(email: str) -> bool:
+    """Whether one more code may go to ``email`` this hour; fails open."""
+    digest = hashlib.sha256(email.encode("utf-8")).hexdigest()[:32]
+    return await _allow(f"throttle:widget:code:email:{digest}", CODES_PER_EMAIL, 3600)
+
+
+async def allow_widget_code_try(challenge: str) -> bool:
+    """Whether a code may be tried once more against ``challenge``."""
+    return await _allow(f"throttle:widget:code:try:{challenge}", CODE_TRIES, CODE_SECONDS)
 
 
 async def allow_mcp_call(
@@ -204,6 +259,7 @@ async def record_success(email: str) -> None:
 
 
 __all__ = [
+    "CODE_SECONDS",
     "EMAIL_LIMIT",
     "IP_LIMIT",
     "MCP_READ_LIMIT",
@@ -213,11 +269,15 @@ __all__ = [
     "OAUTH_REGISTER_WINDOW_SECONDS",
     "SIGNUP_LIMIT",
     "SIGNUP_WINDOW_SECONDS",
+    "WIDGET_LIMITS",
     "WINDOW_SECONDS",
     "Verdict",
     "allow_mcp_call",
     "allow_oauth_register",
     "allow_signup",
+    "allow_widget",
+    "allow_widget_code",
+    "allow_widget_code_try",
     "check",
     "client_address",
     "record_failure",

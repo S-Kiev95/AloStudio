@@ -24,4 +24,7 @@ export const actions: Strings<typeof es> = {
   save: "Enregistrer",
   confirm: "Confirmer",
   confirmTitle: "Confirmer l’action",
+  showPassword: "Afficher le mot de passe",
+  hidePassword: "Masquer le mot de passe",
+  holdToConfirm: "Maintenez le bouton enfoncé pour confirmer.",
 };

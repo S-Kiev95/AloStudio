@@ -358,7 +358,7 @@ async def test_list_filters_by_date_state_and_channel(client, db_session, enqueu
     assert r.status_code == 422
 
 
-async def test_edit_and_delete_only_before_publishing(client, db_session, enqueued):
+async def test_edit_only_before_publishing_but_delete_any_time(client, db_session, enqueued):
     owner, h = await _seed_admin(db_session, "-edit")
     fb = await _inbox(db_session, owner.account, kind="facebook", suffix="edit")
     url = f"/api/v1/accounts/{owner.account.id}/publications"
@@ -388,8 +388,19 @@ async def test_edit_and_delete_only_before_publishing(client, db_session, enqueu
 
     r = await client.patch(f"{url}/{created['id']}", headers=h, json={"content": "v3"})
     assert r.status_code == 422
+
+    # While it's going out, it can't be deleted; once out, it can.
+    publication.state = "publishing"
+    db_session.add(publication)
+    await db_session.flush()
     r = await client.delete(f"{url}/{created['id']}", headers=h)
     assert r.status_code == 422
+    publication.state = "published"
+    db_session.add(publication)
+    await db_session.flush()
+    r = await client.delete(f"{url}/{created['id']}", headers=h)
+    assert r.status_code == 200, r.text
+    assert await db_session.get(Publication, created["id"]) is None
 
     other = (await client.post(
         url, headers=h,
@@ -471,3 +482,69 @@ async def test_other_account_publication_is_404(client, db_session, enqueued):
         headers=other_h,
     )
     assert r.status_code == 404
+
+
+async def test_delete_published_takes_it_down_from_each_network(
+    client, db_session, enqueued, monkeypatch
+):
+    from app.domains.publishing.adapters import DeleteResult
+    from app.domains.publishing.adapters.facebook_page import FacebookPageAdapter
+    from app.domains.publishing.adapters.instagram import InstagramAdapter
+
+    owner, h = await _seed_admin(db_session, "-delpub")
+    fb = await _inbox(db_session, owner.account, kind="facebook", suffix="delpub")
+    ig = await _inbox(db_session, owner.account, kind="instagram", suffix="delpub")
+    url = f"/api/v1/accounts/{owner.account.id}/publications"
+    created = (await client.post(
+        url, headers=h,
+        json={
+            "content": "salió",
+            "media": [{"type": "image", "url": "https://cdn.example.com/a.jpg"}],
+            "scheduled_for": _future(),
+            "targets": [
+                {"channel_id": await channel_id_of(db_session, fb)},
+                {"channel_id": await channel_id_of(db_session, ig)},
+            ],
+        },
+    )).json()
+    publication = await db_session.get(Publication, created["id"])
+    publication.state = "published"
+    db_session.add(publication)
+    targets = (await db_session.exec(
+        select(PublicationTarget).where(PublicationTarget.publication_id == created["id"])
+    )).all()
+    for target in targets:
+        target.state = "published"
+        target.external_id = f"EXT-{target.network}"
+        db_session.add(target)
+    await db_session.flush()
+
+    calls: list[str] = []
+    instagram_ok = False
+
+    async def fb_delete(self, session, target):
+        calls.append(target.network)
+        return DeleteResult(ok=True)
+
+    async def ig_delete(self, session, target):
+        calls.append(target.network)
+        if instagram_ok:
+            return DeleteResult(ok=True)
+        return DeleteResult(ok=False, error_message="Instagram no la dejó borrar: Fatal")
+
+    monkeypatch.setattr(FacebookPageAdapter, "delete_post", fb_delete)
+    monkeypatch.setattr(InstagramAdapter, "delete_post", ig_delete)
+
+    r = await client.delete(f"{url}/{created['id']}", headers=h)
+    assert r.status_code == 422
+    assert r.json()["errors"] == ["Instagram: Instagram no la dejó borrar: Fatal"]
+    assert await db_session.get(Publication, created["id"]) is not None
+
+    # Trying again only retries Instagram: Facebook is already down.
+    calls.clear()
+    instagram_ok = True
+    r = await client.delete(f"{url}/{created['id']}", headers=h)
+    assert r.status_code == 200, r.text
+    assert calls == ["instagram"]
+    db_session.expire_all()
+    assert await db_session.get(Publication, created["id"]) is None

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
+import { LatticeLoader } from "@/components/ui/lattice-loader";
 import {
   type AgentItem,
   type AgentMode,
@@ -33,7 +34,7 @@ import { formatLocalClock } from "./agent-time";
 import { PendingActionCard } from "./pending-action-card";
 import { useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
-import { animateElectrodeDots, animateMessageIn } from "@/lib/motion/neon-motion";
+import { animateMessageIn } from "@/lib/motion/neon-motion";
 
 const WRITE_SUGGESTION: MessageKey =
   "agent.suggestions.write";
@@ -53,33 +54,6 @@ const ROLE_NOTE: MessageKey =
 
 const EMPTY_GREETING: MessageKey =
   "agent.greeting";
-
-function ThinkingDots() {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const dots = ref.current?.querySelectorAll<HTMLElement>(
-      "[data-electrode-dot]",
-    );
-    if (!dots || dots.length === 0) return;
-    return animateElectrodeDots(dots);
-  }, []);
-  return (
-    <span ref={ref} aria-hidden className="inline-flex items-center gap-1">
-      <span
-        data-electrode-dot
-        className="h-1.5 w-1.5 rounded-full bg-electrode"
-      />
-      <span
-        data-electrode-dot
-        className="h-1.5 w-1.5 rounded-full bg-electrode"
-      />
-      <span
-        data-electrode-dot
-        className="h-1.5 w-1.5 rounded-full bg-electrode"
-      />
-    </span>
-  );
-}
 
 function AnimatedMessageSlot({
   animateIn = true,
@@ -661,11 +635,11 @@ export function AgentChatView({
                 <AnimatedMessageSlot>
                   <div className="flex flex-col items-start">
                     <div className="max-w-[80%] min-w-0 rounded-panel rounded-bl-sm border border-electrode/40 bg-surface-2 px-3.5 py-2 text-sm text-fg-muted">
-                      <p className="inline-flex items-center gap-1.5 animate-pulse motion-reduce:animate-none">
-                        <Sparkles className="h-3.5 w-3.5 text-electrode" aria-hidden />
-                        {t("agent.thinking")}
-                        <ThinkingDots />
-                      </p>
+                      <LatticeLoader
+                        label={t("agent.thinking")}
+                        cellColor="rgb(var(--neon-electrode-rgb))"
+                        fontSize={14}
+                      />
                     </div>
                   </div>
                 </AnimatedMessageSlot>

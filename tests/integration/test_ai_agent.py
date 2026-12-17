@@ -37,6 +37,7 @@ from app.domains.agent_bots.models import (
 from app.domains.agent_bots.service import detach_bot_from_inbox, update_bot
 from app.domains.ai_agent import service as ai
 from app.domains.ai_agent import tools as ai_tools
+from app.domains.ai_agent.gate import parse_config
 from app.domains.ai_agent.models import (
     STATUS_ANSWERED,
     STATUS_DISCARDED,
@@ -182,6 +183,19 @@ async def _inbox(db_session, owner, *, auto_assign: bool = True):
     db_session.add(result.inbox)
     await db_session.flush()
     return result.inbox
+
+
+async def _web_inbox(db_session, owner):
+    built = await InboxBuilder(
+        db_session,
+        InboxBuilderParams(
+            account=owner.account,
+            name="Web",
+            channel_type="web_widget",
+            channel_params={"website_url": "https://tienda.example.com"},
+        ),
+    ).perform()
+    return built.inbox
 
 
 async def _ai_bot(db_session, owner, inbox, **config) -> AgentBot:
@@ -1203,6 +1217,48 @@ async def test_a_taken_email_is_refused(db_session, queued, model):
     assert contact.email != "dup@example.com"
 
 
+async def test_on_a_website_the_ai_knows_who_proved_their_email(db_session, queued, model):
+    owner, _ = await _seed_user(db_session, "web")
+    inbox = await _web_inbox(db_session, owner)
+    await _ai_bot(db_session, owner, inbox, can_update_crm=True)
+    db_session.add(Contact(account_id=owner.account.id, name="Otra", email="dup@example.com"))
+    phone = await _conversation(db_session, owner, inbox)
+    await _incoming(db_session, phone, "Quiero un ramo de rosas")
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=phone.contact, inbox=inbox
+    ).perform()
+    laptop = await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams()
+    )
+    message = await _incoming(db_session, laptop, "mi mail es dup@example.com")
+
+    # Nobody yet: it isn't told whose email that is, nor what was said elsewhere.
+    model.replies = [
+        _call("save_contact_details", {"email": "dup@example.com"}),
+        {"content": "¿Me verificás el correo?"},
+    ]
+    await ai.answer(db_session, conversation_id=laptop.id, message_id=message.id)
+    assert "nadie comprobó quién es" in model.calls[0][0]["content"]
+    assert "verifique su correo" in model.calls[1][-1]["content"]
+    assert "otro contacto" not in model.calls[1][-1]["content"]
+    assert "rosas" not in json.dumps(model.calls[0], ensure_ascii=False)
+
+    for session in (phone.contact_inbox, ci):
+        session.hmac_verified = True
+        db_session.add(session)
+    await db_session.flush()
+    message = await _incoming(db_session, laptop, "¿Y mi pedido?")
+    model.replies = [{"content": "Son rosas."}]
+    await ai.answer(db_session, conversation_id=laptop.id, message_id=message.id)
+    sent = model.calls[2]
+    assert "ya comprobó su correo" in sent[0]["content"]
+    assert [m["content"] for m in sent[1:] if m["role"] == "user"] == [
+        "Quiero un ramo de rosas",
+        "mi mail es dup@example.com",
+        "¿Y mi pedido?",
+    ]
+
+
 async def test_a_dropped_run_undoes_its_writes_but_keeps_the_cost(db_session, queued, model):
     from app.domains.appointments.models import Appointment
     from app.domains.usage.models import UsageRecord
@@ -1274,6 +1330,37 @@ async def test_stage_moves_live_and_only_proposes_in_shadow(db_session, queued, 
     row2 = await db_session.get(ContactLifecycle, conv2.contact_id)
     assert row2 is None or row2.stage_key != "payment"
     assert ai.present_suggestion(shadow)["actions"][0].startswith("Etapa:")
+
+
+async def test_the_ai_sees_the_products_however_it_searches(db_session, queued, model):
+    """It searched «*» and told a visitor of a website that there was
+    nothing (staging, 2026-12-17)."""
+    owner, _h, _ib, bot, conv = await _held(db_session, "products")
+    run = ai_tools.ToolRun(conversation=conv, config=parse_config(bot.bot_config), live=True)
+
+    async def search(query: str) -> tuple[int, list[str]]:
+        found = await ai_tools.run_tool(db_session, run, "list_products", {"query": query})
+        return found["total"], [p["name"] for p in found["products"]]
+
+    def add(name: str, **fields: Any) -> None:
+        db_session.add(Product(account_id=owner.account.id, name=name, price=1, currency="UYU", **fields))
+
+    add("Café en grano")
+    add("Curso de Excel", description="Planillas y gráficos")
+    add("Descontinuado", enabled=False)
+    await db_session.flush()
+    for query in ("", "*", "zapatos"):
+        assert await search(query) == (2, ["Café en grano", "Curso de Excel"])
+    for query in ("¿Cuánto sale el curso de éxcel?", "graficos"):
+        assert (await search(query))[1][0] == "Curso de Excel"
+
+    # A long catalogue: twenty at a time, the one they ask for among them.
+    for i in range(30):
+        add(f"Artículo {i:02}")
+    add("Zumba")
+    await db_session.flush()
+    total, names = await search("zumba")
+    assert (total, len(names), names[0]) == (33, 20, "Zumba")
 
 
 async def test_a_product_said_loosely_is_found_and_a_miss_names_the_products(db_session):

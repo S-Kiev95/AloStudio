@@ -25,9 +25,11 @@ import {
 import { HandoffAssigneePanel } from "./handoff-assignee-panel";
 import { InboxBotPanel } from "./inbox-bot-panel";
 import { InboxMembersPanel } from "./inbox-members-panel";
+import { WebChatPanel } from "./web-chat-panel";
 import { WhatsappCoexistenceCard } from "./whatsapp-coexistence-card";
 import { useT } from "@/lib/i18n/provider";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { cn } from "@/lib/utils";
 
 export function InboxDetailView({
   accountId,
@@ -90,8 +92,10 @@ export function InboxDetailView({
     );
   }
 
+  const isWebChat = inbox.channel_type === "Channel::WebWidget";
   return (
-    <div className="max-w-2xl space-y-4">
+    // The website chat's settings have their preview next to them.
+    <div className={cn("space-y-4", isWebChat ? "max-w-5xl" : "max-w-2xl")}>
       <div>
         <Link
           href={listHref}
@@ -110,6 +114,8 @@ export function InboxDetailView({
 
       {/* First: a disconnected number stops receiving messages. */}
       {inbox.coexistence ? <WhatsappCoexistenceCard state={inbox.coexistence} /> : null}
+
+      {isWebChat ? <WebChatPanel accountId={accountId} inbox={inbox} /> : null}
 
       <Card>
         <CardHeader>

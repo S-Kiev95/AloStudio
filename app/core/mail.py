@@ -78,12 +78,16 @@ async def wait_for_pending_mail() -> None:
         await asyncio.gather(*list(_pending), return_exceptions=True)
 
 
-def system_message(*, to: str, subject: str, body: str) -> EmailMessage:
+def system_message(
+    *, to: str, subject: str, body: str, html: str | None = None
+) -> EmailMessage:
     msg = EmailMessage()
     msg["From"] = get_settings().mail_from
     msg["To"] = to
     msg["Subject"] = subject
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")
     return msg
 
 

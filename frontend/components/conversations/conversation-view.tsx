@@ -622,6 +622,11 @@ export function ConversationView({
         contactId={contactId}
         currentDisplayId={displayId}
         conversationStatus={status}
+        emailVerified={
+          conv.data?.meta?.channel === "Channel::WebWidget"
+            ? conv.data.meta.hmac_verified === true
+            : undefined
+        }
         collapsed={contactCollapsed}
         onToggleCollapse={toggleContactCollapsed}
       />

@@ -475,15 +475,43 @@ async def update_publication(
     return publication
 
 
+_NETWORK_NAMES = {"instagram": "Instagram", "facebook_page": "Facebook"}
+
+
 async def delete_publication(
     session: AsyncSession, *, publication: Publication
 ) -> None:
-    if publication.state not in (
-        *PUBLICATION_EDITABLE_STATES,
-        PUBLICATION_STATE_FAILED,
-    ):
+    """Delete a publication. What already went out is taken down from each
+    network that allows it (``supports_delete``) first; elsewhere the post
+    stays up and only leaves AloStudio. If a network refuses, nothing is
+    deleted here and the error names it: what was taken down is remembered
+    (``extra["removed"]``), so trying again only retries the rest."""
+    if publication.state == PUBLICATION_STATE_PUBLISHING:
         raise _unprocessable(
-            "No se puede borrar una publicación que ya salió o está saliendo"
+            "La publicación está saliendo ahora; esperá a que termine para borrarla."
+        )
+    targets = (
+        await targets_by_publication(session, publication_ids=[publication.id])  # type: ignore[list-item]
+    ).get(publication.id, [])  # type: ignore[arg-type]
+    failures: list[str] = []
+    for target in targets:
+        if target.state != TARGET_STATE_PUBLISHED or (target.extra or {}).get("removed"):
+            continue
+        adapter = adapter_for_network(target.network)
+        if adapter is None or not adapter.supports_delete:
+            continue
+        result = await adapter.delete_post(session, target)
+        if result.ok:
+            target.extra = {**(target.extra or {}), "removed": True}
+            session.add(target)
+        else:
+            name = _NETWORK_NAMES.get(target.network, target.network)
+            failures.append(f"{name}: {result.error_message or 'no respondió.'}")
+    if failures:
+        # Keep what was already taken down before the request rolls back.
+        await session.commit()
+        raise _unprocessable(
+            "No se pudo borrar la publicación de todas las redes.", failures
         )
     await session.delete(publication)
     await session.flush()

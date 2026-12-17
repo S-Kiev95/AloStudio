@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 
 import { AUTH_COOKIES } from "@/lib/auth/cookies";
+import { LOCALE_COOKIE, type Locale } from "@/lib/i18n/config";
+import { parseLocaleUrl, URL_LOCALE_HEADER } from "@/lib/i18n/public-url";
 
 /**
  * Auth guard. Protects the dashboard (everything under /accounts/*) by
@@ -10,6 +12,8 @@ import { AUTH_COOKIES } from "@/lib/auth/cookies";
  */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const localized = parseLocaleUrl(pathname);
+  if (localized) return localizedPage(req, localized.locale);
   if (pathname.startsWith("/login") || pathname.startsWith("/registro")) {
     return NextResponse.next();
   }
@@ -22,6 +26,32 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
   return NextResponse.next();
+}
+
+/**
+ * `/en/precios` is `/precios` with its language fixed by the address:
+ * `next.config.mjs` serves the page, this says which language. (Not a
+ * `NextResponse.rewrite` here: behind the https proxy Next takes it for
+ * another server, `https://localhost:3000`, and answers 500.) The
+ * choice is remembered for the screens that have no language in theirs
+ * (login, registration), except for signed-in users: their language is the
+ * one in their profile, and a shared link must not change it.
+ */
+function localizedPage(
+  req: NextRequest,
+  locale: Locale,
+): NextResponse {
+  const headers = new Headers(req.headers);
+  headers.set(URL_LOCALE_HEADER, locale);
+  const res = NextResponse.next({ request: { headers } });
+  if (!req.cookies.get(AUTH_COOKIES.accessToken)?.value) {
+    res.cookies.set(LOCALE_COOKIE, locale, {
+      path: "/",
+      maxAge: 31536000,
+      sameSite: "lax",
+    });
+  }
+  return res;
 }
 
 /**
@@ -59,5 +89,11 @@ function publicOrigin(req: NextRequest): string {
 
 export const config = {
   // Guard the dashboard only. /login, /registro, /api/*, static assets stay public.
-  matcher: ["/accounts/:path*"],
+  // The other two are the public pages with their language in the address
+  // (LOCALES; Next needs them written out here).
+  matcher: [
+    "/accounts/:path*",
+    "/:locale(es|en|pt|fr|de|ja|ko)",
+    "/:locale(es|en|pt|fr|de|ja|ko)/precios",
+  ],
 };

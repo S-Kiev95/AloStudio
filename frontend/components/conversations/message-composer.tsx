@@ -56,7 +56,7 @@ import { Listbox } from "@/components/ui/listbox";
 import { Textarea } from "@/components/ui/textarea";
 import { WritingAssist } from "@/components/conversations/writing-assist";
 import { useCannedResponses } from "@/lib/api/canned-responses";
-import { useConversation, useSendMessage } from "@/lib/api/conversations";
+import { useConversation, useSendMessage, useTypingNotice } from "@/lib/api/conversations";
 import { useScheduleMessage } from "@/lib/api/scheduled-messages";
 import { uploadAttachment } from "@/lib/api/uploads";
 import { useWhatsappTemplates } from "@/lib/api/whatsapp-templates";
@@ -135,6 +135,7 @@ export function MessageComposer({
   const schedule = useScheduleMessage(accountId, displayId);
   const canned = useCannedResponses(accountId);
   const conv = useConversation(accountId, displayId);
+  const typing = useTypingNotice(accountId, displayId);
 
   useEffect(() => {
     setAiReplyId(null);
@@ -308,6 +309,7 @@ export function MessageComposer({
         : undefined,
     });
     setContent("");
+    typing.stop();
     if (hasButtons) setButtons(null);
     if (hasCards) setCards(null);
     if (!isPrivate) setAiReplyId(null);
@@ -710,6 +712,7 @@ export function MessageComposer({
           setContent(e.target.value);
           // Emptied: what comes next is not the AI's suggestion any more.
           if (!e.target.value.trim()) setAiReplyId(null);
+          if (channel === "Channel::WebWidget" && !isPrivate) typing.key();
         }}
         onKeyDown={(e) => {
           // Enter sends, or takes the first quick reply while they are

@@ -212,7 +212,7 @@ async def _transcript(session: AsyncSession, conversation: Conversation) -> list
     if not rows:
         return []
     contact = await session.get(Contact, conversation.contact_id)
-    lines = [f"Customer's name: {contact.name}"] if contact and contact.name else []
+    lines = [f"Customer's name: {contact.name}"] if contact and not contact.is_unnamed else []
     for role, content, name in reversed(rows):
         text = " ".join((content or "").split())[:SUMMARY_MESSAGE_CHARS] or "[attachment]"
         lines.append(f"{role} ({name}): {text}" if name else f"{role}: {text}")

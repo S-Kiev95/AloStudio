@@ -7,7 +7,7 @@ export const settingsHours: Strings<typeof es> = {
   loadFailed: "Couldn't load the schedule.",
   weekly: "Weekly schedule",
   useHours: "Use these hours in the inbox",
-  useHoursHint: "The AI only offers appointments within these hours, and the voice AI uses them for “out of hours” and to pass calls on live.",
+  useHoursHint: "The AI only offers appointments within these hours, the voice AI uses them for “out of hours” and to pass calls on live, and your website chat says when nobody is there.",
   timezone: "Time zone",
   closed: "Closed",
   allDay: "24 hours",

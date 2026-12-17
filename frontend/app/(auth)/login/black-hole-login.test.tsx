@@ -81,7 +81,7 @@ function submitCredentials() {
   fireEvent.change(screen.getByLabelText(/email/i), {
     target: { value: "sofia@ctc.edu.uy" },
   });
-  fireEvent.change(screen.getByLabelText(/contraseña/i), {
+  fireEvent.change(screen.getByLabelText(/contraseña/i, { selector: "input" }), {
     target: { value: "secreto123" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Entrar" }));

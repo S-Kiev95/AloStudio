@@ -21,4 +21,7 @@ export const actions = {
   save: "Guardar",
   confirm: "Confirmar",
   confirmTitle: "Confirmar acción",
+  showPassword: "Mostrar contraseña",
+  hidePassword: "Ocultar contraseña",
+  holdToConfirm: "Mantené apretado el botón para confirmar.",
 };

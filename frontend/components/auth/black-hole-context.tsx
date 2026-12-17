@@ -392,8 +392,10 @@ export function AuthSingularityShell({
 
         {background}
 
-        {/* CSS fallback accretion disk when WebGL is disabled/unavailable */}
-        {!webglReady && status === "active" ? (
+        {/* CSS fallback accretion disk when WebGL is disabled/unavailable.
+            Mounted (invisible) before the transition starts, so its ref is
+            there when the animation reads it. */}
+        {!webglReady ? (
           <div
             ref={fallbackDiskRef}
             aria-hidden
@@ -420,7 +422,7 @@ export function AuthSingularityShell({
               ref={shellRef}
               data-bh-shell
               aria-hidden
-              className="glass-panel pointer-events-none absolute inset-0 z-0 rounded-panel"
+              className="glass-panel specular specular-ink pointer-events-none absolute inset-0 z-0 rounded-panel"
             />
 
             {/* Cobalt fracture cracks overlay (visible only during Phase 1) */}

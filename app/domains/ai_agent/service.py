@@ -51,7 +51,14 @@ from app.domains.ai_agent.models import (
     STATUS_SUPERSEDED,
     AiReply,
 )
-from app.domains.ai_agent.tools import TOOL_HANDOFF, ToolRun, dump, run_tool, specs_for
+from app.domains.ai_agent.tools import (
+    TOOL_HANDOFF,
+    ToolRun,
+    dump,
+    proved_contact_id,
+    run_tool,
+    specs_for,
+)
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_PENDING,
@@ -63,6 +70,7 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
+from app.domains.inboxes.models import CHANNEL_TYPE_WEB_WIDGET
 from app.domains.instagram import typing as instagram_typing
 from app.domains.usage.ai import ai_usage
 from app.domains.usage.models import UsageRecord
@@ -551,7 +559,9 @@ async def _run_model(
     from app.domains.knowledge.service import any_for_customer
 
     config = parse_config(bot.bot_config)
-    knowledge = await any_for_customer(session, conversation.account_id, conversation.contact_id)
+    knowledge = await any_for_customer(
+        session, conversation.account_id, proved_contact_id(conversation)
+    )
     run = ToolRun(
         conversation=conversation, config=config, live=config.mode == MODE_LIVE, knowledge=knowledge
     )
@@ -561,7 +571,7 @@ async def _run_model(
             "role": "system",
             "content": await _system_prompt(session, conversation, bot, knowledge=knowledge),
         },
-        *await _history(session, conversation.id),  # type: ignore[arg-type]
+        *await _history(session, conversation),
     ]
     steps: list[dict[str, Any]] = []
     for step in range(MAX_MODEL_CALLS):
@@ -614,15 +624,25 @@ async def _run_model(
     reply.steps = steps
 
 
-async def _history(session: AsyncSession, conversation_id: int) -> list[dict[str, Any]]:
+async def _history(session: AsyncSession, conversation: Conversation) -> list[dict[str, Any]]:
     """The last messages the customer saw, oldest first: theirs as the
     user's, the business's (people, bots, templates) as the assistant's."""
+    thread: Any = Message.conversation_id == conversation.id
+    visitor = conversation.contact_inbox
+    if visitor is not None and visitor.hmac_verified:
+        # On the website's chat and verified: what they said from another
+        # device is the same talk, and their window shows it as one.
+        from app.domains.web_widget.service import conversations_of
+
+        thread = col(Message.conversation_id).in_(
+            select(Conversation.id).where(conversations_of(visitor))
+        )
     rows = list(
         (
             await session.exec(
                 select(Message)
                 .where(
-                    Message.conversation_id == conversation_id,
+                    thread,
                     col(Message.private).is_(False),
                     col(Message.message_type).in_(
                         (MESSAGE_TYPE_INCOMING, MESSAGE_TYPE_OUTGOING, MESSAGE_TYPE_TEMPLATE)
@@ -661,7 +681,9 @@ async def _system_prompt(
         f'Atendés a los clientes de "{account.name if account else ""}" por chat, '
         f"en nombre del negocio. Tu nombre es {bot.name or 'el asistente'}.",
         f"Ahora es {now:%Y-%m-%d %H:%M} ({zone.key}).",
-        f"El cliente se llama {' '.join(contact.name.split())[:80]}." if contact is not None and contact.name else "",
+        f"El cliente se llama {' '.join(contact.name.split())[:80]}."
+        if contact is not None and not contact.is_unnamed
+        else "",
         "",
         "Reglas:",
         "- Respondé en el idioma del cliente, breve y amable, como en un chat: "
@@ -673,6 +695,7 @@ async def _system_prompt(
         "- Si el cliente pide hablar con una persona, está molesto o necesita "
         "algo que no podés hacer, pasala a una persona con un resumen.",
         "- Antes de agendar, crear o guardar algo, confirmalo con el cliente.",
+        _who_on_the_website(conversation),
         (
             "- Para preguntas del negocio, buscá también en los documentos con "
             "search_knowledge y decí de cuál sale la respuesta («según la Lista de "
@@ -693,6 +716,20 @@ async def _system_prompt(
     if instructions:
         lines += ["", "Instrucciones del negocio:", instructions]
     return "\n".join(line for line in lines if line is not None)
+
+
+def _who_on_the_website(conversation: Conversation) -> str | None:
+    """The rule for a website's chat (F22); none on the other channels."""
+    inbox = conversation.inbox
+    if inbox is None or inbox.channel_type != CHANNEL_TYPE_WEB_WIDGET:
+        return None
+    if proved_contact_id(conversation) is not None:
+        return "- El cliente ya comprobó su correo con un código: no se lo pidas."
+    return (
+        "- Escribe desde el chat de la web y nadie comprobó quién es, aunque diga un "
+        "nombre o un correo. Si pregunta por algo suyo (sus citas, compras o documentos), "
+        "pedile que verifique su correo con el enlace que está abajo en el chat."
+    )
 
 
 async def _broadcast(session: AsyncSession, conversation: Conversation, reply: AiReply) -> None:

@@ -27,7 +27,7 @@ import {
   useRetryPublication,
 } from "@/lib/api/publications";
 
-import { ChannelAvatar, channelDisplayName } from "./network-icon";
+import { ChannelAvatar, channelDisplayName, networkLabel } from "./network-icon";
 import { PublicationErrorAlert } from "./publication-error-alert";
 import { TargetComments } from "./target-comments";
 import {
@@ -194,7 +194,20 @@ export function PublicationDetailDialog({
 
   async function handleDelete() {
     if (!pub) return;
-    if (!(await confirm(t("publications.detail.deleteConfirm")))) return;
+    // What already went out: say where it is taken down, and where it stays.
+    const out = pub.targets.filter((target) => target.state === "published");
+    const names = (list: typeof out) =>
+      [...new Set(list.map((target) => networkLabel(target.channel.network)))].join(", ");
+    const down = out.filter((target) => target.supports_delete);
+    const stays = out.filter((target) => !target.supports_delete);
+    const message = [
+      down.length ? t("publications.detail.deleteTakesDown", { networks: names(down) }) : "",
+      stays.length ? t("publications.detail.deleteStaysUp", { networks: names(stays) }) : "",
+      t("publications.detail.deleteConfirm"),
+    ]
+      .filter(Boolean)
+      .join(" ");
+    if (!(await confirm(message))) return;
     setError(null);
     try {
       await deleteMutation.mutateAsync(pub.id);

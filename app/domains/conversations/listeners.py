@@ -19,7 +19,9 @@ broadcast volume ever justifies it.
 Channel naming (matches RoomChannel subscribe params):
 
   * ``<pubsub_token>`` — per-user channel for agents/admins.
-  * ``<pubsub_token>`` — per-contact-inbox channel for widget visitors.
+  * ``<pubsub_token>`` — per-contact-inbox channel for website visitors.
+    Rails sends them the agents' payload; ours is their own, with only what
+    their window shows (F22, ``app.domains.web_widget.presenters``).
   * ``account_<id>``   — broadcast channel; used for ``CONTACT_*``
     events in Chatwoot (Phase 4b.1 doesn't ship those handlers yet —
     Contacts live in Phase 3 scope without realtime fan-out).
@@ -57,7 +59,6 @@ from app.core.realtime import RealtimeBroadcaster, get_broadcaster
 from app.domains.contacts.models import ContactInbox
 from app.domains.conversations import events as ev
 from app.domains.conversations.models import (
-    MESSAGE_TYPE_ACTIVITY,
     Conversation,
     Message,
 )
@@ -66,7 +67,7 @@ from app.domains.conversations.presenters import (
     present_conversation,
     present_message_push_event,
 )
-from app.domains.inboxes.models import InboxMember
+from app.domains.inboxes.models import CHANNEL_TYPE_WEB_WIDGET, Inbox, InboxMember
 from app.domains.users.models import (
     ACCOUNT_USER_ROLE_ADMINISTRATOR,
     AccountUser,
@@ -114,10 +115,9 @@ class ActionCableListener:
 
     # ---------------------------------------------------------- event impls
     async def _conversation_created(self, *, conversation: Conversation) -> None:
-        tokens = await self._conversation_tokens(conversation, include_contact=True)
         await self._broadcast(
             conversation.account_id,
-            tokens,
+            await self._user_tokens(conversation),
             ev.CONVERSATION_CREATED,
             present_conversation(conversation),
         )
@@ -128,7 +128,6 @@ class ActionCableListener:
         conversation: Conversation,
         changed_attributes: dict[str, Any] | None = None,
     ) -> None:
-        tokens = await self._conversation_tokens(conversation, include_contact=True)
         data = present_conversation(conversation)
         if changed_attributes is not None:
             # Mirror Rails' ``conversation.push_event_data.merge(
@@ -137,18 +136,24 @@ class ActionCableListener:
             data = {**data, "changed_attributes": changed_attributes}
         await self._broadcast(
             conversation.account_id,
-            tokens,
+            await self._user_tokens(conversation),
             ev.CONVERSATION_UPDATED,
             data,
         )
 
     async def _conversation_status_changed(self, *, conversation: Conversation) -> None:
-        tokens = await self._conversation_tokens(conversation, include_contact=True)
+        from app.domains.web_widget.presenters import present_visitor_conversation
+
         await self._broadcast(
             conversation.account_id,
-            tokens,
+            await self._user_tokens(conversation),
             ev.CONVERSATION_STATUS_CHANGED,
             present_conversation(conversation),
+        )
+        await self._publish(
+            await self._visitor_tokens(conversation),
+            ev.CONVERSATION_STATUS_CHANGED,
+            present_visitor_conversation(conversation),
         )
 
     async def _message_created(self, *, message: Message) -> None:
@@ -164,16 +169,13 @@ class ActionCableListener:
         # landed in the database and no browser was ever told, so a new
         # conversation only appeared on a manual reload.
         await self._session.refresh(message)
-        user_tokens = await self._user_tokens(conversation)
-        # ``contact_tokens`` guards private + activity messages.
-        contact_tokens = await self._contact_tokens(conversation, message)
-        tokens = list({*user_tokens, *contact_tokens})
         await self._broadcast(
             message.account_id,
-            tokens,
+            await self._user_tokens(conversation),
             ev.MESSAGE_CREATED,
             present_message_push_event(message),
         )
+        await self._message_to_visitor(conversation, message, ev.MESSAGE_CREATED)
 
     async def _message_updated(self, *, message: Message) -> None:
         """A message changed after it was sent — a voice note got its text
@@ -188,14 +190,31 @@ class ActionCableListener:
         # conversation's messages (the unread count) or its contact inbox;
         # async code cannot load them later, inside the presenter.
         await self._session.refresh(conversation, ["messages", "contact_inbox"])
-        user_tokens = await self._user_tokens(conversation)
-        contact_tokens = await self._contact_tokens(conversation, message)
         await self._broadcast(
             message.account_id,
-            list({*user_tokens, *contact_tokens}),
+            await self._user_tokens(conversation),
             ev.MESSAGE_UPDATED,
             present_message_push_event(message),
         )
+        await self._message_to_visitor(conversation, message, ev.MESSAGE_UPDATED)
+
+    async def _message_to_visitor(
+        self, conversation: Conversation, message: Message, event_name: str
+    ) -> None:
+        from app.domains.web_widget.presenters import (
+            present_visitor_message,
+            senders_for_visitor,
+            visible_to_visitor,
+        )
+
+        if not visible_to_visitor(message):
+            return
+        tokens = await self._visitor_tokens(conversation)
+        if tokens:
+            senders = await senders_for_visitor(self._session, [message])
+            await self._publish(
+                tokens, event_name, present_visitor_message(message, senders=senders)
+            )
 
     async def _conversation_typing_on(
         self,
@@ -235,41 +254,32 @@ class ActionCableListener:
     ) -> None:
         """Mirror ``ActionCableListener#typing_event_listener_tokens``.
 
-        Tokens = inbox-member user tokens + the contact_inbox token,
-        MINUS the actor's own token (so the typer doesn't see their
-        own bubble). The payload is the conversation push-event +
-        the typer's push-event + ``is_private``.
+        The inbox's people, minus whoever is typing (so they don't see
+        their own bubble), get the conversation push-event + the typer's
+        push-event + ``is_private``. The visitor of a website chat is only
+        told that somebody is writing to them, never a private note.
         """
-        from app.domains.users.models import User as _User
+        from app.domains.web_widget.presenters import sender_for_visitor
 
-        user_tokens = await self._user_tokens(conversation)
-        contact_tokens: list[str] = []
-        if conversation.contact_inbox is not None:
-            contact_tokens = await self._contact_inbox_tokens(
-                conversation.contact_inbox
-            )
-        all_tokens = list({*user_tokens, *contact_tokens})
-
-        # Determine the actor's token (User -> pubsub_token; Contact ->
-        # the contact_inbox pubsub_token). Contacts never trigger typing
-        # in 4b but Rails accepts it, so we mirror.
-        actor_token: str | None = None
-        if isinstance(user, _User):
-            actor_token = user.pubsub_token
-        elif conversation.contact_inbox is not None:
-            actor_token = conversation.contact_inbox.pubsub_token
-
-        if actor_token in all_tokens:
-            all_tokens = [t for t in all_tokens if t != actor_token]
-
+        typist = user if isinstance(user, User) else None
         payload = {
             "conversation": present_conversation(conversation),
             "user": _user_push_event_data(user) if user is not None else None,
             "is_private": bool(is_private),
         }
+        tokens = await self._user_tokens(conversation)
         await self._broadcast(
-            conversation.account_id, all_tokens, event_name, payload
+            conversation.account_id,
+            [t for t in tokens if typist is None or t != typist.pubsub_token],
+            event_name,
+            payload,
         )
+        if typist is not None and not is_private:
+            await self._publish(
+                await self._visitor_tokens(conversation),
+                event_name,
+                {"sender": sender_for_visitor(typist)},
+            )
 
     async def _first_reply_created(self, *, message: Message) -> None:
         conversation = message.conversation
@@ -284,18 +294,6 @@ class ActionCableListener:
         )
 
     # --------------------------------------------------------- token helpers
-    async def _conversation_tokens(
-        self, conversation: Conversation, *, include_contact: bool
-    ) -> list[str]:
-        """Mirror of ``user_tokens + contact_inbox_tokens`` merge used
-        for conversation_* + message_* broadcasts.
-        """
-        user_tokens = await self._user_tokens(conversation)
-        if not include_contact or conversation.contact_inbox is None:
-            return user_tokens
-        contact_tokens = await self._contact_inbox_tokens(conversation.contact_inbox)
-        return list({*user_tokens, *contact_tokens})
-
     async def _user_tokens(self, conversation: Conversation) -> list[str]:
         """Tokens for inbox members + account administrators.
 
@@ -345,21 +343,18 @@ class ActionCableListener:
             return [contact_inbox.pubsub_token] if contact_inbox.pubsub_token else []
         stmt = select(ContactInbox.pubsub_token).where(
             ContactInbox.contact_id == contact_inbox.contact_id,
+            # The business may have another site: its window isn't this chat.
+            ContactInbox.inbox_id == contact_inbox.inbox_id,
             ContactInbox.hmac_verified.is_(True),
         )
         rows = (await self._session.exec(stmt)).all()
         return [t for t in rows if t]
 
-    async def _contact_tokens(
-        self, conversation: Conversation, message: Message
-    ) -> list[str]:
-        """Mirror of ``contact_tokens(contact_inbox, message)`` — the
-        guard for MESSAGE_CREATED that drops contact delivery for
-        private + activity messages.
-        """
-        if message.private:
-            return []
-        if message.message_type == MESSAGE_TYPE_ACTIVITY:
+    async def _visitor_tokens(self, conversation: Conversation) -> list[str]:
+        """The visitor's windows, on a website chat. The contacts of the
+        other channels have a token too, but nobody listens on it."""
+        inbox = await self._session.get(Inbox, conversation.inbox_id)
+        if inbox is None or inbox.channel_type != CHANNEL_TYPE_WEB_WIDGET:
             return []
         if conversation.contact_inbox is None:
             return []
@@ -379,11 +374,16 @@ class ActionCableListener:
         Merges ``account_id`` + optional ``performer`` onto the payload,
         then publishes once per token.
         """
-        if not tokens:
-            return
         payload: dict[str, Any] = {**data, "account_id": account_id}
         if self._performer is not None:
             payload["performer"] = _user_push_event_data(self._performer)
+        await self._publish(tokens, event_name, payload)
+
+    async def _publish(
+        self, tokens: list[str], event_name: str, payload: dict[str, Any]
+    ) -> None:
+        if not tokens:
+            return
         # After the commit, as Rails' ``after_commit`` does: a browser that
         # refetches on this event must find the change in the database
         # (audit of 2026-11-26, H1). Dropped if it rolls back. With no

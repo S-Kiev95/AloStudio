@@ -4,7 +4,7 @@ export const settingsHours = {
   loadFailed: "No se pudo cargar el horario.",
   weekly: "Horario semanal",
   useHours: "Usar este horario en la bandeja",
-  useHoursHint: "La IA ofrece citas solo dentro de este horario, y la IA de voz lo usa para «fuera de horario» y para pasar llamadas en vivo.",
+  useHoursHint: "La IA ofrece citas solo dentro de este horario, la IA de voz lo usa para «fuera de horario» y para pasar llamadas en vivo, y el chat de tu web avisa cuando no hay nadie.",
   timezone: "Zona horaria",
   closed: "Cerrado",
   allDay: "24 horas",

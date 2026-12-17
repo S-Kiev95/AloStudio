@@ -27,6 +27,7 @@ export const apiErrors: Strings<typeof es> = {
   phoneTaken: "その電話番号はすでに使われています。",
   blank: "未入力: {field}。",
   taken: "{field} が同じものがすでにあります。",
+  invalidDomain: "「{domain}」はサイトのアドレスではありません。",
   missingFields: "必須の項目が入力されていません。",
   serverUnreachable: "サーバーに接続できませんでした。",
   noSession: "サーバーからセッション情報が返されませんでした。",

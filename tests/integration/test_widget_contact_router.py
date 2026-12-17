@@ -11,10 +11,10 @@ Coverage:
     resolves).
   * config returns the existing contact + a freshly-rotated token when
     the request carries a valid token.
-  * GET /contact returns the resolved contact; 404 without a token.
-  * PATCH /contact runs identify-style updates.
-  * POST /contact/set_user — HMAC required when ``hmac_mandatory`` is
-    on; rejects bad signatures.
+  * GET /contact returns the visitor's session; 404 without a token.
+  * PATCH /contact writes what they typed, without joining them to the
+    contact that already has it, or saying that there is one (F22).
+  * POST /contact/set_user — the business's signature always.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from sqlmodel import select
 from app.core.db import get_session
 from app.core.widget_token import decode_widget_token
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
-from app.domains.contacts.models import ContactInbox
+from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.main import app
 
@@ -79,11 +79,18 @@ async def _seed_widget(db_session, *, hmac_mandatory: bool = False):
     return owner, inbox, web_widget
 
 
+async def _contact(db_session, contact_id: int) -> Contact:
+    contact = await db_session.get(Contact, contact_id)
+    assert contact is not None
+    await db_session.refresh(contact)
+    return contact
+
+
 # ---------------------------------------------------------------------------
 # /widget/config
 # ---------------------------------------------------------------------------
 async def test_config_without_token_mints_contact(client, db_session):
-    _, _, ww = await _seed_widget(db_session)
+    _, inbox, ww = await _seed_widget(db_session)
     resp = await client.post(
         f"/api/v1/widget/config?website_token={ww.website_token}"
     )
@@ -93,14 +100,13 @@ async def test_config_without_token_mints_contact(client, db_session):
     assert "auth_token" in body
     decoded = decode_widget_token(body["auth_token"])
     assert decoded["source_id"]
-    assert decoded["inbox_id"] == body["inbox"]["id"]
-    # Contact was minted.
-    assert body["contact"]["id"]
-    assert body["contact"]["name"].startswith("visitor-")
-    # Inbox config exposes the widget palette + flags.
-    assert body["inbox"]["website_token"] == ww.website_token
-    assert body["inbox"]["widget_color"] == "#1f93ff"
-    assert body["inbox"]["feature_flags"]["attachments"] is True
+    assert decoded["inbox_id"] == inbox.id
+    # What the window needs to listen in real time.
+    assert body["pubsub_token"]
+    # Contact was minted, with a name that isn't taken for a real one.
+    contact = await _contact(db_session, body["contact"]["id"])
+    assert contact.name.startswith("Visitante ")
+    assert contact.is_unnamed
 
 
 async def test_config_with_valid_token_returns_existing_contact(
@@ -162,8 +168,8 @@ async def test_contact_show_returns_contact(client, db_session):
         headers={"X-Auth-Token": token},
     )
     assert resp.status_code == 200
-    body = resp.json()
-    assert body["id"] == cfg.json()["contact"]["id"]
+    # Only their session: the team may have written anything on the record.
+    assert resp.json()["contact"] == {"id": cfg.json()["contact"]["id"]}
 
 
 async def test_contact_update_writes_email_and_name(client, db_session):
@@ -178,12 +184,39 @@ async def test_contact_update_writes_email_and_name(client, db_session):
         headers={"X-Auth-Token": token},
     )
     assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["email"] == "alice@example.com"
-    # ``retain_original_contact_name=True`` → the placeholder
-    # "visitor-…" name is kept on the merge path. But this is a fresh
-    # contact (no merge target) so the new name lands.
-    assert body["name"] == "Alice"
+    contact = await _contact(db_session, cfg.json()["contact"]["id"])
+    assert contact.email == "alice@example.com"
+    assert contact.name == "Alice"
+    assert not contact.is_unnamed
+
+
+async def test_typing_an_email_is_not_being_its_owner(client, db_session):
+    """Chatwoot would merge the visitor into the contact that has the email,
+    and the team (or the AI) would then treat a stranger as that customer."""
+    owner, _, ww = await _seed_widget(db_session)
+    customer = Contact(
+        account_id=owner.account.id, name="Ana", email="Ana@Example.com", phone_number="+59899123456"
+    )
+    db_session.add(customer)
+    await db_session.flush()
+    cfg = await client.post(
+        f"/api/v1/widget/config?website_token={ww.website_token}"
+    )
+    visitor_id = cfg.json()["contact"]["id"]
+
+    resp = await client.patch(
+        f"/api/v1/widget/contact?website_token={ww.website_token}",
+        json={"email": "ana@example.com", "phone_number": "+598 99 123 456"},
+        headers={"X-Auth-Token": cfg.json()["auth_token"]},
+    )
+
+    # The same answer as with a new email: nothing tells it is taken.
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["contact"] == {"id": visitor_id}
+    visitor = await _contact(db_session, visitor_id)
+    assert visitor.email is None
+    assert visitor.phone_number is None
+    assert (await _contact(db_session, customer.id)).name == "Ana"
 
 
 # ---------------------------------------------------------------------------
@@ -197,9 +230,10 @@ def _hmac_for(hmac_token: str, identifier: str) -> str:
     ).hexdigest()
 
 
-async def test_set_user_succeeds_without_hmac_when_not_mandatory(
+async def test_set_user_needs_the_signature_even_when_not_mandatory(
     client, db_session
 ):
+    """Chatwoot accepts it; without one, anybody could say they are anybody."""
     _, _, ww = await _seed_widget(db_session, hmac_mandatory=False)
     cfg = await client.post(
         f"/api/v1/widget/config?website_token={ww.website_token}"
@@ -210,9 +244,9 @@ async def test_set_user_succeeds_without_hmac_when_not_mandatory(
         json={"identifier": "user-42", "name": "Bob"},
         headers={"X-Auth-Token": token},
     )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["identifier"] == "user-42"
+    assert resp.status_code == 401
+    contact = await _contact(db_session, cfg.json()["contact"]["id"])
+    assert contact.identifier is None
 
 
 async def test_set_user_rejects_bad_hmac(client, db_session):
@@ -249,9 +283,9 @@ async def test_set_user_succeeds_with_valid_hmac(client, db_session):
         headers={"X-Auth-Token": token},
     )
     assert resp.status_code == 200, resp.text
-    body = resp.json()
-    assert body["identifier"] == identifier
-    assert body["email"] == "alice@example.com"
+    contact = await _contact(db_session, resp.json()["contact"]["id"])
+    assert contact.identifier == identifier
+    assert contact.email == "alice@example.com"
 
     # ``hmac_verified`` flips to True on the contact_inbox row.
     decoded = decode_widget_token(token)
@@ -264,6 +298,34 @@ async def test_set_user_succeeds_with_valid_hmac(client, db_session):
     ).first()
     assert ci is not None
     assert ci.hmac_verified is True
+
+
+async def test_the_signed_identifier_joins_the_customer(client, db_session):
+    """Only what the business signed: the email beside it is the browser's."""
+    owner, _, ww = await _seed_widget(db_session)
+    customer = Contact(account_id=owner.account.id, name="Ana", identifier="user-42")
+    other = Contact(account_id=owner.account.id, name="Beto", email="beto@example.com")
+    db_session.add(customer)
+    db_session.add(other)
+    await db_session.flush()
+    cfg = await client.post(
+        f"/api/v1/widget/config?website_token={ww.website_token}"
+    )
+
+    resp = await client.post(
+        f"/api/v1/widget/contact/set_user?website_token={ww.website_token}",
+        json={
+            "identifier": "user-42",
+            "identifier_hash": _hmac_for(ww.hmac_token, "user-42"),
+            "email": "beto@example.com",
+        },
+        headers={"X-Auth-Token": cfg.json()["auth_token"]},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["contact"] == {"id": customer.id}
+    assert (await _contact(db_session, customer.id)).email is None
+    assert (await _contact(db_session, other.id)).name == "Beto"
 
 
 async def test_set_user_with_different_identifier_creates_new_session(
@@ -280,20 +342,24 @@ async def test_set_user_with_different_identifier_creates_new_session(
     # First identify call sets identifier to "alice".
     r1 = await client.post(
         f"/api/v1/widget/contact/set_user?website_token={ww.website_token}",
-        json={"identifier": "alice"},
+        json={"identifier": "alice", "identifier_hash": _hmac_for(ww.hmac_token, "alice")},
         headers={"X-Auth-Token": token},
     )
     assert r1.status_code == 200
-    first_contact_id = r1.json()["id"]
+    first_contact_id = r1.json()["contact"]["id"]
 
     # Second call with a DIFFERENT identifier — Rails spins a fresh
     # ContactInbox; the contact returned should have the new identifier
     # and (since no merge target exists) be a brand-new contact row.
     r2 = await client.post(
         f"/api/v1/widget/contact/set_user?website_token={ww.website_token}",
-        json={"identifier": "bob"},
+        json={"identifier": "bob", "identifier_hash": _hmac_for(ww.hmac_token, "bob")},
         headers={"X-Auth-Token": token},
     )
     assert r2.status_code == 200
-    assert r2.json()["identifier"] == "bob"
-    assert r2.json()["id"] != first_contact_id
+    assert r2.json()["contact"]["id"] != first_contact_id
+    assert (await _contact(db_session, r2.json()["contact"]["id"])).identifier == "bob"
+    # The token is the new session's: with the old one they would keep
+    # writing as the first user.
+    first = decode_widget_token(token)["source_id"]
+    assert decode_widget_token(r2.json()["auth_token"])["source_id"] != first

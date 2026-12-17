@@ -32,6 +32,24 @@ def test_csv_has_bom_header_and_escaping():
     assert lines[2] == "2,Beto,"
 
 
+def test_csv_escapes_what_a_spreadsheet_would_run_as_a_formula():
+    body = rows_to_csv(
+        ["respuesta", "edad", "telefono"],
+        [
+            ['=HYPERLINK("http://x","clic")', "-5", "+598 99 123 456"],
+            ["@SUM(A1)", "1,5", "-"],
+            ["+cmd|' /C calc'!A0", 7, "\t=1+1"],
+            ["normal = texto", -3, None],
+        ],
+    )
+    lines = body.decode("utf-8-sig").splitlines()
+    assert lines[1] == '"\'=HYPERLINK(""http://x"",""clic"")",-5,+598 99 123 456'
+    assert lines[2] == "'@SUM(A1),\"1,5\",'-"
+    assert lines[3] == "'+cmd|' /C calc'!A0,7,'\t=1+1"
+    # Text that only has an = inside, and real numbers, stay as they are.
+    assert lines[4] == "normal = texto,-3,"
+
+
 def test_xlsx_is_a_valid_single_sheet_workbook():
     body = rows_to_xlsx(
         "Reporte agent", ["ID", "Nombre"], [[7, "Ángela"], [8, "Beto"]]

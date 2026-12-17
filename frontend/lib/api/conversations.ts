@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useMemo } from "react";
 
 import { apiFetch } from "./fetcher";
 
@@ -94,6 +95,8 @@ export type Message = {
 export type ConversationMeta = {
   sender?: { id: number; name: string; thumbnail?: string } | null;
   channel?: string | null;
+  /** On a website's chat: a code proved their email. */
+  hmac_verified?: boolean | null;
   /** A bot assignee (``assignee_type`` ``AgentBot``) comes without a name. */
   assignee?: { id: number; name: string | null } | null;
   assignee_type?: "User" | "AgentBot" | null;
@@ -465,6 +468,42 @@ export function useSendMessage(accountId: string, displayId: number) {
       qc.invalidateQueries({ queryKey: ["conversation", accountId, displayId] });
     },
   });
+}
+
+const TYPING_REPEAT_MS = 10_000;
+const TYPING_PAUSE_MS = 5_000;
+
+/** Lets whoever writes from a website see that somebody is answering. Call
+ *  `key` as the team types; it stops on its own after a pause, or on leaving
+ *  the conversation. */
+export function useTypingNotice(accountId: string, displayId: number) {
+  const notice = useMemo(() => {
+    let toldAt = 0;
+    let pause: ReturnType<typeof setTimeout> | undefined;
+    function tell(typing_status: "on" | "off") {
+      // A courtesy: if it doesn't get there, nobody has to know.
+      apiFetch(`${base(accountId)}/${displayId}/toggle_typing_status`, {
+        method: "POST",
+        body: JSON.stringify({ typing_status }),
+      }).catch(() => {});
+    }
+    function stop() {
+      clearTimeout(pause);
+      if (toldAt) tell("off");
+      toldAt = 0;
+    }
+    function key() {
+      if (Date.now() - toldAt > TYPING_REPEAT_MS) {
+        toldAt = Date.now();
+        tell("on");
+      }
+      clearTimeout(pause);
+      pause = setTimeout(stop, TYPING_PAUSE_MS);
+    }
+    return { key, stop };
+  }, [accountId, displayId]);
+  useEffect(() => notice.stop, [notice]);
+  return notice;
 }
 
 /** Marks the conversation as seen by the team, so its unread badge goes

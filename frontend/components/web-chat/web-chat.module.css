@@ -1,0 +1,613 @@
+/*
+ * The window of a website chat (F22). By hand and not with Tailwind: it is
+ * drawn in two documents, its own page (which loads none of the panel's
+ * styles) and the panel's preview, and has to look the same in both.
+ *
+ * `--accent` is the customer's color and `--ink` what can be read over it,
+ * from the component; everything else stays neutral around them.
+ */
+
+.page {
+  display: grid;
+  /* Opened on its own, outside a site, it keeps the width of a window. */
+  grid-template-columns: minmax(0, 560px);
+  justify-content: center;
+  height: 100vh;
+  height: 100dvh;
+  background: #dfe2e7;
+}
+
+.window {
+  --surface: #fff;
+  --canvas: #f4f5f7;
+  --line: #e1e4e9;
+  --fg: #1a1e24;
+  --muted: #5a636e;
+  --danger: #b42318;
+
+  color-scheme: light;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--fg);
+  font: 400 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-align: left;
+}
+
+.window[data-theme="dark"] {
+  --surface: #1a1e24;
+  --canvas: #14171c;
+  --line: #333a44;
+  --fg: #eceef1;
+  --muted: #a3abb6;
+  --danger: #ff9b8f;
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  .window[data-theme="auto"] {
+    --surface: #1a1e24;
+    --canvas: #14171c;
+    --line: #333a44;
+    --fg: #eceef1;
+    --muted: #a3abb6;
+    --danger: #ff9b8f;
+
+    color-scheme: dark;
+  }
+}
+
+/* What the panel's page resets and the window's own doesn't. Without weight
+   (`:where`), so any rule below wins. */
+:where(.window) :where(*, *::before) {
+  box-sizing: border-box;
+}
+
+:where(.window) :where(h1, h2, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.window) :where(button, input, textarea) {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+:where(.window) :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.window) :where(svg) {
+  flex: none;
+}
+
+.window :is(button, a, input, .scroller):focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Header ------------------------------------------------------------- */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 68px;
+  padding: 12px 12px 12px 20px;
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.tagline {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.window .close:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .close:hover {
+    background: color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+}
+
+/* --- What was said ------------------------------------------------------ */
+.scroller {
+  display: flex;
+  /* Holds on to the end of the list as it grows. */
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--canvas);
+  scrollbar-color: var(--line) transparent;
+  scrollbar-width: thin;
+}
+
+.window .scroller:focus-visible {
+  outline-offset: -2px;
+}
+
+.thread {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin-bottom: auto;
+  padding: 6px 16px 18px;
+}
+
+.older {
+  align-self: center;
+  min-height: 36px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.day {
+  align-self: center;
+  margin-top: 22px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.day::first-letter {
+  text-transform: uppercase;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-start;
+  gap: 3px;
+  max-width: 86%;
+  margin-top: 3px;
+}
+
+.message.first {
+  margin-top: 14px;
+}
+
+.message.own {
+  align-items: flex-end;
+  align-self: flex-end;
+}
+
+.speaker {
+  padding-left: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.bubble {
+  max-width: 100%;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.first:not(.own) .bubble {
+  border-top-left-radius: 6px;
+}
+
+.own .bubble {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.first.own .bubble {
+  border-top-right-radius: 6px;
+}
+
+.bubble a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.foot {
+  padding: 1px 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.failure {
+  color: var(--danger);
+}
+
+.link {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.notice {
+  align-self: center;
+  max-width: 32ch;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.picture {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.picture img {
+  display: block;
+  /* Its place while it loads. */
+  min-width: 96px;
+  min-height: 72px;
+  max-width: 100%;
+  max-height: 260px;
+}
+
+.audio {
+  width: 260px;
+  max-width: 100%;
+}
+
+.video {
+  max-width: 100%;
+  max-height: 260px;
+  border-radius: 16px;
+}
+
+.file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.file span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+}
+
+.loading {
+  align-self: center;
+  margin-top: 12px;
+}
+
+.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: wait 1.2s ease-in-out infinite;
+}
+
+.dots i:nth-of-type(2) {
+  animation-delay: 0.16s;
+}
+
+.dots i:nth-of-type(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes wait {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots i {
+    animation: none;
+  }
+}
+
+/* --- Before the chat ---------------------------------------------------- */
+.intro {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 16px 16px 14px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.introTitle {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.introHint {
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.intro > .problem {
+  margin: 0;
+}
+
+.intro > .link {
+  align-self: center;
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.start[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
+.label {
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+
+.label small {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--canvas);
+  /* Under 16 px an iPhone zooms the whole page in. */
+  font-size: 16px;
+}
+
+.start {
+  flex: none;
+  min-height: 46px;
+  margin-top: 2px;
+  border-radius: 23px;
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* --- Writing ------------------------------------------------------------ */
+.composer {
+  flex: none;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.box {
+  display: flex;
+  align-items: flex-end;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--canvas);
+}
+
+.box:focus-within {
+  border-color: var(--fg);
+}
+
+.box textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 132px;
+  padding: 9px 6px 9px 14px;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 16px;
+  line-height: 22px;
+  resize: none;
+  scrollbar-width: thin;
+}
+
+.box .attach + input + textarea {
+  padding-left: 2px;
+}
+
+.box textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.attach,
+.send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.attach {
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .attach:hover {
+    color: var(--fg);
+  }
+}
+
+.send {
+  background: var(--accent);
+  color: var(--ink);
+  transition: opacity 0.15s;
+}
+
+.send:disabled {
+  background: none;
+  color: var(--muted);
+  cursor: default;
+}
+
+.problem {
+  margin-bottom: 8px;
+  color: var(--danger);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.chosen li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding-left: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13.5px;
+}
+
+.chosen li span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chosen li button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--muted);
+}
+
+/* --- Below -------------------------------------------------------------- */
+.footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 0 18px 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.footer .link {
+  min-height: 28px;
+  color: inherit;
+}
+
+/* Its own line, so the links don't move when there is one more. */
+.footer .wide {
+  flex: 1 0 100%;
+}
+
+/* On its side even when it is alone. */
+.footer .last {
+  margin-left: auto;
+}
+
+@media (hover: hover) {
+  .footer .link:hover {
+    color: var(--fg);
+  }
+}
+
+.choice {
+  display: flex;
+  gap: 16px;
+}
+
+.choice .link {
+  color: var(--fg);
+}

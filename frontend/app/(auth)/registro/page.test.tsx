@@ -58,7 +58,7 @@ function fillAndSubmit() {
   fireEvent.change(screen.getByLabelText(/Email/i), {
     target: { value: "ana@tiendasur.test" },
   });
-  fireEvent.change(screen.getByLabelText(/Contraseña/i), {
+  fireEvent.change(screen.getByLabelText(/Contraseña/i, { selector: "input" }), {
     target: { value: "secreto123" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));

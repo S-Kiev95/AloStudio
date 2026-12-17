@@ -1,0 +1,114 @@
+/**
+ * The visitor's side of the website chat (F22): `/api/v1/widget/*`, public,
+ * with the chat's token in the address and the visitor's in a header. Not
+ * `apiFetch`: that one is the panel's, and sends a 401 to the login.
+ */
+const API = `${process.env.NEXT_PUBLIC_API_BASE ?? "/api/backend"}/api/v1/widget`;
+
+export type ChatAttachment = {
+  id: number;
+  file_type: string;
+  name: string;
+  url: string;
+};
+
+export type ChatMessage = {
+  id: number;
+  content: string;
+  /** 0 is the visitor's own; any other, the business's. */
+  message_type: number;
+  created_at: number | null;
+  sender: { type: "ai" | "bot" | "agent"; name: string } | null;
+  attachments: ChatAttachment[];
+};
+
+export type ChatStatus = "open" | "resolved" | "pending" | "snoozed";
+export type ChatState = { status: ChatStatus; contact_last_seen_at: number | null };
+
+export type ChatSession = { auth_token: string; pubsub_token: string };
+export type ChatThread = {
+  meta: { pubsub_token: string; verified: boolean } & Partial<ChatState>;
+  payload: ChatMessage[];
+};
+export type UploadedFile = { external_url: string; name: string; file_type: string };
+export type VisitorDetails = Partial<Record<"name" | "email" | "phone_number", string>>;
+
+/** The thread comes in pages of this size. */
+export const PAGE_SIZE = 20;
+
+/** `status` 0: the request never got an answer. */
+export class ChatError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(code ?? `HTTP ${status}`);
+    this.name = "ChatError";
+  }
+}
+
+export type ChatApi = ReturnType<typeof chatApi>;
+
+export function chatApi(websiteToken: string) {
+  async function call<T>(
+    path: string,
+    { token, body, query = {} }: {
+      token?: string | null;
+      /** A POST with it; without it, a GET. */
+      body?: unknown;
+      query?: Record<string, string>;
+    },
+  ): Promise<T> {
+    const search = new URLSearchParams({ website_token: websiteToken, ...query });
+    const headers: Record<string, string> = {};
+    if (token) headers["X-Auth-Token"] = token;
+    const isForm = body instanceof FormData;
+    if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
+    let res: Response;
+    try {
+      res = await fetch(`${API}${path}?${search}`, {
+        method: body === undefined ? "GET" : "POST",
+        headers,
+        body: body === undefined || isForm ? (body as FormData | undefined) : JSON.stringify(body),
+      });
+    } catch {
+      throw new ChatError(0);
+    }
+    const answer = (await res.json().catch(() => null)) as { code?: string } | null;
+    if (!res.ok) throw new ChatError(res.status, answer?.code);
+    return answer as T;
+  }
+
+  return {
+    /** The visitor's session; a new visitor without a token that works. */
+    start: (token: string | null) => call<ChatSession>("/config", { token, body: {} }),
+    thread: (token: string, before?: number) =>
+      call<ChatThread>("/messages", {
+        token,
+        query: before === undefined ? {} : { before: String(before) },
+      }),
+    upload: (token: string, file: File) => {
+      const form = new FormData();
+      form.append("file", file);
+      return call<UploadedFile>("/uploads", { token, body: form });
+    },
+    send: (
+      token: string,
+      message: { content: string; referer_url: string; attachments: UploadedFile[] },
+      contact: VisitorDetails,
+    ) =>
+      call<ChatMessage & { conversation: ChatState }>("/messages", {
+        token,
+        body: { message, contact },
+      }),
+    /** Mails a code to that address; the answer goes back with it. */
+    requestCode: (token: string | null, email: string, locale: string) =>
+      call<{ challenge: string }>("/verification", { token, body: { email, locale } }),
+    /** The session of the address's owner; maybe not the one they had. */
+    confirmCode: (token: string | null, challenge: string, code: string) =>
+      call<ChatSession>("/verification/confirm", { token, body: { challenge, code } }),
+    seen: (token: string) =>
+      call<unknown>("/conversations/update_last_seen", { token, body: {} }),
+    end: (token: string) => call<unknown>("/conversations/toggle_status", { token, body: {} }),
+  };
+}

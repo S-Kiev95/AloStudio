@@ -38,11 +38,9 @@ export const channelCatalog: Strings<typeof es> = {
     smtpStarttls: "Sichere SMTP-Verbindung (STARTTLS)",
   },
   web: {
-    blurb: "Eingebetteter Chat für deine Website.",
-    siteUrl: "URL der Website",
-    welcomeTitle: "Begrüßungstitel",
-    welcomePlaceholder: "Hallo! 👋",
-    tagline: "Untertitel",
+    label: "Chat für deine Website",
+    blurb: "Ein Chat-Button auf deiner Website, in deiner Farbe und mit deinen Texten.",
+    siteUrl: "Adresse der Website",
   },
   api: {
     blurb: "Generischer Kanal über eine HTTP-API (optionaler ausgehender Webhook).",

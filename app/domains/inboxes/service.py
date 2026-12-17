@@ -1042,6 +1042,19 @@ _CHANNEL_EDITABLE_FIELDS: dict[str, tuple[str, ...]] = {
         "smtp_enable_ssl_tls",
         "smtp_enable_starttls_auto",
     ),
+    # The website chat (F22). The route checks them first: they end up on a
+    # public page (``web_widget.settings.clean_updates``).
+    CHANNEL_TYPE_WEB_WIDGET: (
+        "website_url",
+        "widget_color",
+        "welcome_title",
+        "welcome_tagline",
+        "pre_chat_form_enabled",
+        "pre_chat_form_options",
+        "allowed_domains",
+        "feature_flags",
+        "appearance",
+    ),
 }
 
 

@@ -60,6 +60,9 @@ def _present_target(target: PublicationTarget, channel: PublishingChannel | None
         "metrics_updated_at": _iso(target.metrics_updated_at),
         "metrics_error": target.metrics_error,
         "supports_comments": _supports_comments(target.network),
+        # Deleting the publication takes this target down from its network
+        # too; elsewhere the post stays up there.
+        "supports_delete": _supports_delete(target.network),
         # What went wrong after it was published (a YouTube thumbnail…).
         "warnings": list((target.extra or {}).get("warnings") or []),
     }
@@ -70,6 +73,13 @@ def _supports_comments(network: str) -> bool:
 
     adapter = adapter_for_network(network)
     return bool(adapter and adapter.supports_comments)
+
+
+def _supports_delete(network: str) -> bool:
+    from app.domains.publishing.adapters import adapter_for_network
+
+    adapter = adapter_for_network(network)
+    return bool(adapter and adapter.supports_delete)
 
 
 def present_publication(

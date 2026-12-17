@@ -13,6 +13,8 @@ Coverage:
   * GET /widget/messages: empty when no conversation, paginated otherwise.
   * update_last_seen, toggle_typing, toggle_status (with end_conversation
     flag gate).
+  * F22: what the visitor types about themselves, the limits of a message,
+    and an answer that carries only what their window shows.
 """
 
 from __future__ import annotations
@@ -25,12 +27,15 @@ from sqlmodel import select
 
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.contacts.models import Contact
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_RESOLVED,
+    MESSAGE_TYPE_ACTIVITY,
     MESSAGE_TYPE_INCOMING,
     Conversation,
     Message,
 )
+from app.domains.conversations.service import MessageBuilderParams, create_message
 from app.domains.inboxes.models import WebWidget
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.main import app
@@ -97,6 +102,26 @@ async def _bootstrap_widget(client, ww: WebWidget) -> str:
     return resp.json()["auth_token"]
 
 
+async def _say(client, ww: WebWidget, token: str, content: str = "hola", **payload):
+    return await client.post(
+        f"/api/v1/widget/messages?website_token={ww.website_token}",
+        json={"message": {"content": content}, **payload},
+        headers={"X-Auth-Token": token},
+    )
+
+
+async def _visitor(db_session) -> Contact:
+    newest = select(Contact).order_by(Contact.id.desc()).limit(1)
+    return (await db_session.exec(newest)).one()
+
+
+async def _activity(db_session) -> list[str]:
+    rows = await db_session.exec(
+        select(Message.content).where(Message.message_type == MESSAGE_TYPE_ACTIVITY)
+    )
+    return list(rows.all())
+
+
 # ---------------------------------------------------------------------------
 # /widget/conversations  (index)
 # ---------------------------------------------------------------------------
@@ -132,9 +157,8 @@ async def test_conversations_index_returns_last_conversation(
         headers={"X-Auth-Token": token},
     )
     assert resp.status_code == 200
-    body = resp.json()
-    assert body is not None
-    assert body["status"] == "open"
+    # Nothing else: not the labels, the assignee or the last private note.
+    assert resp.json() == {"status": "open", "contact_last_seen_at": None}
 
 
 # ---------------------------------------------------------------------------
@@ -154,8 +178,7 @@ async def test_messages_create_auto_creates_conversation(
             "message": {
                 "content": "Need help with billing",
                 "echo_id": "client-xyz",
-                "referer_url": "https://example.com/pricing",
-                "reply_to": 99,
+                "referer_url": "https://example.com/pricing?email=ana%40example.com#form",
             }
         },
         headers={"X-Auth-Token": token},
@@ -166,8 +189,7 @@ async def test_messages_create_auto_creates_conversation(
     assert body["echo_id"] == "client-xyz"
     # Wire ``message_type`` is the integer (incoming = 0).
     assert body["message_type"] == MESSAGE_TYPE_INCOMING
-    # ``content_attributes.in_reply_to`` carries through.
-    assert body["content_attributes"]["in_reply_to"] == 99
+    assert body["conversation"]["status"] == "open"
 
     # DB state: one conversation, one message, sender_type=Contact.
     conv = (
@@ -194,8 +216,81 @@ async def test_messages_create_auto_creates_conversation(
     )
     assert len(msgs) == 1
     assert msgs[0].sender_type == "Contact"
-    # Conversation carries the referer in additional_attributes.
+    # The page they wrote from, without what may be personal in its address;
+    # on the contact too, where the team sees how they arrived.
     assert (conv.additional_attributes or {}).get("referer") == "https://example.com/pricing"
+    contact = await db_session.get(Contact, conv.contact_id)
+    await db_session.refresh(contact)
+    assert (contact.source_channel, contact.source_detail) == ("web", "https://example.com/pricing")
+
+
+async def test_what_they_typed_before_the_chat_goes_on_their_record(client, db_session):
+    _, _, ww = await _seed_widget(db_session)
+    token = await _bootstrap_widget(client, ww)
+    resp = await _say(
+        client,
+        ww,
+        token,
+        contact={"name": " Ana  Pérez ", "email": "ANA@example.com", "phone_number": "+598 99 123 456"},
+    )
+    assert resp.status_code == 200, resp.text
+    contact = await _visitor(db_session)
+    assert (contact.name, contact.email, contact.phone_number) == (
+        "Ana Pérez",
+        "ana@example.com",
+        "+59899123456",
+    )
+    assert await _activity(db_session) == []
+
+
+async def test_what_could_not_be_saved_is_left_for_the_team(client, db_session):
+    """An email that is somebody else's and a phone without its country: the
+    team reads them in the conversation, the visitor is told nothing. The
+    same with an email that isn't one, which never stops the message."""
+    owner, _, ww = await _seed_widget(db_session)
+    db_session.add(Contact(account_id=owner.account.id, name="Ana", email="ana@example.com"))
+    await db_session.flush()
+    token = await _bootstrap_widget(client, ww)
+
+    resp = await _say(
+        client, ww, token, contact={"email": "ana@example.com", "phone_number": "099 123 456"}
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert "ana" not in resp.text.lower()
+    notes = await _activity(db_session)
+    assert len(notes) == 2
+    assert "ana@example.com" in notes[0] and "Ana (#" in notes[0]
+    assert "099 123 456" in notes[1]
+    thread = await client.get(
+        f"/api/v1/widget/messages?website_token={ww.website_token}",
+        headers={"X-Auth-Token": token},
+    )
+    assert [m["content"] for m in thread.json()["payload"]] == ["hola"]
+
+    resp = await _say(client, ww, token, "¿están?", contact={"email": "ana@"})
+    assert resp.status_code == 200, resp.text
+    assert "ana@." in (await _activity(db_session))[2]
+
+
+@pytest.mark.parametrize("content", ["", "   ", "\x00", "a" * 4001])
+async def test_an_empty_or_endless_message_is_refused(client, db_session, content):
+    _, _, ww = await _seed_widget(db_session)
+    token = await _bootstrap_widget(client, ww)
+    resp = await _say(client, ww, token, content)
+    assert resp.status_code == 422, resp.text
+    # Nor does it leave an empty conversation in the inbox.
+    assert (await db_session.exec(select(Conversation))).first() is None
+
+
+async def test_a_blocked_contact_cannot_write(client, db_session):
+    _, _, ww = await _seed_widget(db_session)
+    token = await _bootstrap_widget(client, ww)
+    contact = await _visitor(db_session)
+    contact.blocked = True
+    db_session.add(contact)
+    await db_session.flush()
+    assert (await _say(client, ww, token)).status_code == 403
 
 
 async def test_messages_create_appends_to_existing_conversation(
@@ -241,7 +336,9 @@ async def test_messages_index_empty_when_no_conversation(client, db_session):
     )
     assert resp.status_code == 200
     body = resp.json()
-    assert body == {"meta": {}, "payload": []}
+    assert body["payload"] == []
+    # The token to listen with and who they are; no conversation's state yet.
+    assert set(body["meta"]) == {"pubsub_token", "verified"}
 
 
 async def test_messages_index_returns_messages_oldest_first(
@@ -289,6 +386,35 @@ async def test_messages_index_hides_activity_lines(client, db_session):
     )
     assert resp.status_code == 200
     assert [m["content"] for m in resp.json()["payload"]] == ["hola"]
+
+
+async def test_the_thread_says_who_answered_and_nothing_else(client, db_session):
+    owner, _, ww = await _seed_widget(db_session)
+    owner.user.display_name = "Lucía"
+    db_session.add(owner.user)
+    token = await _bootstrap_widget(client, ww)
+    await _say(client, ww, token)
+    conv = (await db_session.exec(select(Conversation))).one()
+    for text, private in (("Ojo: es moroso", True), ("¡Hola! Contame", False)):
+        await create_message(
+            db_session,
+            conversation=conv,
+            params=MessageBuilderParams(content=text, private=private),
+            user_id=owner.user.id,
+        )
+
+    resp = await client.get(
+        f"/api/v1/widget/messages?website_token={ww.website_token}",
+        headers={"X-Auth-Token": token},
+    )
+
+    assert resp.status_code == 200, resp.text
+    assert "moroso" not in resp.text
+    assert owner.user.email not in resp.text
+    asked, answered = resp.json()["payload"]
+    assert asked["sender"] is None
+    assert answered["content"] == "¡Hola! Contame"
+    assert answered["sender"] == {"type": "agent", "name": "Lucía"}
 
 
 # ---------------------------------------------------------------------------
@@ -351,6 +477,12 @@ async def test_toggle_status_resolves_when_flag_enabled(
     conv = (await db_session.exec(select(Conversation))).first()
     assert conv is not None
     assert conv.status == CONVERSATION_STATUS_RESOLVED
+    # The team sees that it was the visitor who ended it.
+    assert len(await _activity(db_session)) == 1
+
+    # Writing again opens it.
+    again = await _say(client, ww, token, "una cosa más")
+    assert again.json()["conversation"]["status"] == "open"
 
 
 async def test_toggle_status_403_when_flag_disabled(client, db_session):
