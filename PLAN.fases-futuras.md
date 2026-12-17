@@ -865,22 +865,41 @@ cookies → idiomas de la landing → cookies y DPA si hacen falta.
 
 Idea del dueño (2026-12-16), por el botón de voz que ElevenLabs deja poner
 en cualquier web: que el cliente pegue una línea en la suya y sus visitantes
-hablen con AloStudio. La hace el agente A, en tres pasos.
+hablen con AloStudio. La hace el agente A, en cuatro pasos.
 
 **1. Chat de texto, en todos los planes.** Hecho (2026-12-16, rama
 `feat/chat-web`); estado y detalles en `PENDIENTES-POR-FASE.md`.
 
-**2. Voz en tiempo real, solo en Max.** El mismo botón ofrece hablar con la
+**2. Verificar quién es el visitante** (aprobado por el dueño el 2026-12-16,
+sin empezar). Hoy se lo reconoce solo en el mismo navegador, hasta 180 días
+desde el primer mensaje, y lo que escribe de sí mismo no prueba nada.
+- El visitante escribe su correo, recibe un código y lo pone en el chat.
+  Recién ahí se une a su ficha (o se crea) y recupera su charla en cualquier
+  dispositivo.
+- Códigos de un solo uso, que vencen pronto, con límite de intentos y de
+  envíos por correo y por dirección. La respuesta no debe revelar si ese
+  correo ya es de un cliente.
+- Más adelante, para webs con usuarios propios: que la web diga quién es,
+  con firma. El servidor ya lo acepta (`POST /widget/contact/set_user`);
+  falta la parte del botón.
+
+**3. Voz en tiempo real, solo en Max.** El mismo botón ofrece hablar con la
 IA de voz de la cuenta, con la animación Strands que ya está en la landing
 (`components/public/strands.tsx`). Contesta el proceso `app.voice` (F7, paso
 3), que hoy recibe las llamadas de WhatsApp: falta que acepte las que vienen
-de un navegador. Antes de empezar, decidir con el dueño:
-- El tope de minutos por plan y por visitante. Gemini cuesta US$ 0,02 a 0,03
-  por minuto y el botón es público: cualquiera puede llamar.
+de un navegador.
+- Solo para visitantes verificados (paso 2), con 4 o 5 minutos cada uno (idea
+  del dueño; la propuesta es 5 por día). A los anónimos se les ofrece
+  verificarse: borrando los datos del navegador tendrían minutos nuevos.
+- Gemini cuesta US$ 0,02 a 0,03 por minuto: 5 minutos son US$ 0,10 a 0,15.
+- La IA avisa cuando queda un minuto y después se sigue por escrito.
+
+Antes de empezar, decidir con el dueño:
+- El tope mensual de minutos por cuenta, además del de cada persona.
 - Qué pasa cuando la IA deriva a una persona: sonar en el panel como una
   llamada de WhatsApp, o seguir por escrito en el mismo chat.
 
-**3. Demo en nuestra landing.** Nuestro propio chat, con una IA que responde
+**4. Demo en nuestra landing.** Nuestro propio chat, con una IA que responde
 sobre AloStudio. Necesita una cuenta propia con la base de conocimiento
 cargada (la guía de ayuda sirve de punto de partida) y un tope de gasto.
 
