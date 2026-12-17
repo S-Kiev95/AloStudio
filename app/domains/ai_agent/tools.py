@@ -88,8 +88,8 @@ _READ_SPECS = [
     ),
     _spec(
         TOOL_PRODUCTS,
-        "Lista los productos y servicios activos del negocio, con precio. Con query "
-        "filtra por nombre o descripción.",
+        "Lista los productos y servicios activos del negocio, con precio. Con query van "
+        "primero los que más coinciden. Muestra hasta 20; total dice cuántos hay.",
         {"query": _TEXT},
         [],
     ),
@@ -314,17 +314,28 @@ async def _search_help_center(session: AsyncSession, run: ToolRun, args: dict[st
 
 
 async def _products(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
+    """The best matches first, but never only them: a model searches «*» or
+    the customer's whole sentence, and with nothing back it tells them there
+    is nothing (staging, 2026-12-17)."""
     from app.domains.products.models import Product
 
-    query = str(args.get("query") or "").strip()
-    stmt = select(Product).where(
-        Product.account_id == run.conversation.account_id, col(Product.enabled).is_(True)
-    )
-    if query:
-        pattern = f"%{query}%"
-        stmt = stmt.where(or_(col(Product.name).ilike(pattern), col(Product.description).ilike(pattern)))
-    rows = (await session.exec(stmt.order_by(col(Product.name)).limit(20))).all()
+    rows = (
+        await session.exec(
+            select(Product)
+            .where(
+                Product.account_id == run.conversation.account_id, col(Product.enabled).is_(True)
+            )
+            .order_by(col(Product.name))
+        )
+    ).all()
+    words = re.findall(r"\w{3,}", _folded(str(args.get("query") or "")))
+
+    def missing(product: Product) -> int:
+        text = _folded(f"{product.name} {product.description or ''}")
+        return sum(word not in text for word in words)
+
     return {
+        "total": len(rows),
         "products": [
             {
                 "name": p.name,
@@ -333,8 +344,8 @@ async def _products(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -
                 "currency": p.currency,
                 "url": p.url,
             }
-            for p in rows
-        ]
+            for p in sorted(rows, key=missing)[:20]
+        ],
     }
 
 

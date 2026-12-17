@@ -37,6 +37,7 @@ from app.domains.agent_bots.models import (
 from app.domains.agent_bots.service import detach_bot_from_inbox, update_bot
 from app.domains.ai_agent import service as ai
 from app.domains.ai_agent import tools as ai_tools
+from app.domains.ai_agent.gate import parse_config
 from app.domains.ai_agent.models import (
     STATUS_ANSWERED,
     STATUS_DISCARDED,
@@ -1329,6 +1330,37 @@ async def test_stage_moves_live_and_only_proposes_in_shadow(db_session, queued, 
     row2 = await db_session.get(ContactLifecycle, conv2.contact_id)
     assert row2 is None or row2.stage_key != "payment"
     assert ai.present_suggestion(shadow)["actions"][0].startswith("Etapa:")
+
+
+async def test_the_ai_sees_the_products_however_it_searches(db_session, queued, model):
+    """It searched «*» and told a visitor of a website that there was
+    nothing (staging, 2026-12-17)."""
+    owner, _h, _ib, bot, conv = await _held(db_session, "products")
+    run = ai_tools.ToolRun(conversation=conv, config=parse_config(bot.bot_config), live=True)
+
+    async def search(query: str) -> tuple[int, list[str]]:
+        found = await ai_tools.run_tool(db_session, run, "list_products", {"query": query})
+        return found["total"], [p["name"] for p in found["products"]]
+
+    def add(name: str, **fields: Any) -> None:
+        db_session.add(Product(account_id=owner.account.id, name=name, price=1, currency="UYU", **fields))
+
+    add("Café en grano")
+    add("Curso de Excel", description="Planillas y gráficos")
+    add("Descontinuado", enabled=False)
+    await db_session.flush()
+    for query in ("", "*", "zapatos"):
+        assert await search(query) == (2, ["Café en grano", "Curso de Excel"])
+    for query in ("¿Cuánto sale el curso de éxcel?", "graficos"):
+        assert (await search(query))[1][0] == "Curso de Excel"
+
+    # A long catalogue: twenty at a time, the one they ask for among them.
+    for i in range(30):
+        add(f"Artículo {i:02}")
+    add("Zumba")
+    await db_session.flush()
+    total, names = await search("zumba")
+    assert (total, len(names), names[0]) == (33, 20, "Zumba")
 
 
 async def test_a_product_said_loosely_is_found_and_a_miss_names_the_products(db_session):
