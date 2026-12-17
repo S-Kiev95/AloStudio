@@ -16,12 +16,13 @@ person who mistypes twice and then gets it right starts clean.
 
 Two decisions that matter more than the numbers:
 
-* **The address is only believed from our own proxy.** Browsers reach the
-  backend through the Next BFF on the same host, so every request arrives
-  from ``127.0.0.1``. Keying on that would put every visitor in one bucket
-  and let one attacker lock *everyone* out. So the client address comes
-  from ``X-Forwarded-For`` when — and only when — the peer is loopback;
-  when there is no real address, the per-address limit is skipped rather
+* **The address is only believed from our own proxies.** Browsers reach the
+  backend through the Next BFF on the same host, often with others in front
+  (nginx, Traefik in Docker), so every request arrives from ``127.0.0.1`` or
+  a private address. Keying on that would put every visitor in one bucket
+  and let one attacker lock *everyone* out. So the client address is the
+  last one in ``X-Forwarded-For`` that is not ours, and only when the peer
+  is; when there is no real address, the per-address limit is skipped rather
   than applied to the whole world. The per-account limit still holds.
 * **Fails open.** If Redis is down the login keeps working, with a
   warning in the log. Locking every user out because a cache is
@@ -38,6 +39,7 @@ import asyncio
 import hashlib
 import logging
 from dataclasses import dataclass
+from ipaddress import ip_address, ip_network
 
 from redis import asyncio as redis_asyncio
 from redis.exceptions import RedisError
@@ -51,7 +53,18 @@ WINDOW_SECONDS = 15 * 60
 EMAIL_LIMIT = 10
 IP_LIMIT = 30
 
-_LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+# Where our own proxies are: this host and the private networks around it.
+_OURS = tuple(
+    ip_network(net)
+    for net in (
+        "127.0.0.0/8",
+        "10.0.0.0/8",
+        "172.16.0.0/12",
+        "192.168.0.0/16",
+        "::1/128",
+        "fc00::/7",
+    )
+)
 
 # One client per event loop: an asyncio Redis connection belongs to the loop
 # that opened it, and reusing it from another (tests run one loop per test)
@@ -74,18 +87,26 @@ def _redis() -> redis_asyncio.Redis:
     return client
 
 
+def _is_ours(hop: str) -> bool:
+    try:
+        address = ip_address(hop)
+    except ValueError:
+        return hop == "localhost"
+    address = getattr(address, "ipv4_mapped", None) or address
+    return any(address in net for net in _OURS)
+
+
 def client_address(request: Request) -> str | None:
     """The visitor's address, or ``None`` when we cannot know it."""
-    peer = request.client.host if request.client else None
-    if peer in _LOOPBACK:
-        forwarded = request.headers.get("x-forwarded-for", "")
-        first = forwarded.split(",")[0].strip()
-        # A proxy that saw no real client forwards its own peer; loopback
-        # here is "unknown", not an address to key everybody on.
-        if not first or first in _LOOPBACK:
-            return None
-        return first
-    return peer
+    hops = request.headers.get("x-forwarded-for", "").split(",")
+    if request.client:
+        hops.append(request.client.host)
+    # From the nearest back: the first one that isn't ours is who reached our
+    # proxies. Whatever comes before it, they may have written themselves.
+    for hop in reversed(hops):
+        if (hop := hop.strip()) and not _is_ours(hop):
+            return hop
+    return None
 
 
 def _keys(email: str, address: str | None) -> list[tuple[str, int]]:

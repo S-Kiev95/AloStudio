@@ -15,6 +15,7 @@ from collections.abc import AsyncIterator
 import pytest
 from httpx import ASGITransport, AsyncClient
 from redis import asyncio as redis_asyncio
+from starlette.requests import Request
 
 from app.core import throttle
 from app.core.config import get_settings
@@ -149,6 +150,30 @@ async def test_the_proxy_address_is_never_a_bucket(client, monkeypatch, xff):
     for i in range(6):
         resp = await _sign_in(client, f"n{i}@y.example.com", "x", xff=xff)
         assert resp.status_code == 401, f"intento {i} con xff={xff!r}"
+
+
+@pytest.mark.parametrize(
+    ("peer", "xff", "visitor"),
+    [
+        # One proxy on this host.
+        ("127.0.0.1", "203.0.113.7", "203.0.113.7"),
+        # Traefik in Docker in front of it: uvicorn gives Traefik as the peer.
+        ("172.18.0.6", "203.0.113.7, 172.18.0.6", "203.0.113.7"),
+        ("::ffff:127.0.0.1", "2001:db8::7, ::ffff:172.18.0.6", "2001:db8::7"),
+        # What the visitor sends comes before what our proxy saw.
+        ("172.18.0.6", "198.51.100.9, 203.0.113.7, 172.18.0.6", "203.0.113.7"),
+        # Who reaches us directly isn't believed.
+        ("203.0.113.7", "198.51.100.9", "203.0.113.7"),
+        ("172.18.0.6", "172.18.0.6", None),
+    ],
+)
+async def test_the_visitor_is_the_last_address_that_is_not_ours(peer, xff, visitor):
+    scope = {
+        "type": "http",
+        "client": (peer, 0),
+        "headers": [(b"x-forwarded-for", xff.encode())],
+    }
+    assert throttle.client_address(Request(scope)) == visitor
 
 
 async def test_with_redis_down_the_login_still_works(client, user, monkeypatch):
