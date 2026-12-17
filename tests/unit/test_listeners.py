@@ -7,7 +7,8 @@ Goals:
     ``performer`` block onto every payload — the two non-trivial
     invariants the Ruby listener enforces.
   * Verify the message-created path drops contact tokens for private
-    + activity messages (Chatwoot's ``contact_tokens(...)`` guard).
+    + activity messages (Chatwoot's ``contact_tokens(...)`` guard), and
+    that the visitor of a website gets a payload of their own (F22).
 
 We patch the broadcaster to a recording stub. Token-resolution queries
 that hit the DB are out of scope for unit tests — the listener is given
@@ -30,10 +31,12 @@ from app.domains.conversations.listeners import (
     ActionCableListener,
 )
 from app.domains.conversations.models import (
+    CONTENT_TYPE_TEXT,
     MESSAGE_TYPE_ACTIVITY,
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
 )
+from app.domains.inboxes.models import CHANNEL_TYPE_WEB_WIDGET, CHANNEL_TYPE_WHATSAPP
 
 pytestmark = pytest.mark.unit
 
@@ -166,11 +169,18 @@ class _StubSession:
     ``_message_created`` refreshes ``message.attachments`` before handing the
     message to the sync presenter (a lazy-load would raise MissingGreenlet on
     a real AsyncSession). These tests drive the listener with SimpleNamespace
-    fakes, so the refresh just needs to be an awaitable no-op.
+    fakes, so the refresh just needs to be an awaitable no-op. The inbox says
+    whether a visitor may be listening: only on a website's.
     """
+
+    def __init__(self, channel_type: str = CHANNEL_TYPE_WEB_WIDGET) -> None:
+        self._channel_type = channel_type
 
     async def refresh(self, _obj: Any, _attrs: list[str] | None = None) -> None:
         return None
+
+    async def get(self, _model: Any, _id: Any) -> Any:
+        return SimpleNamespace(channel_type=self._channel_type)
 
 
 async def _stub_token_resolvers(
@@ -261,33 +271,50 @@ async def test_message_created_excludes_contact_for_activity_message() -> None:
     assert channels == ["agent_t"]
 
 
-async def test_message_created_includes_contact_for_normal_message() -> None:
+@pytest.mark.parametrize("channel_type", [CHANNEL_TYPE_WEB_WIDGET, CHANNEL_TYPE_WHATSAPP])
+async def test_message_created_tells_the_visitor_apart(
+    monkeypatch: pytest.MonkeyPatch, channel_type: str
+) -> None:
+    """The team gets Chatwoot's payload and the visitor one of their own;
+    on the other channels nobody listens on the contact's token."""
     bc = _RecBroadcaster()
-    listener = ActionCableListener(session=_StubSession(), broadcaster=bc)
+    listener = ActionCableListener(session=_StubSession(channel_type), broadcaster=bc)  # type: ignore[arg-type]
     await _stub_token_resolvers(
         listener, user_tokens=["agent_t"], contact_inbox_tokens=["contact_t"]
+    )
+    monkeypatch.setattr(
+        "app.domains.conversations.listeners.present_message_push_event",
+        lambda m: {"id": 9, "conversation": {"labels": ["moroso"]}},
     )
 
     contact_inbox = SimpleNamespace(pubsub_token="contact_t", hmac_verified=False)
     conv = SimpleNamespace(account_id=1, inbox_id=2, contact_inbox=contact_inbox)
     msg = SimpleNamespace(
+        id=9,
         conversation=conv,
         account_id=1,
         private=False,
         message_type=MESSAGE_TYPE_INCOMING,
+        content_type=CONTENT_TYPE_TEXT,
+        content="hola",
+        created_at=None,
+        sender_type="Contact",
+        sender_id=5,
+        attachments=[],
     )
 
-    import app.domains.conversations.listeners as listeners_mod
+    await listener.dispatch(ev.MESSAGE_CREATED, message=msg)
 
-    listeners_mod.present_message_push_event = lambda m: {"id": 9}  # type: ignore[assignment]
-    try:
-        await listener.dispatch(ev.MESSAGE_CREATED, message=msg)
-    finally:
-        from app.domains.conversations.presenters import (
-            present_message_push_event as real_presenter,
-        )
-        listeners_mod.present_message_push_event = real_presenter  # type: ignore[assignment]
-
-    assert len(bc.calls) == 1
-    channels, _event, _payload = bc.calls[0]
-    assert sorted(channels) == ["agent_t", "contact_t"]
+    sent = {channels[0]: payload for channels, _event, payload in bc.calls}
+    assert sent["agent_t"]["account_id"] == 1
+    if channel_type == CHANNEL_TYPE_WHATSAPP:
+        assert list(sent) == ["agent_t"]
+        return
+    assert sent["contact_t"] == {
+        "id": 9,
+        "content": "hola",
+        "message_type": MESSAGE_TYPE_INCOMING,
+        "created_at": None,
+        "sender": None,
+        "attachments": [],
+    }

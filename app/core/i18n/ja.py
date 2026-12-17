@@ -352,4 +352,8 @@ MESSAGES: dict[str, str] = {
     "notif.health.unlimited": "1日あたり新規連絡先 無制限",
     "scheduled_messages.activity.window_closed": "予約メッセージは送信されませんでした：お客様の最後のメッセージから24時間が過ぎ、WhatsApp では承認済みのテンプレートしか送れません",
     "scheduled_messages.activity.send_failed": "予約メッセージを送信できませんでした",
+    "web_chat.visitor": "訪問者 {code}",
+    "web_chat.note.phone": "ウェブサイトのチャットでこの電話番号が入力されました: {phone}。国番号がないため、連絡先には保存していません。",
+    "web_chat.note.email": "ウェブサイトのチャットでこのメールアドレスが入力されました: {email}。有効なアドレスではないようなので、連絡先には保存していません。",
+    "web_chat.note.taken": "{value} と入力しましたが、これはすでに別の連絡先のものです: {contact}。同一人物かどうか確認されていないため、統合していません。",
 }

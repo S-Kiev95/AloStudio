@@ -350,4 +350,8 @@ MESSAGES: dict[str, str] = {
     "notif.health.unlimited": "하루 신규 연락처 무제한",
     "scheduled_messages.activity.window_closed": "예약 메시지가 전송되지 않았습니다: 고객의 마지막 메시지 후 24시간이 지나 WhatsApp에서는 승인된 템플릿만 보낼 수 있습니다",
     "scheduled_messages.activity.send_failed": "예약 메시지를 보내지 못했습니다",
+    "web_chat.visitor": "방문자 {code}",
+    "web_chat.note.phone": "웹사이트 채팅에 이 전화번호를 남겼습니다: {phone}. 국가 번호가 없어 연락처에 저장하지 않았습니다.",
+    "web_chat.note.email": "웹사이트 채팅에 이 이메일을 남겼습니다: {email}. 올바른 주소가 아닌 것 같아 연락처에 저장하지 않았습니다.",
+    "web_chat.note.taken": "{value}을(를) 입력했는데, 이미 다른 연락처의 정보입니다: {contact}. 같은 사람인지 확인되지 않아 합치지 않았습니다.",
 }

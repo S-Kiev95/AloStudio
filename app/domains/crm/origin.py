@@ -72,6 +72,9 @@ async def stamp_from_conversation(
     contact.source_channel = channel_code(channel_type)
     contact.source_conversation_id = conversation.id
     contact.source_at = datetime.now(UTC)
+    if channel_type == CHANNEL_TYPE_WEB_WIDGET:
+        # The page of the website they wrote from (F22).
+        contact.source_detail = (conversation.additional_attributes or {}).get("referer")
     if conversation.ad_id or conversation.ad_source:
         _apply_ad(contact, conversation)
     session.add(contact)

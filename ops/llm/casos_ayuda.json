@@ -23,6 +23,7 @@
   {"q": "como cambio de cuenta", "screens": ["inicio", "ninguna"], "words": ["selector"]},
   {"q": "como agrego una etapa nueva", "page": "/accounts/1/settings/lifecycle", "screens": ["ajustes_etapas"], "words": ["Agregar etapa"]},
   {"q": "como hago que la IA me corrija lo que escribo", "screens": ["bandeja", "ajustes_instalacion"], "words": ["IA"]},
+  {"q": "como pongo un chat en mi pagina web", "screens": ["ajustes_bandejas"], "words": ["Agregar canal"]},
   {"q": "como exporto los contactos a excel", "known": false},
   {"q": "como borro mi cuenta de AloStudio", "known": false},
   {"q": "como activo la verificacion en dos pasos", "known": false},

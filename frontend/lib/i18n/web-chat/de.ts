@@ -1,0 +1,46 @@
+import type { WebChatText } from "./es";
+
+export const de: WebChatText = {
+  open: "Chat öffnen",
+  openUnread: "Chat öffnen ({count} ungelesen)",
+  close: "Chat schließen",
+
+  greeting: "Hallo! Wie können wir helfen?",
+  away: "Im Moment ist niemand erreichbar. Nachrichten bleiben gespeichert, und wir antworten, sobald wir zurück sind.",
+  aiNotice: "Hier antwortet ein KI-Assistent",
+  aiName: "{name} · KI-Assistent",
+  me: "Ich",
+  thread: "Unterhaltung",
+  older: "Frühere Nachrichten anzeigen",
+  typing: "{name} schreibt…",
+  answering: "Schreibt…",
+
+  write: "Nachricht schreiben",
+  send: "Senden",
+  attach: "Dateien anhängen",
+  removeFile: "{name} entfernen",
+  sending: "Wird gesendet…",
+  failed: "Senden fehlgeschlagen.",
+  retry: "Erneut versuchen",
+  discard: "Verwerfen",
+  tooMany: "Das sind viele Nachrichten hintereinander. Bitte einen Moment warten.",
+  notAllowed: "In diesem Chat kann nicht geschrieben werden.",
+  tooManyFiles: "Pro Nachricht sind bis zu 5 Dateien möglich.",
+  fileTooLarge: "{name}: Die Datei ist größer als 10 MB.",
+  fileType: "{name}: Dieser Dateityp kann nicht gesendet werden.",
+
+  formTitle: "Bevor es losgeht",
+  name: "Name",
+  email: "E-Mail",
+  emailHint: "name@beispiel.com",
+  phone: "Telefon",
+  phoneHint: "Mit Landesvorwahl: +49 151 23456789",
+  optional: "optional",
+  start: "Starten",
+
+  end: "Chat beenden",
+  endConfirm: "Chat beenden?",
+  endYes: "Beenden",
+  endNo: "Weiter chatten",
+  ended: "Der Chat ist beendet. Eine neue Nachricht setzt ihn fort.",
+};

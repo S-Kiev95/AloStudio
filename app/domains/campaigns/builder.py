@@ -150,7 +150,7 @@ _TOKEN = re.compile(r"\{(nombre|primer_nombre|telefono|email)(?:\|([^{}]*))?\}")
 def _names(contact: Contact | None) -> dict[str, str]:
     if contact is None:
         return {}
-    full = (contact.name or "").strip()
+    full = "" if contact.is_unnamed else (contact.name or "").strip()
     return {
         "nombre": full,
         "primer_nombre": full.split(" ")[0] if full else "",

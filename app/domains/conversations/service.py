@@ -1061,7 +1061,7 @@ async def _enforce_flooding_cap(
     if count >= CONVERSATION_MESSAGE_PER_MINUTE_LIMIT:
         raise ChatwootHTTPException(
             status_code=422,
-            detail={"message": "Too many messages"},
+            detail={"message": "Too many messages", "code": "too_many_messages"},
         )
 
 

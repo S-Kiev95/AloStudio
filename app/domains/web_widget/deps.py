@@ -28,6 +28,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.errors import ChatwootHTTPException
 from app.core.widget_token import decode_widget_token
+from app.domains.billing.service import has_paid_access
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.inboxes.models import (
     CHANNEL_TYPE_WEB_WIDGET,
@@ -78,10 +79,10 @@ async def _resolve_web_widget(
             )
         )
     ).first()
-    if inbox is None:
-        # Defensive — Rails relies on the inverse association, which
-        # would surface as ``NoMethodError on nil`` if missing. We
-        # collapse to the same 404 shape.
+    # Without an inbox, Rails would surface a ``NoMethodError on nil``; we
+    # collapse to the same 404 shape. An account that stopped paying has no
+    # chat on its site either: nobody could read what is written there.
+    if inbox is None or not await has_paid_access(session, inbox.account_id):
         raise ChatwootHTTPException(
             status_code=404,
             detail={"error": "web widget does not exist"},

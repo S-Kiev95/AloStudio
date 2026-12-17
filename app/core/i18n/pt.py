@@ -354,4 +354,8 @@ MESSAGES: dict[str, str] = {
     "notif.health.unlimited": "novos contatos ilimitados por dia",
     "scheduled_messages.activity.window_closed": "Uma mensagem agendada não foi enviada: passaram 24 horas desde a última mensagem do cliente e o WhatsApp só aceita modelos aprovados",
     "scheduled_messages.activity.send_failed": "Não foi possível enviar uma mensagem agendada",
+    "web_chat.visitor": "Visitante {code}",
+    "web_chat.note.phone": "Deixou este telefone no chat do site: {phone}. Falta o código do país, por isso não foi salvo no contato.",
+    "web_chat.note.email": "Deixou este email no chat do site: {email}. Não parece um endereço válido, por isso não foi salvo no contato.",
+    "web_chat.note.taken": "Escreveu {value}, que já pertence a outro contato: {contact}. Não juntamos os dois porque ninguém confirmou que é a mesma pessoa.",
 }

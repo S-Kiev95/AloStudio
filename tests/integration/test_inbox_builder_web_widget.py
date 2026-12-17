@@ -72,7 +72,7 @@ async def test_creates_web_widget_channel_with_defaults(db_session):
     assert ww.hmac_token and len(ww.hmac_token) >= 8
     assert ww.website_token != ww.hmac_token
     # Default colour + flags + pre-chat form options shipped.
-    assert ww.widget_color == "#1f93ff"
+    assert ww.widget_color == "#2f5bf0"
     assert ww.feature_flags == 7  # attachments + emoji + end_conversation
     assert ww.attachments is True
     assert ww.emoji_picker is True

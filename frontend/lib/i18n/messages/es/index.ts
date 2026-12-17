@@ -47,6 +47,7 @@ import { guardian } from "./guardian";
 import { settingsEmailTpl } from "./settingsEmailTpl";
 import { settingsAutomation } from "./settingsAutomation";
 import { settingsInboxes } from "./settingsInboxes";
+import { settingsWebChat } from "./settingsWebChat";
 import { settingsWebhooks } from "./settingsWebhooks";
 import { settingsNotif } from "./settingsNotif";
 import { settingsMcp } from "./settingsMcp";
@@ -126,6 +127,7 @@ export const es = {
   settingsEmailTpl,
   settingsAutomation,
   settingsInboxes,
+  settingsWebChat,
   settingsWebhooks,
   settingsNotif,
   settingsMcp,

@@ -24,6 +24,7 @@ export const apiErrors = {
   phoneTaken: "Ese número de teléfono ya está en uso.",
   blank: "Falta completar: {field}.",
   taken: "Ya hay otro con ese valor en {field}.",
+  invalidDomain: "«{domain}» no es la dirección de una web.",
   missingFields: "Faltan datos obligatorios.",
   serverUnreachable: "No se pudo contactar el servidor.",
   noSession: "El servidor no devolvió credenciales de sesión.",

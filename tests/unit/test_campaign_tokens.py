@@ -1,12 +1,11 @@
 """Contact tokens in campaign messages and template variables."""
 
-from types import SimpleNamespace
-
 from app.domains.campaigns.builder import _fill, _fill_params, _names
+from app.domains.contacts.models import Contact
 
 
-def _contact(name="Juan Pérez", phone="+59899123456", email="juan@example.com"):
-    return SimpleNamespace(name=name, phone_number=phone, email=email)
+def _contact(name="Juan Pérez", phone="+59899123456", email="juan@example.com", **more):
+    return Contact(name=name, phone_number=phone, email=email, **more)
 
 
 def test_tokens_take_the_contact_data():
@@ -21,6 +20,12 @@ def test_fallback_when_the_contact_has_no_such_data():
     assert _fill("{email|sin correo}", names) == "sin correo"
     # With data, the fallback is ignored.
     assert _fill("Hola {primer_nombre|estudiante}", _names(_contact())) == "Hola Juan"
+
+
+def test_the_name_the_website_chat_made_up_is_not_a_name():
+    made_up = "Visitante 4F2A"
+    visitor = _contact(name=made_up, additional_attributes={"placeholder_name": made_up})
+    assert _fill("Hola {primer_nombre|estudiante}", _names(visitor)) == "Hola estudiante"
 
 
 def test_unknown_or_double_braces_stay_as_text():

@@ -250,6 +250,13 @@ class Contact(TimestampMixin, table=True):
     def contact_type_str(self) -> str:
         return contact_type_to_str(self.contact_type)
 
+    @property
+    def is_unnamed(self) -> bool:
+        """Nobody knows their name yet: empty, or the «Visitante 4F2A» the
+        website chat gave them so the team can tell them apart (F22)."""
+        name = (self.name or "").strip()
+        return not name or name == (self.additional_attributes or {}).get("placeholder_name")
+
 
 # =========================================================================
 # ContactInbox

@@ -1,0 +1,46 @@
+import type { WebChatText } from "./es";
+
+export const ko: WebChatText = {
+  open: "채팅 열기",
+  openUnread: "채팅 열기(읽지 않음 {count}개)",
+  close: "채팅 닫기",
+
+  greeting: "안녕하세요! 무엇을 도와드릴까요?",
+  away: "지금은 응답할 수 있는 담당자가 없습니다. 메시지는 저장되며 돌아오는 대로 답변드리겠습니다.",
+  aiNotice: "AI 어시스턴트가 답변합니다",
+  aiName: "{name} · AI 어시스턴트",
+  me: "나",
+  thread: "대화",
+  older: "이전 메시지 보기",
+  typing: "{name} 님이 입력 중…",
+  answering: "입력 중…",
+
+  write: "메시지 입력",
+  send: "보내기",
+  attach: "파일 첨부",
+  removeFile: "{name} 제거",
+  sending: "보내는 중…",
+  failed: "보내지 못했습니다.",
+  retry: "다시 시도",
+  discard: "삭제",
+  tooMany: "메시지를 연달아 많이 보냈습니다. 잠시 기다려 주세요.",
+  notAllowed: "이 채팅에는 메시지를 쓸 수 없습니다.",
+  tooManyFiles: "메시지 하나에 파일을 5개까지 보낼 수 있습니다.",
+  fileTooLarge: "{name}: 파일이 10MB를 넘습니다.",
+  fileType: "{name}: 이 형식의 파일은 보낼 수 없습니다.",
+
+  formTitle: "시작하기 전에",
+  name: "이름",
+  email: "이메일",
+  emailHint: "name@example.com",
+  phone: "전화번호",
+  phoneHint: "국가 번호 포함: +82 10 1234 5678",
+  optional: "선택 사항",
+  start: "시작하기",
+
+  end: "채팅 종료",
+  endConfirm: "채팅을 종료할까요?",
+  endYes: "종료",
+  endNo: "계속하기",
+  ended: "채팅이 종료되었습니다. 메시지를 보내면 다시 이어집니다.",
+};

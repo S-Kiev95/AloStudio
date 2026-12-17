@@ -26,7 +26,7 @@ Notable omissions (deferred):
 """
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import (
     BigInteger,
@@ -154,7 +154,8 @@ WEB_WIDGET_DEFAULT_PRE_CHAT_FORM_OPTIONS: dict[str, Any] = {
 WEB_WIDGET_DEFAULT_FEATURE_FLAGS = 7
 
 # ``widget_color`` default Chatwoot ships.
-WEB_WIDGET_DEFAULT_COLOR = "#1f93ff"
+# AloStudio's blue. Chatwoot's (#1f93ff) is too light for white text.
+WEB_WIDGET_DEFAULT_COLOR = "#2f5bf0"
 
 
 def sender_name_type_to_str(value: int) -> str:
@@ -330,13 +331,21 @@ class WebWidget(TimestampMixin, table=True):
         default="",
         sa_column=Column(Text, nullable=True, server_default=""),
     )
+    # F22: the button's side and text, the chat's language and theme. Not
+    # Chatwoot's; read it through ``web_widget.settings.appearance``.
+    appearance: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(JSONB, nullable=False, server_default="{}"),
+    )
 
     # FlagShihTzu bit positions (1-indexed, matching the Ruby ``has_flags``).
-    _FLAG_ATTACHMENTS = 1
-    _FLAG_EMOJI_PICKER = 2
-    _FLAG_END_CONVERSATION = 3
-    _FLAG_USE_INBOX_AVATAR_FOR_BOT = 4
-    _FLAG_ALLOW_MOBILE_WEBVIEW = 5
+    # ``ClassVar``: without it they are pydantic private attributes, which an
+    # object read from the database doesn't have.
+    _FLAG_ATTACHMENTS: ClassVar[int] = 1
+    _FLAG_EMOJI_PICKER: ClassVar[int] = 2
+    _FLAG_END_CONVERSATION: ClassVar[int] = 3
+    _FLAG_USE_INBOX_AVATAR_FOR_BOT: ClassVar[int] = 4
+    _FLAG_ALLOW_MOBILE_WEBVIEW: ClassVar[int] = 5
 
     def feature_flag(self, position: int) -> bool:
         """Read flag at 1-indexed bit position (mirrors FlagShihTzu)."""

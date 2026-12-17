@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-11.
+Última actualización: 2026-12-16.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -56,6 +56,8 @@ el estado y lo que queda.
 > quedó en `frontend/.next-anterior`. Respaldo
 > `~/backups/alostudio-antes-estetica-20261215-0034.dump`. La prueba
 > `app/dev/iconos` ya fallaba en la rama de CTC antes de este cambio.
+> **2026-12-16 (con el OK del dueño):** en CTC el panel ya no se ensancha en
+> el celular (`45076fcb` en la misma rama; develop `a7aab175`).
 
 ## Reparto entre los dos agentes
 
@@ -245,6 +247,7 @@ anota en esta sección y lo decide el dueño.
 | F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. **Paso 7 (2026-12-05, en develop y staging):** las consultas se borran a los 12 meses, y Ajustes → Exportar datos arma un ZIP con una planilla por tabla de la cuenta (y los archivos si se piden), para administradores y también sin plan pago; se descarga 7 días. Probado en staging con y sin archivos (Demo Co: 59 tablas y 179 archivos). Falta: cargar los topes en los productos de Polar producción. Tesseract instalado en staging; en CTC falta al llevarlo. Plan en `PLAN.fases-futuras.md` |
 | F20 Encuestas y sorteos | A | Idea del dueño (2026-12-08); la toma el agente A (2026-12-11). **Encuestas con botones en develop y staging (2026-12-12, merge `22cc5ac`, migración `e7a9c1d3f5b7`, respaldo `~/backups/alostudio-antes-encuestas-20261212-0330.dump`):** una pregunta con 2 a 10 opciones que sale en el chat de WhatsApp como botones (hasta 3) o lista (más de 3), botón «Encuesta» en la bandeja, la respuesta de cada contacto guardada (una por encuesta; si contesta de nuevo la reemplaza) y, si se pide, copiada a un atributo del contacto; página Campañas → Encuestas con resultados, quién contestó y exportación CSV/Excel (solo administradores); herramientas MCP `list_polls` y `get_poll_results` (desde el 2026-12-13, `list_surveys` y `get_survey_results`, compartidas con los formularios); en la exportación de datos de la cuenta; migración `e7a9c1d3f5b7`. Probada con Meta real el 2026-12-13 (bandeja 1 de staging, celular del dueño): llegaron los 3 botones, al tocar «Inglés» quedó la respuesta, el mensaje en el chat y el atributo del contacto. **Segunda parte en develop y staging (2026-12-12, merge `6da0503b`, sin migración, respaldo `~/backups/alostudio-antes-encuestas-plantilla-20261212-0349.dump`) Plantilla de prueba para probarla: `prueba_encuesta_cursos` (bandeja 1 de staging, cuenta de prueba de Skiev Dev, MARKETING, es), con botones Excel, Inglés y Programación, los mismos de la encuesta de prueba 1; Meta la aprobó el 2026-12-13. Para mandarla falta la tarjeta vigente en Skiev Dev (Meta frena las plantillas por el error de pago 141006).:** fuera de las 24 h, una campaña de WhatsApp lleva la encuesta en su plantilla si sus botones de respuesta rápida son las opciones (mismo orden); cada botón sale con su payload y el toque queda como respuesta; el formulario de campañas ofrece las encuestas que coinciden o crear una con esos botones; `create_campaign` del MCP acepta `poll_id` y `list_whatsapp_templates` muestra los botones. Falta: probar con Meta real (las plantillas necesitan la tarjeta de Skiev Dev). **Tercera parte en develop y staging (2026-12-12, merge `a702e548`, migración `f8b0d2e4a6c8`, respaldo `~/backups/alostudio-antes-formularios-20261212-1722.dump`):** formularios de WhatsApp (Flows) de una o más páginas, con texto corto y largo, número, correo, teléfono, fecha, una opción y varias opciones (hasta 30 preguntas, 20 por página y 10 páginas); página Campañas → Formularios para armarlos, verlos con la vista previa de Meta y ver lo que mandó cada contacto (exportación CSV/Excel, solo administradores); botón «Formulario» en la bandeja dentro de las 24 h y, fuera, botón de formulario en las plantillas; cada envío queda guardado (no se reemplaza) y, si se pide, una respuesta se copia a un atributo del contacto; Meta publica el formulario la primera vez que se manda (solo con negocios verificados) y al borrarlo lo retira (no se borra mientras una plantilla lo abre o si Meta no lo retira, para no perder lo que manden); lo que Meta crea se guarda en el momento, así un reintento no duplica formularios en Meta; herramientas MCP `list_forms` y `get_form_results` (desde el 2026-12-13, `list_surveys` y `get_survey_results`), y `list_whatsapp_templates` marca las plantillas que abren uno (`opens_form`); en la exportación de datos. Meta real aceptó el JSON de un formulario con los 8 tipos de pregunta (borrador sin errores, borrado enseguida). **Arreglos tras la prueba en staging, en develop y staging (2026-12-13, merge `4bec0b4a`, sin migración, respaldo `~/backups/alostudio-antes-vista-previa-20261213-0643.dump`):** la vista previa no ofrecía ninguna bandeja, porque el listado de bandejas no trae el proveedor de las de WhatsApp: ahora ofrece todas, como el botón del chat, y el backend rechaza las que no son de Cloud. Además, lo que lee el cliente en encuestas y formularios («Ver opciones», «Siguiente», «Enviar» y las etiquetas genéricas) salía en inglés, porque el idioma de cuenta siempre da inglés: ahora va en español, como las llamadas y el agente de IA. Meta ya validó con la bandeja 1 el formulario de prueba de Demo Co («Prueba de formulario», los 8 tipos en 2 páginas), ya en español; el borrador en inglés se borró de Meta. **Probado con Meta real (2026-12-13):** el formulario de prueba de Demo Co se publicó y se mandó en el chat de la bandeja 1; el dueño lo completó desde su celular con los 8 tipos, y la respuesta llegó al chat, a los resultados (con los conteos por opción) y al atributo `email_prueba` del contacto. **Estadísticas en develop y staging desde el 2026-12-13 (sin migración; respaldo previo `~/backups/alostudio-antes-estadisticas-20261213-1753.dump`; con los datos reales de staging, el formulario de prueba da 2 envíos, 2 respondieron y 3 respuestas, y lo que lee el agente ocupa unos 3.400 caracteres):** Probadas en el navegador el 2026-12-13: números, filtros, cruce, las cuatro exportaciones y las dos pestañas, sin errores en la consola. Arreglos en develop y staging desde el 2026-12-13 (respaldo previo `~/backups/alostudio-antes-plurales-20261213-1817.dump`; comprobados en el navegador): los textos con cantidades ahora son «Etiqueta: número» en los 7 idiomas, porque con 1 se leía «1 contactos respondieron» o «1 respuestas distintas», y las fechas de las preguntas de fecha salen como las escribe quien lee («14 set. 2010», no «2010-09-14»); la tabla de desglose las deja como AAAA-MM-DD, igual que el archivo exportado. El botón «Analizar con el agente» se probó el 2026-12-13 con Fast permitido en Demo Co (casilla «Permitir el modo Fast en esta cuenta», en Agente, que gasta en OpenAI; queda tildada): abre el «?» en Fast con la pregunta lista, pero el agente falló para los administradores porque OpenAI acepta hasta 128 herramientas por pedido y con las 3 de estadísticas eran 130 (fallaba desde el despliegue de las estadísticas, a las 17:53). Arreglo en develop y staging desde el 2026-12-13 (respaldo previo `~/backups/alostudio-antes-herramientas-20261213-1855.dump`; probado en el navegador con Fast: el agente llamó a `get_survey_stats` con el formulario y la zona de Uruguay, respondió con los números reales y recomendó pasos, avisando que con pocas respuestas son tentativos; un detalle del modelo: llamó «obligatorias» a preguntas que todos respondieron sin serlo): las 7 herramientas de encuestas y formularios pasan a 3 (`list_surveys`, `get_survey_results`, `get_survey_stats`, que reciben `poll_id` o `form_id`), quedan 126, y la prueba del agente con un administrador falla si le llegan más de 128. cada encuesta y cada formulario abren en la pestaña «Estadísticas», al lado de la de respuestas: embudo por contacto (alcanzados, lo recibieron, lo leyeron, respondieron, faltan, con sus %; quien respondió cuenta como que lo recibió y lo leyó), cuánto tardan (mediana, primera hora, primer día), respuestas y envíos por día, día de la semana × hora en la zona de quien mira, cada origen (chat, Instagram, cada campaña, sin envío registrado) y cada pregunta según su tipo (opciones con su %, números con promedio, mediana, rango y tramos, fechas por mes, textos repetidos y últimos, dominios de correo); filtros de período (todo, 7, 30, 90 días) y de origen; tabla de desglose exportable a CSV y Excel; en los formularios, el cruce de dos preguntas de opciones, también exportable. Solo para administradores (`/stats`, `/stats/export`, `/crosstab`, `/crosstab/export`). El agente las lee con `get_survey_stats` (con `row` y `column`, el cruce; hasta el 2026-12-13 eran `get_poll_stats`, `get_form_stats` y `get_form_crosstab`) y tiene la regla de recomendar con esos números; el botón «Analizar con el agente» abre el «?» en Fast con la pregunta lista (solo si Fast está activo), y puede enlazar las pantallas `encuestas` y `formularios`. La exportación de quién respondió pasó de la cabecera a su pestaña. Cómo se cuenta: una respuesta es del último envío (que no falló) que recibió el contacto antes de responder, así que un recordatorio por chat se lleva las respuestas que llegaron después de él y no la campaña anterior; solo cuentan los envíos desde que se creó la encuesta o el formulario; las plantillas con botón de formulario se reconocen por su nombre en todos los números de esa cuenta de WhatsApp (si se renombra o se borra en Meta, sus envíos viejos dejan de contar); los números se leen con hasta 2 decimales («1.500» es 1500, «1,5» es 1,5) y se descartan los mayores a un billón; los tramos van de «De 18 a 24» para que Excel no los tome como fechas. Al agente le llegan primero los números que importan y la actividad por día, semana o mes según lo largo, y si no pasa la zona horaria usa la del chat. Falta: con la bandeja 14 (negocio Ingenia Labs, sin verificar) solo anda la vista previa, y fuera de las 24 h la plantilla con botón de formulario necesita la tarjeta de Skiev Dev. Después, sorteos (con la opción de que completar una encuesta o un formulario sea una forma de participar, idea del dueño del 2026-12-12; antes, revisar las reglas de Meta y de Uruguay) |
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
+| F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto: hecho en `feat/chat-web`, falta pasarlo a develop y staging. Después, verificar al visitante con un código, voz (solo Max, solo verificados) y demo en la landing. Detalle en la sección F22 |
 
 ### Reglas para no pisarse
 
@@ -448,6 +451,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   del proxy https. Falta: traducir las páginas legales (cuando tengan los
   datos de la empresa), las capturas de la laptop y el celular, y que alguien
   nativo lea los textos antes de hacer publicidad en otros idiomas.
+  El mismo día se arregló el brillo de las tarjetas, que ensanchaba la
+  página: una barra horizontal en la landing (`563e5424`) y en el panel en el
+  celular (`a7aab175`, también en CTC).
 - **Cambios de B en la landing y el panel, a pedido del dueño (2026-12-15):**
   (1) el menú lateral se abre con el logo redondo y «>>» y se cierra con
   «<<» (`b62c5494`, `staggered-menu.tsx`); (2) el cuadro «Bandeja unificada ·
@@ -2968,6 +2974,48 @@ va a hacer:
 
 Lo mismo sirve casi sin cambios para Messenger (Facebook): misma API de
 envío. Se suma cuando cada tipo ande en Instagram.
+
+## F22. Chat para la web del cliente (agente A)
+
+Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
+
+**Paso 1, chat de texto: hecho el 2026-12-16 en la rama `feat/chat-web`**
+(migración `a9c1e3f5b7d0`, sigue a `f8b0d2e4a6c8`). Sin mezclar ni desplegar.
+
+- **Qué ve el cliente:** en Ajustes → Bandejas crea «Chat para tu web». Ahí
+  copia la línea para pegar en su web, lo prueba, y elige color, textos,
+  idioma, tema, lado, qué datos pedir antes de empezar, si acepta archivos y
+  en qué webs aparece, con vista previa.
+- **Qué ve el visitante:** un botón flotante y una ventana (en el celular,
+  toda la pantalla), en siete idiomas. Las respuestas llegan en el momento y
+  dice cuándo contesta una IA. La charla sigue al recargar o volver con el
+  mismo navegador, y el botón avisa si hay respuestas sin leer.
+- **En la bandeja** es una conversación más; con una IA prendida en esa
+  bandeja, contesta ella. El visitante ve «escribiendo» cuando el equipo le
+  escribe.
+- **Cómo está hecho:** `/widget/<token>/chat.js` es el botón
+  (`frontend/lib/web-chat/loader.ts`, se manda como texto: no puede usar nada
+  de afuera de la función) y `/widget/<token>` la ventana, la única página en
+  `frontend/pages/`, para no cargarle al visitante las fuentes y los estilos
+  del panel. Los textos del visitante van en `lib/i18n/web-chat/`, aparte de
+  los del panel. El servidor es `app/domains/web_widget/`: responde solo lo
+  que el visitante puede ver (sin notas, etiquetas ni ficha).
+- **Seguridad:** lo que el visitante dice de sí mismo nunca lo une a otro
+  contacto; si el correo o el teléfono ya es de otro, queda una nota privada
+  para el equipo. Hay límites por dirección y por bandeja (`WIDGET_LIMITS` en
+  `app/core/throttle.py`). Una cuenta sin plan pago no muestra el chat.
+- Un cambio en los ajustes tarda cerca de un minuto en verse en la web.
+- **Probado** en una web de prueba en la PC, compilado, en escritorio y
+  celular: mensajes en los dos sentidos, IA y persona, fuera de horario,
+  servidor caído y reintento, conversación resuelta, contacto bloqueado y
+  web no permitida.
+- **Falta:** verlo en staging (los ajustes con una sesión real y la IA de
+  verdad) y en un iPhone.
+- **No hace:** mandar la respuesta por correo si el visitante se fue, ni
+  mostrarle al equipo en qué página está o que está escribiendo.
+
+De paso se arregló el selector de zona horaria de Ajustes → Horarios
+laborales, que salía sin estilo.
 
 ## Pendientes sueltos (no son de una fase)
 

@@ -358,4 +358,8 @@ MESSAGES: dict[str, str] = {
     "notif.health.unlimited": "nouveaux contacts illimités par jour",
     "scheduled_messages.activity.window_closed": "Un message programmé n'a pas été envoyé : 24 heures se sont écoulées depuis le dernier message du client et WhatsApp n'accepte que des modèles approuvés",
     "scheduled_messages.activity.send_failed": "Un message programmé n'a pas pu être envoyé",
+    "web_chat.visitor": "Visiteur {code}",
+    "web_chat.note.phone": "A laissé ce numéro dans le chat du site : {phone}. Il manque l'indicatif du pays, il n'a donc pas été enregistré dans sa fiche.",
+    "web_chat.note.email": "A laissé cet email dans le chat du site : {email}. L'adresse ne semble pas valide, elle n'a donc pas été enregistrée dans sa fiche.",
+    "web_chat.note.taken": "A écrit {value}, qui appartient déjà à un autre contact : {contact}. Nous ne les avons pas fusionnés, car personne n'a vérifié qu'il s'agit de la même personne.",
 }
