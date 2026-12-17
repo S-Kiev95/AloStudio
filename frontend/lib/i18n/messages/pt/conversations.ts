@@ -25,6 +25,8 @@ export const conversations: Strings<typeof es> = {
     loading: "Carregando contato…",
     loadFailed: "Não foi possível carregar o contato.",
     blocked: "Bloqueado",
+    emailVerified: "Verificado com um código",
+    emailUnverified: "Não verificado",
     fullProfile: "Ver perfil completo",
     customAttributes: "Atributos personalizados",
     recentNotes: "Notas recentes",

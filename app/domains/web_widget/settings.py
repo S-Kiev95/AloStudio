@@ -258,6 +258,11 @@ def _fields_to_ask(widget: WebWidget) -> list[dict[str, Any]]:
     ]
 
 
+def chat_title(widget: WebWidget, account: Account | None) -> str:
+    """Never the inbox's name, which is the team's («Web vieja (no usar)»)."""
+    return (widget.welcome_title or "").strip() or (account.name if account else "")
+
+
 async def visitor_settings(
     session: AsyncSession, *, web_widget: WebWidget, inbox: Inbox
 ) -> dict[str, Any]:
@@ -275,8 +280,7 @@ async def visitor_settings(
         closed = not open_at(rows=rows, timezone_name=inbox.timezone, moment=datetime.now(UTC))
     color = web_widget.widget_color or ""
     return {
-        # Never the inbox's name, which is the team's («Web vieja (no usar)»).
-        "title": (web_widget.welcome_title or "").strip() or (account.name if account else ""),
+        "title": chat_title(web_widget, account),
         "tagline": (web_widget.welcome_tagline or "").strip(),
         "color": color if _COLOR.fullmatch(color) else WEB_WIDGET_DEFAULT_COLOR,
         # Empty, the window says it in the visitor's language.
@@ -295,6 +299,7 @@ async def visitor_settings(
 __all__ = [
     "allowed_domains",
     "appearance",
+    "chat_title",
     "clean_updates",
     "panel_settings",
     "parse_domains",

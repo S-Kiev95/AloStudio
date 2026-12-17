@@ -6,7 +6,7 @@ import { ChatError, type ChatMessage } from "@/lib/web-chat/api";
 import type { ChatView, PendingMessage } from "@/lib/web-chat/chat";
 import type { ChatSettings } from "@/lib/web-chat/settings";
 
-import { ChatWindow } from "./chat-window";
+import { type ChatActions, ChatWindow } from "./chat-window";
 
 const SETTINGS: ChatSettings = {
   title: "Florería Rosa",
@@ -29,6 +29,7 @@ const SETTINGS: ChatSettings = {
 const NEW: ChatView = {
   open: true,
   visitor: "new",
+  verified: false,
   loading: false,
   messages: [],
   pending: [],
@@ -58,7 +59,12 @@ const failed = (error: ChatError, files: File[] = []): PendingMessage => ({
 function show({
   settings = {},
   view = {},
-}: { settings?: Partial<ChatSettings>; view?: Partial<ChatView> } = {}) {
+  verification,
+}: {
+  settings?: Partial<ChatSettings>;
+  view?: Partial<ChatView>;
+  verification?: ChatActions["verification"];
+} = {}) {
   const actions = {
     send: vi.fn(),
     introduce: vi.fn(),
@@ -67,6 +73,7 @@ function show({
     older: vi.fn(async () => {}),
     end: vi.fn(async () => {}),
     close: vi.fn(),
+    verification,
   };
   const ui = (
     <ChatWindow
@@ -205,6 +212,67 @@ describe("the chat's window", () => {
     fireEvent.click(screen.getByRole("button", { name: es.end }));
     fireEvent.click(screen.getByRole("button", { name: es.endYes }));
     expect(actions.end).toHaveBeenCalledOnce();
+  });
+
+  it("verifies their email with the code they receive", async () => {
+    const verification = {
+      request: vi.fn(async () => {}),
+      confirm: vi.fn(async () => {}),
+      leave: vi.fn(),
+    };
+    // Even before the form: whoever has a chat elsewhere doesn't fill it in.
+    show({ settings: { fields: [{ name: "name", required: true }] }, verification });
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+    press(es.verify);
+    expect(screen.queryByLabelText(es.name)).toBeNull();
+    press(es.back);
+    press(es.verify);
+    type(es.email, "ana");
+    press(es.codeSend); // The browser says it isn't an address.
+    expect(verification.request).not.toHaveBeenCalled();
+
+    type(es.email, "ana@example.com");
+    verification.request.mockRejectedValueOnce(new ChatError(429, "too_many_requests"));
+    press(es.codeSend);
+    expect(await screen.findByText(es.codeTooMany)).toBeInTheDocument();
+    press(es.codeSend);
+    expect(await screen.findByRole("status")).toHaveTextContent("ana@example.com");
+    expect(verification.request).toHaveBeenLastCalledWith("ana@example.com", "es");
+
+    type(es.code, "000000");
+    verification.confirm.mockRejectedValueOnce(new ChatError(422, "wrong_code"));
+    press(es.codeConfirm);
+    expect(await screen.findByText(es.codeWrong)).toBeInTheDocument();
+    press(es.codeAgain); // What they wrote is still there, to correct it.
+    expect(screen.getByLabelText(es.email)).toHaveValue("ana@example.com");
+    expect(screen.queryByText(es.codeWrong)).toBeNull();
+    press(es.codeSend);
+    await screen.findByLabelText(es.code);
+    type(es.code, " 123456 ");
+    press(es.codeConfirm);
+    expect(await screen.findByLabelText(es.write)).toBeInTheDocument();
+    expect(verification.confirm).toHaveBeenLastCalledWith("123456");
+  });
+
+  it("doesn't ask again for the email they gave at the start", () => {
+    const verification = { request: vi.fn(), confirm: vi.fn(), leave: vi.fn() };
+    show({ settings: { fields: [{ name: "email", required: true }] }, verification });
+    fireEvent.change(screen.getByLabelText(es.email), { target: { value: "ana@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: es.start }));
+    fireEvent.click(screen.getByRole("button", { name: es.verify }));
+    expect(screen.getByLabelText(es.email)).toHaveValue("ana@example.com");
+  });
+
+  it("says they are verified, and lets them leave", () => {
+    const verification = { request: vi.fn(), confirm: vi.fn(), leave: vi.fn() };
+    show({ view: { visitor: "returning", verified: true }, verification });
+    expect(screen.getByText(new RegExp(es.verified))).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: es.verify })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: es.leave }));
+    expect(verification.leave).toHaveBeenCalledOnce();
   });
 
   it("closes with Escape", () => {

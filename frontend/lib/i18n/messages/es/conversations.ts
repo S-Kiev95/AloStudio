@@ -22,6 +22,8 @@ export const conversations = {
     loading: "Cargando contacto…",
     loadFailed: "No se pudo cargar el contacto.",
     blocked: "Bloqueado",
+    emailVerified: "Verificado con un código",
+    emailUnverified: "Sin verificar",
     fullProfile: "Ver perfil completo",
     customAttributes: "Atributos personalizados",
     recentNotes: "Notas recientes",

@@ -25,6 +25,8 @@ export const conversations: Strings<typeof es> = {
     loading: "連絡先を読み込み中…",
     loadFailed: "連絡先を読み込めませんでした。",
     blocked: "ブロック中",
+    emailVerified: "コードで確認済み",
+    emailUnverified: "未確認",
     fullProfile: "プロフィールをすべて表示",
     customAttributes: "カスタム属性",
     recentNotes: "最近のメモ",

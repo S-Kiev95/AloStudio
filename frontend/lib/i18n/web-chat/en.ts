@@ -43,4 +43,18 @@ export const en: WebChatText = {
   endYes: "End",
   endNo: "Keep going",
   ended: "The chat ended. Write again to pick it back up.",
+
+  verify: "Verify your email",
+  verifyHint: "We'll send a code to that address, so you can continue this chat on any device.",
+  codeSend: "Send the code",
+  codeSent: "We sent a code to {name}. It expires in 10 minutes. If you can't find it, check your spam folder.",
+  code: "6-digit code",
+  codeConfirm: "Verify",
+  codeWrong: "The code is wrong or has expired.",
+  codeTooMany: "Too many codes were requested. Please wait an hour to ask for another.",
+  codeFailed: "That didn't work. Please try again in a moment.",
+  codeAgain: "Change the email or get a new code",
+  back: "Back",
+  verified: "Email verified",
+  leave: "Sign out",
 };

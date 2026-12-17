@@ -343,6 +343,8 @@ class ActionCableListener:
             return [contact_inbox.pubsub_token] if contact_inbox.pubsub_token else []
         stmt = select(ContactInbox.pubsub_token).where(
             ContactInbox.contact_id == contact_inbox.contact_id,
+            # The business may have another site: its window isn't this chat.
+            ContactInbox.inbox_id == contact_inbox.inbox_id,
             ContactInbox.hmac_verified.is_(True),
         )
         rows = (await self._session.exec(stmt)).all()

@@ -16,6 +16,7 @@ import { type ChatView, isOwn } from "@/lib/web-chat/chat";
 import { type ChatField, type ChatSettings, inkOn } from "@/lib/web-chat/settings";
 
 import { named, Thread } from "./thread";
+import { type Verification, Verify } from "./verify";
 import styles from "./web-chat.module.css";
 
 export type ChatActions = {
@@ -25,6 +26,8 @@ export type ChatActions = {
   discard: (key: string) => void;
   older: () => Promise<void>;
   end: () => Promise<void>;
+  /** Not in the panel's preview. */
+  verification?: Verification;
   /** Only with a site around it. */
   close?: () => void;
 };
@@ -45,6 +48,10 @@ export function ChatWindow({
   actions: ChatActions;
 }) {
   const [introduced, setIntroduced] = useState(false);
+  /** What they said their email is, to verify it without typing it again. */
+  const [email, setEmail] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const { verification } = actions;
   const asking =
     settings.fields.length > 0 &&
     view.visitor === "new" &&
@@ -89,13 +96,25 @@ export function ChatWindow({
         actions={actions}
       />
 
-      {view.visitor === "unknown" ? null : asking ? (
+      {view.visitor === "unknown" ? null : verifying && verification ? (
+        <Verify
+          text={text}
+          locale={locale}
+          told={email}
+          verification={verification}
+          onDone={(verified) => {
+            setVerifying(false);
+            if (verified) setIntroduced(true);
+          }}
+        />
+      ) : asking ? (
         <Intro
           fields={settings.fields}
           text={text}
           open={view.open}
           onDone={(answers) => {
             actions.introduce(answers);
+            setEmail(answers.email ?? "");
             setIntroduced(true);
           }}
         />
@@ -113,6 +132,19 @@ export function ChatWindow({
       <Footer
         ai={ai}
         text={text}
+        verified={view.verified}
+        onVerify={
+          verification && view.visitor !== "unknown" && !verifying
+            ? () => setVerifying(true)
+            : undefined
+        }
+        onLeave={
+          verification &&
+          (() => {
+            verification.leave();
+            setIntroduced(false);
+          })
+        }
         onEnd={
           settings.end_conversation && view.status && view.status !== "resolved"
             ? actions.end
@@ -365,14 +397,20 @@ function Composer({
 function Footer({
   ai,
   text,
+  verified,
+  onVerify,
+  onLeave,
   onEnd,
 }: {
   ai: boolean;
   text: WebChatText;
+  verified: boolean;
+  onVerify?: () => void;
+  onLeave?: () => void;
   onEnd?: () => Promise<void>;
 }) {
   const [asking, setAsking] = useState(false);
-  if (!ai && !onEnd) return null;
+  if (!ai && !onEnd && !onVerify && !verified) return null;
   return (
     <footer className={styles.footer}>
       {onEnd && asking ? (
@@ -402,9 +440,30 @@ function Footer({
         </>
       ) : (
         <>
-          <span>{ai ? text.aiNotice : null}</span>
+          {ai ? <span className={styles.wide}>{text.aiNotice}</span> : null}
+          {verified ? (
+            <span>
+              {text.verified}
+              {onLeave ? (
+                <>
+                  {" · "}
+                  <button type="button" className={styles.link} onClick={onLeave}>
+                    {text.leave}
+                  </button>
+                </>
+              ) : null}
+            </span>
+          ) : onVerify ? (
+            <button type="button" className={styles.link} onClick={onVerify}>
+              {text.verify}
+            </button>
+          ) : null}
           {onEnd ? (
-            <button type="button" className={styles.link} onClick={() => setAsking(true)}>
+            <button
+              type="button"
+              className={`${styles.link} ${styles.last}`}
+              onClick={() => setAsking(true)}
+            >
               {text.end}
             </button>
           ) : null}

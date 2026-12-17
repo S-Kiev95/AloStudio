@@ -95,6 +95,8 @@ export type Message = {
 export type ConversationMeta = {
   sender?: { id: number; name: string; thumbnail?: string } | null;
   channel?: string | null;
+  /** On a website's chat: a code proved their email. */
+  hmac_verified?: boolean | null;
   /** A bot assignee (``assignee_type`` ``AgentBot``) comes without a name. */
   assignee?: { id: number; name: string | null } | null;
   assignee_type?: "User" | "AgentBot" | null;

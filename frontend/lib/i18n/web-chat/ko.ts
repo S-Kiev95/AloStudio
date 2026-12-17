@@ -43,4 +43,18 @@ export const ko: WebChatText = {
   endYes: "종료",
   endNo: "계속하기",
   ended: "채팅이 종료되었습니다. 메시지를 보내면 다시 이어집니다.",
+
+  verify: "이메일 인증",
+  verifyHint: "입력한 주소로 코드를 보내 드립니다. 인증하면 어떤 기기에서든 대화를 이어갈 수 있습니다.",
+  codeSend: "코드 보내기",
+  codeSent: "{name}(으)로 코드를 보냈습니다. 10분 후에 만료됩니다. 보이지 않으면 스팸함을 확인해 주세요.",
+  code: "6자리 코드",
+  codeConfirm: "인증",
+  codeWrong: "코드가 올바르지 않거나 만료되었습니다.",
+  codeTooMany: "코드를 너무 많이 요청했습니다. 1시간 후에 다시 요청할 수 있습니다.",
+  codeFailed: "완료하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+  codeAgain: "주소 변경 또는 코드 다시 받기",
+  back: "뒤로",
+  verified: "이메일 인증됨",
+  leave: "로그아웃",
 };

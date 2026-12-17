@@ -8,7 +8,8 @@ they differ from Chatwoot in what they trust and what they tell:
     (:mod:`app.domains.web_widget.presenters`), without the labels, notes
     or contact record the dashboard's carry;
   * what a visitor types about themselves never joins them to another
-    contact; only ``set_user`` with the business's signature does;
+    contact; only a code sent to their email (``/verification``) or
+    ``set_user`` with the business's signature does;
   * new visitors, messages and files are counted per address and inbox.
 
 Endpoints:
@@ -16,6 +17,7 @@ Endpoints:
   * ``POST /config`` — a visitor's session (contact + JWT token): the one
     their ``X-Auth-Token`` names, or a new one.
   * ``GET`` / ``PATCH /contact``, ``POST /contact/set_user``
+  * ``POST /verification``, ``POST /verification/confirm``
   * ``GET  /conversations``, ``POST /conversations/{update_last_seen,
     toggle_typing,toggle_status}``
   * ``GET`` / ``POST /messages``, ``POST /uploads``
@@ -30,13 +32,16 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
+from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.db import get_session
 from app.core.errors import ChatwootHTTPException
-from app.core.throttle import allow_widget, client_address
+from app.core.i18n import normalize_locale
+from app.core.throttle import allow_widget, allow_widget_code, client_address
+from app.domains.accounts.models import Account
 from app.domains.campaigns.builder import build_campaign_conversation
 from app.domains.campaigns.models import CAMPAIGN_TYPE_ONGOING, Campaign
 from app.domains.contacts.models import ContactInbox
@@ -79,6 +84,7 @@ from app.domains.web_widget.service import (
     FILE_MAX_BYTES,
     build_contact_inbox_with_token,
     clean_content,
+    conversations_of,
     file_type_of,
     own_attachments,
     page_address,
@@ -86,7 +92,12 @@ from app.domains.web_widget.service import (
     valid_hmac,
     visitor_token,
 )
-from app.domains.web_widget.settings import visitor_settings
+from app.domains.web_widget.settings import chat_title, visitor_settings
+from app.domains.web_widget.verification import (
+    email_proved,
+    send_code,
+    verified_session,
+)
 
 router = APIRouter(
     prefix="/api/v1/widget",
@@ -103,10 +114,14 @@ PAGE_SIZE = 20
 async def _count(request: Request, ctx: WidgetContext, action: str) -> None:
     """One more of ``action``; 429 when they are too many."""
     if not await allow_widget(action, inbox_id=ctx.inbox.id, address=client_address(request)):
-        raise ChatwootHTTPException(
-            status_code=429,
-            detail={"message": "Too many requests", "code": "too_many_requests"},
-        )
+        raise _too_many()
+
+
+def _too_many() -> ChatwootHTTPException:
+    return ChatwootHTTPException(
+        status_code=429,
+        detail={"message": "Too many requests", "code": "too_many_requests"},
+    )
 
 
 def _refuse_blocked(ctx: WidgetContext) -> None:
@@ -250,6 +265,74 @@ async def widget_contact_set_user(
     return _present_session(contact_inbox)
 
 
+@router.post("/verification")
+async def widget_verification_start(
+    payload: dict[str, Any],
+    request: Request,
+    ctx: Annotated[WidgetContext, Depends(widget_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Send a code to the ``email`` the visitor says is theirs. The answer
+    is the same whether or not a contact has it."""
+    _refuse_blocked(ctx)
+    try:
+        # Stricter than a contact's: a mail goes out to what is written here.
+        typed = validate_email(
+            str(payload.get("email") or "").strip(),
+            check_deliverability=False,
+            allow_smtputf8=False,
+        )
+    except EmailNotValidError as exc:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "Email is invalid", "code": "invalid_email"},
+        ) from exc
+    email = (typed.ascii_email or typed.normalized).lower()
+    await _count(request, ctx, "code")
+    if not await allow_widget_code(email):
+        raise _too_many()
+    assert ctx.inbox.id is not None
+    account = await session.get(Account, ctx.inbox.account_id)
+    challenge = await send_code(
+        email,
+        inbox_id=ctx.inbox.id,
+        business=chat_title(ctx.web_widget, account),
+        locale=normalize_locale(str(payload.get("locale") or "")),
+    )
+    return {"challenge": challenge}
+
+
+@router.post("/verification/confirm")
+async def widget_verification_confirm(
+    payload: dict[str, Any],
+    ctx: Annotated[WidgetContext, Depends(widget_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """The visitor's session once the code proved their email. It can be
+    another than the one they had: the window keeps what comes here."""
+    _refuse_blocked(ctx)
+    assert ctx.inbox.id is not None
+    email = await email_proved(
+        str(payload.get("challenge") or "")[:64],
+        str(payload.get("code") or "").strip()[:16],
+        inbox_id=ctx.inbox.id,
+    )
+    if email is None:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "The code is wrong or expired", "code": "wrong_code"},
+        )
+    contact_inbox = await verified_session(
+        session,
+        web_widget=ctx.web_widget,
+        inbox=ctx.inbox,
+        contact=ctx.contact,
+        contact_inbox=ctx.contact_inbox,
+        email=email,
+    )
+    return _present_session(contact_inbox)
+
+
 # ===========================================================================
 # Conversations + messages (5a.3)
 # ===========================================================================
@@ -265,29 +348,12 @@ async def _last_conversation_for(
     """
     assert ctx.contact_inbox is not None
     assert ctx.inbox.id is not None
-    if ctx.contact_inbox.hmac_verified:
-        # All verified contact_inboxes for this contact + inbox.
-        verified_ids_stmt = select(ContactInbox.id).where(
-            ContactInbox.contact_id == ctx.contact_inbox.contact_id,
-            ContactInbox.inbox_id == ctx.inbox.id,
-            ContactInbox.hmac_verified.is_(True),
-        )
-        stmt = (
-            select(Conversation)
-            .where(Conversation.contact_inbox_id.in_(verified_ids_stmt))
-            .order_by(Conversation.id.desc())
-            .limit(1)
-        )
-    else:
-        stmt = (
-            select(Conversation)
-            .where(
-                Conversation.contact_inbox_id == ctx.contact_inbox.id,
-                Conversation.inbox_id == ctx.inbox.id,
-            )
-            .order_by(Conversation.id.desc())
-            .limit(1)
-        )
+    stmt = (
+        select(Conversation)
+        .where(conversations_of(ctx.contact_inbox))
+        .order_by(Conversation.id.desc())
+        .limit(1)
+    )
     return (await session.exec(stmt)).first()
 
 
@@ -320,13 +386,19 @@ async def widget_messages_index(
     short-circuits with ``conversation.nil? ? [] : ...``).
     """
     assert ctx.contact_inbox is not None
-    meta: dict[str, Any] = {"pubsub_token": ctx.contact_inbox.pubsub_token}
+    meta: dict[str, Any] = {
+        "pubsub_token": ctx.contact_inbox.pubsub_token,
+        "verified": bool(ctx.contact_inbox.hmac_verified),
+    }
     conv = await _last_conversation_for(session, ctx)
     if conv is None:
         return {"meta": meta, "payload": []}
 
+    # Someone verified may have written from several devices: one thread.
     stmt = select(Message).where(
-        Message.conversation_id == conv.id,
+        Message.conversation_id.in_(  # type: ignore[attr-defined]
+            select(Conversation.id).where(conversations_of(ctx.contact_inbox))
+        ),
         Message.private.is_(False),
         Message.message_type != MESSAGE_TYPE_ACTIVITY,
         Message.content_type != CONTENT_TYPE_INPUT_CSAT,

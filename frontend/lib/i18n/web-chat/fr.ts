@@ -43,4 +43,18 @@ export const fr: WebChatText = {
   endYes: "Terminer",
   endNo: "Continuer",
   ended: "Le chat est terminé. Un nouveau message le rouvre.",
+
+  verify: "Vérifier l'adresse e-mail",
+  verifyHint: "Nous envoyons un code à cette adresse. La conversation peut ainsi continuer sur n'importe quel appareil.",
+  codeSend: "Envoyer le code",
+  codeSent: "Nous avons envoyé un code à {name}. Il expire dans 10 minutes. S'il n'apparaît pas, il est peut-être dans les spams.",
+  code: "Code à 6 chiffres",
+  codeConfirm: "Vérifier",
+  codeWrong: "Le code est incorrect ou a expiré.",
+  codeTooMany: "Trop de codes ont été demandés. Il faut attendre une heure pour en demander un autre.",
+  codeFailed: "L'opération a échoué. Réessayez dans un instant.",
+  codeAgain: "Corriger l'adresse ou demander un autre code",
+  back: "Retour",
+  verified: "E-mail vérifié",
+  leave: "Se déconnecter",
 };

@@ -356,4 +356,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.note.phone": "They left this phone number in the website chat: {phone}. It has no country code, so it was not saved to their contact.",
     "web_chat.note.email": "They left this email in the website chat: {email}. It doesn't look like a valid address, so it was not saved to their contact.",
     "web_chat.note.taken": "They typed {value}, which already belongs to another contact: {contact}. The two were not merged because nobody checked that it is the same person.",
+    "web_chat.code.subject": "{code} is your code for the {business} chat",
+    "web_chat.code.body": "Your code for the {business} chat: {code}\n\nIt expires in {minutes} minutes. If you didn't ask for it, you can ignore this email.\n",
+    "web_chat.note.verified": "Verified that {email} is their email, with a code.",
+    "web_chat.note.verified_instead": "Verified that {email} is their email, with a code. It replaces {old}.",
+    "web_chat.note.told_by": "That email was on another record, where it had only been said in a chat: {contact}. If they are the same person, you can merge them.",
+    "web_chat.note.email_moved": "{email} is no longer on this record: here it had only been said in a chat, and another contact has now verified it with a code: {contact}. If they are the same person, you can merge them.",
 }

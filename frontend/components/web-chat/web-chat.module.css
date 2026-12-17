@@ -400,6 +400,27 @@
   font-weight: 600;
 }
 
+.introHint {
+  color: var(--muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.intro > .problem {
+  margin: 0;
+}
+
+.intro > .link {
+  align-self: center;
+  min-height: 32px;
+  font-size: 14px;
+}
+
+.start[aria-disabled="true"] {
+  opacity: 0.6;
+}
+
 .label {
   display: grid;
   gap: 5px;
@@ -564,6 +585,16 @@
 .footer .link {
   min-height: 28px;
   color: inherit;
+}
+
+/* Its own line, so the links don't move when there is one more. */
+.footer .wide {
+  flex: 1 0 100%;
+}
+
+/* On its side even when it is alone. */
+.footer .last {
+  margin-left: auto;
 }
 
 @media (hover: hover) {

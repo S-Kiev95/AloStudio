@@ -358,4 +358,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.note.phone": "Hat im Website-Chat diese Telefonnummer hinterlassen: {phone}. Die Landesvorwahl fehlt, deshalb wurde sie nicht im Kontakt gespeichert.",
     "web_chat.note.email": "Hat im Website-Chat diese E-Mail-Adresse hinterlassen: {email}. Sie scheint nicht gültig zu sein, deshalb wurde sie nicht im Kontakt gespeichert.",
     "web_chat.note.taken": "Hat {value} eingegeben, was bereits zu einem anderen Kontakt gehört: {contact}. Die beiden wurden nicht zusammengeführt, weil niemand geprüft hat, ob es dieselbe Person ist.",
+    "web_chat.code.subject": "{code} ist Ihr Code für den Chat von {business}",
+    "web_chat.code.body": "Ihr Code für den Chat von {business}: {code}\n\nEr läuft in {minutes} Minuten ab. Falls Sie ihn nicht angefordert haben, können Sie diese E-Mail ignorieren.\n",
+    "web_chat.note.verified": "Hat mit einem Code bestätigt, dass {email} die eigene E-Mail-Adresse ist.",
+    "web_chat.note.verified_instead": "Hat mit einem Code bestätigt, dass {email} die eigene E-Mail-Adresse ist. Sie ersetzt {old}.",
+    "web_chat.note.told_by": "Diese Adresse stand in einem anderen Datensatz, wo sie nur in einem Chat genannt worden war: {contact}. Falls es dieselbe Person ist, können Sie beide zusammenführen.",
+    "web_chat.note.email_moved": "{email} steht nicht mehr in diesem Datensatz: Die Adresse war hier nur in einem Chat genannt worden, und ein anderer Kontakt hat sie jetzt mit einem Code bestätigt: {contact}. Falls es dieselbe Person ist, können Sie beide zusammenführen.",
 }

@@ -72,6 +72,11 @@ export function useCable({
         }
         const displayId = targetConversationDisplayId(msg);
         qc.invalidateQueries({ queryKey: ["conversations", accountId] });
+        // A line of the system can be about the contact: they verified their
+        // email, or the AI saved what they said.
+        if ((msg.data as { message_type?: number } | null)?.message_type === 2) {
+          qc.invalidateQueries({ queryKey: ["contact", accountId] });
+        }
         if (displayId !== null) {
           qc.invalidateQueries({
             queryKey: ["messages", accountId, displayId],

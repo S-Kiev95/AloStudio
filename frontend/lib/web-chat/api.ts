@@ -27,7 +27,7 @@ export type ChatState = { status: ChatStatus; contact_last_seen_at: number | nul
 
 export type ChatSession = { auth_token: string; pubsub_token: string };
 export type ChatThread = {
-  meta: { pubsub_token: string } & Partial<ChatState>;
+  meta: { pubsub_token: string; verified: boolean } & Partial<ChatState>;
   payload: ChatMessage[];
 };
 export type UploadedFile = { external_url: string; name: string; file_type: string };
@@ -101,6 +101,12 @@ export function chatApi(websiteToken: string) {
         token,
         body: { message, contact },
       }),
+    /** Mails a code to that address; the answer goes back with it. */
+    requestCode: (token: string | null, email: string, locale: string) =>
+      call<{ challenge: string }>("/verification", { token, body: { email, locale } }),
+    /** The session of the address's owner; maybe not the one they had. */
+    confirmCode: (token: string | null, challenge: string, code: string) =>
+      call<ChatSession>("/verification/confirm", { token, body: { challenge, code } }),
     seen: (token: string) =>
       call<unknown>("/conversations/update_last_seen", { token, body: {} }),
     end: (token: string) => call<unknown>("/conversations/toggle_status", { token, body: {} }),

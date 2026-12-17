@@ -337,8 +337,8 @@ async def test_messages_index_empty_when_no_conversation(client, db_session):
     assert resp.status_code == 200
     body = resp.json()
     assert body["payload"] == []
-    # The token to listen with; no conversation's state yet.
-    assert list(body["meta"]) == ["pubsub_token"]
+    # The token to listen with and who they are; no conversation's state yet.
+    assert set(body["meta"]) == {"pubsub_token", "verified"}
 
 
 async def test_messages_index_returns_messages_oldest_first(

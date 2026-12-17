@@ -148,7 +148,14 @@ WIDGET_LIMITS: dict[str, tuple[int, int, int]] = {
     "visitor": (30, 300, 3600),
     "message": (60, 300, 60),
     "upload": (60, 200, 3600),
+    "code": (10, 200, 3600),
 }
+
+# The codes that prove a visitor's email. Per address too, so nobody's
+# mailbox gets flooded from many places; and few tries, for six digits.
+CODE_SECONDS = 600
+CODES_PER_EMAIL = 5
+CODE_TRIES = 5
 
 
 async def _allow(key: str, limit: int, window_seconds: int) -> bool:
@@ -190,6 +197,17 @@ async def allow_widget(action: str, *, inbox_id: int | None, address: str | None
     return await _allow(key, per_inbox, window)
 
 
+async def allow_widget_code(email: str) -> bool:
+    """Whether one more code may go to ``email`` this hour; fails open."""
+    digest = hashlib.sha256(email.encode("utf-8")).hexdigest()[:32]
+    return await _allow(f"throttle:widget:code:email:{digest}", CODES_PER_EMAIL, 3600)
+
+
+async def allow_widget_code_try(challenge: str) -> bool:
+    """Whether a code may be tried once more against ``challenge``."""
+    return await _allow(f"throttle:widget:code:try:{challenge}", CODE_TRIES, CODE_SECONDS)
+
+
 async def allow_mcp_call(
     account_id: int, token_key: str, *, is_write: bool
 ) -> Verdict:
@@ -220,6 +238,7 @@ async def record_success(email: str) -> None:
 
 
 __all__ = [
+    "CODE_SECONDS",
     "EMAIL_LIMIT",
     "IP_LIMIT",
     "MCP_READ_LIMIT",
@@ -236,6 +255,8 @@ __all__ = [
     "allow_oauth_register",
     "allow_signup",
     "allow_widget",
+    "allow_widget_code",
+    "allow_widget_code_try",
     "check",
     "client_address",
     "record_failure",
