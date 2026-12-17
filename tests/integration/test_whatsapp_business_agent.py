@@ -391,7 +391,7 @@ async def test_handoff_to_our_app_moves_the_conversation_to_the_team(db_session)
     # ...and runs the bot handoff: the customer is waiting for the team.
     assert conversation.waiting_since is not None
     assert any(
-        "handed the conversation off to the team: Consulta por pagos" in a
+        "derivó la conversación al equipo: Consulta por pagos" in a
         for a in await _activities(db_session, conversation)
     )
     # The first handover turns the Business Agent mode on for the number.
@@ -445,7 +445,7 @@ async def test_documented_handoff_shape_moves_the_conversation_to_the_team(db_se
     conversation = await _only_conversation(db_session, inbox)
     assert ba.thread_owner(conversation) == ba.OWNER_APP
     assert any(
-        "handed the conversation off to the team: Quiere hablar con una persona" in a
+        "derivó la conversación al equipo: Quiere hablar con una persona" in a
         for a in await _activities(db_session, conversation)
     )
 
@@ -481,7 +481,7 @@ async def test_handoff_back_to_the_ai(db_session):
     conversation = await _only_conversation(db_session, inbox)
     assert ba.thread_owner(conversation) == ba.OWNER_AI_AGENT
     assert any(
-        "answering the conversation again" in a
+        "volvió a responder en esta conversación" in a
         for a in await _activities(db_session, conversation)
     )
 
@@ -533,8 +533,8 @@ async def test_take_and_release_through_the_endpoint(client, db_session):
     )
     assert b'"action":"take"' in route.calls[0].request.content.replace(b" ", b"")
     activities = await _activities(db_session, conversation)
-    assert any("took over the conversation" in a for a in activities)
-    assert any("returned the conversation" in a for a in activities)
+    assert any("tomó la conversación" in a for a in activities)
+    assert any("devolvió la conversación" in a for a in activities)
 
 
 @respx.mock
@@ -659,7 +659,7 @@ async def test_agent_reply_takes_the_conversation_before_sending(db_session):
     assert route.called
     assert ba.thread_owner(conversation) == ba.OWNER_APP
     assert any(
-        "Agente Uno took over the conversation from Meta Business Agent by replying"
+        "Agente Uno respondió y tomó la conversación de Meta Business Agent"
         in a
         for a in await _activities(db_session, conversation)
     )
@@ -686,7 +686,7 @@ async def test_refused_take_before_reply_is_recorded(db_session):
     )
     assert ba.thread_owner(conversation) == ba.OWNER_AI_AGENT
     assert any(
-        "Could not take the conversation from Meta Business Agent: Thread control is off"
+        "No se pudo tomar la conversación de Meta Business Agent: Thread control is off"
         in a
         for a in await _activities(db_session, conversation)
     )

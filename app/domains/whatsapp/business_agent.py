@@ -66,6 +66,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
+from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.activities import create_activity_message
@@ -111,6 +112,14 @@ _HANDOVER_KEYS = (
 _THREAD_CONTROL_API_VERSION = "1.0.0"
 # Meta sometimes answers 500 and takes the same request seconds later.
 _THREAD_CONTROL_RETRY_SECONDS = (1.0, 3.0)
+
+
+def _line(key: str, **values: Any) -> str:
+    return t(DEFAULT_LOCALE, f"meta_agent.activity.{key}", **values)
+
+
+def _who(user_name: str | None) -> str:
+    return user_name or t(DEFAULT_LOCALE, "lifecycle.someone")
 
 
 def _api_base() -> str:
@@ -208,7 +217,7 @@ async def note_standby_means_ai_owner(
             session,
             conversation=conversation,
             owner=OWNER_AI_AGENT,
-            activity="La conversación volvió a Meta Business Agent",
+            activity=_line("back"),
         )
 
 
@@ -352,7 +361,7 @@ async def take_over(
         session,
         conversation=conversation,
         owner=OWNER_APP,
-        activity=f"{user_name or 'An agent'} took over the conversation from Meta Business Agent",
+        activity=_line("took", name=_who(user_name)),
     )
     return conversation
 
@@ -378,7 +387,7 @@ async def return_to_ai(
         session,
         conversation=conversation,
         owner=OWNER_AI_AGENT,
-        activity=f"{user_name or 'An agent'} returned the conversation to Meta Business Agent",
+        activity=_line("returned", name=_who(user_name)),
     )
     return conversation
 
@@ -407,14 +416,14 @@ async def take_over_before_reply(
         await create_activity_message(
             session,
             conversation=conversation,
-            content=f"Could not take the conversation from Meta Business Agent: {error}",
+            content=_line("take_refused", error=error),
         )
         return
     await _set_owner(
         session,
         conversation=conversation,
         owner=OWNER_APP,
-        activity=f"{user_name or 'An agent'} took over the conversation from Meta Business Agent by replying",
+        activity=_line("took_by_replying", name=_who(user_name)),
     )
 
 
@@ -450,14 +459,14 @@ async def release_resolved_conversation(
         await create_activity_message(
             session,
             conversation=conversation,
-            content=f"Could not return the conversation to Meta Business Agent: {error}",
+            content=_line("return_refused", error=error),
         )
         return "meta_refused"
     await _set_owner(
         session,
         conversation=conversation,
         owner=OWNER_AI_AGENT,
-        activity="Conversation resolved and returned to Meta Business Agent",
+        activity=_line("returned_on_resolve"),
     )
     return "released"
 
@@ -535,7 +544,7 @@ async def release_idle_conversations(
                 await create_activity_message(
                     session,
                     conversation=conversation,
-                    content=f"No se pudo devolver la conversación a Meta Business Agent: {error}",
+                    content=_line("return_refused", error=error),
                 )
                 counts["refused"] += 1
                 continue
@@ -543,9 +552,7 @@ async def release_idle_conversations(
                 session,
                 conversation=conversation,
                 owner=OWNER_AI_AGENT,
-                activity=(
-                    f"Sin mensajes por {hours} h: la conversación volvió a Meta Business Agent"
-                ),
+                activity=_line("returned_idle", hours=hours),
             )
             counts["released"] += 1
     if counts["released"] or counts["refused"]:
@@ -766,11 +773,11 @@ async def process_handover_value(
             # in the open queue even if the last chat was resolved.
             if conversation.status == CONVERSATION_STATUS_RESOLVED:
                 await toggle_status(session, conversation=conversation, status="open")
-            activity = "Meta Business Agent handed the conversation off to the team"
+            activity = _line("handed_off")
             if metadata:
                 activity = f"{activity}: {metadata}"
         else:
-            activity = "Meta Business Agent is answering the conversation again"
+            activity = _line("answering")
         await _set_owner(
             session,
             conversation=conversation,

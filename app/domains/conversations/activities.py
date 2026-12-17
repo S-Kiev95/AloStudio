@@ -1,6 +1,6 @@
 """Activity-message generation — the ``message_type=activity`` rows
-the dashboard renders as grey timeline entries ("Conversation was
-marked resolved by Alice", "Bob added urgent label", etc).
+the dashboard renders as grey timeline entries ("Alice resolvió la
+conversación", "Bob agregó la etiqueta urgente", etc).
 
 Ported from:
   reference/chatwoot/app/models/concerns/activity_message_handler.rb
@@ -26,10 +26,9 @@ Deferred to later phases (mirrors ``ActivityMessageHandler``):
   * ``sla_change`` activity — Phase 9 (SLA model not yet ported).
   * Captain/AgentBot resolution branches — Phase 8.
 
-Locale strings are hard-coded English. When we ship i18n we'll move
-these into ``app/locales/en.json`` and key them by the same path
-(``conversations.activity.status.resolved`` etc) — until then keeping
-them inline avoids a layer of indirection that would obscure parity.
+The lines are stored already written, for everyone who opens the
+conversation, so they go in ``DEFAULT_LOCALE`` (like the AI's lines); the
+texts are the ``conversations.activity.*`` keys of ``app/core/i18n``.
 """
 
 from __future__ import annotations
@@ -38,6 +37,7 @@ import logging
 
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.conversations.events import MESSAGE_CREATED, dispatcher
 from app.domains.conversations.models import (
     CONTENT_TYPE_TEXT,
@@ -52,13 +52,16 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Content generators — one per ActivityMessageHandler concern
 # ---------------------------------------------------------------------------
+def _line(key: str, **values: str) -> str:
+    return t(DEFAULT_LOCALE, f"conversations.activity.{key}", **values)
+
+
+def _level(priority: str | None) -> str:
+    return t(DEFAULT_LOCALE, f"decisions.level.{priority}")
+
+
 # Status (``ActivityMessageHandler#user_status_change_activity_content``)
-_STATUS_TEMPLATES: dict[str, str] = {
-    "resolved": "Conversation was marked resolved by {user_name}",
-    "open": "Conversation was reopened by {user_name}",
-    "pending": "Conversation was marked as pending by {user_name}",
-    "snoozed": "Conversation was snoozed by {user_name}",
-}
+_STATUSES = ("resolved", "open", "pending", "snoozed")
 
 
 def status_change_activity_content(
@@ -71,12 +74,9 @@ def status_change_activity_content(
     ``contact_resolved`` / ``auto_resolved_*`` lands when we wire
     auto-resolution in Phase 6.
     """
-    if not user_name:
+    if not user_name or status not in _STATUSES:
         return None
-    template = _STATUS_TEMPLATES.get(status)
-    if template is None:
-        return None
-    return template.format(user_name=user_name)
+    return _line(f"status.{status}", name=user_name)
 
 
 # Priority (``PriorityActivityMessageHandler#build_priority_change_content``)
@@ -89,9 +89,9 @@ def priority_change_activity_content(
     """Mirror ``build_priority_change_content``.
 
     Three shapes:
-      * old + new   ->  "%{user_name} changed the priority from %{old} to %{new}"
-      * none + new  ->  "%{user_name} set the priority to %{new}"
-      * old + none  ->  "%{user_name} removed the priority"
+      * old + new   ->  ``priority.changed``
+      * none + new  ->  ``priority.set``
+      * old + none  ->  ``priority.removed``
 
     Returns None if neither side is set (no-op change) or no user.
     """
@@ -100,13 +100,16 @@ def priority_change_activity_content(
     has_old = bool(old_priority)
     has_new = bool(new_priority)
     if has_old and has_new:
-        return (
-            f"{user_name} changed the priority from {old_priority} to {new_priority}"
+        return _line(
+            "priority.changed",
+            name=user_name,
+            old=_level(old_priority),
+            level=_level(new_priority),
         )
     if has_new:
-        return f"{user_name} set the priority to {new_priority}"
+        return _line("priority.set", name=user_name, level=_level(new_priority))
     if has_old:
-        return f"{user_name} removed the priority"
+        return _line("priority.removed", name=user_name)
     return None
 
 
@@ -121,17 +124,17 @@ def assignee_change_activity_content(
     """Mirror ``generate_assignee_change_activity_content``.
 
     Three shapes:
-      * is_assigned and self_assigned -> "%{user_name} self-assigned this conversation"
-      * is_assigned                   -> "Assigned to %{assignee_name} by %{user_name}"
-      * not is_assigned               -> "Conversation unassigned by %{user_name}"
+      * is_assigned and self_assigned -> ``assignee.self``
+      * is_assigned                   -> ``assignee.assigned``
+      * not is_assigned               -> ``assignee.removed``
     """
     if not user_name:
         return None
     if is_assigned and self_assigned:
-        return f"{user_name} self-assigned this conversation"
+        return _line("assignee.self", name=user_name)
     if is_assigned:
-        return f"Assigned to {assignee_name or ''} by {user_name}"
-    return f"Conversation unassigned by {user_name}"
+        return _line("assignee.assigned", name=user_name, assignee=assignee_name or "")
+    return _line("assignee.removed", name=user_name)
 
 
 # Team (``TeamActivityMessageHandler#create_team_change_activity``)
@@ -147,23 +150,24 @@ def team_change_activity_content(
 
     Four shapes:
       * has new_team and assignee_changed and assignee_name ->
-          "Assigned to %{assignee_name} via %{team_name} by %{user_name}"
-      * has new_team -> "Assigned to %{team_name} by %{user_name}"
-      * no new_team  -> "Unassigned from %{team_name} by %{user_name}"
+          ``team.assigned_with_assignee``
+      * has new_team -> ``team.assigned``
+      * no new_team  -> ``team.removed``
         (using ``previous_team_name`` because the team_id has been cleared)
     """
     if not user_name:
         return None
     if new_team_name:
         if assignee_changed and assignee_name:
-            return (
-                f"Assigned to {assignee_name} via {new_team_name} "
-                f"by {user_name}"
+            return _line(
+                "team.assigned_with_assignee",
+                name=user_name,
+                assignee=assignee_name,
+                team=new_team_name,
             )
-        return f"Assigned to {new_team_name} by {user_name}"
+        return _line("team.assigned", name=user_name, team=new_team_name)
     # Removed branch
-    name = previous_team_name or ""
-    return f"Unassigned from {name} by {user_name}"
+    return _line("team.removed", name=user_name, team=previous_team_name or "")
 
 
 # Labels (``LabelActivityMessageHandler#create_label_change_activity``)
@@ -183,7 +187,8 @@ def label_change_activity_content(
         return None
     if change_type not in ("added", "removed"):
         return None
-    return f"{user_name} {change_type} {', '.join(labels)}"
+    noun = "label" if len(labels) == 1 else "labels"
+    return _line(f"{noun}.{change_type}", name=user_name, labels=", ".join(labels))
 
 
 # Mute (``ActivityMessageHandler#create_mute_change_activity``)
@@ -195,13 +200,9 @@ def mute_change_activity_content(
     ``change_type`` is ``'muted'`` or ``'unmuted'``. Rails drops the
     activity when ``Current.user`` is nil — same here.
     """
-    if not user_name:
+    if not user_name or change_type not in ("muted", "unmuted"):
         return None
-    if change_type == "muted":
-        return f"{user_name} has muted the conversation"
-    if change_type == "unmuted":
-        return f"{user_name} has unmuted the conversation"
-    return None
+    return _line(change_type, name=user_name)
 
 
 # ---------------------------------------------------------------------------

@@ -170,7 +170,7 @@ async def test_toggle_status_inserts_activity_row(client, seeded, db_session):
     rows = await _activities_on(db_session, conv)
     # Exactly one activity row for the open->resolved flip.
     assert len(rows) == 1
-    assert rows[0].content == "Conversation was marked resolved by Admin Activity"
+    assert rows[0].content == "Admin Activity resolvió la conversación"
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +189,7 @@ async def test_toggle_priority_added_inserts_activity(client, seeded, db_session
 
     rows = await _activities_on(db_session, conv)
     assert len(rows) == 1
-    assert rows[0].content == "Admin Activity set the priority to urgent"
+    assert rows[0].content == "Admin Activity puso la prioridad Urgente"
 
 
 # ---------------------------------------------------------------------------
@@ -209,8 +209,8 @@ async def test_mute_inserts_status_then_muted_activity(client, seeded, db_sessio
     rows = await _activities_on(db_session, conv)
     contents = [r.content for r in rows]
     assert contents == [
-        "Conversation was marked resolved by Admin Activity",
-        "Admin Activity has muted the conversation",
+        "Admin Activity resolvió la conversación",
+        "Admin Activity silenció la conversación",
     ]
 
 
@@ -228,7 +228,7 @@ async def test_unmute_inserts_unmuted_activity(client, seeded, db_session):
     assert resp.status_code == 200
     rows = await _activities_on(db_session, conv)
     assert [r.content for r in rows] == [
-        "Admin Activity has unmuted the conversation"
+        "Admin Activity dejó de silenciar la conversación"
     ]
 
 
@@ -256,7 +256,7 @@ async def test_assignments_agent_renders_partial_and_writes_activity(
 
     rows = await _activities_on(db_session, conv)
     assert len(rows) == 1
-    assert rows[0].content == "Assigned to Agent Beta by Admin Activity"
+    assert rows[0].content == "Admin Activity le asignó la conversación a Agent Beta"
 
 
 async def test_assignments_self_assigned_template(client, seeded, db_session):
@@ -270,7 +270,7 @@ async def test_assignments_self_assigned_template(client, seeded, db_session):
     )
     assert resp.status_code == 200
     rows = await _activities_on(db_session, conv)
-    assert rows[0].content == "Admin Activity self-assigned this conversation"
+    assert rows[0].content == "Admin Activity se asignó la conversación"
 
 
 async def test_assignments_unassign(client, seeded, db_session):
@@ -287,7 +287,7 @@ async def test_assignments_unassign(client, seeded, db_session):
     )
     assert resp.status_code == 200
     rows = await _activities_on(db_session, conv)
-    assert rows[0].content == "Conversation unassigned by Admin Activity"
+    assert rows[0].content == "Admin Activity quitó la asignación de la conversación"
 
 
 async def test_assignments_unknown_user_returns_null(client, seeded, db_session):
@@ -326,7 +326,7 @@ async def test_assignments_team_writes_activity(client, seeded, db_session):
     assert body["name"] == "Support"
 
     rows = await _activities_on(db_session, conv)
-    assert rows[0].content == "Assigned to Support by Admin Activity"
+    assert rows[0].content == "Admin Activity asignó la conversación al equipo Support"
 
 
 async def test_assignments_team_clears_non_member_assignee(
@@ -385,8 +385,8 @@ async def test_assignments_team_keeps_member_assignee_with_assignee_template(
 
     rows = await _activities_on(db_session, conv)
     # Just the team change activity — the assignee didn't actually change
-    # so we use the simple "Assigned to {team_name} by ..." template.
-    assert rows[-1].content == "Assigned to Support by Admin Activity"
+    # so we use the simple ``team.assigned`` line.
+    assert rows[-1].content == "Admin Activity asignó la conversación al equipo Support"
 
 
 async def test_assignments_no_keys_returns_null(client, seeded, db_session):
@@ -461,7 +461,7 @@ async def test_labels_create_replaces_set_and_writes_activity(
     # Activity row
     rows = await _activities_on(db_session, conv)
     assert len(rows) == 1
-    assert rows[0].content == "Admin Activity added urgent, billing"
+    assert rows[0].content == "Admin Activity agregó las etiquetas urgent, billing"
 
 
 async def test_labels_diff_emits_added_and_removed_separately(
@@ -491,9 +491,9 @@ async def test_labels_diff_emits_added_and_removed_separately(
     contents = [r.content for r in await _activities_on(db_session, conv)]
     # Initial add row, then add[c] + remove[a].
     assert contents == [
-        "Admin Activity added a, b",
-        "Admin Activity added c",
-        "Admin Activity removed a",
+        "Admin Activity agregó las etiquetas a, b",
+        "Admin Activity agregó la etiqueta c",
+        "Admin Activity quitó la etiqueta a",
     ]
 
 
