@@ -29,7 +29,9 @@ from app.domains.conversations.service import (
     toggle_status,
 )
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.users.models import User
 from app.domains.web_widget import deps
+from app.domains.web_widget.presenters import sender_for_visitor
 from app.main import app
 
 pytestmark = pytest.mark.integration
@@ -277,6 +279,20 @@ async def test_the_visitor_hears_only_what_they_can_see(client, db_session, chat
         if event == ev.MESSAGE_CREATED
     ]
     assert "Cobrale el envío" in panel
+
+
+@pytest.mark.parametrize(
+    ("display_name", "name", "read"),
+    [
+        (None, "rosa@floreria.example", ""),
+        ("Rosa", "rosa@floreria.example", "Rosa"),
+        ("rosa@floreria.example", "Rosa López", "Rosa López"),
+    ],
+)
+def test_the_visitor_never_reads_an_agents_email(display_name, name, read):
+    """Some never filled in their name: what is there is how they sign in."""
+    agent = User(display_name=display_name, name=name)
+    assert sender_for_visitor(agent) == {"type": "agent", "name": read}
 
 
 async def test_the_ai_signs_as_an_ai(client, db_session, chat, cable):

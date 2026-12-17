@@ -185,6 +185,27 @@ describe("the chat's window", () => {
     expect(screen.queryByText(es.aiNotice)).toBeNull();
   });
 
+  it("stops saying it once the AI hands the chat to the team", () => {
+    const ai = said({ sender: { type: "ai", name: "Rosi" } });
+    const held = show({ settings: { ai: true }, view: { messages: [ai], status: "pending" } });
+    expect(screen.getByText(es.aiNotice)).toBeInTheDocument();
+    held.unmount();
+
+    show({ settings: { ai: true }, view: { messages: [ai], status: "open" } });
+    expect(screen.queryByText(es.aiNotice)).toBeNull();
+  });
+
+  it("signs for the business when who answers has no name", () => {
+    const nameless = said({ sender: { type: "agent", name: "" } });
+    const { unmount } = show({ view: { messages: [nameless] } });
+    expect(within(screen.getByRole("log")).getByText("Florería Rosa")).toBeInTheDocument();
+    unmount();
+
+    show({ view: { typing: { name: "" } } });
+    const writing = es.typing.replace("{name}", "Florería Rosa");
+    expect(screen.getByText(writing)).toBeInTheDocument();
+  });
+
   it("says when nobody is there, until somebody answers", () => {
     const closed = { closed: true, closed_message: "Volvemos a las 9." };
     const { unmount } = show({ settings: closed });
