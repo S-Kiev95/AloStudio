@@ -3100,6 +3100,12 @@ nombre o el correo: antes había que recargar.
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Líneas de actividad en español (2026-12-17, resuelto en la rama
+  `fix/lineas-actividad-es`, en develop `e479e01b` y staging):** las líneas
+  grises de la conversación (estado, prioridad, asignación, equipo, etiquetas,
+  silenciar y Meta Business Agent) se guardaban en inglés fijo. Ahora salen del
+  catálogo (`conversations.activity.*` y `meta_agent.activity.*` en
+  `app/core/i18n/`) en `DEFAULT_LOCALE`. Las ya guardadas siguen en inglés.
 - **Tope de 128 herramientas del agente (F20, agente A, 2026-12-13,
   resuelto en la rama `feat/agente-buscar-herramientas`):** OpenAI rechaza
   un pedido con más de 128 herramientas. Mientras entren todas, el agente
