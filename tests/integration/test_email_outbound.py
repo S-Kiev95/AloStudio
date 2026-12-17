@@ -170,6 +170,16 @@ async def test_outgoing_message_sends_email_via_smtp(client, db_session):
     assert "Thanks for reaching out!" in raw
 
 
+async def test_the_sender_is_never_the_agents_own_email(client, db_session):
+    """Some have the email they sign in with as their name."""
+    owner, _, _channel, contact, ci = await _seed_email_inbox(db_session)
+    owner.user.name = owner.user.email
+    await _create_outbound(db_session, ci=ci, content="hi", user_id=owner.user.id)
+    raw = _greenmail.messages_for(contact.email)[0]["mimeMessage"]
+    assert "From: Support <support@example.com>" in raw
+    assert owner.user.email not in raw
+
+
 async def test_message_id_is_stamped_on_source_id(client, db_session):
     """The Message-ID header value (without angle brackets) is written
     to ``message.source_id`` so the threading lookup hits it on the
