@@ -88,8 +88,11 @@ async def _start(client, widget) -> dict[str, Any]:
 async def test_settings_tell_the_look_and_write_nothing(client, db_session, chat):
     _, _, widget = chat
     before = (await db_session.exec(select(func.count()).select_from(Contact))).one()
+    address = _url("settings", widget)
+    # Read from the database, as in real life: not the objects made above.
+    db_session.expunge_all()
 
-    resp = await client.get(_url("settings", widget))
+    resp = await client.get(address)
 
     assert resp.status_code == 200, resp.text
     assert resp.json() == {

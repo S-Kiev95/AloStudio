@@ -1,0 +1,46 @@
+import type { WebChatText } from "./es";
+
+export const fr: WebChatText = {
+  open: "Ouvrir le chat",
+  openUnread: "Ouvrir le chat ({count} non lus)",
+  close: "Fermer le chat",
+
+  greeting: "Bonjour ! Comment pouvons-nous vous aider ?",
+  away: "Personne n’est disponible pour le moment. Les messages sont conservés et nous répondrons à notre retour.",
+  aiNotice: "Un assistant IA vous répond",
+  aiName: "{name} · Assistant IA",
+  me: "Moi",
+  thread: "Conversation",
+  older: "Voir les messages précédents",
+  typing: "{name} est en train d’écrire…",
+  answering: "En train d’écrire…",
+
+  write: "Écrire un message",
+  send: "Envoyer",
+  attach: "Joindre des fichiers",
+  removeFile: "Retirer {name}",
+  sending: "Envoi en cours…",
+  failed: "L’envoi a échoué.",
+  retry: "Réessayer",
+  discard: "Supprimer",
+  tooMany: "Cela fait beaucoup de messages d’affilée. Merci de patienter un instant.",
+  notAllowed: "Il n’est pas possible d’écrire dans ce chat.",
+  tooManyFiles: "5 fichiers au maximum par message.",
+  fileTooLarge: "{name} : le fichier dépasse 10 Mo.",
+  fileType: "{name} : ce type de fichier ne peut pas être envoyé.",
+
+  formTitle: "Avant de commencer",
+  name: "Nom",
+  email: "E-mail",
+  emailHint: "nom@exemple.com",
+  phone: "Téléphone",
+  phoneHint: "Avec l’indicatif du pays : +33 6 12 34 56 78",
+  optional: "facultatif",
+  start: "Commencer",
+
+  end: "Terminer le chat",
+  endConfirm: "Terminer le chat ?",
+  endYes: "Terminer",
+  endNo: "Continuer",
+  ended: "Le chat est terminé. Un nouveau message le rouvre.",
+};

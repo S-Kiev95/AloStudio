@@ -1,0 +1,46 @@
+import type { WebChatText } from "./es";
+
+export const ja: WebChatText = {
+  open: "チャットを開く",
+  openUnread: "チャットを開く(未読{count}件)",
+  close: "チャットを閉じる",
+
+  greeting: "こんにちは。どのようなご用件でしょうか?",
+  away: "ただいま対応できる担当者がおりません。メッセージは保存され、戻り次第お返事します。",
+  aiNotice: "AIアシスタントがお答えします",
+  aiName: "{name} · AIアシスタント",
+  me: "自分",
+  thread: "会話",
+  older: "以前のメッセージを見る",
+  typing: "{name}さんが入力中…",
+  answering: "入力中…",
+
+  write: "メッセージを入力",
+  send: "送信",
+  attach: "ファイルを添付",
+  removeFile: "{name}を外す",
+  sending: "送信中…",
+  failed: "送信できませんでした。",
+  retry: "再試行",
+  discard: "取り消す",
+  tooMany: "メッセージが続いています。少し時間をおいてください。",
+  notAllowed: "このチャットには書き込めません。",
+  tooManyFiles: "1つのメッセージに添付できるファイルは5件までです。",
+  fileTooLarge: "{name}:ファイルが10MBを超えています。",
+  fileType: "{name}:この形式のファイルは送信できません。",
+
+  formTitle: "はじめる前に",
+  name: "お名前",
+  email: "メールアドレス",
+  emailHint: "name@example.com",
+  phone: "電話番号",
+  phoneHint: "国番号を付けてください:+81 90 1234 5678",
+  optional: "任意",
+  start: "はじめる",
+
+  end: "チャットを終了",
+  endConfirm: "チャットを終了しますか?",
+  endYes: "終了する",
+  endNo: "続ける",
+  ended: "チャットは終了しました。メッセージを送ると再開します。",
+};

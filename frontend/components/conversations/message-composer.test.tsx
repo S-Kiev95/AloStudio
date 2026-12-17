@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { usePendingMessages } from "@/lib/api/conversations";
 
@@ -642,5 +642,75 @@ describe("MessageComposer programar (F5)", () => {
       URL.createObjectURL = objectUrls.create;
       URL.revokeObjectURL = objectUrls.revoke;
     }
+  });
+});
+
+describe("MessageComposer on a website chat", () => {
+  const request = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+    async () => new Response("[]"),
+  );
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", request);
+    request.mockClear();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function open(channel = "Channel::WebWidget") {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (displayId: number) => (
+      <QueryClientProvider client={qc}>
+        <MessageComposer accountId="1" displayId={displayId} channel={channel} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(ui(1));
+    return (displayId: number) => rerender(ui(displayId));
+  }
+  const type = (text: string) =>
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
+  /** What the visitors' windows were told: the conversation and on or off. */
+  const told = () =>
+    request.mock.calls.flatMap(([url, init]) => {
+      const id = /\/(\d+)\/toggle_typing_status/.exec(url)?.[1];
+      return id ? [`${id} ${JSON.parse(String(init!.body)).typing_status}`] : [];
+    });
+
+  it("says that somebody is writing, and when they stop", () => {
+    open();
+    type("H");
+    type("Ho");
+    expect(told()).toEqual(["1 on"]); // Once lasts a while.
+    for (const text of ["Hol", "Hola", "Hola,"]) {
+      vi.advanceTimersByTime(4_000);
+      type(text);
+    }
+    expect(told()).toEqual(["1 on", "1 on"]);
+    vi.advanceTimersByTime(5_000);
+    expect(told()).toEqual(["1 on", "1 on", "1 off"]);
+  });
+
+  it("stops on sending and on going to another conversation", () => {
+    const go = open();
+    type("Hola");
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+    expect(told()).toEqual(["1 on", "1 off"]);
+    type("Otra cosa");
+    go(2);
+    expect(told()).toEqual(["1 on", "1 off", "1 on", "1 off"]);
+  });
+
+  it("says nothing about a private note, or on other channels", () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Nota privada" }));
+    type("Ojo con este");
+    expect(told()).toEqual([]);
+    cleanup();
+    open("Channel::Telegram");
+    type("Hola");
+    expect(told()).toEqual([]);
   });
 });

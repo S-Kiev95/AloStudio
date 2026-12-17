@@ -62,6 +62,7 @@ const WORDING_BY_CODE: Record<string, MessageKey> = {
   phone_taken: "apiErrors.phoneTaken",
   blank: "apiErrors.blank",
   taken: "apiErrors.taken",
+  invalid_domain: "apiErrors.invalidDomain",
   // From our own route handlers (app/api/auth/*)
   missing_fields: "apiErrors.missingFields",
   server_unreachable: "apiErrors.serverUnreachable",
@@ -82,7 +83,8 @@ export function messageFromBody(body: unknown, fallback: string): string {
         typeof b.field === "string"
           ? translateOr(t, `apiErrors.fields.${b.field}`, b.field) // i18n-ignore
           : "";
-      return t(ours, { field });
+      const domain = typeof b.domain === "string" ? b.domain : "";
+      return t(ours, { field, domain });
     }
     if (typeof b.message === "string") return b.message;
     if (typeof b.error === "string") return b.error;

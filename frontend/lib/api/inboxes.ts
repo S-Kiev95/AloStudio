@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { ChatSettings } from "@/lib/web-chat/settings";
+
 import { apiFetch } from "./fetcher";
 
 /** Short channel-type tags accepted by `POST /inboxes` (Chatwoot parity). */
@@ -37,6 +39,13 @@ export type WhatsappCoexistence = {
   } | null;
 };
 
+/** Channel::WebWidget: one thing to ask before the chat. */
+export type PreChatField = {
+  name: "fullName" | "emailAddress" | "phoneNumber";
+  enabled?: boolean;
+  required?: boolean;
+};
+
 export type InboxDetail = Inbox & {
   coexistence?: WhatsappCoexistence;
   /** The inbox follows its weekly hours (Ajustes → Horarios laborales):
@@ -46,6 +55,8 @@ export type InboxDetail = Inbox & {
   timezone?: string;
   greeting_enabled?: boolean;
   greeting_message?: string | null;
+  /** What the website chat says outside those hours. */
+  out_of_office_message?: string | null;
   enable_auto_assignment?: boolean;
   csat_survey_enabled?: boolean;
   /** Who takes a conversation the bot hands to the team when nobody is
@@ -83,6 +94,19 @@ export type InboxDetail = Inbox & {
   smtp_enable_ssl_tls?: boolean;
   smtp_enable_starttls_auto?: boolean;
   smtp_password_set?: boolean;
+  /** Channel::WebWidget only (F22): the chat on the customer's own site. */
+  website_token?: string;
+  /** The line to paste in it. */
+  web_widget_script?: string;
+  widget_color?: string;
+  welcome_title?: string | null;
+  welcome_tagline?: string | null;
+  /** Comma-separated; empty, any site. */
+  allowed_domains?: string;
+  selected_feature_flags?: string[];
+  pre_chat_form_enabled?: boolean;
+  pre_chat_form_options?: { pre_chat_fields?: PreChatField[] } | null;
+  appearance?: Pick<ChatSettings, "position" | "launcher_text" | "locale" | "theme">;
 };
 
 /** The `channel:` sub-hash: a `type` plus whatever fields that channel needs. */
@@ -102,6 +126,7 @@ export type InboxUpdateInput = {
   timezone?: string;
   greeting_enabled?: boolean;
   greeting_message?: string;
+  out_of_office_message?: string;
   enable_auto_assignment?: boolean;
   csat_survey_enabled?: boolean;
   /** 0 clears it. */
@@ -352,7 +377,7 @@ export function channelLabel(channelType: string): string {
     "Channel::Sms": "SMS",
     "Channel::TwilioSms": "Twilio",
     "Channel::Email": "Email",
-    "Channel::WebWidget": "Web widget",
+    "Channel::WebWidget": "Web",
     "Channel::Api": "API",
     "Channel::FacebookPage": "Facebook",
     "Channel::Instagram": "Instagram",

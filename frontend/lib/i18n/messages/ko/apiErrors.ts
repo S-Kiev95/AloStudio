@@ -27,6 +27,7 @@ export const apiErrors: Strings<typeof es> = {
   phoneTaken: "이미 사용 중인 전화번호입니다.",
   blank: "입력 필요: {field}.",
   taken: "{field} 값이 같은 항목이 이미 있습니다.",
+  invalidDomain: "‘{domain}’은(는) 웹사이트 주소가 아닙니다.",
   missingFields: "필수 정보가 빠졌습니다.",
   serverUnreachable: "서버에 연결하지 못했습니다.",
   noSession: "서버가 세션 정보를 돌려주지 않았습니다.",

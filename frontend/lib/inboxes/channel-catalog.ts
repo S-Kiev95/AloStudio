@@ -247,8 +247,11 @@ export const CHANNEL_CATALOG: ChannelDef[] = [
   },
   {
     type: "web_widget",
-    label: "Web widget",
+    label: "channelCatalog.web.label",
     blurb: "channelCatalog.web.blurb",
+    // White text reads well on it; Chatwoot's lighter blue falls short.
+    fixed: { widget_color: "#2563eb" },
+    // How it looks and what it says come next, with their preview.
     fields: [
       {
         name: "website_url",
@@ -256,17 +259,6 @@ export const CHANNEL_CATALOG: ChannelDef[] = [
         type: "text",
         required: true,
         placeholder: "https://tudominio.com",
-      },
-      {
-        name: "welcome_title",
-        label: "channelCatalog.web.welcomeTitle",
-        type: "text",
-        placeholder: "channelCatalog.web.welcomePlaceholder",
-      },
-      {
-        name: "welcome_tagline",
-        label: "channelCatalog.web.tagline",
-        type: "text",
       },
     ],
   },

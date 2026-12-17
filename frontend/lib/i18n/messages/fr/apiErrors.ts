@@ -27,6 +27,7 @@ export const apiErrors: Strings<typeof es> = {
   phoneTaken: "Ce numéro de téléphone est déjà utilisé.",
   blank: "À compléter : {field}.",
   taken: "Il en existe déjà un autre avec cette valeur pour {field}.",
+  invalidDomain: "« {domain} » n’est pas l’adresse d’un site.",
   missingFields: "Des données obligatoires manquent.",
   serverUnreachable: "Impossible de joindre le serveur.",
   noSession: "Le serveur n’a pas renvoyé d’identifiants de session.",

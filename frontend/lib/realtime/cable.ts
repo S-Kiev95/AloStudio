@@ -15,6 +15,9 @@ export function createCable(
   url: string,
   identifier: Record<string, unknown>,
   onMessage: (msg: CableMessage) => void,
+  /** `true` once subscribed, after every reconnection too (what was said in
+   *  between never arrives); `false` when the connection drops. */
+  onLive?: (live: boolean) => void,
 ): () => void {
   const idStr = JSON.stringify(identifier);
   let ws: WebSocket | null = null;
@@ -39,13 +42,17 @@ export function createCable(
         ws?.send(JSON.stringify({ command: "subscribe", identifier: idStr }));
         return;
       }
-      // ping / confirm_subscription / reject_subscription → ignore.
+      if (frame.type === "confirm_subscription") onLive?.(true);
+      // ping / reject_subscription → ignore.
       if (frame.type) return;
       if (frame.identifier === idStr && frame.message) {
         onMessage(frame.message as CableMessage);
       }
     };
-    ws.onclose = scheduleReconnect;
+    ws.onclose = () => {
+      if (!closed) onLive?.(false);
+      scheduleReconnect();
+    };
     ws.onerror = () => ws?.close();
   }
 

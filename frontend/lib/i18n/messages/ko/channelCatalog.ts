@@ -38,11 +38,9 @@ export const channelCatalog: Strings<typeof es> = {
     smtpStarttls: "보안 SMTP 연결 (STARTTLS)",
   },
   web: {
-    blurb: "웹사이트에 넣는 채팅.",
-    siteUrl: "사이트 URL",
-    welcomeTitle: "환영 제목",
-    welcomePlaceholder: "안녕하세요! 👋",
-    tagline: "부제목",
+    label: "웹사이트용 채팅",
+    blurb: "웹사이트에 넣는 채팅 버튼. 색상과 문구를 직접 정할 수 있습니다.",
+    siteUrl: "사이트 주소",
   },
   api: {
     blurb: "HTTP API를 통한 범용 채널 (발신 웹훅은 선택).",

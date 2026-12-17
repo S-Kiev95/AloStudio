@@ -60,6 +60,10 @@ Cuando un cliente llama al número de WhatsApp, suena y aparece un aviso abajo a
 pantallas: ajustes_bandejas
 En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entre las personas o la IA de voz (siempre, fuera de horario o si nadie atiende). La IA dice que es una IA y usa "Sobre el negocio" y las indicaciones de la bandeja. Ahí mismo se le permite pasar la llamada en vivo a una persona, agendar citas en la Agenda y guardar datos en el CRM. Si la cuenta tiene documentos en la Base de conocimiento para ese cliente, también los consulta.
 
+## Chat para tu web
+pantallas: ajustes_bandejas
+Un administrador lo crea en Ajustes → Bandejas de entrada con "Agregar canal" y "Chat para tu web". Dentro de esa bandeja está la línea de código para copiar y pegar en la web antes de </body> (dice dónde va en WordPress, Shopify, Wix y Tiendanube). Debajo se eligen el color, los textos, el idioma, qué se pide antes de empezar y en qué webs aparece, con vista previa. "Probar el chat" lo abre aparte. Lo que escriben llega a la Bandeja, y si esa bandeja tiene una IA en vivo contesta ella. El visitante ve las respuestas al volver a abrir el chat en el mismo navegador, no por correo. Si deja un correo o teléfono que ya es de otro contacto, no se unen solos: una nota privada avisa al equipo.
+
 ## IA que atiende a los clientes por chat
 pantallas: ajustes_bots, ajustes_bandejas
 Un administrador crea un bot de tipo IA en Ajustes → Bots y lo conecta a una bandeja. En modo sombra propone cada respuesta para que una persona la mande; en vivo contesta sola. Si se lo permiten, agenda citas y guarda datos en el CRM, y pasa la conversación a una persona con un resumen. Consulta los documentos de la Base de conocimiento que son para ese cliente y dice de cuál sale la respuesta.
@@ -142,7 +146,7 @@ Los equipos se arman en Ajustes → Equipos. El reparto automático de conversac
 
 ## Horarios laborales
 pantallas: ajustes_horarios
-En Ajustes → Horarios laborales un administrador elige la bandeja, prende «Usar este horario en la bandeja», elige la zona horaria y define los días y horas de atención. Sin el horario prendido, la IA no ofrece citas.
+En Ajustes → Horarios laborales un administrador elige la bandeja, prende «Usar este horario en la bandeja», elige la zona horaria y define los días y horas de atención. Sin el horario prendido, la IA no ofrece citas. Fuera de ese horario, el chat de tu web avisa que no hay nadie.
 
 ## Mi perfil, idioma y contraseña
 pantallas: ajustes_perfil, ajustes_seguridad

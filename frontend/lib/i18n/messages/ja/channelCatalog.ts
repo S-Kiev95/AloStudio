@@ -38,11 +38,9 @@ export const channelCatalog: Strings<typeof es> = {
     smtpStarttls: "安全な SMTP 接続 (STARTTLS)",
   },
   web: {
-    blurb: "Web サイトに埋め込むチャット。",
-    siteUrl: "サイトの URL",
-    welcomeTitle: "ウェルカムタイトル",
-    welcomePlaceholder: "こんにちは！👋",
-    tagline: "サブタイトル",
+    label: "サイト用チャット",
+    blurb: "サイトに置くチャットボタン。色も文言も自由に決められます。",
+    siteUrl: "サイトのアドレス",
   },
   api: {
     blurb: "HTTP API による汎用チャネル (送信 Webhook は任意)。",

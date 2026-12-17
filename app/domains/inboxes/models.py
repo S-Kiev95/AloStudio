@@ -26,7 +26,7 @@ Notable omissions (deferred):
 """
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from sqlalchemy import (
     BigInteger,
@@ -339,11 +339,13 @@ class WebWidget(TimestampMixin, table=True):
     )
 
     # FlagShihTzu bit positions (1-indexed, matching the Ruby ``has_flags``).
-    _FLAG_ATTACHMENTS = 1
-    _FLAG_EMOJI_PICKER = 2
-    _FLAG_END_CONVERSATION = 3
-    _FLAG_USE_INBOX_AVATAR_FOR_BOT = 4
-    _FLAG_ALLOW_MOBILE_WEBVIEW = 5
+    # ``ClassVar``: without it they are pydantic private attributes, which an
+    # object read from the database doesn't have.
+    _FLAG_ATTACHMENTS: ClassVar[int] = 1
+    _FLAG_EMOJI_PICKER: ClassVar[int] = 2
+    _FLAG_END_CONVERSATION: ClassVar[int] = 3
+    _FLAG_USE_INBOX_AVATAR_FOR_BOT: ClassVar[int] = 4
+    _FLAG_ALLOW_MOBILE_WEBVIEW: ClassVar[int] = 5
 
     def feature_flag(self, position: int) -> bool:
         """Read flag at 1-indexed bit position (mirrors FlagShihTzu)."""

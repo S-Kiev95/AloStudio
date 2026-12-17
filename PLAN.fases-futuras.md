@@ -861,6 +861,33 @@ queda, hasta dónde baja y si vuelve.
 **Orden sugerido:** legales con datos de la empresa → medición sin
 cookies → idiomas de la landing → cookies y DPA si hacen falta.
 
+## F22. Chat para la web del cliente: texto, voz y demo
+
+Idea del dueño (2026-12-16), por el botón de voz que ElevenLabs deja poner
+en cualquier web: que el cliente pegue una línea en la suya y sus visitantes
+hablen con AloStudio. La hace el agente A, en tres pasos.
+
+**1. Chat de texto, en todos los planes.** Hecho (2026-12-16, rama
+`feat/chat-web`); estado y detalles en `PENDIENTES-POR-FASE.md`.
+
+**2. Voz en tiempo real, solo en Max.** El mismo botón ofrece hablar con la
+IA de voz de la cuenta, con la animación Strands que ya está en la landing
+(`components/public/strands.tsx`). Contesta el proceso `app.voice` (F7, paso
+3), que hoy recibe las llamadas de WhatsApp: falta que acepte las que vienen
+de un navegador. Antes de empezar, decidir con el dueño:
+- El tope de minutos por plan y por visitante. Gemini cuesta US$ 0,02 a 0,03
+  por minuto y el botón es público: cualquiera puede llamar.
+- Qué pasa cuando la IA deriva a una persona: sonar en el panel como una
+  llamada de WhatsApp, o seguir por escrito en el mismo chat.
+
+**3. Demo en nuestra landing.** Nuestro propio chat, con una IA que responde
+sobre AloStudio. Necesita una cuenta propia con la base de conocimiento
+cargada (la guía de ayuda sirve de punto de partida) y un tope de gasto.
+
+**Ideas para después, sin decidir:** mandar por correo la respuesta si el
+visitante ya se fue y dejó el suyo; mostrar al equipo lo que el visitante
+está escribiendo y en qué página está; una encuesta al terminar.
+
 ## Descartado
 
 - **Consultas de Telegram respondidas por el bot de Meta** (2026-11-09): se
