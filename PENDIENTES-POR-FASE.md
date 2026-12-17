@@ -753,6 +753,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      definitivo: verificar el dominio en Search Console, publicar la marca y
      pedir la verificación de los permisos sensibles (justificación y video de
      uso). Para CTC además: sumar `ctcsalto.edu.uy` como dominio autorizado.
+     **Estado al 2026-12-17 (visto en Chrome):** marca verificada; el acceso
+     a datos sigue «en proceso de revisión» (enviado el 2026-12-10). La app
+     de TikTok «AloStudio» (7703584196452452360) sigue «In review» para
+     producción (enviada el 2026-12-10); TikTok avisa que tarda más que lo
+     normal.
 - **Dominio propio (agente B, 2026-12-09): `alostudio.sideradev.com`.** El
   dueño compró `sideradev.com` en Hostinger (cuenta eviera995) con el plan
   Starter Business Email. El dominio principal va a otra VPS; el subdominio
@@ -2233,6 +2238,12 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     **Estado al 2026-12-07:** el pedido enviado el 2026-11-25
     (`catalog_management` y `whatsapp_business_manage_events`) sigue en
     revisión en Meta; la revisión anterior (2026-11-24) quedó aprobada.
+    **Resultado (2026-12-14):** `whatsapp_business_manage_events` aprobado
+    (avanzado); `catalog_management` rechazado: Meta dice que el video era un
+    montaje de capturas fijas y pide una grabación en vivo de punta a punta
+    (login de Meta completo, interfaz en inglés, subtítulos). El uso en sí
+    lo dio por válido. Se puede volver a pedir con un video nuevo (decisión
+    del dueño, pendiente).
     **Login para empresas (token del negocio) — hecho el 2026-11-22**, en
     develop y en vmi3426238: tres configuraciones de Facebook Login for
     Business en la app AloStudio (token de usuario del sistema, nunca vence):
@@ -2912,9 +2923,14 @@ va a hacer:
    revisión la solicitud anterior (catalog_management y
    whatsapp_business_manage_events, sin screencast). Hoy Human Agent tiene
    acceso estándar (solo cuentas con rol en la app) y un rechazo viejo.
-   Cuando termine esa revisión: agregarlo, cargar descripción y screencast
-   (una persona respondiendo en AloStudio a las 30 h de un mensaje) y
-   enviar.
+   **Enviado a revisión el 2026-12-17** (solicitud 2990444857994868, solo
+   Human Agent). Video en vivo con subtítulos en inglés
+   (`AloStudio-archivos\videos-meta-skiev\human-agent\human-agent-demo.mp4`):
+   reconexión de ctcsalto_demobot por Facebook Login y respuesta de una
+   persona en la conversación 437 a las 96 h del último mensaje del
+   cliente. Meta la aceptó con el acceso estándar (mensaje 7381, «sent») y
+   llegó a Instagram. Las instrucciones para revisores ahora apuntan a
+   alostudio.sideradev.com.
 10. ✅ **Tarjeta de producto** (*product template*) del catálogo de Meta:
     necesita el catálogo conectado a la cuenta de Instagram. Hecho (rama
     `feat/f21-instagram-producto`): «Productos» en el composer de
@@ -2960,10 +2976,10 @@ va a hacer:
   cuentas de países con tiendas. No se cambió el país del negocio. Falta crear la tienda en Commerce Manager con
   ctcsalto_demobot (decisión del dueño; Meta puede revisarla y depende
   del país) y volver a probar.
-- **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta
-  cierre la revisión en curso (ver el paso 9) y, con el permiso aprobado,
-  responder desde la bandeja a un cliente que escribió hace más de 24 h y
-  menos de 7 días.
+- **Paso 9, agente humano:** probado el 2026-12-17 con acceso estándar
+  (cuenta con rol en la app): respuesta a las 96 h aceptada por Meta y
+  entregada en Instagram. Falta que Meta apruebe el acceso avanzado
+  (enviado el 2026-12-17) para usarlo con cualquier cliente.
 - ✅ **Paso 5, preguntas de inicio** (probado 2026-12-13 en el celular,
   cuenta narmec2020 que nunca le había escrito a ctcsalto_demobot): en el
   chat nuevo aparecen «¿Qué carreras tienen?» y «¿Cuándo empiezan las
