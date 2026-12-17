@@ -57,4 +57,6 @@ export const ja: WebChatText = {
   back: "戻る",
   verified: "メール確認済み",
   leave: "ログアウト",
+  leaveConfirm: "ログアウトしますか?もう一度メールを確認するまで、この端末に会話は表示されません。",
+  leaveNo: "キャンセル",
 };

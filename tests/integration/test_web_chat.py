@@ -553,9 +553,23 @@ async def test_the_mail_carries_no_link_of_the_business(client, db_session, chat
     await db_session.flush()
     _, code = await _ask_code(client, widget, mailed, "ana@example.com")
     mail = mailed.call_args.args[0]
-    for text in (mail["Subject"], mail.get_content()):
+    plain, html = (part.get_content() for part in mail.iter_parts())
+    for text in (mail["Subject"], plain, html):
         assert code in text and "Rosa S.R.L. 24/7 en" in text
         assert "mala.example" not in text and "://" not in text
+
+
+async def test_the_mail_looks_like_the_chat(client, db_session, chat, mailed):
+    _, _, widget = chat
+    widget.welcome_title = "Pan <b>& Cía</b>"
+    for color, ink in (("#1f93ff", "#ffffff"), ("#ffe14d", "#15171c")):
+        widget.widget_color = color
+        db_session.add(widget)
+        await db_session.flush()
+        await _ask_code(client, widget, mailed, "ana@example.com")
+        html = mailed.call_args.args[0].get_body(("html",)).get_content()
+        assert f'bgcolor="{color}"' in html and f"color:{ink};font-size:18px" in html
+        assert "Pan &lt;b&gt;&amp; Cía&lt;/b&gt;" in html
 
 
 async def test_one_mailbox_gets_few_codes(client, chat, mailed):

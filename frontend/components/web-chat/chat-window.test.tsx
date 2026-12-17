@@ -287,12 +287,18 @@ describe("the chat's window", () => {
     expect(screen.getByLabelText(es.email)).toHaveValue("ana@example.com");
   });
 
-  it("says they are verified, and lets them leave", () => {
+  it("says they are verified, and asks before letting them leave", () => {
     const verification = { request: vi.fn(), confirm: vi.fn(), leave: vi.fn() };
     show({ view: { visitor: "returning", verified: true }, verification });
     expect(screen.getByText(new RegExp(es.verified))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: es.verify })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: es.leave }));
+    const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+    press(es.leave);
+    expect(screen.getByRole("alert")).toHaveTextContent(es.leaveConfirm);
+    press(es.leaveNo);
+    expect(verification.leave).not.toHaveBeenCalled();
+    press(es.leave);
+    press(es.leave);
     expect(verification.leave).toHaveBeenCalledOnce();
   });
 

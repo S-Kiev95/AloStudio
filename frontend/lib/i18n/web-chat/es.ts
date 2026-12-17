@@ -66,6 +66,8 @@ export const es = {
   back: "Volver",
   verified: "Correo verificado",
   leave: "Salir",
+  leaveConfirm: "¿Salir? En este dispositivo ya no se verá la conversación hasta verificar el correo otra vez.",
+  leaveNo: "Quedarse",
 };
 
 export type WebChatText = Strings<typeof es>;

@@ -413,32 +413,39 @@ function Footer({
   onLeave?: () => void;
   onEnd?: () => Promise<void>;
 }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"end" | "leave" | null>(null);
   if (!ai && !onEnd && !onVerify && !verified) return null;
+  // What they asked can stop making sense meanwhile: the team ended the chat.
+  const question =
+    asking === "end" && onEnd
+      ? { ask: text.endConfirm, yes: text.endYes, no: text.endNo, act: onEnd }
+      : asking === "leave" && verified && onLeave
+        ? { ask: text.leaveConfirm, yes: text.leave, no: text.leaveNo, act: onLeave }
+        : null;
   return (
     <footer className={styles.footer}>
-      {onEnd && asking ? (
+      {question ? (
         <>
-          <span role="alert">{text.endConfirm}</span>
+          <span role="alert">{question.ask}</span>
           <span className={styles.choice}>
             <button
               type="button"
               className={styles.link}
               onClick={() => {
-                setAsking(false);
-                void onEnd();
+                setAsking(null);
+                void question.act();
               }}
             >
-              {text.endYes}
+              {question.yes}
             </button>
             <button
               type="button"
               className={styles.link}
               // Where the question came from is where the cursor was.
               autoFocus
-              onClick={() => setAsking(false)}
+              onClick={() => setAsking(null)}
             >
-              {text.endNo}
+              {question.no}
             </button>
           </span>
         </>
@@ -451,7 +458,7 @@ function Footer({
               {onLeave ? (
                 <>
                   {" · "}
-                  <button type="button" className={styles.link} onClick={onLeave}>
+                  <button type="button" className={styles.link} onClick={() => setAsking("leave")}>
                     {text.leave}
                   </button>
                 </>
@@ -466,7 +473,7 @@ function Footer({
             <button
               type="button"
               className={`${styles.link} ${styles.last}`}
-              onClick={() => setAsking(true)}
+              onClick={() => setAsking("end")}
             >
               {text.end}
             </button>

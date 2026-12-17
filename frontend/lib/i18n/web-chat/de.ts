@@ -57,4 +57,6 @@ export const de: WebChatText = {
   back: "Zurück",
   verified: "E-Mail bestätigt",
   leave: "Abmelden",
+  leaveConfirm: "Abmelden? Dieses Gerät zeigt das Gespräch erst wieder, wenn Sie Ihre E-Mail erneut bestätigen.",
+  leaveNo: "Bleiben",
 };

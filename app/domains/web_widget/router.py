@@ -92,7 +92,7 @@ from app.domains.web_widget.service import (
     valid_hmac,
     visitor_token,
 )
-from app.domains.web_widget.settings import chat_title, visitor_settings
+from app.domains.web_widget.settings import chat_color, chat_title, visitor_settings
 from app.domains.web_widget.verification import (
     email_proved,
     send_code,
@@ -297,6 +297,7 @@ async def widget_verification_start(
         email,
         inbox_id=ctx.inbox.id,
         business=chat_title(ctx.web_widget, account),
+        color=chat_color(ctx.web_widget),
         locale=normalize_locale(str(payload.get("locale") or "")),
     )
     return {"challenge": challenge}

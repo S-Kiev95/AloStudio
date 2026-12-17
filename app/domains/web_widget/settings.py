@@ -258,6 +258,11 @@ def _fields_to_ask(widget: WebWidget) -> list[dict[str, Any]]:
     ]
 
 
+def chat_color(web_widget: WebWidget) -> str:
+    color = web_widget.widget_color or ""
+    return color if _COLOR.fullmatch(color) else WEB_WIDGET_DEFAULT_COLOR
+
+
 def chat_title(widget: WebWidget, account: Account | None) -> str:
     """Never the inbox's name, which is the team's («Web vieja (no usar)»)."""
     return (widget.welcome_title or "").strip() or (account.name if account else "")
@@ -278,11 +283,10 @@ async def visitor_settings(
 
         rows = await list_for_inbox(session, inbox_id=inbox.id)  # type: ignore[arg-type]
         closed = not open_at(rows=rows, timezone_name=inbox.timezone, moment=datetime.now(UTC))
-    color = web_widget.widget_color or ""
     return {
         "title": chat_title(web_widget, account),
         "tagline": (web_widget.welcome_tagline or "").strip(),
-        "color": color if _COLOR.fullmatch(color) else WEB_WIDGET_DEFAULT_COLOR,
+        "color": chat_color(web_widget),
         # Empty, the window says it in the visitor's language.
         "greeting": (inbox.greeting_message or "").strip() if inbox.greeting_enabled else "",
         "ai": ai,
