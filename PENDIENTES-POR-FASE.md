@@ -2242,8 +2242,15 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     (avanzado); `catalog_management` rechazado: Meta dice que el video era un
     montaje de capturas fijas y pide una grabación en vivo de punta a punta
     (login de Meta completo, interfaz en inglés, subtítulos). El uso en sí
-    lo dio por válido. Se puede volver a pedir con un video nuevo (decisión
-    del dueño, pendiente).
+    lo dio por válido. **Video nuevo grabado el 2026-12-17**, en vivo y con
+    subtítulos en inglés (`AloStudio-archivos\videos-meta-skiev\catalog\catalog-demo.mp4`):
+    «Connect with Facebook» con el login de empresas completo (Skiev Dev,
+    catálogo «AloStudio develop (prueba)»), cambio de precio del curso de
+    Excel (1200 → 1300, queda así) y «Sync now», el producto en Commerce
+    Manager, y el curso mandado por WhatsApp desde TestWhatsapp (mensaje
+    7404, entregado). Falta pedir `catalog_management` en una solicitud
+    nueva con este video cuando Meta cierre la de Human Agent (mientras
+    tanto Meta no deja sumar nada); enviarla necesita el OK del dueño.
     **Login para empresas (token del negocio) — hecho el 2026-11-22**, en
     develop y en vmi3426238: tres configuraciones de Facebook Login for
     Business en la app AloStudio (token de usuario del sistema, nunca vence):
