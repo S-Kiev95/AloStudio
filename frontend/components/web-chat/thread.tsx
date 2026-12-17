@@ -50,6 +50,7 @@ export function Thread({
   const last = messages[messages.length - 1];
   const nobody =
     settings.closed && !view.loading && pending.length === 0 && (!last || isOwn(last));
+  const writer = typing && typing.name === "" ? settings.title : typing?.name;
 
   return (
     <div ref={scroller} className={styles.scroller} tabIndex={0}>
@@ -82,7 +83,7 @@ export function Thread({
               <Bubble
                 own={isOwn(message)}
                 first={first}
-                speaker={speakerOf(message, text)}
+                speaker={speakerOf(message, settings.title, text)}
                 foot={
                   together(message, messages[i + 1] ?? (pending.length ? message : undefined))
                     ? null
@@ -117,10 +118,10 @@ export function Thread({
 
         {typing ? (
           <div className={`${styles.message} ${styles.first}`}>
-            {typing.name ? <p className={styles.speaker}>{typing.name}</p> : null}
+            {writer ? <p className={styles.speaker}>{writer}</p> : null}
             <div className={`${styles.bubble} ${styles.dots}`}>
               <span className={styles.hidden}>
-                {typing.name ? named(text.typing, typing.name) : text.answering}
+                {writer ? named(text.typing, writer) : text.answering}
               </span>
               <i />
               <i />
@@ -263,11 +264,16 @@ function Linked({ text }: { text: string }) {
   );
 }
 
-function speakerOf(message: ChatMessage, text: WebChatText): string | undefined {
+/** Who it says: somebody without a name speaks for the business. */
+function speakerOf(
+  message: ChatMessage,
+  business: string,
+  text: WebChatText,
+): string | undefined {
   if (isOwn(message)) return text.me;
   const { sender } = message;
   if (sender?.type === "ai") return named(text.aiName, sender.name);
-  return sender?.name || undefined;
+  return sender ? sender.name || business : undefined;
 }
 
 /** Same person, one right after the other. */

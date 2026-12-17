@@ -193,6 +193,12 @@ class User(TimestampMixin, table=True):
         return self.display_name or self.name
 
     @property
+    def public_name(self) -> str:
+        """What customers read. Never an email: it is how they sign in, and
+        some have it as their name. Empty when there is nothing else."""
+        return next((n for n in (self.display_name, self.name) if n and "@" not in n), "")
+
+    @property
     def availability_status(self) -> str:
         return _AVAIL_INT_TO_STR.get(self.availability, "offline")
 

@@ -50,7 +50,7 @@ def sender_for_visitor(sender: User | AgentBot) -> dict[str, str]:
     if isinstance(sender, AgentBot):
         kind = "ai" if sender.bot_type == AGENT_BOT_TYPE_AI else "bot"
         return {"type": kind, "name": sender.name or ""}
-    return {"type": "agent", "name": sender.display_name or sender.name or ""}
+    return {"type": "agent", "name": sender.public_name}
 
 
 async def senders_for_visitor(session: AsyncSession, messages: list[Message]) -> Senders:

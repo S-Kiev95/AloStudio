@@ -57,9 +57,13 @@ export function ChatWindow({
     view.visitor === "new" &&
     !introduced &&
     view.messages.length + view.pending.length === 0;
-  // Until a person of the team takes it.
+  // Until the team takes it: the AI hands it over (open), or a person answers.
   const answers = view.messages.filter((message) => !isOwn(message));
-  const ai = settings.ai && answers[answers.length - 1]?.sender?.type !== "agent";
+  const ai =
+    settings.ai &&
+    view.status !== "open" &&
+    view.status !== "snoozed" &&
+    answers[answers.length - 1]?.sender?.type !== "agent";
 
   return (
     <section
