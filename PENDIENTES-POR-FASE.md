@@ -3012,15 +3012,16 @@ De esa prueba salieron dos arreglos, en develop (`37de4cd4`) y staging
   que lea el nombre, se carga en Ajustes → Mi perfil.
 - «Responde un asistente con IA» seguía ahí después de que la IA derivaba.
 
-Y dos que no son del chat, probados y sin pasar a develop, en la rama
-`fix/ia-busca-productos`:
+Y dos que no son del chat, en develop (`541dd414`) y staging desde el
+2026-12-17 (respaldo `~/backups/alostudio-antes-productos-20261217-1918.dump`):
 
 - La IA no veía los productos si no buscaba justo su nombre: Marcos buscó «*»
   y le dijo al visitante que no había nada cargado, con 3 productos. Pasa en
   todos los canales. Ahora recibe siempre hasta 20, los que más coinciden
-  primero, y cuántos hay en total.
+  primero, y cuántos hay en total. Comprobado en staging con Marcos.
 - En las bandejas de correo, la respuesta de un operador con el correo como
-  nombre salía con ese correo de remitente. Sale «Support».
+  nombre salía con ese correo de remitente. Sale «Support». Comprobado solo
+  con pruebas automáticas.
 
 **Paso 1, chat de texto: hecho el 2026-12-16 en la rama `feat/chat-web`**
 (migración `a9c1e3f5b7d0`, sigue a `f8b0d2e4a6c8`).
