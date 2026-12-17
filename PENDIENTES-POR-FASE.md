@@ -3068,7 +3068,12 @@ laborales, que salía sin estilo.
 - **Qué ve el visitante:** abajo en el chat, «Verificar el correo». Escribe
   el suyo, le llega un código de 6 números y lo pone ahí mismo. Desde
   entonces ve la misma charla en cualquier dispositivo donde verifique, en
-  vivo en todos, y puede «Salir» (por si la computadora es compartida).
+  vivo en todos, y puede «Salir» (por si la computadora es compartida); desde
+  el 2026-12-17 pregunta antes, porque un toque sin querer obligaba a
+  verificar de nuevo.
+- **El correo con el código** lleva el nombre y el color del chat, sin enlaces
+  ni imágenes (`_code_html` en `verification.py`), en develop (`17a02d79`) y
+  staging desde el 2026-12-17. Falta verlo en Gmail y Outlook.
 - **Qué ve el equipo:** una línea en la conversación cuando verifica y, en el
   panel del contacto, «Verificado con un código» o «Sin verificar» debajo del
   correo.
