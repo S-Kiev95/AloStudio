@@ -1,9 +1,8 @@
 """Unit tests for ``app.domains.conversations.activities`` content
 generators.
 
-Anchored byte-for-byte to ``reference/chatwoot/config/locales/en.yml``
-(``conversations.activity.*``). If a Chatwoot upgrade rewrites a string
-the test fails so the divergence is intentional.
+The lines are written in Spanish, from the ``conversations.activity.*``
+keys of ``app/core/i18n``; which changes leave a line mirrors Chatwoot.
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ pytestmark = pytest.mark.unit
 def test_status_resolved_uses_user_name() -> None:
     assert (
         status_change_activity_content(status="resolved", user_name="Alice")
-        == "Conversation was marked resolved by Alice"
+        == "Alice resolvió la conversación"
     )
 
 
@@ -36,21 +35,21 @@ def test_status_open_uses_reopened_string() -> None:
     """Note: the locale uses *reopened* even though the enum value is 'open'."""
     assert (
         status_change_activity_content(status="open", user_name="Bob")
-        == "Conversation was reopened by Bob"
+        == "Bob reabrió la conversación"
     )
 
 
 def test_status_pending() -> None:
     assert (
         status_change_activity_content(status="pending", user_name="Eve")
-        == "Conversation was marked as pending by Eve"
+        == "Eve dejó la conversación pendiente"
     )
 
 
 def test_status_snoozed() -> None:
     assert (
         status_change_activity_content(status="snoozed", user_name="Eve")
-        == "Conversation was snoozed by Eve"
+        == "Eve pospuso la conversación"
     )
 
 
@@ -79,7 +78,7 @@ def test_priority_added() -> None:
         priority_change_activity_content(
             user_name="Alice", old_priority=None, new_priority="urgent"
         )
-        == "Alice set the priority to urgent"
+        == "Alice puso la prioridad Urgente"
     )
 
 
@@ -88,7 +87,7 @@ def test_priority_updated() -> None:
         priority_change_activity_content(
             user_name="Alice", old_priority="low", new_priority="urgent"
         )
-        == "Alice changed the priority from low to urgent"
+        == "Alice cambió la prioridad de Baja a Urgente"
     )
 
 
@@ -97,7 +96,7 @@ def test_priority_removed() -> None:
         priority_change_activity_content(
             user_name="Alice", old_priority="urgent", new_priority=None
         )
-        == "Alice removed the priority"
+        == "Alice quitó la prioridad"
     )
 
 
@@ -130,7 +129,7 @@ def test_assignee_self_assigned() -> None:
             self_assigned=True,
             is_assigned=True,
         )
-        == "Alice self-assigned this conversation"
+        == "Alice se asignó la conversación"
     )
 
 
@@ -142,7 +141,7 @@ def test_assignee_assigned_other() -> None:
             self_assigned=False,
             is_assigned=True,
         )
-        == "Assigned to Bob by Alice"
+        == "Alice le asignó la conversación a Bob"
     )
 
 
@@ -155,7 +154,7 @@ def test_assignee_unassigned() -> None:
             self_assigned=False,
             is_assigned=False,
         )
-        == "Conversation unassigned by Alice"
+        == "Alice quitó la asignación de la conversación"
     )
 
 
@@ -183,13 +182,13 @@ def test_team_assigned_with_assignee() -> None:
             assignee_name="Bob",
             assignee_changed=True,
         )
-        == "Assigned to Bob via Support by Alice"
+        == "Alice le asignó la conversación a Bob, del equipo Support"
     )
 
 
 def test_team_assigned_without_assignee_change() -> None:
-    """When assignee didn't change, the simpler 'Assigned to %{team_name}
-    by %{user_name}' template wins (mirrors Rails' ``key`` selection)."""
+    """When assignee didn't change, the simpler ``team.assigned``
+    line wins (mirrors Rails' ``key`` selection)."""
     assert (
         team_change_activity_content(
             user_name="Alice",
@@ -198,12 +197,12 @@ def test_team_assigned_without_assignee_change() -> None:
             assignee_name="Bob",
             assignee_changed=False,
         )
-        == "Assigned to Support by Alice"
+        == "Alice asignó la conversación al equipo Support"
     )
 
 
 def test_team_removed_uses_previous_name() -> None:
-    """``Unassigned from %{team_name}`` interpolates the OLD team — the
+    """``team.removed`` interpolates the OLD team — the
     new team_id is nil, so ``team.name`` would crash. Rails resolves the
     previous team via ``previous_changes[:team_id][0]``."""
     assert (
@@ -214,7 +213,7 @@ def test_team_removed_uses_previous_name() -> None:
             assignee_name=None,
             assignee_changed=False,
         )
-        == "Unassigned from Sales by Alice"
+        == "Alice sacó la conversación del equipo Sales"
     )
 
 
@@ -239,7 +238,7 @@ def test_label_added_single() -> None:
         label_change_activity_content(
             user_name="Alice", change_type="added", labels=["urgent"]
         )
-        == "Alice added urgent"
+        == "Alice agregó la etiqueta urgent"
     )
 
 
@@ -251,7 +250,7 @@ def test_label_added_multiple_joined_with_comma_space() -> None:
             change_type="added",
             labels=["urgent", "billing"],
         )
-        == "Alice added urgent, billing"
+        == "Alice agregó las etiquetas urgent, billing"
     )
 
 
@@ -260,7 +259,7 @@ def test_label_removed() -> None:
         label_change_activity_content(
             user_name="Bob", change_type="removed", labels=["urgent"]
         )
-        == "Bob removed urgent"
+        == "Bob quitó la etiqueta urgent"
     )
 
 
@@ -300,7 +299,7 @@ def test_label_unknown_change_type_drops() -> None:
 def test_mute_muted() -> None:
     assert (
         mute_change_activity_content(user_name="Alice", change_type="muted")
-        == "Alice has muted the conversation"
+        == "Alice silenció la conversación"
     )
 
 
@@ -309,7 +308,7 @@ def test_mute_unmuted() -> None:
         mute_change_activity_content(
             user_name="Alice", change_type="unmuted"
         )
-        == "Alice has unmuted the conversation"
+        == "Alice dejó de silenciar la conversación"
     )
 
 
