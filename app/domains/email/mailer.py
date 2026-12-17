@@ -243,9 +243,7 @@ async def send_email_reply(
     # User stashed by ``_attach_resolved_sender`` in 4a), then the
     # conversation assignee.
     sender_obj = getattr(message, "_resolved_sender", None)
-    sender_name = (
-        getattr(sender_obj, "available_name", None) or getattr(sender_obj, "name", None) or None
-    )
+    sender_name = getattr(sender_obj, "public_name", getattr(sender_obj, "name", None))
     sender_user_id = getattr(sender_obj, "id", None)
 
     # Resolve rich + plain signatures for both the replying user and the
