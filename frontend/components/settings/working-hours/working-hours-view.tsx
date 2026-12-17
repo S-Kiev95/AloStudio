@@ -212,7 +212,7 @@ function Schedule({
               setSaved(false);
               setZone(e.target.value);
             }}
-            className={cn(selectClassName, "w-auto min-w-[14rem]")}
+            className={cn(selectClassName(), "w-auto min-w-[14rem]")}
           >
             {zones.map((name) => (
               <option key={name} value={name}>
