@@ -867,12 +867,12 @@ Idea del dueño (2026-12-16), por el botón de voz que ElevenLabs deja poner
 en cualquier web: que el cliente pegue una línea en la suya y sus visitantes
 hablen con AloStudio. La hace el agente A, en cuatro pasos.
 
-**1. Chat de texto, en todos los planes.** Hecho (2026-12-16, rama
-`feat/chat-web`); estado y detalles en `PENDIENTES-POR-FASE.md`.
+**1. Chat de texto, en todos los planes.** Hecho (2026-12-16), en develop y
+staging; estado y detalles en `PENDIENTES-POR-FASE.md`.
 
-**2. Verificar quién es el visitante.** Hecho (2026-12-17, rama
-`feat/chat-web-verificacion`): escribe su correo, recibe un código, lo pone
-en el chat y se une a su ficha, con su charla en cualquier dispositivo.
+**2. Verificar quién es el visitante.** Hecho (2026-12-17), en develop y
+staging: escribe su correo, recibe un código, lo pone en el chat y se une a
+su ficha, con su charla en cualquier dispositivo.
 Detalles en `PENDIENTES-POR-FASE.md`.
 - Más adelante, para webs con usuarios propios: que la web diga quién es,
   con firma. El servidor ya lo acepta (`POST /widget/contact/set_user`);
