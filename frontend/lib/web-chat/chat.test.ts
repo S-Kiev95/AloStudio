@@ -36,7 +36,12 @@ function setup({
   const api = {
     start: vi.fn(async () => ({ auth_token: "visitor", pubsub_token: "pub" })),
     thread: vi.fn(async (_token: string, before?: number) => ({
-      meta: { pubsub_token: "pub", status, contact_last_seen_at: null },
+      meta: {
+        pubsub_token: "pub",
+        verified: _token === "owner",
+        status,
+        contact_last_seen_at: null,
+      },
       payload: before === undefined ? thread : [],
     })),
     upload: vi.fn(async (_token: string, file: File) => ({
@@ -48,6 +53,8 @@ function setup({
       ...message({ content }),
       conversation: { status, contact_last_seen_at: null },
     })),
+    requestCode: vi.fn(async () => ({ challenge: "reto" })),
+    confirmCode: vi.fn(async () => ({ auth_token: "owner", pubsub_token: "pub2" })),
     seen: vi.fn(async () => null),
     end: vi.fn(async () => null),
   };
@@ -105,6 +112,31 @@ describe("the visitor's chat", () => {
       ["visitor", { content: "¿Hacen envíos?", referer_url: "https://tienda.test/ramos", attachments: [] }, {}],
     ]);
     expect(chat.view.getState().pending).toEqual([]);
+  });
+
+  it("becomes the owner of the email once the code proves it, and can leave", async () => {
+    const { api, chat, said, texts } = setup({ thread: [answer("De la otra vez")] });
+    await chat.request("ana@example.com", "es");
+    expect(api.requestCode).toHaveBeenCalledWith(null, "ana@example.com", "es");
+    expect(api.start).not.toHaveBeenCalled();
+    await chat.confirm("123456");
+    expect(api.confirmCode).toHaveBeenCalledWith(null, "reto", "123456");
+    expect(said).toHaveBeenCalledWith({ type: "session", token: "owner" });
+    expect(chat.view.getState()).toMatchObject({ visitor: "returning", verified: true });
+    expect(texts()).toEqual(["De la otra vez"]);
+
+    chat.leave();
+    expect(said).toHaveBeenCalledWith({ type: "session", token: null });
+    expect(chat.view.getState()).toMatchObject({ visitor: "new", verified: false, messages: [] });
+  });
+
+  it("stays who they were with a wrong code", async () => {
+    const { api, chat, said } = setup({ token: "visitor", thread: [answer("Hola")] });
+    await settled();
+    api.confirmCode.mockRejectedValueOnce(new ChatError(422, "wrong_code"));
+    await expect(chat.confirm("000000")).rejects.toThrow("wrong_code");
+    expect(said).not.toHaveBeenCalledWith(expect.objectContaining({ type: "session" }));
+    expect(chat.view.getState().messages).toHaveLength(1);
   });
 
   it("keeps what couldn't be sent, and doesn't upload the files twice", async () => {
@@ -218,7 +250,7 @@ describe("the visitor's chat", () => {
     await settled();
     expect(chat.view.getState().hasOlder).toBe(true);
     api.thread.mockResolvedValueOnce({
-      meta: { pubsub_token: "pub", status: "open", contact_last_seen_at: null },
+      meta: { pubsub_token: "pub", verified: false, status: "open", contact_last_seen_at: null },
       payload: [answer("el primero", { id: 1 })],
     });
     await chat.older();

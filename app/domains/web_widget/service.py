@@ -39,6 +39,7 @@ from app.domains.contacts.service import (
     dispatch_contact_created,
     dispatch_contact_updated,
 )
+from app.domains.conversations.models import Conversation
 from app.domains.conversations.service import _AttachmentSpec
 from app.domains.inboxes.models import Inbox, WebWidget
 
@@ -139,6 +140,19 @@ def visitor_token(contact_inbox: ContactInbox) -> str:
     return encode_widget_token(source_id=contact_inbox.source_id, inbox_id=contact_inbox.inbox_id)
 
 
+def conversations_of(contact_inbox: ContactInbox) -> Any:
+    """The condition for a visitor's conversations: those of their session
+    and, once they proved who they are, of all their devices in this chat."""
+    if not contact_inbox.hmac_verified:
+        return Conversation.contact_inbox_id == contact_inbox.id
+    devices = select(ContactInbox.id).where(
+        ContactInbox.contact_id == contact_inbox.contact_id,
+        ContactInbox.inbox_id == contact_inbox.inbox_id,
+        col(ContactInbox.hmac_verified).is_(True),
+    )
+    return col(Conversation.contact_inbox_id).in_(devices)
+
+
 # ---------------------------------------------------------------------------
 # What the visitor says about themselves
 # ---------------------------------------------------------------------------
@@ -193,6 +207,10 @@ async def save_visitor_details(
             owner = await _owner_of(session, contact, func.lower(Contact.email), email)
             if owner is None:
                 contact.email = email
+                contact.additional_attributes = {
+                    **(contact.additional_attributes or {}),
+                    "told_email": email,
+                }
             else:
                 notes.append(_taken(email, owner))
 
@@ -309,6 +327,7 @@ __all__ = [
     "WidgetSession",
     "build_contact_inbox_with_token",
     "clean_content",
+    "conversations_of",
     "file_type_of",
     "own_attachments",
     "page_address",

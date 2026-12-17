@@ -870,18 +870,14 @@ hablen con AloStudio. La hace el agente A, en cuatro pasos.
 **1. Chat de texto, en todos los planes.** Hecho (2026-12-16, rama
 `feat/chat-web`); estado y detalles en `PENDIENTES-POR-FASE.md`.
 
-**2. Verificar quién es el visitante** (aprobado por el dueño el 2026-12-16,
-sin empezar). Hoy se lo reconoce solo en el mismo navegador, hasta 180 días
-desde el primer mensaje, y lo que escribe de sí mismo no prueba nada.
-- El visitante escribe su correo, recibe un código y lo pone en el chat.
-  Recién ahí se une a su ficha (o se crea) y recupera su charla en cualquier
-  dispositivo.
-- Códigos de un solo uso, que vencen pronto, con límite de intentos y de
-  envíos por correo y por dirección. La respuesta no debe revelar si ese
-  correo ya es de un cliente.
+**2. Verificar quién es el visitante.** Hecho (2026-12-17, rama
+`feat/chat-web-verificacion`): escribe su correo, recibe un código, lo pone
+en el chat y se une a su ficha, con su charla en cualquier dispositivo.
+Detalles en `PENDIENTES-POR-FASE.md`.
 - Más adelante, para webs con usuarios propios: que la web diga quién es,
   con firma. El servidor ya lo acepta (`POST /widget/contact/set_user`);
-  falta la parte del botón.
+  falta la parte del botón, y que la ventana no diga «Correo verificado» a
+  quien entró así.
 
 **3. Voz en tiempo real, solo en Max.** El mismo botón ofrece hablar con la
 IA de voz de la cuenta, con la animación Strands que ya está en la landing

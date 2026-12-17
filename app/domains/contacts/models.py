@@ -257,6 +257,16 @@ class Contact(TimestampMixin, table=True):
         name = (self.name or "").strip()
         return not name or name == (self.additional_attributes or {}).get("placeholder_name")
 
+    @property
+    def email_is_only_told(self) -> bool:
+        """Somebody said in a chat that this is their email (typed it on the
+        website's, or gave it to an AI) and nobody checked it. Not so once
+        the team changes it."""
+        extra = self.additional_attributes or {}
+        if "told_email" in extra:
+            return extra["told_email"] == self.email
+        return bool(extra.get("email_from_ai"))
+
 
 # =========================================================================
 # ContactInbox

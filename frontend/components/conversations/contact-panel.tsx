@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BadgeCheck,
   ChevronRight,
   ExternalLink,
   MessageSquare,
@@ -112,6 +113,7 @@ export function ContactPanel({
   contactId,
   currentDisplayId,
   conversationStatus,
+  emailVerified,
   collapsed: collapsedProp,
   onToggleCollapse: onToggleCollapseProp,
 }: {
@@ -119,6 +121,8 @@ export function ContactPanel({
   contactId: number | null | undefined;
   currentDisplayId: number;
   conversationStatus?: string;
+  /** Only on a website's chat, where anybody can type any address. */
+  emailVerified?: boolean;
   collapsed?: boolean;
   onToggleCollapse?: () => void;
 }) {
@@ -262,6 +266,23 @@ export function ContactPanel({
             ) : (
               <p className="mt-0.5 text-fg-muted">—</p>
             )}
+            {c.email && emailVerified !== undefined ? (
+              <p
+                className={cn(
+                  "mt-0.5 flex items-center gap-1 text-xs",
+                  emailVerified ? "text-success" : "text-fg-muted",
+                )}
+              >
+                {emailVerified ? (
+                  <BadgeCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                ) : null}
+                {t(
+                  emailVerified
+                    ? "conversations.contact.emailVerified"
+                    : "conversations.contact.emailUnverified",
+                )}
+              </p>
+            ) : null}
           </div>
           <div>
             <p className="text-[11px] font-medium uppercase tracking-wide text-fg-muted">

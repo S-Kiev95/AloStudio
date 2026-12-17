@@ -184,6 +184,19 @@ async def _inbox(db_session, owner, *, auto_assign: bool = True):
     return result.inbox
 
 
+async def _web_inbox(db_session, owner):
+    built = await InboxBuilder(
+        db_session,
+        InboxBuilderParams(
+            account=owner.account,
+            name="Web",
+            channel_type="web_widget",
+            channel_params={"website_url": "https://tienda.example.com"},
+        ),
+    ).perform()
+    return built.inbox
+
+
 async def _ai_bot(db_session, owner, inbox, **config) -> AgentBot:
     bot = AgentBot(
         account_id=owner.account.id,
@@ -1201,6 +1214,48 @@ async def test_a_taken_email_is_refused(db_session, queued, model):
     assert "ya es de otro contacto" in model.calls[1][-1]["content"]
     contact = await db_session.get(Contact, conv.contact_id)
     assert contact.email != "dup@example.com"
+
+
+async def test_on_a_website_the_ai_knows_who_proved_their_email(db_session, queued, model):
+    owner, _ = await _seed_user(db_session, "web")
+    inbox = await _web_inbox(db_session, owner)
+    await _ai_bot(db_session, owner, inbox, can_update_crm=True)
+    db_session.add(Contact(account_id=owner.account.id, name="Otra", email="dup@example.com"))
+    phone = await _conversation(db_session, owner, inbox)
+    await _incoming(db_session, phone, "Quiero un ramo de rosas")
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=phone.contact, inbox=inbox
+    ).perform()
+    laptop = await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams()
+    )
+    message = await _incoming(db_session, laptop, "mi mail es dup@example.com")
+
+    # Nobody yet: it isn't told whose email that is, nor what was said elsewhere.
+    model.replies = [
+        _call("save_contact_details", {"email": "dup@example.com"}),
+        {"content": "¿Me verificás el correo?"},
+    ]
+    await ai.answer(db_session, conversation_id=laptop.id, message_id=message.id)
+    assert "nadie comprobó quién es" in model.calls[0][0]["content"]
+    assert "verifique su correo" in model.calls[1][-1]["content"]
+    assert "otro contacto" not in model.calls[1][-1]["content"]
+    assert "rosas" not in json.dumps(model.calls[0], ensure_ascii=False)
+
+    for session in (phone.contact_inbox, ci):
+        session.hmac_verified = True
+        db_session.add(session)
+    await db_session.flush()
+    message = await _incoming(db_session, laptop, "¿Y mi pedido?")
+    model.replies = [{"content": "Son rosas."}]
+    await ai.answer(db_session, conversation_id=laptop.id, message_id=message.id)
+    sent = model.calls[2]
+    assert "ya comprobó su correo" in sent[0]["content"]
+    assert [m["content"] for m in sent[1:] if m["role"] == "user"] == [
+        "Quiero un ramo de rosas",
+        "mi mail es dup@example.com",
+        "¿Y mi pedido?",
+    ]
 
 
 async def test_a_dropped_run_undoes_its_writes_but_keeps_the_cost(db_session, queued, model):

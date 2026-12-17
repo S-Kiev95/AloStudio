@@ -139,6 +139,32 @@ function renderView() {
   );
 }
 
+describe("ConversationView — el correo de quien escribe desde una web", () => {
+  it("dice si lo comprobó, y en los demás canales nada", async () => {
+    const on = (meta: object) =>
+      server.use(
+        http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+          HttpResponse.json({ ...baseConversation, meta: { ...baseConversation.meta, ...meta } }),
+        ),
+      );
+
+    on({ channel: "Channel::WebWidget", hmac_verified: true });
+    const verified = renderView();
+    expect(await screen.findByText("Verificado con un código")).toBeInTheDocument();
+    verified.unmount();
+
+    on({ channel: "Channel::WebWidget", hmac_verified: false });
+    const typed = renderView();
+    expect(await screen.findByText("Sin verificar")).toBeInTheDocument();
+    typed.unmount();
+
+    on({ channel: "Channel::Whatsapp", hmac_verified: false });
+    renderView();
+    expect(await screen.findByText("lucia@ejemplo.com")).toBeInTheDocument();
+    expect(screen.queryByText("Sin verificar")).toBeNull();
+  });
+});
+
 describe("ConversationView — bloque de detalles plegable", () => {
   it("pliega AiHandoff, acciones y participantes juntos, muestra asignado y resumen de IA en el header y persiste", async () => {
     server.use(

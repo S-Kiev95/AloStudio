@@ -366,4 +366,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.note.phone": "Dejó este teléfono en el chat de la web: {phone}. Le falta el código del país, por eso no quedó guardado en su ficha.",
     "web_chat.note.email": "Dejó este email en el chat de la web: {email}. No parece una dirección válida, por eso no quedó guardado en su ficha.",
     "web_chat.note.taken": "Escribió {value}, que ya es de otro contacto: {contact}. No los unimos porque nadie comprobó que sea la misma persona.",
+    "web_chat.code.subject": "{code} es el código para el chat de {business}",
+    "web_chat.code.body": "Código para el chat de {business}: {code}\n\nVence en {minutes} minutos. Si nadie lo pidió desde esta dirección, este correo se puede ignorar.\n",
+    "web_chat.note.verified": "Verificó que {email} es su correo, con un código.",
+    "web_chat.note.verified_instead": "Verificó que {email} es su correo, con un código. Reemplaza a {old}.",
+    "web_chat.note.told_by": "Ese correo figuraba en otra ficha, donde solo lo habían dicho en un chat: {contact}. Si es la misma persona, se pueden combinar.",
+    "web_chat.note.email_moved": "{email} ya no figura en esta ficha: acá solo lo habían dicho en un chat, y ahora lo verificó con un código otro contacto: {contact}. Si es la misma persona, se pueden combinar.",
 }

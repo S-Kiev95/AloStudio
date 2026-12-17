@@ -356,4 +356,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.note.phone": "ウェブサイトのチャットでこの電話番号が入力されました: {phone}。国番号がないため、連絡先には保存していません。",
     "web_chat.note.email": "ウェブサイトのチャットでこのメールアドレスが入力されました: {email}。有効なアドレスではないようなので、連絡先には保存していません。",
     "web_chat.note.taken": "{value} と入力しましたが、これはすでに別の連絡先のものです: {contact}。同一人物かどうか確認されていないため、統合していません。",
+    "web_chat.code.subject": "{business}のチャットの確認コード：{code}",
+    "web_chat.code.body": "{business}のチャットの確認コード：{code}\n\n有効期限は{minutes}分です。お心当たりがない場合は、このメールを無視してください。\n",
+    "web_chat.note.verified": "{email}が本人のメールアドレスであることをコードで確認しました。",
+    "web_chat.note.verified_instead": "{email}が本人のメールアドレスであることをコードで確認しました。{old}から変更されました。",
+    "web_chat.note.told_by": "このメールアドレスは別の連絡先にありましたが、チャットで伝えられただけでした：{contact}。同じ人であれば、統合できます。",
+    "web_chat.note.email_moved": "{email}はこの連絡先から外れました。ここではチャットで伝えられただけでしたが、別の連絡先がコードで確認しました：{contact}。同じ人であれば、統合できます。",
 }

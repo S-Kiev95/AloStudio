@@ -136,6 +136,17 @@ describe("useCable invalidations", () => {
     expect(spy).toHaveBeenCalledWith({ queryKey: ["conversation", "1", 42] });
     expect(spy).toHaveBeenCalledWith({ queryKey: ["messages", "1", 42] });
 
+    const contact = { queryKey: ["contact", "1"] };
+    const said = (message_type: number) =>
+      ws.emit({
+        identifier: idStr,
+        message: { event: "message.created", data: { conversation_id: 42, message_type } },
+      });
+    said(0);
+    expect(spy).not.toHaveBeenCalledWith(contact);
+    said(2); // «Verificó que … es su correo».
+    expect(spy).toHaveBeenCalledWith(contact);
+
     unmount();
   });
 });

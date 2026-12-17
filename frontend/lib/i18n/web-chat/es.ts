@@ -52,6 +52,20 @@ export const es = {
   endYes: "Terminar",
   endNo: "Seguir",
   ended: "El chat terminó. Al escribir de nuevo, se retoma.",
+
+  verify: "Verificar el correo",
+  verifyHint: "Enviamos un código a esa dirección. Así, la conversación se puede seguir desde cualquier dispositivo.",
+  codeSend: "Enviar el código",
+  codeSent: "Enviamos un código a {name}. Vence en 10 minutos. Si no aparece, puede estar en correo no deseado.",
+  code: "Código de 6 números",
+  codeConfirm: "Verificar",
+  codeWrong: "El código no es correcto o ya venció.",
+  codeTooMany: "Se pidieron muchos códigos. Hay que esperar una hora para pedir otro.",
+  codeFailed: "No se pudo completar. Hay que intentar de nuevo en un momento.",
+  codeAgain: "Corregir el correo o pedir otro código",
+  back: "Volver",
+  verified: "Correo verificado",
+  leave: "Salir",
 };
 
 export type WebChatText = Strings<typeof es>;

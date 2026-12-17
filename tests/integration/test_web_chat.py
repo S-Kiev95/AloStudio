@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -14,13 +15,14 @@ from sqlmodel import func, select
 from app.core import throttle
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
+from app.core.mail import wait_for_pending_mail
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.agent_bots.models import AGENT_BOT_TYPE_AI, AgentBot
 from app.domains.ai_agent import gate
-from app.domains.contacts.models import Contact
+from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.conversations import events as ev
 from app.domains.conversations import listeners
-from app.domains.conversations.models import Conversation
+from app.domains.conversations.models import MESSAGE_TYPE_ACTIVITY, Conversation, Message
 from app.domains.conversations.service import (
     MessageBuilderParams,
     create_message,
@@ -385,3 +387,264 @@ async def test_one_appearance_change_keeps_the_others(client, db_session, chat):
     seen = (await client.get(_url("settings", chat[2]))).json()
     assert seen["position"] == "left"
     assert seen["launcher_text"] == "x" * 30
+
+
+# ---------------------------------------------------------------------------
+# The code that proves their email
+# ---------------------------------------------------------------------------
+@pytest.fixture
+async def mailed():
+    """The mails with codes; forgets how many each address got."""
+    redis = throttle._redis()
+
+    async def forget() -> None:
+        keys = [key async for key in redis.scan_iter("throttle:widget:code*")]
+        if keys:
+            await redis.delete(*keys)
+
+    await forget()
+    with patch("app.core.mail.aiosmtplib.send", new_callable=AsyncMock) as send:
+        yield send
+    await forget()
+
+
+async def _ask_code(client, widget, mailed, email: str, token: str | None = None):
+    """``(challenge, code)`` of a code sent to ``email``."""
+    resp = await client.post(
+        _url("verification", widget),
+        json={"email": email, "locale": "es"},
+        headers={"X-Auth-Token": token} if token else {},
+    )
+    assert resp.status_code == 200, resp.text
+    assert set(resp.json()) == {"challenge"}
+    await wait_for_pending_mail()
+    mail = mailed.call_args.args[0]
+    assert mail["To"] == email.lower()
+    return resp.json()["challenge"], mail["Subject"].split()[0]
+
+
+async def _verify(client, widget, mailed, email: str, token: str | None = None) -> dict[str, Any]:
+    challenge, code = await _ask_code(client, widget, mailed, email, token)
+    resp = await client.post(
+        _url("verification/confirm", widget),
+        json={"challenge": challenge, "code": code},
+        headers={"X-Auth-Token": token} if token else {},
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+async def _say(client, widget, token: str, content: str, **contact: str) -> None:
+    resp = await client.post(
+        _url("messages", widget),
+        json={"message": {"content": content}, "contact": contact},
+        headers={"X-Auth-Token": token},
+    )
+    assert resp.status_code == 200, resp.text
+
+
+async def _read(client, widget, token: str) -> tuple[dict[str, Any], list[str]]:
+    resp = await client.get(_url("messages", widget), headers={"X-Auth-Token": token})
+    body = resp.json()
+    return body["meta"], [m["content"] for m in body["payload"]]
+
+
+async def test_a_verified_visitor_joins_their_contact_on_any_device(
+    client, db_session, chat, mailed
+):
+    owner, _, widget = chat
+    ana = Contact(account_id=owner.account.id, name="Ana Pérez", email="ana@example.com")
+    db_session.add(ana)
+    await db_session.flush()
+
+    phone = (await _start(client, widget))["auth_token"]
+    await _say(client, widget, phone, "Desde el celular", name="Anita")
+    assert (await _read(client, widget, phone))[0]["verified"] is False
+    before = (await db_session.exec(select(func.count()).select_from(Contact))).one()
+    session = await _verify(client, widget, mailed, "Ana@Example.com", phone)
+    assert session["auth_token"] and session["contact"]["id"] == ana.id
+    # The record the chat had made is now hers, which keeps its name.
+    assert (await db_session.exec(select(func.count()).select_from(Contact))).one() == before - 1
+    await db_session.refresh(ana)
+    assert ana.name == "Ana Pérez"
+
+    # Another device that already wrote: one thread with both.
+    laptop = (await _start(client, widget))["auth_token"]
+    await _say(client, widget, laptop, "Desde la compu")
+    laptop = (await _verify(client, widget, mailed, "ana@example.com", laptop))["auth_token"]
+    for token in (phone, laptop):
+        meta, thread = await _read(client, widget, token)
+        assert meta["verified"] is True
+        assert thread == ["Desde el celular", "Desde la compu"]
+
+    # And one without a word yet: no contact is left behind, and what they
+    # write goes on with the last conversation.
+    tablet = await _verify(client, widget, mailed, "ana@example.com")
+    assert tablet["contact"]["id"] == ana.id
+    conversations = select(func.count()).select_from(Conversation)
+    before = (await db_session.exec(conversations)).one()
+    await _say(client, widget, tablet["auth_token"], "Desde la tablet")
+    assert (await db_session.exec(conversations)).one() == before
+    for token in (phone, laptop, tablet["auth_token"]):
+        assert (await _read(client, widget, token))[1] == [
+            "Desde el celular",
+            "Desde la compu",
+            "Desde la tablet",
+        ]
+
+
+async def test_a_code_works_once_for_its_chat_and_few_tries(client, db_session, chat, mailed):
+    _, _, widget = chat
+
+    async def confirm(challenge: str, code: str) -> tuple[int, Any]:
+        resp = await client.post(
+            _url("verification/confirm", widget), json={"challenge": challenge, "code": code}
+        )
+        return resp.status_code, resp.json().get("code")
+
+    contacts = select(func.count()).select_from(Contact)
+    before = (await db_session.exec(contacts)).one()
+    challenge, code = await _ask_code(client, widget, mailed, "ana@example.com")
+    wrong = f"{(int(code) + 1) % 1_000_000:06d}"
+    assert await confirm(challenge, wrong) == (422, "wrong_code")
+    assert await confirm("otro", code) == (422, "wrong_code")
+    assert (await db_session.exec(contacts)).one() == before
+    assert (await confirm(challenge, code))[0] == 200
+    assert await confirm(challenge, code) == (422, "wrong_code")
+
+    challenge, code = await _ask_code(client, widget, mailed, "ana@example.com")
+    wrong = f"{(int(code) + 1) % 1_000_000:06d}"
+    for _ in range(throttle.CODE_TRIES):
+        await confirm(challenge, wrong)
+    assert await confirm(challenge, code) == (422, "wrong_code")
+
+
+@pytest.mark.parametrize(
+    "email", ["", "ana", "<ana@example.com>", "Ana <ana@example.com>", "luis,ana@example.com"]
+)
+async def test_a_code_goes_to_one_plain_address(client, chat, mailed, email):
+    _, _, widget = chat
+    resp = await client.post(_url("verification", widget), json={"email": email})
+    assert (resp.status_code, resp.json()["code"]) == (422, "invalid_email")
+    mailed.assert_not_called()
+
+
+async def test_the_mail_carries_no_link_of_the_business(client, db_session, chat, mailed):
+    """Anybody can have it sent to anybody: not a way to send them a page."""
+    _, _, widget = chat
+    widget.welcome_title = "Rosa S.R.L. 24/7 en https://mala.example/ya"
+    db_session.add(widget)
+    await db_session.flush()
+    _, code = await _ask_code(client, widget, mailed, "ana@example.com")
+    mail = mailed.call_args.args[0]
+    for text in (mail["Subject"], mail.get_content()):
+        assert code in text and "Rosa S.R.L. 24/7 en" in text
+        assert "mala.example" not in text and "://" not in text
+
+
+async def test_one_mailbox_gets_few_codes(client, chat, mailed):
+    _, _, widget = chat
+    for _ in range(throttle.CODES_PER_EMAIL):
+        await _ask_code(client, widget, mailed, "ana@example.com")
+    resp = await client.post(_url("verification", widget), json={"email": "ana@example.com"})
+    assert resp.status_code == 429
+
+
+async def _lines(db_session, contact_id: int) -> str:
+    """What the team reads, and the visitor doesn't, in their conversations."""
+    rows = await db_session.exec(
+        select(Message.content)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            Conversation.contact_id == contact_id,
+            Message.message_type == MESSAGE_TYPE_ACTIVITY,
+        )
+    )
+    return "\n".join(content or "" for content in rows.all())
+
+
+async def test_who_only_typed_an_email_does_not_keep_it(client, db_session, chat, mailed):
+    """Otherwise their chat would share the record of the one who proved it."""
+    _, _, widget = chat
+    stranger = await _start(client, widget)
+    await _say(client, widget, stranger["auth_token"], "Hola", email="ana@example.com")
+    ana = (await _start(client, widget))["auth_token"]
+    await _say(client, widget, ana, "Soy Ana", name="Ana")
+    ana = await _verify(client, widget, mailed, "ana@example.com", ana)
+    assert ana["contact"]["id"] != stranger["contact"]["id"]
+    typed = await db_session.get(Contact, stranger["contact"]["id"])
+    await db_session.refresh(typed)
+    assert typed.email is None and not typed.email_is_only_told
+    assert (await _read(client, widget, ana["auth_token"]))[1] == ["Soy Ana"]
+    # The team can join them, and reads it on both sides.
+    assert f"Ana (#{ana['contact']['id']})" in await _lines(db_session, typed.id)
+    assert f"(#{typed.id})" in await _lines(db_session, ana["contact"]["id"])
+
+
+async def test_an_email_said_to_an_ai_proves_nothing_either(client, db_session, chat, mailed):
+    """A customer of another channel: their name is theirs, not the address."""
+    owner, _, widget = chat
+    told = Contact(
+        account_id=owner.account.id,
+        name="Luis",
+        phone_number="+59899123456",
+        email="ana@example.com",
+        additional_attributes={"email_from_ai": True, "told_email": "ana@example.com"},
+    )
+    db_session.add(told)
+    await db_session.flush()
+    ana = await _verify(client, widget, mailed, "ana@example.com")
+    assert ana["contact"]["id"] != told.id
+    await db_session.refresh(told)
+    assert told.email is None
+
+    # Unless the team wrote it: then it is the business who says so.
+    told.email = "luis@example.com"
+    db_session.add(told)
+    await db_session.flush()
+    assert (await _verify(client, widget, mailed, "luis@example.com"))["contact"]["id"] == told.id
+
+
+async def test_the_address_they_prove_replaces_a_mistyped_one(client, db_session, chat, mailed):
+    _, _, widget = chat
+    session = await _start(client, widget)
+    await _say(client, widget, session["auth_token"], "Hola", email="ana@exmaple.com")
+    ana = await _verify(client, widget, mailed, "ana@example.com", session["auth_token"])
+    assert ana["contact"]["id"] == session["contact"]["id"]
+    contact = await db_session.get(Contact, ana["contact"]["id"])
+    await db_session.refresh(contact)
+    assert contact.email == "ana@example.com" and not contact.email_is_only_told
+    assert "ana@exmaple.com" in await _lines(db_session, contact.id)
+
+
+async def test_verifying_another_email_does_not_mix_two_customers(
+    client, db_session, chat, mailed
+):
+    _, _, widget = chat
+    token = (await _start(client, widget))["auth_token"]
+    await _say(client, widget, token, "Soy Ana")
+    ana = await _verify(client, widget, mailed, "ana@example.com", token)
+    luis = await _verify(client, widget, mailed, "luis@example.com", ana["auth_token"])
+    assert luis["contact"]["id"] != ana["contact"]["id"]
+    assert (await _read(client, widget, luis["auth_token"]))[1] == []
+    assert (await _read(client, widget, ana["auth_token"]))[1] == ["Soy Ana"]
+    verified = select(func.count()).select_from(ContactInbox).where(
+        ContactInbox.contact_id == ana["contact"]["id"]
+    )
+    assert (await db_session.exec(verified)).one() == 1
+
+
+async def test_a_blocked_visitor_cannot_verify(client, db_session, chat, mailed):
+    _, _, widget = chat
+    session = await _start(client, widget)
+    contact = await db_session.get(Contact, session["contact"]["id"])
+    contact.blocked = True
+    db_session.add(contact)
+    await db_session.flush()
+    resp = await client.post(
+        _url("verification", widget),
+        json={"email": "ana@example.com"},
+        headers={"X-Auth-Token": session["auth_token"]},
+    )
+    assert resp.status_code == 403
+    mailed.assert_not_called()

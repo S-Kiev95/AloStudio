@@ -589,6 +589,7 @@ const NO_ACTIONS: ChatActions = {
   discard: nothing,
   older: nothing,
   end: nothing,
+  verification: { request: nothing, confirm: nothing, leave: nothing },
   close: nothing,
 };
 
@@ -617,6 +618,7 @@ function Preview({
   const view: ChatView = {
     open: false,
     visitor: talking ? "returning" : "new",
+    verified: false,
     loading: false,
     messages: talking
       ? [

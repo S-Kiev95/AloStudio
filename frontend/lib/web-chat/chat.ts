@@ -28,6 +28,8 @@ export type ChatView = {
   open: boolean;
   /** Whether they wrote on another visit; "unknown" until the page says. */
   visitor: "unknown" | "new" | "returning";
+  /** A code proved their email (or the site says who they are). */
+  verified: boolean;
   /** Reading what they said then. */
   loading: boolean;
   messages: ChatMessage[];
@@ -59,6 +61,7 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
   const view = createStore<ChatView>(() => ({
     open: false,
     visitor: "unknown",
+    verified: false,
     loading: false,
     messages: [],
     pending: [],
@@ -78,6 +81,8 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
   let sending = false;
   let typingTimer: ReturnType<typeof setTimeout> | undefined;
   let keys = 0;
+  /** Of the last code they asked for. */
+  let challenge = "";
   /** Up to when they read, by the server's clock. */
   let seenAt = 0;
   let unread = 0;
@@ -123,24 +128,38 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
     }
   }
 
-  /** The server doesn't know this visitor (their contact was deleted). */
-  function forget() {
+  /** From here on they are who `session` says. */
+  function become(session: string | null) {
     hangUp?.();
     hangUp = null;
     live = false;
-    token = null;
+    token = session;
     seenAt = 0;
-    page?.say({ type: "session", token: null });
+    page?.say({ type: "session", token });
     hideTyping();
-    set({ visitor: "new", messages: [], status: null, hasOlder: false });
+    set({
+      visitor: token ? "returning" : "new",
+      verified: false,
+      messages: [],
+      status: null,
+      hasOlder: false,
+    });
     settleUnread();
   }
 
+  /** The server doesn't know this visitor (their contact was deleted), or
+   *  they leave. */
+  const forget = () => become(null);
+
   async function refresh() {
-    if (!token) return;
+    const asked = token;
+    if (!asked) return;
     try {
-      const { meta, payload } = await api.thread(token);
+      const { meta, payload } = await api.thread(asked);
+      // They verified their email, or left, while it was on its way.
+      if (token !== asked) return;
       listen(meta.pubsub_token);
+      set({ verified: meta.verified });
       const known = get().messages;
       // Away for more than a page: what is in between would be a hole.
       const hole =
@@ -156,7 +175,7 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
         showTyping(null, AI_WAIT_MS - Math.max(age, 0));
       }
     } catch (error) {
-      if (error instanceof ChatError && error.status === 404) forget();
+      if (token === asked && error instanceof ChatError && error.status === 404) forget();
     } finally {
       set({ loading: false });
     }
@@ -322,6 +341,19 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
     },
 
     discard: drop,
+
+    async request(email: string, locale: string) {
+      ({ challenge } = await api.requestCode(token, email, locale));
+    },
+
+    async confirm(code: string) {
+      const session = await api.confirmCode(token, challenge, code);
+      become(session.auth_token);
+      set({ loading: true, verified: true });
+      await refresh();
+    },
+
+    leave: forget,
 
     older,
 

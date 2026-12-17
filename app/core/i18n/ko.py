@@ -354,4 +354,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.note.phone": "웹사이트 채팅에 이 전화번호를 남겼습니다: {phone}. 국가 번호가 없어 연락처에 저장하지 않았습니다.",
     "web_chat.note.email": "웹사이트 채팅에 이 이메일을 남겼습니다: {email}. 올바른 주소가 아닌 것 같아 연락처에 저장하지 않았습니다.",
     "web_chat.note.taken": "{value}을(를) 입력했는데, 이미 다른 연락처의 정보입니다: {contact}. 같은 사람인지 확인되지 않아 합치지 않았습니다.",
+    "web_chat.code.subject": "{business} 채팅 인증 코드: {code}",
+    "web_chat.code.body": "{business} 채팅 인증 코드: {code}\n\n{minutes}분 후에 만료됩니다. 요청하지 않았다면 이 이메일을 무시하세요.\n",
+    "web_chat.note.verified": "{email}이 본인의 이메일임을 코드로 인증했습니다.",
+    "web_chat.note.verified_instead": "{email}이 본인의 이메일임을 코드로 인증했습니다. {old}을 대체합니다.",
+    "web_chat.note.told_by": "이 이메일은 다른 연락처에 있었지만 채팅에서 언급되었을 뿐입니다: {contact}. 같은 사람이면 병합할 수 있습니다.",
+    "web_chat.note.email_moved": "{email}은 더 이상 이 연락처에 없습니다. 여기서는 채팅에서 언급되었을 뿐이고, 다른 연락처가 코드로 인증했습니다: {contact}. 같은 사람이면 병합할 수 있습니다.",
 }
