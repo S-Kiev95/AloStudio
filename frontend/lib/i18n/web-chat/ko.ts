@@ -57,4 +57,6 @@ export const ko: WebChatText = {
   back: "뒤로",
   verified: "이메일 인증됨",
   leave: "로그아웃",
+  leaveConfirm: "로그아웃할까요? 이메일을 다시 인증할 때까지 이 기기에 대화가 표시되지 않습니다.",
+  leaveNo: "취소",
 };

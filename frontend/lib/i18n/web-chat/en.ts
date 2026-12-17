@@ -57,4 +57,6 @@ export const en: WebChatText = {
   back: "Back",
   verified: "Email verified",
   leave: "Sign out",
+  leaveConfirm: "Sign out? This device won't show the conversation until you verify your email again.",
+  leaveNo: "Stay",
 };

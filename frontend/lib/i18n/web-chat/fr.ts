@@ -57,4 +57,6 @@ export const fr: WebChatText = {
   back: "Retour",
   verified: "E-mail vérifié",
   leave: "Se déconnecter",
+  leaveConfirm: "Se déconnecter ? Cet appareil n'affichera plus la conversation tant que l'e-mail n'est pas vérifié à nouveau.",
+  leaveNo: "Rester",
 };

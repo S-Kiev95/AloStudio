@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import secrets
+from html import escape
 from typing import Any
 
 from redis import asyncio as redis_asyncio
@@ -53,7 +54,54 @@ def _mailable(business: str) -> str:
     return re.sub(r"://|@|(?<=\w)\.(?=[^\W\d_]{2})", " ", name)
 
 
-async def send_code(email: str, *, inbox_id: int, business: str, locale: str) -> str:
+def _ink_on(color: str) -> str:
+    """White, or dark where white can't be read: like ``inkOn`` in
+    ``frontend/lib/web-chat/settings.ts``."""
+    parts = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    r, g, b = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+    return "#ffffff" if 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 3 else "#15171c"
+
+
+def _code_html(
+    *, business: str, color: str, title: str, code: str, where: str, note: str, locale: str
+) -> str:
+    """The mail, with the chat's header so they recognize it. Tables and
+    inline styles: mail programs drop the rest."""
+    font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+    return f"""\
+<!doctype html>
+<html lang="{locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="format-detection" content="telephone=no">
+</head>
+<body style="margin:0;padding:0;background:#f3f4f6;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f3f4f6">
+<tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" \
+style="max-width:440px;border-radius:16px;overflow:hidden;{font}">
+<tr><td bgcolor="{color}" style="padding:20px 28px;color:{_ink_on(color)};\
+font-size:18px;line-height:1.3;font-weight:600;">{escape(business)}</td></tr>
+<tr><td style="padding:28px 28px 0;color:#15171c;font-size:16px;line-height:1.5;">\
+{escape(title)}</td></tr>
+<tr><td style="padding:8px 28px;color:#15171c;font-size:40px;line-height:1.2;\
+font-weight:700;letter-spacing:6px;white-space:nowrap;">{code}</td></tr>
+<tr><td style="padding:0 28px;color:#15171c;font-size:16px;line-height:1.5;">\
+{escape(where)}</td></tr>
+<tr><td style="padding:20px 28px 28px;color:#5b6270;font-size:14px;line-height:1.5;">\
+{escape(note)}</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
+async def send_code(
+    email: str, *, inbox_id: int, business: str, color: str, locale: str
+) -> str:
     """Mail a code to ``email``; the challenge to answer it with."""
     challenge = secrets.token_urlsafe(24)
     code = f"{secrets.randbelow(1_000_000):06d}"
@@ -64,16 +112,22 @@ async def send_code(email: str, *, inbox_id: int, business: str, locale: str) ->
             ex=CODE_SECONDS,
         )
     business = _mailable(business)
+    title = t(locale, "web_chat.code.title")
+    where = t(locale, "web_chat.code.where")
+    note = t(locale, "web_chat.code.note", minutes=str(CODE_SECONDS // 60))
     send_mail_later(
         system_message(
             to=email,
             subject=t(locale, "web_chat.code.subject", code=code, business=business),
-            body=t(
-                locale,
-                "web_chat.code.body",
-                code=code,
+            body=f"{business}\n\n{title}\n{code}\n\n{where}\n{note}\n",
+            html=_code_html(
                 business=business,
-                minutes=str(CODE_SECONDS // 60),
+                color=color,
+                title=title,
+                code=code,
+                where=where,
+                note=note,
+                locale=locale,
             ),
         ),
         context="web_chat.code",
