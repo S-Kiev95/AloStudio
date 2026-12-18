@@ -123,6 +123,42 @@ function short(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
+/** The root's name under it; a neighbour's outside the ring, on its side,
+ * so labels on the same row don't run into each other. */
+function NodeLabel({ node, r }: { node: Placed; r: number }) {
+  if (node.level === 0) {
+    return (
+      <text
+        x={node.x}
+        y={node.y + r + 15}
+        textAnchor="middle"
+        className="fill-current text-fg"
+        fontSize={13}
+        fontWeight={600}
+      >
+        {short(node.label, 30)}
+      </text>
+    );
+  }
+  const dx = node.x - W / 2;
+  const dy = node.y - H / 2;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const anchor = ux > 0.3 ? "start" : ux < -0.3 ? "end" : "middle";
+  return (
+    <text
+      x={node.x + ux * (r + 5)}
+      y={node.y + uy * (r + 5) + (anchor === "middle" ? (uy > 0 ? 10 : -2) : 4)}
+      textAnchor={anchor}
+      className="fill-current text-fg"
+      fontSize={11}
+    >
+      {short(node.label, 18)}
+    </text>
+  );
+}
+
 export function RelationsCard({
   accountId,
   kind,
@@ -175,7 +211,7 @@ export function RelationsCard({
               viewBox={`0 0 ${W} ${H}`}
               role="img"
               aria-label={t("dataGraph.graphLabel")}
-              className="h-auto w-full max-w-2xl"
+              className="mx-auto h-auto w-full max-w-2xl"
             >
               {(data?.edges ?? []).map((e) => {
                 const a = at.get(e.source);
@@ -207,17 +243,7 @@ export function RelationsCard({
                       {`${t(`dataGraph.kinds.${n.kind}`)}: ${n.label}${n.detail ? ` · ${n.detail}` : ""}`}
                     </title>
                     <circle cx={n.x} cy={n.y} r={r} fill={KIND_COLOR[n.kind]} />
-                    {n.level < 2 ? (
-                      <text
-                        x={n.x}
-                        y={n.y + r + 13}
-                        textAnchor="middle"
-                        className="fill-current text-fg"
-                        fontSize={n.level === 0 ? 13 : 11}
-                      >
-                        {short(n.label, n.level === 0 ? 32 : 20)}
-                      </text>
-                    ) : null}
+                    {n.level < 2 ? <NodeLabel node={n} r={r} /> : null}
                   </g>
                 );
               })}
