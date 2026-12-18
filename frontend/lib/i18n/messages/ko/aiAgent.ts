@@ -38,5 +38,9 @@ export const aiAgent: Strings<typeof es> = {
   minutes: "{n}분",
   canUpdateCrm: "CRM에 데이터 저장(이름, 이메일, 단계, 라벨, 영업 기회)",
   canDoHint: "빠진 정보만 채우고 대화에 기록을 남깁니다. 섀도 모드에서는 실행하지 않고 답변과 함께 제안합니다.",
+  knowledgeBases: "지식 베이스",
+  knowledgeAll: "모든 지식 베이스",
+  knowledgeSome: "선택한 지식 베이스만",
+  knowledgeHint: "이 봇이 검색할 지식 베이스입니다. “모든 지식 베이스”에는 나중에 만드는 것도 포함됩니다. 아무것도 선택하지 않으면 문서를 검색하지 않습니다.",
   suggestionActions: "AI가 함께 할 일:",
 };

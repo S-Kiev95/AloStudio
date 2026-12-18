@@ -17,7 +17,9 @@ words (Spanish full text, fragments and typos) and meaning, fused by rank.
 * a person (or an agent working for them) passes the user
   (:meth:`Viewer.for_user`): administrators see every document; anyone
   else the ones for the whole team and the ones granted to them or to one
-  of their teams.
+  of their teams;
+* an AI bot also passes the bases it searches (``base_ids``, from its
+  settings): the documents of the other bases are not there for it.
 
 A piece of another customer's document never reaches a model, so no prompt
 can make it say it.
@@ -53,6 +55,7 @@ from app.domains.knowledge.models import (
     CUSTOMER_SCOPES,
     CUSTOMERS_ALL,
     CUSTOMERS_CONTACT,
+    CUSTOMERS_NONE,
     READER_MEDIA,
     READER_TEXT,
     STATUS_FAILED,
@@ -62,6 +65,8 @@ from app.domains.knowledge.models import (
     TEAM_ALL,
     TEAM_SCOPES,
     TEAM_SOME,
+    KnowledgeBase,
+    KnowledgeBaseGrant,
     KnowledgeChunk,
     KnowledgeDocument,
     KnowledgeGrant,
@@ -128,10 +133,14 @@ class Viewer:
     user_id: int | None = None
     is_admin: bool = False
     team_ids: tuple[int, ...] = field(default_factory=tuple)
+    # Only the documents of these bases (an AI bot's choice); None: all.
+    base_ids: tuple[int, ...] | None = None
 
     @classmethod
-    def for_customer(cls, account_id: int, contact_id: int | None) -> Viewer:
-        return cls(account_id=account_id, customer=True, contact_id=contact_id)
+    def for_customer(
+        cls, account_id: int, contact_id: int | None, *, base_ids: tuple[int, ...] | None = None
+    ) -> Viewer:
+        return cls(account_id=account_id, customer=True, contact_id=contact_id, base_ids=base_ids)
 
     @classmethod
     async def for_user(cls, session: AsyncSession, account_id: int, user_id: int) -> Viewer:
@@ -152,6 +161,10 @@ class Viewer:
 def _visible(viewer: Viewer) -> list[Any]:
     """The conditions on :class:`KnowledgeDocument` for this viewer."""
     conds: list[Any] = [KnowledgeDocument.account_id == viewer.account_id]
+    if viewer.base_ids is not None:
+        conds.append(
+            col(KnowledgeDocument.base_id).in_(viewer.base_ids) if viewer.base_ids else literal(False)
+        )
     if viewer.customer:
         mine = (
             and_(
@@ -236,16 +249,32 @@ async def _check_audience(
                 raise _fail("Alguno de esos equipos no es de la cuenta.")
 
 
+async def _replace_grants(
+    session: AsyncSession,
+    table: Any,
+    owner: str,
+    owner_id: Any,
+    team: str,
+    user_ids: list[int],
+    team_ids: list[int],
+) -> None:
+    """The users and teams of a document (``KnowledgeGrant``, by
+    ``document_id``) or of a base (``KnowledgeBaseGrant``, by ``base_id``)."""
+    await session.exec(delete(table).where(getattr(table, owner) == owner_id))
+    if team != TEAM_SOME:
+        return
+    for uid in dict.fromkeys(user_ids):
+        session.add(table(**{owner: owner_id, "user_id": uid}))
+    for tid in dict.fromkeys(team_ids):
+        session.add(table(**{owner: owner_id, "team_id": tid}))
+
+
 async def _set_grants(
     session: AsyncSession, document: KnowledgeDocument, user_ids: list[int], team_ids: list[int]
 ) -> None:
-    await session.exec(delete(KnowledgeGrant).where(KnowledgeGrant.document_id == document.id))  # type: ignore[call-overload]
-    if document.team != TEAM_SOME:
-        return
-    for uid in dict.fromkeys(user_ids):
-        session.add(KnowledgeGrant(document_id=document.id, user_id=uid))  # type: ignore[arg-type]
-    for tid in dict.fromkeys(team_ids):
-        session.add(KnowledgeGrant(document_id=document.id, team_id=tid))  # type: ignore[arg-type]
+    await _replace_grants(
+        session, KnowledgeGrant, "document_id", document.id, document.team, user_ids, team_ids
+    )
 
 
 async def create_document(
@@ -256,13 +285,16 @@ async def create_document(
     content_type: str | None,
     data: bytes,
     title: str | None,
-    customers: str,
+    customers: str | None,
     contact_id: int | None,
-    team: str,
-    user_ids: list[int],
-    team_ids: list[int],
+    team: str | None,
+    user_ids: list[int] | None,
+    team_ids: list[int] | None,
     uploaded_by_id: int | None,
+    base_id: int | None = None,
 ) -> KnowledgeDocument:
+    """Upload into a base (None: the account's first, made if it has none).
+    What isn't said of who sees it comes from the base."""
     from app.domains.uploads.service import safe_filename, store_upload_blob
 
     name = safe_filename(filename or "documento")
@@ -276,6 +308,16 @@ async def create_document(
             "Se leen PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV, texto, "
             "Markdown, HTML, imágenes, audios y videos."
         )
+    base = (
+        await get_base(session, account_id, base_id)
+        if base_id is not None
+        else await default_base(session, account_id)
+    )
+    if team is None:
+        grants = (await base_grants_of(session, [base.id]))[base.id]  # type: ignore[index]
+        team, user_ids, team_ids = base.team, grants["user_ids"], grants["team_ids"]
+    customers = customers or base.customers
+    user_ids, team_ids = user_ids or [], team_ids or []
     await _check_audience(
         session,
         account_id=account_id,
@@ -291,6 +333,7 @@ async def create_document(
     )
     document = KnowledgeDocument(
         account_id=account_id,
+        base_id=base.id,
         title=((title or "").strip() or name.rsplit(".", 1)[0])[:TITLE_MAX],
         filename=name,
         content_type=content_type,
@@ -414,8 +457,12 @@ async def update_document(
     team: str | None,
     user_ids: list[int] | None,
     team_ids: list[int] | None,
+    base_id: int | None = None,
 ) -> KnowledgeDocument:
-    """Rename it or change who sees it (the pieces stay)."""
+    """Rename it, move it to another base or change who sees it (the pieces
+    stay)."""
+    if base_id is not None and base_id != document.base_id:
+        document.base_id = (await get_base(session, document.account_id, base_id)).id  # type: ignore[assignment]
     customers = customers or document.customers
     team = team or document.team
     if user_ids is None or team_ids is None:
@@ -466,23 +513,209 @@ async def list_documents(
     return list((await session.exec(stmt.order_by(col(KnowledgeDocument.id).desc()))).all())
 
 
-async def grants_of(session: AsyncSession, document_ids: list[Any]) -> dict[int, dict[str, list[int]]]:
-    out: dict[int, dict[str, list[int]]] = {
-        i: {"user_ids": [], "team_ids": []} for i in document_ids
-    }
-    if not document_ids:
+async def _grants_by(
+    session: AsyncSession, table: Any, owner: str, ids: list[Any]
+) -> dict[int, dict[str, list[int]]]:
+    out: dict[int, dict[str, list[int]]] = {i: {"user_ids": [], "team_ids": []} for i in ids}
+    if not ids:
         return out
-    rows = (
-        await session.exec(
-            select(KnowledgeGrant).where(col(KnowledgeGrant.document_id).in_(document_ids))
-        )
-    ).all()
-    for grant in rows:
+    for grant in (await session.exec(select(table).where(getattr(table, owner).in_(ids)))).all():
+        mine = out[getattr(grant, owner)]
         if grant.user_id is not None:
-            out[grant.document_id]["user_ids"].append(grant.user_id)
+            mine["user_ids"].append(grant.user_id)
         if grant.team_id is not None:
-            out[grant.document_id]["team_ids"].append(grant.team_id)
+            mine["team_ids"].append(grant.team_id)
     return out
+
+
+async def grants_of(session: AsyncSession, document_ids: list[Any]) -> dict[int, dict[str, list[int]]]:
+    return await _grants_by(session, KnowledgeGrant, "document_id", document_ids)
+
+
+# ---------------------------------------------------------------------------
+# Bases
+# ---------------------------------------------------------------------------
+BASE_NAME_MAX = 120
+# An account's first base: the migration's, or the one made on its first
+# upload.
+DEFAULT_BASE_NAME = "General"
+# A base is for every customer or for none; one customer's document is that
+# document's choice.
+BASE_CUSTOMER_SCOPES = (CUSTOMERS_NONE, CUSTOMERS_ALL)
+
+
+async def base_grants_of(session: AsyncSession, base_ids: list[Any]) -> dict[int, dict[str, list[int]]]:
+    return await _grants_by(session, KnowledgeBaseGrant, "base_id", base_ids)
+
+
+async def list_bases(session: AsyncSession, viewer: Viewer) -> list[KnowledgeBase]:
+    """The account's bases; for someone who is not an administrator, the
+    ones with a document they may read."""
+    stmt = select(KnowledgeBase).where(KnowledgeBase.account_id == viewer.account_id)
+    if not viewer.is_admin:
+        readable = select(KnowledgeDocument.base_id).where(*_visible(viewer))
+        stmt = stmt.where(col(KnowledgeBase.id).in_(readable))
+    return list((await session.exec(stmt.order_by(col(KnowledgeBase.id)))).all())
+
+
+async def get_base(session: AsyncSession, account_id: int, base_id: int) -> KnowledgeBase:
+    base = await session.get(KnowledgeBase, base_id)
+    if base is None or base.account_id != account_id:
+        raise _fail("No se encontró la base.", 404)
+    return base
+
+
+async def default_base(session: AsyncSession, account_id: int) -> KnowledgeBase:
+    """Where a document goes when no base is said (a contact's card, an
+    API client): the account's first base, «General» made if it has none."""
+    base = (
+        await session.exec(
+            select(KnowledgeBase)
+            .where(KnowledgeBase.account_id == account_id)
+            .order_by(col(KnowledgeBase.id))
+            .limit(1)
+        )
+    ).first()
+    if base is None:
+        base = KnowledgeBase(account_id=account_id, name=DEFAULT_BASE_NAME)
+        session.add(base)
+        await session.flush()
+    return base
+
+
+async def _check_base(
+    session: AsyncSession,
+    *,
+    account_id: int,
+    name: str,
+    customers: str,
+    team: str,
+    user_ids: list[int],
+    team_ids: list[int],
+    base_id: int | None = None,
+) -> str:
+    """The name to keep, once the base's choices are checked."""
+    name = " ".join((name or "").split())[:BASE_NAME_MAX]
+    if not name:
+        raise _fail("Poné un nombre a la base.")
+    same = select(KnowledgeBase.id).where(
+        KnowledgeBase.account_id == account_id, func.lower(KnowledgeBase.name) == name.lower()
+    )
+    if base_id is not None:
+        same = same.where(KnowledgeBase.id != base_id)
+    if (await session.exec(same)).first() is not None:
+        raise _fail("Ya hay una base con ese nombre.")
+    if customers not in BASE_CUSTOMER_SCOPES:
+        raise _fail("Elegí si la base es para todos los clientes o para ninguno.")
+    await _check_audience(
+        session,
+        account_id=account_id,
+        customers=customers,
+        contact_id=None,
+        team=team,
+        user_ids=user_ids,
+        team_ids=team_ids,
+    )
+    return name
+
+
+async def create_base(
+    session: AsyncSession,
+    *,
+    account_id: int,
+    name: str,
+    customers: str,
+    team: str,
+    user_ids: list[int],
+    team_ids: list[int],
+) -> KnowledgeBase:
+    name = await _check_base(
+        session,
+        account_id=account_id,
+        name=name,
+        customers=customers,
+        team=team,
+        user_ids=user_ids,
+        team_ids=team_ids,
+    )
+    base = KnowledgeBase(account_id=account_id, name=name, customers=customers, team=team)
+    session.add(base)
+    await session.flush()
+    await _replace_grants(session, KnowledgeBaseGrant, "base_id", base.id, team, user_ids, team_ids)
+    await session.flush()
+    return base
+
+
+def _audience(customers: str, team: str, user_ids: list[int], team_ids: list[int]) -> tuple[Any, ...]:
+    """Who something is for, comparable (the users and teams count only for
+    ``some``)."""
+    some = team == TEAM_SOME
+    return (customers, team, frozenset(user_ids if some else ()), frozenset(team_ids if some else ()))
+
+
+async def update_base(
+    session: AsyncSession,
+    base: KnowledgeBase,
+    *,
+    name: str | None,
+    customers: str | None,
+    team: str | None,
+    user_ids: list[int] | None,
+    team_ids: list[int] | None,
+) -> int:
+    """Rename it or change who its documents are for. A new audience goes to
+    every document in it (one customer's document stays that customer's);
+    the same one changes none, so a document's own choice survives a
+    rename. Returns how many documents it changed."""
+    grants = (await base_grants_of(session, [base.id]))[base.id]  # type: ignore[index]
+    customers = customers or base.customers
+    team = team or base.team
+    user_ids = grants["user_ids"] if user_ids is None else user_ids
+    team_ids = grants["team_ids"] if team_ids is None else team_ids
+    base.name = await _check_base(
+        session,
+        account_id=base.account_id,
+        name=base.name if name is None else name,
+        customers=customers,
+        team=team,
+        user_ids=user_ids,
+        team_ids=team_ids,
+        base_id=base.id,
+    )
+    before = _audience(base.customers, base.team, grants["user_ids"], grants["team_ids"])
+    after = _audience(customers, team, user_ids, team_ids)
+    base.customers, base.team = customers, team
+    session.add(base)
+    await _replace_grants(session, KnowledgeBaseGrant, "base_id", base.id, team, user_ids, team_ids)
+    if after == before:
+        await session.flush()
+        return 0
+    documents = (
+        await session.exec(select(KnowledgeDocument).where(KnowledgeDocument.base_id == base.id))
+    ).all()
+    for document in documents:
+        if document.customers != CUSTOMERS_CONTACT:
+            document.customers = customers
+        document.team = team
+        session.add(document)
+        await _set_grants(session, document, user_ids, team_ids)
+    await session.flush()
+    return len(documents)
+
+
+async def delete_base(session: AsyncSession, base: KnowledgeBase) -> list[str]:
+    """Delete the base with its documents; returns their stored files, for
+    :func:`delete_files` once the deletion is committed."""
+    urls = list(
+        (
+            await session.exec(
+                select(KnowledgeDocument.file_url).where(KnowledgeDocument.base_id == base.id)
+            )
+        ).all()
+    )
+    await session.delete(base)
+    await session.flush()
+    return urls
 
 
 async def delete_document(session: AsyncSession, document: KnowledgeDocument) -> str:
@@ -941,15 +1174,22 @@ def _fuse(text_ids: list[int], meaning_ids: list[int]) -> list[int]:
     return sorted(scores, key=lambda c: scores[c], reverse=True)
 
 
-async def any_for_customer(session: AsyncSession, account_id: int, contact_id: int | None) -> bool:
-    """Whether the agents talking with this customer have anything to search:
-    without it they are not offered the tool."""
+async def any_for_customer(
+    session: AsyncSession,
+    account_id: int,
+    contact_id: int | None,
+    *,
+    base_ids: tuple[int, ...] | None = None,
+) -> bool:
+    """Whether the agents talking with this customer have anything to search
+    (in ``base_ids``, an AI bot's bases): without it they are not offered
+    the tool."""
     found = (
         await session.exec(
             select(KnowledgeDocument.id)
             .where(
                 KnowledgeDocument.status == STATUS_READY,
-                *_visible(Viewer.for_customer(account_id, contact_id)),
+                *_visible(Viewer.for_customer(account_id, contact_id, base_ids=base_ids)),
             )
             .limit(1)
         )
@@ -1020,6 +1260,7 @@ async def search(
             {
                 "chunk_id": chunk.id,
                 "document_id": doc.id,
+                "base_id": doc.base_id,
                 "title": doc.title,
                 "source": chunk.source,
                 "content": chunk.content,
@@ -1052,16 +1293,22 @@ __all__ = [
     "Hear",
     "Viewer",
     "any_for_customer",
+    "base_grants_of",
     "contact_files",
+    "create_base",
     "create_document",
+    "default_base",
+    "delete_base",
     "delete_document",
     "delete_files",
     "document_text",
     "embed_missing",
     "fail_stale_media",
     "forget_old_queries",
+    "get_base",
     "get_document",
     "grants_of",
+    "list_bases",
     "list_documents",
     "mark_unreadable",
     "max_bytes",
@@ -1072,6 +1319,7 @@ __all__ = [
     "reprocess",
     "search",
     "search_for_model",
+    "update_base",
     "update_document",
     "usage",
 ]

@@ -49,7 +49,10 @@ const server = setupServer(
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  created = null;
+});
 afterAll(() => server.close());
 
 function renderWithQuery(ui: React.ReactElement) {
@@ -98,7 +101,34 @@ describe("AgentBotsView", () => {
         can_book: true,
         slot_minutes: 30,
         can_update_crm: false,
+        knowledge_base_ids: null,
       },
     });
+  });
+
+  it("lets the AI search only some knowledge bases", async () => {
+    server.use(
+      http.get("*/knowledge/bases", () =>
+        HttpResponse.json({
+          bases: [
+            { id: 1, name: "General", customers: "none", team: "all", user_ids: [], team_ids: [] },
+            { id: 2, name: "Menú", customers: "all", team: "all", user_ids: [], team_ids: [] },
+          ],
+        }),
+      ),
+    );
+    renderWithQuery(<AgentBotsView accountId="1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Nuevo bot" }));
+    fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: "ai" } });
+    fireEvent.change(screen.getByLabelText(/Nombre/), { target: { value: "Marcos" } });
+    // All of them by default, the ones made later too.
+    expect(await screen.findByLabelText("Todas las bases")).toBeChecked();
+    expect(screen.queryByLabelText("Menú")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Solo estas bases"));
+    fireEvent.click(screen.getByLabelText("Menú"));
+    fireEvent.click(screen.getByRole("button", { name: "Crear bot" }));
+
+    await waitFor(() => expect(created).not.toBeNull());
+    expect((created as { bot_config: Record<string, unknown> }).bot_config.knowledge_base_ids).toEqual([2]);
   });
 });

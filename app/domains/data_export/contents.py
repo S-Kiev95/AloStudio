@@ -136,6 +136,8 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet("crm/quote_items.csv", "crm_quote_items", via=("quote_id", "crm_quotes", "id")),
     # Knowledge base (F19): the documents, who may read them, the text read
     # from them and who searched what.
+    Sheet("knowledge/bases.csv", "knowledge_bases"),
+    Sheet("knowledge/base_grants.csv", "knowledge_base_grants", via=("base_id", "knowledge_bases", "id")),
     Sheet("knowledge/documents.csv", "knowledge_documents", file="file_url", file_name="filename"),
     Sheet("knowledge/grants.csv", "knowledge_grants", via=("document_id", "knowledge_documents", "id")),
     Sheet("knowledge/pieces.csv", "knowledge_chunks"),
@@ -206,6 +208,9 @@ NOT_EXPORTED: dict[str, str] = {
     "conversation_human_decisions": DERIVED,
     "forecasts": DERIVED,
     "google_calendar_events": DERIVED,
+    # The knowledge graph (F12): rebuilt from the documents and products.
+    "knowledge_link_states": DERIVED,
+    "knowledge_links": DERIVED,
     "mentions": DERIVED,
     "message_embeddings": DERIVED,
     "reporting_events": DERIVED,

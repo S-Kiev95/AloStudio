@@ -37,5 +37,9 @@ export const aiAgent = {
   minutes: "{n} min",
   canUpdateCrm: "Guardar datos en el CRM (nombre, email, etapa, etiquetas, oportunidades)",
   canDoHint: "Solo completa lo que falta y deja una línea en la conversación. En modo sombra no hace nada: lo propone junto a la respuesta.",
+  knowledgeBases: "Base de conocimiento",
+  knowledgeAll: "Todas las bases",
+  knowledgeSome: "Solo estas bases",
+  knowledgeHint: "En qué bases busca este bot. «Todas» incluye las que crees después; si no marcás ninguna, no busca en documentos.",
   suggestionActions: "La IA también haría:",
 };

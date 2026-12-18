@@ -37,6 +37,8 @@ export type AiBotConfig = {
   slot_minutes: number;
   /** Write the contact's data, stage, labels and opportunities. */
   can_update_crm: boolean;
+  /** The knowledge bases it searches; null: all of them, later ones too. */
+  knowledge_base_ids: number[] | null;
 };
 
 export const SLOT_MINUTES = [15, 30, 45, 60, 90, 120] as const;
@@ -55,6 +57,9 @@ export function aiBotConfig(bot: Pick<AgentBot, "bot_config"> | undefined): AiBo
       ? (raw.slot_minutes as number)
       : 60,
     can_update_crm: raw.can_update_crm === true,
+    knowledge_base_ids: Array.isArray(raw.knowledge_base_ids)
+      ? raw.knowledge_base_ids.filter((id): id is number => typeof id === "number")
+      : null,
   };
 }
 
