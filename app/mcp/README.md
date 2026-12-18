@@ -82,6 +82,16 @@ teams, unless they administer the account; an account token sees it all. The
 panel shows the same in the «Relaciones» tab of a contact and the
 «Relaciones» button of each product (`GET /api/v1/accounts/:id/data_graph/...`).
 
+### Knowledge graph (F12)
+
+  * `search_knowledge_linked(query)` — read; `search_knowledge` plus what the
+    pieces found are about: the products they name (price, link) and other
+    pieces about them from other documents. Same permissions.
+
+Links between pieces and products by name and SKU, no AI
+(`app/domains/knowledge_graph/`), rebuilt by the 5-minute tick when an
+account's products or documents change.
+
 ### Code graph (`code_graph_*`) — super admin only (F12)
 
 A graph of AloStudio's own code, so an agent can learn how the app works

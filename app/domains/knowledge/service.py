@@ -1018,6 +1018,7 @@ async def search(
         chunk, doc = by_id[chunk_id]
         out.append(
             {
+                "chunk_id": chunk.id,
                 "document_id": doc.id,
                 "title": doc.title,
                 "source": chunk.source,
