@@ -15,14 +15,20 @@ import {
   SLOT_MINUTES,
   aiBotConfig,
 } from "@/lib/api/agent-bots";
+import { useKnowledgeBases } from "@/lib/api/knowledge";
 import { useT } from "@/lib/i18n/provider";
 
+const CHECK =
+  "h-4 w-4 rounded border-glass accent-neon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export function AgentBotForm({
+  accountId,
   initial,
   submitting,
   onSubmit,
   onCancel,
 }: {
+  accountId: string;
   initial?: AgentBot;
   submitting?: boolean;
   onSubmit: (input: AgentBotInput) => Promise<void> | void;
@@ -41,6 +47,9 @@ export function AgentBotForm({
   const [canBook, setCanBook] = useState(startConfig.can_book);
   const [slotMinutes, setSlotMinutes] = useState(startConfig.slot_minutes);
   const [canUpdateCrm, setCanUpdateCrm] = useState(startConfig.can_update_crm);
+  // The knowledge bases it searches (null: all, the ones made later too).
+  const [baseIds, setBaseIds] = useState<number[] | null>(startConfig.knowledge_base_ids);
+  const bases = useKnowledgeBases(accountId);
   const [error, setError] = useState<string | null>(null);
   const ai = kind === "ai";
 
@@ -60,6 +69,7 @@ export function AgentBotForm({
                 can_book: canBook,
                 slot_minutes: slotMinutes,
                 can_update_crm: canUpdateCrm,
+                knowledge_base_ids: baseIds,
               },
             }
           : { outgoing_url: outgoingUrl.trim() || null }),
@@ -201,6 +211,50 @@ export function AgentBotForm({
             </label>
             <p className="text-xs text-fg-muted">{t("aiAgent.canDoHint")}</p>
           </fieldset>
+
+          {(bases.data ?? []).length > 0 ? (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-fg">{t("aiAgent.knowledgeBases")}</legend>
+              <label className="flex items-center gap-2 text-sm text-fg">
+                <input
+                  type="radio"
+                  name="ab-knowledge"
+                  checked={baseIds === null}
+                  onChange={() => setBaseIds(null)}
+                  className={CHECK}
+                />
+                {t("aiAgent.knowledgeAll")}
+              </label>
+              <label className="flex items-center gap-2 text-sm text-fg">
+                <input
+                  type="radio"
+                  name="ab-knowledge"
+                  checked={baseIds !== null}
+                  onChange={() => setBaseIds(baseIds ?? [])}
+                  className={CHECK}
+                />
+                {t("aiAgent.knowledgeSome")}
+              </label>
+              {baseIds !== null ? (
+                <div className="space-y-1.5 pl-6">
+                  {(bases.data ?? []).map((b) => (
+                    <label key={b.id} className="flex items-center gap-2 text-sm text-fg">
+                      <input
+                        type="checkbox"
+                        checked={baseIds.includes(b.id)}
+                        onChange={() =>
+                          setBaseIds(baseIds.includes(b.id) ? baseIds.filter((id) => id !== b.id) : [...baseIds, b.id])
+                        }
+                        className={CHECK}
+                      />
+                      {b.name}
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+              <p className="text-xs text-fg-muted">{t("aiAgent.knowledgeHint")}</p>
+            </fieldset>
+          ) : null}
 
           <p className="text-xs text-fg-muted">{t("aiAgent.attachHint")}</p>
         </>

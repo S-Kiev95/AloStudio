@@ -38,5 +38,9 @@ export const aiAgent: Strings<typeof es> = {
   minutes: "{n}分",
   canUpdateCrm: "CRMにデータを保存(名前、メール、ステージ、ラベル、商談)",
   canDoHint: "足りない情報だけを補い、会話に記録を残します。シャドーモードでは何も実行せず、返信と一緒に提案します。",
+  knowledgeBases: "ナレッジベース",
+  knowledgeAll: "すべてのナレッジベース",
+  knowledgeSome: "選んだナレッジベースのみ",
+  knowledgeHint: "このボットが検索するナレッジベースです。「すべて」には後から作るものも含まれます。どれも選ばないと資料を検索しません。",
   suggestionActions: "AIは次のことも行います:",
 };

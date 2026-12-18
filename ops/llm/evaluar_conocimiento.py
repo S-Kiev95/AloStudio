@@ -85,11 +85,13 @@ async def load(session, data: dict) -> tuple[int, dict[str, int], dict[int, str]
             await session.flush()
             contacts[name] = contact.id  # type: ignore[assignment]
     keys: dict[int, str] = {}
+    base = await service.default_base(session, account.id)  # type: ignore[arg-type]
     for doc in data["documentos"]:
         raw = doc["text"].encode("utf-8")
         pieces = extract.chunks(extract.sections(raw, doc["filename"]))
         row = KnowledgeDocument(
             account_id=account.id,  # type: ignore[arg-type]
+            base_id=base.id,
             title=doc["title"],
             filename=doc["filename"],
             size_bytes=len(raw),

@@ -10,6 +10,7 @@ import { ContactDocumentsPanel } from "./contact-documents-panel";
 
 const contract: KnowledgeDocument = {
   id: 2,
+  base_id: 1,
   title: "Contrato de Juan Pérez",
   filename: "contrato.pdf",
   size_bytes: 2048,
@@ -42,6 +43,14 @@ const server = setupServer(
     return HttpResponse.json({ documents });
   }),
   http.post("*/knowledge", () => HttpResponse.json({ ...contract, id: 4, status: "pending" })),
+  http.get("*/knowledge/bases", () =>
+    HttpResponse.json({
+      bases: [
+        { id: 1, name: "General", customers: "none", team: "all", user_ids: [], team_ids: [] },
+        { id: 2, name: "Clientes", customers: "all", team: "admins", user_ids: [], team_ids: [] },
+      ],
+    }),
+  ),
 );
 
 beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
@@ -96,9 +105,13 @@ describe("ContactDocumentsPanel", () => {
 
     const file = new File(["Recibo de marzo"], "recibo.txt", { type: "text/plain" });
     fireEvent.change(screen.getByLabelText("Archivo"), { target: { files: [file] } });
-    fireEvent.change(screen.getByLabelText("Para el equipo"), { target: { value: "admins" } });
+    // In the base chosen, with its team part; the customer stays this one.
+    fireEvent.change(screen.getByLabelText("Base"), { target: { value: "2" } });
+    expect(screen.getByLabelText("Para el equipo")).toHaveValue("admins");
+    expect(screen.getByText("Cliente: Juan Pérez")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Subir" }));
     expect(await screen.findByText(/Subido\. Se está leyendo/)).toBeInTheDocument();
+    expect(sent.base_id).toBe("2");
     expect(sent.customers).toBe("contact");
     expect(sent.contact_id).toBe("9");
     expect(sent.team).toBe("admins");
