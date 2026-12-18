@@ -2396,6 +2396,19 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     de productos el dibujo quedaba a la izquierda: arreglado en
     `fix/f12-grafo-etiquetas` (cada etiqueta va hacia afuera, del lado de
     su punto, y el dibujo centrado).
+- **Avisos en vivo abajo a la derecha — 2026-12-18 (agente B, pedido del
+  dueño):** cuando entra el mensaje de un cliente o una notificación, sube
+  una tarjeta abajo a la derecha (componente SwipeToast de React Bits,
+  pasado a TypeScript: `frontend/components/ui/swipe-toast.tsx`) con el
+  ícono de la red de la bandeja, quién escribe y el texto; «Ver» abre la
+  conversación, se cierra sola a los 6 s, se pausa con el mouse encima y se
+  descarta arrastrándola hacia abajo. Hasta 3 a la vez. No sale si estás
+  mirando esa conversación, y las notificaciones de «mensaje nuevo» no se
+  repiten (ya salió el mensaje). Sale del cable
+  (`frontend/lib/realtime/use-cable.ts`) y se monta en el shell
+  (`components/shell/live-toasts.tsx`). Falta verlo en staging con un
+  mensaje real. Ojo: el panel de llamadas (F7) también vive abajo a la
+  derecha; si suena una llamada justo con avisos, se pisan.
 - **Grafo de conocimiento — 2026-12-18 (agente B), rama
   `feat/f12-grafo-conocimiento`, sin IA (decisión del dueño):** une los
   trozos de la base de conocimiento (F19) con los productos que nombran, por
@@ -2415,7 +2428,14 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   - **Cambio chico en código del agente A:** `search` de
     `app/domains/knowledge/service.py` también devuelve el `chunk_id` de cada
     trozo.
-  - **Para el agente A, para conectarlo a su agente de IA:** en
+  - **Conectado al agente de IA — 2026-12-18 (agente B, a pedido del
+    dueño, en código del agente A):** `_search_knowledge` de
+    `app/domains/ai_agent/tools.py` usa `search_linked_for_model`; el prompt
+    de `app/domains/ai_agent/service.py` dice que el precio de los productos
+    que trae es el del catálogo; y el chat de agente
+    (`app/domains/agent/service.py`) tiene `search_knowledge_linked` en el
+    grupo fijo. Lo que sigue es lo que se le había dejado anotado:
+  - **(Hecho) Para el agente A, para conectarlo a su agente de IA:** en
     `app/domains/ai_agent/tools.py`, `_search_knowledge` puede llamar a
     `app.domains.knowledge_graph.service.search_linked_for_model` en lugar
     de `search_for_model` (misma firma; devuelve además `products` y

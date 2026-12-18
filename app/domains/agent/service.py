@@ -97,6 +97,7 @@ CORE_TOOLS: frozenset[str] = frozenset(
         "list_contacts",
         "show_contact",
         "search_knowledge",
+        "search_knowledge_linked",
         "list_appointments",
         "list_campaigns",
         "list_surveys",

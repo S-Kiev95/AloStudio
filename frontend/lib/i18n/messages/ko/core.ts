@@ -48,6 +48,12 @@ export const core: Strings<typeof es> = {
     system: "시스템",
   },
   notifications: {
+    live: {
+      newMessage: "새 메시지",
+      attachment: "파일을 보냈습니다",
+      view: "보기",
+      close: "닫기",
+    },
     title: "알림",
     titleUnread: "알림 (읽지 않음 {count}개)",
     markAll: "모두 읽음으로 표시",
