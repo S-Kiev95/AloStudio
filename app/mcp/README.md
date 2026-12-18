@@ -73,8 +73,14 @@ A graph of AloStudio's own code, so an agent can learn how the app works
 before touching it. [Graphify](https://github.com/Graphify-Labs/graphify)
 builds it with tree-sitter, offline and without AI:
 
-    uv tool install "graphifyy[mcp]"
+    uv tool install "graphifyy[mcp]==0.9.130"
     graphify extract . --code-only     # ~1 min the first time, then incremental
+
+The version is pinned on purpose: Graphify runs on the server after every
+`git pull` (its git hook) as the user that can read `.env`, and it ships a
+release every few days. Upgrade by hand, after reading the release notes.
+Values starting with `-` are refused, so a name can't reach the CLI as an
+option.
 
 It writes `graphify-out/graph.json` (git-ignored; `.graphifyignore` lists
 what stays out). The tools ask it through the `graphify` CLI

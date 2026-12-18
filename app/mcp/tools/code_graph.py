@@ -52,6 +52,17 @@ def _ensure_allowed() -> None:
         raise ValueError("Unknown tool")
 
 
+def _value(text: str) -> str:
+    """A name or question from the caller. One starting with ``-`` would
+    reach the CLI as an option (``--graph /other/file``), so it is refused."""
+    text = str(text).strip()
+    if not text:
+        raise ValueError("empty value")
+    if text.startswith("-"):
+        raise ValueError("a value can't start with '-'")
+    return text
+
+
 async def run_graphify(*args: str) -> str:
     """Run ``graphify <args> --graph <graph.json>`` and return its text."""
     _ensure_allowed()
@@ -98,7 +109,7 @@ async def code_graph_query(question: str, depth: int = 2, budget: int = 2000) ->
     their source file and line. Superadmin only."""
     depth = max(1, min(int(depth), 6))
     budget = max(200, min(int(budget), 8000))
-    text = await run_graphify("query", question, "--depth", str(depth), "--budget", str(budget))
+    text = await run_graphify("query", _value(question), "--depth", str(depth), "--budget", str(budget))
     return {"answer": text}
 
 
@@ -107,14 +118,14 @@ async def code_graph_explain(name: str) -> dict[str, Any]:
     """Explain one symbol or file of AloStudio's code (``human_agent_tag``,
     ``Message``, ``app/domains/instagram/sender.py``) and its 20 most
     connected neighbours. Superadmin only."""
-    return {"answer": await run_graphify("explain", name)}
+    return {"answer": await run_graphify("explain", _value(name))}
 
 
 @requires("read")
 async def code_graph_where(name: str) -> dict[str, Any]:
     """Where a function or class is defined (file:line and the line).
     ``Class.method`` or ``file:NAME`` disambiguate. Superadmin only."""
-    return {"answer": await run_graphify("def", name)}
+    return {"answer": await run_graphify("def", _value(name))}
 
 
 @requires("read")
@@ -122,14 +133,14 @@ async def code_graph_callers(name: str, depth: int = 1) -> dict[str, Any]:
     """Every place that calls a function (``depth`` 2 also shows the
     callers of those callers). Superadmin only."""
     depth = max(1, min(int(depth), 4))
-    return {"answer": await run_graphify("callers", name, "--depth", str(depth))}
+    return {"answer": await run_graphify("callers", _value(name), "--depth", str(depth))}
 
 
 @requires("read")
 async def code_graph_path(source: str, target: str) -> dict[str, Any]:
     """The shortest chain of calls/imports between two symbols or files of
     AloStudio's code. Superadmin only."""
-    return {"answer": await run_graphify("path", source, target, "--undirected")}
+    return {"answer": await run_graphify("path", _value(source), _value(target), "--undirected")}
 
 
 @requires("read")

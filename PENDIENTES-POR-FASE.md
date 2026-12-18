@@ -237,7 +237,7 @@ anota en esta sección y lo decide el dueño.
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
 | F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13. Después: oportunidad desde la bandeja (2026-12-07), presupuestos con impresión (2026-12-07) y presupuesto como PDF en el chat (2026-12-08), en develop y staging. Etiquetar productos en Instagram y Facebook no se hace: Meta lo exige con tienda y pago dentro de la app, que en Uruguay no existe |
-| F12 Grafos | B | Grafo del código con Graphify (pedido del dueño, 2026-12-17): herramientas `code_graph_*` en el MCP, solo para el superadmin, y `graphify-mcp` local para Claude Code y Codex. Rama `feat/f12-grafo-codigo`. Falta instalar Graphify en staging y regenerar el grafo en cada despliegue. Los grafos de datos y de conocimiento siguen para más adelante |
+| F12 Grafos | B | Grafo del código con Graphify (pedido del dueño, 2026-12-17): herramientas `code_graph_*` en el MCP, solo para el superadmin, y `graphify-mcp` local para Claude Code y Codex. En develop, main y staging (2026-12-17), con la versión de Graphify fija. Los grafos de datos y de conocimiento siguen para más adelante |
 | F13 Multi-idioma | B | Hecha (2026-11-12), en CTC (2026-11-13): 7 idiomas, correos, avisos y errores traducidos. Cerrada (2026-11-22): CTC tiene `aviso_derivacion` aprobada en español y todos sus usuarios usan español; las otras variantes se cargan el día que entre un agente en otro idioma (`docs/whatsapp-aviso-derivacion.md`) |
 | F14 Foto del contacto | B | Hecha (2026-11-12), en CTC (2026-11-13); probada con Meta real el 2026-12-04 |
 | F15 Canal de aviso por agente | A | Idea; esperando la opinión de los agentes de CTC |
@@ -2345,9 +2345,19 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     (cambio chico en `app/domains/agent/service.py`, código del agente A).
   - **Para los agentes de esta PC:** `graphify-mcp` en `.mcp.json` (Claude
     Code) y en `.codex/config.toml` (Codex, local).
-  - **Falta:** instalar Graphify en staging (vmi3426238), generar el grafo
-    allá y regenerarlo en cada despliegue; probar las herramientas con un
-    token de superadmin de verdad. En CTC, solo si el dueño lo pide.
+  - **En staging (vmi3426238) desde el 2026-12-17:** Graphify instalado,
+    grafo generado (23.473 nodos, ~2 min), `GRAPHIFY_BIN` en `.env` y el
+    hook de git de Graphify (`graphify hook install`), que rehace el grafo
+    en cada `git pull`. Probado en el servidor como superadmin
+    (`code_graph_where`, `code_graph_hubs`). El grafo no tiene secretos y
+    la web no lo sirve (404).
+  - **Seguridad (2026-12-17, pedido del dueño):** versión fija
+    `graphifyy[mcp]==0.9.130` en staging y en la PC (corre sola tras cada
+    `git pull` con el usuario que lee `.env`; se actualiza solo a mano,
+    leyendo las notas de la versión), y las herramientas rechazan valores
+    que empiezan con «-» para que no lleguen a la CLI como opciones.
+  - **Falta:** probar las herramientas desde un agente externo con un token
+    de superadmin de verdad. En CTC, solo si el dueño lo pide.
 - **Grafo de los datos de la app y grafo de conocimiento:** siguen para más
   adelante (plan en `PLAN.fases-futuras.md`).
 
