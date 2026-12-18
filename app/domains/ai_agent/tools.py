@@ -654,8 +654,11 @@ async def _create_opportunity(session: AsyncSession, run: ToolRun, args: dict[st
 
 async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
     """The account's documents, as this customer may read them (F19): the
-    customer comes from the conversation, never from the model."""
-    from app.domains.knowledge.service import Viewer, search_for_model
+    customer comes from the conversation, never from the model. With the
+    knowledge graph (F12): also the products the pieces name, with their
+    price, and other pieces about them."""
+    from app.domains.knowledge.service import Viewer
+    from app.domains.knowledge_graph.service import search_linked_for_model
 
     query = str(args.get("query") or "").strip()
     if not query:
@@ -663,7 +666,7 @@ async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str,
     viewer = Viewer.for_customer(
         run.conversation.account_id, proved_contact_id(run.conversation)
     )
-    return await search_for_model(session, viewer, query, via=run.via)
+    return await search_linked_for_model(session, viewer, query, via=run.via)
 
 
 _HANDLERS = {
