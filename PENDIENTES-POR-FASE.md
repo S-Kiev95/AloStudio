@@ -2427,7 +2427,14 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     sus dos trozos, «Excelente» no, y buscar «lista de precios» trajo el
     precio (1300) y los requisitos de otra página como relacionado; también
     como cliente. El único documento real de staging no nombra productos.
-    Tests unitarios. Falta: migrar staging y probarlo desplegado.
+    Tests unitarios. **En develop y staging desde el 2026-12-18**
+    (`a0c61d56`, migración aplicada; respaldo
+    `~/backups/alostudio-antes-grafo-conocimiento-20261218-0442.dump`): el
+    tick ya revinculó la cuenta 1 (0 vínculos, porque su único documento,
+    «menu cafe», no nombra productos) y `search_knowledge_linked` responde
+    por el `/mcp` público (tokens temporales, creados y borrados). Falta que
+    el agente A lo conecte a su agente de IA (ver arriba) y verlo con
+    documentos que nombren productos.
 
 ## F13. Multi-idioma
 
