@@ -2356,8 +2356,15 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     `git pull` con el usuario que lee `.env`; se actualiza solo a mano,
     leyendo las notas de la versión), y las herramientas rechazan valores
     que empiezan con «-» para que no lleguen a la CLI como opciones.
-  - **Falta:** probar las herramientas desde un agente externo con un token
-    de superadmin de verdad. En CTC, solo si el dueño lo pide.
+  - **Probado por el `/mcp` público el 2026-12-17** (alostudio.sideradev.com,
+    con dos tokens temporales creados y borrados en el momento): el token
+    del superadmin ve las seis herramientas y responden (`where`, `callers`,
+    `path`, `query`, `hubs`), y un valor con guion se rechaza; un token
+    `admin` de la misma cuenta que no es superadmin no ve ninguna y, al
+    llamarla, recibe «Unknown tool».
+  - **Detalle:** en el VPS no está `ripgrep`, así que `code_graph_callers`
+    no hace su control cruzado y podría quedarse corto (instalarlo pide
+    `sudo apt install ripgrep`, del dueño). En CTC, solo si el dueño lo pide.
 - **Grafo de los datos de la app y grafo de conocimiento:** siguen para más
   adelante (plan en `PLAN.fases-futuras.md`).
 
