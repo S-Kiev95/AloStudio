@@ -2388,8 +2388,14 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   - **Probado:** las consultas en staging dentro de una transacción de solo
     lectura (0,1 a 0,2 s; el curso de Excel da 2 conversaciones, 2
     oportunidades, 1 cita y 2 contactos; un agente sin esa bandeja ve un
-    nodo menos). Tests unitarios del backend y del dibujo. Falta: probarlo
-    desplegado en staging, en el panel y por el MCP.
+    nodo menos). Tests unitarios del backend y del dibujo. **En develop y
+    staging desde el 2026-12-18** (`98d4f640`): probado por el `/mcp` público
+    con tokens temporales (creados y borrados) y en el panel, en el contacto
+    (directas y dos pasos) y en el producto, sin errores en la consola. Ahí
+    se vio que dos etiquetas de abajo se pisaban y que en la pantalla ancha
+    de productos el dibujo quedaba a la izquierda: arreglado en
+    `fix/f12-grafo-etiquetas` (cada etiqueta va hacia afuera, del lado de
+    su punto, y el dibujo centrado).
 - **Grafo de conocimiento:** después del de datos (decisión del dueño del
   2026-12-18). Se apoya en la base de conocimiento (F19) y el agente de IA,
   código del agente A: se arma y se le deja anotado cómo conectarlo.
