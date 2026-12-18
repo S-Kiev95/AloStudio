@@ -412,10 +412,23 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         gcal_writes = await sync_google_calendars(gcal_session)
         await gcal_session.commit()
 
+    # F12, the knowledge graph: relink the accounts whose products or
+    # knowledge documents changed.
+    from app.domains.knowledge_graph.service import relink_due as relink_knowledge
+
+    async with sessionmaker() as kg_session:
+        try:
+            knowledge_relinked = await relink_knowledge(kg_session)
+            await kg_session.commit()
+        except Exception as exc:  # noqa: BLE001 - one failing account mustn't stop the tick
+            await kg_session.rollback()
+            knowledge_relinked = 0
+            log.warning("knowledge_graph.relink_failed err=%s", type(exc).__name__)
+
     log.info(
         "scheduler.tick.done campaigns_fired=%s conversations_reopened=%s "
         "instagram_posts_fired=%s publications_fired=%s crm_reminders=%s calls_closed=%s "
-        "conversions_sent=%s google_calendar_writes=%s released_to_ai=%s",
+        "conversions_sent=%s google_calendar_writes=%s released_to_ai=%s knowledge_relinked=%s",
         campaigns_fired,
         conversations_reopened,
         len(ig_fired),
@@ -425,6 +438,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         conversions_sent,
         gcal_writes,
         released_to_ai,
+        knowledge_relinked,
     )
     return {
         "campaigns_fired": campaigns_fired,
@@ -436,6 +450,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         "conversions_sent": conversions_sent,
         "google_calendar_writes": gcal_writes,
         "released_to_ai": released_to_ai,
+        "knowledge_relinked": knowledge_relinked,
     }
 
 
