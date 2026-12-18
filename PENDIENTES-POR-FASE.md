@@ -237,7 +237,7 @@ anota en esta sección y lo decide el dueño.
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
 | F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13. Después: oportunidad desde la bandeja (2026-12-07), presupuestos con impresión (2026-12-07) y presupuesto como PDF en el chat (2026-12-08), en develop y staging. Etiquetar productos en Instagram y Facebook no se hace: Meta lo exige con tienda y pago dentro de la app, que en Uruguay no existe |
-| F12 Grafos | B | Para más adelante: el dueño prefiere hacerla cuando la app esté lista (2026-11-13) |
+| F12 Grafos | B | Grafo del código con Graphify (pedido del dueño, 2026-12-17): herramientas `code_graph_*` en el MCP, solo para el superadmin, y `graphify-mcp` local para Claude Code y Codex. Rama `feat/f12-grafo-codigo`. Falta instalar Graphify en staging y regenerar el grafo en cada despliegue. Los grafos de datos y de conocimiento siguen para más adelante |
 | F13 Multi-idioma | B | Hecha (2026-11-12), en CTC (2026-11-13): 7 idiomas, correos, avisos y errores traducidos. Cerrada (2026-11-22): CTC tiene `aviso_derivacion` aprobada en español y todos sus usuarios usan español; las otras variantes se cargan el día que entre un agente en otro idioma (`docs/whatsapp-aviso-derivacion.md`) |
 | F14 Foto del contacto | B | Hecha (2026-11-12), en CTC (2026-11-13); probada con Meta real el 2026-12-04 |
 | F15 Canal de aviso por agente | A | Idea; esperando la opinión de los agentes de CTC |
@@ -753,6 +753,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      definitivo: verificar el dominio en Search Console, publicar la marca y
      pedir la verificación de los permisos sensibles (justificación y video de
      uso). Para CTC además: sumar `ctcsalto.edu.uy` como dominio autorizado.
+     **Estado al 2026-12-17 (visto en Chrome):** marca verificada; el acceso
+     a datos sigue «en proceso de revisión» (enviado el 2026-12-10). La app
+     de TikTok «AloStudio» (7703584196452452360) sigue «In review» para
+     producción (enviada el 2026-12-10); TikTok avisa que tarda más que lo
+     normal.
 - **Dominio propio (agente B, 2026-12-09): `alostudio.sideradev.com`.** El
   dueño compró `sideradev.com` en Hostinger (cuenta eviera995) con el plan
   Starter Business Email. El dominio principal va a otra VPS; el subdominio
@@ -2233,6 +2238,19 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     **Estado al 2026-12-07:** el pedido enviado el 2026-11-25
     (`catalog_management` y `whatsapp_business_manage_events`) sigue en
     revisión en Meta; la revisión anterior (2026-11-24) quedó aprobada.
+    **Resultado (2026-12-14):** `whatsapp_business_manage_events` aprobado
+    (avanzado); `catalog_management` rechazado: Meta dice que el video era un
+    montaje de capturas fijas y pide una grabación en vivo de punta a punta
+    (login de Meta completo, interfaz en inglés, subtítulos). El uso en sí
+    lo dio por válido. **Video nuevo grabado el 2026-12-17**, en vivo y con
+    subtítulos en inglés (`AloStudio-archivos\videos-meta-skiev\catalog\catalog-demo.mp4`):
+    «Connect with Facebook» con el login de empresas completo (Skiev Dev,
+    catálogo «AloStudio develop (prueba)»), cambio de precio del curso de
+    Excel (1200 → 1300, queda así) y «Sync now», el producto en Commerce
+    Manager, y el curso mandado por WhatsApp desde TestWhatsapp (mensaje
+    7404, entregado). Falta pedir `catalog_management` en una solicitud
+    nueva con este video cuando Meta cierre la de Human Agent (mientras
+    tanto Meta no deja sumar nada); enviarla necesita el OK del dueño.
     **Login para empresas (token del negocio) — hecho el 2026-11-22**, en
     develop y en vmi3426238: tres configuraciones de Facebook Login for
     Business en la app AloStudio (token de usuario del sistema, nunca vence):
@@ -2307,7 +2325,31 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
 
 ## F12. Grafos
 
-Para más adelante, cuando la app esté lista.
+- **Grafo del código — pedido del dueño el 2026-12-17 (agente B):** para
+  que cualquier agente entienda cómo está hecho AloStudio antes de tocarlo.
+  Lo arma [Graphify](https://github.com/Graphify-Labs/graphify) (Apache-2.0)
+  con tree-sitter, sin IA y sin internet: `uv tool install "graphifyy[mcp]"`
+  y `graphify extract . --code-only` (48 s la primera vez en esta PC: 2449
+  archivos, 23.426 nodos, 82.139 relaciones; después solo rehace lo que
+  cambió). Queda en `graphify-out/graph.json` (fuera de git; lo que no
+  entra, en `.graphifyignore`). No se usa el servicio en la nube de
+  Graphify, que se llevaría el grafo a un tercero.
+  - **Para los demás agentes, por el MCP de AloStudio (`/mcp`):**
+    `code_graph_query`, `code_graph_explain`, `code_graph_where`,
+    `code_graph_callers`, `code_graph_path` y `code_graph_hubs`, que le
+    preguntan al grafo con la CLI de Graphify (`app/mcp/tools/code_graph.py`;
+    `CODE_GRAPH_PATH` y `GRAPHIFY_BIN`). **Solo el superadmin de la
+    instalación:** al resto no les aparecen en la lista y, si las llaman,
+    responden «Unknown tool», porque los tokens del MCP también los tienen
+    las cuentas de los clientes. El chat de agente del panel no las ofrece
+    (cambio chico en `app/domains/agent/service.py`, código del agente A).
+  - **Para los agentes de esta PC:** `graphify-mcp` en `.mcp.json` (Claude
+    Code) y en `.codex/config.toml` (Codex, local).
+  - **Falta:** instalar Graphify en staging (vmi3426238), generar el grafo
+    allá y regenerarlo en cada despliegue; probar las herramientas con un
+    token de superadmin de verdad. En CTC, solo si el dueño lo pide.
+- **Grafo de los datos de la app y grafo de conocimiento:** siguen para más
+  adelante (plan en `PLAN.fases-futuras.md`).
 
 ## F13. Multi-idioma
 
@@ -2912,9 +2954,14 @@ va a hacer:
    revisión la solicitud anterior (catalog_management y
    whatsapp_business_manage_events, sin screencast). Hoy Human Agent tiene
    acceso estándar (solo cuentas con rol en la app) y un rechazo viejo.
-   Cuando termine esa revisión: agregarlo, cargar descripción y screencast
-   (una persona respondiendo en AloStudio a las 30 h de un mensaje) y
-   enviar.
+   **Enviado a revisión el 2026-12-17** (solicitud 2990444857994868, solo
+   Human Agent). Video en vivo con subtítulos en inglés
+   (`AloStudio-archivos\videos-meta-skiev\human-agent\human-agent-demo.mp4`):
+   reconexión de ctcsalto_demobot por Facebook Login y respuesta de una
+   persona en la conversación 437 a las 96 h del último mensaje del
+   cliente. Meta la aceptó con el acceso estándar (mensaje 7381, «sent») y
+   llegó a Instagram. Las instrucciones para revisores ahora apuntan a
+   alostudio.sideradev.com.
 10. ✅ **Tarjeta de producto** (*product template*) del catálogo de Meta:
     necesita el catálogo conectado a la cuenta de Instagram. Hecho (rama
     `feat/f21-instagram-producto`): «Productos» en el composer de
@@ -2960,10 +3007,10 @@ va a hacer:
   cuentas de países con tiendas. No se cambió el país del negocio. Falta crear la tienda en Commerce Manager con
   ctcsalto_demobot (decisión del dueño; Meta puede revisarla y depende
   del país) y volver a probar.
-- **Paso 9, agente humano:** pedir el permiso Human Agent cuando Meta
-  cierre la revisión en curso (ver el paso 9) y, con el permiso aprobado,
-  responder desde la bandeja a un cliente que escribió hace más de 24 h y
-  menos de 7 días.
+- **Paso 9, agente humano:** probado el 2026-12-17 con acceso estándar
+  (cuenta con rol en la app): respuesta a las 96 h aceptada por Meta y
+  entregada en Instagram. Falta que Meta apruebe el acceso avanzado
+  (enviado el 2026-12-17) para usarlo con cualquier cliente.
 - ✅ **Paso 5, preguntas de inicio** (probado 2026-12-13 en el celular,
   cuenta narmec2020 que nunca le había escrito a ctcsalto_demobot): en el
   chat nuevo aparecen «¿Qué carreras tienen?» y «¿Cuándo empiezan las

@@ -1,0 +1,7 @@
+# F12: what Graphify leaves out of the code graph (it also follows .gitignore)
+design/
+.claude/
+.codex/
+.agents/
+.playwright-mcp/
+frontend/public/
