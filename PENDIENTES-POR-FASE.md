@@ -894,8 +894,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     el modelo lee también las filas en texto plano. Si cambia `SECRET_KEY` los
     canales piden reconectar. **En staging desde el 2026-12-10** (`a5be779`): los 7
     canales con tokens quedaron cifrados, los 11 descifran igual que el respaldo
-    (`~/backups/publishing_credentials_20261210.tsv` en el VPS, modo 600; borrarlo
-    cuando se confirme que todo anda) y YouTube renovó su token y respondió 200.
+    (`~/backups/publishing_credentials_20261210.tsv` en el VPS; el 2026-12-18 ya
+    no estaba) y YouTube renovó su token y respondió 200.
     **Tokens de las bandejas (rama `feat/f3-cifrar-tokens-bandejas`, 2026-12-10):**
     cifrados con el mismo esquema (propósito `inbox-credentials`): los tokens de
     Facebook e Instagram, el de Twilio, las contraseñas de correo y, dentro de
@@ -2365,8 +2365,34 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   - **Detalle:** en el VPS no está `ripgrep`, así que `code_graph_callers`
     no hace su control cruzado y podría quedarse corto (instalarlo pide
     `sudo apt install ripgrep`, del dueño). En CTC, solo si el dueño lo pide.
-- **Grafo de los datos de la app y grafo de conocimiento:** siguen para más
-  adelante (plan en `PLAN.fases-futuras.md`).
+- **Grafo de los datos de la app — pedido del dueño el 2026-12-18 (agente B),
+  rama `feat/f12-grafo-datos`:** contactos, conversaciones, productos,
+  campañas, anuncios, agentes, oportunidades, citas, empresas, etiquetas y
+  publicaciones de Instagram, leídos directo de las tablas (sin copia ni
+  instalar nada; `app/domains/data_graph/service.py`). Cada relación es una
+  consulta que da pares; recorrer el grafo es correrlas para los ids
+  encontrados (1 o 2 pasos, tope de 150 nodos). «Producto» en una
+  conversación es uno mandado en el chat (WhatsApp o Instagram) o pedido en
+  un carrito; también cuenta por oportunidades y citas.
+  - **Permisos:** un agente que no administra la cuenta solo llega a las
+    conversaciones de sus bandejas o equipos, igual que la lista de
+    conversaciones; el administrador y un token de la cuenta ven todo.
+  - **Por el MCP:** `show_relations(kind, id, depth)` y
+    `list_related_contacts(product_id, campaign_id, ad_id, …)` («qué
+    contactos preguntaron por este curso y vinieron de esta campaña»), de
+    lectura, también en el chat de agente del panel.
+  - **En el panel:** pestaña «Relaciones» del contacto y botón «Relaciones»
+    en cada producto, con un dibujo (el nodo en el centro, sus vecinos
+    alrededor y el segundo paso afuera) y la lista por tipo, con enlaces al
+    contacto, la conversación o la empresa. Textos en los 7 idiomas.
+  - **Probado:** las consultas en staging dentro de una transacción de solo
+    lectura (0,1 a 0,2 s; el curso de Excel da 2 conversaciones, 2
+    oportunidades, 1 cita y 2 contactos; un agente sin esa bandeja ve un
+    nodo menos). Tests unitarios del backend y del dibujo. Falta: probarlo
+    desplegado en staging, en el panel y por el MCP.
+- **Grafo de conocimiento:** después del de datos (decisión del dueño del
+  2026-12-18). Se apoya en la base de conocimiento (F19) y el agente de IA,
+  código del agente A: se arma y se le deja anotado cómo conectarlo.
 
 ## F13. Multi-idioma
 

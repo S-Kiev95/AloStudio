@@ -28,6 +28,7 @@ import { businessProfile } from "./businessProfile";
 import { usage } from "./usage";
 import { billing } from "./billing";
 import { helpAssistant } from "./helpAssistant";
+import { dataGraph } from "./dataGraph";
 import { googleCalendar } from "./googleCalendar";
 import { writingAssist } from "./writingAssist";
 import { opportunities } from "./opportunities";
@@ -106,6 +107,7 @@ export const es = {
   usage,
   billing,
   helpAssistant,
+  dataGraph,
   googleCalendar,
   writingAssist,
 
