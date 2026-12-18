@@ -73,6 +73,10 @@ el estado y lo que queda.
 > la raíz manda al login, `/precios` da 404, el login sin errores de
 > consola, el correo entra (IMAP sin fallas) y el worker sin errores salvo
 > una vuelta de vectores durante el reinicio. `MULTITENANT` sigue apagado.
+> **2026-12-18 (con el OK del dueño):** en CTC, «← Campañas» en las listas
+> de encuestas y formularios (`b78e8730` en `release/ctc-completo`; develop
+> `6d36f347`). Solo panel, compilado en `~/build-completo`; el anterior quedó
+> en `frontend/.next-previa`.
 
 ## Reparto entre los dos agentes
 
@@ -2379,7 +2383,7 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     llamarla, recibe «Unknown tool».
   - **Detalle:** en el VPS no está `ripgrep`, así que `code_graph_callers`
     no hace su control cruzado y podría quedarse corto (instalarlo pide
-    `sudo apt install ripgrep`, del dueño). En CTC, solo si el dueño lo pide.
+    `sudo apt install ripgrep`, del dueño; **instalado el 2026-12-18**, ripgrep 14.1.0). En CTC, solo si el dueño lo pide.
 - **Grafo de los datos de la app — pedido del dueño el 2026-12-18 (agente B),
   rama `feat/f12-grafo-datos`:** contactos, conversaciones, productos,
   campañas, anuncios, agentes, oportunidades, citas, empresas, etiquetas y
