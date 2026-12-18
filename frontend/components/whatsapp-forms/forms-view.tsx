@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, ClipboardList, Download, ExternalLink, Eye, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
@@ -48,6 +49,14 @@ export function FormsView({ accountId }: { accountId: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      {/* Reached from Campañas, which is where it goes back to. */}
+      <Link
+        href={`/accounts/${accountId}/campaigns`}
+        className={buttonVariants({ size: "sm", variant: "ghost" })}
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        {t("nav.campaigns")}
+      </Link>
       <PageHeader
         title={t("whatsappForms.pageTitle")}
         actions={
