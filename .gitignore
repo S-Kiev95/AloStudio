@@ -60,3 +60,6 @@ reference/
 
 # Local scratch (auth headers from manual API probes, etc.)
 .tmp/
+
+# F12: the code graph Graphify builds (graphify extract . --code-only)
+graphify-out/

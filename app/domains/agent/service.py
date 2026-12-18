@@ -53,6 +53,7 @@ from app.domains.agent.models import (
 from app.domains.usage.ai import ai_usage
 from app.mcp.context import MCPContext, bind_mcp_context, reset_mcp_context
 from app.mcp.permissions import permissions_of
+from app.mcp.tools.code_graph import is_code_graph_tool
 
 log = logging.getLogger(__name__)
 
@@ -206,6 +207,10 @@ async def _tool_catalog() -> _ToolCatalog:
         reads: set[str] = set()
         admin_only: set[str] = set()
         for tool in await _mcp_server().list_tools(run_middleware=False):
+            # F12's code graph is for external agents of the super admin,
+            # not for the panel's agent chat.
+            if is_code_graph_tool(tool.name):
+                continue
             names.append(tool.name)
             declared = permissions_of(getattr(tool, "fn", None))
             if declared is not None and declared.reads:

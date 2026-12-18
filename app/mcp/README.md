@@ -67,6 +67,32 @@ client as that message, through `requires`.
   * `set_contact_custom_attribute(contact_id, key, value)` — write
   * `set_conversation_custom_attribute(conversation_id, key, value)` — write
 
+### Code graph (`code_graph_*`) — super admin only (F12)
+
+A graph of AloStudio's own code, so an agent can learn how the app works
+before touching it. [Graphify](https://github.com/Graphify-Labs/graphify)
+builds it with tree-sitter, offline and without AI:
+
+    uv tool install "graphifyy[mcp]"
+    graphify extract . --code-only     # ~1 min the first time, then incremental
+
+It writes `graphify-out/graph.json` (git-ignored; `.graphifyignore` lists
+what stays out). The tools ask it through the `graphify` CLI
+(`CODE_GRAPH_PATH`, `GRAPHIFY_BIN`):
+
+  * `code_graph_query(question, depth=2, budget=2000)` — plain-words search
+  * `code_graph_explain(name)` — a symbol or file and its neighbours
+  * `code_graph_where(name)` — file:line of a definition
+  * `code_graph_callers(name, depth=1)` — who calls it
+  * `code_graph_path(source, target)` — the shortest chain between two
+  * `code_graph_hubs(top=15)` — the most connected parts, a first map
+
+Only the installation's super admin sees them (the list hides them from
+everyone else and a call answers "Unknown tool"), and the panel's agent
+chat doesn't offer them. Agents on a developer's machine use Graphify's own
+MCP instead: `graphify-mcp` is in `.mcp.json` (Claude Code) and
+`.codex/config.toml` (Codex, local and not committed).
+
 ### Meta (account lookups, labels, reports)
 
   * `list_inboxes()`, `list_agents()`, `list_teams()` — read; the ids
