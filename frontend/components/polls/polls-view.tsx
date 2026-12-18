@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, Download, ListChecks, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { PollForm } from "@/components/polls/poll-form";
@@ -42,6 +43,14 @@ export function PollsView({ accountId }: { accountId: string }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      {/* Reached from Campañas, which is where it goes back to. */}
+      <Link
+        href={`/accounts/${accountId}/campaigns`}
+        className={buttonVariants({ size: "sm", variant: "ghost" })}
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden />
+        {t("nav.campaigns")}
+      </Link>
       <PageHeader
         title={t("polls.pageTitle")}
         actions={
