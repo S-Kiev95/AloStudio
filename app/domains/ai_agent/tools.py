@@ -98,8 +98,9 @@ _READ_SPECS = [
 _KNOWLEDGE_SPEC = _spec(
     TOOL_KNOWLEDGE,
     "Busca en los documentos del negocio (listas de precios, reglamentos, condiciones, "
-    "contratos) los fragmentos que este cliente puede ver. Usala para preguntas del "
-    "negocio que no estén en las instrucciones, y al responder decí de qué documento sale.",
+    "contratos, menús) los fragmentos que este cliente puede ver. Usala para preguntas "
+    "del negocio que no estén en las instrucciones, y siempre antes de decir que algo no "
+    "está o no lo tienen.",
     {"query": {"type": "string", "description": "Qué buscar, con las palabras del cliente."}},
     ["query"],
 )
