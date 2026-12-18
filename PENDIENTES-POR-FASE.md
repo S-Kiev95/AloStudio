@@ -2406,8 +2406,12 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   mirando esa conversación, y las notificaciones de «mensaje nuevo» no se
   repiten (ya salió el mensaje). Sale del cable
   (`frontend/lib/realtime/use-cable.ts`) y se monta en el shell
-  (`components/shell/live-toasts.tsx`). Falta verlo en staging con un
-  mensaje real. Ojo: el panel de llamadas (F7) también vive abajo a la
+  (`components/shell/live-toasts.tsx`). **En staging desde el 2026-12-18**
+  (`c55bf998` y el arreglo `83dea80a`, que hace que el evento del mensaje
+  lleve quién lo manda): con tres mensajes entrantes de prueba en
+  TestWhatsapp (conversación 1, ids 7423–7425, quedaron ahí) subió el aviso
+  con el ícono de WhatsApp, el nombre del contacto y el texto, y «Ver» abrió
+  la conversación. Ojo: el panel de llamadas (F7) también vive abajo a la
   derecha; si suena una llamada justo con avisos, se pisan.
 - **Grafo de conocimiento — 2026-12-18 (agente B), rama
   `feat/f12-grafo-conocimiento`, sin IA (decisión del dueño):** une los
