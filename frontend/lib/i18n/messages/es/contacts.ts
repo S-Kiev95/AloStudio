@@ -4,6 +4,7 @@ export const contacts = {
     notes: "Notas",
     documents: "Documentos",
     inboxes: "Bandejas",
+    relations: "Relaciones",
   },
   back: "Volver a contactos",
   merge: "Combinar",

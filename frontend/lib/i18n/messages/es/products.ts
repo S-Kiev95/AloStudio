@@ -1,4 +1,5 @@
 export const products = {
+  relations: "Relaciones",
   form: {
     nameRequired: "El nombre es obligatorio.",
     priceInvalid: "El precio no es válido.",

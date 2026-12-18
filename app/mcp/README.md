@@ -67,6 +67,21 @@ client as that message, through `requires`.
   * `set_contact_custom_attribute(contact_id, key, value)` — write
   * `set_conversation_custom_attribute(conversation_id, key, value)` — write
 
+### Data graph — how the account's things are related (F12)
+
+  * `show_relations(kind, id, depth=1)` — read; a node and what's around it
+    (1-2 hops): contacts, conversations, products, campaigns, ads, agents,
+    opportunities, appointments, companies, labels and Instagram posts.
+  * `list_related_contacts(product_id?, campaign_id?, ad_id?, label_id?,
+    agent_id?, company_id?, post_id?)` — read; the contacts tied to ALL of
+    them («who asked about this course and came from this campaign»).
+
+Read straight from the tables (`app/domains/data_graph/service.py`), no copy.
+A context acting as a person sees only the conversations of their inboxes or
+teams, unless they administer the account; an account token sees it all. The
+panel shows the same in the «Relaciones» tab of a contact and the
+«Relaciones» button of each product (`GET /api/v1/accounts/:id/data_graph/...`).
+
 ### Code graph (`code_graph_*`) — super admin only (F12)
 
 A graph of AloStudio's own code, so an agent can learn how the app works

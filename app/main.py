@@ -63,6 +63,7 @@ from app.domains.csat.router import router as csat_router
 from app.domains.custom_attributes.router import router as custom_attributes_router
 from app.domains.custom_views.router import router as custom_views_router
 from app.domains.data_export.router import router as data_export_router
+from app.domains.data_graph.router import router as data_graph_router
 from app.domains.decisions.router import router as decisions_router
 from app.domains.email.signatures_router import router as email_signatures_router
 from app.domains.email.templates_router import router as email_templates_router
@@ -398,6 +399,8 @@ def create_app() -> FastAPI:
     app.include_router(closing_router)
     # Each agent's Agenda in their Google Calendar (F17).
     app.include_router(google_calendar_router)
+    # F12, the data graph: how contacts, products, campaigns… are related.
+    app.include_router(data_graph_router)
     # The Ayuda button: a local model that guides through AloStudio.
     app.include_router(help_assistant_router)
     # The composer's AI button: rewrite the draft, summarize the chat (F17).
