@@ -58,6 +58,21 @@ el estado y lo que queda.
 > `app/dev/iconos` ya fallaba en la rama de CTC antes de este cambio.
 > **2026-12-16 (con el OK del dueño):** en CTC el panel ya no se ensancha en
 > el celular (`45076fcb` en la misma rama; develop `a7aab175`).
+> **2026-12-18 02:20 UY (pedido del dueño: «mandale todo a ctc, menos la
+> landingpage»):** CTC corre `release/ctc-completo` (`9f78e8a6`) = `develop`
+> (`2050854d`) con la raíz mandando al login como antes, el `robots.ts` de
+> CTC y sin `/precios`. Respaldo
+> `~/backups/alostudio-antes-completo-20261218-0221.dump`. 14 migraciones
+> (de `b2d4f6a8c0e3` a `b2d4f6a8c0e1`, incluidas las que cifran las
+> credenciales de bandejas y publicación: comprobado en solo lectura que las
+> de Facebook, Instagram, email y WhatsApp se leen con la clave de CTC; las
+> de publicación estaban vacías). `uv sync` sumó `fpdf2`. Panel compilado
+> aparte en `~/build-completo` y cambiado de una vez; el anterior quedó en
+> `frontend/.next-anterior` y `frontend/node_modules.anterior` para volver
+> atrás. Después: `/health` con el commit nuevo, los 5 servicios activos,
+> la raíz manda al login, `/precios` da 404, el login sin errores de
+> consola, el correo entra (IMAP sin fallas) y el worker sin errores salvo
+> una vuelta de vectores durante el reinicio. `MULTITENANT` sigue apagado.
 
 ## Reparto entre los dos agentes
 
