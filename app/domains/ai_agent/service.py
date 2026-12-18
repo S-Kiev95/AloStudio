@@ -560,7 +560,10 @@ async def _run_model(
 
     config = parse_config(bot.bot_config)
     knowledge = await any_for_customer(
-        session, conversation.account_id, proved_contact_id(conversation)
+        session,
+        conversation.account_id,
+        proved_contact_id(conversation),
+        base_ids=config.knowledge_base_ids,
     )
     run = ToolRun(
         conversation=conversation, config=config, live=config.mode == MODE_LIVE, knowledge=knowledge

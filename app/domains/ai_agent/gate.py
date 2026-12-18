@@ -9,7 +9,9 @@ answers its customers. Its ``bot_config``:
     it;
   * ``respond_when`` — ``always``, ``out_of_hours`` (outside the inbox's
     working hours, when it has them on) or ``nobody_available`` (no member
-    of the inbox is "online"; availability is what each person sets).
+    of the inbox is "online"; availability is what each person sets);
+  * ``knowledge_base_ids`` — the knowledge bases it searches (F19): a list
+    of ids, or null (or missing) for all of them, the ones made later too.
 
 Live, a conversation the AI holds is ``pending`` with the bot as
 ``assignee_agent_bot_id`` (Chatwoot's bot convention): auto-assignment
@@ -50,6 +52,14 @@ INSTRUCTIONS_MAX = 4000
 # Appointment lengths the AI can offer (minutes).
 SLOT_MINUTES = (15, 30, 45, 60, 90, 120)
 SLOT_MINUTES_DEFAULT = 60
+KNOWLEDGE_BASES_MAX = 100
+
+
+def _base_ids(raw: Any) -> tuple[int, ...] | None:
+    """The bases a bot searches, or None when it searches them all."""
+    if not isinstance(raw, list) or any(isinstance(x, bool) or not isinstance(x, int) for x in raw):
+        return None
+    return tuple(dict.fromkeys(raw))
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +73,8 @@ class AiConfig:
     can_book: bool = False
     slot_minutes: int = SLOT_MINUTES_DEFAULT
     can_update_crm: bool = False
+    # The knowledge bases it searches (F19); None: all of them.
+    knowledge_base_ids: tuple[int, ...] | None = None
 
 
 def parse_config(raw: dict[str, Any] | None) -> AiConfig:
@@ -78,6 +90,7 @@ def parse_config(raw: dict[str, Any] | None) -> AiConfig:
         can_book=raw.get("can_book") is True,
         slot_minutes=slot if slot in SLOT_MINUTES else SLOT_MINUTES_DEFAULT,
         can_update_crm=raw.get("can_update_crm") is True,
+        knowledge_base_ids=_base_ids(raw.get("knowledge_base_ids")),
     )
 
 
@@ -102,6 +115,9 @@ def validate_config(raw: Any) -> dict[str, Any]:
     slot = raw.get("slot_minutes", SLOT_MINUTES_DEFAULT)
     if slot not in SLOT_MINUTES or isinstance(slot, bool):
         raise ValueError("slot_minutes")
+    bases = raw.get("knowledge_base_ids")
+    if bases is not None and (_base_ids(bases) is None or len(bases) > KNOWLEDGE_BASES_MAX):
+        raise ValueError("knowledge_base_ids")
     return {
         "instructions": instructions.strip(),
         "mode": mode,
@@ -109,6 +125,7 @@ def validate_config(raw: Any) -> dict[str, Any]:
         "can_book": raw.get("can_book", False),
         "slot_minutes": slot,
         "can_update_crm": raw.get("can_update_crm", False),
+        "knowledge_base_ids": None if bases is None else list(_base_ids(bases) or ()),
     }
 
 

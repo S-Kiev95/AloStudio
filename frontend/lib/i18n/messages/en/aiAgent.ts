@@ -38,5 +38,9 @@ export const aiAgent: Strings<typeof es> = {
   minutes: "{n} min",
   canUpdateCrm: "Save data to the CRM (name, email, stage, labels, opportunities)",
   canDoHint: "It only fills in what's missing and leaves a line in the conversation. In shadow mode it does nothing: it proposes it with the answer.",
+  knowledgeBases: "Knowledge base",
+  knowledgeAll: "All bases",
+  knowledgeSome: "Only these bases",
+  knowledgeHint: "Which bases this bot searches. “All” includes the ones you create later; if you tick none, it doesn't search documents.",
   suggestionActions: "The AI would also:",
 };

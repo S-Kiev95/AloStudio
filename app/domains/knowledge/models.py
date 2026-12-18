@@ -1,6 +1,10 @@
 """The account's documents, who may read them, and their searchable pieces
 (F19, ``PLAN.fases-futuras.md``).
 
+The documents go in bases (:class:`KnowledgeBase`): «Menú y atención al
+cliente», «Manual del personal». A base has the audience its documents
+take, and each AI bot searches the bases chosen in its settings.
+
 Who sees a document is two choices made when it is uploaded:
 
 * **customers** — what the agents that talk to customers may use:
@@ -57,9 +61,14 @@ VIA_PANEL = "panel"
 VIAS = (VIA_CHAT, VIA_VOICE, VIA_MCP, VIA_PANEL)
 
 
-class KnowledgeDocument(TimestampMixin, table=True):
-    __tablename__ = "knowledge_documents"
-    __table_args__ = (Index("ix_knowledge_documents_account", "account_id", "id"),)
+class KnowledgeBase(TimestampMixin, table=True):
+    """A group of documents for one audience. Its ``customers`` (``none`` or
+    ``all``: one customer's document is a document's choice) and ``team``
+    (with :class:`KnowledgeBaseGrant` for ``some``) are what the documents
+    uploaded into it take, and changing them changes its documents'."""
+
+    __tablename__ = "knowledge_bases"
+    __table_args__ = (Index("ix_knowledge_bases_account", "account_id", "id"),)
 
     id: int | None = Field(
         default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
@@ -67,6 +76,61 @@ class KnowledgeDocument(TimestampMixin, table=True):
     account_id: int = Field(
         sa_column=Column(
             BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    name: str = Field(sa_column=Column(String(120), nullable=False))
+    customers: str = Field(
+        default=CUSTOMERS_NONE,
+        sa_column=Column(String(16), nullable=False, server_default=CUSTOMERS_NONE),
+    )
+    team: str = Field(
+        default=TEAM_ALL, sa_column=Column(String(16), nullable=False, server_default=TEAM_ALL)
+    )
+
+
+class KnowledgeBaseGrant(TimestampMixin, table=True):
+    """A base's ``team == "some"``: a user or a team its documents are for."""
+
+    __tablename__ = "knowledge_base_grants"
+    __table_args__ = (Index("ix_knowledge_base_grants_base", "base_id"),)
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    base_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    user_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"), nullable=True),
+    )
+    team_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("teams.id", ondelete="CASCADE"), nullable=True),
+    )
+
+
+class KnowledgeDocument(TimestampMixin, table=True):
+    __tablename__ = "knowledge_documents"
+    __table_args__ = (
+        Index("ix_knowledge_documents_account", "account_id", "id"),
+        Index("ix_knowledge_documents_base", "base_id"),
+    )
+
+    id: int | None = Field(
+        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
+    )
+    account_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False
+        )
+    )
+    # The base it is in; deleting the base deletes its documents.
+    base_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("knowledge_bases.id", ondelete="CASCADE"), nullable=False
         )
     )
     title: str = Field(sa_column=Column(String(255), nullable=False))
@@ -213,6 +277,8 @@ __all__ = [
     "VIA_MCP",
     "VIA_PANEL",
     "VIA_VOICE",
+    "KnowledgeBase",
+    "KnowledgeBaseGrant",
     "KnowledgeChunk",
     "KnowledgeDocument",
     "KnowledgeGrant",

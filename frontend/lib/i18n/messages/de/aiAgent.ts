@@ -38,5 +38,9 @@ export const aiAgent: Strings<typeof es> = {
   minutes: "{n} Min.",
   canUpdateCrm: "Daten im CRM speichern (Name, E-Mail, Phase, Labels, Verkaufschancen)",
   canDoHint: "Sie ergänzt nur Fehlendes und hinterlässt eine Zeile in der Unterhaltung. Im Schattenmodus tut sie nichts: Sie schlägt es mit der Antwort vor.",
+  knowledgeBases: "Wissensdatenbank",
+  knowledgeAll: "Alle Sammlungen",
+  knowledgeSome: "Nur diese Sammlungen",
+  knowledgeHint: "In welchen Sammlungen dieser Bot sucht. „Alle“ schließt die später angelegten ein; wenn du keine ankreuzt, sucht er nicht in Dokumenten.",
   suggestionActions: "Die KI würde außerdem:",
 };

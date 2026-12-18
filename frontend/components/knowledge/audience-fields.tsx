@@ -4,7 +4,7 @@ import { ContactPicker, type PickedContact } from "@/components/crm/contact-pick
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useAgents } from "@/lib/api/account";
-import type { KnowledgeCustomers, KnowledgeTeam } from "@/lib/api/knowledge";
+import type { KnowledgeBase, KnowledgeCustomers, KnowledgeDocument, KnowledgeTeam } from "@/lib/api/knowledge";
 import { useTeams } from "@/lib/api/teams";
 import { useT } from "@/lib/i18n/provider";
 
@@ -24,6 +24,23 @@ export const EMPTY_AUDIENCE: AudienceValue = {
   userIds: [],
   teamIds: [],
 };
+
+/** A base's audience, as the form holds it: what its documents take. */
+export function audienceOf(base: KnowledgeBase): AudienceValue {
+  return { customers: base.customers, contact: null, team: base.team, userIds: base.user_ids, teamIds: base.team_ids };
+}
+
+function sameIds(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
+/** Whether a document has its base's audience (one customer's document
+ *  counts by its team part: its customer is its own). */
+export function hasBaseAudience(doc: KnowledgeDocument, base: KnowledgeBase): boolean {
+  if (doc.customers !== "contact" && doc.customers !== base.customers) return false;
+  if (doc.team !== base.team) return false;
+  return doc.team !== "some" || (sameIds(doc.user_ids, base.user_ids) && sameIds(doc.team_ids, base.team_ids));
+}
 
 /** The key of the first thing missing, or null when the choice is complete. */
 export function audienceProblem(value: AudienceValue): string | null {
@@ -56,6 +73,7 @@ export function AudienceFields({
   value,
   onChange,
   lockCustomer = false,
+  allowContact = true,
 }: {
   accountId: string;
   idPrefix: string;
@@ -63,6 +81,8 @@ export function AudienceFields({
   onChange: (next: AudienceValue) => void;
   /** On a contact's card: the document is that customer's, not a choice. */
   lockCustomer?: boolean;
+  /** A base is for every customer or none; one customer's is a document's choice. */
+  allowContact?: boolean;
 }) {
   const t = useT();
   const agents = useAgents(accountId);
@@ -90,7 +110,7 @@ export function AudienceFields({
           >
             <option value="none">{t("knowledge.customersNone")}</option>
             <option value="all">{t("knowledge.customersAll")}</option>
-            <option value="contact">{t("knowledge.customersContact")}</option>
+            {allowContact ? <option value="contact">{t("knowledge.customersContact")}</option> : null}
           </Select>
           <p className="text-xs text-fg-muted">{t("knowledge.customersHint")}</p>
           {value.customers === "contact" ? (
