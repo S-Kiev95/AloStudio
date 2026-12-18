@@ -110,7 +110,7 @@ ALWAYS_CONFIRM_TOOLS: frozenset[str] = frozenset(
     }
 )
 
-_READ_PREFIXES = ("list_", "show_", "get_", "search_")
+_READ_PREFIXES = ("list_", "show_", "get_", "search_", "code_graph_")
 _EXPLICIT_READ_TOOLS = frozenset(
     {
         "whoami",

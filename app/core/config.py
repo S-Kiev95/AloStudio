@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     # agent's draft and summarizes the conversation with the agent model.
     # Off until the operator turns it on, since every use costs money.
     ai_writing_assist_enabled: bool = False
+    # F12, the code graph: the ``graph.json`` Graphify builds
+    # (``graphify extract . --code-only``) and its CLI, which answers the
+    # MCP's ``code_graph_*`` tools (super admin only). Relative to the repo.
+    code_graph_path: str = "graphify-out/graph.json"
+    graphify_bin: str = "graphify"
     # A small model on this server (llama.cpp's llama-server, OpenAI-style
     # API), for the help assistant: free, nothing leaves the server. Empty
     # → off. ``local_llm_model`` only names it in the logs.

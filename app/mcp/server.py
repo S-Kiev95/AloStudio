@@ -45,6 +45,7 @@ from app.mcp.scopes import (
     tool_allowed_for_scope,
 )
 from app.mcp.service import MCPAuthError, resolve_token
+from app.mcp.tools.code_graph import is_code_graph_tool, is_super_admin
 
 log = logging.getLogger(__name__)
 
@@ -78,14 +79,18 @@ class AuthMiddleware(Middleware):
     the client knows it needs to authenticate.
     """
 
-    async def _with_auth(self, context: MiddlewareContext[Any], call_next):
+    async def _with_auth(self, context: MiddlewareContext[Any], call_next, *, hide_code_graph=False):
         async with open_mcp_session() as session:
             token = _extract_token(context)
             ctx = await resolve_token(session, token_value=token)
             ctx.session = session
             cv_token = bind_mcp_context(ctx)
             try:
-                return await call_next(context)
+                result = await call_next(context)
+                # F12: the code graph is for the installation's super admin.
+                if hide_code_graph and not is_super_admin():
+                    result = [t for t in result if not is_code_graph_tool(t.name)]
+                return result
             finally:
                 reset_mcp_context(cv_token)
 
@@ -179,7 +184,7 @@ class AuthMiddleware(Middleware):
     ):
         # Listing tools is also auth-gated so unauthenticated clients
         # can't discover the surface.
-        return await self._with_auth(context, call_next)
+        return await self._with_auth(context, call_next, hide_code_graph=True)
 
     async def on_list_resources(
         self, context: MiddlewareContext[Any], call_next
