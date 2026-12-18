@@ -7,6 +7,7 @@ export const contacts: Strings<typeof es> = {
     notes: "Notizen",
     documents: "Dokumente",
     inboxes: "Posteingänge",
+    relations: "Beziehungen",
   },
   back: "Zurück zu den Kontakten",
   merge: "Zusammenführen",

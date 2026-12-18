@@ -2,6 +2,7 @@ import type { products as es } from "../es/products";
 import type { Strings } from "../types";
 
 export const products: Strings<typeof es> = {
+  relations: "Beziehungen",
   form: {
     nameRequired: "Der Name ist erforderlich.",
     priceInvalid: "Der Preis ist ungültig.",

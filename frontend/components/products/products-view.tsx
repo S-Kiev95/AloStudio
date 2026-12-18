@@ -1,9 +1,10 @@
 "use client";
 
-import { Package, Pencil, Plus, Trash2 } from "lucide-react";
+import { Network, Package, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
 import { MetaCatalogCard, useProductCatalogState } from "@/components/crm/meta-catalog-card";
+import { RelationsCard } from "@/components/data-graph/relations-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,6 +37,7 @@ export function ProductsView({ accountId }: { accountId: string }) {
   const [filter, setFilter] = useState<"all" | "active" | "inactive">("all");
   const [editing, setEditing] = useState<Product | null>(null);
   const [creating, setCreating] = useState(false);
+  const [related, setRelated] = useState<Product | null>(null);
 
   const enabled =
     filter === "all" ? undefined : filter === "active" ? true : false;
@@ -104,6 +106,24 @@ export function ProductsView({ accountId }: { accountId: string }) {
         </Card>
       ) : null}
 
+      {related ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-sm font-medium text-fg">{related.name}</p>
+            <button
+              type="button"
+              aria-label={t("actions.close")}
+              title={t("actions.close")}
+              onClick={() => setRelated(null)}
+              className="rounded-md p-1.5 text-fg-muted hover:bg-hover-glass hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+          <RelationsCard key={related.id} accountId={accountId} kind="product" id={related.id} />
+        </div>
+      ) : null}
+
       {isAdmin && catalog.data ? (
         <MetaCatalogCard accountId={accountId} catalog={catalog.data} />
       ) : null}
@@ -139,6 +159,7 @@ export function ProductsView({ accountId }: { accountId: string }) {
                   setCreating(false);
                   setEditing(p);
                 }}
+                onRelations={() => setRelated(p)}
               />
             ))}
           </ul>
@@ -153,11 +174,13 @@ function ProductRow({
   product,
   inCatalog,
   onEdit,
+  onRelations,
 }: {
   accountId: string;
   product: Product;
   inCatalog: boolean;
   onEdit: () => void;
+  onRelations: () => void;
 }) {
   const confirm = useConfirm();
   const t = useT();
@@ -230,6 +253,15 @@ function ProductRow({
       >
         {product.enabled ? t("products.active") : t("products.inactive")}
       </span>
+      <button
+        type="button"
+        aria-label={t("products.relations")}
+        title={t("products.relations")}
+        onClick={onRelations}
+        className="rounded-md p-1.5 text-fg-muted hover:bg-hover-glass hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon"
+      >
+        <Network className="h-4 w-4" aria-hidden />
+      </button>
       <button
         type="button"
         aria-label={t("actions.edit")}

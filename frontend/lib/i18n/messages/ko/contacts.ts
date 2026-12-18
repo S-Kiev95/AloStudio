@@ -7,6 +7,7 @@ export const contacts: Strings<typeof es> = {
     notes: "메모",
     documents: "문서",
     inboxes: "받은편지함",
+    relations: "관계",
   },
   back: "연락처로 돌아가기",
   merge: "병합",

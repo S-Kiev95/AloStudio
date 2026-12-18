@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContactDocumentsPanel } from "@/components/knowledge/contact-documents-panel";
 import { ContactStage } from "@/components/lifecycle/contact-stage";
+import { RelationsCard } from "@/components/data-graph/relations-card";
 import {
   type ContactInput,
   useContact,
@@ -30,13 +31,14 @@ import { NotesPanel } from "./notes-panel";
 import { useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
-type Tab = "info" | "notes" | "documents" | "inboxes";
+type Tab = "info" | "notes" | "documents" | "inboxes" | "relations";
 
 const TABS: { value: Tab; label: MessageKey }[] = [
   { value: "info", label: "contacts.tabs.info" },
   { value: "notes", label: "contacts.tabs.notes" },
   { value: "documents", label: "contacts.tabs.documents" },
   { value: "inboxes", label: "contacts.tabs.inboxes" },
+  { value: "relations", label: "contacts.tabs.relations" },
 ];
 
 export function ContactDetailView({
@@ -203,6 +205,8 @@ export function ContactDetailView({
                 />
               </CardContent>
             </Card>
+          ) : tab === "relations" ? (
+            <RelationsCard accountId={accountId} kind="contact" id={contactId} />
           ) : (
             <Card>
               <CardHeader>
