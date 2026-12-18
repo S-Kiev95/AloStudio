@@ -48,6 +48,12 @@ export const core: Strings<typeof es> = {
     system: "システム",
   },
   notifications: {
+    live: {
+      newMessage: "新しいメッセージ",
+      attachment: "ファイルを送信しました",
+      view: "表示",
+      close: "閉じる",
+    },
     title: "通知",
     titleUnread: "通知 (未読 {count} 件)",
     markAll: "すべて既読にする",

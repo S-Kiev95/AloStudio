@@ -46,6 +46,12 @@ export const core = {
     system: "Sistema",
   },
   notifications: {
+    live: {
+      newMessage: "Mensaje nuevo",
+      attachment: "Envió un archivo",
+      view: "Ver",
+      close: "Cerrar",
+    },
     title: "Notificaciones",
     titleUnread: "Notificaciones ({count} sin leer)",
     markAll: "Marcar todo",

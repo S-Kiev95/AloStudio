@@ -3,7 +3,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+import { pushLiveToast } from "@/components/shell/live-toasts";
+
 import { type Call, upsertActiveCall } from "../api/calls";
+import {
+  type Notification,
+  notificationDetail,
+  notificationHref,
+  notificationLabelKey,
+} from "../api/notifications";
+import { useT } from "../i18n/provider";
 import { playNotificationSound } from "../notification-sound";
 import { createCable, type CableMessage } from "./cable";
 
@@ -17,6 +26,56 @@ function targetConversationDisplayId(msg: CableMessage): number | null {
     return typeof data.id === "number" ? data.id : null;
   }
   return null;
+}
+
+/** Notifications about a new message: the message itself already shows. */
+const SHOWN_AS_MESSAGE = new Set([
+  "conversation_creation",
+  "assigned_conversation_new_message",
+  "participating_conversation_new_message",
+]);
+
+type T = ReturnType<typeof useT>;
+
+/** A customer's message, bottom-right, unless it's the conversation on
+ *  screen. */
+function toastMessage(msg: CableMessage, accountId: string, t: T) {
+  const m = msg.data as {
+    id?: number;
+    message_type?: number;
+    private?: boolean;
+    content?: string | null;
+    inbox_id?: number;
+    conversation_id?: number;
+    sender?: { name?: string | null } | null;
+    attachments?: unknown[];
+  } | null;
+  if (!m || m.message_type !== 0 || m.private || m.conversation_id == null) return;
+  const href = `/accounts/${accountId}/conversations/${m.conversation_id}`;
+  if (!document.hidden && window.location.pathname === href) return;
+  const text = (m.content ?? "").trim();
+  pushLiveToast({
+    id: `message-${m.id}`,
+    inboxId: m.inbox_id ?? null,
+    title: m.sender?.name?.trim() || t("notifications.live.newMessage"),
+    description: text || (m.attachments?.length ? t("notifications.live.attachment") : ""),
+    href,
+  });
+}
+
+function toastNotification(msg: CableMessage, accountId: string, t: T) {
+  const n = (msg.data as { notification?: Notification } | null)?.notification;
+  if (!n || SHOWN_AS_MESSAGE.has(n.notification_type)) return;
+  const displayId = n.primary_actor?.display_id;
+  pushLiveToast({
+    id: `notification-${n.id}`,
+    inboxId: n.primary_actor?.inbox_id ?? null,
+    title: t(notificationLabelKey(n)),
+    description:
+      notificationDetail(n, t) ??
+      (displayId != null ? t("conversations.list.fallbackName", { id: displayId }) : ""),
+    href: notificationHref(n, accountId) ?? null,
+  });
 }
 
 /**
@@ -35,6 +94,7 @@ export function useCable({
   accountId: string;
 }) {
   const qc = useQueryClient();
+  const t = useT();
   const url = process.env.NEXT_PUBLIC_CABLE_URL;
 
   useEffect(() => {
@@ -60,6 +120,7 @@ export function useCable({
         if (msg.event === "notification.created") {
           qc.invalidateQueries({ queryKey: ["notifications", accountId] });
           playNotificationSound();
+          toastNotification(msg, accountId, t);
           return;
         }
         // A call rang, was taken or ended (F7): the event carries the call.
@@ -70,6 +131,7 @@ export function useCable({
           qc.invalidateQueries({ queryKey: ["conversations", accountId] });
           return;
         }
+        if (msg.event === "message.created") toastMessage(msg, accountId, t);
         const displayId = targetConversationDisplayId(msg);
         qc.invalidateQueries({ queryKey: ["conversations", accountId] });
         // A line of the system can be about the contact: they verified their
@@ -91,5 +153,5 @@ export function useCable({
       },
     );
     return dispose;
-  }, [url, pubsubToken, userId, accountId, qc]);
+  }, [url, pubsubToken, userId, accountId, qc, t]);
 }

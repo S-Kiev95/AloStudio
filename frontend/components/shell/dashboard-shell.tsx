@@ -22,6 +22,7 @@ import { PageSignContext } from "./page-header";
 import { SidebarNav } from "./sidebar-nav";
 import { MenuToggle, StaggeredMenu } from "./staggered-menu";
 import { HelpButton } from "./help-button";
+import { LiveToasts } from "./live-toasts";
 import { ThemeToggle } from "./theme-toggle";
 
 function Brand({
@@ -181,6 +182,8 @@ export function DashboardShell({
       </div>
       {/* WhatsApp calls ringing in my inboxes, and the one I am on (F7). */}
       {hasWhatsapp ? <CallDock accountId={accountId} /> : null}
+      {/* A customer's message or a notification, as it arrives. */}
+      <LiveToasts accountId={accountId} />
     </PageSignContext.Provider>
   );
 }

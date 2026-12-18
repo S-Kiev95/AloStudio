@@ -49,6 +49,12 @@ export const core: Strings<typeof es> = {
     system: "Sistema",
   },
   notifications: {
+    live: {
+      newMessage: "Nova mensagem",
+      attachment: "Enviou um arquivo",
+      view: "Ver",
+      close: "Fechar",
+    },
     title: "Notificações",
     titleUnread: "Notificações ({count} não lidas)",
     markAll: "Marcar tudo",
