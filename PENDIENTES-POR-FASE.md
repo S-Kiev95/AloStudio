@@ -2396,9 +2396,38 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     de productos el dibujo quedaba a la izquierda: arreglado en
     `fix/f12-grafo-etiquetas` (cada etiqueta va hacia afuera, del lado de
     su punto, y el dibujo centrado).
-- **Grafo de conocimiento:** después del de datos (decisión del dueño del
-  2026-12-18). Se apoya en la base de conocimiento (F19) y el agente de IA,
-  código del agente A: se arma y se le deja anotado cómo conectarlo.
+- **Grafo de conocimiento — 2026-12-18 (agente B), rama
+  `feat/f12-grafo-conocimiento`, sin IA (decisión del dueño):** une los
+  trozos de la base de conocimiento (F19) con los productos que nombran, por
+  nombre (sin lo que va entre paréntesis) y SKU, sin tildes ni mayúsculas y
+  solo palabras enteras («excel» no toca «Excelente»). Nada sale del
+  servidor. Tablas `knowledge_links` y `knowledge_link_states` (migración
+  `b2d4f6a8c0e1`; se van con su trozo, documento o producto).
+  - **Dinámico:** el tick de 5 minutos de `app/workers/scheduler.py` (cambio
+    de B, anotado acá) rehace los vínculos de una cuenta cuando cambian sus
+    productos o sus documentos listos (una firma de ambos, hasta 20 cuentas
+    por tick).
+  - **Búsqueda:** `search_linked_for_model` es la búsqueda de F19 más el
+    grafo: los trozos encontrados, los productos que nombran (precio, link)
+    y hasta 3 trozos de otros documentos que nombran los mismos productos,
+    con los mismos permisos de lectura. Por el MCP:
+    `search_knowledge_linked(query)`.
+  - **Cambio chico en código del agente A:** `search` de
+    `app/domains/knowledge/service.py` también devuelve el `chunk_id` de cada
+    trozo.
+  - **Para el agente A, para conectarlo a su agente de IA:** en
+    `app/domains/ai_agent/tools.py`, `_search_knowledge` puede llamar a
+    `app.domains.knowledge_graph.service.search_linked_for_model` en lugar
+    de `search_for_model` (misma firma; devuelve además `products` y
+    `related`), y en el chat de agente del panel (`app/domains/agent/service.py`)
+    sumar `search_knowledge_linked` al grupo fijo de herramientas, junto a
+    `search_knowledge`. No lo toqué.
+  - **Probado:** en staging, dentro de una transacción que se deshizo (no
+    quedó nada): con un documento de prueba, «Curso de Excel» se vinculó a
+    sus dos trozos, «Excelente» no, y buscar «lista de precios» trajo el
+    precio (1300) y los requisitos de otra página como relacionado; también
+    como cliente. El único documento real de staging no nombra productos.
+    Tests unitarios. Falta: migrar staging y probarlo desplegado.
 
 ## F13. Multi-idioma
 
