@@ -169,6 +169,21 @@ class ActionCableListener:
         # landed in the database and no browser was ever told, so a new
         # conversation only appeared on a manual reload.
         await self._session.refresh(message)
+        # Who wrote it: the message reaching here is not always the one the
+        # service stashed the sender on, and without it the panel's live
+        # notice can't say the customer's name.
+        if (
+            getattr(message, "_resolved_sender", None) is None
+            and getattr(message, "sender_id", None) is not None
+        ):
+            from app.domains.conversations.service import _attach_resolved_sender
+
+            try:
+                await _attach_resolved_sender(
+                    self._session, message=message, conversation=conversation
+                )
+            except Exception:  # noqa: BLE001 — the name is extra, the message must go out
+                log.debug("action_cable_listener.sender_unresolved message_id=%s", message.id)
         await self._broadcast(
             message.account_id,
             await self._user_tokens(conversation),
