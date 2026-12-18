@@ -171,3 +171,17 @@ async def test_tool_list_hides_code_graph_from_others(monkeypatch):
 async def test_server_registers_the_tools():
     tools = await build_server().list_tools(run_middleware=False)
     assert {fn.__name__ for fn in TOOLS} <= {t.name for t in tools}
+
+
+@pytest.mark.asyncio
+async def test_values_starting_with_a_dash_are_refused(tiny_graph):
+    tok = bind_mcp_context(_ctx("SuperAdmin"))
+    try:
+        with pytest.raises(ValueError, match="can't start with"):
+            await code_graph.code_graph_explain("--graph")
+        with pytest.raises(ValueError, match="can't start with"):
+            await code_graph.code_graph_path("send_reply", "-x")
+        with pytest.raises(ValueError, match="empty"):
+            await code_graph.code_graph_query("  ")
+    finally:
+        reset_mcp_context(tok)
