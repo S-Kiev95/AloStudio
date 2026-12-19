@@ -136,6 +136,10 @@ En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los
 pantallas: encuestas, formularios, campanas
 Arriba de Campañas están Encuestas y Formularios. Una encuesta es una pregunta con botones; un formulario tiene varias preguntas en una o más páginas y se completa sin salir de WhatsApp. Dentro de las 24 horas se mandan desde la conversación con los botones "Encuesta" y "Formulario"; fuera de ese plazo van en una campaña, con una plantilla que tenga los mismos botones (en la campaña, "Encuesta (opcional)") o un botón de formulario ("+ Botón formulario" al crear la plantilla). Cada una tiene la pestaña "Estadísticas" (enviados, leídos, respondidos, % por opción, cuándo responden y el cruce de dos preguntas), la lista de respuestas y la exportación a CSV o Excel; los resultados solo los ven los administradores. "Analizar con el agente" le pide al agente que las lea y recomiende qué hacer (necesita el modo Fast).
 
+## Sorteos de Instagram
+pantallas: sorteos, campanas
+Arriba de Campañas está Sorteos, solo para administradores. "Nuevo sorteo" elige una publicación de tu cuenta de Instagram, el premio, las bases, la fecha de cierre, cuántos ganadores hay y, si querés, una palabra que el comentario tiene que tener. La gente participa comentando la publicación y cada persona cuenta una sola vez; no cuentan las respuestas a otros comentarios, los comentarios ocultos ni los de tu cuenta. Después del cierre, "Sortear" elige al azar. A nadie se le avisa solo: revisás al ganador y tocás "Avisar" para responderle el comentario, escribirle por privado o las dos cosas; si no cumple las bases, "Descartar" pasa al siguiente. Instagram acepta el mensaje privado hasta 7 días después del comentario. La lista se exporta a CSV o Excel. Los sorteos no se hacen por WhatsApp porque Meta no los permite en Uruguay.
+
 ## Operadores y roles
 pantallas: ajustes_agentes
 Un administrador invita gente en Ajustes → Operadores con "Invitar operador". El administrador configura la cuenta; el operador atiende las conversaciones de sus bandejas.

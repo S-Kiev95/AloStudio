@@ -3,6 +3,7 @@
 import {
   ChevronRight,
   ClipboardList,
+  Gift,
   ListChecks,
   Megaphone,
   Plus,
@@ -53,7 +54,7 @@ export function CampaignsView({ accountId }: { accountId: string }) {
       <PageHeader
         title={t("nav.campaigns")}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link
               href={`/accounts/${accountId}/polls`}
               className={buttonVariants({ size: "sm", variant: "secondary" })}
@@ -67,6 +68,13 @@ export function CampaignsView({ accountId }: { accountId: string }) {
             >
               <ClipboardList className="h-4 w-4" aria-hidden />
               {t("whatsappForms.pageTitle")}
+            </Link>
+            <Link
+              href={`/accounts/${accountId}/raffles`}
+              className={buttonVariants({ size: "sm", variant: "secondary" })}
+            >
+              <Gift className="h-4 w-4" aria-hidden />
+              {t("raffles.pageTitle")}
             </Link>
             <Link
               href={`/accounts/${accountId}/campaigns/new`}
