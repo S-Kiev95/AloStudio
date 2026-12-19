@@ -46,6 +46,7 @@ SCREENS: dict[str, Screen] = {
     # would read as invented (see knowledge.invented_menus).
     "encuestas": Screen("Encuestas", "polls"),
     "formularios": Screen("Formularios", "forms"),
+    "sorteos": Screen("Sorteos", "raffles", admin=True),
     "reportes": Screen("Reportes", "reports"),
     "notificaciones": Screen("Notificaciones", "notifications"),
     "ajustes_agentes": Screen("Ajustes → Operadores", "settings/agents", admin=True),

@@ -58,6 +58,8 @@ class CommentNode:
 class CommentsListResult:
     ok: bool
     comments: list[CommentNode] = field(default_factory=list)
+    # Meta has more pages than the ones read.
+    has_more: bool = False
     error_code: str | None = None
     error_message: str | None = None
 
@@ -134,45 +136,7 @@ def _node_from_payload(
 # ---------------------------------------------------------------------------
 # List
 # ---------------------------------------------------------------------------
-async def fetch_comments(
-    channel: InstagramChannel, *, ig_media_id: str
-) -> CommentsListResult:
-    """``GET /{ig-media-id}/comments`` with a one-level ``replies``
-    expansion. Flattens the tree into a single list — replies carry
-    ``parent_comment_id`` pointing at their top-level comment."""
-    if not channel.access_token:
-        return CommentsListResult(
-            ok=False,
-            error_code="missing_access_token",
-            error_message="channel has no access token",
-        )
-    try:
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.get(
-                f"{_object_url(ig_media_id)}/comments",
-                params={
-                    "fields": _LIST_FIELDS,
-                    "access_token": channel.access_token,
-                },
-            )
-    except (httpx.RequestError, httpx.TimeoutException) as exc:
-        return CommentsListResult(
-            ok=False,
-            error_code="transport_error",
-            error_message=str(exc)[:500],
-        )
-    if resp.status_code >= 400:
-        code, message = _extract_error(resp)
-        return CommentsListResult(
-            ok=False, error_code=code, error_message=message
-        )
-    try:
-        payload = resp.json()
-    except ValueError:
-        return CommentsListResult(
-            ok=False, error_code="bad_json", error_message=resp.text[:500]
-        )
-
+def _nodes_from_page(payload: Any) -> list[CommentNode]:
     out: list[CommentNode] = []
     data = payload.get("data") if isinstance(payload, dict) else None
     for raw in data or []:
@@ -194,7 +158,59 @@ async def fetch_comments(
             )
             if node is not None:
                 out.append(node)
-    return CommentsListResult(ok=True, comments=out)
+    return out
+
+
+async def fetch_comments(
+    channel: InstagramChannel, *, ig_media_id: str, max_pages: int = 1
+) -> CommentsListResult:
+    """``GET /{ig-media-id}/comments`` with a one-level ``replies``
+    expansion. Flattens the tree into a single list — replies carry
+    ``parent_comment_id`` pointing at their top-level comment.
+
+    Reads up to ``max_pages``; a page that fails fails the whole call, so
+    a partial list is never mistaken for all of it."""
+    if not channel.access_token:
+        return CommentsListResult(
+            ok=False,
+            error_code="missing_access_token",
+            error_message="channel has no access token",
+        )
+    out: list[CommentNode] = []
+    url: str | None = f"{_object_url(ig_media_id)}/comments"
+    params: dict[str, str] | None = {
+        "fields": _LIST_FIELDS,
+        "access_token": channel.access_token,
+    }
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        for _ in range(max_pages):
+            if url is None:
+                break
+            try:
+                resp = await client.get(url, params=params)
+            except (httpx.RequestError, httpx.TimeoutException) as exc:
+                return CommentsListResult(
+                    ok=False,
+                    error_code="transport_error",
+                    error_message=str(exc)[:500],
+                )
+            if resp.status_code >= 400:
+                code, message = _extract_error(resp)
+                return CommentsListResult(
+                    ok=False, error_code=code, error_message=message
+                )
+            try:
+                payload = resp.json()
+            except ValueError:
+                return CommentsListResult(
+                    ok=False, error_code="bad_json", error_message=resp.text[:500]
+                )
+            out.extend(_nodes_from_page(payload))
+            paging = payload.get("paging") if isinstance(payload, dict) else None
+            # ``next`` already carries every parameter, the token included.
+            url = paging.get("next") if isinstance(paging, dict) else None
+            params = None
+    return CommentsListResult(ok=True, comments=out, has_more=url is not None)
 
 
 # ---------------------------------------------------------------------------
