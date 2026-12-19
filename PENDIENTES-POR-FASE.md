@@ -2540,9 +2540,17 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   integración de la exportación lo habría marcado (no corre sin Docker).
   Quedaron en `NOT_EXPORTED` como derivadas: se rehacen de los documentos y
   los productos.
-- **Falta:** con el OK, pasarlo a develop y staging (respaldo y
-  `alembic upgrade head`) y verlo en el panel; después main y CTC cuando se
-  pida.
+- **En develop y staging desde el 2026-12-18** (`82601cc6`, migración
+  `c4e6a8b0d2f3` aplicada; respaldo
+  `~/backups/alostudio-antes-varias-bases-20261218-2202.dump`): Demo Co
+  quedó con «General» (sin clientes, todo el equipo) y sus 3 documentos, y
+  ningún bot tiene bases elegidas (todos buscan en todas). Visto en el
+  panel, sin errores en la consola: «General 3», sus documentos y el aviso
+  de que 2 tienen otros permisos (son para todos los clientes, y la base no);
+  «Probar la búsqueda» como cualquier cliente trae «precios» con la
+  provoleta y no el menú interno; y el bot muestra «Base de conocimiento:
+  todas las bases» (se miró sin guardar).
+- **Falta:** main y CTC, cuando se pida.
 
 ## F13. Multi-idioma
 
