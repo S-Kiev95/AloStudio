@@ -115,7 +115,9 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
             onPick={setPicked}
           />
           {isAdmin && !bases.isLoading ? (
-            <UploadForm key={current?.id ?? "first"} accountId={accountId} baseId={current?.id ?? null} />
+            // A new form for each base picked, but not when the first upload
+            // makes «General»: it still says it was uploaded.
+            <UploadForm key={picked ?? "first"} accountId={accountId} baseId={current?.id ?? null} />
           ) : null}
         </CardContent>
       </Card>
@@ -590,7 +592,10 @@ function UploadFields({
   const upload = useUploadKnowledge(accountId);
   const fileRef = useRef<HTMLInputElement>(null);
   const choosing = baseId === undefined;
-  const [target, setTarget] = useState<number | null>(baseId ?? bases[0]?.id ?? null);
+  // On a contact's card the base is chosen here; on the settings page it is
+  // the one picked above (also «General» once the first upload made it).
+  const [chosen, setChosen] = useState<number | null>(bases[0]?.id ?? null);
+  const target = choosing ? chosen : (baseId ?? null);
   const targetBase = bases.find((b) => b.id === target) ?? null;
   function audienceFor(id: number | null): AudienceValue {
     const found = bases.find((b) => b.id === id);
@@ -663,7 +668,7 @@ function UploadFields({
             value={String(target ?? "")}
             onChange={(e) => {
               const id = Number(e.target.value);
-              setTarget(id);
+              setChosen(id);
               setAudience(audienceFor(id));
             }}
           >

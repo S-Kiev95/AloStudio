@@ -58,6 +58,25 @@ el estado y lo que queda.
 > `app/dev/iconos` ya fallaba en la rama de CTC antes de este cambio.
 > **2026-12-16 (con el OK del dueño):** en CTC el panel ya no se ensancha en
 > el celular (`45076fcb` en la misma rama; develop `a7aab175`).
+> **2026-12-18 02:20 UY (pedido del dueño: «mandale todo a ctc, menos la
+> landingpage»):** CTC corre `release/ctc-completo` (`9f78e8a6`) = `develop`
+> (`2050854d`) con la raíz mandando al login como antes, el `robots.ts` de
+> CTC y sin `/precios`. Respaldo
+> `~/backups/alostudio-antes-completo-20261218-0221.dump`. 14 migraciones
+> (de `b2d4f6a8c0e3` a `b2d4f6a8c0e1`, incluidas las que cifran las
+> credenciales de bandejas y publicación: comprobado en solo lectura que las
+> de Facebook, Instagram, email y WhatsApp se leen con la clave de CTC; las
+> de publicación estaban vacías). `uv sync` sumó `fpdf2`. Panel compilado
+> aparte en `~/build-completo` y cambiado de una vez; el anterior quedó en
+> `frontend/.next-anterior` y `frontend/node_modules.anterior` para volver
+> atrás. Después: `/health` con el commit nuevo, los 5 servicios activos,
+> la raíz manda al login, `/precios` da 404, el login sin errores de
+> consola, el correo entra (IMAP sin fallas) y el worker sin errores salvo
+> una vuelta de vectores durante el reinicio. `MULTITENANT` sigue apagado.
+> **2026-12-18 (con el OK del dueño):** en CTC, «← Campañas» en las listas
+> de encuestas y formularios (`b78e8730` en `release/ctc-completo`; develop
+> `6d36f347`). Solo panel, compilado en `~/build-completo`; el anterior quedó
+> en `frontend/.next-previa`.
 
 ## Reparto entre los dos agentes
 
@@ -2364,7 +2383,7 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
     llamarla, recibe «Unknown tool».
   - **Detalle:** en el VPS no está `ripgrep`, así que `code_graph_callers`
     no hace su control cruzado y podría quedarse corto (instalarlo pide
-    `sudo apt install ripgrep`, del dueño). En CTC, solo si el dueño lo pide.
+    `sudo apt install ripgrep`, del dueño; **instalado el 2026-12-18**, ripgrep 14.1.0). En CTC, solo si el dueño lo pide.
 - **Grafo de los datos de la app — pedido del dueño el 2026-12-18 (agente B),
   rama `feat/f12-grafo-datos`:** contactos, conversaciones, productos,
   campañas, anuncios, agentes, oportunidades, citas, empresas, etiquetas y
@@ -2521,9 +2540,22 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   integración de la exportación lo habría marcado (no corre sin Docker).
   Quedaron en `NOT_EXPORTED` como derivadas: se rehacen de los documentos y
   los productos.
-- **Falta:** con el OK, pasarlo a develop y staging (respaldo y
-  `alembic upgrade head`) y verlo en el panel; después main y CTC cuando se
-  pida.
+- **En develop y staging desde el 2026-12-18** (`82601cc6`, migración
+  `c4e6a8b0d2f3` aplicada; respaldo
+  `~/backups/alostudio-antes-varias-bases-20261218-2202.dump`): Demo Co
+  quedó con «General» (sin clientes, todo el equipo) y sus 3 documentos, y
+  ningún bot tiene bases elegidas (todos buscan en todas). Visto en el
+  panel, sin errores en la consola: «General 3», sus documentos y el aviso
+  de que 2 tienen otros permisos (son para todos los clientes, y la base no);
+  «Probar la búsqueda» como cualquier cliente trae «precios» con la
+  provoleta y no el menú interno; y el bot muestra «Base de conocimiento:
+  todas las bases» (se miró sin guardar).
+- **Arreglo de la primera subida (2026-12-18, rama `fix/f19-primera-subida`):**
+  en una cuenta sin bases (CTC, por ejemplo), al subir el primer documento
+  aparecía «General», el formulario se rearmaba y el aviso «Subido…» se iba
+  enseguida. Ahora el formulario cambia solo al elegir otra base. Tests del
+  caso sin bases y de la primera subida.
+- **Falta:** main y CTC, cuando se pida.
 
 ## F13. Multi-idioma
 
