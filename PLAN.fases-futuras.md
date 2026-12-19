@@ -789,6 +789,15 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
     Activity Issues» (no hay tema de políticas), cuenta de prueba
     551865941342281, caso 29095308580172212 («Are free-to-enter giveaways
     allowed under the WhatsApp Business Messaging Policy?»).
+  - **Respuesta de Meta (leída el 2026-12-18 en el chat del caso):** un
+    sorteo gratis con un producto o servicio de premio **cuenta como juego
+    online** (sección 6): el premio tiene valor monetario. Todo mensaje que lo
+    promocione, plantilla o dentro de las 24 h, necesita permiso previo por
+    escrito de Meta. Se pide en Configuración del negocio → Autorizaciones y
+    verificaciones, pero solo para Australia, Japón, Colombia, México y Perú
+    (lista vigente en la sección 5 de la política). **Uruguay no está: por
+    ahora no se pueden hacer sorteos por WhatsApp para usuarios de Uruguay.**
+    La consulta no cubrió Instagram.
 - **Orden sugerido:** encuestas con botones → reporte de respuestas →
   Flows → sorteos.
 
