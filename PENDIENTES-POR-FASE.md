@@ -3002,6 +3002,30 @@ Detalle en `PLAN.i18n.md`.
 
 ---
 
+## F20. Sorteos de Instagram (agente A)
+
+Solo por Instagram: Meta no los permite por WhatsApp en Uruguay (caso
+29095308580172212, ver el plan). **Programados el 2026-12-18 en la rama
+`feat/sorteos-instagram`, sin pasar a develop.** Migración `d6f8b0c2e4a7`.
+
+- **Campañas → Sorteos** (solo administradores): se elige una publicación de
+  la cuenta (también las que no salieron de AloStudio), premio, bases con la
+  aclaración de Instagram, cierre, cantidad de ganadores y una palabra opcional.
+- **Sortear** es un botón, desde el cierre; corre en el worker
+  (`draw_raffle_task`). Lee todas las páginas de comentarios: si una falla o
+  hay más de 400 páginas, no sortea y dice por qué. Una participación por
+  persona (su último comentario, para tener más días de mensaje privado), sin
+  respuestas, ocultos ni comentarios propios.
+- **Comprobable:** la semilla se elige con la lista cerrada y cada número es el
+  SHA-256 de «semilla:participante»; gana el más bajo. Se exporta a CSV/Excel.
+- **Avisar** lo confirma una persona: respuesta pública, privado o los dos. Si
+  uno falla, se reintenta solo ese. **Descartar** pide motivo y pasa al siguiente.
+- El privado queda en la Bandeja como los de las respuestas automáticas. Meta
+  acepta uno por comentario y hasta 7 días: si la publicación tiene una
+  respuesta automática por privado, ese comentario ya lo gastó.
+- **Falta:** probarlo con Meta real en una cuenta de prueba, herramientas del
+  MCP y, antes de ofrecerlo, confirmar con Loterías o un abogado.
+
 ## F21. Mensajes especiales de Instagram (agente B)
 
 Pedida por el dueño el 2026-12-12. Hoy Instagram manda y recibe texto,

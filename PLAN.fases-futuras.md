@@ -801,7 +801,7 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
   - **Decisión del dueño (2026-12-18): sorteos solo por Instagram.** Nada de
     WhatsApp: ni anunciarlos, ni participar, ni avisar al ganador. Tampoco
     participar por completar una encuesta o un formulario de WhatsApp.
-    Propuesta, sin empezar:
+    Programado (detalle en PENDIENTES, F20):
     1. Crear el sorteo sobre una publicación propia, con premio, fecha de
        cierre, bases y condiciones (con la aclaración de que Instagram no lo
        patrocina) y, si se quiere, una palabra que el comentario debe tener.
