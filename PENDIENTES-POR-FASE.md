@@ -2550,6 +2550,11 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   «Probar la búsqueda» como cualquier cliente trae «precios» con la
   provoleta y no el menú interno; y el bot muestra «Base de conocimiento:
   todas las bases» (se miró sin guardar).
+- **Arreglo de la primera subida (2026-12-18, rama `fix/f19-primera-subida`):**
+  en una cuenta sin bases (CTC, por ejemplo), al subir el primer documento
+  aparecía «General», el formulario se rearmaba y el aviso «Subido…» se iba
+  enseguida. Ahora el formulario cambia solo al elegir otra base. Tests del
+  caso sin bases y de la primera subida.
 - **Falta:** main y CTC, cuando se pida.
 
 ## F13. Multi-idioma
