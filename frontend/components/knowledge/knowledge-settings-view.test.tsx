@@ -4,13 +4,14 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { KnowledgeDocument } from "@/lib/api/knowledge";
+import type { KnowledgeBase, KnowledgeDocument } from "@/lib/api/knowledge";
 
 import { KnowledgeSettingsView } from "./knowledge-settings-view";
 
 const docs: KnowledgeDocument[] = [
   {
     id: 1,
+    base_id: 1,
     title: "Lista de precios 2027",
     filename: "precios.xlsx",
     size_bytes: 20480,
@@ -29,6 +30,7 @@ const docs: KnowledgeDocument[] = [
   },
   {
     id: 2,
+    base_id: 1,
     title: "Contrato de Juan Pérez",
     filename: "contrato.pdf",
     size_bytes: 1048576,
@@ -47,6 +49,7 @@ const docs: KnowledgeDocument[] = [
   },
   {
     id: 3,
+    base_id: 1,
     title: "Escaneo",
     filename: "escaneo.jpg",
     size_bytes: 900,
@@ -65,6 +68,7 @@ const docs: KnowledgeDocument[] = [
   },
   {
     id: 5,
+    base_id: 2,
     title: "Clase grabada",
     filename: "clase.mp3",
     size_bytes: 4194304,
@@ -83,6 +87,7 @@ const docs: KnowledgeDocument[] = [
   },
   {
     id: 6,
+    base_id: 1,
     title: "Contrato firmado",
     filename: "firmado.pdf",
     size_bytes: 2048,
@@ -101,9 +106,17 @@ const docs: KnowledgeDocument[] = [
   },
 ];
 
+const bases: KnowledgeBase[] = [
+  { id: 1, name: "General", customers: "none", team: "all", user_ids: [], team_ids: [] },
+  { id: 2, name: "Clases", customers: "all", team: "all", user_ids: [], team_ids: [] },
+];
+
 let role = 1;
 let uploads = 0;
 let searched: Record<string, unknown> | null = null;
+let baseSent: Record<string, unknown> | null = null;
+let docSent: Record<string, unknown> | null = null;
+let baseDeleted: string | null = null;
 
 const server = setupServer(
   http.get("*/profile", () =>
@@ -112,6 +125,23 @@ const server = setupServer(
   http.get("*/agents", () => HttpResponse.json([{ id: 7, name: "Ana Ventas" }])),
   http.get("*/teams", () => HttpResponse.json([{ id: 3, name: "Ventas", description: null }])),
   http.get("*/knowledge", () => HttpResponse.json({ documents: docs })),
+  http.get("*/knowledge/bases", () => HttpResponse.json({ bases })),
+  http.post("*/knowledge/bases", async ({ request }) => {
+    baseSent = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ id: 3, ...baseSent });
+  }),
+  http.patch("*/knowledge/bases/:id", async ({ request }) => {
+    baseSent = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...bases[0], ...baseSent, documents_changed: 4 });
+  }),
+  http.delete("*/knowledge/bases/:id", ({ params }) => {
+    baseDeleted = String(params.id);
+    return HttpResponse.json({ deleted: Number(params.id), documents: 1 });
+  }),
+  http.patch("*/knowledge/:id", async ({ request }) => {
+    docSent = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json(docs[0]);
+  }),
   http.get("*/knowledge/2/queries", () =>
     HttpResponse.json({
       queries: [
@@ -161,6 +191,9 @@ afterEach(() => {
   role = 1;
   uploads = 0;
   searched = null;
+  baseSent = null;
+  docSent = null;
+  baseDeleted = null;
   vi.restoreAllMocks();
 });
 afterAll(() => server.close());
@@ -190,14 +223,93 @@ describe("KnowledgeSettingsView", () => {
     expect(within(scan).getByText("No se pudo leer")).toBeInTheDocument();
     expect(within(scan).getByRole("alert")).toHaveTextContent("falta instalar el OCR");
 
-    // A recording shows how long it is.
-    const lesson = screen.getByText("Clase grabada", { selector: "li span" }).closest("li")!;
-    expect(within(lesson).getByText(/clase\.mp3 · 4\.0 MB · 25 min · 4 fragmentos/)).toBeInTheDocument();
-
     // Ready, with what was left out said quietly (not as an error).
     const signed = screen.getByText("Contrato firmado", { selector: "li span" }).closest("li")!;
     expect(within(signed).getByText(/La página 3 es una imagen/)).toBeInTheDocument();
     expect(within(signed).queryByRole("alert")).not.toBeInTheDocument();
+
+    // A recording shows how long it is (it is in another base).
+    fireEvent.click(screen.getByRole("button", { name: "Clases 1" }));
+    const lesson = (await screen.findByText("Clase grabada", { selector: "li span" })).closest("li")!;
+    expect(within(lesson).getByText(/clase\.mp3 · 4\.0 MB · 25 min · 4 fragmentos/)).toBeInTheDocument();
+  });
+
+  it("shows each base with its documents and who they are for", async () => {
+    renderView();
+    const general = await screen.findByRole("button", { name: "General 4" });
+    expect(general).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("heading", { name: "Documentos de «General»" })).toBeInTheDocument();
+    // «General» starts with the form's defaults; its documents keep their own.
+    expect(screen.getByText("Algunos documentos de esta base (4) tienen otros permisos: se ven en cada uno.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clases 1" }));
+    expect(await screen.findByRole("heading", { name: "Documentos de «Clases»" })).toBeInTheDocument();
+    expect(screen.getByText("Clase grabada", { selector: "li span" })).toBeInTheDocument();
+    expect(screen.queryByText("Lista de precios 2027", { selector: "li span" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/tienen otros permisos/)).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Subir un documento a «Clases»" })).toBeInTheDocument();
+  });
+
+  it("makes a base for the customers", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Nueva base" }));
+    fireEvent.click(screen.getByRole("button", { name: "Crear la base" }));
+    expect(await screen.findByText("Poné un nombre a la base.")).toBeInTheDocument();
+    // One customer's document is a document's choice, not a base's.
+    const customers = screen.getByLabelText("Para los clientes", { selector: "#kb-base-new-customers" });
+    expect(within(customers).queryByRole("option", { name: "Un cliente" })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Nombre de la base"), { target: { value: " Menú " } });
+    fireEvent.change(customers, { target: { value: "all" } });
+    fireEvent.click(screen.getByRole("button", { name: "Crear la base" }));
+    await waitFor(() =>
+      expect(baseSent).toEqual({ name: "Menú", customers: "all", team: "all", user_ids: [], team_ids: [] }),
+    );
+  });
+
+  it("changes who a base is for, saying it goes to its documents", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Editar la base" }));
+    expect(screen.getByLabelText("Nombre de la base")).toHaveValue("General");
+    expect(screen.getByText(/cambia también en sus documentos \(4\)/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Para el equipo", { selector: "#kb-base-1-team" }), {
+      target: { value: "admins" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(baseSent).toEqual({ name: "General", customers: "none", team: "admins", user_ids: [], team_ids: [] }),
+    );
+  });
+
+  it("deletes a base saying its documents go with it", async () => {
+    const asked = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Clases 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Borrar la base «Clases»" }));
+    await waitFor(() => expect(baseDeleted).toBe("2"));
+    expect(asked).toHaveBeenCalledWith(
+      "¿Borrar la base «Clases» con sus documentos (1)? Los agentes dejan de usarlos y no se puede deshacer.",
+    );
+  });
+
+  it("moves a document to another base with that base's audience", async () => {
+    renderView();
+    const scan = (await screen.findByText("Escaneo", { selector: "li span" })).closest("li")!;
+    fireEvent.click(within(scan).getByRole("button", { name: "Quién lo ve" }));
+    fireEvent.change(within(scan).getByLabelText("Base"), { target: { value: "2" } });
+    expect(within(scan).getByLabelText("Para los clientes")).toHaveValue("all");
+    expect(within(scan).getByLabelText("Para el equipo")).toHaveValue("all");
+    fireEvent.click(within(scan).getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(docSent).toEqual({
+        base_id: 2,
+        customers: "all",
+        contact_id: null,
+        team: "all",
+        user_ids: [],
+        team_ids: [],
+      }),
+    );
   });
 
   it("lets audio and video be bigger than documents", async () => {
@@ -255,10 +367,11 @@ describe("KnowledgeSettingsView", () => {
     expect(sent.customers).toBe("none");
     expect(sent.team).toBe("some");
     expect(sent.user_ids).toBe("7");
+    expect(sent.base_id).toBe("1");
     expect((sent.file as File).name).toBe("reglamento.txt");
   });
 
-  it("uploads files dropped on the folder for the team and no customers", async () => {
+  it("uploads files dropped on the folder into its base, with its audience", async () => {
     const sent: Record<string, FormDataEntryValue> = {};
     const append = FormData.prototype.append as (
       this: FormData,
@@ -288,6 +401,7 @@ describe("KnowledgeSettingsView", () => {
     drop(new File(["Horarios de atención"], "horarios.txt", { type: "text/plain" }));
     await waitFor(() => expect(uploads).toBe(1));
     expect(sent.title).toBe("");
+    expect(sent.base_id).toBe("1");
     expect(sent.customers).toBe("none");
     expect(sent.team).toBe("all");
     expect((sent.file as File).name).toBe("horarios.txt");
@@ -310,6 +424,11 @@ describe("KnowledgeSettingsView", () => {
     expect(within(results).getByText("Contrato de Juan Pérez")).toBeInTheDocument();
     expect(within(results).getByText(/página 2/)).toBeInTheDocument();
     expect(searched).toEqual({ q: "¿cuánto es la cuota?", as_user_id: 7 });
+
+    // In one base: what a bot that searches only it would find.
+    fireEvent.change(screen.getByLabelText("Base", { selector: "#kb-search-base" }), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    await waitFor(() => expect(searched).toEqual({ q: "¿cuánto es la cuota?", as_user_id: 7, base_id: 2 }));
   });
 
   it("shows an administrator who looked a document up", async () => {
@@ -328,6 +447,9 @@ describe("KnowledgeSettingsView", () => {
     expect(await screen.findByText("Lista de precios 2027", { selector: "li span" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Subir" })).not.toBeInTheDocument());
     expect(screen.queryByLabelText("Como")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "General 4" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nueva base" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar la base" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Quién lo ve" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Quién lo consultó" })).not.toBeInTheDocument();
   });

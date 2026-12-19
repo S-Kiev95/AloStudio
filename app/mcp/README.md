@@ -84,9 +84,13 @@ panel shows the same in the «Relaciones» tab of a contact and the
 
 ### Knowledge graph (F12)
 
-  * `search_knowledge_linked(query)` — read; `search_knowledge` plus what the
-    pieces found are about: the products they name (price, link) and other
-    pieces about them from other documents. Same permissions.
+  * `search_knowledge_linked(query, base_id?)` — read; `search_knowledge` plus
+    what the pieces found are about: the products they name (price, link) and
+    other pieces about them from other documents. Same permissions.
+
+The documents are in knowledge bases (F19): `list_knowledge_documents` gives
+the bases with each document's `base_id`, and `search_knowledge` and
+`search_knowledge_linked` take an optional `base_id` to search only one.
 
 Links between pieces and products by name and SKU, no AI
 (`app/domains/knowledge_graph/`), rebuilt by the 5-minute tick when an

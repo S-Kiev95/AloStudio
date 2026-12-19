@@ -1,6 +1,6 @@
 "use client";
 
-import { useKnowledgeDocuments } from "@/lib/api/knowledge";
+import { useKnowledgeBases, useKnowledgeDocuments } from "@/lib/api/knowledge";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import { useT } from "@/lib/i18n/provider";
 
@@ -20,6 +20,7 @@ export function ContactDocumentsPanel({
   const t = useT();
   const isAdmin = useIsAccountAdmin(accountId);
   const docs = useKnowledgeDocuments(accountId, contactId);
+  const bases = useKnowledgeBases(accountId);
 
   return (
     <div className="space-y-6">
@@ -35,7 +36,7 @@ export function ContactDocumentsPanel({
       ) : (
         <ul className="divide-y divide-glass">
           {(docs.data ?? []).map((doc) => (
-            <DocumentRow key={doc.id} accountId={accountId} doc={doc} isAdmin={isAdmin} />
+            <DocumentRow key={doc.id} accountId={accountId} doc={doc} bases={bases.data ?? []} isAdmin={isAdmin} />
           ))}
         </ul>
       )}

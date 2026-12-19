@@ -59,6 +59,7 @@ export function AgentBotsView({ accountId }: { accountId: string }) {
           </CardHeader>
           <CardContent>
             <AgentBotForm
+              accountId={accountId}
               submitting={create.isPending}
               onSubmit={handleCreate}
               onCancel={() => setCreating(false)}
@@ -74,6 +75,7 @@ export function AgentBotsView({ accountId }: { accountId: string }) {
           </CardHeader>
           <CardContent>
             <AgentBotForm
+              accountId={accountId}
               initial={editing}
               submitting={update.isPending}
               onSubmit={handleUpdate}

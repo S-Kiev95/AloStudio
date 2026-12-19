@@ -7,6 +7,7 @@ import {
   FileImage,
   FileText,
   FileVideo,
+  Plus,
   RefreshCw,
   Search,
   Trash2,
@@ -25,12 +26,17 @@ import { Select } from "@/components/ui/select";
 import { useAgents } from "@/lib/api/account";
 import {
   KNOWLEDGE_ACCEPT,
+  type KnowledgeBase,
+  type KnowledgeBaseInput,
   type KnowledgeDocument,
   type KnowledgeQueryRow,
   type KnowledgeResult,
   type KnowledgeSearchAs,
   type KnowledgeStatus,
+  useCreateKnowledgeBase,
   useDeleteKnowledge,
+  useDeleteKnowledgeBase,
+  useKnowledgeBases,
   useKnowledgeDocuments,
   useKnowledgeQueries,
   useKnowledgeSearch,
@@ -39,6 +45,7 @@ import {
   knowledgeMaxBytes,
   useReprocessKnowledge,
   useUpdateKnowledge,
+  useUpdateKnowledgeBase,
   useUploadKnowledge,
 } from "@/lib/api/knowledge";
 import { formatBytes } from "@/lib/api/media";
@@ -53,8 +60,10 @@ import {
   AudienceFields,
   type AudienceValue,
   EMPTY_AUDIENCE,
+  audienceOf,
   audiencePayload,
   audienceProblem,
+  hasBaseAudience,
 } from "./audience-fields";
 import { FOLDER_MAX_PAGES, type FolderPage, PaperFolder } from "./paper-folder";
 
@@ -71,11 +80,19 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 /** Ajustes → Base de conocimiento (F19): each account's documents for its
- *  AI agents, who may use each one, and a search to check it. */
+ *  AI agents, in bases for different audiences, who may use each one, and
+ *  a search to check it. */
 export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
   const t = useT();
   const isAdmin = useIsAccountAdmin(accountId);
   const docs = useKnowledgeDocuments(accountId);
+  const bases = useKnowledgeBases(accountId);
+  const [picked, setPicked] = useState<number | null>(null);
+  const list = bases.data ?? [];
+  // The picked base, or the first (also once the picked one is deleted).
+  const current = list.find((b) => b.id === picked) ?? list[0] ?? null;
+  const all = docs.data ?? [];
+  const shown = current ? all.filter((d) => d.base_id === current.id) : all;
 
   return (
     <div className="space-y-6">
@@ -88,16 +105,26 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
           <p className="mt-1 text-sm text-fg-muted">{t("knowledge.intro")}</p>
           <UsageLine accountId={accountId} />
         </CardHeader>
-        {isAdmin ? (
-          <CardContent>
-            <UploadForm accountId={accountId} />
-          </CardContent>
-        ) : null}
+        <CardContent className="space-y-6">
+          <BasesPanel
+            accountId={accountId}
+            isAdmin={isAdmin}
+            bases={list}
+            docs={all}
+            current={current}
+            onPick={setPicked}
+          />
+          {isAdmin && !bases.isLoading ? (
+            <UploadForm key={current?.id ?? "first"} accountId={accountId} baseId={current?.id ?? null} />
+          ) : null}
+        </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">{t("knowledge.documents")}</CardTitle>
+          <CardTitle className="text-base">
+            {current ? t("knowledge.documentsOf", { name: current.name }) : t("knowledge.documents")}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {docs.isLoading ? (
@@ -108,13 +135,13 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
             </p>
           ) : (
             <>
-              <KnowledgeFolder accountId={accountId} docs={docs.data ?? []} isAdmin={isAdmin} />
-              {(docs.data ?? []).length === 0 ? (
+              <KnowledgeFolder accountId={accountId} docs={shown} base={current} isAdmin={isAdmin} />
+              {shown.length === 0 ? (
                 <p className="mt-4 text-sm text-fg-muted">{t("knowledge.empty")}</p>
               ) : (
                 <ul className="mt-4 divide-y divide-glass">
-                  {(docs.data ?? []).map((doc) => (
-                    <DocumentRow key={doc.id} accountId={accountId} doc={doc} isAdmin={isAdmin} />
+                  {shown.map((doc) => (
+                    <DocumentRow key={doc.id} accountId={accountId} doc={doc} bases={list} isAdmin={isAdmin} />
                   ))}
                 </ul>
               )}
@@ -123,7 +150,220 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
         </CardContent>
       </Card>
 
-      <SearchCard accountId={accountId} isAdmin={isAdmin} />
+      <SearchCard accountId={accountId} isAdmin={isAdmin} bases={list} />
+    </div>
+  );
+}
+
+/** The bases as chips: the picked one shows its documents and is where
+ *  uploads go. An administrator makes, edits and deletes them. */
+function BasesPanel({
+  accountId,
+  isAdmin,
+  bases,
+  docs,
+  current,
+  onPick,
+}: {
+  accountId: string;
+  isAdmin: boolean;
+  bases: KnowledgeBase[];
+  docs: KnowledgeDocument[];
+  current: KnowledgeBase | null;
+  onPick: (id: number | null) => void;
+}) {
+  const t = useT();
+  const confirm = useConfirm();
+  const remove = useDeleteKnowledgeBase(accountId);
+  const [form, setForm] = useState<"new" | "edit" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const inBase = (id: number) => docs.filter((d) => d.base_id === id);
+  const mine = current ? inBase(current.id) : [];
+  const others = current ? mine.filter((d) => !hasBaseAudience(d, current)).length : 0;
+
+  function open(next: "new" | "edit" | null) {
+    setForm(next);
+    setProblem(null);
+  }
+
+  async function destroy(base: KnowledgeBase) {
+    const n = inBase(base.id).length;
+    const ok = await confirm({
+      message:
+        n > 0
+          ? t("knowledge.deleteBaseConfirm", { name: base.name, n })
+          : t("knowledge.deleteBaseEmptyConfirm", { name: base.name }),
+      destructive: true,
+      confirmLabel: t("knowledge.deleteBase"),
+    });
+    if (!ok) return;
+    try {
+      await remove.mutateAsync(base.id);
+      setProblem(null);
+      onPick(null);
+    } catch (err) {
+      setProblem(errorMessage(err, t("knowledge.saveFailed")));
+    }
+  }
+
+  return (
+    <section className="space-y-3" aria-labelledby="kb-bases-title">
+      <div className="space-y-1">
+        <h3 id="kb-bases-title" className="text-sm font-medium text-fg">
+          {t("knowledge.bases")}
+        </h3>
+        <p className="text-xs text-fg-muted">{t("knowledge.basesHint")}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {bases.map((b) => {
+          const on = current?.id === b.id;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                onPick(b.id);
+                open(null);
+              }}
+              className={cn(
+                "rounded-pill border px-3 py-1 text-sm transition-colors",
+                on
+                  ? "border-neon bg-focused font-medium text-lit"
+                  : "border-glass bg-field text-fg-muted hover:bg-hover-glass",
+              )}
+            >
+              {b.name} <span className="text-xs opacity-70">{inBase(b.id).length}</span>
+            </button>
+          );
+        })}
+        {isAdmin && form !== "new" ? (
+          <Button size="sm" variant="ghost" onClick={() => open("new")}>
+            <Plus className="h-4 w-4" aria-hidden />
+            {t("knowledge.newBase")}
+          </Button>
+        ) : null}
+      </div>
+      {bases.length === 0 ? <p className="text-xs text-fg-muted">{t("knowledge.basesEmpty")}</p> : null}
+
+      {form === "new" ? (
+        <BaseForm
+          accountId={accountId}
+          onDone={(saved) => {
+            open(null);
+            if (saved) onPick(saved.id);
+          }}
+        />
+      ) : current && form === "edit" ? (
+        <BaseForm accountId={accountId} base={current} documents={mine.length} onDone={() => open(null)} />
+      ) : current ? (
+        <div className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-glass bg-surface-2/40 p-3">
+          <div className="min-w-0 space-y-1">
+            <AudienceSummary accountId={accountId} audience={current} />
+            <p className="text-xs text-fg-muted">{t("knowledge.baseHint")}</p>
+            {others > 0 ? <p className="text-xs text-warning">{t("knowledge.baseMixed", { n: others })}</p> : null}
+          </div>
+          {isAdmin ? (
+            <div className="flex flex-wrap gap-1">
+              <Button size="sm" variant="ghost" onClick={() => open("edit")}>
+                {t("knowledge.editBase")}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void destroy(current)}
+                aria-label={t("knowledge.deleteBaseNamed", { name: current.name })}
+                title={t("knowledge.deleteBase")}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="text-sm text-danger">
+          {problem}
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** Make a base, or rename one and change who its documents are for. */
+function BaseForm({
+  accountId,
+  base,
+  documents = 0,
+  onDone,
+}: {
+  accountId: string;
+  base?: KnowledgeBase;
+  documents?: number;
+  onDone: (saved: KnowledgeBase | null) => void;
+}) {
+  const t = useT();
+  const create = useCreateKnowledgeBase(accountId);
+  const update = useUpdateKnowledgeBase(accountId);
+  const [name, setName] = useState(base?.name ?? "");
+  const [audience, setAudience] = useState<AudienceValue>(base ? audienceOf(base) : EMPTY_AUDIENCE);
+  const [problem, setProblem] = useState<string | null>(null);
+  const idPrefix = base ? `kb-base-${base.id}` : "kb-base-new";
+
+  async function save() {
+    if (!name.trim()) return setProblem(t("knowledge.needBaseName"));
+    const missing = audienceProblem(audience);
+    if (missing) return setProblem(t(missing as MessageKey));
+    const { team, user_ids, team_ids } = audiencePayload(audience);
+    const input: KnowledgeBaseInput = {
+      name: name.trim(),
+      customers: audience.customers === "all" ? "all" : "none",
+      team,
+      user_ids,
+      team_ids,
+    };
+    try {
+      onDone(base ? await update.mutateAsync({ id: base.id, ...input }) : await create.mutateAsync(input));
+    } catch (err) {
+      setProblem(errorMessage(err, t("knowledge.saveFailed")));
+    }
+  }
+
+  return (
+    <div className="space-y-3 rounded-md border border-glass bg-surface-2/40 p-3">
+      <div className="space-y-1.5 md:max-w-sm">
+        <Label htmlFor={`${idPrefix}-name`}>{t("knowledge.baseName")}</Label>
+        <Input
+          id={`${idPrefix}-name`}
+          value={name}
+          maxLength={120}
+          placeholder={t("knowledge.baseNamePlaceholder")}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </div>
+      <AudienceFields
+        accountId={accountId}
+        idPrefix={idPrefix}
+        value={audience}
+        onChange={setAudience}
+        allowContact={false}
+      />
+      <p className="text-xs text-fg-muted">
+        {base ? t("knowledge.baseAppliesTo", { n: documents }) : t("knowledge.baseHint")}
+      </p>
+      {problem ? (
+        <p role="alert" className="text-sm text-danger">
+          {problem}
+        </p>
+      ) : null}
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" onClick={() => onDone(null)}>
+          {t("knowledge.cancel")}
+        </Button>
+        <Button size="sm" onClick={() => void save()} loading={create.isPending || update.isPending}>
+          {base ? t("knowledge.save") : t("knowledge.createBase")}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -134,16 +374,23 @@ function accepted(filename: string): boolean {
   return KNOWLEDGE_ACCEPT.split(",").some((ext) => name.endsWith(ext));
 }
 
-/** The newest documents as pages in a folder: an admin drags a page out to
- *  delete it (after a confirmation) and drops files on it to upload them,
- *  for the whole team and no customers, like the form's defaults. */
+/** A base's name on the folder's tab, short enough to fit. */
+function tabName(name: string): string {
+  return name.length > 24 ? `${name.slice(0, 23)}…` : name;
+}
+
+/** The base's newest documents as pages in a folder: an admin drags a page
+ *  out to delete it (after a confirmation) and drops files on it to upload
+ *  them into the base, with its audience. */
 function KnowledgeFolder({
   accountId,
   docs,
+  base,
   isAdmin,
 }: {
   accountId: string;
   docs: KnowledgeDocument[];
+  base: KnowledgeBase | null;
   isAdmin: boolean;
 }) {
   const t = useT();
@@ -212,7 +459,12 @@ function KnowledgeFolder({
       const key = `new-${file.name}-${Date.now()}`;
       setPending((list) => [...list, { key, title: file.name }]);
       try {
-        await upload.mutateAsync({ file, title: "", ...audiencePayload(EMPTY_AUDIENCE) });
+        await upload.mutateAsync({
+          file,
+          title: "",
+          base_id: base?.id ?? null,
+          ...audiencePayload(base ? audienceOf(base) : EMPTY_AUDIENCE),
+        });
       } catch (err) {
         setProblem(errorMessage(err, t("knowledge.saveFailed")));
       } finally {
@@ -252,7 +504,7 @@ function KnowledgeFolder({
       >
         <PaperFolder
           pages={pages}
-          label={t("knowledge.folderLabel")}
+          label={base ? tabName(base.name) : t("knowledge.folderLabel")}
           folderLabel={t("knowledge.folderAria")}
           color="#3d6bff"
           size={size}
@@ -304,16 +556,50 @@ function UsageLine({ accountId }: { accountId: string }) {
   );
 }
 
-/** The upload form; on a contact's card (`contact`) the document is that
- *  customer's and only the team part is chosen. */
-export function UploadForm({ accountId, contact }: { accountId: string; contact?: PickedContact }) {
+/** The upload form. In Ajustes it uploads into the base shown (`baseId`;
+ *  null when there is none yet: the first upload makes «General»). On a
+ *  contact's card (`contact`) the document is that customer's, the base is
+ *  chosen when there are several, and only the team part of who sees it. */
+export function UploadForm({
+  accountId,
+  contact,
+  baseId,
+}: {
+  accountId: string;
+  contact?: PickedContact;
+  baseId?: number | null;
+}) {
+  const bases = useKnowledgeBases(accountId);
+  // Who sees it starts as its base's, so the form waits for the bases.
+  if (bases.isLoading) return null;
+  return <UploadFields accountId={accountId} contact={contact} baseId={baseId} bases={bases.data ?? []} />;
+}
+
+function UploadFields({
+  accountId,
+  contact,
+  baseId,
+  bases,
+}: {
+  accountId: string;
+  contact?: PickedContact;
+  baseId?: number | null;
+  bases: KnowledgeBase[];
+}) {
   const t = useT();
   const upload = useUploadKnowledge(accountId);
   const fileRef = useRef<HTMLInputElement>(null);
-  const initial: AudienceValue = contact ? { ...EMPTY_AUDIENCE, customers: "contact", contact } : EMPTY_AUDIENCE;
+  const choosing = baseId === undefined;
+  const [target, setTarget] = useState<number | null>(baseId ?? bases[0]?.id ?? null);
+  const targetBase = bases.find((b) => b.id === target) ?? null;
+  function audienceFor(id: number | null): AudienceValue {
+    const found = bases.find((b) => b.id === id);
+    const from = found ? audienceOf(found) : EMPTY_AUDIENCE;
+    return contact ? { ...from, customers: "contact", contact } : from;
+  }
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
-  const [audience, setAudience] = useState<AudienceValue>(initial);
+  const [audience, setAudience] = useState<AudienceValue>(() => audienceFor(target));
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
@@ -326,11 +612,11 @@ export function UploadForm({ accountId, contact }: { accountId: string; contact?
     if (missing) return setProblem(t(missing as MessageKey));
     setProblem(null);
     try {
-      await upload.mutateAsync({ file, title: title.trim(), ...audiencePayload(audience) });
+      await upload.mutateAsync({ file, title: title.trim(), base_id: target, ...audiencePayload(audience) });
       setDone(true);
       setFile(null);
       setTitle("");
-      setAudience(initial);
+      setAudience(audienceFor(target));
       if (fileRef.current) fileRef.current.value = "";
     } catch (err) {
       setProblem(errorMessage(err, t("knowledge.saveFailed")));
@@ -339,7 +625,9 @@ export function UploadForm({ accountId, contact }: { accountId: string; contact?
 
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-medium text-fg">{t("knowledge.uploadTitle")}</h3>
+      <h3 className="text-sm font-medium text-fg">
+        {!choosing && targetBase ? t("knowledge.uploadTo", { name: targetBase.name }) : t("knowledge.uploadTitle")}
+      </h3>
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="kb-file">{t("knowledge.file")}</Label>
@@ -367,6 +655,26 @@ export function UploadForm({ accountId, contact }: { accountId: string; contact?
           />
         </div>
       </div>
+      {choosing && bases.length > 1 ? (
+        <div className="space-y-1.5 md:max-w-xs">
+          <Label htmlFor="kb-new-base">{t("knowledge.base")}</Label>
+          <Select
+            id="kb-new-base"
+            value={String(target ?? "")}
+            onChange={(e) => {
+              const id = Number(e.target.value);
+              setTarget(id);
+              setAudience(audienceFor(id));
+            }}
+          >
+            {bases.map((b) => (
+              <option key={b.id} value={String(b.id)}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : null}
       <AudienceFields
         accountId={accountId}
         idPrefix="kb-new"
@@ -394,7 +702,13 @@ export function UploadForm({ accountId, contact }: { accountId: string; contact?
   );
 }
 
-function AudienceSummary({ accountId, doc }: { accountId: string; doc: KnowledgeDocument }) {
+/** Who a document or a base is for. */
+type Audience = Pick<KnowledgeDocument, "customers" | "team" | "user_ids" | "team_ids"> & {
+  contact_id?: number | null;
+  contact_name?: string | null;
+};
+
+function AudienceSummary({ accountId, audience: doc }: { accountId: string; audience: Audience }) {
   const t = useT();
   const agents = useAgents(accountId);
   const teams = useTeams(accountId);
@@ -445,10 +759,13 @@ function DocIcon({ filename }: { filename: string }) {
 export function DocumentRow({
   accountId,
   doc,
+  bases = [],
   isAdmin,
 }: {
   accountId: string;
   doc: KnowledgeDocument;
+  /** For moving it to another base; none: it stays. */
+  bases?: KnowledgeBase[];
   isAdmin: boolean;
 }) {
   const t = useT();
@@ -459,12 +776,24 @@ export function DocumentRow({
   const [showText, setShowText] = useState(false);
   const [showQueries, setShowQueries] = useState(false);
   const [editing, setEditing] = useState<AudienceValue | null>(null);
+  const [moveTo, setMoveTo] = useState(doc.base_id);
   const [problem, setProblem] = useState<string | null>(null);
   const text = useKnowledgeText(accountId, showText ? doc.id : null);
   const status = STATUS[doc.status];
 
+  /** Another base: it takes that base's audience (one customer's document
+   *  stays theirs), which can still be changed before saving. */
+  function pickBase(id: number) {
+    setMoveTo(id);
+    const target = bases.find((b) => b.id === id);
+    if (!target || !editing) return;
+    const from = audienceOf(target);
+    setEditing(editing.customers === "contact" ? { ...from, customers: "contact", contact: editing.contact } : from);
+  }
+
   function startEditing() {
     setProblem(null);
+    setMoveTo(doc.base_id);
     setEditing({
       customers: doc.customers,
       contact:
@@ -480,7 +809,11 @@ export function DocumentRow({
     const missing = audienceProblem(editing);
     if (missing) return setProblem(t(missing as MessageKey));
     try {
-      await update.mutateAsync({ id: doc.id, ...audiencePayload(editing) });
+      await update.mutateAsync({
+        id: doc.id,
+        ...(moveTo !== doc.base_id ? { base_id: moveTo } : {}),
+        ...audiencePayload(editing),
+      });
       setEditing(null);
       setProblem(null);
     } catch (err) {
@@ -519,7 +852,7 @@ export function DocumentRow({
               : ""}
             {doc.status === "ready" ? ` · ${t("knowledge.pieces", { n: doc.chunks_count })}` : ""}
           </p>
-          <AudienceSummary accountId={accountId} doc={doc} />
+          <AudienceSummary accountId={accountId} audience={doc} />
           {doc.status === "failed" && doc.error ? (
             <p role="alert" className="text-xs text-danger">
               {doc.error}
@@ -575,6 +908,19 @@ export function DocumentRow({
 
       {editing ? (
         <div className="space-y-3 rounded-md border border-glass bg-surface-2/40 p-3">
+          {bases.length > 1 ? (
+            <div className="space-y-1.5 md:max-w-xs">
+              <Label htmlFor={`kb-${doc.id}-base`}>{t("knowledge.base")}</Label>
+              <Select id={`kb-${doc.id}-base`} value={String(moveTo)} onChange={(e) => pickBase(Number(e.target.value))}>
+                {bases.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+              <p className="text-xs text-fg-muted">{t("knowledge.moveHint")}</p>
+            </div>
+          ) : null}
           <AudienceFields
             accountId={accountId}
             idPrefix={`kb-${doc.id}`}
@@ -679,11 +1025,20 @@ function QueriesList({ accountId, documentId }: { accountId: string; documentId:
 
 type AsKind = KnowledgeSearchAs["kind"];
 
-function SearchCard({ accountId, isAdmin }: { accountId: string; isAdmin: boolean }) {
+function SearchCard({
+  accountId,
+  isAdmin,
+  bases,
+}: {
+  accountId: string;
+  isAdmin: boolean;
+  bases: KnowledgeBase[];
+}) {
   const t = useT();
   const agents = useAgents(accountId);
   const search = useKnowledgeSearch(accountId);
   const [q, setQ] = useState("");
+  const [baseId, setBaseId] = useState("");
   const [kind, setKind] = useState<AsKind>("me");
   const [userId, setUserId] = useState("");
   const [contact, setContact] = useState<PickedContact | null>(null);
@@ -704,7 +1059,7 @@ function SearchCard({ accountId, isAdmin }: { accountId: string; isAdmin: boolea
     }
     setProblem(null);
     try {
-      setResults(await search.mutateAsync({ q: q.trim(), as }));
+      setResults(await search.mutateAsync({ q: q.trim(), as, baseId: baseId ? Number(baseId) : null }));
     } catch (err) {
       setResults(null);
       setProblem(errorMessage(err, t("knowledge.saveFailed")));
@@ -738,6 +1093,19 @@ function SearchCard({ accountId, isAdmin }: { accountId: string; isAdmin: boolea
               onChange={(e) => setQ(e.target.value)}
             />
           </div>
+          {bases.length > 1 ? (
+            <div className="space-y-1.5 md:w-52">
+              <Label htmlFor="kb-search-base">{t("knowledge.base")}</Label>
+              <Select id="kb-search-base" value={baseId} onChange={(e) => setBaseId(e.target.value)}>
+                <option value="">{t("knowledge.allBases")}</option>
+                {bases.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
           {isAdmin ? (
             <div className="space-y-1.5 md:w-52">
               <Label htmlFor="kb-as">{t("knowledge.searchAs")}</Label>
@@ -791,6 +1159,12 @@ function SearchCard({ accountId, isAdmin }: { accountId: string; isAdmin: boolea
                 <li key={`${r.document_id}-${i}`} className="rounded-md border border-glass bg-surface-2/40 p-3">
                   <p className="text-sm font-medium text-fg">
                     {r.title}
+                    {bases.length > 1 && !baseId && r.base_id !== undefined ? (
+                      <span className="font-normal text-fg-muted">
+                        {" "}
+                        · {bases.find((b) => b.id === r.base_id)?.name ?? ""}
+                      </span>
+                    ) : null}
                     {r.source ? <span className="font-normal text-fg-muted"> · {r.source}</span> : null}
                   </p>
                   <p className="mt-1 line-clamp-4 text-sm text-fg-muted">{r.content}</p>

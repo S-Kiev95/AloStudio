@@ -4,15 +4,31 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError, messageFromBody } from "./errors";
 import { apiFetch } from "./fetcher";
 
-/** Each account's own documents for its AI agents (F19). Who sees one is
- *  two choices: for the customers (none / all / one) and for the team
- *  (all / some users or teams / administrators only). */
+/** Each account's own documents for its AI agents (F19), in bases. Who
+ *  sees one is two choices: for the customers (none / all / one) and for
+ *  the team (all / some users or teams / administrators only). */
 export type KnowledgeCustomers = "none" | "all" | "contact";
 export type KnowledgeTeam = "all" | "some" | "admins";
 export type KnowledgeStatus = "pending" | "processing" | "ready" | "failed";
 
+/** A group of documents for one audience («Menú», «Manual del personal»):
+ *  the documents uploaded into it take its audience, and changing it
+ *  changes theirs. Each AI bot chooses the bases it searches. */
+export type KnowledgeBase = {
+  id: number;
+  name: string;
+  /** Every customer or none: one customer's document is the document's choice. */
+  customers: "none" | "all";
+  team: KnowledgeTeam;
+  user_ids: number[];
+  team_ids: number[];
+};
+
+export type KnowledgeBaseInput = Omit<KnowledgeBase, "id">;
+
 export type KnowledgeDocument = {
   id: number;
+  base_id: number;
   title: string;
   filename: string;
   size_bytes: number;
@@ -45,6 +61,7 @@ export type KnowledgePiece = { position: number; source: string | null; content:
 
 export type KnowledgeResult = {
   document_id: number;
+  base_id?: number;
   title: string;
   source: string | null;
   content: string;
@@ -128,6 +145,55 @@ function busy(docs: KnowledgeDocument[] | undefined): boolean {
   return (docs ?? []).some((d) => d.status === "pending" || d.status === "processing");
 }
 
+/** The bases (someone who is not an administrator: the ones with a
+ *  document they may read). Under the list's key, so uploading or deleting
+ *  refreshes them. */
+export function useKnowledgeBases(accountId: string) {
+  return useQuery({
+    queryKey: [...listKey(accountId), "bases"],
+    queryFn: async () =>
+      (await apiFetch<{ bases: KnowledgeBase[] }>(`${base(accountId)}/bases`)).bases,
+  });
+}
+
+export function useCreateKnowledgeBase(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: KnowledgeBaseInput) =>
+      apiFetch<KnowledgeBase>(`${base(accountId)}/bases`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: listKey(accountId) }),
+  });
+}
+
+/** Rename a base or change who its documents are for: a new audience goes
+ *  to its documents (`documents_changed` says how many). */
+export function useUpdateKnowledgeBase(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...input }: { id: number } & KnowledgeBaseInput) =>
+      apiFetch<KnowledgeBase & { documents_changed: number }>(`${base(accountId)}/bases/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: listKey(accountId) }),
+  });
+}
+
+/** Delete a base with its documents. */
+export function useDeleteKnowledgeBase(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      apiFetch<{ deleted: number; documents: number }>(`${base(accountId)}/bases/${id}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: listKey(accountId) }),
+  });
+}
+
 /** The documents the user may read, or one customer's (the contact's
  *  card); refreshes while any is being read. */
 export function useKnowledgeDocuments(accountId: string, contactId?: number) {
@@ -147,10 +213,14 @@ export function useKnowledgeDocuments(accountId: string, contactId?: number) {
 export function useUploadKnowledge(accountId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { file: File; title: string } & KnowledgeAudience) => {
+    mutationFn: async (
+      input: { file: File; title: string; base_id?: number | null } & KnowledgeAudience,
+    ) => {
       const form = new FormData();
       form.append("file", input.file, input.file.name);
       form.append("title", input.title);
+      // None: the account's first base.
+      if (input.base_id != null) form.append("base_id", String(input.base_id));
       form.append("customers", input.customers);
       if (input.customers === "contact" && input.contact_id !== null) {
         form.append("contact_id", String(input.contact_id));
@@ -189,7 +259,7 @@ export function useUploadKnowledge(accountId: string) {
 export function useUpdateKnowledge(accountId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { id: number; title?: string } & KnowledgeAudience) => {
+    mutationFn: (input: { id: number; title?: string; base_id?: number } & KnowledgeAudience) => {
       const { id, ...patch } = input;
       return apiFetch<KnowledgeDocument>(`${base(accountId)}/${id}`, {
         method: "PATCH",
@@ -249,8 +319,9 @@ export function useKnowledgeQueries(accountId: string, id: number | null) {
 
 export function useKnowledgeSearch(accountId: string) {
   return useMutation({
-    mutationFn: async (input: { q: string; as: KnowledgeSearchAs }) => {
+    mutationFn: async (input: { q: string; as: KnowledgeSearchAs; baseId?: number | null }) => {
       const body: Record<string, unknown> = { q: input.q };
+      if (input.baseId != null) body.base_id = input.baseId;
       if (input.as.kind === "user") body.as_user_id = input.as.userId;
       if (input.as.kind === "contact") body.as_contact_id = input.as.contactId;
       if (input.as.kind === "anyCustomer") body.as_any_customer = true;

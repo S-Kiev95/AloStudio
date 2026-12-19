@@ -98,8 +98,9 @@ _READ_SPECS = [
 _KNOWLEDGE_SPEC = _spec(
     TOOL_KNOWLEDGE,
     "Busca en los documentos del negocio (listas de precios, reglamentos, condiciones, "
-    "contratos) los fragmentos que este cliente puede ver. Usala para preguntas del "
-    "negocio que no estén en las instrucciones, y al responder decí de qué documento sale.",
+    "contratos, menús) los fragmentos que este cliente puede ver. Usala para preguntas "
+    "del negocio que no estén en las instrucciones, y siempre antes de decir que algo no "
+    "está o no lo tienen.",
     {"query": {"type": "string", "description": "Qué buscar, con las palabras del cliente."}},
     ["query"],
 )
@@ -653,8 +654,9 @@ async def _create_opportunity(session: AsyncSession, run: ToolRun, args: dict[st
 
 
 async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
-    """The account's documents, as this customer may read them (F19): the
-    customer comes from the conversation, never from the model. With the
+    """The account's documents, as this customer may read them (F19), in the
+    bases this bot searches: the customer comes from the conversation and
+    the bases from the bot's settings, never from the model. With the
     knowledge graph (F12): also the products the pieces name, with their
     price, and other pieces about them."""
     from app.domains.knowledge.service import Viewer
@@ -664,7 +666,9 @@ async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str,
     if not query:
         raise _Refused("Decí qué buscar.")
     viewer = Viewer.for_customer(
-        run.conversation.account_id, proved_contact_id(run.conversation)
+        run.conversation.account_id,
+        proved_contact_id(run.conversation),
+        base_ids=run.config.knowledge_base_ids,
     )
     return await search_linked_for_model(session, viewer, query, via=run.via)
 
