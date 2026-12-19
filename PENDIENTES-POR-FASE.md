@@ -3005,8 +3005,8 @@ Detalle en `PLAN.i18n.md`.
 ## F20. Sorteos de Instagram (agente A)
 
 Solo por Instagram: Meta no los permite por WhatsApp en Uruguay (caso
-29095308580172212, ver el plan). **Programados el 2026-12-18 en la rama
-`feat/sorteos-instagram`, sin pasar a develop.** Migración `d6f8b0c2e4a7`.
+29095308580172212, ver el plan). **En develop y staging desde el
+2026-12-18** (`c1fc361a`). Migración `d6f8b0c2e4a7`.
 
 - **Campañas → Sorteos** (solo administradores): se elige una publicación de
   la cuenta (también las que no salieron de AloStudio), premio, bases con la
@@ -3023,8 +3023,10 @@ Solo por Instagram: Meta no los permite por WhatsApp en Uruguay (caso
 - El privado queda en la Bandeja como los de las respuestas automáticas. Meta
   acepta uno por comentario y hasta 7 días: si la publicación tiene una
   respuesta automática por privado, ese comentario ya lo gastó.
-- **Falta:** probarlo con Meta real en una cuenta de prueba, herramientas del
-  MCP y, antes de ofrecerlo, confirmar con Loterías o un abogado.
+- **Probado con Meta real, solo lectura:** publicaciones y comentarios de las
+  cuentas de la Demo, por los dos tipos de conexión.
+- **Falta:** un sorteo completo con Meta real (respuesta pública y privado),
+  ver la pantalla con sesión en staging, herramientas del MCP y, antes de ofrecerlo, confirmar con Loterías o un abogado.
 
 ## F21. Mensajes especiales de Instagram (agente B)
 
