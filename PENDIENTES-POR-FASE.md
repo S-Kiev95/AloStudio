@@ -77,6 +77,13 @@ el estado y lo que queda.
 > de encuestas y formularios (`b78e8730` en `release/ctc-completo`; develop
 > `6d36f347`). Solo panel, compilado en `~/build-completo`; el anterior quedó
 > en `frontend/.next-previa`.
+> **2026-12-18 (con el OK del dueño):** en CTC, el agente de IA que busca en
+> los documentos antes de decir que no y las varias bases de conocimiento,
+> con el arreglo de la primera subida (`9b0da90b` en `release/ctc-completo`;
+> develop `2e07c23f`). Migración `c4e6a8b0d2f3` con respaldo
+> `~/backups/alostudio-antes-varias-bases-20261218-2216.dump`; CTC no tenía
+> documentos, así que todavía no hay bases. Panel compilado en
+> `~/build-completo`; el anterior quedó en `frontend/.next-previa`.
 
 ## Reparto entre los dos agentes
 
@@ -2490,7 +2497,8 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   mismo en la IA de voz (`app/domains/calls/voice.py`). Probado en el chat
   web de prueba de staging: «tienen provoleta?» → «Sí, tenemos provoleta a
   la parrilla por $420.» y «¿cuánto sale la entraña?» → «La entraña sale
-  $980.», sin nombrar el documento. Falta main y CTC.
+  $980.», sin nombrar el documento. En main (`2f719ce7`) y en CTC
+  (`9b0da90b`) desde el 2026-12-18.
 - **Pedido del dueño (2026-12-18):** armar varias bases para distintos
   públicos (todos, clientes, equipo…), y que cada bot use solo las suyas.
 - **Cómo quedó (rama `feat/f19-varias-bases`):**
@@ -2550,12 +2558,16 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   «Probar la búsqueda» como cualquier cliente trae «precios» con la
   provoleta y no el menú interno; y el bot muestra «Base de conocimiento:
   todas las bases» (se miró sin guardar).
-- **Arreglo de la primera subida (2026-12-18, rama `fix/f19-primera-subida`):**
+- **Arreglo de la primera subida (2026-12-18, en develop, staging y CTC desde `2e07c23f`):**
   en una cuenta sin bases (CTC, por ejemplo), al subir el primer documento
   aparecía «General», el formulario se rearmaba y el aviso «Subido…» se iba
   enseguida. Ahora el formulario cambia solo al elegir otra base. Tests del
   caso sin bases y de la primera subida.
-- **Falta:** main y CTC, cuando se pida.
+- **En main desde el 2026-12-18** (`2f719ce7`, sin el arreglo de la primera
+  subida) **y en CTC** (`9b0da90b` en `release/ctc-completo`, con todo; ver
+  la nota de CTC al principio). CTC no tenía documentos: la primera base
+  («General») se crea con el primer documento, o antes con «Nueva base».
+- **Falta:** el arreglo de la primera subida en main.
 
 ## F13. Multi-idioma
 
