@@ -798,6 +798,25 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
     (lista vigente en la sección 5 de la política). **Uruguay no está: por
     ahora no se pueden hacer sorteos por WhatsApp para usuarios de Uruguay.**
     La consulta no cubrió Instagram.
+  - **Decisión del dueño (2026-12-18): sorteos solo por Instagram.** Nada de
+    WhatsApp: ni anunciarlos, ni participar, ni avisar al ganador. Tampoco
+    participar por completar una encuesta o un formulario de WhatsApp.
+    Propuesta, sin empezar:
+    1. Crear el sorteo sobre una publicación propia, con premio, fecha de
+       cierre, bases y condiciones (con la aclaración de que Instagram no lo
+       patrocina) y, si se quiere, una palabra que el comentario debe tener.
+    2. Al cerrar, pedir a Meta todos los comentarios (no alcanza con los que
+       llegaron por webhook) y contar una participación por persona, sin la
+       cuenta propia.
+    3. Elegir al azar ganador y suplentes, y guardar lista, semilla y hora.
+    4. Una persona confirma al ganador; recién ahí se le responde el
+       comentario y se le escribe por privado. Meta acepta un solo privado por
+       comentario y hasta 7 días después: si pasó más, solo queda responder
+       en público.
+    Ya existe: leer y responder comentarios (`instagram/comments_client.py`)
+    y el mensaje privado a quien comenta (`send_private_reply_instagram`).
+    Antes de ofrecerlo a clientes: confirmar con Loterías o un abogado que
+    un sorteo gratuito no necesita autorización en Uruguay.
 - **Orden sugerido:** encuestas con botones → reporte de respuestas →
   Flows → sorteos.
 
