@@ -15,6 +15,7 @@ export function CrmTabs({ accountId }: { accountId: string }) {
     { href: `/accounts/${accountId}/quotes`, label: t("quotes.pageTitle") },
     { href: `/accounts/${accountId}/collections`, label: t("collections.pageTitle") },
     { href: `/accounts/${accountId}/tasks`, label: t("activities.pageTitle") },
+    { href: `/accounts/${accountId}/complaints`, label: t("complaints.pageTitle") },
     { href: `/accounts/${accountId}/products`, label: t("crm.products") },
     { href: `/accounts/${accountId}/agenda`, label: t("crm.agenda") },
   ];

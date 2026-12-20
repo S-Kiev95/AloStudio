@@ -75,6 +75,9 @@ NOTIFICATION_TYPE_SCHEDULED_MESSAGE_FAILED = 14
 # the portfolio's daily limit, or whether it can send); actor ``Inbox``,
 # ``meta.kind`` says which (``quality_down``, ``limit_up``, ``send_blocked``…).
 NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH = 15
+# AloStudio: the AI took a complaint (CRM → Reclamos); actor ``Complaint``,
+# ``meta.title`` is its code and subject.
+NOTIFICATION_TYPE_COMPLAINT_CREATED = 16
 
 _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_CONVERSATION_CREATION: "conversation_creation",
@@ -92,6 +95,7 @@ _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_DATA_EXPORT: "data_export",
     NOTIFICATION_TYPE_SCHEDULED_MESSAGE_FAILED: "scheduled_message_failed",
     NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH: "whatsapp_number_health",
+    NOTIFICATION_TYPE_COMPLAINT_CREATED: "complaint_created",
 }
 _NOTIFICATION_TYPE_STR_TO_INT: dict[str, int] = {
     v: k for k, v in _NOTIFICATION_TYPE_INT_TO_STR.items()
@@ -275,6 +279,7 @@ __all__ = [
     "NOTIFICATION_SUBSCRIPTION_BROWSER_PUSH",
     "NOTIFICATION_SUBSCRIPTION_FCM",
     "NOTIFICATION_TYPE_ASSIGNED_CONVERSATION_NEW_MESSAGE",
+    "NOTIFICATION_TYPE_COMPLAINT_CREATED",
     "NOTIFICATION_TYPE_CONVERSATION_ASSIGNMENT",
     "NOTIFICATION_TYPE_CONVERSATION_BOT_HANDOFF",
     "NOTIFICATION_TYPE_CONVERSATION_CREATION",

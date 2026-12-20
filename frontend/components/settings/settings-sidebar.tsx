@@ -75,6 +75,7 @@ export const SETTINGS_ITEMS: SettingsItem[] = [
   { segment: "lifecycle", label: "settings.items.lifecycle", milestone: "F17", done: true, group: "crm" },
   { segment: "custom_attributes", label: "settings.items.custom_attributes", milestone: "F.9d", done: true, group: "crm" },
   { segment: "conversions", label: "settings.items.conversions", milestone: "F17", done: true, group: "crm" },
+  { segment: "complaints", label: "settings.items.complaints", milestone: "Reclamos", done: true, group: "crm" },
   // Publicación
   { segment: "signatures", label: "settings.items.signatures", milestone: "F.7", done: true, group: "publishing" },
   { segment: "sets", label: "settings.items.sets", milestone: "F.7", done: true, group: "publishing" },

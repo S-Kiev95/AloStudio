@@ -69,7 +69,10 @@ function toastNotification(msg: CableMessage, accountId: string, t: T) {
   const displayId = n.primary_actor?.display_id;
   pushLiveToast({
     id: `notification-${n.id}`,
-    inboxId: n.primary_actor?.inbox_id ?? null,
+    // A complaint has no conversation actor: its inbox comes in ``meta``.
+    inboxId:
+      n.primary_actor?.inbox_id ??
+      (typeof n.meta?.inbox_id === "number" ? n.meta.inbox_id : null),
     title: t(notificationLabelKey(n)),
     description:
       notificationDetail(n, t) ??
