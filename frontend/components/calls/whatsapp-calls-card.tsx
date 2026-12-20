@@ -170,6 +170,7 @@ export function WhatsappCallsCard({
   const capturing = form.record || form.transcribe;
   const aiAvailable = settings.data?.ai_available === true;
   const aiOn = form.ai_mode !== "off";
+  const voicemailSeconds = settings.data?.voicemail_seconds ?? null;
   const voices = settings.data?.ai_voices ?? [];
 
   async function submit() {
@@ -309,6 +310,13 @@ export function WhatsappCallsCard({
                     {t("calls.settings.aiHoursHint")}
                   </p>
                 ) : null}
+                {aiOn && voicemailSeconds !== null ? (
+                  <p role="status" className="text-xs text-warning">
+                    {t(saved ? "calls.settings.aiVoicemailStays" : "calls.settings.aiVoicemail", {
+                      seconds: voicemailSeconds,
+                    })}
+                  </p>
+                ) : null}
               </div>
               {aiAvailable && aiOn ? (
                 <>
@@ -340,6 +348,9 @@ export function WhatsappCallsCard({
                     <p className="text-xs text-fg-muted">
                       {t("calls.settings.aiInstructionsHint")}
                     </p>
+                    {settings.data?.ai_meta_agent ? (
+                      <p className="text-xs text-fg-muted">{t("calls.settings.aiMetaAgent")}</p>
+                    ) : null}
                   </div>
                   <Toggle
                     checked={form.ai_transfer}

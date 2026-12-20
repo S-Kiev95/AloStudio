@@ -898,6 +898,33 @@ def _all_week() -> list[dict[str, str]]:
     return [{"day_of_week": d, "open_time": "0000", "close_time": "2359"} for d in _DAYS]
 
 
+def _voicemail_seconds(calling: dict[str, Any]) -> int | None:
+    """After how long ringing WhatsApp's own voicemail answers the calls,
+    ``None`` when it doesn't."""
+    voicemail = calling.get("voicemail")
+    if not isinstance(voicemail, dict) or voicemail.get("status") != "ENABLED":
+        return None
+    if "TIMEOUT" not in (voicemail.get("triggers") or []):
+        return None
+    audio = voicemail.get("audio")
+    default = audio.get("default") if isinstance(audio, dict) else None
+    seconds = default.get("timeout_seconds") if isinstance(default, dict) else None
+    return seconds if isinstance(seconds, int) else None
+
+
+async def stop_voicemail(channel: WhatsappChannel) -> bool:
+    """Turn off WhatsApp's voicemail, which answers in the voice AI's place.
+    ``False`` when Meta refuses."""
+    try:
+        await _graph(
+            channel, "POST", "settings", json={"calling": {"voicemail": {"status": "DISABLED"}}}
+        )
+    except CallError as exc:
+        log.warning("calls.whatsapp.voicemail_stays channel_id=%s error=%s", channel.id, exc.code)
+        return False
+    return True
+
+
 async def read_settings(channel: WhatsappChannel) -> dict[str, Any]:
     """The call settings Meta has for the number."""
     body = await _graph(channel, "GET", "settings")
@@ -911,6 +938,7 @@ async def read_settings(channel: WhatsappChannel) -> dict[str, Any]:
         "call_icon_visible": calling.get("call_icon_visibility") != "DISABLE_ALL",
         "callback_requests": calling.get("callback_permission_status") == "ENABLED",
         "business_hours": hours.get("status") == "ENABLED",
+        "voicemail_seconds": _voicemail_seconds(calling),
         "restrictions": (
             restrictions.get("restrictions_list")
             if isinstance(restrictions, dict)
@@ -965,5 +993,6 @@ __all__ = [
     "retry_pending_media",
     "save_settings",
     "start_call",
+    "stop_voicemail",
     "terminate",
 ]
