@@ -234,6 +234,60 @@ describe("WhatsappCallsCard", () => {
     });
   });
 
+  const withAi = {
+    ...off,
+    enabled: true,
+    ai_available: true,
+    ai_greeting: "",
+    ai_instructions: "",
+    ai_voice: "Charon",
+    ai_voices: ["Charon"],
+  };
+
+  it("says saving with the AI on turns WhatsApp's voicemail off", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({ ...withAi, ai_mode: "off", voicemail_seconds: 10 }),
+      ),
+      http.put("*/calls/settings/3", () =>
+        HttpResponse.json({ ...withAi, ai_mode: "always", voicemail_seconds: null }),
+      ),
+    );
+    renderCard();
+    const mode = await screen.findByLabelText("Atiende");
+    expect(screen.queryByText(/buzón de voz/)).not.toBeInTheDocument();
+    fireEvent.change(mode, { target: { value: "always" } });
+    expect(screen.getByText(/contesta a los 10 segundos, antes que la IA/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(screen.queryByText(/buzón de voz/)).not.toBeInTheDocument();
+  });
+
+  it("says so when Meta keeps the voicemail on", async () => {
+    const kept = { ...withAi, ai_mode: "always", voicemail_seconds: 10 };
+    server.use(
+      http.get("*/calls/settings/3", () => HttpResponse.json(kept)),
+      http.put("*/calls/settings/3", () => HttpResponse.json(kept)),
+    );
+    renderCard();
+    expect(await screen.findByText(/Al guardar con la IA prendida, se apaga/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText(/Meta no dejó apagar el buzón de voz/)).toBeInTheDocument();
+  });
+
+  it("says when the AI also uses what Meta's agent was taught", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({ ...withAi, ai_mode: "always", ai_meta_agent: true }),
+      ),
+    );
+    renderCard();
+    expect(
+      await screen.findByText(/lo que le cargaste al agente de IA de Meta de este número/),
+    ).toBeInTheDocument();
+  });
+
   it("explains when the inbox is not a WhatsApp Cloud number", async () => {
     server.use(
       http.get("*/calls/settings/3", () =>

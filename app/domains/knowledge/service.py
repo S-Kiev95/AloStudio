@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -1200,6 +1201,39 @@ async def any_for_customer(
 # A model reads a few pieces, each cut short enough that they fit together.
 FOR_MODEL_RESULTS = 4
 FOR_MODEL_CHARS = 1400
+# What it reads before the first word that matched: the start of the sentence
+# or of the row.
+_PART_BEFORE = 200
+
+
+def part_for_model(content: str, q: str, size: int = FOR_MODEL_CHARS) -> str:
+    """The stretch of a piece with most of the question's words, the rarer
+    in the piece the better. A piece is almost three times longer than what
+    the model reads: the price it was found for may be rows below its start."""
+    if len(content) <= size:
+        return content
+    # One character for each one, so the places are the ones in ``content``.
+    plain = "".join(unicodedata.normalize("NFD", c)[0].lower()[0] for c in content)
+    asked = "".join(unicodedata.normalize("NFD", c)[0].lower()[0] for c in q)
+    found: list[tuple[int, str, float]] = []
+    for word in dict.fromkeys(_WORD.findall(asked)):
+        # Without its ending («cuotas» finds «cuota»); a short word, whole.
+        shape = rf"\b{word}\b" if len(word) < 5 else rf"\b{word[: max(4, len(word) - 2)]}"
+        places = [m.start() for m in re.finditer(shape, plain)]
+        found += [(place, word, 1 / len(places)) for place in places]
+    start, best = 0, 0.0
+    for place, _, _ in sorted(found):
+        at = max(0, place - _PART_BEFORE)
+        # The answer comes after the words: they count in the first half.
+        score = sum({word: w for p, word, w in found if at <= p < at + size // 2}.values())
+        if score > best:
+            start, best = min(at, len(content) - size), score
+    end = start + size
+    if start:
+        start = content.find(" ", start, end) + 1 or start
+    if end < len(content):
+        end = max(content.rfind(" ", start, end), start + 1)
+    return ("… " if start else "") + content[start:end] + (" …" if end < len(content) else "")
 
 
 async def search_for_model(
@@ -1215,7 +1249,7 @@ async def search_for_model(
             {
                 "document": r["title"],
                 "where": r["source"],
-                "text": r["content"][:FOR_MODEL_CHARS],
+                "text": part_for_model(r["content"], q),
             }
             for r in found
         ]
@@ -1312,6 +1346,7 @@ __all__ = [
     "list_documents",
     "mark_unreadable",
     "max_bytes",
+    "part_for_model",
     "pending_ids",
     "process_document",
     "queries_of",

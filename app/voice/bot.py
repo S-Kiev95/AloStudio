@@ -326,6 +326,7 @@ async def start_call(
     model: str,
     on_done: Callable[[], Any],
     tools: list[dict[str, Any]] | None = None,
+    can_hand_off: bool = True,
 ) -> VoiceCall:
     """Answer Meta's offer and start talking once the audio connects."""
     connection = SmallWebRTCConnection(ICE_SERVERS)
@@ -346,7 +347,7 @@ async def start_call(
             system_instruction=instructions,
             max_tokens=MAX_REPLY_TOKENS,
         ),
-        tools=ToolsSchema(standard_tools=[HANDOFF, HANGUP, *extra]),
+        tools=ToolsSchema(standard_tools=[*([HANDOFF] if can_hand_off else []), HANGUP, *extra]),
     )
     context = LLMContext(messages=[{"role": "user", "content": _kickoff(opening)}])
     aggregators = LLMContextAggregatorPair(context)
@@ -522,7 +523,11 @@ async def start_call(
                     provider_call_id=provider_call_id,
                     email=email,
                 )
-            if not call.handed_off and calls_voice.promised_a_person(notes.segments):
+            if (
+                can_hand_off
+                and not call.handed_off
+                and calls_voice.promised_a_person(notes.segments)
+            ):
                 # It told the customer somebody will get in touch but never
                 # handed over: without this, nobody would know.
                 await _in_session(

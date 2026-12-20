@@ -1703,6 +1703,34 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
       entre el navegador del operador y el servidor (como Meta ya usa); sin
       TURN, una red que bloquee UDP no conecta. Si la conexión del operador
       falla antes de quedar en vivo, la llamada termina como perdida.
+  - **Paso 5, la voz con lo que sabe el agente de Meta — 2026-12-20 (rama
+    `feat/voz-datos-agente-meta`).** Al director de CTC le gustaron las
+    llamadas con IA y las quiere con la información que ya tiene su agente de
+    Meta. El dueño eligió Gemini y no la voz de Meta (Muse).
+    - En un número con el agente de Meta, la voz lee al empezar cada llamada
+      lo que le enseñaron: el negocio, las preguntas frecuentes y las
+      aptitudes activas de WhatsApp
+      (`app/domains/whatsapp/business_agent_knowledge.py`, con copia en Redis
+      por si Meta no contesta). El sitio web que lee el agente de Meta no se
+      puede traer por la API: va como documentos a la Base de conocimiento.
+    - **Las fechas las resuelve el código** (`app/domains/calls/notices.py`):
+      Gemini Live no las compara bien. Un cierre que ya terminó deja de
+      contar, y mientras rige uno que pide no derivar, la IA no recibe la
+      herramienta para pasar con una persona. Si la bandeja tiene horario,
+      también le dice si ahora está abierto; si no, la IA dice el horario y
+      nada más.
+    - **Buzón de voz de WhatsApp:** al guardar las llamadas con la IA
+      prendida se apaga, porque contestaría antes (en CTC, a los 10 s; la IA
+      atiende a los 9 s, o a los 25 si primero suena para las personas). Si
+      Meta no deja apagarlo, la tarjeta lo avisa. Probado solo con Meta
+      simulado: falta verlo en un número real.
+    - **También corrige a los otros agentes de IA:** de cada parte encontrada
+      en los documentos leían solo los primeros 1.400 caracteres, un tercio.
+      Ahora leen el tramo que responde la pregunta.
+    - Probado con los datos reales de CTC, los dos modelos de Gemini y tres
+      momentos (durante la licencia, el día que reabre y después), sin llamada
+      de por medio. `gemini-4-live` usa más los documentos que
+      `gemini-3.8-live`.
 
 ## Rendimiento del panel (auditoría del 2026-11-26)
 

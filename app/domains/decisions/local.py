@@ -37,7 +37,7 @@ CONTEXT_MAX = 2000
 REASON_KEY = "Motivo"
 
 _WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
-_MONTHS = (
+MONTHS = (
     "enero", "febrero", "marzo", "abril", "mayo", "junio",
     "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre",
 )
@@ -54,7 +54,7 @@ def model_name() -> str:
 
 
 def today_text(moment: datetime) -> str:
-    return f"{_WEEKDAYS[moment.weekday()]} {moment.day} de {_MONTHS[moment.month - 1]} de {moment.year}"
+    return f"{_WEEKDAYS[moment.weekday()]} {moment.day} de {MONTHS[moment.month - 1]} de {moment.year}"
 
 
 def _system(context: str, questions: dict[str, dict[str, Any]]) -> str:
