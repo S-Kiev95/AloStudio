@@ -409,6 +409,29 @@ async def test_without_complaints_the_voice_ai_hands_them_to_a_person(
     assert "register_complaint" not in sent["instructions"]
 
 
+async def test_with_a_free_gemini_key_a_person_takes_the_complaint(
+    db_session, seeded, voice_ready, queued, monkeypatch
+):
+    """A complaint needs who they are, and on Gemini's free tier the voice AI
+    gets no personal data: it hands the complaint to a person."""
+    monkeypatch.setattr(voice_ready, "voice_ai_no_personal_data", True)
+    await _allow(db_session, seeded)
+    await _taking(db_session, seeded["account"].id)
+    sent, _call_row = await _answered(db_session, seeded)
+
+    assert "register_complaint" not in [tool["name"] for tool in sent["tools"]]
+    assert "un reclamo" in sent["instructions"]
+    assert "register_complaint" not in sent["instructions"]
+    refused = await voice.run_tool(
+        db_session,
+        provider_call_id="wacid.ABC",
+        name="register_complaint",
+        arguments={"full_name": "Lucía Pereira", "subject": "Certificado", "detail": "No llegó."},
+    )
+    assert "no existe" in refused["error"]
+    assert await _complaints(db_session, seeded["account"].id) == []
+
+
 # ---------------------------------------------------------------------------
 # The AI's view (assessment)
 # ---------------------------------------------------------------------------
