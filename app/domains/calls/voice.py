@@ -330,7 +330,9 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
         return "not_ready"
     from app.domains.knowledge.service import any_for_customer
 
-    knowledge = await any_for_customer(session, call.account_id, call.contact_id)
+    knowledge = await any_for_customer(
+        session, call.account_id, call.contact_id, base_ids=base_ids(row)
+    )
     briefing = await build_instructions(session, call, row, knowledge=knowledge)
     spec = {
         # Agenda and CRM, as far as the inbox allows, and the documents for
@@ -512,7 +514,15 @@ def tool_config(row: CallInboxSettings) -> AiConfig:
         can_book=bool(row.ai_can_book),
         slot_minutes=slot_minutes(row),
         can_update_crm=bool(row.ai_can_update_crm),
+        knowledge_base_ids=base_ids(row),
     )
+
+
+def base_ids(row: CallInboxSettings) -> tuple[int, ...] | None:
+    """The knowledge bases this number's voice AI searches (F19), or None
+    for all the caller may read."""
+    raw = row.ai_knowledge_base_ids
+    return tuple(dict.fromkeys(raw)) if isinstance(raw, list) else None
 
 
 def tool_specs(row: CallInboxSettings, *, knowledge: bool = False) -> list[dict[str, Any]]:

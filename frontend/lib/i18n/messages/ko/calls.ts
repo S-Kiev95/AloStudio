@@ -36,6 +36,7 @@ export const calls: Strings<typeof es> = {
   unknownCaller: "알 수 없는 번호",
   metaDetail: "Meta 세부 정보 보기",
   problems: {
+    ai_knowledge_bases: "베이스는 최대 100개까지 선택할 수 있습니다.",
     no_phone: "이 연락처에는 WhatsApp 전화번호가 없습니다.",
     no_permission: "고객이 아직 전화를 허락하지 않았습니다.",
     limit: "지금은 WhatsApp에서 허용되지 않습니다. 요청 또는 통화 한도에 도달했습니다.",
@@ -141,6 +142,7 @@ export const calls: Strings<typeof es> = {
     aiTransfer: "상담원을 원하면 통화를 바로 연결",
     aiTransferHint: "영업시간에는 AI가 고객을 대기시키고 팀에 전화가 울립니다. 45초 안에 아무도 받지 않으면 다시 연락드린다고 안내하고 회신 대상으로 표시합니다.",
     aiToolsHint: "빠진 정보만 채우고, 한 일을 대화에 한 줄로 남깁니다.",
+    aiKnowledgeHint: "통화 AI가 검색하는 지식 베이스입니다. ‘모든 베이스’에는 나중에 만드는 것도 포함되며, 아무것도 선택하지 않으면 문서를 검색하지 않습니다.",
     aiCostHint: "AI와의 통화는 1분마다 계정의 AI 크레딧에서 차감됩니다.",
     title: "WhatsApp 통화",
     intro: "고객이 이 번호로 전화하면 팀은 컴퓨터 마이크로 대시보드에서 받습니다. 전화 받기는 무료입니다.",

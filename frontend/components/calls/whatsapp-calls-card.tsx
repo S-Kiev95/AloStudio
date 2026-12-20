@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SLOT_MINUTES } from "@/lib/api/agent-bots";
 import { usePlanAllows } from "@/lib/api/billing";
+import { useKnowledgeBases } from "@/lib/api/knowledge";
 import {
   AI_GREETING_MAX,
   AI_INSTRUCTIONS_MAX,
@@ -50,7 +51,11 @@ const EMPTY: Form = {
   ai_can_book: false,
   ai_slot_minutes: 60,
   ai_can_update_crm: false,
+  ai_knowledge_base_ids: null,
 };
+
+const CHECK =
+  "h-4 w-4 rounded border-glass accent-neon focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const AI_MODE_LABEL: Record<CallAiMode, MessageKey> = {
   off: "calls.settings.aiModeOff",
@@ -117,6 +122,7 @@ export function WhatsappCallsCard({
   const settings = useCallSettings(accountId, inboxId);
   const plan = usePlanAllows(accountId);
   const save = useSaveCallSettings(accountId, inboxId);
+  const bases = useKnowledgeBases(accountId);
   const [form, setForm] = useState<Form>(EMPTY);
   const [saved, setSaved] = useState(false);
 
@@ -142,12 +148,20 @@ export function WhatsappCallsCard({
       ai_can_book: data.ai_can_book ?? false,
       ai_slot_minutes: data.ai_slot_minutes ?? 60,
       ai_can_update_crm: data.ai_can_update_crm ?? false,
+      ai_knowledge_base_ids: Array.isArray(data.ai_knowledge_base_ids)
+        ? data.ai_knowledge_base_ids.filter((id): id is number => typeof id === "number")
+        : null,
     });
   }, [settings.data]);
 
   function toggle(key: Flag) {
     setSaved(false);
     setForm((f) => ({ ...f, [key]: !f[key] }));
+  }
+
+  function setBases(ids: number[] | null) {
+    setSaved(false);
+    setForm((f) => ({ ...f, ai_knowledge_base_ids: ids }));
   }
 
   function change(
@@ -188,6 +202,7 @@ export function WhatsappCallsCard({
       ai_can_book,
       ai_slot_minutes,
       ai_can_update_crm,
+      ai_knowledge_base_ids,
       ...number
     } = form;
     // Without the voice AI set up only "off" is accepted: anything else is left as it is.
@@ -201,6 +216,7 @@ export function WhatsappCallsCard({
           ai_can_book,
           ai_slot_minutes,
           ai_can_update_crm,
+          ai_knowledge_base_ids,
         }
       : ai_mode === "off"
         ? { ai_mode }
@@ -395,6 +411,54 @@ export function WhatsappCallsCard({
                     label={t("aiAgent.canUpdateCrm")}
                     hint={t("calls.settings.aiToolsHint")}
                   />
+                  {(bases.data ?? []).length > 0 ? (
+                    <fieldset className="space-y-2" disabled={!form.enabled}>
+                      <legend className="text-sm font-medium text-fg">{t("aiAgent.knowledgeBases")}</legend>
+                      <label className="flex items-center gap-2 text-sm text-fg">
+                        <input
+                          type="radio"
+                          name={`call-ai-knowledge-${inboxId}`}
+                          checked={form.ai_knowledge_base_ids === null}
+                          onChange={() => setBases(null)}
+                          className={CHECK}
+                        />
+                        {t("aiAgent.knowledgeAll")}
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-fg">
+                        <input
+                          type="radio"
+                          name={`call-ai-knowledge-${inboxId}`}
+                          checked={form.ai_knowledge_base_ids !== null}
+                          onChange={() => setBases(form.ai_knowledge_base_ids ?? [])}
+                          className={CHECK}
+                        />
+                        {t("aiAgent.knowledgeSome")}
+                      </label>
+                      {form.ai_knowledge_base_ids !== null ? (
+                        <div className="space-y-1.5 pl-6">
+                          {(bases.data ?? []).map((b) => {
+                            const chosen = form.ai_knowledge_base_ids ?? [];
+                            return (
+                              <label key={b.id} className="flex items-center gap-2 text-sm text-fg">
+                                <input
+                                  type="checkbox"
+                                  checked={chosen.includes(b.id)}
+                                  onChange={() =>
+                                    setBases(
+                                      chosen.includes(b.id) ? chosen.filter((id) => id !== b.id) : [...chosen, b.id],
+                                    )
+                                  }
+                                  className={CHECK}
+                                />
+                                {b.name}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                      <p className="text-xs text-fg-muted">{t("calls.settings.aiKnowledgeHint")}</p>
+                    </fieldset>
+                  ) : null}
                   <div className="space-y-1.5">
                     <Label htmlFor={`call-ai-voice-${inboxId}`}>{t("calls.settings.aiVoice")}</Label>
                     <Select

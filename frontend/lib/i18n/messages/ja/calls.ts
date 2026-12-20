@@ -36,6 +36,7 @@ export const calls: Strings<typeof es> = {
   unknownCaller: "不明な番号",
   metaDetail: "Metaの詳細を見る",
   problems: {
+    ai_knowledge_bases: "選べるベースは100個までです。",
     no_phone: "この連絡先にはWhatsAppの電話番号がありません。",
     no_permission: "顧客はまだ電話を許可していません。",
     limit: "現在WhatsAppで許可されていません。依頼または通話の上限に達しました。",
@@ -141,6 +142,7 @@ export const calls: Strings<typeof es> = {
     aiTransfer: "担当者を希望された場合、通話をそのまま転送する",
     aiTransferHint: "営業時間内は、AIがお客様を保留にしてチームに着信させます。45秒以内に誰も応答しなければ、折り返す旨を伝えて折り返し対象にします。",
     aiToolsHint: "足りない情報だけを補い、行ったことを会話に1行残します。",
+    aiKnowledgeHint: "通話のAIが検索するナレッジベース。「すべて」には後で作るものも含まれます。何も選ばないと文書を検索しません。",
     aiCostHint: "AIとの通話は1分ごとにアカウントのAIクレジットから差し引かれます。",
     title: "WhatsApp通話",
     intro: "顧客がこの番号に電話をかけ、チームはパソコンのマイクを使ってダッシュボードから応答します。着信は無料です。",
