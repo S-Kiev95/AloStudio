@@ -343,3 +343,24 @@ async def test_messages_without_a_provider_id_are_not_deduplicated(db_session):
         )
     ).all()
     assert len(msgs) == 2
+
+
+@pytest.mark.parametrize("mid", [MID, None])
+async def test_recording_the_reply_does_not_send_it_again(db_session, monkeypatch, mid):
+    """It already went out as a reply to the comment: a second send reached
+    the person twice, or marked the message as failed."""
+    sends = []
+
+    async def send(*args, **kwargs):
+        sends.append(kwargs)
+
+    monkeypatch.setattr(
+        "app.domains.instagram.sender.send_text_message_instagram", send
+    )
+    _owner, _inbox, channel, comment = await _seed(
+        db_session, "-once", ig_id="IGREC10"
+    )
+    conversation = await _record(db_session, comment=comment, channel=channel, mid=mid)
+
+    assert conversation is not None
+    assert sends == []
