@@ -206,6 +206,8 @@ async def record_private_reply(
                     # from an agent's reply instead of crediting a human.
                     content_attributes={
                         "automation": "instagram_comment_autoreply",
+                        # Already sent: create_message must not send it again.
+                        "external_echo": True,
                         "instagram_comment_id": comment.ig_comment_id,
                     },
                 ),
