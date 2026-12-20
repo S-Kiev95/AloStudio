@@ -27,6 +27,7 @@ can make it say it.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import unicodedata
@@ -92,7 +93,12 @@ TO_MEDIA = "media"
 # text)`` pieces and its length in seconds (``app.workers.transcription``).
 Hear = Callable[[bytes], Awaitable[tuple[list[tuple[float, str]], float]]]
 TITLE_MAX = 255
-EMBED_BATCH = 4  # what the embedding service takes at once
+# A piece at a time, from one job at a time: a long one takes a small server
+# 10 s, and four in a request ran out its 15 s, so none was ever saved (CTC,
+# 2026-12-20). What a run leaves, the next one does two minutes later.
+EMBED_SECONDS = 60.0
+EMBED_PER_RUN = 10
+_embedding = asyncio.Lock()
 SEARCH_LIMIT = 8
 # The searches shown for a document in Ajustes.
 QUERIES_SHOWN = 50
@@ -1038,9 +1044,9 @@ async def _later(session: AsyncSession, document: KnowledgeDocument, exc: Except
     return STATUS_PENDING
 
 
-async def embed_missing(session: AsyncSession, *, limit: int = 40) -> int:
-    """Vectors for pieces read while the embedding service was down.
-    Returns how many got one."""
+async def embed_missing(session: AsyncSession, *, limit: int = EMBED_PER_RUN) -> int:
+    """Vectors for the pieces left without one: the embedding service was
+    down, or the document was long. Returns how many got one."""
     if not gemma_enabled():
         return 0
     rows = (
@@ -1056,39 +1062,36 @@ async def embed_missing(session: AsyncSession, *, limit: int = 40) -> int:
         )
     ).all()
     done = 0
-    for start in range(0, len(rows), EMBED_BATCH):
-        batch = rows[start : start + EMBED_BATCH]
+    for chunk, title in rows:
         try:
-            vectors = await embed_gemma(
-                [chunk.content for chunk, _ in batch],
-                task=TASK_DOCUMENT,
-                titles=[title for _, title in batch],
-            )
+            chunk.embedding = await _vector(title, chunk.content)
         except EmbeddingServiceError as exc:
             log.warning("knowledge.embed_missing.unavailable err=%s", exc)
             break
-        for (chunk, _), vector in zip(batch, vectors, strict=True):
-            chunk.embedding = vector
-            session.add(chunk)
-            done += 1
+        session.add(chunk)
         await session.commit()
+        done += 1
     return done
 
 
+async def _vector(title: str, text: str) -> list[float]:
+    async with _embedding:
+        found = await embed_gemma([text], task=TASK_DOCUMENT, titles=[title], seconds=EMBED_SECONDS)
+    return found[0]
+
+
 async def _vectors(title: str, texts: list[str]) -> list[list[float] | None]:
-    """A vector per piece, or None for all when the local model is not set
-    up or does not answer: the words still find them."""
-    if not texts or not gemma_enabled():
-        return [None] * len(texts)
+    """A vector for each of the first pieces and None for the rest, or for
+    all when the local model is not set up or does not answer: the words
+    still find them, and :func:`embed_missing` goes on with them."""
     out: list[list[float] | None] = []
-    try:
-        for start in range(0, len(texts), EMBED_BATCH):
-            batch = texts[start : start + EMBED_BATCH]
-            out.extend(await embed_gemma(batch, task=TASK_DOCUMENT, titles=[title] * len(batch)))
-    except EmbeddingServiceError as exc:
-        log.warning("knowledge.embed_failed err=%s", exc)
-        return [None] * len(texts)
-    return out
+    if gemma_enabled():
+        try:
+            for text in texts[:EMBED_PER_RUN]:
+                out.append(await _vector(title, text))
+        except EmbeddingServiceError as exc:
+            log.warning("knowledge.embed_failed err=%s", exc)
+    return out + [None] * (len(texts) - len(out))
 
 
 # ---------------------------------------------------------------------------
