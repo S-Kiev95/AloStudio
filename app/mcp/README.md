@@ -96,6 +96,19 @@ Links between pieces and products by name and SKU, no AI
 (`app/domains/knowledge_graph/`), rebuilt by the 5-minute tick when an
 account's products or documents change.
 
+### Complaints (reclamos)
+
+  * `list_complaints(status?, query?, contact_id?, page?)` — read; the
+    complaints the AI took in the chat and in calls (CRM → Reclamos), newest
+    first, 25 a page, with how many there are in each status.
+  * `get_complaint(number)` — read; one by its number (`R-0007` or `7`).
+
+Each one has who the customer said they are, whether that matches their
+contact card (`identity`), the AI's view of whether it falls within the
+business's rules (`assessment`) and a person's review. The administrators
+see all of them, the others the ones of their inboxes. Reviewing is done in
+the panel.
+
 ### Code graph (`code_graph_*`) — super admin only (F12)
 
 A graph of AloStudio's own code, so an agent can learn how the app works

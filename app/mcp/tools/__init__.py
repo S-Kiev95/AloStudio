@@ -19,6 +19,7 @@ def register_all(mcp: FastMCP) -> None:
     from app.mcp.tools.campaigns import register as register_campaigns
     from app.mcp.tools.code_graph import register as register_code_graph
     from app.mcp.tools.companies import register as register_companies
+    from app.mcp.tools.complaints import register as register_complaints
     from app.mcp.tools.contacts import register as register_contacts
     from app.mcp.tools.conversations import register as register_conversations
     from app.mcp.tools.crm import register as register_crm
@@ -46,6 +47,7 @@ def register_all(mcp: FastMCP) -> None:
     register_crm(mcp)
     register_billing(mcp)
     register_companies(mcp)
+    register_complaints(mcp)
     register_knowledge(mcp)
     register_knowledge_graph(mcp)
     register_code_graph(mcp)

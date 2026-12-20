@@ -104,6 +104,10 @@ En CRM → Agenda se ven las citas en un calendario. Nueva cita agenda una con u
 pantallas: tareas
 En CRM → Tareas, Crear tarea agrega una con fecha y responsable. Cuando vence y no está hecha, su responsable recibe un aviso.
 
+## Reclamos
+pantallas: reclamos, ajustes_reclamos
+Con Ajustes → Reclamos activado, la IA del chat y la de las llamadas toman los reclamos en vez de pasarlos a una persona. Primero piden el nombre completo y el dato que elijas (cédula, número de socio…): sin eso no registran el reclamo. Le dan al cliente un número (R-0001), no prometen nada y avisan a quienes ven esa bandeja. En CRM → Reclamos ves quién dijo ser y si coincide con su ficha, y lo que opina la IA según las reglas que escribiste en Ajustes y los documentos de la base de conocimiento. Una persona marca si es quien dice ser, cambia el estado (en revisión, resuelto, no corresponde, rechazado por no identificarse) y deja notas. Si ya habías guardado tus notificaciones, tildá «Nuevo reclamo para revisar» en Ajustes → Notificaciones para recibirlo por correo o en el celular.
+
 ## Oportunidades
 pantallas: oportunidades
 En CRM → Oportunidades se siguen las ventas posibles por etapa. Crear oportunidad agrega una.

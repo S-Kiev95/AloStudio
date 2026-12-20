@@ -43,6 +43,7 @@ from app.domains.calls.router import router as calls_router
 from app.domains.campaigns.router import router as campaigns_router
 from app.domains.canned_responses.router import router as canned_responses_router
 from app.domains.closing.router import router as closing_router
+from app.domains.complaints.router import router as complaints_router
 from app.domains.contacts.router import actions_router as contact_actions_router
 from app.domains.contacts.router import router as contacts_router
 from app.domains.conversations.attachments_router import (
@@ -398,6 +399,7 @@ def create_app() -> FastAPI:
     app.include_router(decisions_router)
     # Why conversations close: categories and notes (F17).
     app.include_router(closing_router)
+    app.include_router(complaints_router)
     # Each agent's Agenda in their Google Calendar (F17).
     app.include_router(google_calendar_router)
     # F12, the data graph: how contacts, products, campaigns… are related.

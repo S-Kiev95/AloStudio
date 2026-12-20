@@ -52,6 +52,7 @@ const PRICING_TYPE_KEYS = new Set([
 const PURPOSE_KEYS = new Set([
   "help_assistant",
   "call_summary",
+  "complaint_assessment",
   "agent",
   "ai_agent",
   "voice_call",

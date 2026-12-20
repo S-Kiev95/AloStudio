@@ -733,6 +733,8 @@ async def test_ai_bots_from_the_api(client, db_session):
         "can_book": False,
         "slot_minutes": 60,
         "can_update_crm": False,
+        # Every knowledge base of the account (F19).
+        "knowledge_base_ids": None,
     }
     bad_slot = await client.patch(
         f"{base}/{body['id']}", headers=headers, json={"bot_config": {"slot_minutes": 7}}
