@@ -36,6 +36,7 @@ export const calls: Strings<typeof es> = {
   unknownCaller: "Unbekannte Nummer",
   metaDetail: "Details von Meta anzeigen",
   problems: {
+    ai_knowledge_bases: "Du kannst bis zu 100 Wissensbasen wählen.",
     no_phone: "Der Kontakt hat keine WhatsApp-Telefonnummer.",
     no_permission: "Der Kunde hat Anrufen noch nicht zugestimmt.",
     limit: "WhatsApp lässt es gerade nicht zu: Ein Anfrage- oder Anruflimit wurde erreicht.",
@@ -141,6 +142,7 @@ export const calls: Strings<typeof es> = {
     aiTransfer: "Wenn nach einer Person gefragt wird, den Anruf live durchstellen",
     aiTransferHint: "Während der Geschäftszeiten hält die KI den Kunden in der Warteschleife und es klingelt beim Team. Nimmt innerhalb von 45 Sekunden niemand ab, erfährt er, dass zurückgerufen wird, und der Anruf wird zum Rückruf markiert.",
     aiToolsHint: "Sie ergänzt nur, was fehlt, und vermerkt im Gespräch, was sie getan hat.",
+    aiKnowledgeHint: "In welchen Wissensbasen die KI der Anrufe sucht. „Alle“ schließt später erstellte ein; wenn du keine markierst, sucht sie nicht in Dokumenten.",
     aiCostHint: "Jede Minute mit der KI wird von den KI-Guthaben des Kontos abgezogen.",
     title: "WhatsApp-Anrufe",
     intro: "Kundinnen und Kunden rufen die Nummer an, das Team nimmt im Dashboard mit dem Mikrofon des Computers an. Anrufe empfangen ist kostenlos.",

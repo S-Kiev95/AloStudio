@@ -2613,6 +2613,15 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   la nota de CTC al principio). CTC no tenía documentos: la primera base
   («General») se crea con el primer documento, o antes con «Nueva base».
 - **Falta:** el arreglo de la primera subida en main.
+- **Las bases de la IA de voz (2026-12-20, rama `feat/voz-bases`, en código
+  del agente A: `app/domains/calls/voice.py`, `router.py` y `models.py`):**
+  cada bandeja de WhatsApp elige, en Llamadas → Base de conocimiento, si la
+  IA de voz busca en todas las bases o solo en algunas, como un bot de chat.
+  Campo `call_inbox_settings.ai_knowledge_base_ids` (null: todas; lista
+  vacía: ninguna), migración `e8a0c2d4f6b9`. En la API, sin el campo no
+  cambia y con null vuelve a todas; hasta 100 bases. Tests unitarios y del
+  panel; los de integración no se corrieron (Docker apagado). Falta:
+  desplegar y probarlo en staging con una llamada real.
 
 ## F13. Multi-idioma
 

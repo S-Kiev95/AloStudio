@@ -33,6 +33,7 @@ export const calls = {
   unknownCaller: "Número desconocido",
   metaDetail: "Ver detalle de Meta",
   problems: {
+    ai_knowledge_bases: "Se pueden elegir hasta 100 bases.",
     no_phone: "El contacto no tiene un teléfono de WhatsApp.",
     no_permission: "El cliente todavía no aceptó que lo llamen.",
     limit: "WhatsApp no lo permite ahora: se llegó a un límite de pedidos o de llamadas.",
@@ -138,6 +139,7 @@ export const calls = {
     aiTransfer: "Si piden una persona, pasar la llamada en vivo",
     aiTransferHint: "Dentro del horario de atención, la IA deja al cliente en espera y suena para el equipo. Si nadie atiende en 45 segundos, le avisa que lo llaman y la marca para devolver.",
     aiToolsHint: "Solo completa lo que falta y deja una línea en la conversación con lo que hizo.",
+    aiKnowledgeHint: "En qué bases busca la IA de las llamadas. «Todas» incluye las que crees después; si no marcás ninguna, no busca en documentos.",
     aiCostHint: "Cada minuto con la IA se descuenta de los créditos de IA de la cuenta.",
     title: "Llamadas de WhatsApp",
     intro: "Los clientes llaman al número y el equipo atiende desde el panel, con el micrófono de la computadora. Recibir llamadas es gratis.",
