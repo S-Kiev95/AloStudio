@@ -258,7 +258,7 @@ anota en esta sección y lo decide el dueño.
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Rutas y páginas legales verificadas el 2026-12-13 en `https://alostudio.sideradev.com` (nginx del VPS de staging): `/mcp` da 401 con `WWW-Authenticate` que apunta a `/.well-known/oauth-protected-resource/mcp`, la metadata RFC 8414 y 9728 responde con ese dominio, el registro dinámico creó un cliente («Prueba F4 (Claude, borrar)», con la vuelta de claude.ai) y `/oauth/authorize` abre; `/privacidad` y `/terminos` ya tienen las secciones de asistentes externos, MCP y OAuth (10/12). En `vmi3426238.tail34088e.ts.net` falta `/oauth/register`, pero los clientes usan el dominio de la metadata. Conectado de verdad el 2026-12-13 desde Claude (conector personalizado «Sideradev MCP» con `https://alostudio.sideradev.com/mcp`, autorizado por el dueño en Demo Co con permiso de escritura): `whoami`, `list_surveys`, `get_survey_stats` y `search_alostudio_help` respondieron con los datos reales. Detalle: la guía de ayuda no tiene una sección de encuestas y formularios (solo encuentra la pantalla Encuestas). Falta enviar a directorios (**más adelante**, dueño 2026-12-01) |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): probados con un chat real el 2026-12-13 (bandeja 1 de staging, celular del dueño): el worker lo mandó al minuto programado y llegó al celular. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en develop y staging (2026-12-09, merge `a6cc28d`): falta ver la pausa con un envío real |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
-| F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). En CTC falta activar las llamadas en el número y suscribir el webhook `calls`. Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **Llamadas de CTC en pausa (dueño, 2026-12-04):** se ofrecieron pero CTC no las pidió |
+| F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **IA de voz en CTC (la pidió el director, 2026-12-20):** instalada con la IA apagada. Para que entren las llamadas falta, en Meta, pasar «Llamadas con clientes» del enrutamiento a CTC Salto y sumar `calls` al webhook de la app, y la clave de Gemini (paso 5 del agente de voz) |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
@@ -1075,7 +1075,8 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
 - Corre en el worker (`all_to_ai_task`), una transacción por conversación, con
   el avance en Redis. Si Meta rechaza 10 seguidas, corta; lo que falla sigue
   con el equipo.
-- **CTC, hasta que reabra (el dueño cree que el 2027-01-20):** la espera para
+- **CTC, hasta que reabra (su agente de Meta dice el 2027-01-18; el dueño creía
+  que el 20):** la espera para
   que la IA recupere un chat derivado está en 1 hora
   (`meta_business_agent_return_after_idle_hours`). **Al reabrir, volver a 24.**
   No se puede cambiar desde la interfaz.
@@ -1722,8 +1723,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     - **Buzón de voz de WhatsApp:** al guardar las llamadas con la IA
       prendida se apaga, porque contestaría antes (en CTC, a los 10 s; la IA
       atiende a los 9 s, o a los 25 si primero suena para las personas). Si
-      Meta no deja apagarlo, la tarjeta lo avisa. Probado solo con Meta
-      simulado: falta verlo en un número real.
+      Meta no deja apagarlo, la tarjeta lo avisa. Meta aceptó el pedido en
+      el número de staging (2026-12-20), que no tenía buzón; falta verlo
+      apagarse en uno que lo tenga prendido.
     - **También corrige a los otros agentes de IA:** de cada parte encontrada
       en los documentos leían solo los primeros 1.400 caracteres, un tercio.
       Ahora leen el tramo que responde la pregunta.
@@ -1731,6 +1733,44 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
       momentos (durante la licencia, el día que reabre y después), sin llamada
       de por medio. `gemini-4-live` usa más los documentos que
       `gemini-3.8-live`.
+    - **Con `gemini-4-live` la IA no saludaba:** los modelos Live 3 o más
+      nuevos no hablan primero hasta recibir audio, y Pipecat 1.17 solo se lo
+      manda a los 3.x, así que la IA quedaba callada hasta que hablaba el
+      cliente. `LiveModel` (`app/voice/bot.py`) lo extiende a los 4: saluda
+      en 1,4 a 2,1 s (12 de 12 pruebas; antes, 0 de 12).
+    - **Documentos largos en un servidor chico:** en CTC, 16 de las 18
+      partes de los documentos quedaban sin vector: se pedían de a cuatro, no
+      llegaban a los 15 s y cada intento empezaba de cero (lo mismo que les
+      pasó a los mensajes el 2026-11-26). Ahora va de a una parte, un trabajo
+      a la vez y hasta 10 por pasada; lo que queda sigue en la pasada
+      siguiente. En CTC se completaron solas en dos pasadas, y una búsqueda
+      de la voz tarda de 1 a 2,5 s.
+    - **En CTC desde el 2026-12-20, con la IA apagada** (`release/ctc-completo`
+      `6fa71fb2`; lo mismo en `main`): servicio `alostudio-voice` en
+      127.0.0.1:8010 con token (`~/.config/alostudio/voz.env` y drop-ins
+      `voz.conf` del backend y el worker), modelo `gemini-4-live`, 49 paquetes
+      de voz en `.venv` (listas en `~/backups/paquetes-*voz.txt`), respaldos
+      `~/backups/alostudio-antes-voz-*.dump` y `alostudio-antes-vectores-*.dump`,
+      panel anterior en `frontend/.next-antes-voz`. En la Base de
+      conocimiento, la carpeta «Sitio web de CTC (copia del 20/12/2026)»: 12
+      documentos para clientes y equipo con carreras, cursos, precios, fechas
+      de inicio, becas, convenios y Certix. Es una copia a mano del sitio, que
+      el agente de Meta no pudo leer porque se arma en el navegador: hay que
+      actualizarla cuando cambien precios o fechas.
+    - **Falta en CTC, en este orden:** 1) la clave de Gemini (el dueño, en
+      Ajustes → Instalación); 2) zona horaria `America/Montevideo` y horario
+      en Ajustes → Horarios laborales (las 5 bandejas están en UTC: de 21 a
+      24 h la IA cree que ya es el día siguiente); 3) prender la IA en
+      Ajustes → Bandejas → WhatsApp CTC → Llamadas («La IA de voz, siempre»
+      mientras está cerrado) y cambiar o apagar el aviso de llamada perdida,
+      que promete llamar; 4) en Meta, con el OK del dueño: en el enrutamiento
+      de conversaciones de Meta Business Suite, «Llamadas con clientes» pasa
+      a CTC Salto (hoy `GET /{número}/routing_roles` da solo `escalation`, y
+      Meta rechaza atender con el error 138038 a quien no tiene `calls`), y
+      la app «AloStudio CTC» suma `calls` a su webhook; 5) una llamada de
+      prueba. Hoy quien llama cae en el buzón a los 10 s y, según la
+      documentación de Meta, ese audio va a la app que tiene las llamadas,
+      que no está conectada a la cuenta: no le llega a nadie.
 
 ## Rendimiento del panel (auditoría del 2026-11-26)
 
