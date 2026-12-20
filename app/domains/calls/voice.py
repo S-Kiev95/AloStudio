@@ -602,8 +602,12 @@ async def _hours_now(session: AsyncSession, inbox_id: int, now: datetime) -> str
             "Si preguntan si está abierto ahora, decí el horario de atención sin afirmar que en "
             "este momento está abierto o cerrado."
         )
-    where = "en" if await _inside_hours(session, inbox_id, now) else "fuera del"
-    return f"En este momento está {where} horario de atención."
+    if await _inside_hours(session, inbox_id, now):
+        return "En este momento está en horario de atención."
+    return (
+        "En este momento está fuera del horario de atención. Eso solo no es motivo para que una "
+        "persona contacte al cliente."
+    )
 
 
 class Briefing(NamedTuple):
