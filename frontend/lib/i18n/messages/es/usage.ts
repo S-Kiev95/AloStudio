@@ -67,6 +67,7 @@ export const usage = {
   purposes: {
     help_assistant: "Ayuda «?»",
     call_summary: "Resumen de llamadas",
+    complaint_assessment: "Evaluación de reclamos",
     agent: "Agente del panel",
     ai_agent: "IA de clientes",
     voice_call: "Llamadas de voz (Gemini)",

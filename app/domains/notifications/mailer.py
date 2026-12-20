@@ -105,6 +105,8 @@ def build_notification_email(
         if notification.primary_actor_type == "DataExport"
         else f"{base}/whatsapp?inbox={notification.primary_actor_id}&tab=numero"
         if notification.primary_actor_type == "Inbox"
+        else f"{base}/complaints/{notification.primary_actor_id}"
+        if notification.primary_actor_type == "Complaint"
         else f"{base}/conversations/{display_id}"
     )
     greeting = user.name or user.email or ""

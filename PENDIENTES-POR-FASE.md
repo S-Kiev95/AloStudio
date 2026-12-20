@@ -2620,8 +2620,74 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   Campo `call_inbox_settings.ai_knowledge_base_ids` (null: todas; lista
   vacía: ninguna), migración `e8a0c2d4f6b9`. En la API, sin el campo no
   cambia y con null vuelve a todas; hasta 100 bases. Tests unitarios y del
-  panel; los de integración no se corrieron (Docker apagado). Falta:
-  desplegar y probarlo en staging con una llamada real.
+  panel; los de integración no se corrieron (Docker apagado). En `develop`
+  y staging desde el 2026-12-20 (`8be7e96d`, respaldo
+  `~/backups/alostudio-antes-voz-bases-20261220-1826.dump`, migración
+  aplicada); en el panel de staging se ve la elección y se probó sin
+  guardar. Falta: probarlo con una llamada real.
+
+## Reclamos (agente B, a pedido del dueño, 2026-12-20, rama `feat/reclamos`)
+
+El dueño: «que pregunte quien es, despues que un revisor humano vea eso,
+pero no se puede reclamar si la persona que llamo no se identifica / una
+pagina de reclamos en el CRM / chat y llamadas».
+
+- **Qué hace:** con Ajustes → Reclamos activado, la IA del chat y la de voz
+  toman el reclamo con la herramienta `register_complaint` en vez de
+  derivarlo. Sin nombre completo (dos palabras) y el dato que elige el
+  negocio (cédula, número de socio…; por defecto «cédula o número de
+  cliente») no lo registra y le dice al cliente qué falta. Registrado, le da
+  el número (`R-0001`, por cuenta, con lock `72_031`), no promete nada y
+  avisa a los miembros de la bandeja y a los administradores (campana,
+  correo, push, aviso flotante con el ícono del canal), después del commit.
+  El mismo motivo repetido en la misma conversación en 30 minutos es el
+  mismo reclamo. Solo en modo en vivo: en modo sombra no se ofrece.
+- **Quién es:** compara lo que dijo con la ficha (nombre por palabras;
+  correo, teléfono por los últimos 8 dígitos, o un atributo del contacto):
+  coincide, no coincide o sin datos. En el chat del sitio sin correo
+  verificado no compara («sin comprobar quién es»). Una persona marca si es
+  quien dice ser.
+- **Si corresponde:** en segundo plano (`app/workers/complaints.py`), el
+  modelo de OpenAI lee las reglas del negocio, el reclamo y los pedazos de
+  documentos que ese cliente puede leer, y dice «parece que sí», «parece
+  que no» o «dudoso» con el motivo. No ve quién es. Gasto `complaint_assessment`
+  con el tope de IA de la cuenta; 3 intentos; el tick de 5 minutos toma los
+  pendientes de los últimos 7 días. Sin clave de OpenAI no evalúa y el
+  resto funciona igual.
+- **Panel:** CRM → Reclamos (lista con estados y conteos, filtros por
+  canal, identidad, evaluación y búsqueda; detalle con la ficha, la
+  conversación, la evaluación, «Volver a evaluar», estado, notas y quién lo
+  revisó) y Ajustes → Reclamos (activar, el dato, con qué campo
+  compararlo, qué más pregunta, qué acepta el negocio). Ayuda del panel
+  actualizada.
+- **También:** MCP `list_complaints` y `get_complaint` (como la persona; un
+  token de cuenta ve todo), exportación `crm/complaints.csv`, y al combinar
+  contactos los reclamos pasan al que queda.
+- **Tablas:** `complaints` y `complaint_settings`, migración `f0b2d4e6a8c1`.
+- **Cambios en código del agente A:** `ai_agent/tools.py` (herramienta,
+  `specs_for(..., complaints=)`, `ToolRun.complaints`), `ai_agent/service.py`
+  (la regla en el prompt), `calls/voice.py` (`register_complaint` en
+  `VOICE_TOOLS`; con reclamos activados «un reclamo» ya no se deriva
+  primero; regla hablada: repetir el dato, decir el número sin ceros),
+  `notifications/models.py` (tipo 16 `complaint_created`), `mailer.py` y
+  `push.py` (el enlace al reclamo), `data_export/contents.py` (la hoja y el
+  ajuste), `contacts/service.py` (los reclamos al combinar), y en el panel
+  `lib/api/notifications.ts` (el tipo, su detalle y su enlace) y
+  `components/usage/costs-view.tsx` (el gasto `complaint_assessment`). En
+  `app/workers/scheduler.py`: la tarea `assess_complaint_task` y un bloque
+  nuevo en `tick_5min`.
+- **Visto de paso (agente A):** SQLAlchemy dispara `after_commit` también al
+  liberar un savepoint. `app/workers/ai_agent.py` (`_enqueue_committed`)
+  encola en ese momento: si después de `enqueue_after_commit` se libera un
+  savepoint en la misma transacción, encola antes del commit de verdad.
+  Los reclamos esperan a la transacción de afuera.
+- **Tests:** `tests/unit/test_complaints.py`,
+  `tests/integration/test_complaints.py` y tres del panel en
+  `frontend/components/complaints/`.
+- **Falta:** desplegar en staging (respaldo, migración, reiniciar backend,
+  worker y el proceso de voz, armar el panel) y probar un reclamo real por
+  chat y por llamada. Quien ya había guardado sus notificaciones tiene que
+  tildar «Nuevo reclamo para revisar» para recibirlo por correo o push.
 
 ## F13. Multi-idioma
 

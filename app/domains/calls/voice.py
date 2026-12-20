@@ -102,6 +102,8 @@ VOICE_TOOLS = frozenset(
         "add_label",
         "create_opportunity",
         "search_knowledge",
+        # When the account takes complaints (Ajustes → Reclamos).
+        "register_complaint",
     }
 )
 # Gemini Live list prices, USD per 1M tokens (text in, audio in, text out,
@@ -328,16 +330,21 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
     if row is None or not offer or not ready():
         await calls.release(session, call=call)
         return "not_ready"
+    from app.domains.complaints.service import taking
     from app.domains.knowledge.service import any_for_customer
 
     knowledge = await any_for_customer(
         session, call.account_id, call.contact_id, base_ids=base_ids(row)
     )
-    briefing = await build_instructions(session, call, row, knowledge=knowledge)
+    complaints = await taking(session, call.account_id)
+    briefing = await build_instructions(
+        session, call, row, knowledge=knowledge, complaints=complaints
+    )
     spec = {
-        # Agenda and CRM, as far as the inbox allows, and the documents for
-        # this caller (F19). Empty: talk only.
-        "tools": tool_specs(row, knowledge=knowledge),
+        # Agenda and CRM, as far as the inbox allows, the documents for this
+        # caller (F19) and complaints if the account takes them. Empty:
+        # talk only.
+        "tools": tool_specs(row, knowledge=knowledge, complaints=complaints is not None),
         "call_id": call.id,
         "provider_call_id": call.provider_call_id,
         "account_id": call.account_id,
@@ -525,17 +532,19 @@ def base_ids(row: CallInboxSettings) -> tuple[int, ...] | None:
     return tuple(dict.fromkeys(raw)) if isinstance(raw, list) else None
 
 
-def tool_specs(row: CallInboxSettings, *, knowledge: bool = False) -> list[dict[str, Any]]:
-    """The Agenda and CRM tools this inbox allows, and the account's
-    documents when there are some for the caller (F19), as ``{name,
-    description, parameters}``. The Help Center and products go in the
-    instructions and the voice has its own hand-off, so those chat tools
-    stay out."""
+def tool_specs(
+    row: CallInboxSettings, *, knowledge: bool = False, complaints: bool = False
+) -> list[dict[str, Any]]:
+    """The Agenda and CRM tools this inbox allows, the account's documents
+    when there are some for the caller (F19) and complaints when the account
+    takes them, as ``{name, description, parameters}``. The Help Center and
+    products go in the instructions and the voice has its own hand-off, so
+    those chat tools stay out."""
     from app.domains.ai_agent import tools as ai_tools
 
     return [
         dict(spec["function"])
-        for spec in ai_tools.specs_for(tool_config(row), knowledge=knowledge)
+        for spec in ai_tools.specs_for(tool_config(row), knowledge=knowledge, complaints=complaints)
         if spec["function"]["name"] in VOICE_TOOLS
     ]
 
@@ -554,12 +563,19 @@ async def run_tool(
     conversation = await session.get(Conversation, call.conversation_id)
     if row is None or conversation is None or name not in VOICE_TOOLS:
         return {"error": f"La herramienta {name} no existe."}
+    from app.domains.complaints.service import taking
     from app.domains.knowledge.models import VIA_VOICE
 
     # Offered only when there were documents for the caller; who may read
-    # what is decided again in the search, from the call's contact.
+    # what is decided again in the search, from the call's contact. Asked
+    # again too: the account may have stopped taking complaints.
     run = ai_tools.ToolRun(
-        conversation=conversation, config=tool_config(row), live=True, knowledge=True, via=VIA_VOICE
+        conversation=conversation,
+        config=tool_config(row),
+        live=True,
+        knowledge=True,
+        complaints=await taking(session, call.account_id) is not None,
+        via=VIA_VOICE,
     )
     result = await ai_tools.run_tool(session, run, name, arguments)
     if name == "search_knowledge":
@@ -630,7 +646,12 @@ class Briefing(NamedTuple):
 
 
 async def build_instructions(
-    session: AsyncSession, call: Call, row: CallInboxSettings, *, knowledge: bool = False
+    session: AsyncSession,
+    call: Call,
+    row: CallInboxSettings,
+    *,
+    knowledge: bool = False,
+    complaints: Any = None,
 ) -> Briefing:
     """The AI's system instruction for this call."""
     from app.domains.accounts.models import Account
@@ -663,11 +684,13 @@ async def build_instructions(
     business = await _business_name(session, call.account_id)
     contact = await session.get(Contact, call.contact_id) if call.contact_id else None
     opening = opening_line(business, row)
-    # What it hands to a person: booking only when it can't book itself.
+    # What it hands to a person: booking only when it can't book itself, a
+    # complaint only when the account doesn't take them (Ajustes → Reclamos).
     needs_person = (
-        "un reclamo, un pago, inscribirse, comprar, o algo que no podés resolver"
-        if row.ai_can_book
-        else "un reclamo, un pago, inscribirse, reservar, comprar, o algo que no podés resolver"
+        ("" if complaints is not None else "un reclamo, ")
+        + "un pago, inscribirse, "
+        + ("" if row.ai_can_book else "reservar, ")
+        + "comprar, o algo que no podés resolver"
     )
     to_a_person = (
         "- Si el cliente pide hablar con una persona, o el tema lo necesita "
@@ -712,6 +735,10 @@ async def build_instructions(
         "terminar_llamada en ese mismo turno, sin esperar respuesta.",
     ]
     tool_rules = _tool_rules(row, handoff=handoff)
+    if complaints is not None:
+        from app.domains.complaints.service import complaint_rule
+
+        tool_rules.append(complaint_rule(complaints, spoken=True, handoff=handoff))
     if knowledge:
         tool_rules.insert(
             0,

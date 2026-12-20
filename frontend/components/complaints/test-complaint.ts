@@ -1,0 +1,31 @@
+import type { Complaint } from "@/lib/api/complaints";
+
+/** A complaint the voice AI took, for the screens' tests. */
+export const complaint: Complaint = {
+  id: 7,
+  number: 1,
+  code: "R-0001",
+  via: "call",
+  status: "new",
+  claimed_name: "Lucía Pereira",
+  claimed_id: "4.123.456-7",
+  id_label: "cédula",
+  identity: "match",
+  identity_detail: { name: "match", id: "match" },
+  identity_verified: null,
+  subject: "No me llegó el certificado",
+  detail: "Terminé el curso en octubre y no me llegó.",
+  request: "Que me lo manden.",
+  assessment: "likely",
+  assessment_reason: "El reglamento dice que el certificado llega en 30 días.",
+  assessment_status: "done",
+  notes: null,
+  contact: { id: 3, name: "Lucía Pereira", phone_number: "+59891234567", email: null },
+  conversation_display_id: 12,
+  inbox_id: 2,
+  inbox_name: "WhatsApp CTC",
+  reviewed_by: null,
+  reviewed_at: null,
+  closed_at: null,
+  created_at: "2026-12-20T15:30:00Z",
+};

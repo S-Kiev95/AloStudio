@@ -19,6 +19,7 @@ import { activities } from "./activities";
 import { metaCatalog } from "./metaCatalog";
 import { calls } from "./calls";
 import { closing } from "./closing";
+import { complaints } from "./complaints";
 import { handoff } from "./handoff";
 import { knowledge } from "./knowledge";
 import { aiAgent } from "./aiAgent";
@@ -101,6 +102,7 @@ export const es = {
   decisions,
   businessProfile,
   closing,
+  complaints,
   handoff,
   knowledge,
   aiAgent,

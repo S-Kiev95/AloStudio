@@ -97,6 +97,11 @@ def _push_payload(
         body = str((notification.meta or {}).get("title", ""))
         base = get_settings().app_base_url.rstrip("/")
         url = f"{base}/accounts/{notification.account_id}/settings/data_export"
+    elif notification.primary_actor_type == "Complaint":
+        # A complaint the AI took: its code and subject, and its page.
+        body = str((notification.meta or {}).get("title", ""))
+        base = get_settings().app_base_url.rstrip("/")
+        url = f"{base}/accounts/{notification.account_id}/complaints/{notification.primary_actor_id}"
     elif notification.primary_actor_type == "Inbox":
         # F5: the WhatsApp number, and its tab in WhatsApp.
         body = str((notification.meta or {}).get("title", ""))
