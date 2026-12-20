@@ -236,6 +236,47 @@ async def test_the_voice_ai_knows_a_saved_email_may_be_wrong(
     assert "Ya hay un email guardado para este cliente y puede estar mal" in instructions
     # The address itself stays out of what goes to the model.
     assert "viejo@example.com" not in instructions
+    assert f"El cliente se llama {contact.name}" in instructions
+
+
+async def test_with_a_free_gemini_key_the_voice_ai_gets_no_personal_data(
+    db_session, seeded, voice_ready, queued, monkeypatch
+):
+    """On Gemini's free tier Google may keep and read what it gets and asks
+    for no personal data: the AI isn't told who calls, asks for none and has
+    no tool that takes it. The rest of the CRM stays."""
+    monkeypatch.setattr(voice_ready, "voice_ai_no_personal_data", True)
+    await _allow(db_session, seeded, ai_can_update_crm=True)
+    call = await _ring(db_session, seeded)
+    contact = await db_session.get(Contact, call.contact_id)
+    contact.email = "viejo@example.com"
+    db_session.add(contact)
+    await db_session.flush()
+    with respx.mock:
+        service = _mock_voice()
+        _mock_meta_calls()
+        assert await voice.answer_with_ai(db_session, call_id=call.id) == "answered"
+    sent = json.loads(service.calls.last.request.content)
+
+    assert {tool["name"] for tool in sent["tools"]} == {
+        "set_contact_stage",
+        "add_label",
+        "create_opportunity",
+    }
+    instructions = sent["instructions"]
+    assert contact.name and contact.name not in instructions
+    assert "El cliente se llama" not in instructions
+    assert "email guardado" not in instructions and "save_contact_details" not in instructions
+    assert "No pidas datos personales" in instructions
+    assert "usá derivar_a_persona: lo atiende una persona" in instructions
+    assert "create_opportunity" in instructions
+    refused = await voice.run_tool(
+        db_session,
+        provider_call_id="wacid.ABC",
+        name="save_contact_details",
+        arguments={"name": "Ana"},
+    )
+    assert "no existe" in refused["error"]
 
 
 # ---------------------------------------------------------------------------
