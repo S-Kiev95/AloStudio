@@ -3045,10 +3045,11 @@ Solo por Instagram: Meta no los permite por WhatsApp en Uruguay (caso
 - **Prueba con Meta real (2026-12-20, staging):** sorteo con un participante,
   respuesta pública y mensaje privado enviados. Apareció un error: al guardar
   el privado en la Bandeja se mandaba otra vez (también en las respuestas
-  automáticas a comentarios). Corregido en `fix/privado-instagram-doble`; falta
-  verlo con otro aviso real, y descartar un ganador. También está en main y en CTC.
-- **Falta:** un sorteo completo con Meta real (respuesta pública y privado),
-  ver la pantalla con sesión en staging, herramientas del MCP y, antes de ofrecerlo, confirmar con Loterías o un abogado.
+  automáticas a comentarios). Corregido en `fix/privado-instagram-doble`; visto
+  con un segundo sorteo: dos participantes, palabra clave, descarte del primer
+  ganador y un solo privado, que figura leído. También está en main y en CTC.
+- **Falta:** herramientas del MCP y, antes de ofrecerlo, confirmar con
+  Loterías o un abogado.
 
 ## F21. Mensajes especiales de Instagram (agente B)
 
