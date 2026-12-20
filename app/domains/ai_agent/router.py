@@ -14,15 +14,18 @@ from sqlalchemy.orm import lazyload
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.db import get_session
-from app.core.deps import AccountContext, account_context
+from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
-from app.domains.ai_agent import service
+from app.domains.ai_agent import all_to_ai, service
 from app.domains.conversations.router import _load_conversation_by_display_id
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/conversations/{display_id}/ai_reply",
     tags=["ai_agent"],
 )
+
+# «Pasar todas a la IA», above the conversation list. Administrators only.
+all_to_ai_router = APIRouter(prefix="/api/v1/accounts/{account_id}/all_to_ai", tags=["ai_agent"])
 
 
 @router.get("")
@@ -55,4 +58,22 @@ async def discard_suggestion(
     return {"ai_reply": None}
 
 
-__all__ = ["router"]
+@all_to_ai_router.get("")
+async def show_all_to_ai(
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    assert ctx.account.id is not None
+    return await all_to_ai.status(session, ctx.account.id)
+
+
+@all_to_ai_router.post("")
+async def start_all_to_ai(
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    assert ctx.account.id is not None and ctx.user.id is not None
+    return await all_to_ai.start(session, ctx.account.id, ctx.user.id)
+
+
+__all__ = ["all_to_ai_router", "router"]

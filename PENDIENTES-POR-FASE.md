@@ -1063,6 +1063,23 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     **Hecho el 2026-11-30:** una sola cabeza y `user_scoped` junto a los
     alcances de Carbon.
 
+### «Pasar todas a la IA» (agente A, 2026-12-20)
+
+Pedido del dueño por el receso de CTC. Botón arriba de la lista de la Bandeja,
+solo para administradores y si alguna bandeja tiene una IA que contesta.
+
+- Pasa todas las abiertas: al agente de Meta en los números que lo tienen y a
+  la IA de AloStudio donde está en vivo. Las pospuestas, los contactos
+  bloqueados y las bandejas sin IA no cambian. La IA de AloStudio contesta lo
+  que quedó sin respuesta solo si es de las últimas 24 horas.
+- Corre en el worker (`all_to_ai_task`), una transacción por conversación, con
+  el avance en Redis. Si Meta rechaza 10 seguidas, corta; lo que falla sigue
+  con el equipo.
+- **CTC, hasta que reabra (el dueño cree que el 2027-01-20):** la espera para
+  que la IA recupere un chat derivado está en 1 hora
+  (`meta_business_agent_return_after_idle_hours`). **Al reabrir, volver a 24.**
+  No se puede cambiar desde la interfaz.
+
 ## F5. WhatsApp (plantillas y sección propia)
 
 - Hecho y en develop (2026-11-13): sección **WhatsApp** en el menú (solo si
