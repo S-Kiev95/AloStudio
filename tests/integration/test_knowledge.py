@@ -355,7 +355,7 @@ async def test_meaning_finds_it_without_the_words_and_keeps_the_permissions(
     # than 0.06 from the best piece, so it stays out.
     far = [0.9, (1 - 0.81) ** 0.5] + [0.0] * 766
 
-    async def fake_embed(texts, *, task, titles=None):
+    async def fake_embed(texts, *, task, titles=None, seconds=None):
         return [far if "verano" in text else near for text in texts]
 
     async def fake_embed_one(text, *, task, title=None):
@@ -402,7 +402,7 @@ async def test_pieces_read_while_the_model_was_down_get_their_vector_later(
     monkeypatch.setattr(get_settings(), "embeddings_service_url", "http://embeddings.test")
     calls: list[list[str]] = []
 
-    async def fake_embed(texts, *, task, titles=None):
+    async def fake_embed(texts, *, task, titles=None, seconds=None):
         calls.append(list(texts))
         return [[0.5] * 768 for _ in texts]
 
@@ -412,3 +412,47 @@ async def test_pieces_read_while_the_model_was_down_get_their_vector_later(
         await db_session.exec(select(KnowledgeChunk).where(KnowledgeChunk.account_id == owner.account.id))
     ).one()
     assert chunk.embedding is not None and calls
+
+
+async def test_a_long_document_gets_its_vectors_a_piece_at_a_time(
+    client, db_session, store, monkeypatch
+):
+    """Four long pieces in one request never made it in time on a small
+    server, and every try started over."""
+    owner, h = await _seed_user(db_session, "kb-long")
+    base = f"/api/v1/accounts/{owner.account.id}/knowledge"
+    monkeypatch.setattr(get_settings(), "embeddings_service_url", "http://embeddings.test")
+    monkeypatch.setattr(knowledge, "EMBED_PER_RUN", 4)
+    asked: list[int] = []
+
+    async def fake_embed(texts, *, task, titles=None, seconds=None):
+        asked.append(len(texts))
+        assert seconds > get_settings().embeddings_service_timeout
+        if len(asked) == 3:
+            raise knowledge.EmbeddingServiceError("busy")
+        return [[0.5] * 768 for _ in texts]
+
+    async def with_vector() -> list[bool]:
+        rows = await db_session.exec(
+            select(KnowledgeChunk)
+            .where(KnowledgeChunk.account_id == owner.account.id)
+            .order_by(KnowledgeChunk.position)
+        )
+        return [c.embedding is not None for c in rows.all()]
+
+    monkeypatch.setattr(knowledge, "embed_gemma", fake_embed)
+    words = " ".join(f"palabra{n}" for n in range(3000)).encode()
+    await _upload(client, base, h, "largo.txt", words, customers="all", team="all")
+    await _read_all(db_session)
+
+    # Ready to be found by its words, with what it got before the service failed.
+    total = len(await with_vector())
+    assert total > 5
+    assert await with_vector() == [True, True] + [False] * (total - 2)
+    # The next runs go on from there.
+    assert await knowledge.embed_missing(db_session, limit=2) == 2
+    assert await with_vector() == [True] * 4 + [False] * (total - 4)
+    while await knowledge.embed_missing(db_session, limit=2):
+        pass
+    assert all(await with_vector())
+    assert set(asked) == {1}

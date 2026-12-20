@@ -90,11 +90,13 @@ async def embed_gemma(
     *,
     task: str,
     titles: list[str | None] | None = None,
+    seconds: float | None = None,
 ) -> list[list[float]]:
     """Embed ``texts`` with the local model. One vector per text, unit length.
 
     ``titles`` only matters for ``document``: the model expects
     ``title: … | text: …`` and does better when a real title is given.
+    ``seconds`` is how long to wait, for a job nobody waits for.
     """
     if not texts:
         return []
@@ -103,7 +105,7 @@ async def embed_gemma(
         {"text": text, "title": (titles[i] if titles else None)}
         for i, text in enumerate(texts)
     ]
-    timeout = (
+    timeout = seconds or (
         settings.embeddings_service_query_timeout
         if task == TASK_QUERY
         else settings.embeddings_service_timeout
@@ -117,7 +119,8 @@ async def embed_gemma(
             resp.raise_for_status()
             vectors = resp.json()["vectors"]
     except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
-        raise EmbeddingServiceError(f"local embedding failed: {exc}") from exc
+        # A timeout has no text of its own.
+        raise EmbeddingServiceError(f"local embedding failed: {exc!r}") from exc
     if not isinstance(vectors, list) or len(vectors) != len(texts):
         raise EmbeddingServiceError("local embedding returned the wrong count")
     return [[float(x) for x in v] for v in vectors]
