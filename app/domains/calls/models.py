@@ -259,3 +259,6 @@ class CallInboxSettings(TimestampMixin, table=True):
     ai_can_update_crm: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
     )
+    # The knowledge bases the voice AI searches (F19), like a chat bot's
+    # ``knowledge_base_ids``: None searches all the caller may read.
+    ai_knowledge_base_ids: list[int] | None = Field(default=None, sa_column=Column(JSON, nullable=True))

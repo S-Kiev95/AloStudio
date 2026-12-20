@@ -177,6 +177,8 @@ export type CallSettings = {
   ai_slot_minutes?: number;
   /** The voice AI writes the caller's data, stage, labels and opportunities. */
   ai_can_update_crm?: boolean;
+  /** The knowledge bases the voice AI searches; null: all of them. */
+  ai_knowledge_base_ids?: number[] | null;
   /** The voice AI also reads what the number's Meta Business Agent was taught. */
   ai_meta_agent?: boolean;
   /** The number's template for asking permission after 24 hours, if any. */
@@ -216,6 +218,7 @@ export type CallSettingsInput = {
   ai_can_book?: boolean;
   ai_slot_minutes?: number;
   ai_can_update_crm?: boolean;
+  ai_knowledge_base_ids?: number[] | null;
 };
 
 /** Languages Meta can read the recording notice in. */

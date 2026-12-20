@@ -244,6 +244,47 @@ describe("WhatsappCallsCard", () => {
     ai_voices: ["Charon"],
   };
 
+  it("lets the voice AI search only some knowledge bases, or all of them again", async () => {
+    const settings = {
+      ...off,
+      enabled: true,
+      ai_available: true,
+      ai_mode: "always",
+      ai_greeting: "",
+      ai_instructions: "",
+      ai_voice: "Charon",
+      ai_voices: ["Charon"],
+      ai_knowledge_base_ids: null,
+    };
+    server.use(
+      http.get("*/calls/settings/3", () => HttpResponse.json(settings)),
+      http.put("*/calls/settings/3", async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ ...settings, ...(sent as object) });
+      }),
+      http.get("*/knowledge/bases", () =>
+        HttpResponse.json({
+          bases: [
+            { id: 1, name: "Clientes", document_count: 2 },
+            { id: 2, name: "Empleados", document_count: 1 },
+          ],
+        }),
+      ),
+    );
+    renderCard();
+    expect(await screen.findByRole("radio", { name: "Todas las bases" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Solo estas bases" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Clientes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(sent).toMatchObject({ ai_knowledge_base_ids: [1] });
+
+    fireEvent.click(screen.getByRole("radio", { name: "Todas las bases" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(sent).toMatchObject({ ai_knowledge_base_ids: null }));
+  });
+
   it("says saving with the AI on turns WhatsApp's voicemail off", async () => {
     server.use(
       http.get("*/calls/settings/3", () =>
