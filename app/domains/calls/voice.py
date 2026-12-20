@@ -106,9 +106,6 @@ VOICE_TOOLS = frozenset(
         "register_complaint",
     }
 )
-# Left out when Google may keep what the AI hears (a free Gemini key,
-# ``voice_ai_no_personal_data``): they take the caller's name, email or ID.
-PERSONAL_DATA_TOOLS = frozenset({"save_contact_details", "register_complaint"})
 # Gemini Live list prices, USD per 1M tokens (text in, audio in, text out,
 # audio out), read on 2026-11-25 at https://aistudio.google.com/docs/pricing
 # (gemini-4-live checked on 2026-12-03: same prices as 3.8).
@@ -130,17 +127,6 @@ def ready() -> bool:
     return bool(
         settings.gemini_api_key and settings.voice_service_url and settings.voice_service_token
     )
-
-
-def no_personal_data() -> bool:
-    """The Gemini key is of the free tier, where Google may keep and read
-    what it gets: the AI isn't given the caller's personal data."""
-    return get_settings().voice_ai_no_personal_data
-
-
-def voice_tools() -> frozenset[str]:
-    """The chat AI's tools the voice AI may use in this installation."""
-    return VOICE_TOOLS - PERSONAL_DATA_TOOLS if no_personal_data() else VOICE_TOOLS
 
 
 def _now() -> datetime:
@@ -347,12 +333,10 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
     from app.domains.complaints.service import taking
     from app.domains.knowledge.service import any_for_customer
 
-    private = no_personal_data()
     knowledge = await any_for_customer(
-        session, call.account_id, call.contact_id, base_ids=base_ids(row), shared_only=private
+        session, call.account_id, call.contact_id, base_ids=base_ids(row)
     )
-    # Without personal data a complaint goes to a person: it needs who they are.
-    complaints = None if private else await taking(session, call.account_id)
+    complaints = await taking(session, call.account_id)
     briefing = await build_instructions(
         session, call, row, knowledge=knowledge, complaints=complaints
     )
@@ -561,7 +545,7 @@ def tool_specs(
     return [
         dict(spec["function"])
         for spec in ai_tools.specs_for(tool_config(row), knowledge=knowledge, complaints=complaints)
-        if spec["function"]["name"] in voice_tools()
+        if spec["function"]["name"] in VOICE_TOOLS
     ]
 
 
@@ -577,7 +561,7 @@ async def run_tool(
         return {"error": "La llamada ya terminó."}
     row = await calls.inbox_settings(session, call.inbox_id)
     conversation = await session.get(Conversation, call.conversation_id)
-    if row is None or conversation is None or name not in voice_tools():
+    if row is None or conversation is None or name not in VOICE_TOOLS:
         return {"error": f"La herramienta {name} no existe."}
     from app.domains.complaints.service import taking
     from app.domains.knowledge.models import VIA_VOICE
@@ -592,7 +576,6 @@ async def run_tool(
         knowledge=True,
         complaints=await taking(session, call.account_id) is not None,
         via=VIA_VOICE,
-        shared_only=no_personal_data(),
     )
     result = await ai_tools.run_tool(session, run, name, arguments)
     if name == "search_knowledge":
@@ -603,7 +586,7 @@ async def run_tool(
     return result
 
 
-def _tool_rules(row: CallInboxSettings, *, handoff: bool, private: bool = False) -> list[str]:
+def _tool_rules(row: CallInboxSettings, *, handoff: bool) -> list[str]:
     rules = []
     if row.ai_can_book:
         rules.append(
@@ -613,10 +596,8 @@ def _tool_rules(row: CallInboxSettings, *, handoff: bool, private: bool = False)
             "sí y recién ahí usá book_appointment. Después decile que quedó agendada."
         )
     if row.ai_can_update_crm:
-        details = (
-            ""
-            if private
-            else "Si el cliente te dice su nombre o su email, guardalo con "
+        rules.append(
+            "- Si el cliente te dice su nombre o su email, guardalo con "
             "save_contact_details. El email, primero repetilo letra por letra y guardalo "
             "solo cuando el cliente diga que está bien. Si te corrige una letra, repetí el "
             "email entero ya corregido, preguntá de nuevo y guardalo cuando diga que sí: "
@@ -624,9 +605,7 @@ def _tool_rules(row: CallInboxSettings, *, handoff: bool, private: bool = False)
             "al deletrear decí «ve corta» o «be larga», y si el cliente dice «ve corta» es "
             "la V. Solo decí que guardaste un dato si save_contact_details respondió bien "
             "en esta llamada; si no lo usaste, usalo ahora. "
-        )
-        rules.append(
-            "- " + details + "Si muestra interés concreto en comprar, creá una oportunidad con "
+            "Si muestra interés concreto en comprar, creá una oportunidad con "
             "create_opportunity. Podés mover su etapa con set_contact_stage o poner una "
             "etiqueta con add_label cuando corresponda, solo de las que ya existen."
         )
@@ -703,11 +682,7 @@ async def build_instructions(
     handoff = not no_handoff(closings)
 
     business = await _business_name(session, call.account_id)
-    private = no_personal_data()
-    # Without personal data, nothing about who calls: not even their name.
-    contact = (
-        await session.get(Contact, call.contact_id) if call.contact_id and not private else None
-    )
+    contact = await session.get(Contact, call.contact_id) if call.contact_id else None
     opening = opening_line(business, row)
     # What it hands to a person: booking only when it can't book itself, a
     # complaint only when the account doesn't take them (Ajustes → Reclamos).
@@ -733,17 +708,6 @@ async def build_instructions(
     )
     if not handoff:
         to_a_person = ""
-    no_data = (
-        "- No pidas datos personales: nombre, documento, correo, dirección ni número de "
-        "cliente. Si el tema los necesita, "
-        + (
-            "usá derivar_a_persona: lo atiende una persona.\n"
-            if handoff
-            else "decile que lo escriba por este mismo WhatsApp.\n"
-        )
-        if private
-        else ""
-    )
     sections = [
         f"Sos el asistente de voz con inteligencia artificial de «{business}». "
         "Atendés una llamada de WhatsApp de un cliente.",
@@ -763,7 +727,6 @@ async def build_instructions(
         + ". No inventes precios, plazos, stock ni promesas. Un precio decilo completo, con lo "
         "que se paga aparte.\n"
         "- Nunca pidas ni aceptes datos de tarjetas, contraseñas ni códigos.\n"
-        + no_data
         + to_a_person
         + "- Nunca digas que algo quedó hecho (una inscripción, un pago, una reserva, un "
         "envío) si no lo hizo una herramienta en esta llamada. Una oportunidad en el CRM "
@@ -771,7 +734,7 @@ async def build_instructions(
         "- Cuando el cliente se despide o ya no hay nada más, despedite en una frase y usá "
         "terminar_llamada en ese mismo turno, sin esperar respuesta.",
     ]
-    tool_rules = _tool_rules(row, handoff=handoff, private=private)
+    tool_rules = _tool_rules(row, handoff=handoff)
     if complaints is not None:
         from app.domains.complaints.service import complaint_rule
 
