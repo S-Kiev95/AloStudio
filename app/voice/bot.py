@@ -181,6 +181,20 @@ def _kickoff(opening: str) -> str:
     )
 
 
+class LiveModel(GeminiLiveLLMService):
+    """Gemini Live, speaking first with every model we use.
+
+    From Gemini 3 on, the AI doesn't answer what it was told at the start
+    until it also gets something in real time. Pipecat 1.17 sends that only
+    to the 3.x models, so ``gemini-4-live`` waited, silent, for the customer
+    to speak."""
+
+    @property
+    def _is_gemini_3(self) -> bool:
+        version = self._gemini_version
+        return version is not None and version[0] >= 3
+
+
 class _Notes(BaseObserver):
     """What was said (by turns) and the tokens used."""
 
@@ -338,9 +352,9 @@ async def start_call(
         connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True)
     )
     extra = business_tools(tools or [])
-    llm = GeminiLiveLLMService(
+    llm = LiveModel(
         api_key=get_settings().gemini_api_key,
-        settings=GeminiLiveLLMService.Settings(
+        settings=LiveModel.Settings(
             model=model if model.startswith("models/") else f"models/{model}",
             voice=voice,
             language=LANGUAGE,
