@@ -4,7 +4,9 @@ Every tool is bound to the conversation it answers: none takes an id, so a
 customer can only reach the business's public knowledge and their own
 contact. Reading (Help Center, products, free times) is always on. Writing
 is off until an administrator allows it on the bot (``can_book``,
-``can_update_crm``).
+``can_update_crm``). Complaints (``register_complaint``) are taken when the
+account turned them on in Ajustes → Reclamos, and only live: a shadow run
+can't give the customer a complaint's number.
 
 Shadow mode runs no write: the tool answers as if it had worked (so the
 proposed reply reads right) and the action is listed with the suggestion,
@@ -29,10 +31,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core import llm
 from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.ai_agent.gate import AiConfig
+from app.domains.ai_agent.models import MODE_LIVE
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import Conversation
 from app.domains.inboxes.models import CHANNEL_TYPE_WEB_WIDGET
-from app.domains.knowledge.models import VIA_CHAT
+from app.domains.knowledge.models import VIA_CHAT, VIA_VOICE
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +49,7 @@ TOOL_STAGE = "set_contact_stage"
 TOOL_LABEL = "add_label"
 TOOL_OPPORTUNITY = "create_opportunity"
 TOOL_KNOWLEDGE = "search_knowledge"
+TOOL_COMPLAINT = "register_complaint"
 
 RESULT_LIMIT = 6000
 ARTICLE_TEXT_LIMIT = 1500
@@ -178,14 +182,48 @@ _CRM_SPECS = [
 ]
 
 
-def specs_for(config: AiConfig, *, knowledge: bool = False) -> list[dict[str, Any]]:
+# Offered when the account takes complaints (Ajustes → Reclamos), live only.
+_COMPLAINT_SPEC = _spec(
+    TOOL_COMPLAINT,
+    "Registra un reclamo del cliente para que lo revise una persona del equipo. Antes "
+    "pedile su nombre completo y el dato que pide el negocio para identificarlo: sin eso "
+    "no se registra. Devuelve el número del reclamo para decírselo al cliente.",
+    {
+        "full_name": {
+            "type": "string",
+            "description": "Nombre y apellido, tal como los dijo el cliente.",
+        },
+        "id_value": {
+            "type": "string",
+            "description": "El dato que lo identifica (el que pide el negocio), tal como lo dijo.",
+        },
+        "subject": {"type": "string", "description": "De qué se queja, en pocas palabras."},
+        "detail": {
+            "type": "string",
+            "description": "Qué pasó, con las fechas, montos y números que dio el cliente.",
+        },
+        "request": {
+            "type": "string",
+            "description": "Qué pide el cliente (una devolución, un cambio…), si lo dijo.",
+        },
+    },
+    ["full_name", "id_value", "subject", "detail"],
+)
+
+
+def specs_for(
+    config: AiConfig, *, knowledge: bool = False, complaints: bool = False
+) -> list[dict[str, Any]]:
     """The tools this bot offers the model; ``knowledge``: the account has
-    documents for this customer (F19)."""
+    documents for this customer (F19); ``complaints``: the account takes
+    complaints (only offered live)."""
     specs = [*_READ_SPECS, *([_KNOWLEDGE_SPEC] if knowledge else []), _HANDOFF_SPEC]
     if config.can_book:
         specs += _BOOKING_SPECS
     if config.can_update_crm:
         specs += _CRM_SPECS
+    if complaints and config.mode == MODE_LIVE:
+        specs.append(_COMPLAINT_SPEC)
     return specs
 
 
@@ -198,6 +236,8 @@ class ToolRun:
     live: bool
     # The account has documents this customer may read (F19).
     knowledge: bool = False
+    # The account takes complaints (Ajustes → Reclamos).
+    complaints: bool = False
     # Who searches the documents, for their record: the chat or the voice AI.
     via: str = VIA_CHAT
     # Writes done (live) or proposed (shadow), as lines for people.
@@ -233,7 +273,10 @@ async def run_tool(
     """Run one tool inside a savepoint: a failure goes back to the model and
     leaves nothing behind."""
     handler = _HANDLERS.get(name)
-    offered = {s["function"]["name"] for s in specs_for(run.config, knowledge=run.knowledge)}
+    offered = {
+        s["function"]["name"]
+        for s in specs_for(run.config, knowledge=run.knowledge, complaints=run.complaints)
+    }
     if handler is None or name not in offered:
         return {"error": f"La herramienta {name} no existe."}
     savepoint = await session.begin_nested()
@@ -673,6 +716,48 @@ async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str,
     return await search_linked_for_model(session, viewer, query, via=run.via)
 
 
+# ---------------------------------------------------------------------------
+# Complaints
+# ---------------------------------------------------------------------------
+async def _register_complaint(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
+    """The customer's complaint, for a person to review (CRM → Reclamos). The
+    customer comes from the conversation, never from the model."""
+    from app.domains.complaints import service as complaints
+    from app.domains.complaints.models import VIA_CALL, code
+    from app.domains.complaints.models import VIA_CHAT as COMPLAINT_VIA_CHAT
+
+    try:
+        complaint, new = await complaints.register(
+            session,
+            conversation=run.conversation,
+            via=VIA_CALL if run.via == VIA_VOICE else COMPLAINT_VIA_CHAT,
+            proved_contact_id=proved_contact_id(run.conversation),
+            claimed_name=args.get("full_name"),
+            claimed_id=args.get("id_value"),
+            subject=args.get("subject"),
+            detail=args.get("detail"),
+            request=args.get("request"),
+        )
+    except complaints.ComplaintError as exc:
+        raise _Refused(str(exc)) from exc
+    number = code(complaint.number)
+    if new:
+        await _act(
+            session,
+            run,
+            t(DEFAULT_LOCALE, "ai_agent.action.complaint", code=number, subject=complaint.subject),
+        )
+    return {
+        "registered": True,
+        "number": number,
+        "already_registered": not new,
+        "tell_customer": (
+            f"Su reclamo quedó registrado con el número {number}. Una persona del equipo lo "
+            "revisa y lo contacta. No prometas una solución ni digas si corresponde."
+        ),
+    }
+
+
 _HANDLERS = {
     TOOL_SEARCH: _search_help_center,
     TOOL_KNOWLEDGE: _search_knowledge,
@@ -683,7 +768,16 @@ _HANDLERS = {
     TOOL_STAGE: _set_stage,
     TOOL_LABEL: _add_label,
     TOOL_OPPORTUNITY: _create_opportunity,
+    TOOL_COMPLAINT: _register_complaint,
 }
 
 
-__all__ = ["TOOL_HANDOFF", "TOOL_KNOWLEDGE", "ToolRun", "dump", "run_tool", "specs_for"]
+__all__ = [
+    "TOOL_COMPLAINT",
+    "TOOL_HANDOFF",
+    "TOOL_KNOWLEDGE",
+    "ToolRun",
+    "dump",
+    "run_tool",
+    "specs_for",
+]

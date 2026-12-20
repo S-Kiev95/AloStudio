@@ -425,10 +425,23 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
             knowledge_relinked = 0
             log.warning("knowledge_graph.relink_failed err=%s", type(exc).__name__)
 
+    # Complaints: the AI's view of the ones its own job could not write.
+    from app.domains.complaints.assessment import assess_pending as assess_complaints
+
+    async with sessionmaker() as complaints_session:
+        try:
+            complaints_assessed = await assess_complaints(complaints_session)
+            await complaints_session.commit()
+        except Exception as exc:  # noqa: BLE001 - it must not stop the tick
+            await complaints_session.rollback()
+            complaints_assessed = 0
+            log.warning("complaints.assess_pending_failed err=%s", type(exc).__name__)
+
     log.info(
         "scheduler.tick.done campaigns_fired=%s conversations_reopened=%s "
         "instagram_posts_fired=%s publications_fired=%s crm_reminders=%s calls_closed=%s "
-        "conversions_sent=%s google_calendar_writes=%s released_to_ai=%s knowledge_relinked=%s",
+        "conversions_sent=%s google_calendar_writes=%s released_to_ai=%s knowledge_relinked=%s "
+        "complaints_assessed=%s",
         campaigns_fired,
         conversations_reopened,
         len(ig_fired),
@@ -439,6 +452,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         gcal_writes,
         released_to_ai,
         knowledge_relinked,
+        complaints_assessed,
     )
     return {
         "campaigns_fired": campaigns_fired,
@@ -451,6 +465,7 @@ async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
         "google_calendar_writes": gcal_writes,
         "released_to_ai": released_to_ai,
         "knowledge_relinked": knowledge_relinked,
+        "complaints_assessed": complaints_assessed,
     }
 
 
@@ -610,6 +625,8 @@ class WorkerSettings:
         from app.workers.all_to_ai import JOB_TIMEOUT_SECONDS as ALL_TO_AI_TIMEOUT
         from app.workers.all_to_ai import all_to_ai_task
         from app.workers.business_agent import release_to_ai_task
+        from app.workers.complaints import JOB_TIMEOUT_SECONDS as COMPLAINT_TIMEOUT
+        from app.workers.complaints import assess_complaint_task
         from app.workers.contact_avatars import (
             refresh_contact_avatar_task,
             refresh_stale_avatars_task,
@@ -654,6 +671,10 @@ class WorkerSettings:
             # Enqueued from Campañas → Sorteos: reads every comment of the
             # post and draws. One try: a person starts it again.
             func(draw_raffle_task, timeout=RAFFLE_TIMEOUT, max_tries=1),
+            # Enqueued when the AI registers a complaint: the AI's view of
+            # whether it falls within the business's rules. One try: the
+            # 5-minute tick takes the ones still pending.
+            func(assess_complaint_task, timeout=COMPLAINT_TIMEOUT, max_tries=1, keep_result=0),
             # Enqueued on resolve: hands a WhatsApp conversation the team
             # owned back to Meta Business Agent.
             release_to_ai_task,

@@ -70,6 +70,7 @@ export const usage: Strings<typeof es> = {
   purposes: {
     help_assistant: "도움말 «?»",
     call_summary: "통화 요약",
+    complaint_assessment: "불만 평가",
     agent: "패널 에이전트",
     ai_agent: "고객 응대 AI",
     voice_call: "음성 통화 (Gemini)",
