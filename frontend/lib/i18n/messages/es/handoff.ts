@@ -2,6 +2,15 @@
 export const handoff = {
   ai: "IA de AloStudio",
   nobody: "Nadie",
+  allToAi: {
+    title: "Todas las conversaciones a la IA",
+    hint: "Para un feriado o cuando el equipo no está: la IA atiende todas las conversaciones abiertas, también las que tiene una persona.",
+    button: "Pasar a la AI todo",
+    none: "La IA ya las tiene todas.",
+    running: "Pasando a la IA: {done} de {total}",
+    failed: "No se pudieron pasar {count}. Siguen con el equipo: probá de nuevo.",
+    confirm: "La IA va a atender {count} conversaciones abiertas, también las que tiene una persona del equipo. Las pospuestas y las bandejas sin IA no cambian.",
+  },
   settings: {
     title: "Derivación",
     intro: "Cuando el agente de Meta o la IA pasan una conversación al equipo y no tiene a nadie asignado, la toma el responsable que corresponda: primero el del chat (se elige en el panel del contacto), después el de la primera etiqueta que tenga, después el de la bandeja (Ajustes → Bandejas) y por último el general. Si ninguno aplica, se avisa a toda la bandeja.",

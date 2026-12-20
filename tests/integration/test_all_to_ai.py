@@ -1,4 +1,4 @@
-"""«Pasar todas a la IA»: the open conversations go to the AI of their inbox."""
+"""«Pasar a la AI todo»: the open conversations go to the AI of their inbox."""
 
 from __future__ import annotations
 
