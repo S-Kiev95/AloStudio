@@ -4,6 +4,15 @@ import type { Strings } from "../types";
 export const handoff: Strings<typeof es> = {
   ai: "AloStudio AI",
   nobody: "없음",
+  allToAi: {
+    title: "모든 대화를 AI에게",
+    hint: "휴일이나 팀이 자리를 비웠을 때, 담당자가 있는 대화를 포함해 열린 대화 모두에 AI가 응답합니다.",
+    button: "모두 AI에 맡기기",
+    none: "이미 AI가 모두 담당하고 있습니다.",
+    running: "AI에 넘기는 중: {total}개 중 {done}개",
+    failed: "{count}개를 넘기지 못했습니다. 팀이 계속 담당합니다. 다시 시도하세요.",
+    confirm: "AI가 열린 대화 {count}개에 응답합니다. 팀원이 담당하는 대화도 포함됩니다. 다시 알림 대화와 AI가 없는 받은편지함은 바뀌지 않습니다.",
+  },
   settings: {
     title: "인계",
     intro: "Meta 에이전트나 AI가 대화를 팀에 넘기고 담당자가 없으면, 해당하는 담당자가 맡습니다. 먼저 채팅 담당자(연락처 패널에서 지정), 다음으로 대화에 붙은 첫 번째 라벨의 담당자, 다음으로 받은편지함 담당자(설정 → 받은편지함), 마지막으로 기본 담당자입니다. 아무것도 해당하지 않으면 받은편지함 전체에 알립니다.",

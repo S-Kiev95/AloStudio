@@ -4,6 +4,15 @@ import type { Strings } from "../types";
 export const handoff: Strings<typeof es> = {
   ai: "AloStudio's AI",
   nobody: "Nobody",
+  allToAi: {
+    title: "All conversations to the AI",
+    hint: "For a holiday or when the team is away: the AI answers every open conversation, including those a person has.",
+    button: "Hand everything to the AI",
+    none: "The AI already has them all.",
+    running: "Handing to the AI: {done} of {total}",
+    failed: "{count} could not be handed over. The team still has them: try again.",
+    confirm: "The AI will answer {count} open conversations, including those a team member has. Snoozed ones and inboxes without AI stay the same.",
+  },
   settings: {
     title: "Handoff",
     intro: "When Meta's agent or the AI hands a conversation to the team and nobody is assigned, the matching responsible takes it: first the chat's (set in the contact panel), then the first label's it carries, then the inbox's (Settings → Inboxes) and last the default one. If none applies, the whole inbox is notified.",

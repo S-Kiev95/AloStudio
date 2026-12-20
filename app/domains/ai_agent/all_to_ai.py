@@ -1,4 +1,4 @@
-"""«Pasar todas a la IA»: every open conversation of the account to the AI
+"""«Pasar a la AI todo»: every open conversation of the account to the AI
 that answers its inbox, in one go (a holiday, a closed week).
 
 Same result as picking the AI in each «Asignado»: Meta's agent on the

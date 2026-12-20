@@ -1063,9 +1063,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     **Hecho el 2026-11-30:** una sola cabeza y `user_scoped` junto a los
     alcances de Carbon.
 
-### «Pasar todas a la IA» (agente A, 2026-12-20)
+### «Pasar a la AI todo» (agente A, 2026-12-20)
 
-Pedido del dueño por el receso de CTC. Botón arriba de la lista de la Bandeja,
+Pedido del dueño por el receso de CTC. Botón en Ajustes → Derivación,
 solo para administradores y si alguna bandeja tiene una IA que contesta.
 
 - Pasa todas las abiertas: al agente de Meta en los números que lo tienen y a
