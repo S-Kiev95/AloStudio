@@ -215,7 +215,7 @@ async def search_linked_for_model(
             {
                 "document": r["title"],
                 "where": r["source"],
-                "text": r["content"][: ksvc.FOR_MODEL_CHARS],
+                "text": ksvc.part_for_model(r["content"], q),
             }
             for r in found
         ],

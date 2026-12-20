@@ -226,6 +226,25 @@ async def test_the_voice_ai_searches_for_the_caller(db_session, seeded, voice_re
     assert (kept.via, kept.contact_id) == ("voice", _call_row.contact_id)
 
 
+async def test_the_voice_ai_reads_the_row_that_answers(db_session, seeded, voice_ready, queued, store):
+    """A list of courses fits in one piece, longer than what the AI reads of
+    it: it must read the course it asked for, not the first ones."""
+    await _allow(db_session, seeded)
+    courses = "\n".join(
+        f"Curso de {name}: 8 meses, {n} cuotas de {7000 + n}. {'Incluye materiales y práctica. ' * 12}"
+        for n, name in enumerate(("Contabilidad", "Marketing", "Sueldos", "Soldadura", "Inglés"), 1)
+    )
+    await _doc(db_session, seeded["account"].id, "cursos.txt", courses, title="Cursos")
+    await _answered(db_session, seeded)
+    result = await voice.run_tool(
+        db_session,
+        provider_call_id="wacid.ABC",
+        name="search_knowledge",
+        arguments={"query": "cuánto cuesta el curso de inglés"},
+    )
+    assert "5 cuotas de 7005" in result["results"][0]["text"]
+
+
 async def test_without_documents_the_voice_ai_has_no_such_tool(db_session, seeded, voice_ready, queued, store):
     await _allow(db_session, seeded)
     sent, _call_row = await _answered(db_session, seeded)
