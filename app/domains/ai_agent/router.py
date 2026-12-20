@@ -24,7 +24,7 @@ router = APIRouter(
     tags=["ai_agent"],
 )
 
-# «Pasar todas a la IA», above the conversation list. Administrators only.
+# «Pasar a la AI todo», in Ajustes → Derivación. Administrators only.
 all_to_ai_router = APIRouter(prefix="/api/v1/accounts/{account_id}/all_to_ai", tags=["ai_agent"])
 
 

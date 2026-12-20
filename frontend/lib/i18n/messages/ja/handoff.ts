@@ -4,6 +4,15 @@ import type { Strings } from "../types";
 export const handoff: Strings<typeof es> = {
   ai: "AloStudioのAI",
   nobody: "なし",
+  allToAi: {
+    title: "すべての会話を AI に",
+    hint: "休日やチームが不在のときに。担当者がいる会話も含め、未解決の会話すべてに AI が対応します。",
+    button: "すべて AI に任せる",
+    none: "すべて AI が担当しています。",
+    running: "AI に引き渡し中: {total} 件中 {done} 件",
+    failed: "{count} 件を引き渡せませんでした。チームの担当のままです。もう一度お試しください。",
+    confirm: "AI が未解決の会話 {count} 件に対応します。チームメンバーが担当中の会話も含みます。スヌーズ中の会話と AI のない受信トレイは変わりません。",
+  },
   settings: {
     title: "引き継ぎ",
     intro: "Metaのエージェントや AI が会話をチームに引き継ぎ、担当者がいない場合、該当する担当者が引き受けます。まずチャットの担当者（連絡先パネルで設定）、次に会話に付いている最初のラベルの担当者、次に受信箱の担当者（設定 → 受信箱）、最後に全体の担当者です。どれも当てはまらない場合は受信箱全体に通知します。",

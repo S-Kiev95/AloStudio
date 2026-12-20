@@ -4,6 +4,15 @@ import type { Strings } from "../types";
 export const handoff: Strings<typeof es> = {
   ai: "IA d'AloStudio",
   nobody: "Personne",
+  allToAi: {
+    title: "Toutes les conversations à l'IA",
+    hint: "Pour un jour férié ou quand l'équipe est absente : l'IA répond à toutes les conversations ouvertes, y compris celles d'une personne.",
+    button: "Tout confier à l'IA",
+    none: "L'IA les a déjà toutes.",
+    running: "Transfert à l'IA : {done} sur {total}",
+    failed: "{count} n'ont pas pu être confiées. L'équipe les garde : réessayez.",
+    confirm: "L'IA va répondre à {count} conversations ouvertes, y compris celles d'un membre de l'équipe. Les conversations en pause et les boîtes sans IA ne changent pas.",
+  },
   settings: {
     title: "Transfert",
     intro: "Quand l'agent de Meta ou l'IA transfère une conversation à l'équipe et que personne n'est assigné, le responsable correspondant la prend : d'abord celui du chat (choisi dans le panneau du contact), puis celui de la première étiquette qu'elle porte, puis celui de la boîte (Paramètres → Boîtes de réception) et enfin le responsable par défaut. Si aucun ne s'applique, toute la boîte est prévenue.",
