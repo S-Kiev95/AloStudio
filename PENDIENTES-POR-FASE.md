@@ -3046,7 +3046,7 @@ Solo por Instagram: Meta no los permite por WhatsApp en Uruguay (caso
   respuesta pública y mensaje privado enviados. Apareció un error: al guardar
   el privado en la Bandeja se mandaba otra vez (también en las respuestas
   automáticas a comentarios). Corregido en `fix/privado-instagram-doble`; falta
-  verlo con otro aviso real, y descartar un ganador. CTC no tiene el arreglo.
+  verlo con otro aviso real, y descartar un ganador. También está en main y en CTC.
 - **Falta:** un sorteo completo con Meta real (respuesta pública y privado),
   ver la pantalla con sesión en staging, herramientas del MCP y, antes de ofrecerlo, confirmar con Loterías o un abogado.
 
