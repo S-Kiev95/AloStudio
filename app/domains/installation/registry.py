@@ -583,28 +583,11 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description=(
             "La usa el agente de voz que atiende llamadas de WhatsApp. Se crea "
             "en aistudio.google.com con el proyecto de Google Cloud que paga; "
-            "cobra por minuto de audio y el gasto queda en Gastos de cada cuenta. "
-            "Si la clave es de la capa gratuita, prendé «Agente de voz sin datos "
-            "personales»."
+            "cobra por minuto de audio y el gasto queda en Gastos de cada cuenta."
         ),
         group=CALLS_GROUP,
         kind="password",
         secret=True,
-    ),
-    ConfigSpec(
-        name="VOICE_AI_NO_PERSONAL_DATA",
-        setting="voice_ai_no_personal_data",
-        title="Agente de voz sin datos personales",
-        description=(
-            "Para una clave de Gemini de la capa gratuita: ahí Google puede usar lo "
-            "que recibe para mejorar sus productos, lo pueden leer personas y pide "
-            "no mandarle datos personales. Prendido, el agente no recibe el nombre "
-            "del cliente, no pide datos personales ni los guarda, pasa los reclamos "
-            "a una persona y no lee documentos de un solo cliente. Lo que el "
-            "cliente diga por su cuenta igual le llega a Google."
-        ),
-        group=CALLS_GROUP,
-        kind="boolean",
     ),
     ConfigSpec(
         name="VOICE_AI_MODEL",

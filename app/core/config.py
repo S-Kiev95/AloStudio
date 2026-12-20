@@ -235,11 +235,6 @@ class Settings(BaseSettings):
     # No key or no URL: the AI never answers and calls ring as always.
     gemini_api_key: str = ""
     voice_ai_model: str = "gemini-3.8-live"
-    # On for a key of Gemini's free tier, where Google may keep and read what
-    # it gets and asks for no personal data: the voice AI isn't told who
-    # calls, asks for no personal data, saves no contact details, hands
-    # complaints to a person and reads only the documents for everyone.
-    voice_ai_no_personal_data: bool = False
     voice_service_url: str = ""
     voice_service_token: str = ""
     # Vigilante's Guardian (PLAN.vigilante.md, etapa 3a): a daily read-only
