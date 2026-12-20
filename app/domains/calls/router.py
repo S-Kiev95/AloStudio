@@ -34,7 +34,11 @@ Who answers (``ai_mode``: ``off`` / ``always`` / ``after_hours`` /
 ``no_answer``) and what the voice AI says and knows (``ai_greeting``,
 ``ai_instructions``, ``ai_voice``) are the inbox's, F7 paso 3, and so is
 whether it passes the call to a person live (``ai_transfer``);
-``ai_available`` says whether the installation has the voice AI set up.
+``ai_available`` says whether the installation has the voice AI set up, and
+``ai_meta_agent`` whether it also reads what the number's Meta Business Agent
+was taught. ``voicemail_seconds`` is when WhatsApp's own voicemail answers
+(``null``: it doesn't); saving with the AI on turns it off, or it would answer
+first.
 """
 
 from __future__ import annotations
@@ -75,6 +79,7 @@ from app.domains.calls.models import (
 )
 from app.domains.contacts.models import Contact
 from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox, WhatsappChannel
+from app.domains.whatsapp.business_agent import business_agent_enabled
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/calls", tags=["calls"])
 
@@ -209,7 +214,7 @@ async def index_active(
 # ---------------------------------------------------------------------------
 # The number's settings
 # ---------------------------------------------------------------------------
-def _inbox_out(row: CallInboxSettings | None) -> dict[str, Any]:
+def _inbox_out(row: CallInboxSettings | None, channel: WhatsappChannel) -> dict[str, Any]:
     return {
         "recording_allowed": calls.recording_allowed(),
         "record": bool(row and row.record),
@@ -228,6 +233,7 @@ def _inbox_out(row: CallInboxSettings | None) -> dict[str, Any]:
         "ai_slot_minutes": voice.slot_minutes(row),
         "ai_can_update_crm": bool(row.ai_can_update_crm) if row is not None else False,
         "ai_voices": list(AI_VOICES),
+        "ai_meta_agent": business_agent_enabled(channel),
     }
 
 
@@ -342,7 +348,7 @@ async def show_settings(
         raise _meta_fail(exc) from exc
     return {
         **meta,
-        **_inbox_out(await calls.inbox_settings(session, inbox_id)),
+        **_inbox_out(await calls.inbox_settings(session, inbox_id), channel),
         "permission_template": whatsapp.present_permission_template(channel),
     }
 
@@ -385,7 +391,15 @@ async def update_settings(
         )
     except whatsapp.CallError as exc:
         raise _meta_fail(exc) from exc
-    return {**meta, **_inbox_out(row)}
+    out = {**meta, **_inbox_out(row, channel)}
+    if (
+        out["enabled"]
+        and out["ai_mode"] != AI_MODE_OFF
+        and out["voicemail_seconds"] is not None
+        and await whatsapp.stop_voicemail(channel)
+    ):
+        out["voicemail_seconds"] = None
+    return out
 
 
 # ---------------------------------------------------------------------------
