@@ -258,7 +258,7 @@ anota en esta sección y lo decide el dueño.
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Rutas y páginas legales verificadas el 2026-12-13 en `https://alostudio.sideradev.com` (nginx del VPS de staging): `/mcp` da 401 con `WWW-Authenticate` que apunta a `/.well-known/oauth-protected-resource/mcp`, la metadata RFC 8414 y 9728 responde con ese dominio, el registro dinámico creó un cliente («Prueba F4 (Claude, borrar)», con la vuelta de claude.ai) y `/oauth/authorize` abre; `/privacidad` y `/terminos` ya tienen las secciones de asistentes externos, MCP y OAuth (10/12). En `vmi3426238.tail34088e.ts.net` falta `/oauth/register`, pero los clientes usan el dominio de la metadata. Conectado de verdad el 2026-12-13 desde Claude (conector personalizado «Sideradev MCP» con `https://alostudio.sideradev.com/mcp`, autorizado por el dueño en Demo Co con permiso de escritura): `whoami`, `list_surveys`, `get_survey_stats` y `search_alostudio_help` respondieron con los datos reales. Detalle: la guía de ayuda no tiene una sección de encuestas y formularios (solo encuentra la pantalla Encuestas). Falta enviar a directorios (**más adelante**, dueño 2026-12-01) |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): probados con un chat real el 2026-12-13 (bandeja 1 de staging, celular del dueño): el worker lo mandó al minuto programado y llegó al celular. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en develop y staging (2026-12-09, merge `a6cc28d`): falta ver la pausa con un envío real |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
-| F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **IA de voz en CTC (la pidió el director, 2026-12-20):** instalada con la IA apagada. Para que entren las llamadas falta, en Meta, pasar «Llamadas con clientes» del enrutamiento a CTC Salto y sumar `calls` al webhook de la app, y la clave de Gemini (paso 5 del agente de voz) |
+| F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **IA de voz en CTC (la pidió el director, 2026-12-20):** instalada con la IA apagada. Para que entren las llamadas falta, en Meta, pasar «Llamadas con clientes» del enrutamiento a CTC Salto y sumar `calls` al webhook de la app, y la clave de Gemini (paso 5 del agente de voz). CTC no tiene proyecto pago de Google: con una clave de la capa gratuita se prende «Agente de voz sin datos personales» (2026-12-20, ya en CTC) |
 | F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
@@ -1757,8 +1757,26 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
       de inicio, becas, convenios y Certix. Es una copia a mano del sitio, que
       el agente de Meta no pudo leer porque se arma en el navegador: hay que
       actualizarla cuando cambien precios o fechas.
+    - **Sin datos personales, para una clave gratuita — 2026-12-20 (rama
+      `feat/voz-sin-datos-personales`).** CTC no tiene proyecto pago de
+      Google: usa la capa gratuita de Google for Education, donde Google puede
+      usar y leer lo que recibe y pide no mandarle datos personales. Con
+      «Agente de voz sin datos personales» (Ajustes → Instalación,
+      `VOICE_AI_NO_PERSONAL_DATA`, apagado por defecto) la voz no recibe el
+      nombre de WhatsApp ni si hay un correo guardado, no pide datos
+      personales (si el tema los necesita, deriva), no tiene
+      `save_contact_details` ni `register_complaint` (los reclamos los toma
+      una persona) y busca solo en los documentos para todos
+      (`Viewer.shared_only`). Lo que el cliente diga por su cuenta igual le
+      llega a Google. En develop (`1c04bce8`) y staging; en `main`
+      (`54d72476`) y en CTC (`release/ctc-completo` `900e99bb`), apagado.
+      Probado en staging armando las instrucciones de una llamada real con el
+      interruptor apagado y prendido. Los términos de Google piden mayores de
+      18 años en las dos capas, y que el servicio no sea para menores: el
+      dueño lo habla con el director el 2026-12-21.
     - **Falta en CTC, en este orden:** 1) la clave de Gemini (el dueño, en
-      Ajustes → Instalación); 2) zona horaria `America/Montevideo` y horario
+      Ajustes → Instalación; si es de la capa gratuita, ahí mismo prender
+      «Agente de voz sin datos personales»); 2) zona horaria `America/Montevideo` y horario
       en Ajustes → Horarios laborales (las 5 bandejas están en UTC: de 21 a
       24 h la IA cree que ya es el día siguiente); 3) prender la IA en
       Ajustes → Bandejas → WhatsApp CTC → Llamadas («La IA de voz, siempre»
