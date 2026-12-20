@@ -2684,10 +2684,17 @@ pagina de reclamos en el CRM / chat y llamadas».
 - **Tests:** `tests/unit/test_complaints.py`,
   `tests/integration/test_complaints.py` y tres del panel en
   `frontend/components/complaints/`.
-- **Falta:** desplegar en staging (respaldo, migración, reiniciar backend,
-  worker y el proceso de voz, armar el panel) y probar un reclamo real por
+- **Desplegado:** en `develop` y staging desde el 2026-12-20 (`51d84b93`,
+  respaldo `~/backups/alostudio-antes-reclamos-20261220-2028.dump`, migración
+  `f0b2d4e6a8c1` aplicada, reiniciados backend, worker y `alostudio-voice`,
+  panel armado). En staging se abrieron CRM → Reclamos y Ajustes → Reclamos
+  sin guardar nada: quedan apagados en todas las cuentas hasta que el dueño
+  los active. En local se probó de punta a punta con reclamos de ejemplo
+  (lista, detalle, revisión, campana y aviso flotante).
+- **Falta:** activarlo en una cuenta de staging y probar un reclamo real por
   chat y por llamada. Quien ya había guardado sus notificaciones tiene que
-  tildar «Nuevo reclamo para revisar» para recibirlo por correo o push.
+  tildar «Nuevo reclamo para revisar» para recibirlo por correo o push. No
+  está en `main` ni en CTC.
 
 ## F13. Multi-idioma
 
