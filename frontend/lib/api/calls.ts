@@ -146,6 +146,9 @@ export type CallSettings = {
   callback_requests: boolean;
   business_hours: boolean;
   restrictions: Array<{ type?: string; reason?: string; expiration?: number }> | null;
+  /** When WhatsApp's own voicemail answers the calls, in seconds (null: it doesn't).
+   *  Saving with the voice AI on turns it off. */
+  voicemail_seconds?: number | null;
   /** The installation's operator allows recording (Ajustes → Instalación). */
   recording_allowed: boolean;
   record: boolean;
@@ -174,6 +177,8 @@ export type CallSettings = {
   ai_slot_minutes?: number;
   /** The voice AI writes the caller's data, stage, labels and opportunities. */
   ai_can_update_crm?: boolean;
+  /** The voice AI also reads what the number's Meta Business Agent was taught. */
+  ai_meta_agent?: boolean;
   /** The number's template for asking permission after 24 hours, if any. */
   permission_template?: PermissionTemplate | null;
 };
