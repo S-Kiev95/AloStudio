@@ -53,7 +53,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
-from app.domains.ai_agent.gate import SLOT_MINUTES
+from app.domains.ai_agent.gate import KNOWLEDGE_BASES_MAX, SLOT_MINUTES
 from app.domains.billing.service import plan_allows_calls, plan_upgrade_required
 from app.domains.calls import service as calls
 from app.domains.calls import voice, whatsapp
@@ -141,6 +141,8 @@ class SettingsBody(BaseModel):
     ai_can_book: bool | None = None
     ai_slot_minutes: int | None = None
     ai_can_update_crm: bool | None = None
+    # The bases it searches; left out: unchanged, null: all of them.
+    ai_knowledge_base_ids: list[int] | None = None
 
 
 def _account_id(ctx: AccountContext) -> int:
@@ -232,6 +234,7 @@ def _inbox_out(row: CallInboxSettings | None, channel: WhatsappChannel) -> dict[
         "ai_can_book": bool(row.ai_can_book) if row is not None else False,
         "ai_slot_minutes": voice.slot_minutes(row),
         "ai_can_update_crm": bool(row.ai_can_update_crm) if row is not None else False,
+        "ai_knowledge_base_ids": row.ai_knowledge_base_ids if row is not None else None,
         "ai_voices": list(AI_VOICES),
         "ai_meta_agent": business_agent_enabled(channel),
     }
@@ -260,7 +263,7 @@ async def _save_inbox(
             body.ai_slot_minutes,
             body.ai_can_update_crm,
         )
-    )
+    ) or "ai_knowledge_base_ids" in body.model_fields_set
     if not recording and not missed and not ai:
         return row
     if row is None:
@@ -313,6 +316,11 @@ def _apply_ai(row: CallInboxSettings, body: SettingsBody) -> None:
         row.ai_slot_minutes = body.ai_slot_minutes
     if body.ai_can_update_crm is not None:
         row.ai_can_update_crm = body.ai_can_update_crm
+    if "ai_knowledge_base_ids" in body.model_fields_set:
+        bases = body.ai_knowledge_base_ids
+        if bases is not None and len(bases) > KNOWLEDGE_BASES_MAX:
+            raise _fail(422, "ai_knowledge_bases")
+        row.ai_knowledge_base_ids = None if bases is None else list(dict.fromkeys(bases))
 
 
 def _apply_recording(row: CallInboxSettings, body: SettingsBody) -> None:
