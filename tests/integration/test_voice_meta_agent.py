@@ -5,6 +5,7 @@ it. Meta and the voice process are mocked with respx."""
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -33,10 +34,17 @@ AGENT = {
         "business_description": "Instituto de formación técnica.",
         "payment_method": "Débito automático.",
         "return_policy": "",
-        "contact_info": {"hours_of_operation": "Lunes a Viernes - 8 a 12", "address": "Uruguay 981"},
+        "contact_info": {
+            "hours_of_operation": "Lunes a Viernes - 8 a 12",
+            "address": "Uruguay 981",
+        },
     },
     "faq": [
-        {"id": "1", "question": "¿Puedo estudiar si trabajo?", "answer": "¡Claro! 😊\n  Hay horarios."}
+        {
+            "id": "1",
+            "question": "¿Puedo estudiar si trabajo?",
+            "answer": "¡Claro! 😊\n  Hay horarios.",
+        }
     ],
     "skills": [
         {
@@ -53,8 +61,10 @@ AGENT = {
 
 
 @pytest.fixture
-async def agent_number(db_session, seeded):
-    """The calls' number, with Meta Business Agent answering its chat."""
+async def agent_number(db_session, seeded, monkeypatch):
+    """The calls' number, with Meta Business Agent answering its chat, while
+    its closing notice is on."""
+    monkeypatch.setattr(voice, "_now", lambda: datetime(2026, 12, 19, 13, tzinfo=UTC))
     channel: WhatsappChannel = seeded["channel"]
     channel.provider_config = {**channel.provider_config, "meta_business_agent": True}
     db_session.add(channel)
@@ -73,17 +83,21 @@ def _mock_agent(**status: int) -> respx.Route:
         code = status.get(part, 200)
         return httpx.Response(code, json=AGENT[part] if code == 200 else {"error": {}})
 
-    return respx.get(
-        url__regex=r"https://api\.facebook\.com/p1/agent_config/(?P<part>\w+)$"
-    ).mock(side_effect=answer)
+    return respx.get(url__regex=r"https://api\.facebook\.com/p1/agent_config/(?P<part>\w+)$").mock(
+        side_effect=answer
+    )
 
 
-async def _instructions(db_session, seeded, call_id: str = "wacid.ABC") -> str:
+async def _told(db_session, seeded, call_id: str = "wacid.ABC") -> dict[str, Any]:
     call = await _ring(db_session, seeded, call_id)
     service = _mock_voice()
     _mock_meta_calls()
     assert await voice.answer_with_ai(db_session, call_id=call.id) == "answered"
-    return str(json.loads(service.calls.last.request.content)["instructions"])
+    return json.loads(service.calls.last.request.content)
+
+
+async def _instructions(db_session, seeded, call_id: str = "wacid.ABC") -> str:
+    return str((await _told(db_session, seeded, call_id))["instructions"])
 
 
 @respx.mock
@@ -102,11 +116,31 @@ async def test_the_voice_ai_knows_what_the_meta_agent_was_taught(
     assert "- Cierre por licencia: Cerramos hasta el 17 de enero." in text
     # Only what Meta applies on WhatsApp.
     assert "bloqueada" not in text and "Instagram" not in text
-    # It has dates: the AI knows today's.
-    assert "Ahora es " in text
     sent = asked.calls.last.request
     assert sent.headers["Authorization"] == "Bearer EAAtoken"
     assert sent.headers["X-API-Version"] == "2.0.0"
+
+
+@respx.mock
+async def test_while_it_is_closed_the_ai_passes_nobody_to_a_person(
+    db_session, seeded, voice_ready, queued, agent_number, monkeypatch
+):
+    """The business said so to Meta's agent: the voice AI doesn't even get
+    the tool. The day it reopens, it does."""
+    await _mode(db_session, seeded, AI_MODE_ALWAYS)
+    _mock_agent()
+    closed = await _told(db_session, seeded, "wacid.ONE")
+    assert closed["handoff"] is False
+    assert "derivar_a_persona" not in closed["instructions"]
+    assert "manda sobre todo lo demás: «Cierre por licencia: Cerramos" in closed["instructions"]
+
+    monkeypatch.setattr(voice, "_now", lambda: datetime(2027, 1, 18, 13, tzinfo=UTC))
+    back = await _told(db_session, seeded, "wacid.TWO")
+    assert back["handoff"] is True
+    text = back["instructions"]
+    assert "derivar_a_persona" in text and "No derives a agentes humanos" not in text
+    assert "- Cierre por licencia: Terminó el 17 de enero.\n" in text
+    assert "Ahora es lunes 18 de enero de 2027 (2027-01-18)" in text
 
 
 @respx.mock

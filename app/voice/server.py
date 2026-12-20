@@ -76,6 +76,8 @@ class CallSpec(BaseModel):
     opening_delay: float = Field(default=0, ge=0, le=20)
     # Agenda and CRM tools the inbox allows: ``{name, description, parameters}``.
     tools: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
+    # Whether the AI may leave the conversation to a person.
+    handoff: bool = True
 
 
 class AgentAnswer(BaseModel):
@@ -107,6 +109,7 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
         voice=spec.voice,
         model=spec.model,
         tools=spec.tools,
+        can_hand_off=spec.handoff,
         on_done=lambda: _calls.pop(spec.provider_call_id, None),
     )
     _calls[spec.provider_call_id] = call
