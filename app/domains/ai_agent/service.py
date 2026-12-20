@@ -274,11 +274,17 @@ async def assignable_bot(session: AsyncSession, conversation: Conversation) -> A
 
 
 async def assign_to_ai(
-    session: AsyncSession, conversation: Conversation, *, bot_id: int, user_name: str | None
+    session: AsyncSession,
+    conversation: Conversation,
+    *,
+    bot_id: int,
+    user_name: str | None,
+    answer_since: datetime | None = None,
 ) -> AgentBot | None:
     """A person gives the conversation to the inbox's AI. It leaves the
     person who had it, Meta's agent if it held the thread, and answers
-    only when the customer wrote last. None when that bot can't take it."""
+    only when the customer wrote last (after ``answer_since``, if given).
+    None when that bot can't take it."""
     bot = await assignable_bot(session, conversation)
     if bot is None or bot.id != bot_id:
         return None
@@ -296,17 +302,19 @@ async def assign_to_ai(
         session,
         conversation,
         reason=None,
-        answer_last=await _customer_wrote_last(session, conversation.id),  # type: ignore[arg-type]
+        answer_last=await _customer_wrote_last(session, conversation.id, answer_since),  # type: ignore[arg-type]
     )
     return bot
 
 
-async def _customer_wrote_last(session: AsyncSession, conversation_id: int) -> bool:
+async def _customer_wrote_last(
+    session: AsyncSession, conversation_id: int, since: datetime | None = None
+) -> bool:
     """The last message the customer can see is theirs (nobody answered
-    it yet)."""
+    it yet), and not older than ``since``."""
     last = (
         await session.exec(
-            select(Message.message_type)
+            select(Message.message_type, Message.created_at)
             .where(
                 Message.conversation_id == conversation_id,
                 col(Message.message_type).in_(
@@ -318,7 +326,9 @@ async def _customer_wrote_last(session: AsyncSession, conversation_id: int) -> b
             .limit(1)
         )
     ).first()
-    return last == MESSAGE_TYPE_INCOMING
+    if last is None or last[0] != MESSAGE_TYPE_INCOMING:
+        return False
+    return since is None or last[1] >= since
 
 
 async def _last_incoming_id(session: AsyncSession, conversation_id: int) -> int | None:
