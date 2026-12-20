@@ -226,6 +226,40 @@ async def test_the_voice_ai_searches_for_the_caller(db_session, seeded, voice_re
     assert (kept.via, kept.contact_id) == ("voice", _call_row.contact_id)
 
 
+async def test_with_a_free_gemini_key_the_voice_ai_reads_only_what_is_for_everyone(
+    db_session, seeded, voice_ready, queued, store, monkeypatch
+):
+    """On Gemini's free tier Google may keep what the AI reads: a document of
+    the caller alone is personal data, so only the ones for everyone."""
+    monkeypatch.setattr(voice_ready, "voice_ai_no_personal_data", True)
+    await _allow(db_session, seeded)
+    account_id = seeded["inbox"].account_id
+    _sent, call_row = await _answered(db_session, seeded)
+    await _doc(
+        db_session, account_id, "contrato.txt", "Contrato de Lucía: su asesora atiende de 8 a 20.",
+        title="Su contrato", customers="contact", contact_id=call_row.contact_id,
+    )
+    assert await knowledge.any_for_customer(db_session, account_id, call_row.contact_id)
+    assert not await knowledge.any_for_customer(
+        db_session, account_id, call_row.contact_id, shared_only=True
+    )
+    await _doc(
+        db_session, account_id, "reglamento.txt",
+        "Reglamento: la secretaría atiende de lunes a viernes de 8 a 20.", title="Reglamento",
+    )
+
+    result = await voice.run_tool(
+        db_session,
+        provider_call_id="wacid.ABC",
+        name="search_knowledge",
+        arguments={"query": "¿a qué hora atienden?"},
+    )
+    assert [r["document"] for r in result["results"]] == ["Reglamento"]
+    # Still kept as this caller's question, for the team.
+    [kept] = await _queries(db_session, account_id)
+    assert kept.contact_id == call_row.contact_id
+
+
 async def test_the_voice_ai_reads_the_row_that_answers(db_session, seeded, voice_ready, queued, store):
     """A list of courses fits in one piece, longer than what the AI reads of
     it: it must read the course it asked for, not the first ones."""
