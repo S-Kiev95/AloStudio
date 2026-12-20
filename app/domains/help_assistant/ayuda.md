@@ -54,7 +54,7 @@ La lupa arriba en la conversación busca palabras dentro de ese chat.
 
 ## Llamadas de WhatsApp
 pantallas: bandeja, ajustes_bandejas
-Cuando un cliente llama al número de WhatsApp, suena y aparece un aviso abajo a la derecha con el botón "Atender"; se habla con el micrófono de la computadora y recibir llamadas es gratis. Para llamar vos a un cliente, el teléfono arriba en la conversación primero le pide permiso. Las llamadas se prenden en Ajustes → Bandejas de entrada, entrando a la bandeja de WhatsApp (horarios, grabación si la instalación lo permite y el mensaje para llamadas perdidas).
+Cuando un cliente llama al número de WhatsApp, suena y aparece un aviso abajo a la derecha con el botón "Atender"; se habla con el micrófono de la computadora y recibir llamadas es gratis. Para llamar vos a un cliente, el teléfono arriba en la conversación primero le pide permiso. Las llamadas se prenden en Ajustes → Bandejas de entrada, entrando a la bandeja de WhatsApp (horarios, grabación si la instalación lo permite y el mensaje para llamadas perdidas). Si el número usa el agente de IA de Meta y las llamadas no entran, revisá en Meta Business Suite, en el enrutamiento de conversaciones de la cuenta de WhatsApp, que "Llamadas con clientes" apunte a la empresa o app con la que está conectado AloStudio: Meta solo deja atender a esa.
 
 ## IA de voz en las llamadas
 pantallas: ajustes_bandejas
