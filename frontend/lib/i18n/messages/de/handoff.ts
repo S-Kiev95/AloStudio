@@ -4,6 +4,15 @@ import type { Strings } from "../types";
 export const handoff: Strings<typeof es> = {
   ai: "AloStudios KI",
   nobody: "Niemand",
+  allToAi: {
+    title: "Alle Konversationen an die KI",
+    hint: "Für Feiertage oder wenn das Team nicht da ist: Die KI beantwortet alle offenen Konversationen, auch die einer Person.",
+    button: "Alles an die KI übergeben",
+    none: "Die KI hat bereits alle.",
+    running: "Übergabe an die KI: {done} von {total}",
+    failed: "{count} konnten nicht übergeben werden. Sie bleiben beim Team: Versuche es erneut.",
+    confirm: "Die KI beantwortet {count} offene Konversationen, auch die von Teammitgliedern. Zurückgestellte und Posteingänge ohne KI bleiben unverändert.",
+  },
   settings: {
     title: "Übergabe",
     intro: "Wenn Metas Agent oder die KI eine Konversation an das Team übergibt und niemand zugewiesen ist, übernimmt die passende zuständige Person: zuerst die des Chats (im Kontaktbereich gewählt), dann die des ersten Labels der Konversation, dann die des Posteingangs (Einstellungen → Posteingänge) und zuletzt die allgemeine. Greift keine, wird der ganze Posteingang benachrichtigt.",

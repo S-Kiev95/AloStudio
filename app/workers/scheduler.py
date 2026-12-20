@@ -655,7 +655,7 @@ class WorkerSettings:
             # Enqueued on each customer message on an inbox with
             # AloStudio's AI: it answers, or proposes the answer.
             func(ai_reply_task, max_tries=1),
-            # «Pasar todas a la IA»: one call to Meta per conversation. One
+            # «Pasar a la AI todo»: one call to Meta per conversation. One
             # try: whoever asked sees what's left and presses it again.
             func(all_to_ai_task, keep_result=0, timeout=ALL_TO_AI_TIMEOUT, max_tries=1),
             # Enqueued by a WhatsApp call the inbox's voice AI answers

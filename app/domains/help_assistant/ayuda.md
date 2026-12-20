@@ -34,7 +34,7 @@ En WhatsApp se puede escribir libremente hasta 24 horas después del último men
 
 ## Asignar una conversación
 pantallas: bandeja
-En la conversación, arriba, el campo Asignado elige el operador y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas. Un administrador puede usar "Pasar todas a la IA", arriba de la lista, para que la IA atienda todas las abiertas, por ejemplo en un feriado. Aparece si alguna bandeja tiene una IA que contesta; las de otras bandejas y las pospuestas no cambian.
+En la conversación, arriba, el campo Asignado elige el operador y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas.
 
 ## Etiquetas y prioridad
 pantallas: bandeja, ajustes_etiquetas
@@ -74,7 +74,7 @@ En Ajustes → Base de conocimiento un administrador sube los documentos de la c
 
 ## Derivación
 pantallas: ajustes_derivacion
-Cuando el agente de Meta o la IA pasan una conversación al equipo y nadie la tiene, la toma el responsable: el del chat (se elige en el panel del contacto), el de la primera etiqueta, el de la bandeja y por último el general. Se configura en Ajustes → Derivación.
+Cuando el agente de Meta o la IA pasan una conversación al equipo y nadie la tiene, la toma el responsable: el del chat (se elige en el panel del contacto), el de la primera etiqueta, el de la bandeja y por último el general. Se configura en Ajustes → Derivación. Ahí mismo, un administrador puede usar "Pasar a la AI todo" para que la IA atienda todas las conversaciones abiertas, por ejemplo en un feriado. Aparece si alguna bandeja tiene una IA que contesta; las de otras bandejas y las pospuestas no cambian.
 
 ## Resumen de llamadas con IA
 pantallas: ajustes_instalacion

@@ -4,6 +4,15 @@ import type { Strings } from "../types";
 export const handoff: Strings<typeof es> = {
   ai: "IA da AloStudio",
   nobody: "Ninguém",
+  allToAi: {
+    title: "Todas as conversas para a IA",
+    hint: "Para um feriado ou quando a equipe não está: a IA atende todas as conversas abertas, inclusive as que estão com uma pessoa.",
+    button: "Passar tudo para a IA",
+    none: "A IA já está com todas.",
+    running: "Passando para a IA: {done} de {total}",
+    failed: "Não foi possível passar {count}. Continuam com a equipe: tente de novo.",
+    confirm: "A IA vai atender {count} conversas abertas, inclusive as que estão com alguém da equipe. As adiadas e as caixas sem IA não mudam.",
+  },
   settings: {
     title: "Transferência",
     intro: "Quando o agente da Meta ou a IA passam uma conversa para a equipe e ninguém está atribuído, ela fica com o responsável correspondente: primeiro o do chat (escolhido no painel do contato), depois o da primeira etiqueta que tiver, depois o da caixa de entrada (Configurações → Caixas de entrada) e por último o geral. Se nenhum se aplicar, toda a caixa é avisada.",
