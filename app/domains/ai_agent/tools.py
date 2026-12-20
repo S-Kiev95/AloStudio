@@ -200,6 +200,9 @@ class ToolRun:
     knowledge: bool = False
     # Who searches the documents, for their record: the chat or the voice AI.
     via: str = VIA_CHAT
+    # Only the documents for every customer: the model's provider may keep
+    # what it reads (``voice_ai_no_personal_data``).
+    shared_only: bool = False
     # Writes done (live) or proposed (shadow), as lines for people.
     actions: list[str] = field(default_factory=list)
 
@@ -669,6 +672,7 @@ async def _search_knowledge(session: AsyncSession, run: ToolRun, args: dict[str,
         run.conversation.account_id,
         proved_contact_id(run.conversation),
         base_ids=run.config.knowledge_base_ids,
+        shared_only=run.shared_only,
     )
     return await search_linked_for_model(session, viewer, query, via=run.via)
 

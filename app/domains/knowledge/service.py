@@ -142,12 +142,26 @@ class Viewer:
     team_ids: tuple[int, ...] = field(default_factory=tuple)
     # Only the documents of these bases (an AI bot's choice); None: all.
     base_ids: tuple[int, ...] | None = None
+    # A customer-facing agent whose model may keep what it reads (the voice
+    # AI with a free Gemini key): not the documents of one customer.
+    shared_only: bool = False
 
     @classmethod
     def for_customer(
-        cls, account_id: int, contact_id: int | None, *, base_ids: tuple[int, ...] | None = None
+        cls,
+        account_id: int,
+        contact_id: int | None,
+        *,
+        base_ids: tuple[int, ...] | None = None,
+        shared_only: bool = False,
     ) -> Viewer:
-        return cls(account_id=account_id, customer=True, contact_id=contact_id, base_ids=base_ids)
+        return cls(
+            account_id=account_id,
+            customer=True,
+            contact_id=contact_id,
+            base_ids=base_ids,
+            shared_only=shared_only,
+        )
 
     @classmethod
     async def for_user(cls, session: AsyncSession, account_id: int, user_id: int) -> Viewer:
@@ -178,7 +192,7 @@ def _visible(viewer: Viewer) -> list[Any]:
                 KnowledgeDocument.customers == CUSTOMERS_CONTACT,
                 KnowledgeDocument.contact_id == viewer.contact_id,
             )
-            if viewer.contact_id is not None
+            if viewer.contact_id is not None and not viewer.shared_only
             else literal(False)
         )
         conds.append(or_(KnowledgeDocument.customers == CUSTOMERS_ALL, mine))
@@ -1184,16 +1198,18 @@ async def any_for_customer(
     contact_id: int | None,
     *,
     base_ids: tuple[int, ...] | None = None,
+    shared_only: bool = False,
 ) -> bool:
     """Whether the agents talking with this customer have anything to search
-    (in ``base_ids``, an AI bot's bases): without it they are not offered
-    the tool."""
+    (in ``base_ids``, an AI bot's bases; ``shared_only``: only documents for
+    everyone): without it they are not offered the tool."""
+    viewer = Viewer.for_customer(account_id, contact_id, base_ids=base_ids, shared_only=shared_only)
     found = (
         await session.exec(
             select(KnowledgeDocument.id)
             .where(
                 KnowledgeDocument.status == STATUS_READY,
-                *_visible(Viewer.for_customer(account_id, contact_id, base_ids=base_ids)),
+                *_visible(viewer),
             )
             .limit(1)
         )
