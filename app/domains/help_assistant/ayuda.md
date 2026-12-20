@@ -34,7 +34,7 @@ En WhatsApp se puede escribir libremente hasta 24 horas después del último men
 
 ## Asignar una conversación
 pantallas: bandeja
-En la conversación, arriba, el campo Asignado elige el operador y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas.
+En la conversación, arriba, el campo Asignado elige el operador y el campo Equipo el equipo. Desde la lista, marcá varias conversaciones con la casilla para asignarlas juntas. Un administrador puede usar "Pasar todas a la IA", arriba de la lista, para que la IA atienda todas las abiertas, por ejemplo en un feriado. Aparece si alguna bandeja tiene una IA que contesta; las de otras bandejas y las pospuestas no cambian.
 
 ## Etiquetas y prioridad
 pantallas: bandeja, ajustes_etiquetas
