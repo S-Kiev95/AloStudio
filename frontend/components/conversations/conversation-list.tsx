@@ -36,6 +36,7 @@ import { useInboxes } from "@/lib/api/inboxes";
 import { shortDate } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
+import { AllToAi } from "./all-to-ai";
 import { ChannelBadge, channelLabel } from "./channel-badge";
 import { ConversationFilters } from "./conversation-filters";
 import { Highlighted } from "./highlighted";
@@ -461,6 +462,10 @@ export function ConversationList({ accountId }: { accountId: string }) {
             ]}
           />
         </div>
+
+        {!searching && !showFilters && selected.size === 0 ? (
+          <AllToAi accountId={accountId} />
+        ) : null}
 
         {!searching &&
         !showFilters &&

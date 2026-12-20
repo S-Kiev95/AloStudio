@@ -607,6 +607,8 @@ class WorkerSettings:
         )
         from app.domains.portals.embeddings import reindex_article_task
         from app.workers.ai_agent import ai_reply_task
+        from app.workers.all_to_ai import JOB_TIMEOUT_SECONDS as ALL_TO_AI_TIMEOUT
+        from app.workers.all_to_ai import all_to_ai_task
         from app.workers.business_agent import release_to_ai_task
         from app.workers.contact_avatars import (
             refresh_contact_avatar_task,
@@ -653,6 +655,9 @@ class WorkerSettings:
             # Enqueued on each customer message on an inbox with
             # AloStudio's AI: it answers, or proposes the answer.
             func(ai_reply_task, max_tries=1),
+            # «Pasar todas a la IA»: one call to Meta per conversation. One
+            # try: whoever asked sees what's left and presses it again.
+            func(all_to_ai_task, keep_result=0, timeout=ALL_TO_AI_TIMEOUT, max_tries=1),
             # Enqueued by a WhatsApp call the inbox's voice AI answers
             # (F7 paso 3), right away or after the no-answer wait.
             voice_answer_call_task,

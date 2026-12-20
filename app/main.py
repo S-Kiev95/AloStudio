@@ -21,6 +21,7 @@ from app.domains.agent_bots.router import (
 from app.domains.agent_bots.router import (
     router as agent_bots_router,
 )
+from app.domains.ai_agent.router import all_to_ai_router
 from app.domains.ai_agent.router import router as ai_agent_router
 from app.domains.appointments.router import router as appointments_router
 from app.domains.assignment_policies.router import (
@@ -416,6 +417,7 @@ def create_app() -> FastAPI:
     # An account's data in a ZIP (F19, multitenant paso 5).
     app.include_router(data_export_router)
     app.include_router(ai_agent_router)
+    app.include_router(all_to_ai_router)
     # Messages scheduled in a conversation, sent at their time (F5).
     app.include_router(scheduled_messages_router)
     app.include_router(polls_router)
