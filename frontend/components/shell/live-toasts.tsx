@@ -109,6 +109,7 @@ function Stack({ accountId, toasts }: { accountId: string; toasts: LiveToast[] }
           <SwipeToast
             key={toast.id}
             inline
+            className={toast.error ? "swipe-toast--error" : undefined}
             title={toast.title}
             description={toast.description}
             icon={<Icon aria-hidden className={toast.error ? "text-danger" : undefined} />}

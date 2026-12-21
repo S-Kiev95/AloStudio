@@ -177,6 +177,11 @@
   overflow: hidden;
 }
 
+/* An error says what to do next: don't cut it at two lines. */
+.swipe-toast--error .swipe-toast__desc {
+  -webkit-line-clamp: 6;
+}
+
 .swipe-toast__action,
 .swipe-toast__close {
   flex: none;
