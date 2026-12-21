@@ -56,13 +56,14 @@ export type CampaignProgress = {
  *  limit Meta gives the business fills up or Meta blocks the number, and
  *  goes on by itself. */
 export function campaignProgressText(
-  campaign: Pick<Campaign, "progress" | "campaign_status">,
+  campaign: Pick<Campaign, "progress" | "campaign_status" | "enabled">,
   t: Translate,
   intlTag: string,
 ): string | null {
   const p = campaign.progress;
   if (!p || p.state === "done" || campaign.campaign_status === "completed") return null;
   const counts = { sent: p.sent.toLocaleString(intlTag), total: p.total.toLocaleString(intlTag) };
+  if (!campaign.enabled) return t("campaigns.progress.inactive", counts);
   if (p.state === "sending") return t("campaigns.progress.sending", counts);
   if (p.state === "blocked") return t("campaigns.progress.blocked", counts);
   const limit = (p.limit ?? 0).toLocaleString(intlTag);
@@ -77,12 +78,13 @@ export function campaignProgressText(
 /** A one-off send that is due and not over: the scheduler moves it on every
  *  few minutes, so the list asks again meanwhile. */
 export function sendInFlight(
-  campaign: Pick<Campaign, "campaign_type" | "campaign_status" | "scheduled_at">,
+  campaign: Pick<Campaign, "campaign_type" | "campaign_status" | "scheduled_at" | "enabled">,
   now: number = Date.now(),
 ): boolean {
   return (
     campaign.campaign_type === "one_off" &&
     campaign.campaign_status === "active" &&
+    campaign.enabled &&
     campaign.scheduled_at !== null &&
     new Date(campaign.scheduled_at).getTime() <= now
   );

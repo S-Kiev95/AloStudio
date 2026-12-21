@@ -64,6 +64,10 @@ export const campaigns: Strings<typeof es> = {
     timeOnPage: "Tempo na página (segundos)",
     businessHoursOnly: "Disparar só no horário de atendimento",
     create: "Criar campanha",
+    inactiveHint:
+      "Inativa, ela não é enviada, mesmo que chegue a data. Você pode ativá-la até 3 dias depois e ela sai na hora; após isso será preciso definir outra data.",
+    staleDate:
+      "Essa data passou há mais de 3 dias: a campanha não será enviada. Defina outra data.",
   },
   active: "Ativa",
   new: "Nova campanha",
@@ -90,6 +94,8 @@ export const campaigns: Strings<typeof es> = {
       "Em pausa: {sent} de {total}. O limite diário do WhatsApp ({limit}) se esgotou; continua em {when}.",
     waitingSoon:
       "Em pausa: {sent} de {total}. O limite diário do WhatsApp ({limit}) se esgotou; continua quando houver espaço.",
+    inactive:
+      "Em pausa: {sent} de {total}. Está inativa; continua quando você a ativar.",
     blocked:
       "Em pausa: {sent} de {total}. A Meta bloqueou os envios deste número; continua quando ela liberar.",
   },
