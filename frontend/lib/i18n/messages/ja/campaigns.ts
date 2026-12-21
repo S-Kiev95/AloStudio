@@ -64,6 +64,10 @@ export const campaigns: Strings<typeof es> = {
     timeOnPage: "ページ滞在時間 (秒)",
     businessHoursOnly: "営業時間内のみ実行する",
     create: "キャンペーンを作成",
+    inactiveHint:
+      "無効の間は、日時になっても送信されません。3 日以内に有効にすればすぐに送信されます。それ以降は新しい日時の設定が必要です。",
+    staleDate:
+      "この日時から 3 日以上過ぎているため、キャンペーンは送信されません。新しい日時を設定してください。",
   },
   active: "有効",
   new: "新しいキャンペーン",
@@ -90,6 +94,8 @@ export const campaigns: Strings<typeof es> = {
       "一時停止中：{total} 件中 {sent} 件。WhatsApp の1日の上限（{limit}）に達しました。{when} に再開します。",
     waitingSoon:
       "一時停止中：{total} 件中 {sent} 件。WhatsApp の1日の上限（{limit}）に達しました。空きができ次第再開します。",
+    inactive:
+      "一時停止中：{total} 件中 {sent} 件。無効になっています。有効にすると再開します。",
     blocked:
       "一時停止中：{total} 件中 {sent} 件。Meta がこの番号からの送信をブロックしました。ブロックが解除され次第再開します。",
   },

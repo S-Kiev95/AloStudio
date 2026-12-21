@@ -22,7 +22,7 @@ const oneOff = {
   campaign_type: "one_off",
   campaign_status: "active",
   audience: [],
-  scheduled_at: "2026-12-10T13:00:00Z",
+  scheduled_at: "2026-01-10T13:00:00Z",
   trigger_only_during_business_hours: null,
   template_params: null,
   created_at: 1_700_000_000,
@@ -74,6 +74,20 @@ describe("CampaignForm — a quién le llega", () => {
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0].audience).toEqual([{ type: "Inbox" }]);
+  });
+
+  it("avisa que inactiva no se envía y que una fecha vieja tampoco sale", async () => {
+    renderForm();
+    // The campaign's date is long past and it never started.
+    expect(screen.getByText(/pasó hace más de 3 días/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Activa"));
+    expect(screen.getByText(/Inactiva no se envía/)).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Activa"));
+    fireEvent.change(screen.getByLabelText(/Fecha programada/), {
+      target: { value: "2099-01-01T10:00" },
+    });
+    expect(screen.queryByText(/pasó hace más de 3 días/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Inactiva no se envía/)).not.toBeInTheDocument();
   });
 
   it("estima cuántos responderían con 3 campañas medidas (F18)", async () => {
