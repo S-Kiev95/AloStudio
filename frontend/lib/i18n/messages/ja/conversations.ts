@@ -254,6 +254,7 @@ export const conversations: Strings<typeof es> = {
     agents: "オペレーター",
     loadingAgents: "オペレーターを読み込み中…",
     noAgents: "このアカウントにオペレーターはいません。",
+    agentsFailed: "オペレーターを読み込めませんでした。",
   },
   shell: {
     resize: "受信トレイの高さを変更",

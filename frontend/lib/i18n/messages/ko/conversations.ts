@@ -254,6 +254,7 @@ export const conversations: Strings<typeof es> = {
     agents: "상담원",
     loadingAgents: "상담원을 불러오는 중…",
     noAgents: "이 계정에는 상담원이 없습니다.",
+    agentsFailed: "상담원을 불러오지 못했습니다.",
   },
   shell: {
     resize: "받은편지함 높이 조절",

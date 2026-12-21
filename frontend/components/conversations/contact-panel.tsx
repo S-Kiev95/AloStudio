@@ -12,6 +12,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Avatar } from "@/components/ui/avatar";
+import { ErrorState } from "@/components/ui/error-state";
 import { ConversationOpportunities } from "@/components/crm/conversation-opportunities";
 import { ContactHandoff } from "@/components/handoff/contact-handoff";
 import { ContactStage } from "@/components/lifecycle/contact-stage";
@@ -112,6 +113,7 @@ export function ContactPanel({
   accountId,
   contactId,
   currentDisplayId,
+  conversation,
   conversationStatus,
   emailVerified,
   collapsed: collapsedProp,
@@ -120,6 +122,13 @@ export function ContactPanel({
   accountId: string;
   contactId: number | null | undefined;
   currentDisplayId: number;
+  /** Its request: without a contact, tells "none" from "not loaded". */
+  conversation?: {
+    isPending: boolean;
+    isError: boolean;
+    isFetching: boolean;
+    refetch: () => unknown;
+  };
   conversationStatus?: string;
   /** Only on a website's chat, where anybody can type any address. */
   emailVerified?: boolean;
@@ -143,9 +152,20 @@ export function ContactPanel({
         collapsed={collapsed}
         onToggleCollapse={onToggleCollapse}
       >
-        <p className="text-sm text-fg-muted">
-          {t("conversations.contact.none")}
-        </p>
+        {conversation?.isError ? (
+          <ErrorState
+            compact
+            message={t("conversations.contact.loadFailed")}
+            onRetry={() => void conversation.refetch()}
+            retrying={conversation.isFetching}
+          />
+        ) : (
+          <p className="text-sm text-fg-muted">
+            {conversation?.isPending
+              ? t("conversations.contact.loading")
+              : t("conversations.contact.none")}
+          </p>
+        )}
       </ContactPanelFrame>
     );
   }
@@ -167,9 +187,12 @@ export function ContactPanel({
         collapsed={collapsed}
         onToggleCollapse={onToggleCollapse}
       >
-        <p role="alert" className="text-sm text-danger">
-          {t("conversations.contact.loadFailed")}
-        </p>
+        <ErrorState
+          compact
+          message={t("conversations.contact.loadFailed")}
+          onRetry={() => void contact.refetch()}
+          retrying={contact.isFetching}
+        />
       </ContactPanelFrame>
     );
   }
