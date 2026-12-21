@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isVoiceCallMessage, useVoiceCallPreview } from "@/components/calls/voice-call-message";
+import { pushErrorToast } from "@/components/shell/live-toasts";
 import { Avatar } from "@/components/ui/avatar";
 import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
@@ -239,24 +240,40 @@ export function ConversationList({ accountId }: { accountId: string }) {
       return next;
     });
   }
-  async function bulkStatus(newStatus: string) {
+  /** Apply it to the selected ones, and say it when it failed or when the
+   *  server left some out (no longer there, or not the agent's to see). */
+  async function runBulk(change: Omit<Parameters<typeof bulk.mutateAsync>[0], "ids">) {
     const ids = [...selected];
     if (ids.length === 0) return;
-    await bulk.mutateAsync({ ids, fields: { status: newStatus } });
-    clearSelected();
+    const names = new Map(items.map((c) => [c.id, c.meta?.sender?.name]));
+    try {
+      const { payload } = await bulk.mutateAsync({ ids, ...change });
+      clearSelected();
+      const missed = ids.filter((id) => !payload.updated.includes(id));
+      if (missed.length === 0) return;
+      pushErrorToast(
+        t("conversations.failed.partial", {
+          done: ids.length - missed.length,
+          total: ids.length,
+        }),
+        t("conversations.failed.partialHint", {
+          names: missed
+            .map((id) => names.get(id) ?? t("conversations.failed.fallback", { id }))
+            .join(", "),
+        }),
+      );
+    } catch {
+      // The selection stays, to try again.
+      pushErrorToast(
+        t("conversations.failed.bulk"),
+        t("conversations.failed.bulkHint"),
+      );
+    }
   }
-  async function bulkAssign(assigneeId: number | null) {
-    const ids = [...selected];
-    if (ids.length === 0) return;
-    await bulk.mutateAsync({ ids, fields: { assignee_id: assigneeId } });
-    clearSelected();
-  }
-  async function bulkAddLabel(title: string) {
-    const ids = [...selected];
-    if (ids.length === 0) return;
-    await bulk.mutateAsync({ ids, labels: { add: [title] } });
-    clearSelected();
-  }
+  const bulkStatus = (status: string) => runBulk({ fields: { status } });
+  const bulkAssign = (assigneeId: number | null) =>
+    runBulk({ fields: { assignee_id: assigneeId } });
+  const bulkAddLabel = (title: string) => runBulk({ labels: { add: [title] } });
   function applyFilters(conds: FilterCondition[], match: "AND" | "OR") {
     setFilters(conds);
     setFilterMatch(match);

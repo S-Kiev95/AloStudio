@@ -1,10 +1,11 @@
 "use client";
 
 /* What just arrived, bottom-right: a customer's message or a notification,
- * with the icon of the network it came in on. Fed by the cable
+ * with the icon of the network it came in on; or a change that didn't go
+ * through (`pushErrorToast`). Fed by the cable
  * (`lib/realtime/use-cable.ts`); a click on «Ver» opens the conversation. */
 
-import { Bell, Globe, Mail, MessageSquare, Phone, Webhook } from "lucide-react";
+import { AlertTriangle, Bell, Globe, Mail, MessageSquare, Phone, Webhook } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { create } from "zustand";
 
@@ -25,6 +26,8 @@ export type LiveToast = {
   title: string;
   description: string;
   href: string | null;
+  /** Something the user did that failed: stays longer and looks like it. */
+  error?: boolean;
 };
 
 const MAX_SHOWN = 3;
@@ -50,6 +53,26 @@ export const useLiveToasts = create<Store>((set) => ({
 
 export function pushLiveToast(toast: LiveToast) {
   useLiveToasts.getState().push(toast);
+}
+
+let errorCount = 0;
+
+/** Says that a change didn't go through. For the ones that already showed on
+ *  screen and went back: the user may be on another conversation by then. */
+export function pushErrorToast(
+  title: string,
+  description: string,
+  href: string | null = null,
+) {
+  errorCount += 1;
+  pushLiveToast({
+    id: `error-${errorCount}`,
+    inboxId: null,
+    title,
+    description,
+    href,
+    error: true,
+  });
 }
 
 export const CHANNEL_ICON: Record<string, IconComponent> = {
@@ -79,21 +102,23 @@ function Stack({ accountId, toasts }: { accountId: string; toasts: LiveToast[] }
     <div className="live-toasts" aria-label={t("notifications.title")}>
       {toasts.map((toast) => {
         const channel = inboxes?.find((i) => i.id === toast.inboxId)?.channel_type;
-        const Icon = (channel && CHANNEL_ICON[channel]) || Bell;
+        const Icon = toast.error
+          ? AlertTriangle
+          : (channel && CHANNEL_ICON[channel]) || Bell;
         return (
           <SwipeToast
             key={toast.id}
             inline
             title={toast.title}
             description={toast.description}
-            icon={<Icon aria-hidden />}
+            icon={<Icon aria-hidden className={toast.error ? "text-danger" : undefined} />}
             actionLabel={toast.href ? t("notifications.live.view") : ""}
             onAction={() => toast.href && router.push(toast.href)}
             onClose={() => remove(toast.id)}
             background="var(--surface)"
             color="var(--fg)"
-            fuseColor="var(--primary)"
-            duration={6000}
+            fuseColor={toast.error ? "var(--danger)" : "var(--primary)"}
+            duration={toast.error ? 12000 : 6000}
             closeButton
             closeLabel={t("notifications.live.close")}
           />

@@ -6,6 +6,10 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 
+import { pushErrorToast } from "@/components/shell/live-toasts";
+import { clientT } from "@/lib/i18n/client-t";
+import type { MessageKey } from "@/lib/i18n/translate";
+
 import { apiFetch } from "./fetcher";
 
 // Chatwoot message_type integers.
@@ -623,7 +627,8 @@ export function useBulkAction(accountId: string) {
           }),
         },
       ),
-    onSuccess: () => {
+    // Also when it fails: the server goes one by one, so some may be done.
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ["conversations", accountId] });
       qc.invalidateQueries({ queryKey: ["conversations-search", accountId] });
       qc.invalidateQueries({ queryKey: ["conversations-filter", accountId] });
@@ -657,7 +662,7 @@ export function useDiscardConversationDraft(accountId: string, displayId: number
 
 /**
  * Optimistic update of the open conversation: the change shows at once,
- * goes back if the server refuses it, and both the conversation and the
+ * goes back if the server refuses it (saying so: `failed`), and both the conversation and the
  * list are refetched when it settles. Every action of the conversation
  * header uses it (audit of 2026-11-26: each click waited two round trips,
  * ~0.7–1.2 s, before the screen changed).
@@ -666,6 +671,7 @@ function optimisticConversation<TVars>(
   qc: ReturnType<typeof useQueryClient>,
   accountId: string,
   displayId: number,
+  failed: MessageKey,
   patch: (prev: Conversation, vars: TVars) => Conversation,
 ) {
   const detailKey = ["conversation", accountId, displayId] as const;
@@ -678,6 +684,15 @@ function optimisticConversation<TVars>(
     },
     onError: (_err: unknown, _vars: TVars, ctx?: { prevDetail?: Conversation }) => {
       if (ctx?.prevDetail) qc.setQueryData<Conversation>(detailKey, ctx.prevDetail);
+      const t = clientT();
+      const name =
+        ctx?.prevDetail?.meta?.sender?.name ??
+        t("conversations.failed.fallback", { id: displayId });
+      pushErrorToast(
+        t(failed),
+        t("conversations.failed.where", { name }),
+        `/accounts/${accountId}/conversations/${displayId}`,
+      );
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: detailKey });
@@ -694,7 +709,7 @@ export function useToggleStatus(accountId: string, displayId: number) {
         `${base(accountId)}/${displayId}/toggle_status`,
         { method: "POST", body: JSON.stringify({ status }) },
       ),
-    ...optimisticConversation(qc, accountId, displayId, (prev, status: string) => ({
+    ...optimisticConversation(qc, accountId, displayId, "conversations.failed.status", (prev, status: string) => ({
       ...prev,
       status,
     })),
@@ -741,7 +756,7 @@ export function useTogglePriority(accountId: string, displayId: number) {
           priority: priority === "none" ? null : priority,
         }),
       }),
-    ...optimisticConversation(qc, accountId, displayId, (prev, priority: Priority) => ({
+    ...optimisticConversation(qc, accountId, displayId, "conversations.failed.priority", (prev, priority: Priority) => ({
       ...prev,
       priority: priority === "none" ? null : priority,
     })),
@@ -756,7 +771,7 @@ export function useAssignAgent(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ assignee_id: assigneeId }),
       }),
-    ...optimisticConversation(qc, accountId, displayId, (prev, assigneeId: number | null) => {
+    ...optimisticConversation(qc, accountId, displayId, "conversations.failed.assignee", (prev, assigneeId: number | null) => {
       const agent = qc
         .getQueryData<Array<{ id: number; name: string }>>(["agents", accountId])
         ?.find((a) => a.id === assigneeId);
@@ -814,7 +829,7 @@ export function useAssignTeam(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ team_id: teamId }),
       }),
-    ...optimisticConversation(qc, accountId, displayId, (prev, teamId: number | null) => {
+    ...optimisticConversation(qc, accountId, displayId, "conversations.failed.team", (prev, teamId: number | null) => {
       const team = qc
         .getQueryData<Array<{ id: number; name: string }>>(["teams", accountId])
         ?.find((t) => t.id === teamId);
@@ -837,7 +852,7 @@ export function useSetLabels(accountId: string, displayId: number) {
         method: "POST",
         body: JSON.stringify({ labels }),
       }),
-    ...optimisticConversation(qc, accountId, displayId, (prev, labels: string[]) => ({
+    ...optimisticConversation(qc, accountId, displayId, "conversations.failed.labels", (prev, labels: string[]) => ({
       ...prev,
       labels,
     })),
