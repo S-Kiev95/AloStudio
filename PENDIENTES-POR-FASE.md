@@ -3633,13 +3633,20 @@ nombre o el correo: antes había que recargar.
 - **Tope de 128 herramientas del agente (F20, agente A, 2026-12-13,
   resuelto en la rama `feat/agente-buscar-herramientas`):** OpenAI rechaza
   un pedido con más de 128 herramientas. Mientras entren todas, el agente
-  las sigue recibiendo todas (hoy 126, sin cambio). Si se pasan, recibe un
-  grupo fijo (`CORE_TOOLS` en `app/domains/agent/service.py`: chats,
-  contactos, publicaciones, encuestas, ayuda), las que ya usó o sumó en ese
-  chat y `find_tools`, que lista el resto y las suma por nombre o por
-  palabras; se ven en el chat como «Buscó herramientas». Una herramienta
-  nueva no necesita nada más; si es de uso diario, conviene sumarla a
-  `CORE_TOOLS`.
+  las recibe todas. Si se pasan, recibe un grupo fijo (`CORE_TOOLS` en
+  `app/domains/agent/service.py`: chats, contactos, publicaciones,
+  encuestas, ayuda) con `find_tools`, que lista el resto y las suma por
+  nombre o por palabras («Buscó herramientas» en el chat), y después las
+  que ya usó o sumó en ese chat. Un administrador pasó el tope el
+  2026-12-18 (`daa48419`, 129; hoy 131) y desde entonces trabaja así; un
+  agente tiene 89 y le entran todas. El 2026-12-21 (rama
+  `fix/pruebas-agente`) `find_tools` pasó del final a su lugar alfabético
+  en el grupo fijo: detrás de las que suma cada chat, su descripción (la
+  lista de las demás, unos 2.200 caracteres) salía del caché de OpenAI
+  cada vez que el chat sumaba una. Ese día se arreglaron también las 3
+  pruebas que suponían que al administrador le entraban todas. Una
+  herramienta nueva no necesita nada más; si es de uso diario, conviene
+  sumarla a `CORE_TOOLS`.
 - **Fórmulas en los CSV exportados (revisión de F20, 2026-12-12; arreglado
   el 2026-12-13 en la rama `fix/csv-formulas`, agente A):** `rows_to_csv`
   (`app/core/exporters.py`) antepone `'` a un texto que empieza con `=`,
