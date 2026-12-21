@@ -744,17 +744,17 @@ async def _with_offset(
 
 def _offered_tools(allowed: tuple[str, ...], rows: list[AgentMessage]) -> tuple[str, ...]:
     """The tools sent to the model: every one the user may use while they
-    fit in one OpenAI request. Past that, the core ones (sorted, always the
-    same: the start of the request OpenAI caches), the ones this chat
-    already used or added with find_tools, in that order (the newest when
-    they don't all fit), and find_tools itself."""
+    fit in one OpenAI request. Past that, the core ones and find_tools
+    (sorted, always the same: the start of the request OpenAI caches), then
+    the ones this chat already used or added with find_tools, in that order
+    (the newest when they don't all fit)."""
     if len(allowed) <= OPENAI_MAX_TOOLS:
         return allowed
     core = [name for name in allowed if name in CORE_TOOLS][: OPENAI_MAX_TOOLS - 1]
     room = OPENAI_MAX_TOOLS - 1 - len(core)
     added = [name for name in _added_tools(rows) if name in allowed and name not in CORE_TOOLS]
     kept = added[len(added) - room :] if room else []
-    return (*core, *kept, FIND_TOOLS)
+    return (*sorted((*core, FIND_TOOLS)), *kept)
 
 
 def _added_tools(rows: list[AgentMessage]) -> list[str]:
