@@ -169,6 +169,8 @@ export type ConversationFilters = {
   inboxId?: number;
   /** Comma-separated `Channel::*` names, e.g. every WhatsApp inbox. */
   channelType?: string;
+  /** Only the ones nobody answered yet: what the «Sin atender» card counts. */
+  unattended?: boolean;
   page?: number;
 };
 
@@ -189,6 +191,7 @@ export function useConversations(
     assigneeType,
     inboxId,
     channelType,
+    unattended = false,
     page = 1,
   } = filters;
   return useQuery({
@@ -199,6 +202,7 @@ export function useConversations(
       assigneeType ?? null,
       inboxId ?? null,
       channelType ?? null,
+      unattended,
       page,
     ],
     queryFn: () => {
@@ -209,6 +213,7 @@ export function useConversations(
         sp.set("inbox_id", String(inboxId));
       }
       if (channelType) sp.set("channel_type", channelType);
+      if (unattended) sp.set("conversation_type", "unattended");
       sp.set("page", String(page));
       return apiFetch<ConversationsIndex>(`${base(accountId)}?${sp}`);
     },
