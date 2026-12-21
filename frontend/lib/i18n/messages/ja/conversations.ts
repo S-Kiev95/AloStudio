@@ -143,6 +143,7 @@ export const conversations: Strings<typeof es> = {
     noMatches: "フィルターに一致する会話はありません。",
     emptyFilter: "このフィルターの会話はありません。",
     deleteView: "ビュー {name} を削除",
+    deleteViewConfirm: "ビュー「{name}」を削除しますか？会話は削除されません。",
     selectedOne: "{count} 件選択",
     selectedMany: "{count} 件選択",
     resultsFor: "検索結果:",

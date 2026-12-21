@@ -82,6 +82,7 @@ export const contacts: Strings<typeof es> = {
     edit: "Edit note",
   },
   deleteSegment: "Delete segment {name}",
+  deleteSegmentConfirm: "Delete the segment \"{name}\"? The contacts aren't deleted.",
   noResults: "No results for \"{query}\".",
   noneInCompany: "No contacts at {company}.",
   noneInStage: "No contacts in this stage.",

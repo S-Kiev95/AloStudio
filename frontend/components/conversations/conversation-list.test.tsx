@@ -393,6 +393,36 @@ describe("ConversationList", () => {
     mockParams = new URLSearchParams();
   });
 
+  it("pregunta antes de eliminar una vista guardada", async () => {
+    let deletes = 0;
+    server.use(
+      http.get("*/custom_filters", () =>
+        HttpResponse.json([
+          { id: 5, name: "Urgentes", filter_type: "conversation", query: { payload: [] } },
+        ]),
+      ),
+      http.delete("*/custom_filters/5", () => {
+        deletes += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderWithQuery(<ConversationList accountId="1" />);
+    const remove = await screen.findByRole("button", { name: "Eliminar vista Urgentes" });
+
+    fireEvent.click(remove);
+    await waitFor(() =>
+      expect(ask).toHaveBeenCalledWith(
+        '¿Eliminar la vista "Urgentes"? Las conversaciones no se borran.',
+      ),
+    );
+    expect(deletes).toBe(0);
+
+    fireEvent.click(remove);
+    await waitFor(() => expect(deletes).toBe(1));
+    ask.mockRestore();
+  });
+
   describe("cuando un cambio en lote no sale", () => {
     beforeEach(() => useLiveToasts.setState({ toasts: [] }));
 

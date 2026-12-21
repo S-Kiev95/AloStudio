@@ -140,6 +140,7 @@ export const conversations = {
     noMatches: "No hay conversaciones que coincidan con los filtros.",
     emptyFilter: "No hay conversaciones en este filtro.",
     deleteView: "Eliminar vista {name}",
+    deleteViewConfirm: "¿Eliminar la vista \"{name}\"? Las conversaciones no se borran.",
     selectedOne: "{count} seleccionada",
     selectedMany: "{count} seleccionadas",
     resultsFor: "Resultados para",
