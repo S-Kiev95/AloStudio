@@ -264,13 +264,17 @@ async def test_every_core_tool_exists():
     names = set((await agent_service._tool_catalog()).names)
     assert names >= agent_service.CORE_TOOLS
     assert agent_service.FIND_TOOLS not in names
+    # What one search finds fits next to them and find_tools.
+    assert len(agent_service.CORE_TOOLS) + 1 + agent_service.FIND_LIMIT <= OPENAI_MAX_TOOLS
 
 
 async def test_past_openais_limit_the_agent_finds_the_tools_it_needs(
     client, db_session, openai, monkeypatch
 ):
-    # Every tool fits today; this is what happens once they don't.
-    monkeypatch.setattr(agent_service, "OPENAI_MAX_TOOLS", 30)
+    # The limit right above the core, find_tools and one search, so the
+    # test holds however many tools there are.
+    cap = len(agent_service.CORE_TOOLS) + 1 + agent_service.FIND_LIMIT
+    monkeypatch.setattr(agent_service, "OPENAI_MAX_TOOLS", cap)
     owner, h = await _seed(db_session, "-find")
     base = f"/api/v1/accounts/{owner.account.id}/agent"
     openai.queue(
@@ -292,8 +296,9 @@ async def test_past_openais_limit_the_agent_finds_the_tools_it_needs(
 
     first, second, _third = openai.requests
     offered = _tool_names(first)
-    assert len(offered) <= 30
-    assert offered[-1] == "find_tools" and "whoami" in offered
+    assert len(offered) <= cap
+    # find_tools in its place: the same start for every chat (prompt cache).
+    assert offered == sorted(offered) and {"find_tools", "whoami"} <= set(offered)
     assert "list_webhooks" not in offered
     (spec,) = [t for t in first["tools"] if t["function"]["name"] == "find_tools"]
     assert "list_webhooks" in spec["function"]["description"]
@@ -343,7 +348,7 @@ def test_when_the_added_tools_dont_fit_the_newest_best_matches_stay(monkeypatch)
     )
     offered = agent_service._offered_tools(allowed, [found])
     # whoami is core; two places left, for the best two of the search.
-    assert offered == ("whoami", "worse", "best", "find_tools")
+    assert offered == ("find_tools", "whoami", "worse", "best")
 
 
 async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai):
@@ -379,8 +384,8 @@ async def test_a_read_tool_runs_and_the_agent_answers(client, db_session, openai
     names = _tool_names(first)
     assert names == sorted(names)
     assert {"list_publication_channels", "create_publication", "send_message"} <= set(names)
-    # An administrator gets every tool, and OpenAI refuses a request with
-    # more than 128: a new tool past that breaks the agent for them.
+    # OpenAI refuses a request with more than 128 tools; past that, an
+    # administrator gets the core ones and find_tools (see the test above).
     assert len(names) <= OPENAI_MAX_TOOLS
     assert first["parallel_tool_calls"] is False
     assert first["model"] == get_settings().openai_agent_model
