@@ -81,6 +81,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
       ? Number(inboxParam)
       : undefined;
   const channelType = searchParams.get("channel") ?? undefined;
+  const unattended = searchParams.get("unattended") === "1";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const q = searchParams.get("q") ?? "";
 
@@ -142,6 +143,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
     assigneeType,
     inboxId,
     channelType,
+    unattended,
     page,
   });
   // F8: search answers with messages — the line, not the conversation.
@@ -169,7 +171,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
   const listRef = useRef<HTMLUListElement>(null);
   const seenConvIdsRef = useRef<Set<number> | null>(null);
   const listFilterKeyRef = useRef<string>("");
-  const listFilterKey = `${accountId}|${status}|${assigneeType ?? ""}|${inboxId ?? ""}|${channelType ?? ""}|${page}|${filtering ? JSON.stringify(filters) : ""}`;
+  const listFilterKey = `${accountId}|${status}|${assigneeType ?? ""}|${inboxId ?? ""}|${channelType ?? ""}|${unattended}|${page}|${filtering ? JSON.stringify(filters) : ""}`;
 
   useEffect(() => {
     if (listFilterKeyRef.current !== listFilterKey) {
@@ -414,7 +416,8 @@ export function ConversationList({ accountId }: { accountId: string }) {
         {/* Status pills */}
         <div className="flex flex-wrap gap-1">
           {STATUS_PILLS.map((pill) => {
-            const isActive = !searching && !filtering && status === pill.key;
+            const isActive =
+              !searching && !filtering && !unattended && status === pill.key;
             return (
               <button
                 key={pill.key}
@@ -422,7 +425,11 @@ export function ConversationList({ accountId }: { accountId: string }) {
                 aria-pressed={isActive}
                 onClick={() => {
                   setParams(
-                    { status: pill.key === "open" ? null : pill.key, page: null },
+                    {
+                      status: pill.key === "open" ? null : pill.key,
+                      unattended: null,
+                      page: null,
+                    },
                     true,
                   );
                   clearSelected();
@@ -439,6 +446,27 @@ export function ConversationList({ accountId }: { accountId: string }) {
               </button>
             );
           })}
+          {/* Only while on: the overview's «Sin atender» card turns it on. */}
+          {unattended ? (
+            <button
+              type="button"
+              aria-pressed={!searching && !filtering}
+              onClick={() => {
+                setParams({ unattended: null, page: null }, true);
+                clearSelected();
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-pill border py-0.5 pl-2.5 pr-1.5 text-xs font-medium transition-colors",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+                !searching && !filtering
+                  ? "border-neon bg-focused text-lit"
+                  : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+              )}
+            >
+              {t("overview.live.unattended")}
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          ) : null}
         </div>
 
         {/* Channel and inbox selectors on one compact row so the first chats

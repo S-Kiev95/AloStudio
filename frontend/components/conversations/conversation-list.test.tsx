@@ -21,9 +21,10 @@ import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 // component renders outside a Next.js router (empty params → defaults).
 let mockParams = new URLSearchParams();
 const mockReplace = vi.fn();
+const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
   useSearchParams: () => mockParams,
-  useRouter: () => ({ push: vi.fn(), replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   usePathname: () => "/accounts/1/conversations",
 }));
 
@@ -361,6 +362,35 @@ describe("ConversationList", () => {
       fields: {},
       labels: { add: ["urgent"] },
     });
+  });
+
+  it("«Sin atender» pide sólo las que nadie contestó y se quita con un clic", async () => {
+    mockParams = new URLSearchParams("status=open&unattended=1");
+    mockPush.mockClear();
+    let asked: URLSearchParams | null = null;
+    server.use(
+      http.get("*/conversations", ({ request }) => {
+        asked = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          data: {
+            meta: { mine_count: 0, assigned_count: 0, unassigned_count: 1, all_count: 1 },
+            payload: [conversation],
+          },
+        });
+      }),
+    );
+    renderWithQuery(<ConversationList accountId="1" />);
+    await screen.findByText("Diana");
+    expect(asked!.get("status")).toBe("open");
+    expect(asked!.get("conversation_type")).toBe("unattended");
+    expect(screen.getByRole("button", { name: "Abiertas" })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sin atender" }));
+    expect(mockPush).toHaveBeenCalledWith(
+      expect.stringMatching(/\?status=open$/),
+      { scroll: false },
+    );
+    mockParams = new URLSearchParams();
   });
 
   describe("cuando un cambio en lote no sale", () => {
