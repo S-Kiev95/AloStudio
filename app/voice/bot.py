@@ -1,15 +1,22 @@
-"""One call with the voice AI: WebRTC with Meta, Gemini Live, two tools.
+"""One call with the voice AI: WebRTC with Meta, Gemini Live or Muse, two tools.
 
-Pipecat runs the pipeline (audio from Meta → Gemini Live → audio to Meta).
-Gemini hears and speaks natively, so there is no separate speech-to-text or
-text-to-speech step. Its tools act through :mod:`app.domains.calls.voice`:
+Pipecat runs the pipeline (audio from Meta → the AI → audio to Meta). The AI
+is Google's Gemini Live or Meta's Muse, by the model's name. Both hear and
+speak natively, so there is no separate speech-to-text or text-to-speech
+step. Their tools act through :mod:`app.domains.calls.voice`:
 
 * ``derivar_a_persona`` — the customer wants a person (handoff with notice).
   When the inbox passes calls live and it is open, the AI says so, and once
   it finished saying it the call goes to :mod:`app.voice.bridge`: the
   customer waits on hold while it rings for the agents, and whoever picks
   up talks with them through this process (WhatsApp has no "transfer").
-* ``terminar_llamada`` — the conversation is over: hang up after the goodbye
+* ``terminar_llamada`` — the conversation is over: hang up after the goodbye.
+  Only Gemini has it: a second model runs Muse's tools and Muse then says
+  what it answered, so it would say goodbye twice. With Muse the call ends
+  when the customer stays quiet after the goodbye.
+
+An AI that stops answering (no balance left, a refused key, an outage) leaves
+the call to the team, instead of the customer on silence.
 
 When the call ends, what was said and the tokens it used go back to the
 call (:func:`app.domains.calls.voice.ai_call_over`).
@@ -20,10 +27,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-import os
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -32,28 +38,45 @@ from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import (
     BotStartedSpeakingFrame,
     BotStoppedSpeakingFrame,
+    ErrorFrame,
+    InterimTranscriptionFrame,
+    LLMFullResponseStartFrame,
     LLMRunFrame,
     MetricsFrame,
+    ProposedUserStoppedSpeakingFrame,
     TranscriptionFrame,
     TTSTextFrame,
+    UserStartedSpeakingFrame,
+    UserStoppedSpeakingFrame,
 )
-from pipecat.metrics.metrics import LLMUsageMetricsData
+from pipecat.metrics.metrics import LLMTokenUsage, LLMUsageMetricsData
 from pipecat.observers.base_observer import BaseObserver, FramePushed
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.runner import PipelineRunner
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
 from pipecat.services.google.gemini_live.llm import GeminiLiveLLMService
 from pipecat.services.llm_service import FunctionCallParams
+from pipecat.services.meta.realtime.llm import (
+    META_REALTIME_WS_URL,
+    MetaRealtimeLLMService,
+    ResponsesDelegation,
+)
 from pipecat.transports.base_transport import TransportParams
-from pipecat.transports.smallwebrtc.connection import IceServer, SmallWebRTCConnection
+from pipecat.transports.smallwebrtc.connection import SmallWebRTCConnection
 from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
+from pipecat.turns.user_start import ExternalUserTurnStartStrategy
+from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
+from pipecat.turns.user_turn_strategies import UserTurnStrategies
+from pipecat.utils.errors import ErrorCategory
 
-from app.core.config import get_settings
 from app.core.db import get_session_factory
 from app.domains.calls import voice as calls_voice
-from app.voice.bridge import Bridge
+from app.voice.bridge import ICE_SERVERS, Bridge
 
 log = logging.getLogger(__name__)
 
@@ -79,14 +102,15 @@ _GOODBYE = re.compile(
 )
 # Before passing the call on: how long the AI may take to say it does.
 TRANSFER_LINE_MAX_SECONDS = 12.0
-# STUN only helps behind NAT; a server with a public IP answers with its own
-# address and skips the wait for the STUN reply. ``VOICE_STUN_URLS``
-# (comma separated) turns it on, e.g. ``stun:stun.l.google.com:19302``.
-ICE_SERVERS = [
-    IceServer(urls=url.strip())
-    for url in os.environ.get("VOICE_STUN_URLS", "").split(",")
-    if url.strip()
-]
+# Muse says something short while its helper works («dejame que lo miro»):
+# after this long quiet, nothing else is coming.
+FILLER_QUIET_SECONDS = 3.0
+# An AI that stopped answering: nothing said this long after it had to
+# greet, or an error and then this long without answering the customer.
+FIRST_WORD_MAX_SECONDS = 15.0
+ANSWER_MAX_SECONDS = 8.0
+AI_DOWN = "La IA de voz dejó de responder durante la llamada."
+META_URL = META_REALTIME_WS_URL
 
 HANDOFF = FunctionSchema(
     name="derivar_a_persona",
@@ -141,7 +165,7 @@ def said_goodbye(turn: str) -> bool:
 
 def business_tools(specs: list[dict[str, Any]]) -> list[FunctionSchema]:
     """The Agenda and CRM tools the backend sent (``calls.voice.tool_specs``),
-    for Gemini; the backend's code runs them (``calls.voice.run_tool``)."""
+    for the AI; the backend's code runs them (``calls.voice.run_tool``)."""
     out = []
     for spec in specs:
         name = str(spec.get("name") or "")
@@ -181,27 +205,105 @@ def _kickoff(opening: str) -> str:
     )
 
 
-class LiveModel(GeminiLiveLLMService):
-    """Gemini Live, speaking first with every model we use.
+class MuseModel(MetaRealtimeLLMService):
+    """Muse, counting the tokens Meta bills: those of the model that runs its
+    tools. The voice is billed by the minute, so its own don't count."""
 
-    From Gemini 3 on, the AI doesn't answer what it was told at the start
-    until it also gets something in real time. Pipecat 1.17 sends that only
-    to the 3.x models, so ``gemini-4-live`` waited, silent, for the customer
-    to speak."""
+    # Puts what the customer just said in the conversation, and returns it.
+    customer_words: Callable[[], Awaitable[str]]
 
-    @property
-    def _is_gemini_3(self) -> bool:
-        version = self._gemini_version
-        return version is not None and version[0] >= 3
+    async def _handle_interruptions(self, _: Any) -> None:
+        """The customer talking over the AI doesn't stop a tool halfway.
+        (Registering it with ``cancel_on_interruption=False`` would, but it
+        also adds Pipecat's own rules, in English, to the instructions.)"""
+
+    async def _handle_session_closed(self, websocket: Any) -> None:
+        """Meta dropped the session: the next one answers what this one left
+        unanswered. It didn't hear a turn the customer was in, so that one
+        ends here; the error is for ``watch_answers``, in case nobody
+        answers."""
+        if await self.customer_words() or self._response_active:
+            self._response_pending = True
+        await self.broadcast_frame(ProposedUserStoppedSpeakingFrame)
+        await self.push_error("Meta closed the session", category=ErrorCategory.SERVER)
+        await super()._handle_session_closed(websocket)
+
+    async def start_llm_usage_metrics(self, tokens: LLMTokenUsage) -> None:
+        return None
+
+    async def _handle_delegation_response_done(self, event: Any) -> None:
+        await super()._handle_delegation_response_done(event)
+        if event.usage is not None:
+            await super().start_llm_usage_metrics(
+                LLMTokenUsage(
+                    prompt_tokens=event.usage.input_tokens or 0,
+                    completion_tokens=event.usage.output_tokens or 0,
+                    total_tokens=event.usage.total_tokens or 0,
+                )
+            )
+
+
+def _build_ai(
+    *,
+    model: str,
+    voice: str,
+    instructions: str,
+    helper: str,
+    opening: str,
+    tools: list[FunctionSchema],
+) -> tuple[GeminiLiveLLMService | MuseModel, LLMContext]:
+    """The AI that takes the call, and the turn that makes it speak first."""
+    schema = ToolsSchema(standard_tools=tools)
+    if calls_voice.provider_of(model) == calls_voice.META:
+        muse = MuseModel(
+            api_key=calls_voice.api_key(model),
+            url=META_URL,
+            settings=MuseModel.Settings(
+                model=model, voice=voice, system_instruction=instructions
+            ),
+            # Ember thinks as long as it can unless told otherwise.
+            delegation=ResponsesDelegation(
+                model=calls_voice.META_HELPER_MODEL,
+                instructions=helper or None,
+                reasoning_effort="low",
+            )
+            if tools
+            else None,
+        )
+        return muse, LLMContext(
+            messages=[{"role": "developer", "content": _kickoff(opening)}], tools=schema
+        )
+    gemini = GeminiLiveLLMService(
+        api_key=calls_voice.api_key(model),
+        settings=GeminiLiveLLMService.Settings(
+            model=model if model.startswith("models/") else f"models/{model}",
+            voice=voice,
+            language=LANGUAGE,
+            system_instruction=instructions,
+            max_tokens=MAX_REPLY_TOKENS,
+        ),
+        tools=schema,
+    )
+    return gemini, LLMContext(messages=[{"role": "user", "content": _kickoff(opening)}])
 
 
 class _Notes(BaseObserver):
-    """What was said (by turns) and the tokens used."""
+    """What was said (by turns) and the tokens used. ``pieces``: the AI's words
+    come cut anywhere, with their own spaces (Muse)."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, pieces: bool = False) -> None:
         super().__init__(observe_every_push=False)
+        self._pieces = pieces
+        # Muse says when the customer starts and stops talking; Gemini doesn't.
+        self._customer_turn: dict[str, Any] | None = None
+        self._customer_began_at = 0.0
+        self.customer_speaking = False
+        self.customer_at = 0.0
         self.speaking = False
+        self.ever_spoke = False
         self.stopped_speaking_at = 0.0
+        # The AI's last failure, until it speaks again.
+        self.failed_at: float | None = None
         self.connected_at: float | None = None
         # When the AI finished a turn that was a goodbye; the customer
         # speaking again clears it.
@@ -226,20 +328,78 @@ class _Notes(BaseObserver):
         else:
             self.segments.append({"speaker": speaker, "text": text})
 
+    def _add_piece(self, text: str) -> None:
+        if self.segments and self.segments[-1]["speaker"] == "business":
+            self.segments[-1]["text"] += text
+        else:
+            self.segments.append({"speaker": "business", "text": text})
+
+    def lines(self) -> list[dict[str, Any]]:
+        """What was said, by turns: without the turns nobody said a word in, and
+        with what the same side said in a row together."""
+        out: list[dict[str, Any]] = []
+        for segment in self.segments:
+            text = " ".join(segment["text"].split())
+            if not text:
+                continue
+            if out and out[-1]["speaker"] == segment["speaker"]:
+                out[-1]["text"] += " " + text
+            else:
+                out.append({"speaker": segment["speaker"], "text": text})
+        return out
+
+    def said_last(self) -> str:
+        """The AI's last turn, if nobody spoke after it."""
+        lines = self.lines()
+        return lines[-1]["text"] if lines and lines[-1]["speaker"] == "business" else ""
+
+    @property
+    def stuck(self) -> bool:
+        """The AI failed and the customer has been waiting for an answer."""
+        return (
+            self.failed_at is not None
+            and not self.speaking
+            and not self.customer_speaking
+            and self.customer_at > self.stopped_speaking_at
+            and time.monotonic() - max(self.failed_at, self.customer_at) >= ANSWER_MAX_SECONDS
+        )
+
     async def on_push_frame(self, data: FramePushed) -> None:
         frame = data.frame
         if isinstance(frame, BotStartedSpeakingFrame):
-            self.speaking = True
+            self.speaking = self.ever_spoke = True
+            self.failed_at = None
             self.goodbye_at = None
         elif isinstance(frame, BotStoppedSpeakingFrame):
             self.speaking = False
             self.stopped_speaking_at = time.monotonic()
-            last = self.segments[-1] if self.segments else {}
-            if last.get("speaker") == "business" and said_goodbye(last["text"]):
+            if said_goodbye(self.said_last()):
                 self.goodbye_at = self.stopped_speaking_at
+        elif isinstance(frame, UserStartedSpeakingFrame):
+            # Their words can come once the AI is already answering: keep
+            # their place.
+            self.customer_speaking = True
+            self._customer_began_at = time.monotonic()
+            self._customer_turn = {"speaker": "customer", "text": ""}
+            self.segments.append(self._customer_turn)
+        elif isinstance(frame, UserStoppedSpeakingFrame):
+            self.customer_speaking = False
+            self.customer_at = time.monotonic()
+        elif isinstance(frame, InterimTranscriptionFrame):
+            self.customer_at = time.monotonic()
         elif isinstance(frame, TranscriptionFrame):
-            self._say("customer", frame.text)
-            self.goodbye_at = None
+            if self._customer_turn is None:
+                self.goodbye_at = None
+                self.customer_at = time.monotonic()
+                self._say("customer", frame.text)
+            else:
+                self._customer_turn["text"] += " " + frame.text
+                if self._customer_began_at > (self.goodbye_at or 0):
+                    self.goodbye_at = None
+        elif isinstance(frame, LLMFullResponseStartFrame) and self._pieces:
+            self._add_piece(" ")
+        elif isinstance(frame, TTSTextFrame) and self._pieces:
+            self._add_piece(frame.text)
         elif isinstance(frame, TTSTextFrame):
             self._say("business", frame.text)
         elif isinstance(frame, MetricsFrame):
@@ -341,6 +501,7 @@ async def start_call(
     on_done: Callable[[], Any],
     tools: list[dict[str, Any]] | None = None,
     can_hand_off: bool = True,
+    helper: str = "",
 ) -> VoiceCall:
     """Answer Meta's offer and start talking once the audio connects."""
     connection = SmallWebRTCConnection(ICE_SERVERS)
@@ -352,27 +513,38 @@ async def start_call(
         connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True)
     )
     extra = business_tools(tools or [])
-    llm = LiveModel(
-        api_key=get_settings().gemini_api_key,
-        settings=LiveModel.Settings(
-            model=model if model.startswith("models/") else f"models/{model}",
-            voice=voice,
-            language=LANGUAGE,
-            system_instruction=instructions,
-            max_tokens=MAX_REPLY_TOKENS,
-        ),
-        tools=ToolsSchema(standard_tools=[*([HANDOFF] if can_hand_off else []), HANGUP, *extra]),
+    muse = calls_voice.provider_of(model) == calls_voice.META
+    llm, context = _build_ai(
+        model=model,
+        voice=voice,
+        instructions=instructions,
+        helper=helper,
+        opening=opening,
+        tools=[*([HANDOFF] if can_hand_off else []), *([] if muse else [HANGUP]), *extra],
     )
-    context = LLMContext(messages=[{"role": "user", "content": _kickoff(opening)}])
-    aggregators = LLMContextAggregatorPair(context)
+    # The AI hears the customer itself. Without this Pipecat would listen too,
+    # and cut the AI off at any noise.
+    aggregators = LLMContextAggregatorPair(
+        context,
+        user_params=LLMUserAggregatorParams(
+            user_turn_strategies=UserTurnStrategies(
+                start=[ExternalUserTurnStartStrategy()],
+                stop=[ExternalUserTurnStopStrategy(wait_for_transcript=False)],
+            )
+        ),
+    )
+    if isinstance(llm, MuseModel):
+        llm.customer_words = aggregators.user().push_aggregation
     pipeline = Pipeline(
         [transport.input(), aggregators.user(), llm, transport.output(), aggregators.assistant()]
     )
-    notes = _Notes()
+    notes = _Notes(pieces=muse)
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
         observers=[notes],
+        # Events for a web client: WhatsApp has no channel for them.
+        enable_rtvi=False,
     )
     call = VoiceCall(
         provider_call_id=provider_call_id,
@@ -412,13 +584,22 @@ async def start_call(
             call.spawn(pass_on(asked_at))
 
     async def pass_on(asked_at: float) -> None:
-        """Once the AI said it passes the call on: hold, ring the agents,
-        and give up if nobody takes it in time."""
+        """Once the AI said it passes the call on, ring the team."""
         deadline = asked_at + TRANSFER_LINE_MAX_SECONDS
         while time.monotonic() < deadline:
             if notes.stopped_speaking_at > asked_at and not notes.speaking:
-                break
+                quiet = time.monotonic() - notes.stopped_speaking_at
+                if (
+                    not muse
+                    or quiet >= FILLER_QUIET_SECONDS
+                    or calls_voice.promised_a_person(notes.lines()[-1:])
+                ):
+                    break
             await asyncio.sleep(0.1)
+        await ring_team()
+
+    async def ring_team() -> None:
+        """Hold, ring the agents, and give up if nobody takes it in time."""
         try:
             offer = await call.start_transfer()
         except Exception:
@@ -444,6 +625,46 @@ async def start_call(
         await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
         await call.stop()
 
+    async def give_up(why: str) -> None:
+        """The AI stopped answering: the call goes to the team, live if it is
+        open, or as one nobody answered."""
+        if call.passing_on or call.hanging_up or call.done:
+            return
+        call.passing_on = True
+        log.error("voice.ai_down provider_call_id=%s model=%s why=%s", provider_call_id, model, why)
+        # Meta may still be confirming our answer: until then the call can't
+        # go to anybody.
+        for _ in range(20):
+            if call.done:
+                return
+            if await _in_session(calls_voice.answered, provider_call_id=provider_call_id):
+                break
+            await asyncio.sleep(0.5)
+        done = await _in_session(
+            calls_voice.ai_handoff,
+            provider_call_id=provider_call_id,
+            reason=AI_DOWN,
+            summary=calls_voice.last_lines(notes.lines()),
+        )
+        call.handed_off = call.handed_off or bool(done)
+        if can_hand_off and await _in_session(
+            calls_voice.transfer_plan, provider_call_id=provider_call_id, ai_down=True
+        ):
+            await ring_team()
+            return
+        await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
+        await call.stop()
+
+    async def watch_answers() -> None:
+        """An AI that goes quiet without saying it can't go on."""
+        asked_at = time.monotonic()
+        while not (call.done or call.hanging_up or call.passing_on):
+            if not notes.ever_spoke and time.monotonic() - asked_at >= FIRST_WORD_MAX_SECONDS:
+                await give_up("no greeting")
+            elif notes.stuck:
+                await give_up("no answer after an error")
+            await asyncio.sleep(0.25)
+
     async def hang_up(*, wait: bool) -> None:
         if call.hanging_up:
             return
@@ -462,14 +683,15 @@ async def start_call(
 
     async def watch_goodbye() -> None:
         """Hang up after a goodbye the customer didn't answer, in case the
-        AI forgot terminar_llamada."""
+        AI forgot terminar_llamada, or has none (Muse)."""
         while not call.done and not call.hanging_up:
             at = notes.goodbye_at
             if (
                 at is not None
                 and not notes.speaking
+                and not notes.customer_speaking
                 and not call.passing_on
-                and time.monotonic() - at >= GOODBYE_SILENCE_SECONDS
+                and time.monotonic() - max(at, notes.customer_at) >= GOODBYE_SILENCE_SECONDS
             ):
                 log.info("voice.goodbye_hangup provider_call_id=%s", provider_call_id)
                 await hang_up(wait=False)
@@ -499,6 +721,15 @@ async def start_call(
     for schema in extra:
         llm.register_function(schema.name, business)
 
+    @llm.event_handler("on_error")
+    async def _failed(_llm: Any, error: ErrorFrame) -> None:
+        notes.failed_at = time.monotonic()
+
+    @llm.event_handler("on_usable_changed")
+    async def _usable(_llm: Any, usable: bool) -> None:
+        if not usable:
+            call.spawn(give_up("refused or gave up"))
+
     @transport.event_handler("on_client_connected")
     async def _connected(_transport: Any, _client: Any) -> None:
         notes.connected_at = time.monotonic()
@@ -507,6 +738,7 @@ async def start_call(
             # Meta is reading its recording notice to both sides.
             await asyncio.sleep(opening_delay)
         await worker.queue_frames([LLMRunFrame()])
+        call.spawn(watch_answers())
 
     @transport.event_handler("on_client_disconnected")
     async def _disconnected(_transport: Any, _client: Any) -> None:
@@ -520,6 +752,7 @@ async def start_call(
             log.exception("voice.call.crashed provider_call_id=%s", provider_call_id)
         finally:
             usage = dict(notes.usage)
+            segments = notes.lines()
             if notes.connected_at is not None:
                 usage["audio_seconds"] = max(1, round(time.monotonic() - notes.connected_at))
             await _in_session(
@@ -527,9 +760,9 @@ async def start_call(
                 provider_call_id=provider_call_id,
                 model=model,
                 usage=usage,
-                segments=list(notes.segments),
+                segments=segments,
             )
-            email = None if notes.email_saved else calls_voice.confirmed_email(notes.segments)
+            email = None if notes.email_saved else calls_voice.confirmed_email(segments)
             if email:
                 # The customer confirmed it and the AI never saved it.
                 await _in_session(
@@ -540,7 +773,7 @@ async def start_call(
             if (
                 can_hand_off
                 and not call.handed_off
-                and calls_voice.promised_a_person(notes.segments)
+                and calls_voice.promised_a_person(segments)
             ):
                 # It told the customer somebody will get in touch but never
                 # handed over: without this, nobody would know.
@@ -548,12 +781,12 @@ async def start_call(
                     calls_voice.ai_handoff,
                     provider_call_id=provider_call_id,
                     reason="La IA le dijo al cliente que una persona lo va a contactar.",
-                    summary=calls_voice.last_lines(notes.segments),
+                    summary=calls_voice.last_lines(segments),
                 )
             log.info(
                 "voice.call.over provider_call_id=%s turns=%s passed_on=%s",
                 provider_call_id,
-                len(notes.segments),
+                len(segments),
                 call.bridge is not None,
             )
             # Passed to a person: the bridge keeps the call and ends it.

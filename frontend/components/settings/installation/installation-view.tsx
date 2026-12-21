@@ -235,30 +235,52 @@ function ConfigRow({ config }: { config: InstallationConfig }) {
     );
   }
 
+  const options = config.options ?? [];
+  const current = String(config.value);
+
   return (
     <div className="space-y-1">
       <Label htmlFor={inputId}>{configTitle(t, config)}</Label>
       <p className="text-xs text-fg-muted">{configDescription(t, config)}</p>
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <Input
-          id={inputId}
-          type={config.secret ? "password" : "text"}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          // A secret is only ever shown masked, so the box starts empty and
-          // the current state lives in the placeholder.
-          placeholder={
-            config.configured
-              ? String(config.value)
-              : t("settingsInstall.notConfigured")
-          }
-          className="min-w-0 flex-1"
-          autoComplete="off"
-        />
+        {options.length ? (
+          <Select
+            id={inputId}
+            value={draft || current}
+            disabled={!config.editable}
+            onChange={(e) => setDraft(e.target.value)}
+            className="min-w-0 flex-1"
+          >
+            {/* One written by hand before there was a list stays in it. */}
+            {(options.includes(current) ? options : [current, ...options]).map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <Input
+            id={inputId}
+            type={config.secret ? "password" : "text"}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            // A secret is only ever shown masked, so the box starts empty and
+            // the current state lives in the placeholder.
+            placeholder={
+              config.configured ? current : t("settingsInstall.notConfigured")
+            }
+            className="min-w-0 flex-1"
+            autoComplete="off"
+          />
+        )}
         <Button
           size="sm"
           onClick={() => save(draft)}
-          disabled={!config.editable || draft.trim() === ""}
+          disabled={
+            !config.editable ||
+            draft.trim() === "" ||
+            (options.length > 0 && draft === current)
+          }
           loading={set.isPending}
         >
           {t("actions.save")}

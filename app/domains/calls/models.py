@@ -74,8 +74,14 @@ AI_MODES = (AI_MODE_OFF, AI_MODE_ALWAYS, AI_MODE_AFTER_HOURS, AI_MODE_NO_ANSWER)
 AI_NO_ANSWER_SECONDS = 20
 AI_GREETING_MAX = 500
 AI_INSTRUCTIONS_MAX = 4000
-# Gemini Live's prebuilt voices offered in the panel.
+# The voices offered in the panel: Gemini Live's, or Muse's for Spanish when
+# the installation uses Meta (Mexico's first, then Spain's; it has none from
+# the Río de la Plata). The first one is the default.
 AI_VOICES = ("Charon", "Puck", "Kore", "Aoede", "Fenrir", "Leda", "Orus", "Zephyr")
+AI_VOICES_META = (
+    "dove", "skylark", "monument", "quill",
+    "cirrus", "juniper", "shelter", "sunshine", "cornerstone", "gravel", "rocket", "seaside",
+)
 
 
 class Call(TimestampMixin, table=True):

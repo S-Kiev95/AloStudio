@@ -15,9 +15,10 @@ How a call reaches the AI:
    rings in the panel; with ``no_answer`` it rings as usual.
 2. A worker task (:func:`voice_answer_call_task`, deferred a second, or
    ``AI_NO_ANSWER_SECONDS``) hands Meta's WebRTC offer and the AI's
-   instructions to the voice process (``python -m app.voice``, Pipecat and
-   Gemini Live). It answers with its SDP, which goes to Meta in the same two
-   steps an agent's browser uses (``pre_accept``, ``accept``).
+   instructions to the voice process (``python -m app.voice``, Pipecat with
+   Gemini Live or Meta's Muse, by the name of the installation's model). It
+   answers with its SDP, which goes to Meta in the same two steps an agent's
+   browser uses (``pre_accept``, ``accept``).
 3. The audio flows between Meta and the voice process. Its tools call back
    into this module: :func:`ai_handoff` (the customer wants a person: the
    same handoff Meta Business Agent does, with its notice) and
@@ -26,7 +27,8 @@ How a call reaches the AI:
 
 Anything failing before Meta heard our answer gives the call back to the
 people of the inbox (:func:`calls.release`): the customer only hears it ring
-a little longer.
+a little longer. An AI that stops answering later (its provider refused the
+key, or the account has no balance left) passes the call to them too.
 
 The AI always opens saying it is an AI and that what it says is not binding
 (``calls.ai.disclaimer``), whatever greeting the admin wrote.
@@ -57,6 +59,7 @@ from app.domains.calls.models import (
     AI_MODE_OFF,
     AI_NO_ANSWER_SECONDS,
     AI_VOICES,
+    AI_VOICES_META,
     CALL_COMPLETED,
     CALL_CONNECTING,
     CALL_FAILED,
@@ -81,10 +84,15 @@ TASK_NAME = "voice_answer_call_task"
 # Long enough for the webhook that recorded the call to commit.
 _IMMEDIATE_DELAY = timedelta(seconds=1)
 _SERVICE_TIMEOUT = 15.0
+# Who speaks on the calls, by the name of the installation's model.
+GEMINI = "gemini"
+META = "meta"
 # What the AI may read about the business: whole Help Center articles and
-# products, up to these sizes (Gemini Live keeps it all in context).
+# products, up to these sizes (Gemini Live keeps it all in context). Muse
+# takes ``_META_MAX_CHARS`` in all, rules included.
 _ARTICLES_MAX_CHARS = 30_000
 _PRODUCTS_MAX = 100
+_META_MAX_CHARS = 40_000
 USAGE_PURPOSE = "voice_call"
 # Meta reads its own recording notice when the call starts (recording or
 # transcribing): the AI greets after it instead of over it.
@@ -119,14 +127,47 @@ _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
         Decimal("12.00"),
     ),
 }
+# Muse's list prices, read on 2026-12-21 at https://dev.meta.ai/docs: USD per
+# minute connected, silence included, and per 1M tokens (in, out) of the
+# model that runs its tools. Ember is the fast and cheap one; Spark
+# (``muse-spark-1.3``, 1.25 and 4.25) reasons more.
+META_HELPER_MODEL = "muse-ember-1.1"
+_META_MINUTE = Decimal("0.02")
+_META_HELPER_PRICES = (Decimal("0.07"), Decimal("0.35"))
+
+
+def provider_of(model: str) -> str:
+    return META if model.strip().lower().startswith("muse") else GEMINI
+
+
+def api_key(model: str) -> str:
+    """The key of whoever makes ``model``."""
+    settings = get_settings()
+    return settings.meta_ai_api_key if provider_of(model) == META else settings.gemini_api_key
 
 
 def ready() -> bool:
-    """The installation has a Gemini key and a voice process to talk to."""
+    """The installation has the key of its model and a voice process to talk to."""
     settings = get_settings()
     return bool(
-        settings.gemini_api_key and settings.voice_service_url and settings.voice_service_token
+        api_key(settings.voice_ai_model)
+        and settings.voice_service_url
+        and settings.voice_service_token
     )
+
+
+def voices() -> tuple[str, ...]:
+    """The voices of the installation's model."""
+    meta = provider_of(get_settings().voice_ai_model) == META
+    return AI_VOICES_META if meta else AI_VOICES
+
+
+def voice_of(row: CallInboxSettings | None) -> str:
+    """The voice the inbox chose, or the first one: also when it chose it
+    with a model of the other provider."""
+    offered = voices()
+    chosen = row.ai_voice if row is not None else None
+    return chosen if chosen in offered else offered[0]
 
 
 def _now() -> datetime:
@@ -350,11 +391,12 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
         "account_id": call.account_id,
         "sdp_offer": offer,
         "instructions": briefing.text,
+        "helper": briefing.helper,
         "handoff": briefing.handoff,
         # The first thing said, word for word: greeting and the AI notice.
         "opening": opening_line(await _business_name(session, call.account_id), row),
         "opening_delay": NOTICE_WAIT_SECONDS if _meta_announces(row) else 0,
-        "voice": row.ai_voice if row.ai_voice in AI_VOICES else AI_VOICES[0],
+        "voice": voice_of(row),
         "model": get_settings().voice_ai_model,
     }
     try:
@@ -643,6 +685,48 @@ class Briefing(NamedTuple):
     # False while the business is closed and said not to pass anybody to a
     # person: the AI doesn't get the tool.
     handoff: bool
+    # Muse doesn't use the tools itself: a second model does, with these
+    # instructions. Empty with Gemini, which uses its own.
+    helper: str = ""
+
+
+def _fit(parts: list[str], room: int) -> list[str]:
+    """``parts`` in ``room`` characters, in whole lines: what comes last is
+    what gets left out."""
+    out = []
+    for part in parts:
+        if len(part) > room:
+            part = part[: max(room, 0)].rpartition("\n")[0]
+        if part:
+            out.append(part)
+            room -= len(part) + 2
+    return out
+
+
+def _helper_brief(business: str, rules: list[str], about_call: list[str]) -> str:
+    """What the model that runs Muse's tools is told. It reads the
+    conversation, but not the voice's instructions."""
+    return "\n\n".join(
+        [
+            f"Sos el ayudante del asistente de voz de «{business}», que está hablando por "
+            "teléfono con un cliente. No hablás con el cliente: usás las herramientas, y lo "
+            "que contestás lo dice el asistente en voz alta.",
+            "Tus reglas:\n"
+            "- Usá la herramienta que corresponde a lo que se pidió, con los datos que dio el "
+            "cliente en la conversación. Si falta un dato, no lo inventes ni uses la "
+            "herramienta: contestá cuál falta.\n"
+            "- Contestá en una o dos frases cortas, como se habla, en español rioplatense o en "
+            "el idioma del cliente, sin listas, símbolos ni enlaces.\n"
+            "- Contestá solo con lo que devolvió la herramienta. Si no alcanza, decí que no "
+            "está.\n"
+            "- Decí que algo quedó hecho solo si la herramienta respondió bien. Si dio un "
+            "error, explicalo en simple.\n"
+            "- Si la herramienta devuelve decile_al_cliente, contestá exactamente esa frase.",
+            "Las reglas del asistente sobre las herramientas, para que sepas qué espera:\n"
+            + "\n".join(rules),
+            *about_call,
+        ]
+    )
 
 
 async def build_instructions(
@@ -653,11 +737,15 @@ async def build_instructions(
     knowledge: bool = False,
     complaints: Any = None,
 ) -> Briefing:
-    """The AI's system instruction for this call."""
+    """The AI's system instruction for this call. The same for Gemini and
+    Muse, except for what Muse does differently: its tools are used by a
+    second model, and it has none to hang up (the call ends by itself after
+    its goodbye)."""
     from app.domains.accounts.models import Account
     from app.domains.accounts.service import business_profile
     from app.domains.contacts.models import Contact
 
+    meta = provider_of(get_settings().voice_ai_model) == META
     now = await _local_now(session, call.inbox_id)
     said = []
     profile = business_profile(await session.get(Account, call.account_id))
@@ -698,11 +786,15 @@ async def build_instructions(
         "herramienta derivar_a_persona con el motivo y un resumen de lo hablado, y decile "
         "al cliente exactamente lo que la herramienta indique en decile_al_cliente: que lo "
         "pasás ahora con una persona, o que una persona lo va a contactar por este mismo "
-        "WhatsApp lo antes posible. Si lo pasás con una persona, no uses terminar_llamada.\n"
+        "WhatsApp lo antes posible. Si lo pasás con una persona, "
+        + ("no te despidas" if meta else "no uses terminar_llamada")
+        + ".\n"
         "- Derivá antes de despedirte, nunca después. Si el cliente ya se despide o te pide "
         "cortar y el tema necesita a una persona, usá derivar_a_persona con "
         "el_cliente_se_va en true: así no queda esperando en línea, una persona lo contacta "
-        "por WhatsApp. Decile eso, despedite y usá terminar_llamada.\n"
+        "por WhatsApp. "
+        + ("Decile eso y despedite" if meta else "Decile eso, despedite y usá terminar_llamada")
+        + ".\n"
         "- Nunca digas que una persona lo va a contactar sin usar derivar_a_persona en ese "
         "mismo turno: si no usás la herramienta, nadie se entera.\n"
     )
@@ -731,8 +823,13 @@ async def build_instructions(
         + "- Nunca digas que algo quedó hecho (una inscripción, un pago, una reserva, un "
         "envío) si no lo hizo una herramienta en esta llamada. Una oportunidad en el CRM "
         "no es una inscripción: decí que una persona la confirma.\n"
-        "- Cuando el cliente se despide o ya no hay nada más, despedite en una frase y usá "
-        "terminar_llamada en ese mismo turno, sin esperar respuesta.",
+        "- Cuando el cliente se despide o ya no hay nada más, despedite en una frase"
+        + (
+            " que diga chau, como «¡Chau, que estés bien!», sin preguntar nada. La llamada se "
+            "corta sola después: no digas que vas a cortar."
+            if meta
+            else " y usá terminar_llamada en ese mismo turno, sin esperar respuesta."
+        ),
     ]
     tool_rules = _tool_rules(row, handoff=handoff)
     if complaints is not None:
@@ -750,22 +847,30 @@ async def build_instructions(
         )
     if tool_rules:
         sections[-1] += "\n" + "\n".join(tool_rules)
+    if meta and (handoff or tool_rules):
+        sections[-1] += (
+            "\n- Las herramientas que nombran estas reglas las usa tu ayudante (el backend al que "
+            "le delegás), no vos. Cuando una regla diga que uses una, delegale el pedido con "
+            "todos los datos, esperá lo que te contesta y decíselo al cliente. Mientras esperás "
+            "alcanza con una frase corta, como «dejame que lo miro», y no digas que algo está "
+            "hecho hasta que te lo confirme."
+        )
+    caller = []
     if contact is not None and contact.name:
-        sections.append(f"El cliente se llama {contact.name} (según WhatsApp).")
+        caller.append(f"El cliente se llama {contact.name} (según WhatsApp).")
     if row.ai_can_update_crm and contact is not None and contact.email:
         # Not the address itself: only whether there is one to replace.
-        sections.append(
+        caller.append(
             "Ya hay un email guardado para este cliente y puede estar mal: si te dice "
             "uno, guardalo igual con save_contact_details."
         )
-    if business_said:
-        sections.append(business_said)
+    about = [business_said] if business_said else []
     articles = await _articles(session, call.account_id)
     if articles:
-        sections.append("Centro de ayuda del negocio:\n" + mark_past(articles, now.date()))
+        about.append("Centro de ayuda del negocio:\n" + mark_past(articles, now.date()))
     products = await _products(session, call.account_id)
     if products:
-        sections.append("Productos y servicios:\n" + products)
+        about.append("Productos y servicios:\n" + products)
     # With the weekday, «el martes» is a date; in numbers, for the tools.
     today = [f"Ahora es {today_text(now)} ({now:%Y-%m-%d}), {now:%H:%M} ({now.tzinfo})."]
     if business_said != "\n\n".join(said):
@@ -782,8 +887,25 @@ async def build_instructions(
             "contacta, aunque el cliente lo pida: decile que está cerrado y cuándo vuelven, y "
             "seguí ayudándolo vos con lo que sabés."
         )
-    sections.append("\n- ".join(today))
-    return Briefing("\n\n".join(sections), handoff)
+    tail = "\n- ".join(today)
+    if not meta:
+        return Briefing("\n\n".join([*sections, *caller, *about, tail]), handoff)
+    room = _META_MAX_CHARS - len("\n\n".join([*sections, *caller, tail])) - 2
+    kept = _fit(about, room)
+    if kept != about:
+        log.warning(
+            "calls.voice.instructions_cut call_id=%s chars=%s room=%s",
+            call.id,
+            sum(map(len, about)),
+            room,
+        )
+    return Briefing(
+        "\n\n".join([*sections, *caller, *kept, tail]),
+        handoff,
+        _helper_brief(
+            business, [x for x in (to_a_person.rstrip("\n"), *tool_rules) if x], [*caller, tail]
+        ),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -844,15 +966,25 @@ TRANSFER_WAIT_SECONDS = 45
 TRANSFER_CONNECT_SECONDS = 20
 
 
-async def transfer_plan(session: AsyncSession, *, provider_call_id: str) -> bool:
+async def answered(session: AsyncSession, *, provider_call_id: str) -> bool:
+    """Whether Meta already confirmed the AI's answer: the audio can flow a
+    moment before."""
+    call = await calls.by_provider_id(session, provider_call_id)
+    return call is not None and call.status == CALL_IN_PROGRESS
+
+
+async def transfer_plan(
+    session: AsyncSession, *, provider_call_id: str, ai_down: bool = False
+) -> bool:
     """Whether the AI passes this call to a person live: the inbox wants it
-    and it is open now (nobody keeps track of who is online, so the hours
-    say whether somebody should be there)."""
+    (or there is no AI left to go on, ``ai_down``) and it is open now
+    (nobody keeps track of who is online, so the hours say whether somebody
+    should be there)."""
     call = await calls.by_provider_id(session, provider_call_id)
     if call is None or not call.ai_answered or call.status != CALL_IN_PROGRESS:
         return False
     row = await calls.inbox_settings(session, call.inbox_id)
-    if row is None or not row.ai_transfer:
+    if row is None or not (row.ai_transfer or ai_down):
         return False
     return await _inside_hours(session, call.inbox_id, _now())
 
@@ -929,6 +1061,13 @@ async def ai_hangup(session: AsyncSession, *, provider_call_id: str) -> bool:
 
 def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
     name = model.removeprefix("models/")
+    if provider_of(name) == META:
+        token_in, token_out = _META_HELPER_PRICES
+        helper = (
+            usage.get("input_tokens", 0) * token_in + usage.get("output_tokens", 0) * token_out
+        ) / Decimal(1_000_000)
+        spoken = Decimal(usage.get("audio_seconds", 0)) / 60 * _META_MINUTE
+        return (spoken + helper).quantize(Decimal("0.000001"))
     prices = _PRICES.get(name)
     if prices is None:
         prices = next(
@@ -1163,13 +1302,13 @@ async def ai_call_over(
                 occurred_at=_now(),
                 inbox_id=call.inbox_id,
                 category=USAGE_PURPOSE,
-                pricing_type="gemini",
+                pricing_type=provider_of(model),
                 model=model.removeprefix("models/"),
                 input_tokens=int(usage.get("input_tokens", 0)),
                 cached_tokens=int(usage.get("cached_tokens", 0)),
                 output_tokens=int(usage.get("output_tokens", 0)),
                 audio_seconds=audio_secs,
-                cost=cost_of(model, usage),
+                cost=cost_of(model, {**usage, "audio_seconds": audio_secs}),
                 currency="USD",
             )
         )
