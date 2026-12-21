@@ -254,6 +254,7 @@ export const conversations: Strings<typeof es> = {
     agents: "Operadores",
     loadingAgents: "Carregando operadores…",
     noAgents: "Não há operadores nesta conta.",
+    agentsFailed: "Não foi possível carregar os operadores.",
   },
   shell: {
     resize: "Alterar a altura da caixa de entrada",

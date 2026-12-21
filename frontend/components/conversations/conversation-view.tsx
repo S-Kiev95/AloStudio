@@ -663,6 +663,7 @@ export function ConversationView({
       <ContactPanel
         accountId={accountId}
         contactId={contactId}
+        conversation={conv}
         currentDisplayId={displayId}
         conversationStatus={status}
         emailVerified={

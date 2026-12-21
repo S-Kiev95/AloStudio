@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -86,6 +86,25 @@ describe("ReportsView", () => {
     expect(await screen.findByText("1m 35s")).toBeInTheDocument();
     // Live snapshot label is present.
     expect(screen.getByText("Sin atender")).toBeInTheDocument();
+  });
+
+  it("si fallan los contadores en vivo avisa y reintenta, sin ceros falsos", async () => {
+    let fails = true;
+    server.use(
+      http.get("*/live_reports/conversation_metrics", () =>
+        fails
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ open: 57, unattended: 2, unassigned: 1, pending: 3 }),
+      ),
+    );
+    renderWithQuery(<ReportsView accountId="1" />);
+
+    expect(await screen.findByText("No pudimos cargar el estado actual.")).toBeInTheDocument();
+    expect(screen.queryByText("Sin atender")).not.toBeInTheDocument();
+
+    fails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("57")).toBeInTheDocument();
   });
 
   it("offers CSV + Excel export links for the current scope", async () => {

@@ -251,6 +251,7 @@ export const conversations = {
     agents: "Operadores",
     loadingAgents: "Cargando operadores…",
     noAgents: "No hay operadores en esta cuenta.",
+    agentsFailed: "No se pudieron cargar los operadores.",
   },
   shell: {
     resize: "Cambiar el alto de la bandeja",

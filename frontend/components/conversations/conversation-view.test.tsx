@@ -562,3 +562,49 @@ describe("ConversationView — en el celular", () => {
     );
   });
 });
+
+describe("ConversationView — cuando la conversación no carga", () => {
+  it("el panel de contacto avisa y reintenta, en vez de decir que no hay contacto", async () => {
+    let fails = true;
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        fails ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(baseConversation),
+      ),
+    );
+    renderView();
+    const panel = screen.getByTestId("inbox-contact-panel");
+    const retry = await within(panel).findByRole("button", { name: "Reintentar" });
+    expect(within(panel).getByText("No se pudo cargar el contacto.")).toBeInTheDocument();
+    expect(within(panel).queryByText(/Sin contacto asociado/)).not.toBeInTheDocument();
+
+    fails = false;
+    fireEvent.click(retry);
+    expect(await within(panel).findByText("lucia@ejemplo.com")).toBeInTheDocument();
+  });
+
+  it("si falla sólo el contacto, también se puede reintentar", async () => {
+    let fails = true;
+    const ok = { payload: { id: 55, name: "Lucía Fernández", email: "lucia@ejemplo.com", custom_attributes: {} } };
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/contacts/55", () =>
+        fails ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(ok),
+      ),
+    );
+    renderView();
+    const panel = screen.getByTestId("inbox-contact-panel");
+    const retry = await within(panel).findByRole("button", { name: "Reintentar" });
+    fails = false;
+    fireEvent.click(retry);
+    expect(await within(panel).findByText("lucia@ejemplo.com")).toBeInTheDocument();
+  });
+
+  it("si de verdad no tiene contacto, lo sigue diciendo", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        HttpResponse.json({ ...baseConversation, meta: { ...baseConversation.meta, sender: null } }),
+      ),
+    );
+    renderView();
+    expect(await screen.findByText(/Sin contacto asociado/)).toBeInTheDocument();
+  });
+});
