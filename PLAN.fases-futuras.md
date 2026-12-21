@@ -934,7 +934,7 @@ está escribiendo y en qué página está; una encuesta al terminar.
 ## F23. Vivos en YouTube y Facebook
 
 Pedido del dueño (2026-12-21). Continúa «Lives» de F7. Pasos 1 y 2 (YouTube)
-hechos en la rama `feat/vivos-youtube`; falta probarlos con un canal real.
+hechos, en develop y staging; falta probarlos con un canal real.
 
 **Qué hace AloStudio y qué no.** Programa el vivo, da los datos para
 transmitir, muestra el chat para contestarlo y guarda el resultado. El video
