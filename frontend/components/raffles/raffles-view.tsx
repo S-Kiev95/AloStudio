@@ -224,7 +224,7 @@ function RaffleDetailView({
             href={data.permalink}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-primary hover:underline"
+            className="inline-flex items-center gap-1.5 text-info hover:underline"
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
             {t("raffles.seePost")}

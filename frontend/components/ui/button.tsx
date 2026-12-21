@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
  * `specular-ghost` keeps it off until the pointer comes near.
  */
 const buttonVariants = cva(
-  "specular relative inline-flex select-none touch-manipulation items-center justify-center gap-2 rounded-control text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity] duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none",
+  "specular relative inline-flex select-none touch-manipulation items-center justify-center gap-2 rounded-control text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity,filter] duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none",
   {
     variants: {
       variant: {
@@ -25,7 +25,7 @@ const buttonVariants = cva(
           "specular-ink border border-glass bg-btn-simple text-fg hover:opacity-85",
         ghost: "specular-ink specular-ghost text-fg-muted hover:bg-hover-glass hover:text-fg",
         destructive: "bg-danger-solid text-white hover:opacity-90",
-        ai: "bg-electrode text-white hover:opacity-90",
+        ai: "bg-electrode text-backdrop hover:brightness-110",
       },
       size: {
         sm: "h-9 px-3.5 after:absolute after:-inset-y-1 after:inset-x-0 after:content-['']",

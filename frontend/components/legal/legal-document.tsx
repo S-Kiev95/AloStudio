@@ -21,7 +21,7 @@ export function LegalDocument({
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       <header className="space-y-3 border-b border-border pb-8">
-        <p className="text-sm font-medium text-primary">AloStudio</p>
+        <p className="text-sm font-medium text-info">AloStudio</p>
         <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
         <p className="text-sm text-fg-muted">
           Última actualización: {lastUpdated}
