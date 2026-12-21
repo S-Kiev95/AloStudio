@@ -77,6 +77,8 @@
   --neon-halo-far: rgba(47, 91, 240, 0.10);
   --neon-electrode: #e5512a;
   --neon-electrode-rgb: 229 81 42;
+  /* How much of its hue an avatar's initials keep; the rest is --fg (AA). */
+  --avatar-ink: 45%;
   --neon-glass: #d6dcef;
   --neon-glass-rgb: 214 220 239;
   --neon-selection: rgba(47, 91, 240, 0.20);
@@ -233,10 +235,10 @@
   --border-rgb: 28 38 68;
   --border-strong: #2a3660;
   --border-strong-rgb: 42 54 96;
-  --primary: #3d6bff;
-  --primary-rgb: 61 107 255;
-  --primary-active: #5a82ff;
-  --primary-active-rgb: 90 130 255;
+  --primary: #3a68ff;
+  --primary-rgb: 58 104 255;
+  --primary-active: #2f5bf0;
+  --primary-active-rgb: 47 91 240;
   --primary-fg: #ffffff;
   --primary-fg-rgb: 255 255 255;
   --success: #34d399;
@@ -249,19 +251,20 @@
   --danger-solid-rgb: 201 37 66;
   --info: #7fa0ff;
   --info-rgb: 127 160 255;
-  --ring: #3d6bff;
-  --ring-rgb: 61 107 255;
+  --ring: #3a68ff;
+  --ring-rgb: 58 104 255;
 
-  --neon-core: #3d6bff;
-  --neon-core-rgb: 61 107 255;
-  --neon-core-hover: #5a82ff;
-  --neon-core-hover-rgb: 90 130 255;
+  --neon-core: #3a68ff;
+  --neon-core-rgb: 58 104 255;
+  --neon-core-hover: #2f5bf0;
+  --neon-core-hover-rgb: 47 91 240;
   --neon-lit-text: #dbe4ff;
   --neon-lit-text-rgb: 219 228 255;
   --neon-halo: rgba(61, 107, 255, 0.42);
   --neon-halo-far: rgba(61, 107, 255, 0.16);
   --neon-electrode: #ff6a3d;
   --neon-electrode-rgb: 255 106 61;
+  --avatar-ink: 70%;
   --neon-glass: #1c2644;
   --neon-glass-rgb: 28 38 68;
   --neon-selection: rgba(61, 107, 255, 0.38);
