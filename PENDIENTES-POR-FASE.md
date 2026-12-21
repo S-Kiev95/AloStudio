@@ -3634,8 +3634,9 @@ nombre o el correo: antes había que recargar.
   - **Tres pruebas del agente fallaban en develop, sin relación con esto**
     (`test_agent_roles.py::test_an_agent_gets_the_tools_of_their_role` y dos
     de `test_agent_chat.py`). Se arreglaron el mismo día en la rama
-    `fix/pruebas-agente`, que está en develop (`da61c5e1`) y en staging. Ese
-    arreglo no está en CTC: ahí esas 3 siguen fallando.
+    `fix/pruebas-agente`, que está en develop (`da61c5e1`) y en staging, y
+    desde ese mismo día también en CTC (`aa13b888`) y en `main`
+    (`e4a80ad3`).
 
 - **Auditorías visuales del panel (2026-12-20 y 21, rama
   `fix/chat-celular-errores`, en develop `12ba2b37` y staging, no en `main` ni
@@ -3681,7 +3682,7 @@ nombre o el correo: antes había que recargar.
   que ya usó o sumó en ese chat. Un administrador pasó el tope el
   2026-12-18 (`daa48419`, 129; hoy 131) y desde entonces trabaja así; un
   agente tiene 89 y le entran todas. El 2026-12-21 (rama
-  `fix/pruebas-agente`, en develop `da61c5e1` y en staging) `find_tools`
+  `fix/pruebas-agente`, en develop `da61c5e1`, staging y CTC) `find_tools`
   pasó del final a su lugar alfabético en el grupo fijo: detrás de las que
   suma cada chat, su descripción (la lista de las demás, unos 2.200
   caracteres) salía del caché de OpenAI cada vez que el chat sumaba una.
