@@ -3590,11 +3590,44 @@ nombre o el correo: antes había que recargar.
 
 ## Pendientes sueltos (no son de una fase)
 
-- **Voz de CTC con Meta (2026-12-21, sin empezar):** el director eligió Muse
-  Realtime Voice en vez de Gemini. Los términos de Meta (10.1) exigen que los
-  usuarios finales tengan 18 años o más: falta que el director decida qué hacer
-  con los menores. También falta la cuenta de dev.meta.ai a nombre de CTC, con
-  tarjeta, y sumar Muse a AloStudio (hoy la voz solo usa Gemini).
+- **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`),
+  sin llamada real todavía.** El director eligió Muse Realtime Voice en vez de
+  Gemini.
+  - **Cómo se usa:** Ajustes → Instalación → Llamadas tiene «Clave de Meta
+    (agente de voz)» y el modelo se elige de una lista
+    (`muse-realtime-voice-1.0`). Cada bandeja ofrece las 12 voces de Muse en
+    español, de México y de España (ninguna rioplatense). En Gastos queda como
+    «Llamadas de voz con IA», proveedor Meta.
+  - **Cómo funciona:** Muse habla y `muse-ember-1.1` (esfuerzo bajo) usa las
+    herramientas con sus propias instrucciones; si las usa mal, probar
+    `muse-spark-1.3` (`META_HELPER_MODEL` en `calls/voice.py`). No tiene
+    herramienta para cortar: la llamada termina cuando el cliente se queda
+    callado después de la despedida. Si Meta rechaza la clave o deja de
+    contestar (sin saldo, caído), la llamada pasa al equipo; fuera de horario
+    queda perdida, con nota. Si Meta corta la sesión, la nueva contesta lo
+    que quedó pendiente.
+  - **Probado:** 13 pruebas con un Muse simulado (WebRTC real), el servidor
+    real de Meta con una clave inventada (en 0,4 s suena para el equipo) y
+    Gemini real en staging con Pipecat 1.19 (saluda igual que antes). De
+    paso: pasar la llamada a una persona sonaba 5 s tarde, porque el puente
+    esperaba un servidor STUN; arreglado (`VOICE_STUN_URLS` lo vuelve a
+    prender). Respaldo `~/backups/alostudio-antes-voz-meta-20261221-2133.dump`.
+  - **Falta:** la clave de dev.meta.ai, en una cuenta a nombre de CTC y con
+    su tarjeta (consejo: límite de USD 20 al mes, aviso en USD 10, sin «Muse
+    Code»); cargarla en staging, hacer una llamada real y escuchar las voces.
+    Los términos de Meta (10.1) exigen 18 años o más y prohíben usarlo en
+    nombre de otro: lo decide el director. La página de privacidad no dice
+    qué proveedor procesa las llamadas con IA.
+  - **Para CTC:** llevar esto (incluye Pipecat 1.19: `uv sync --inexact
+    --locked --group voice`, cambia solo `pipecat-ai` y `sentencex`) y lo que
+    ya faltaba: zona horaria y horario, la IA prendida en Llamadas, el texto
+    de llamada perdida y, con OK, el enrutamiento de «Llamadas con clientes»
+    y `calls` en el webhook de la app de Meta.
+  - **Tres pruebas de develop ya fallaban antes, sin relación con esto:**
+    `test_agent_roles.py::test_an_agent_gets_the_tools_of_their_role`,
+    `test_agent_chat.py::test_past_openais_limit_the_agent_finds_the_tools_it_needs`
+    y `test_agent_chat.py::test_a_read_tool_runs_and_the_agent_answers` (orden
+    de las herramientas y `find_tools`).
 
 - **Auditorías visuales del panel (2026-12-20 y 21, rama
   `fix/chat-celular-errores`, en develop `12ba2b37` y staging, no en `main` ni
