@@ -70,7 +70,7 @@ export const usage = {
     complaint_assessment: "Evaluación de reclamos",
     agent: "Agente del panel",
     ai_agent: "IA de clientes",
-    voice_call: "Llamadas de voz (Gemini)",
+    voice_call: "Llamadas de voz con IA",
     instagram_autoreply: "Respuestas automáticas de Instagram",
     help_center: "Help Center",
     writing_assist: "Escritura asistida",
@@ -84,6 +84,7 @@ export const usage = {
   providers: {
     openai: "OpenAI",
     gemini: "Gemini",
+    meta: "Meta",
     groq_nvidia: "Groq / NVIDIA (Free)",
     local: "Modelo local (Free)",
     jev: "Jev / Clasificación",

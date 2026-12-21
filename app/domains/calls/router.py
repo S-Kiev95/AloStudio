@@ -62,7 +62,6 @@ from app.domains.calls.models import (
     AI_INSTRUCTIONS_MAX,
     AI_MODE_OFF,
     AI_MODES,
-    AI_VOICES,
     ANNOUNCEMENT_LANGUAGES,
     CALL_COMPLETED,
     CALL_CONNECTING,
@@ -229,13 +228,13 @@ def _inbox_out(row: CallInboxSettings | None, channel: WhatsappChannel) -> dict[
         "ai_mode": (row.ai_mode if row else None) or AI_MODE_OFF,
         "ai_greeting": (row.ai_greeting if row else None) or "",
         "ai_instructions": (row.ai_instructions if row else None) or "",
-        "ai_voice": (row.ai_voice if row else None) or AI_VOICES[0],
+        "ai_voice": voice.voice_of(row),
         "ai_transfer": bool(row.ai_transfer) if row is not None else False,
         "ai_can_book": bool(row.ai_can_book) if row is not None else False,
         "ai_slot_minutes": voice.slot_minutes(row),
         "ai_can_update_crm": bool(row.ai_can_update_crm) if row is not None else False,
         "ai_knowledge_base_ids": row.ai_knowledge_base_ids if row is not None else None,
-        "ai_voices": list(AI_VOICES),
+        "ai_voices": list(voice.voices()),
         "ai_meta_agent": business_agent_enabled(channel),
     }
 
@@ -303,7 +302,7 @@ def _apply_ai(row: CallInboxSettings, body: SettingsBody) -> None:
             raise _fail(422, "ai_instructions")
         row.ai_instructions = instructions or None
     if body.ai_voice is not None:
-        if body.ai_voice not in AI_VOICES:
+        if body.ai_voice not in voice.voices():
             raise _fail(422, "ai_voice")
         row.ai_voice = body.ai_voice
     if body.ai_transfer is not None:

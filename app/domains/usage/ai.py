@@ -45,11 +45,13 @@ def ai_provider(model: str | None, provider: str | None = None) -> str:
     """Group an AI record under its provider family for the spend breakdown."""
     if provider in ("groq", "nvidia", "groq_nvidia"):
         return "groq_nvidia"
-    if provider in ("openai", "gemini", "local", "jev"):
+    if provider in ("openai", "gemini", "meta", "local", "jev"):
         return provider
     name = (model or "").strip().lower()
     if name.startswith("gemini"):
         return "gemini"
+    if name.startswith("muse"):
+        return "meta"
     if name.startswith(("jev", "laya")):
         return "jev"
     if name.startswith(("nvidia/", "groq/", "qwen/", "openai/gpt-oss", "whisper-large")):

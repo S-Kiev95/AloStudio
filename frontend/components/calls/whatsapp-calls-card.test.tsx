@@ -173,6 +173,35 @@ describe("WhatsappCallsCard", () => {
     });
   });
 
+  it("says the accent of each of Meta's voices", async () => {
+    server.use(
+      http.get("*/calls/settings/3", () =>
+        HttpResponse.json({
+          ...off,
+          enabled: true,
+          ai_available: true,
+          ai_mode: "always",
+          ai_greeting: "",
+          ai_instructions: "",
+          ai_voice: "dove",
+          ai_voices: ["dove", "quill", "seaside", "nueva"],
+        }),
+      ),
+    );
+    renderCard();
+    const voices = (await screen.findByLabelText("Voz")) as HTMLSelectElement;
+    expect([...voices.options].map((o) => o.text)).toEqual([
+      "Dove (mujer, México)",
+      "Quill (hombre, México)",
+      "Seaside (hombre, España)",
+      "nueva",
+    ]);
+    fireEvent.change(voices, { target: { value: "quill" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Guardado en Meta.")).toBeInTheDocument();
+    expect(sent).toMatchObject({ ai_voice: "quill" });
+  });
+
   it("lets the voice AI pass the call to a person live", async () => {
     server.use(
       http.get("*/calls/settings/3", () =>
