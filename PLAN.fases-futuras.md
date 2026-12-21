@@ -931,6 +931,83 @@ cargada (la guía de ayuda sirve de punto de partida) y un tope de gasto.
 visitante ya se fue y dejó el suyo; mostrar al equipo lo que el visitante
 está escribiendo y en qué página está; una encuesta al terminar.
 
+## F23. Vivos en YouTube y Facebook
+
+Pedido del dueño (2026-12-21). Continúa «Lives» de F7. Pasos 1 y 2 (YouTube)
+hechos en la rama `feat/vivos-youtube`; falta probarlos con un canal real.
+
+**Qué hace AloStudio y qué no.** Programa el vivo, da los datos para
+transmitir, muestra el chat para contestarlo y guarda el resultado. El video
+lo manda un programa como OBS: AloStudio no captura cámara ni retransmite.
+
+**Lo que permiten las plataformas** (documentación leída el 2026-12-21)
+
+| | YouTube | Facebook (Página) |
+|---|---|---|
+| Programar | Sí, hasta 3 años antes | Sí, hasta 7 días antes |
+| Empezar y terminar | Solo, al llegar o cortarse el video, o con un botón | Solo a la hora si llega video, o con un botón |
+| Leer el chat | Sí | Sí |
+| Contestar | Sí, como el canal | Sin confirmar: la documentación no dice cómo |
+| Requisitos | Canal verificado y sin restricciones de vivos en 90 días | 100 seguidores y cuenta de 60 días |
+| Permisos | Ya los pedimos (`youtube.force-ssl`) | `pages_manage_posts` y `pages_read_engagement` ya están; falta la revisión de «Live Video API» |
+
+**Paso 1. YouTube: programar y transmitir.**
+- Pantalla «Vivos», desde el Calendario; programan los administradores: título,
+  descripción, fecha, miniatura, privacidad y «hecho para niños» (este último
+  no se puede cambiar después).
+- API: `liveBroadcasts.insert`, `liveStreams.insert` y `liveBroadcasts.bind`,
+  con `enableAutoStart` y `enableAutoStop`.
+- Una tabla propia (`live_broadcasts`), no `publications`: un vivo tiene otros
+  estados (programado, en vivo, terminado, cancelado).
+- La clave de transmisión se guarda cifrada y se muestra tapada, con botón de
+  copiar: quien la tenga puede transmitir en el canal.
+- Cada vivo tiene su propia clave: con una compartida, prender OBS también
+  arrancaría los otros vivos programados con ella.
+- Listo cuando: un vivo programado en AloStudio sale desde OBS en un canal de
+  prueba, en privado, y al cortar OBS queda como terminado.
+
+**Paso 2. YouTube: el chat.**
+- El chat se lee y contesta en la pantalla del vivo, **no en la Bandeja**: son
+  muchos mensajes cortos de gente a la que YouTube no deja escribirle por
+  privado, y taparían las conversaciones de clientes.
+- Se lee cada 15 segundos solo mientras alguien tiene el vivo abierto, y la
+  lectura se guarda para todos: diez personas mirando gastan lo mismo que una.
+  No hay proceso de fondo: sin nadie mirando, no se gasta cuota.
+- **Límite que manda:** la cuota es de 10.000 unidades por día para toda la
+  instalación, no por cliente. Leer cuesta 5 y contestar 20. Cada 15 segundos
+  son 1.200 por hora, más 120 del estado: unas 7 horas y media de vivo mirado
+  al día entre todas las cuentas. Falta avisar al acercarse; para vender la
+  función a varios clientes, pedirle más cuota a Google.
+- Listo cuando: un mensaje escrito en YouTube aparece en el panel, la
+  respuesta se ve en YouTube y el consumo medido coincide con esta cuenta.
+
+**Paso 3. Facebook.**
+- Primero, una prueba corta con la Página propia y la app de Skiev para
+  confirmar lo que la documentación no aclara: contestar como la Página, qué
+  permiso pide leer los comentarios, cuánto dura la dirección de transmisión
+  y la duración máxima. Dos páginas de esa documentación ya no existen.
+- Si sale bien, pedir la revisión de «Live Video API» **después** de que se
+  resuelvan las que están en curso.
+- Usa la misma pantalla. El estado llega por el webhook `live_videos`.
+- Listo cuando: lo mismo que los pasos 1 y 2, en la Página de prueba.
+
+**Paso 4. Al terminar.** El enlace a la grabación ya está. Faltan las cifras
+(espectadores, mensajes) con las demás publicaciones.
+
+**Afuera por ahora**
+- Transmitir desde el navegador, y mandar un solo video a las dos redes:
+  necesitan un servidor de video propio. Mientras tanto, lo segundo se hace
+  con un complemento de OBS.
+- Instagram: no deja transmitir desde otra app. Recibir los comentarios de un
+  vivo y contestar por privado (webhook `live_comments`) sigue siendo lo más
+  útil para CTC, y se puede hacer aparte sin esperar esta fase.
+- TikTok: sin una API pública de vivos conocida; confirmar antes de prometer.
+
+**Para decidir con el dueño**
+1. ¿En qué planes entra? Hoy, en los mismos que publicar en YouTube.
+   Propuesta: solo Max, por la cuota compartida.
+2. ¿Qué canal de YouTube se usa para probar?
+
 ## Descartado
 
 - **Consultas de Telegram respondidas por el bot de Meta** (2026-11-09): se

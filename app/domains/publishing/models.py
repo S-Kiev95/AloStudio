@@ -66,6 +66,14 @@ TARGET_STATE_FAILED = "failed"
 
 MEDIA_TYPES: tuple[str, ...] = ("image", "video")
 
+LIVE_STATE_SCHEDULED = "scheduled"
+LIVE_STATE_LIVE = "live"
+LIVE_STATE_ENDED = "ended"
+# Deleted on the network itself.
+LIVE_STATE_CANCELED = "canceled"
+# Key purpose for ``LiveBroadcast.ingest``.
+INGEST_PURPOSE = "live-ingest"
+
 # Key purpose for ``PublishingChannel.credentials``.
 CREDENTIALS_PURPOSE = "publishing-credentials"
 CHANNEL_STATUS_ACTIVE = "active"
@@ -630,6 +638,77 @@ class PublishingPlugRun(TimestampMixin, table=True):
     error_message: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
 
 
+class LiveBroadcast(TimestampMixin, table=True):
+    """A live stream scheduled on a channel (YouTube). The video goes from an
+    encoder (OBS) straight to the network; here are its event, where to send
+    the video and what was last read of its state and chat."""
+
+    __tablename__ = "live_broadcasts"
+    __table_args__ = (
+        Index("ix_live_broadcasts_channel_id", "channel_id"),
+        Index("ix_live_broadcasts_account_scheduled", "account_id", "scheduled_for"),
+    )
+
+    id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, primary_key=True, autoincrement=True),
+    )
+    account_id: int = Field(
+        sa_column=Column(BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False),
+    )
+    channel_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("publishing_channels.id", ondelete="CASCADE"), nullable=False
+        ),
+    )
+    created_by_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
+    )
+    title: str = Field(sa_column=Column(String, nullable=False))
+    description: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    scheduled_for: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+    privacy_status: str = Field(sa_column=Column(String, nullable=False))
+    made_for_kids: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
+    )
+    # Ends by itself about a minute after the video stops.
+    auto_stop: bool = Field(
+        default=True, sa_column=Column(Boolean, nullable=False, server_default="true")
+    )
+    state: str = Field(
+        default=LIVE_STATE_SCHEDULED,
+        sa_column=Column(String, nullable=False, server_default=LIVE_STATE_SCHEDULED),
+    )
+    # Video is arriving from the encoder.
+    receiving: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
+    )
+    started_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    ended_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    # The network's ids of the live, of where its video goes in, and its chat.
+    external_id: str = Field(sa_column=Column(String, nullable=False))
+    stream_id: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    chat_id: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    # ``{"address", "key"}``: whoever has the key can stream on the channel,
+    # so it is encrypted at rest and only administrators read it.
+    ingest: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column(EncryptedJSON(INGEST_PURPOSE), nullable=False, server_default="{}"),
+    )
+    # The last messages and where to go on reading.
+    chat: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSONB, nullable=False, server_default="{}")
+    )
+    status_read_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+
+
 __all__ = [
     "AUTOPOST_MODES",
     "AUTOPOST_MODE_DRAFT",
@@ -637,6 +716,11 @@ __all__ = [
     "CHANNEL_METRIC_KEYS",
     "CHANNEL_STATUS_ACTIVE",
     "CHANNEL_STATUS_RECONNECT",
+    "INGEST_PURPOSE",
+    "LIVE_STATE_CANCELED",
+    "LIVE_STATE_ENDED",
+    "LIVE_STATE_LIVE",
+    "LIVE_STATE_SCHEDULED",
     "MEDIA_TYPES",
     "METRIC_KEYS",
     "PUBLICATION_EDITABLE_STATES",
@@ -653,6 +737,7 @@ __all__ = [
     "TARGET_STATE_PUBLISHING",
     "ChannelMetricSnapshot",
     "ChannelPost",
+    "LiveBroadcast",
     "Publication",
     "PublicationSet",
     "PublicationTarget",

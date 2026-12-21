@@ -23,6 +23,7 @@ class Screen:
 SCREENS: dict[str, Screen] = {
     "inicio": Screen("Inicio", ""),
     "calendario": Screen("Calendario", "publications"),
+    "vivos": Screen("Calendario → Vivos", "publications/lives"),
     "agente": Screen("Agente", "agent"),
     "estadisticas": Screen("Estadísticas", "publications/analytics"),
     "gastos": Screen("Gastos", "costs", admin=True),
