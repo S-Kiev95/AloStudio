@@ -266,7 +266,7 @@ export function BlockEditor({
     <div onKeyDown={onKeyDown} className="grid gap-4 lg:grid-cols-2">
       {/* ---- Left column: toolbar, page settings, block stack & palette ---- */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-glass bg-surface-1 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-glass bg-surface px-3 py-2">
           <span className="text-xs font-medium text-fg-muted">
             {t("settingsEmailTpl.dragHint")}
           </span>
@@ -305,7 +305,7 @@ export function BlockEditor({
         />
 
         {kind === "signature" ? (
-          <div className="rounded-md border border-glass bg-surface-1 p-2.5">
+          <div className="rounded-md border border-glass bg-surface p-2.5">
             <p className="mb-1.5 text-xs font-medium text-fg">
               {t("settingsEmailTpl.signatureVarsTitle")}
             </p>
@@ -400,7 +400,7 @@ export function BlockEditor({
           ))}
         </ul>
 
-        <div className="space-y-1.5 rounded-md border border-glass bg-surface-1 p-3">
+        <div className="space-y-1.5 rounded-md border border-glass bg-surface p-3">
           <p className="text-xs font-medium text-fg-muted">
             {t("settingsEmailTpl.addBlock")}
           </p>
@@ -850,7 +850,7 @@ function ImageUploadControls({
       ) : null}
 
       {pickerOpen ? (
-        <div className="rounded-md border border-glass bg-surface-1 p-2">
+        <div className="rounded-md border border-glass bg-surface p-2">
           {loadingMedia ? (
             <p className="text-xs text-fg-muted">{t("common.loading")}</p>
           ) : media.length === 0 ? (

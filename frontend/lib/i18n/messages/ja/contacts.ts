@@ -82,6 +82,7 @@ export const contacts: Strings<typeof es> = {
     edit: "メモを編集",
   },
   deleteSegment: "セグメント {name} を削除",
+  deleteSegmentConfirm: "セグメント「{name}」を削除しますか？連絡先は削除されません。",
   noResults: "「{query}」の検索結果はありません。",
   noneInCompany: "{company} の連絡先はありません。",
   noneInStage: "この段階の連絡先はありません。",

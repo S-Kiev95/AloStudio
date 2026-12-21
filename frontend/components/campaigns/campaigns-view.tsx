@@ -146,6 +146,14 @@ function CampaignRow({
     }
   }
 
+  // Over is over, even if it was left enabled.
+  const completed = campaign.campaign_status === "completed";
+  const stateLabel = completed
+    ? t("campaigns.completed")
+    : campaign.enabled
+      ? t("campaigns.active")
+      : t("campaigns.inactive");
+
   const progress = campaignProgressText(campaign, t, INTL_TAGS[locale]);
   const when = progress
     ? progress
@@ -153,9 +161,7 @@ function CampaignRow({
       ? t("campaigns.scheduledAt", {
           when: new Date(campaign.scheduled_at).toLocaleString(INTL_TAGS[locale]),
         })
-      : campaign.campaign_status === "completed"
-        ? t("campaigns.completed")
-        : t("campaigns.active");
+      : stateLabel;
 
   const ongoing = campaign.campaign_type === "ongoing";
   const TypeIcon = ongoing ? Megaphone : Send;
@@ -187,18 +193,19 @@ function CampaignRow({
             </p>
           ) : null}
         </div>
-        <span className="rounded-pill bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg-muted">
+        {/* On a phone the title needs the room; the icon already tells them apart. */}
+        <span className="hidden rounded-pill bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg-muted sm:inline">
           {t(TYPE_LABEL[campaign.campaign_type])}
         </span>
         <span
           className={cn(
             "rounded-pill px-2 py-0.5 text-xs font-medium",
-            campaign.enabled
+            campaign.enabled && !completed
               ? "bg-success/10 text-success"
               : "bg-surface-2 text-fg-muted",
           )}
         >
-          {campaign.enabled ? t("campaigns.active") : t("campaigns.inactive")}
+          {stateLabel}
         </span>
       </Link>
       <button

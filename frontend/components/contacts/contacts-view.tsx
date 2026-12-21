@@ -30,6 +30,7 @@ import { useLifecycleReport } from "@/lib/api/lifecycle";
 
 import { ContactFilters } from "./contact-filters";
 import { useT } from "@/lib/i18n/provider";
+import { pushErrorToast } from "@/components/shell/live-toasts";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 const PAGE_SIZE = 15; // mirrors backend RESULTS_PER_PAGE
@@ -53,6 +54,17 @@ export function ContactsView({ accountId }: { accountId: string }) {
   const segments = useCustomViews(accountId, "contact");
   const createSegment = useCreateCustomView(accountId);
   const deleteSegment = useDeleteCustomView(accountId);
+  const confirm = useConfirm();
+
+  async function removeSegment(segment: CustomView) {
+    if (!(await confirm(t("contacts.deleteSegmentConfirm", { name: segment.name }))))
+      return;
+    try {
+      await deleteSegment.mutateAsync(segment.id);
+    } catch {
+      pushErrorToast(t("actions.deleteFailed"), segment.name);
+    }
+  }
 
   // Priority: search > advanced filter > company/index — one at a time.
   const indexQ = useContacts(
@@ -191,7 +203,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
               <button
                 type="button"
                 aria-label={t("contacts.deleteSegment", { name: seg.name })}
-                onClick={() => deleteSegment.mutate(seg.id)}
+                onClick={() => void removeSegment(seg)}
                 className="rounded-r-pill py-0.5 pl-1 pr-2 text-fg-muted hover:text-danger"
               >
                 <X className="h-3 w-3" aria-hidden />

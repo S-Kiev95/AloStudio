@@ -406,7 +406,7 @@ function CompactImageUpload({
         className={cn(
           "rounded-md border border-dashed p-2 transition-colors",
           dragging
-            ? "border-primary bg-primary/10 text-primary"
+            ? "border-primary bg-primary/10 text-info"
             : "border-border text-fg-muted hover:text-fg",
           uploading && "opacity-60",
         )}
@@ -506,7 +506,7 @@ function UrlField({
             className={cn(
               "flex w-full items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-xs transition-colors",
               dragging
-                ? "border-primary bg-primary/10 text-primary"
+                ? "border-primary bg-primary/10 text-info"
                 : "border-border text-fg-muted hover:border-primary/60 hover:text-fg",
               uploading && "opacity-60",
             )}

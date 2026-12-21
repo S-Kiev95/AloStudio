@@ -9,6 +9,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ChartSkeleton, KpiCard } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { useAgents } from "@/lib/api/account";
 import { useContacts } from "@/lib/api/contacts";
 import {
@@ -82,7 +83,16 @@ export function InboxReportsView({ accountId }: { accountId: string }) {
     (a) => a.availability_status === "online",
   ).length;
 
-  const seriesLoading = incomingSeries.isLoading || outgoingSeries.isLoading;
+  const seriesFailed = incomingSeries.isError || outgoingSeries.isError;
+  const seriesLoading =
+    !seriesFailed && (incomingSeries.isPending || outgoingSeries.isPending);
+  const retrySeries = () => {
+    for (const q of [incomingSeries, outgoingSeries]) if (q.isError) void q.refetch();
+  };
+  // A figure whose request failed reads "—", never 0.
+  const figure = (failed: boolean, value: number) =>
+    failed ? "—" : value.toLocaleString(intlTag);
+  const failedFigures = [live, summary, contacts].filter((q) => q.isError);
 
   return (
     <div className="space-y-4">
@@ -104,38 +114,47 @@ export function InboxReportsView({ accountId }: { accountId: string }) {
         </Link>
       </div>
 
+      {failedFigures.length > 0 ? (
+        <ErrorState
+          compact
+          message={t("reports.metricsFailed")}
+          onRetry={() => failedFigures.forEach((q) => void q.refetch())}
+          retrying={failedFigures.some((q) => q.isFetching)}
+        />
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
           label={t("conversations.reports.open")}
-          value={(live.data?.open ?? 0).toLocaleString(intlTag)}
-          loading={live.isLoading}
+          value={figure(live.isError, live.data?.open ?? 0)}
+          loading={live.isPending}
         />
         <KpiCard
           label={t("conversations.reports.resolved")}
-          value={(summary.data?.resolutions_count ?? 0).toLocaleString(intlTag)}
-          loading={summary.isLoading}
+          value={figure(summary.isError, summary.data?.resolutions_count ?? 0)}
+          loading={summary.isPending}
         />
         <KpiCard
           label={t("conversations.reports.pending")}
-          value={(live.data?.pending ?? 0).toLocaleString(intlTag)}
-          loading={live.isLoading}
+          value={figure(live.isError, live.data?.pending ?? 0)}
+          loading={live.isPending}
         />
         <KpiCard
           label={t("conversations.reports.messagesToday")}
-          value={messagesToday.toLocaleString(intlTag)}
+          value={figure(seriesFailed, messagesToday)}
           loading={seriesLoading}
         />
         <KpiCard
           label={t("conversations.reports.contacts")}
-          value={(contacts.data?.meta.count ?? 0).toLocaleString(intlTag)}
-          loading={contacts.isLoading}
+          value={figure(contacts.isError, contacts.data?.meta.count ?? 0)}
+          loading={contacts.isPending}
         />
         <KpiCard
           label={t("conversations.reports.agentsOnline")}
-          value={`${onlineAgents}/${agentList.length}`}
-          loading={agents.isLoading}
+          value={agents.isError ? "—" : `${onlineAgents}/${agentList.length}`}
+          loading={agents.isPending}
           meterPercent={
-            agentList.length > 0 ? (onlineAgents / agentList.length) * 100 : null
+            !agents.isError && agentList.length > 0 ? (onlineAgents / agentList.length) * 100 : null
           }
           meterTone="ok"
         />
@@ -147,7 +166,7 @@ export function InboxReportsView({ accountId }: { accountId: string }) {
             {t("conversations.reports.messages7d")}
           </h3>
           <span className="font-numeric text-2xl font-semibold leading-none tabular-nums text-fg">
-            {seriesLoading
+            {seriesLoading || seriesFailed
               ? "—"
               : messagesSeries
                   .reduce((acc, p) => acc + p.value, 0)
@@ -156,6 +175,13 @@ export function InboxReportsView({ accountId }: { accountId: string }) {
         </div>
         {seriesLoading ? (
           <ChartSkeleton />
+        ) : seriesFailed ? (
+          <ErrorState
+            compact
+            message={t("reports.seriesFailed")}
+            onRetry={retrySeries}
+            retrying={incomingSeries.isFetching || outgoingSeries.isFetching}
+          />
         ) : (
           <MetricChart
             data={messagesSeries}
@@ -166,8 +192,15 @@ export function InboxReportsView({ accountId }: { accountId: string }) {
 
       <Card className="p-5">
         <h3 className="mb-3 text-sm font-medium text-fg">{t("conversations.reports.agents")}</h3>
-        {agents.isLoading ? (
+        {agents.isPending ? (
           <p className="text-sm text-fg-muted">{t("conversations.reports.loadingAgents")}</p>
+        ) : agents.isError ? (
+          <ErrorState
+            compact
+            message={t("conversations.reports.agentsFailed")}
+            onRetry={() => void agents.refetch()}
+            retrying={agents.isFetching}
+          />
         ) : agentList.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("conversations.reports.noAgents")}</p>
         ) : (

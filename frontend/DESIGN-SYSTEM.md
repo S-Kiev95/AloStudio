@@ -45,8 +45,8 @@ Definidos en [`app/globals.css`](app/globals.css) (`:root` día y `.dark` noche)
 
 | Variable CSS | Día (`:root`) | Noche (`.dark`) | Utilidad Tailwind | Uso |
 |---|---|---|---|---|
-| `--neon-core` | `#2f5bf0` | `#3d6bff` | `bg-neon`, `text-neon`, `border-neon`, `accent-neon` | Núcleo de tubo cobalto, botón primario, borde en foco, perilla activa |
-| `--neon-core-hover` | `#1f47d6` | `#5a82ff` | `bg-neon-hover` | Hover del botón primario |
+| `--neon-core` | `#2f5bf0` | `#3a68ff` | `bg-neon`, `text-neon`, `border-neon`, `accent-neon` | Núcleo de tubo cobalto, botón primario, borde en foco, perilla activa |
+| `--neon-core-hover` | `#1f47d6` | `#2f5bf0` | `bg-neon-hover` | Hover del botón primario |
 | `--neon-lit-text` | `#1a3bb8` | `#dbe4ff` | `text-lit` | Texto encendido o seleccionado |
 | `--neon-unlit-text` | `#4f5b7c` | `#9eb0e6` | `text-unlit-text` | Filas inactivas de la barra lateral |
 | `--neon-electrode` | `#e5512a` | `#ff6a3d` | `bg-electrode`, `text-electrode`, `border-electrode` | Acciones de IA (`variant="ai"`) |
@@ -71,7 +71,7 @@ Definidos en [`app/globals.css`](app/globals.css) (`:root` día y `.dark` noche)
 | `--fg-muted` | `#5f6987` | `#8d97b8` | `text-fg-muted` | Texto secundario, etiquetas inactivas |
 | `--border` | `#e3e7f3` | `#1c2644` | `border-border` | Borde estándar |
 | `--border-strong` | `#d3d9ea` | `#2a3660` | `border-border-strong` | Separador reforzado |
-| `--primary` / `--primary-fg` | `#2f5bf0` / `#ffffff` | `#3d6bff` / `#ffffff` | `bg-primary`, `text-primary-fg` | Cobalto primario con texto blanco |
+| `--primary` / `--primary-fg` | `#2f5bf0` / `#ffffff` | `#3a68ff` / `#ffffff` | `bg-primary`, `text-primary-fg` | Cobalto primario con texto blanco |
 | `--success` | `#0d7a52` | `#34d399` | `text-success`, `bg-success` | Estado positivo / publicado / en línea |
 | `--warning` | `#9a5206` | `#f5b841` | `text-warning`, `bg-warning` | Estado pendiente / advertencia ámbar (nunca naranja electrodo) |
 | `--danger` / `--danger-solid` | `#cc2444` / `#c41e3d` | `#ff6b85` / `#c92542` | `text-danger`, `bg-danger-solid` | Error textual y relleno destructivo AA con blanco |
@@ -115,10 +115,10 @@ Definidos en [`app/globals.css`](app/globals.css) (`:root` día y `.dark` noche)
   - `simple`: `bg-btn-simple` translúcido con `border-glass`, sin luz.
   - `ghost`: transparente con hover `bg-hover-glass`.
   - `destructive`: `bg-danger-solid` con texto blanco, sin halo cobalto.
-  - `ai`: naranja electrodo (`bg-electrode text-white`), exclusivo para acciones de IA.
+  - `ai`: naranja electrodo (`bg-electrode text-backdrop`: el blanco no llega a AA), exclusivo para acciones de IA.
 - **[`Input`](components/ui/input.tsx), [`Textarea`](components/ui/textarea.tsx), [`Select`](components/ui/select.tsx) (`selectClassName`):** campos hundidos `.glass-field` (`44px` de alto en tamaño `md`, `rounded-control`, texto Geologica `14px`).
 - **[`Card`](components/ui/card.tsx):** `rounded-md` (`8px`), `border-glass`, `bg-surface`, padding interno de `20px`, sin sombra ni resplandor.
-- **[`Label`](components/ui/label.tsx) y [`Avatar`](components/ui/avatar.tsx):** etiquetas Geologica `12px` `font-medium`; avatares circulares sobre `bg-focused text-lit` con `border-glass`.
+- **[`Label`](components/ui/label.tsx) y [`Avatar`](components/ui/avatar.tsx):** etiquetas Geologica `12px` `font-medium`; avatares circulares con un tono por contacto; las iniciales mezclan ese tono con `--fg` según `--avatar-ink` para llegar a AA.
 - **[`Tabs`](components/ui/tabs.tsx) y `NavTabs`:** riel inferior `border-glass` con pestañas en Tilt Neon `17px` (`px-[14px] py-[10px]`) y tubo activo `.neon-tab-active`.
 - **[`SegmentedControl`](components/ui/segmented-control.tsx):** selector compacto sin luz sobre `bg-field` con opción activa `bg-focused text-lit` (`aria-pressed`), para vistas (`Semana / Lista`), rangos (`7d / 30d / 90d`) y filtros rápidos.
 

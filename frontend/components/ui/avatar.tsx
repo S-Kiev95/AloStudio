@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  * Avatar — deterministic cool-spectrum hue per contact name within the
  * cobalt-glass palette (never Electrode Orange, never warning).
  */
-const HUES = [
+export const HUES = [
   "#3d6bff", // cobalt
   "#0ea5e9", // sky
   "#14b8a6", // teal
@@ -77,7 +77,7 @@ export function Avatar({
       )}
       style={{
         background: `color-mix(in srgb, ${hue} 20%, var(--neon-focused-glass))`,
-        color: hue,
+        color: `color-mix(in srgb, ${hue} var(--avatar-ink), var(--fg))`,
       }}
     >
       {initial}

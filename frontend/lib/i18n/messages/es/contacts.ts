@@ -79,6 +79,7 @@ export const contacts = {
     edit: "Editar nota",
   },
   deleteSegment: "Eliminar segmento {name}",
+  deleteSegmentConfirm: "¿Eliminar el segmento \"{name}\"? Los contactos no se borran.",
   noResults: "No hay resultados para \"{query}\".",
   noneInCompany: "No hay contactos en {company}.",
   noneInStage: "No hay contactos en esta etapa.",

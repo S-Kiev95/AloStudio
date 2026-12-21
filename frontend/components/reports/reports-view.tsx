@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartSkeleton, KpiCard } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
 import {
@@ -101,16 +102,25 @@ export function ReportsView({ accountId }: { accountId: string }) {
       />
 
       {/* Live snapshot */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {LIVE_CARDS.map((c) => (
-          <KpiCard
-            key={c.key}
-            label={t(c.label)}
-            value={(live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
-            loading={live.isLoading}
-          />
-        ))}
-      </div>
+      {live.isError ? (
+        <ErrorState
+          compact
+          message={t("overview.liveFailed")}
+          onRetry={() => void live.refetch()}
+          retrying={live.isFetching}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {LIVE_CARDS.map((c) => (
+            <KpiCard
+              key={c.key}
+              label={t(c.label)}
+              value={(live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
+              loading={live.isPending}
+            />
+          ))}
+        </div>
+      )}
 
       {/* F18: the last four weeks in a few sentences */}
       <SummaryInWords accountId={accountId} />
