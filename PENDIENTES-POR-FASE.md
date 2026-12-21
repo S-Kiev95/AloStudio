@@ -3590,9 +3590,9 @@ nombre o el correo: antes había que recargar.
 
 ## Pendientes sueltos (no son de una fase)
 
-- **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`),
-  sin llamada real todavía.** El director eligió Muse Realtime Voice en vez de
-  Gemini.
+- **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`)
+  y en CTC con la IA apagada (`ce1084aa`), sin llamada real todavía.** El
+  director eligió Muse Realtime Voice en vez de Gemini.
   - **Cómo se usa:** Ajustes → Instalación → Llamadas tiene «Clave de Meta
     (agente de voz)» y el modelo se elige de una lista
     (`muse-realtime-voice-1.0`). Cada bandeja ofrece las 12 voces de Muse en
@@ -3618,16 +3618,24 @@ nombre o el correo: antes había que recargar.
     Los términos de Meta (10.1) exigen 18 años o más y prohíben usarlo en
     nombre de otro: lo decide el director. La página de privacidad no dice
     qué proveedor procesa las llamadas con IA.
-  - **Para CTC:** llevar esto (incluye Pipecat 1.19: `uv sync --inexact
-    --locked --group voice`, cambia solo `pipecat-ai` y `sentencex`) y lo que
-    ya faltaba: zona horaria y horario, la IA prendida en Llamadas, el texto
-    de llamada perdida y, con OK, el enrutamiento de «Llamadas con clientes»
-    y `calls` en el webhook de la app de Meta.
-  - **Tres pruebas de develop ya fallaban antes, sin relación con esto:**
-    `test_agent_roles.py::test_an_agent_gets_the_tools_of_their_role`,
-    `test_agent_chat.py::test_past_openais_limit_the_agent_finds_the_tools_it_needs`
-    y `test_agent_chat.py::test_a_read_tool_runs_and_the_agent_answers` (orden
-    de las herramientas y `find_tools`).
+  - **En CTC desde el 2026-12-21, con la IA apagada:** `release/ctc-completo`
+    en `ce1084aa` y `main` en `709fc96c` (el mismo commit; la ayuda sigue sin
+    sorteos). Pipecat 1.19 con `uv sync --inexact --locked --no-dev --group
+    voice` (cambiaron solo `pipecat-ai` y `sentencex`), sin migraciones.
+    Ninguna bandeja tiene la IA de voz prendida y no hay clave de Google ni
+    de Meta cargada. Respaldo
+    `~/backups/alostudio-antes-voz-meta-20261221-1752.dump`; el panel
+    anterior quedó en `frontend/.next-antes-voz-meta`. El modelo no está
+    guardado en la base: al elegirlo en Instalación queda ahí y manda ese.
+  - **Para prenderla en CTC:** la clave, elegir `muse-realtime-voice-1.0`,
+    zona horaria y horario, la IA prendida en Llamadas, el texto de llamada
+    perdida y, con OK, el enrutamiento de «Llamadas con clientes» y `calls`
+    en el webhook de la app de Meta; después, una llamada de prueba.
+  - **Tres pruebas del agente fallaban en develop, sin relación con esto**
+    (`test_agent_roles.py::test_an_agent_gets_the_tools_of_their_role` y dos
+    de `test_agent_chat.py`). Se arreglaron el mismo día en la rama
+    `fix/pruebas-agente`, que está en develop (`da61c5e1`) y en staging. Ese
+    arreglo no está en CTC: ahí esas 3 siguen fallando.
 
 - **Auditorías visuales del panel (2026-12-20 y 21, rama
   `fix/chat-celular-errores`, en develop `12ba2b37` y staging, no en `main` ni
@@ -3673,13 +3681,13 @@ nombre o el correo: antes había que recargar.
   que ya usó o sumó en ese chat. Un administrador pasó el tope el
   2026-12-18 (`daa48419`, 129; hoy 131) y desde entonces trabaja así; un
   agente tiene 89 y le entran todas. El 2026-12-21 (rama
-  `fix/pruebas-agente`) `find_tools` pasó del final a su lugar alfabético
-  en el grupo fijo: detrás de las que suma cada chat, su descripción (la
-  lista de las demás, unos 2.200 caracteres) salía del caché de OpenAI
-  cada vez que el chat sumaba una. Ese día se arreglaron también las 3
-  pruebas que suponían que al administrador le entraban todas. Una
-  herramienta nueva no necesita nada más; si es de uso diario, conviene
-  sumarla a `CORE_TOOLS`.
+  `fix/pruebas-agente`, en develop `da61c5e1` y en staging) `find_tools`
+  pasó del final a su lugar alfabético en el grupo fijo: detrás de las que
+  suma cada chat, su descripción (la lista de las demás, unos 2.200
+  caracteres) salía del caché de OpenAI cada vez que el chat sumaba una.
+  Ese día se arreglaron también las 3 pruebas que suponían que al
+  administrador le entraban todas. Una herramienta nueva no necesita nada
+  más; si es de uso diario, conviene sumarla a `CORE_TOOLS`.
 - **Fórmulas en los CSV exportados (revisión de F20, 2026-12-12; arreglado
   el 2026-12-13 en la rama `fix/csv-formulas`, agente A):** `rows_to_csv`
   (`app/core/exporters.py`) antepone `'` a un texto que empieza con `=`,
