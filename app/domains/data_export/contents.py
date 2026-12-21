@@ -156,6 +156,8 @@ SHEETS: tuple[Sheet, ...] = (
     Sheet("publishing/autoposts.csv", "publishing_autoposts"),
     Sheet("publishing/signatures.csv", "publishing_signatures"),
     Sheet("publishing/plugs.csv", "publishing_plugs"),
+    # Without the stream key, nor what is read from YouTube's chat.
+    Sheet("publishing/lives.csv", "live_broadcasts", drop=("ingest", "chat")),
     Sheet("publishing/media.csv", "media_assets", file="key", file_name="filename"),
     Sheet("publishing/instagram_posts.csv", "instagram_posts"),
     Sheet(
