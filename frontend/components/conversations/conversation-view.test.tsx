@@ -13,6 +13,7 @@ import {
   vi,
 } from "vitest";
 
+import { useLiveToasts } from "@/components/shell/live-toasts";
 import { ConversationView } from "./conversation-view";
 
 let mockViewParams = new URLSearchParams();
@@ -440,6 +441,27 @@ describe("ConversationView — notas de cierre (F17)", () => {
     // Optimistic flip happens immediately while the POST is still in flight.
     expect(await screen.findByRole("button", { name: "Reabrir" })).toBeInTheDocument();
     release();
+  });
+
+  it("si Resolver falla, vuelve atrás y lo avisa con el nombre", async () => {
+    useLiveToasts.setState({ toasts: [] });
+    server.use(
+      http.post("*/api/v1/accounts/:accountId/conversations/18/toggle_status", () =>
+        HttpResponse.json({ error: "x" }, { status: 500 }),
+      ),
+    );
+    renderView();
+    await screen.findAllByText("Lucía Fernández");
+    fireEvent.click(await screen.findByRole("button", { name: "Resolver" }));
+
+    await waitFor(() => expect(useLiveToasts.getState().toasts).toHaveLength(1));
+    expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+      error: true,
+      title: "No se pudo cambiar el estado",
+      description: "Lucía Fernández: quedó como estaba. Probá de nuevo.",
+      href: "/accounts/1/conversations/18",
+    });
+    expect(await screen.findByRole("button", { name: "Resolver" })).toBeInTheDocument();
   });
 
   it("muestra autoría vía MCP en burbujas y permite enviar el borrador con un clic", async () => {

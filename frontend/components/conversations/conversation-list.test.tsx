@@ -6,12 +6,14 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
   vi,
 } from "vitest";
 
+import { useLiveToasts } from "@/components/shell/live-toasts";
 import { ConversationList } from "./conversation-list";
 import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 
@@ -358,6 +360,53 @@ describe("ConversationList", () => {
       ids: [42],
       fields: {},
       labels: { add: ["urgent"] },
+    });
+  });
+
+  describe("cuando un cambio en lote no sale", () => {
+    beforeEach(() => useLiveToasts.setState({ toasts: [] }));
+
+    it("avisa y deja la selección para probar de nuevo", async () => {
+      server.use(
+        http.post("*/bulk_actions", () => HttpResponse.json({ error: "x" }, { status: 500 })),
+      );
+      renderWithQuery(<ConversationList accountId="1" />);
+      fireEvent.click(await screen.findByLabelText("Seleccionar Diana"));
+      fireEvent.click(screen.getByRole("button", { name: "Resolver" }));
+
+      await waitFor(() => expect(useLiveToasts.getState().toasts).toHaveLength(1));
+      expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+        error: true,
+        title: "No se pudo completar el cambio",
+      });
+      expect(screen.getByLabelText("Seleccionar Diana")).toBeChecked();
+    });
+
+    it("si cambió sólo una parte, dice cuántas y cuáles faltaron", async () => {
+      server.use(
+        http.get("*/conversations", () =>
+          HttpResponse.json({
+            data: {
+              meta: { mine_count: 0, assigned_count: 0, unassigned_count: 2, all_count: 2 },
+              payload: [
+                conversation,
+                { ...conversation, id: 43, meta: { ...conversation.meta, sender: { id: 2, name: "Pedro" } } },
+              ],
+            },
+          }),
+        ),
+        http.post("*/bulk_actions", () => HttpResponse.json({ payload: { updated: [42] } })),
+      );
+      renderWithQuery(<ConversationList accountId="1" />);
+      fireEvent.click(await screen.findByLabelText("Seleccionar Diana"));
+      fireEvent.click(screen.getByLabelText("Seleccionar Pedro"));
+      fireEvent.click(screen.getByRole("button", { name: "Resolver" }));
+
+      await waitFor(() => expect(useLiveToasts.getState().toasts).toHaveLength(1));
+      expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+        title: "Se cambiaron 1 de 2",
+        description: "Quedaron sin cambiar: Pedro.",
+      });
     });
   });
 });
