@@ -148,6 +148,26 @@ async def test_a_boolean_config_round_trips_as_a_boolean(client, db_session):
     assert get_settings().meta_verify_webhook_signature is False
 
 
+async def test_the_voice_model_is_picked_from_a_list(client, db_session):
+    """Google or Meta: each one with its own key, never echoed back."""
+    _owner, headers = await _seed(db_session, "-voice", super_admin=True)
+    for name, value in (
+        ("VOICE_AI_MODEL", "muse-realtime-voice-1.0"),
+        ("META_AI_API_KEY", "LLM|1|clave"),
+    ):
+        resp = await client.put(f"{CONFIGS}/{name}", headers=headers, json={"value": value})
+        assert resp.status_code == 200, resp.text
+    payload = (await client.get(CONFIGS, headers=headers)).json()["payload"]
+    model = _find(payload, "VOICE_AI_MODEL")
+    assert model["value"] in model["options"]
+    assert _find(payload, "META_APP_ID")["options"] == []
+    key = _find(payload, "META_AI_API_KEY")
+    assert key["configured"] is True and "clave" not in str(key["value"])
+    settings = get_settings()
+    assert settings.voice_ai_model == "muse-realtime-voice-1.0"
+    assert settings.meta_ai_api_key == "LLM|1|clave"
+
+
 async def test_a_port_is_stored_as_a_number(client, db_session):
     _owner, headers = await _seed(db_session, "-port", super_admin=True)
     resp = await client.put(f"{CONFIGS}/SMTP_PORT", headers=headers, json={"value": " 465 "})

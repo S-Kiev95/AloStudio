@@ -22,6 +22,7 @@ import asyncio
 import contextlib
 import fractions
 import logging
+import os
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
@@ -29,10 +30,25 @@ from typing import Any
 
 import av
 import numpy as np
-from aiortc import RTCPeerConnection, RTCSessionDescription
+from aiortc import (
+    RTCConfiguration,
+    RTCIceServer,
+    RTCPeerConnection,
+    RTCSessionDescription,
+)
 from aiortc.mediastreams import MediaStreamError, MediaStreamTrack
 
 log = logging.getLogger(__name__)
+
+# STUN only helps behind NAT; a server with a public IP answers with its own
+# address and skips the wait for the STUN reply (5 s on ours, with the
+# customer on hold). ``VOICE_STUN_URLS`` (comma separated) turns it on, e.g.
+# ``stun:stun.l.google.com:19302``.
+ICE_SERVERS = [
+    RTCIceServer(urls=url.strip())
+    for url in os.environ.get("VOICE_STUN_URLS", "").split(",")
+    if url.strip()
+]
 
 RATE = 48000
 FRAME_SAMPLES = 960  # 20 ms, what Opus carries
@@ -151,7 +167,7 @@ class Bridge:
             if self._meta_pc.connectionState in ("failed", "closed"):
                 await self._end("customer_left")
 
-        pc = RTCPeerConnection()
+        pc = RTCPeerConnection(RTCConfiguration(iceServers=ICE_SERVERS))
         self.pc = pc
         pc.addTrack(self.to_agent)
 

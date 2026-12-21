@@ -73,7 +73,7 @@ export const usage: Strings<typeof es> = {
     complaint_assessment: "불만 평가",
     agent: "패널 에이전트",
     ai_agent: "고객 응대 AI",
-    voice_call: "음성 통화 (Gemini)",
+    voice_call: "AI 음성 통화",
     instagram_autoreply: "Instagram 자동 답장",
     help_center: "헬프 센터",
     writing_assist: "작성 지원",
@@ -87,6 +87,7 @@ export const usage: Strings<typeof es> = {
   providers: {
     openai: "OpenAI",
     gemini: "Gemini",
+    meta: "Meta",
     groq_nvidia: "Groq / NVIDIA (Free)",
     local: "로컬 모델 (Free)",
     jev: "Jev / 분류",

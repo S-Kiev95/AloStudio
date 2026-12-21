@@ -314,6 +314,15 @@ describe("Gastos: desglose profundo, usos gratuitos y comparación mensual", () 
             cost: 0.18,
           },
           {
+            provider: "meta",
+            models: ["muse-realtime-voice-1.0"],
+            requests: 1,
+            input_tokens: 2000,
+            output_tokens: 200,
+            audio_seconds: 30,
+            cost: 0.01,
+          },
+          {
             provider: "groq_nvidia",
             models: ["openai/gpt-oss-20b"],
             requests: 20,
@@ -350,7 +359,9 @@ describe("Gastos: desglose profundo, usos gratuitos y comparación mensual", () 
     expect(screen.getByText("promo_verano")).toBeInTheDocument();
     expect(screen.getByText(/Servicio y atención: 40 mensajes/)).toBeInTheDocument();
 
-    expect(screen.getByText("Llamadas de voz (Gemini)")).toBeInTheDocument();
+    expect(screen.getByText("Llamadas de voz con IA")).toBeInTheDocument();
+    expect(screen.getByText("Meta")).toBeInTheDocument();
+    expect(screen.getByText("muse-realtime-voice-1.0")).toBeInTheDocument();
     expect(screen.getByText("Clasificación (Jev / F10)")).toBeInTheDocument();
     expect(screen.getByText("Transcripción de notas de voz")).toBeInTheDocument();
     expect(screen.getByText("Groq / NVIDIA (Free)")).toBeInTheDocument();

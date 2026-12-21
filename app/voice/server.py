@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.models_registry import import_all_models
+from app.domains.calls import voice as calls_voice
 from app.voice.bot import VoiceCall, start_call
 
 # The tools write calls, messages and usage: every mapper must be known,
@@ -30,13 +31,13 @@ import_all_models()
 
 log = logging.getLogger(__name__)
 
-# Each call holds a WebRTC stream and a Gemini Live session.
+# Each call holds a WebRTC stream and a session with the AI.
 MAX_CALLS = int(os.environ.get("VOICE_MAX_CALLS", "4"))
 
 
 async def _installation_settings(*, force: bool) -> None:
-    """The settings saved in Ajustes → Instalación (the Gemini key, the
-    model) override the environment, as in the API and the worker."""
+    """The settings saved in Ajustes → Instalación (the keys, the model)
+    override the environment, as in the API and the worker."""
     from app.core.db import get_session_factory
     from app.domains.installation.service import apply_overlay, refresh_if_stale
 
@@ -68,6 +69,8 @@ class CallSpec(BaseModel):
     account_id: int
     sdp_offer: str = Field(min_length=10, max_length=20000)
     instructions: str = Field(min_length=1, max_length=200_000)
+    # What the model that runs Muse's tools is told.
+    helper: str = Field(default="", max_length=200_000)
     voice: str = Field(min_length=1, max_length=32)
     model: str = Field(min_length=1, max_length=128)
     # What the AI says first, word for word (greeting and the AI notice).
@@ -98,7 +101,7 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
     if len(_calls) >= MAX_CALLS:
         raise HTTPException(status_code=503)
     await _installation_settings(force=False)
-    if not get_settings().gemini_api_key:
+    if not calls_voice.api_key(spec.model):
         raise HTTPException(status_code=503)
     call = await start_call(
         provider_call_id=spec.provider_call_id,
@@ -110,6 +113,7 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
         model=spec.model,
         tools=spec.tools,
         can_hand_off=spec.handoff,
+        helper=spec.helper,
         on_done=lambda: _calls.pop(spec.provider_call_id, None),
     )
     _calls[spec.provider_call_id] = call

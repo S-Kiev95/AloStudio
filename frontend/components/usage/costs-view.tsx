@@ -70,6 +70,7 @@ const PURPOSE_KEYS = new Set([
 const PROVIDER_KEYS = new Set([
   "openai",
   "gemini",
+  "meta",
   "groq_nvidia",
   "local",
   "jev",
@@ -80,6 +81,7 @@ function inferProvider(model: string | null | undefined, explicit?: string): str
   if (explicit === "groq" || explicit === "nvidia") return "groq_nvidia";
   const m = (model ?? "").trim().toLowerCase();
   if (m.startsWith("gemini")) return "gemini";
+  if (m.startsWith("muse")) return "meta";
   if (m.startsWith("jev") || m.startsWith("laya")) return "jev";
   if (
     m.startsWith("nvidia/") ||

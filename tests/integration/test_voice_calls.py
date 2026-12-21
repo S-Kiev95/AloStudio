@@ -17,8 +17,15 @@ from sqlmodel import select
 from app.core.config import get_settings
 from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.calls import voice
-from app.domains.calls.models import AI_MODE_ALWAYS, AI_MODE_NO_ANSWER, Call, CallInboxSettings
+from app.domains.calls.models import (
+    AI_MODE_ALWAYS,
+    AI_MODE_NO_ANSWER,
+    AI_VOICES_META,
+    Call,
+    CallInboxSettings,
+)
 from app.domains.conversations.models import MESSAGE_TYPE_OUTGOING, Conversation, Message
+from app.domains.usage.ai import ai_provider
 from app.domains.usage.models import UsageRecord
 from tests.integration import test_whatsapp_calls as calls_tests
 from tests.integration.test_whatsapp_calls import (
@@ -47,6 +54,14 @@ def voice_ready(monkeypatch):
     monkeypatch.setattr(settings, "voice_service_url", VOICE_URL)
     monkeypatch.setattr(settings, "voice_service_token", "vt-test")
     return settings
+
+
+@pytest.fixture
+def with_meta(voice_ready, monkeypatch):
+    """The installation uses Meta's Muse instead of Gemini."""
+    monkeypatch.setattr(voice_ready, "voice_ai_model", "muse-realtime-voice-1.0")
+    monkeypatch.setattr(voice_ready, "meta_ai_api_key", "LLM|1|test")
+    return voice_ready
 
 
 @pytest.fixture
@@ -129,6 +144,38 @@ async def test_an_admin_gives_the_calls_to_the_ai(client, db_session, seeded, vo
     agent_h = await _headers(db_session, seeded["agent"])
     denied = await client.put(url, json={"enabled": True, "ai_mode": "off"}, headers=agent_h)
     assert denied.status_code == 401
+
+
+def test_the_key_that_counts_is_the_one_of_the_model(voice_ready, monkeypatch):
+    assert voice.ready()
+    monkeypatch.setattr(voice_ready, "voice_ai_model", "muse-realtime-voice-1.0")
+    monkeypatch.setattr(voice_ready, "meta_ai_api_key", "")
+    assert not voice.ready()  # Google's key doesn't open Meta's door
+    monkeypatch.setattr(voice_ready, "meta_ai_api_key", "LLM|1|test")
+    monkeypatch.setattr(voice_ready, "gemini_api_key", "")
+    assert voice.ready()
+    monkeypatch.setattr(voice_ready, "voice_ai_model", "gemini-3.8-live")
+    assert not voice.ready()
+
+
+@respx.mock
+async def test_with_meta_the_inbox_picks_among_its_voices(client, db_session, seeded, with_meta):
+    respx.route(host="test").pass_through()
+    _meta_settings_mocks()
+    admin_h = await _headers(db_session, seeded["admin"])
+    url = f"{seeded['base']}/settings/{seeded['inbox'].id}"
+    # Chosen while the installation used Google: Meta has no such voice.
+    await _mode(db_session, seeded, AI_MODE_ALWAYS, ai_voice="Kore")
+
+    shown = (await client.get(url, headers=admin_h)).json()
+    assert shown["ai_available"] is True
+    assert shown["ai_voices"] == list(AI_VOICES_META)
+    assert shown["ai_voice"] == "dove"
+    old = await client.put(url, json={"enabled": True, "ai_voice": "Kore"}, headers=admin_h)
+    assert old.status_code == 422
+    new = await client.put(url, json={"enabled": True, "ai_voice": "quill"}, headers=admin_h)
+    assert new.status_code == 200, new.text
+    assert new.json()["ai_voice"] == "quill"
 
 
 # ---------------------------------------------------------------------------
@@ -255,6 +302,55 @@ async def test_the_voice_process_answers_and_meta_gets_its_sdp(
     assert json.loads(meta.calls.last.request.content)["session"]["sdp"] == ANSWER
     await db_session.refresh(call)
     assert call.status == "in_progress"
+
+
+async def test_meta_gets_its_own_instructions_and_a_helper(
+    db_session, seeded, with_meta, queued
+):
+    await _mode(
+        db_session,
+        seeded,
+        AI_MODE_ALWAYS,
+        ai_instructions="Las inscripciones abren en marzo.",
+        ai_voice="Kore",
+        ai_can_book=True,
+    )
+    call = await _ring(db_session, seeded)
+    with respx.mock:
+        service = _mock_voice()
+        _mock_meta_calls()
+        assert await voice.answer_with_ai(db_session, call_id=call.id) == "answered"
+    sent = json.loads(service.calls.last.request.content)
+    assert (sent["model"], sent["voice"]) == ("muse-realtime-voice-1.0", "dove")
+    assert "Las inscripciones abren en marzo." in sent["instructions"]
+    assert "Lucía Pereira" in sent["instructions"]
+    # It has no tool to hang up: the call ends after its goodbye.
+    assert "terminar_llamada" not in sent["instructions"] + sent["helper"]
+    assert "¡Chau, que estés bien!" in sent["instructions"]
+    # A second model uses the tools, and knows their rules but not the business.
+    assert "derivar_a_persona" in sent["helper"]
+    assert "book_appointment" in sent["helper"]
+    assert "Las inscripciones abren en marzo." not in sent["helper"]
+
+
+async def test_metas_instructions_fit_and_lose_only_information(
+    db_session, seeded, with_meta, queued, monkeypatch
+):
+    async def many(*_args: Any) -> str:
+        return "\n".join(f"- Curso {n}: " + "x" * 90 for n in range(900))
+
+    monkeypatch.setattr(voice, "_articles", many)
+    call = await _ring(db_session, seeded)
+    row = await _mode(
+        db_session, seeded, AI_MODE_ALWAYS, ai_instructions="Las inscripciones abren en marzo."
+    )
+    text = (await voice.build_instructions(db_session, call, row)).text
+    assert 30_000 < len(text) <= 40_000
+    assert "Curso 1:" in text and "Curso 899:" not in text
+    # The rules, what the business said and today's date are all there.
+    assert "Nunca pidas ni aceptes datos de tarjetas" in text
+    assert "Las inscripciones abren en marzo." in text
+    assert "Ahora es " in text
 
 
 async def test_when_the_voice_process_fails_the_call_rings_for_people(
@@ -469,6 +565,31 @@ async def test_the_voice_ai_reads_the_business_and_waits_for_metas_notice(
     assert "Sobre el negocio:\nCTC Salto: cursos de inglés y Excel." in sent["instructions"]
     # Meta reads its transcription notice first: the AI greets after it.
     assert sent["opening_delay"] == voice.NOTICE_WAIT_SECONDS
+
+
+async def test_meta_charges_the_minutes_and_its_helpers_tokens(
+    db_session, seeded, with_meta, queued
+):
+    await _answered(db_session, seeded)
+    await voice.ai_call_over(
+        db_session,
+        provider_call_id="wacid.ABC",
+        model="muse-realtime-voice-1.0",
+        usage={"input_tokens": 20_000, "output_tokens": 1_000, "audio_seconds": 90},
+        segments=[{"speaker": "business", "text": "Hola, CTC Salto."}],
+    )
+    record = (
+        await db_session.exec(
+            select(UsageRecord).where(
+                UsageRecord.account_id == seeded["account"].id,
+                UsageRecord.category == "voice_call",
+            )
+        )
+    ).one()
+    assert (record.pricing_type, record.audio_seconds) == ("meta", 90)
+    # A minute and a half at 0.02, plus the helper: 20,000 in and 1,000 out.
+    assert record.cost == Decimal("0.031750")
+    assert ai_provider(record.model) == "meta"
 
 
 def test_gemini_4_live_costs_the_same_as_3_8():
