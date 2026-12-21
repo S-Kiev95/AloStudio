@@ -266,6 +266,7 @@ describe("WhatsApp section panels", () => {
       title,
       message: "Hola",
       inbox_id: 7,
+      enabled: true,
       campaign_type: "one_off",
       campaign_status: "active",
       audience: [{ type: "Inbox" }],

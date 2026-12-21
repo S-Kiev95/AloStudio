@@ -15,7 +15,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlmodel import select
+from sqlmodel import select, update
 
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.campaigns.models import (
@@ -179,6 +179,88 @@ async def test_does_not_refire_completed_oneoff(db_session):
 
     fired = await fire_due_oneoff_campaigns(db_session)
     assert fired == 0
+
+
+async def test_does_not_fire_disabled_oneoff(db_session):
+    owner = await _seed_account(db_session, "-off")
+    inbox = await _seed_inbox(db_session, owner)
+    contact = Contact(account_id=owner.account.id, name="A", email="a@off.example.com")
+    db_session.add(contact)
+    await db_session.flush()
+    c = _make_campaign(owner, inbox, scheduled_at=datetime.now(UTC) - timedelta(hours=1))
+    c.audience = [{"type": "Contact", "id": contact.id}]
+    c.enabled = False
+    db_session.add(c)
+    await db_session.flush()
+
+    async def sent() -> int:
+        rows = await db_session.exec(
+            select(Conversation).where(Conversation.campaign_id == c.id)
+        )
+        return len(rows.all())
+
+    assert await fire_due_oneoff_campaigns(db_session) == 0
+    await db_session.refresh(c)
+    assert c.campaign_status == CAMPAIGN_STATUS_ACTIVE
+    assert await sent() == 0
+
+    # Switched on within the window, it goes out.
+    c.enabled = True
+    db_session.add(c)
+    await db_session.flush()
+    assert await fire_due_oneoff_campaigns(db_session) == 1
+    assert await sent() == 1
+
+
+async def test_oneoff_switched_off_half_way_stops_and_resumes(db_session, monkeypatch):
+    from app.workers import scheduler
+
+    owner = await _seed_account(db_session, "-half")
+    inbox = await _seed_inbox(db_session, owner)
+    contacts = [
+        Contact(account_id=owner.account.id, name=n, email=f"{n}@half.example.com")
+        for n in ("a", "b", "c")
+    ]
+    db_session.add_all(contacts)
+    await db_session.flush()
+    # Past the 3-day window: a send already started goes on anyway.
+    c = _make_campaign(owner, inbox, scheduled_at=datetime.now(UTC) - timedelta(days=5))
+    c.audience = [{"type": "Contact", "id": x.id} for x in contacts]
+    c.progress = {"state": scheduler.PROGRESS_SENDING, "sent": 0, "total": 3}
+    db_session.add(c)
+    await db_session.flush()
+
+    real_send = scheduler._send_campaign_to
+    reached: list[int] = []
+
+    async def send_then_switch_off(session, campaign, inbox_, contact_id):
+        conv = await real_send(session, campaign, inbox_, contact_id)
+        reached.append(contact_id)
+        if len(reached) == 1:
+            await session.exec(
+                update(Campaign).where(Campaign.id == campaign.id).values(enabled=False)
+            )
+        return conv
+
+    monkeypatch.setattr(scheduler, "_send_campaign_to", send_then_switch_off)
+
+    assert await fire_due_oneoff_campaigns(db_session) == 0
+    await db_session.refresh(c)
+    assert len(reached) == 1
+    assert c.enabled is False
+    assert c.campaign_status == CAMPAIGN_STATUS_ACTIVE
+    assert (c.progress["state"], c.progress["sent"]) == (scheduler.PROGRESS_SENDING, 1)
+
+    # Off, the next ticks send nothing.
+    assert await fire_due_oneoff_campaigns(db_session) == 0
+    assert len(reached) == 1
+
+    # On again, the other two get it and nobody gets it twice.
+    c.enabled = True
+    db_session.add(c)
+    await db_session.flush()
+    assert await fire_due_oneoff_campaigns(db_session) == 1
+    assert sorted(reached) == sorted(x.id for x in contacts)
 
 
 async def test_oneoff_delivers_to_audience(db_session):
