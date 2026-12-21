@@ -345,7 +345,7 @@ export function PlugsView({ accountId }: { accountId: string }) {
           {t("settingsPlugs.loadFailed")}
         </div>
       ) : compatibleChannels.length === 0 ? (
-        <div className="space-y-4 rounded-xl border border-glass bg-surface-1 p-6">
+        <div className="space-y-4 rounded-xl border border-glass bg-surface p-6">
           <div className="space-y-1">
             <p className="text-sm font-medium text-fg">
               {t("settingsPlugs.connectThreads")}
@@ -364,7 +364,7 @@ export function PlugsView({ accountId }: { accountId: string }) {
       ) : (
         <>
           {isAdmin ? (
-            <div className="rounded-xl border border-glass bg-surface-1 p-5">
+            <div className="rounded-xl border border-glass bg-surface p-5">
               <Button type="button" onClick={() => openCreate()}>
                 <Plus className="h-4 w-4" aria-hidden />
                 {t("settingsPlugs.add")}
@@ -384,7 +384,7 @@ export function PlugsView({ accountId }: { accountId: string }) {
                   aria-label={t("settingsPlugs.channelPlugs", { name: channelDisplayName(channel) })}
                   className="overflow-hidden rounded-xl border border-glass bg-surface"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-glass bg-surface-1 px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-glass bg-surface-2 px-4 py-3">
                     <div className="flex items-center gap-3">
                       <ChannelAvatar channel={channel} size="md" />
                       <div>

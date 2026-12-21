@@ -89,7 +89,7 @@ export function SetsView({ accountId }: { accountId: string }) {
       </div>
 
       {isAdmin ? (
-        <div className="rounded-xl border border-glass bg-surface-1 p-5">
+        <div className="rounded-xl border border-glass bg-surface p-5">
           <Button type="button" onClick={openCreate}>
             <Plus className="h-4 w-4" aria-hidden />
             {t("settingsSets.add")}
