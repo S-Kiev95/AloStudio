@@ -82,6 +82,7 @@ export const contacts: Strings<typeof es> = {
     edit: "메모 편집",
   },
   deleteSegment: "{name} 세그먼트 삭제",
+  deleteSegmentConfirm: "“{name}” 세그먼트를 삭제할까요? 연락처는 삭제되지 않습니다.",
   noResults: "“{query}”에 대한 결과가 없습니다.",
   noneInCompany: "{company}에 연락처가 없습니다.",
   noneInStage: "이 단계의 연락처가 없습니다.",

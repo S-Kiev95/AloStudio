@@ -143,6 +143,7 @@ export const conversations: Strings<typeof es> = {
     noMatches: "필터와 일치하는 대화가 없습니다.",
     emptyFilter: "이 필터에 해당하는 대화가 없습니다.",
     deleteView: "{name} 보기 삭제",
+    deleteViewConfirm: "“{name}” 보기를 삭제할까요? 대화는 삭제되지 않습니다.",
     selectedOne: "{count}개 선택됨",
     selectedMany: "{count}개 선택됨",
     resultsFor: "검색 결과:",

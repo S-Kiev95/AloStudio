@@ -143,6 +143,7 @@ export const conversations: Strings<typeof es> = {
     noMatches: "Aucune conversation ne correspond aux filtres.",
     emptyFilter: "Aucune conversation dans ce filtre.",
     deleteView: "Supprimer la vue {name}",
+    deleteViewConfirm: "Supprimer la vue « {name} » ? Les conversations ne sont pas supprimées.",
     selectedOne: "{count} sélectionnée",
     selectedMany: "{count} sélectionnées",
     resultsFor: "Résultats pour",

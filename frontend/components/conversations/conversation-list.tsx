@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isVoiceCallMessage, useVoiceCallPreview } from "@/components/calls/voice-call-message";
 import { pushErrorToast } from "@/components/shell/live-toasts";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
@@ -208,6 +209,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
   const views = useCustomViews(accountId, "conversation");
   const createView = useCreateCustomView(accountId);
   const deleteView = useDeleteCustomView(accountId);
+  const confirm = useConfirm();
   const agents = useAgents(accountId);
   const labels = useLabels(accountId);
   const inboxes = useInboxes(accountId);
@@ -302,6 +304,16 @@ export function ConversationList({ accountId }: { accountId: string }) {
     if (conds.length === 0) return;
     const match = conds[0]?.query_operator === "OR" ? "OR" : "AND";
     applyFilters(conds, match);
+  }
+
+  async function removeView(view: CustomView) {
+    if (!(await confirm(t("conversations.list.deleteViewConfirm", { name: view.name }))))
+      return;
+    try {
+      await deleteView.mutateAsync(view.id);
+    } catch {
+      pushErrorToast(t("actions.deleteFailed"), view.name);
+    }
   }
 
   return (
@@ -529,7 +541,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteView.mutate(v.id)}
+                  onClick={() => void removeView(v)}
                   aria-label={t("conversations.list.deleteView", { name: v.name })}
                   className="rounded-pill p-0.5 text-fg-muted hover:bg-hover-glass hover:text-danger"
                 >

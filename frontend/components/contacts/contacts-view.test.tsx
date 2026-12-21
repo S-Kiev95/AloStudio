@@ -9,8 +9,10 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
+import { useLiveToasts } from "@/components/shell/live-toasts";
 import { ContactsView } from "./contacts-view";
 
 const contacts = [
@@ -199,5 +201,37 @@ describe("ContactsView", () => {
         payload: contactSegments[0].query.payload,
       }),
     );
+  });
+
+  it("pregunta antes de eliminar un segmento y avisa si no se pudo", async () => {
+    useLiveToasts.setState({ toasts: [] });
+    let deletes = 0;
+    server.use(
+      http.delete("*/custom_filters/:id", () => {
+        deletes += 1;
+        return HttpResponse.json({}, { status: 500 });
+      }),
+    );
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderWithQuery(<ContactsView accountId="1" />);
+    const remove = await screen.findByRole("button", { name: "Eliminar segmento VIP" });
+
+    fireEvent.click(remove);
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    expect(ask).toHaveBeenCalledWith(
+      '¿Eliminar el segmento "VIP"? Los contactos no se borran.',
+    );
+    expect(deletes).toBe(0);
+
+    fireEvent.click(remove);
+    await waitFor(() =>
+      expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+        error: true,
+        title: "No se pudo eliminar.",
+        description: "VIP",
+      }),
+    );
+    expect(deletes).toBe(1);
+    ask.mockRestore();
   });
 });
