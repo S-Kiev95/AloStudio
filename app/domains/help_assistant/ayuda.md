@@ -168,10 +168,6 @@ La campanita de arriba muestra todas las notificaciones. En Ajustes → Notifica
 pantallas: calendario, agente, medios, estadisticas
 Calendario programa publicaciones en las redes conectadas. Agente es un chat con IA que ayuda a escribirlas y programarlas. Medios guarda imágenes y videos, y Estadísticas muestra cómo les fue.
 
-## Vivos de YouTube
-pantallas: vivos, calendario
-En Calendario → Vivos un administrador programa un vivo de YouTube con título, fecha y privacidad. El video lo manda OBS: "Mostrar los datos para OBS" da el servidor y la clave, que no hay que compartir. El vivo sale al aire cuando OBS empieza a transmitir, y el chat se lee y se contesta en la misma pantalla. Hace falta un canal de YouTube conectado y con los vivos habilitados.
-
 ## Conversions API de Meta
 pantallas: ajustes_conversions
 En Ajustes → Conversions API un administrador elige qué avisarle a Meta cuando una conversación que vino de un anuncio termina en interesado o venta. Necesita que Meta apruebe el permiso de la app.

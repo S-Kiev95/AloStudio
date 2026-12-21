@@ -119,7 +119,6 @@ from app.domains.polls.router import router as polls_router
 from app.domains.portals.public_router import public_router as portals_public_router
 from app.domains.portals.router import router as portals_router
 from app.domains.products.router import router as products_router
-from app.domains.publishing.lives_router import router as lives_router
 from app.domains.publishing.router import (
     callback_router as publishing_oauth_callback_router,
 )
@@ -430,7 +429,6 @@ def create_app() -> FastAPI:
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.
     app.include_router(publishing_router)
-    app.include_router(lives_router)
     app.include_router(publishing_oauth_callback_router)
     # Agent chat: an AI that drafts and schedules publications through the
     # publishing MCP tools, every write confirmed by the user.

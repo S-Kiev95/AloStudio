@@ -931,10 +931,31 @@ cargada (la guía de ayuda sirve de punto de partida) y un tope de gasto.
 visitante ya se fue y dejó el suyo; mostrar al equipo lo que el visitante
 está escribiendo y en qué página está; una encuesta al terminar.
 
-## F23. Vivos en YouTube y Facebook
+## F23. Vivos en YouTube y Facebook (a futuro)
 
-Pedido del dueño (2026-12-21). Continúa «Lives» de F7. Pasos 1 y 2 (YouTube)
-hechos, en develop y staging; falta probarlos con un canal real.
+**En pausa por decisión del dueño (2026-12-22).** Lo que hace falta es
+transmitir una sola vez, también desde el navegador, a todas las plataformas,
+y eso pide un servidor de video: hoy es mucho recurso propio o pagar otro
+servicio.
+
+**Lo hecho** (YouTube con un programa como OBS, y el chat) se sacó de develop y
+staging y quedó en la rama `feat/vivos-youtube`, probado solo con YouTube
+simulado. Para retomarlo: revertir en develop el commit «revert: vivos de
+YouTube» (unir la rama otra vez no alcanza, porque git ya la da por unida) y
+revisar que la migración `a2c4e6f8b0d3` siga a la última.
+
+**Para cuando se retome** (precios y límites leídos el 2026-12-22)
+- Transmitir una vez a varias: LiveKit recibe la cámara del navegador y la
+  reenvía. En su nube, unos US$ 1,20 por hora después de las 10 incluidas por
+  mes (plan Ship); en un servidor propio recomiendan 4 procesadores y 4 GB por
+  vivo simultáneo. Cloudflare Stream reenvía, pero no lo que viene del
+  navegador.
+- Empezar por YouTube y Twitch (su API da la clave y el chat). Facebook pide
+  otra revisión; Instagram y TikTok, solo pegando la clave a mano, a confirmar.
+- IA en el chat, con reglas por vivo: contestar a todos, solo preguntas, solo a
+  quienes pagan (Super Chats y miembros vienen marcados) o solo si nombran al
+  canal. Cada respuesta gasta 20 de las 10.000 unidades diarias de YouTube.
+- En la pantalla, decir «tu programa de transmisión» y no solo OBS.
 
 **Qué hace AloStudio y qué no.** Programa el vivo, da los datos para
 transmitir, muestra el chat para contestarlo y guarda el resultado. El video

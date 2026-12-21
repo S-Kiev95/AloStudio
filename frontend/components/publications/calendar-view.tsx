@@ -7,10 +7,8 @@ import {
   Film,
   List,
   Plus,
-  Radio,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -394,14 +392,6 @@ export function CalendarView({
                   },
                 ]}
               />
-
-              <Link
-                href={`/accounts/${accountId}/publications/lives`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-control px-3 text-sm text-fg-muted hover:bg-hover-glass hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon"
-              >
-                <Radio className="h-4 w-4" aria-hidden />
-                {t("lives.pageTitle")}
-              </Link>
 
               {isAdmin ? (
                 <Button size="sm" onClick={() => openNewPublication()}>

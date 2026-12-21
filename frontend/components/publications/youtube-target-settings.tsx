@@ -66,7 +66,7 @@ export function normalizeYouTubeSettings(
   };
 }
 
-export function ThumbnailPicker({
+function ThumbnailPicker({
   accountId,
   value,
   onChange,
