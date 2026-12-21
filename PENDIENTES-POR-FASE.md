@@ -3590,6 +3590,28 @@ nombre o el correo: antes había que recargar.
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Auditorías visuales del panel (2026-12-20 y 21, rama
+  `fix/chat-celular-errores`, en develop `12ba2b37` y staging, no en `main` ni
+  CTC):** dos revisiones, con unslop y con unslop-anything.
+  - **Arreglado:** nombre del cliente en el chat del celular; error en vez de
+    datos falsos; cajas de Ajustes sin fondo; contraste de botones, burbujas y
+    avatares; aviso cuando falla una acción del chat o en lote; «Sin atender»
+    abre lo que cuenta (`conversation_type=unattended`); confirmación antes de
+    borrar vistas y segmentos; campaña terminada como «Completada».
+  - **Comprobado:** 1037 pruebas del panel. En staging, contador y lista
+    coinciden en las tres cuentas con conversaciones. Falta correr
+    `tests/integration/test_reports_live.py` (Docker estaba cerrado) y mirarlo
+    con sesión en staging. Respaldo
+    `~/backups/alostudio-antes-arreglos-panel-20261221-0426.dump`.
+  - **A decidir por el dueño:** menú escondido y fondo animado en las pantallas
+    de trabajo.
+  - **Falta:** errores sin «Reintentar»; cortes y botones chicos en el celular;
+    el menú no marca Reclamos, Presupuestos, Cobranzas, Encuestas, Formularios
+    ni Sorteos; foco del menú con «reducir movimiento»; textos naranjas y
+    números del menú con poco contraste; macros y participantes que fallan sin
+    aviso; editor de plantillas de correo, que se sale 16 px en el celular.
+  - **A revisar:** según el código, una campaña puntual «Inactiva» se envía
+    igual al llegar su fecha. Sin reproducir.
 - **Líneas de actividad en español (2026-12-17, resuelto en la rama
   `fix/lineas-actividad-es`, en develop `e479e01b` y staging):** las líneas
   grises de la conversación (estado, prioridad, asignación, equipo, etiquetas,
