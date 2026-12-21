@@ -185,7 +185,8 @@ function CampaignRow({
             </p>
           ) : null}
         </div>
-        <span className="rounded-pill bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg-muted">
+        {/* On a phone the title needs the room; the icon already tells them apart. */}
+        <span className="hidden rounded-pill bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg-muted sm:inline">
           {t(TYPE_LABEL[campaign.campaign_type])}
         </span>
         <span
