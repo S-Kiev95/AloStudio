@@ -17,7 +17,7 @@ import pytest
 pytest.importorskip("aiortc")
 
 import numpy as np
-from aiortc import RTCPeerConnection
+from aiortc import RTCConfiguration, RTCPeerConnection
 from aiortc.mediastreams import MediaStreamTrack
 
 from app.voice.bridge import HOLD_HZ, Bridge, OutTrack
@@ -81,6 +81,12 @@ def _loudest_hz(audio: np.ndarray) -> float:
     return float(freqs[int(np.argmax(spectrum[1:])) + 1])
 
 
+def _peer() -> RTCPeerConnection:
+    """Both ends are on this machine: without the 5 s that Google's STUN can
+    take, while the audio nobody reads piles up."""
+    return RTCPeerConnection(RTCConfiguration(iceServers=[]))
+
+
 async def _connected(pc: RTCPeerConnection) -> None:
     for _ in range(200):
         if pc.connectionState == "connected":
@@ -93,7 +99,7 @@ async def test_the_customer_waits_on_hold_then_both_hear_each_other():
     received: dict[str, MediaStreamTrack] = {}
 
     # Meta's side, with the customer talking.
-    meta = RTCPeerConnection()
+    meta = _peer()
     meta.addTrack(Tone(300))
 
     @meta.on("track")
@@ -101,7 +107,7 @@ async def test_the_customer_waits_on_hold_then_both_hear_each_other():
         received["customer_hears"] = track
 
     # Our side of Meta's call, as the voice process has it.
-    ours = RTCPeerConnection()
+    ours = _peer()
     ours.addTrack(OutTrack(hold=False))
     await meta.setLocalDescription(await meta.createOffer())
     await ours.setRemoteDescription(meta.localDescription)
@@ -119,7 +125,7 @@ async def test_the_customer_waits_on_hold_then_both_hear_each_other():
         replace_track=lambda track: ours.getTransceivers()[0].sender.replaceTrack(track),
         on_end=_on_end,
     )
-    agent = RTCPeerConnection()
+    agent = _peer()
     try:
         offer = await bridge.offer()
         assert "m=audio" in offer

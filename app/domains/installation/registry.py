@@ -35,6 +35,8 @@ class ConfigSpec:
     network: str | None = None
     """The publishing network it belongs to (``tiktok``…): the dashboard
     shows one network's settings at a time."""
+    options: tuple[str, ...] = ()
+    """The values the dashboard offers in a list instead of a text box."""
 
 
 META_GROUP = "Meta (Facebook e Instagram)"
@@ -581,9 +583,25 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         setting="gemini_api_key",
         title="Clave de Gemini (agente de voz)",
         description=(
-            "La usa el agente de voz que atiende llamadas de WhatsApp. Se crea "
+            "La usa el agente de voz que atiende llamadas de WhatsApp cuando el "
+            "modelo es de Google. Se crea "
             "en aistudio.google.com con el proyecto de Google Cloud que paga; "
             "cobra por minuto de audio y el gasto queda en Gastos de cada cuenta."
+        ),
+        group=CALLS_GROUP,
+        kind="password",
+        secret=True,
+    ),
+    ConfigSpec(
+        name="META_AI_API_KEY",
+        setting="meta_ai_api_key",
+        title="Clave de Meta (agente de voz)",
+        description=(
+            "La usa el agente de voz que atiende llamadas de WhatsApp cuando el "
+            "modelo es de Meta (muse-realtime-voice-1.0). Se crea en "
+            "dev.meta.ai, en API keys, con la facturación activada; cobra por "
+            "minuto de llamada y el gasto queda en Gastos de cada cuenta. No es "
+            "el token de la app de Meta ni el de WhatsApp."
         ),
         group=CALLS_GROUP,
         kind="password",
@@ -593,8 +611,12 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         name="VOICE_AI_MODEL",
         setting="voice_ai_model",
         title="Agente de voz: modelo",
-        description="El modelo de Gemini Live, por ejemplo gemini-3.8-live.",
+        description=(
+            "Quién habla en las llamadas: los gemini son de Google y muse, de "
+            "Meta. Usa la clave que corresponde de las dos de arriba."
+        ),
         group=CALLS_GROUP,
+        options=("gemini-3.8-live", "gemini-4-live", "muse-realtime-voice-1.0"),
     ),
 )
 

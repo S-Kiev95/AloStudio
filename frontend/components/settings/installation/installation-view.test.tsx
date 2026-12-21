@@ -106,6 +106,41 @@ describe("Configuración de la instalación", () => {
     );
   });
 
+  it("ofrece de una lista los valores que la tienen, con el que ya estaba", async () => {
+    let received: unknown = null;
+    const model = {
+      ...unset,
+      name: "VOICE_AI_MODEL",
+      title: "Agente de voz: modelo",
+      group: "Llamadas",
+      value: "gemini-3.5-live",
+      configured: true,
+      options: ["gemini-3.8-live", "muse-realtime-voice-1.0"],
+    };
+    server.use(
+      http.get(CONFIGS, () => HttpResponse.json({ payload: [model] })),
+      http.put(`${CONFIGS}/VOICE_AI_MODEL`, async ({ request }) => {
+        received = await request.json();
+        return HttpResponse.json({ ...model, source: "database" });
+      }),
+    );
+    renderView();
+    const list = (await screen.findByLabelText("Agente de voz: modelo")) as HTMLSelectElement;
+    expect(list.value).toBe("gemini-3.5-live");
+    expect([...list.options].map((o) => o.value)).toEqual([
+      "gemini-3.5-live",
+      "gemini-3.8-live",
+      "muse-realtime-voice-1.0",
+    ]);
+    const save = screen.getByRole("button", { name: "Guardar" });
+    expect(save).toBeDisabled();
+    fireEvent.change(list, { target: { value: "muse-realtime-voice-1.0" } });
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(received).toEqual({ value: "muse-realtime-voice-1.0" }),
+    );
+  });
+
   it("explica un 401 en vez de mostrar un error genérico", async () => {
     server.use(
       http.get(CONFIGS, () =>

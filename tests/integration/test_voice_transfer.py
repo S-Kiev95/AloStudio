@@ -104,6 +104,27 @@ async def test_the_ai_passes_it_live_only_when_wanted_and_open(
     assert not await voice.transfer_plan(db_session, provider_call_id="wacid.ABC")
 
 
+async def test_a_call_the_ai_cannot_go_on_with_goes_to_the_team_if_it_is_open(
+    db_session, seeded, voice_ready, queued, monkeypatch
+):
+    call = await _answered(db_session, seeded)
+    assert await voice.answered(db_session, provider_call_id="wacid.ABC")
+    # Even with live passing off: there is no AI left to go on.
+    assert await voice.transfer_plan(db_session, provider_call_id="wacid.ABC", ai_down=True)
+
+    async def closed(*_args: Any) -> bool:
+        return False
+
+    monkeypatch.setattr(voice, "_inside_hours", closed)
+    assert not await voice.transfer_plan(
+        db_session, provider_call_id="wacid.ABC", ai_down=True
+    )
+    call.status = "connecting"
+    db_session.add(call)
+    await db_session.flush()
+    assert not await voice.answered(db_session, provider_call_id="wacid.ABC")
+
+
 async def test_the_customer_on_hold_rings_for_the_inbox(
     db_session, seeded, voice_ready, queued, broadcasts
 ):

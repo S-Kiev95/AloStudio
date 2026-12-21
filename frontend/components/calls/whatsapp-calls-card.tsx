@@ -26,7 +26,7 @@ import {
   useSaveCallSettings,
 } from "@/lib/api/calls";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
-import { type MessageKey, translateOr } from "@/lib/i18n/translate";
+import { type MessageKey, type Translate, translateOr } from "@/lib/i18n/translate";
 
 import { PermissionTemplateSection } from "./permission-template-section";
 
@@ -63,6 +63,28 @@ const AI_MODE_LABEL: Record<CallAiMode, MessageKey> = {
   after_hours: "calls.settings.aiModeAfterHours",
   no_answer: "calls.settings.aiModeNoAnswer",
 };
+
+/** Meta's voices for Spanish: the accent, and a woman's or a man's. Google's
+ *  have just a name. */
+const VOICE_LABEL: Record<string, MessageKey> = {
+  dove: "calls.settings.voiceMexicoWoman",
+  skylark: "calls.settings.voiceMexicoWoman",
+  monument: "calls.settings.voiceMexicoMan",
+  quill: "calls.settings.voiceMexicoMan",
+  cirrus: "calls.settings.voiceSpainWoman",
+  juniper: "calls.settings.voiceSpainWoman",
+  shelter: "calls.settings.voiceSpainWoman",
+  sunshine: "calls.settings.voiceSpainWoman",
+  cornerstone: "calls.settings.voiceSpainMan",
+  gravel: "calls.settings.voiceSpainMan",
+  rocket: "calls.settings.voiceSpainMan",
+  seaside: "calls.settings.voiceSpainMan",
+};
+
+function voiceLabel(t: Translate, name: string): string {
+  const key = VOICE_LABEL[name];
+  return key ? t(key, { name: name.charAt(0).toUpperCase() + name.slice(1) }) : name;
+}
 
 type Flag =
   | "enabled"
@@ -469,7 +491,7 @@ export function WhatsappCallsCard({
                     >
                       {voices.map((name) => (
                         <option key={name} value={name}>
-                          {name}
+                          {voiceLabel(t, name)}
                         </option>
                       ))}
                     </Select>
