@@ -78,7 +78,7 @@ async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
     Due: scheduled in the [now - 3d, now] window (Chatwoot's), or already
     started and not finished: a big WhatsApp send can take days, paced by
     the daily limit of the number's business portfolio, or wait while
-    Meta blocks the number.
+    Meta blocks the number. Never one switched off (``enabled`` false).
 
     Mirrors the campaign loop in
     ``TriggerScheduledItemsJob#perform``.
@@ -90,6 +90,7 @@ async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
         .where(
             Campaign.campaign_type == CAMPAIGN_TYPE_ONE_OFF,
             Campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE,
+            col(Campaign.enabled).is_(True),
             Campaign.scheduled_at.is_not(None),  # type: ignore[union-attr]
             Campaign.scheduled_at <= now,  # type: ignore[operator]
             or_(
@@ -153,7 +154,7 @@ async def _deliver_oneoff_campaign(
     business portfolio and goes on when the 24 h window frees room, and
     sends nothing while Meta blocks the number (``blocked``);
     any campaign stops at ``deadline`` and goes on next tick, and at once
-    when it gets cancelled (deleted) half way. The audience is worked out
+    when it gets cancelled (deleted) or switched off half way. The audience is worked out
     again on every tick: a contact who joins one of its labels while a
     send is paused gets it too.
     """
@@ -193,7 +194,7 @@ async def _deliver_oneoff_campaign(
             state = PROGRESS_SENDING
             break
         if not await _still_active(session, campaign):
-            state = PROGRESS_SENDING  # cancelled: nothing left to save it to
+            state = PROGRESS_SENDING  # switched off: goes on if switched on again
             break
         try:
             async with session.begin_nested():
@@ -226,12 +227,14 @@ async def _deliver_oneoff_campaign(
 
 
 async def _still_active(session: AsyncSession, campaign: Campaign) -> bool:
-    """Whether the campaign is still there to send: cancelling one deletes it."""
+    """Whether the campaign can still be sent: cancelling one deletes it,
+    and it can be switched off half way."""
     row = (
         await session.exec(
             select(Campaign.id).where(
                 Campaign.id == campaign.id,
                 Campaign.campaign_status == CAMPAIGN_STATUS_ACTIVE,
+                col(Campaign.enabled).is_(True),
             )
         )
     ).first()

@@ -107,6 +107,12 @@ export function CampaignForm({
     initial?.scheduled_at ? isoToLocal(initial.scheduled_at) : "",
   );
   const [enabled, setEnabled] = useState(initial?.enabled ?? true);
+  // The scheduler only starts a send up to 3 days after its date; one
+  // already started goes on.
+  const staleDate =
+    !initial?.progress &&
+    scheduledAt !== "" &&
+    new Date(scheduledAt).getTime() < Date.now() - 3 * 24 * 60 * 60 * 1000;
   const [businessHoursOnly, setBusinessHoursOnly] = useState(
     initial?.trigger_only_during_business_hours ?? false,
   );
@@ -660,6 +666,11 @@ export function CampaignForm({
         />
         {t("campaigns.active")}
       </label>
+      {campaignType === "one_off" && (!enabled || staleDate) ? (
+        <p role="status" className="text-xs text-fg-muted">
+          {t(enabled ? "campaigns.form.staleDate" : "campaigns.form.inactiveHint")}
+        </p>
+      ) : null}
 
       <div className="flex gap-2">
         <Button onClick={submit} loading={submitting}>

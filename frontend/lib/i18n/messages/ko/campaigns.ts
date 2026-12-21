@@ -64,6 +64,10 @@ export const campaigns: Strings<typeof es> = {
     timeOnPage: "페이지 체류 시간 (초)",
     businessHoursOnly: "영업 시간에만 실행",
     create: "캠페인 만들기",
+    inactiveHint:
+      "비활성 상태에서는 예약 시간이 되어도 발송되지 않습니다. 3일 이내에 활성화하면 바로 발송되며, 그 이후에는 새 날짜를 설정해야 합니다.",
+    staleDate:
+      "이 날짜에서 3일이 넘게 지나 캠페인이 발송되지 않습니다. 새 날짜를 설정하세요.",
   },
   active: "활성",
   new: "새 캠페인",
@@ -90,6 +94,8 @@ export const campaigns: Strings<typeof es> = {
       "일시 중지: {total}명 중 {sent}명. WhatsApp 일일 한도({limit})가 찼습니다. {when}에 이어서 발송합니다.",
     waitingSoon:
       "일시 중지: {total}명 중 {sent}명. WhatsApp 일일 한도({limit})가 찼습니다. 여유가 생기는 대로 이어서 발송합니다.",
+    inactive:
+      "일시 중지: {total}명 중 {sent}명. 비활성 상태이며, 활성화하면 이어서 발송합니다.",
     blocked:
       "일시 중지: {total}명 중 {sent}명. Meta가 이 번호의 발송을 차단했습니다. 차단이 풀리는 대로 이어서 발송합니다.",
   },

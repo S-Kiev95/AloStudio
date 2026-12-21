@@ -134,7 +134,7 @@ El menú Reportes, a la izquierda (no está dentro de Estadísticas), muestra c�
 
 ## Campañas
 pantallas: campanas
-En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una. Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista.
+En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una. Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista. Para frenar una campaña puntual, destildá «Activa»: no sale aunque llegue la fecha y, si ya estaba enviando, se detiene; al activarla de nuevo sigue con los que faltan. Si nunca empezó y pasaron más de 3 días de la fecha, hay que ponerle otra.
 
 ## Encuestas y formularios de WhatsApp
 pantallas: encuestas, formularios, campanas
