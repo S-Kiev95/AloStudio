@@ -1776,6 +1776,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
       prueba. Hoy quien llama cae en el buzón a los 10 s y, según la
       documentación de Meta, ese audio va a la app que tiene las llamadas,
       que no está conectada a la cuenta: no le llega a nadie.
+    - **Reclamos por voz en CTC:** el código llegó el 2026-12-20 (sección
+      Reclamos) y está apagado. Hasta que lo prendan en Ajustes → Reclamos, la
+      voz pasa los reclamos a una persona.
 
 ## Rendimiento del panel (auditoría del 2026-11-26)
 
@@ -2736,10 +2739,23 @@ pagina de reclamos en el CRM / chat y llamadas».
   sin guardar nada: quedan apagados en todas las cuentas hasta que el dueño
   los active. En local se probó de punta a punta con reclamos de ejemplo
   (lista, detalle, revisión, campana y aviso flotante).
+- **En `main` y CTC desde el 2026-12-20, a pedido del dueño:**
+  `release/ctc-completo` `0dcf71a4` y `main` `497cf6e6`. Llegó junto con:
+  - la elección de bases de la voz (`449b4c5d`);
+  - solo la migración de sorteos (`d6f8b0c2e4a7`): dos tablas vacías, para que
+    la cadena de alembic sea la de develop. Los sorteos siguen fuera.
+
+  En CTC:
+  - respaldo `~/backups/alostudio-antes-reclamos-20261220-2145.dump`;
+  - base de `c4e6a8b0d2f3` a `f0b2d4e6a8c1`;
+  - panel anterior en `frontend/.next-antes-reclamos`;
+  - 0 errores tras el reinicio.
+
+  Quedó apagado. CTC no tiene clave de OpenAI en Instalación: registra los
+  reclamos, pero no da la opinión de si corresponden.
 - **Falta:** activarlo en una cuenta de staging y probar un reclamo real por
   chat y por llamada. Quien ya había guardado sus notificaciones tiene que
-  tildar «Nuevo reclamo para revisar» para recibirlo por correo o push. No
-  está en `main` ni en CTC.
+  tildar «Nuevo reclamo para revisar» para recibirlo por correo o push.
 
 ## F13. Multi-idioma
 
