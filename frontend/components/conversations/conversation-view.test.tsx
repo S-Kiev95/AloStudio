@@ -522,3 +522,43 @@ describe("ConversationView — notas de cierre (F17)", () => {
     );
   });
 });
+
+describe("ConversationView — en el celular", () => {
+  const desktopMatchMedia = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = (query: string) =>
+      ({ ...desktopMatchMedia(query), matches: query === "(max-width: 639px)" }) as MediaQueryList;
+  });
+  afterEach(() => {
+    window.matchMedia = desktopMatchMedia;
+  });
+
+  it("empieza con los detalles plegados y los abre sin cambiar la preferencia del escritorio", async () => {
+    window.localStorage.setItem(INBOX_DETAILS_COLLAPSED_KEY, "0");
+    renderView();
+
+    expect(await screen.findByTestId("collapsed-assignee-summary")).toHaveTextContent(
+      "Asignada a Sofía Costa",
+    );
+    expect(screen.queryByLabelText("Asignar operador")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar detalles" }));
+    expect(screen.getByLabelText("Asignar operador")).toBeInTheDocument();
+    expect(window.localStorage.getItem(INBOX_DETAILS_COLLAPSED_KEY)).toBe("0");
+  });
+
+  it("busca en el chat desde los detalles, que se cierran", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Mostrar detalles" }));
+    fireEvent.click(
+      within(screen.getByTestId("conversation-details-panel")).getByRole("button", {
+        name: "Buscar en esta conversación",
+      }),
+    );
+    expect(screen.getByPlaceholderText("Buscar en este chat…")).toBeInTheDocument();
+    expect(screen.getByTestId("conversation-details-panel")).toHaveAttribute(
+      "data-collapsed",
+      "true",
+    );
+  });
+});
