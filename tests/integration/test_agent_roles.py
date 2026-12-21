@@ -17,6 +17,7 @@ from sqlmodel import select
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.agent import service as agent_service
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.models import Conversation, Message
@@ -118,7 +119,10 @@ def _tool_result(request: dict, call_id: str) -> dict:
     return json.loads(msg["content"])
 
 
-async def test_an_agent_gets_the_tools_of_their_role(client, db_session, openai):
+async def test_an_agent_gets_the_tools_of_their_role(client, db_session, openai, monkeypatch):
+    # Every tool of the role in the request; past OpenAI's limit an
+    # administrator finds the rest (test_agent_chat.py).
+    monkeypatch.setattr(agent_service, "OPENAI_MAX_TOOLS", 10_000)
     owner, admin_h, agent_h, _, _ = await _world(db_session, "-tools")
     base = f"/api/v1/accounts/{owner.account.id}/agent"
     openai.queue(say("Hola"), say("Hola"))
