@@ -3590,6 +3590,12 @@ nombre o el correo: antes había que recargar.
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Voz de CTC con Meta (2026-12-21, sin empezar):** el director eligió Muse
+  Realtime Voice en vez de Gemini. Los términos de Meta (10.1) exigen que los
+  usuarios finales tengan 18 años o más: falta que el director decida qué hacer
+  con los menores. También falta la cuenta de dev.meta.ai a nombre de CTC, con
+  tarjeta, y sumar Muse a AloStudio (hoy la voz solo usa Gemini).
+
 - **Auditorías visuales del panel (2026-12-20 y 21, rama
   `fix/chat-celular-errores`, en develop `12ba2b37` y staging, no en `main` ni
   CTC):** dos revisiones, con unslop y con unslop-anything.
@@ -3599,9 +3605,9 @@ nombre o el correo: antes había que recargar.
     abre lo que cuenta (`conversation_type=unattended`); confirmación antes de
     borrar vistas y segmentos; campaña terminada como «Completada».
   - **Comprobado:** 1037 pruebas del panel. En staging, contador y lista
-    coinciden en las tres cuentas con conversaciones. Falta correr
-    `tests/integration/test_reports_live.py` (Docker estaba cerrado) y mirarlo
-    con sesión en staging. Respaldo
+    coinciden en las tres cuentas con conversaciones, y pasa
+    `tests/integration/test_reports_live.py`. Falta mirarlo con sesión en
+    staging. Respaldo
     `~/backups/alostudio-antes-arreglos-panel-20261221-0426.dump`.
   - **A decidir por el dueño:** menú escondido y fondo animado en las pantallas
     de trabajo.
@@ -3610,8 +3616,14 @@ nombre o el correo: antes había que recargar.
     ni Sorteos; foco del menú con «reducir movimiento»; textos naranjas y
     números del menú con poco contraste; macros y participantes que fallan sin
     aviso; editor de plantillas de correo, que se sale 16 px en el celular.
-  - **A revisar:** según el código, una campaña puntual «Inactiva» se envía
-    igual al llegar su fecha. Sin reproducir.
+- **Campañas inactivas que se enviaban igual (2026-12-21, rama
+  `fix/campanas-inactivas`; en develop `f1781729`, staging, CTC `49e99a06` y
+  `main`):** el envío no miraba «Activa». Ahora la respeta, se detiene si se
+  apaga a mitad de camino y sigue sin repetir al activarla. Si nunca empezó y
+  pasaron más de 3 días de la fecha, hay que ponerle otra; el formulario lo
+  avisa. Reproducido y probado con base real en pruebas, sin mandar campañas.
+  Falta mirar los avisos con sesión. Respaldos `alostudio-antes-campanas-*` en
+  staging y CTC.
 - **Líneas de actividad en español (2026-12-17, resuelto en la rama
   `fix/lineas-actividad-es`, en develop `e479e01b` y staging):** las líneas
   grises de la conversación (estado, prioridad, asignación, equipo, etiquetas,
