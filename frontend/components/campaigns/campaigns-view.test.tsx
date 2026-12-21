@@ -80,4 +80,28 @@ describe("CampaignsView", () => {
     expect(screen.getAllByText("Activa").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Inactiva")).toBeInTheDocument();
   });
+
+  it("una campaña terminada dice «Completada», aunque siga habilitada", async () => {
+    server.use(
+      http.get("*/campaigns", () =>
+        HttpResponse.json([
+          { ...campaigns[1], enabled: true, campaign_status: "completed" },
+        ]),
+      ),
+    );
+    renderWithQuery(<CampaignsView accountId="1" />);
+    expect(await screen.findByText("Completada")).toBeInTheDocument();
+    expect(screen.queryByText("Activa")).not.toBeInTheDocument();
+  });
+
+  it("una continua apagada no dice «Activa» en ningún lado", async () => {
+    server.use(
+      http.get("*/campaigns", () =>
+        HttpResponse.json([{ ...campaigns[0], enabled: false }]),
+      ),
+    );
+    renderWithQuery(<CampaignsView accountId="1" />);
+    expect((await screen.findAllByText("Inactiva")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Activa")).not.toBeInTheDocument();
+  });
 });
