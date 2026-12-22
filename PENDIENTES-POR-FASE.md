@@ -3524,6 +3524,10 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   llamada sigue en otra sesión y la IA termina lo que decía. Si no se puede,
   el chat web avisa que se cortó y deja volver a llamar, sin pasar a una
   persona. Vale también para WhatsApp con Gemini; CTC no tiene este arreglo.
+- **Casillas del código (2026-12-22):** el código del correo se escribe en
+  seis casillas (CodeSlots de React Bits, rehecho en CSS para no sumarle una
+  librería de animación al chat) y se verifica solo al completarlo. El correo
+  tiene el azul noche de AloStudio, con el nombre y el color del negocio.
 - **Nota de la llamada (2026-12-22):** al terminar de hablar con la IA, el
   visitante la califica de 1 a 5 y puede comentar. Se guarda como una
   respuesta más de CSAT, sin agente, sobre el mensaje de la llamada. El

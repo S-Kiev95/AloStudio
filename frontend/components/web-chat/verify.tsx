@@ -1,9 +1,16 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import type { Locale } from "@/lib/i18n/config";
 import type { WebChatText } from "@/lib/i18n/web-chat";
 import { ChatError } from "@/lib/web-chat/api";
 
+import {
+  ACCEPT_MS,
+  CODE_LENGTH,
+  CodeSlots,
+  type CodeState,
+  REJECT_MS,
+} from "./code-slots";
 import { GoogleButton } from "./google-button";
 import { named } from "./thread";
 import styles from "./web-chat.module.css";
@@ -50,22 +57,43 @@ export function Verify({
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [state, setState] = useState<CodeState>("idle");
   const { google } = verification;
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  /** On its own with the last number: there is nothing else to decide. */
+  async function confirm(answer: string) {
+    if (busy || answer.length < CODE_LENGTH) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await verification.confirm(answer);
+      setState("success");
+      timer.current = setTimeout(() => onDone(true), ACCEPT_MS);
+    } catch (error) {
+      setProblem(problemOf(error, text));
+      setState("error");
+      timer.current = setTimeout(() => {
+        setCode("");
+        setState("idle");
+        setBusy(false);
+      }, REJECT_MS);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sent) return confirm(code);
     if (busy) return;
     const answer = String(new FormData(event.currentTarget).get("answer") ?? "").trim();
     setBusy(true);
     setProblem(null);
     try {
-      if (sent) {
-        await verification.confirm(answer);
-        onDone(true);
-        return;
-      }
       await verification.request(answer, locale);
       setEmail(answer);
+      setCode("");
       setSent(true);
     } catch (error) {
       setProblem(problemOf(error, text));
@@ -93,19 +121,16 @@ export function Verify({
         </>
       ) : null}
       {sent ? (
-        <label key="code" className={styles.label}>
-          <span>{text.code}</span>
-          <input
-            name="answer"
-            className={`${styles.input} ${styles.codeInput}`}
-            autoFocus
-            required
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="\s*\d{6}\s*"
-            title={text.code}
-          />
-        </label>
+        <CodeSlots
+          value={code}
+          state={state}
+          label={text.code}
+          onChange={(next) => {
+            setCode(next);
+            if (next) setProblem(null);
+            void confirm(next);
+          }}
+        />
       ) : (
         <label key="email" className={styles.label}>
           <span>{text.email}</span>
@@ -132,7 +157,7 @@ export function Verify({
       <button
         type="submit"
         className={google && !sent ? styles.second : styles.start}
-        aria-disabled={busy}
+        aria-disabled={busy || (sent && code.length < CODE_LENGTH)}
       >
         {sent ? text.codeConfirm : text.codeSend}
       </button>
@@ -140,6 +165,7 @@ export function Verify({
         type="button"
         className={styles.quiet}
         onClick={() => {
+          if (sent && busy) return;
           setProblem(null);
           if (sent) setSent(false);
           else onDone(false);

@@ -488,12 +488,166 @@
   }
 }
 
-.input.codeInput {
-  font-size: 22px;
+/* A slot per number, lit in the business's color where the next one goes.
+   The field that is written in lies over them, unseen. */
+.code {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 7px;
+  margin: 4px 0;
+}
+
+.code > input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  border: 0;
+  opacity: 0;
+  /* Under 16 px an iPhone zooms the whole page in. */
+  font-size: 16px;
+  cursor: text;
+}
+
+.codeSlot {
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  height: 58px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--canvas);
+  font-size: 26px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.3em;
-  text-indent: 0.3em;
-  text-align: center;
+  line-height: 1;
+}
+
+.codeSlot[data-filled] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--surface);
+}
+
+.codeSlot[data-active] {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--fg));
+  background: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.codeSlot[data-active]::after {
+  width: 2px;
+  height: 24px;
+  border-radius: 1px;
+  background: var(--fg);
+  content: "";
+  animation: codeCaret 1s linear infinite;
+}
+
+.codeSlot > span {
+  animation: codeLand 0.32s cubic-bezier(0.3, 1.45, 0.5, 1) var(--land) backwards;
+}
+
+.code[data-state="error"] {
+  animation: codeShake 0.28s ease-in-out;
+}
+
+.code[data-state="error"] .codeSlot {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+  color: var(--danger);
+}
+
+.code[data-state="error"] .codeSlot > span {
+  animation: codeLeave 0.22s ease-in var(--leave) forwards;
+}
+
+.codeDone {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ok);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  color: var(--ok);
+  visibility: hidden;
+  clip-path: inset(0 42% round 14px);
+  opacity: 0;
+}
+
+.codeDone svg {
+  transform: translateY(6px) scale(0.8);
+}
+
+.code[data-state="success"] .codeDone {
+  visibility: visible;
+  clip-path: inset(0 round 14px);
+  opacity: 1;
+  transition:
+    clip-path 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.16s ease;
+}
+
+.code[data-state="success"] .codeDone svg {
+  transform: none;
+  transition: transform 0.36s cubic-bezier(0.3, 1.45, 0.5, 1) 0.14s;
+}
+
+@keyframes codeCaret {
+  0%,
+  45%,
+  100% {
+    opacity: 1;
+  }
+
+  55%,
+  90% {
+    opacity: 0;
+  }
+}
+
+@keyframes codeLand {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+
+@keyframes codeLeave {
+  to {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+}
+
+@keyframes codeShake {
+  20% {
+    transform: translateX(-4px);
+  }
+
+  45% {
+    transform: translateX(3px);
+  }
+
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code,
+  .codeSlot[data-active]::after,
+  .code .codeSlot > span {
+    animation: none !important;
+  }
+
+  .code .codeDone,
+  .code .codeDone svg {
+    transition: none !important;
+  }
 }
 
 .start[aria-disabled="true"] {
