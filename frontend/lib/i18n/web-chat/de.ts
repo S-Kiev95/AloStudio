@@ -85,5 +85,6 @@ export const de: WebChatText = {
   voiceNoMinutes: "Die Sprechzeit für heute ist aufgebraucht. Schriftlich geht es hier weiter.",
   voiceWithPerson: "Jemand aus dem Team betreut dieses Gespräch schriftlich.",
   voiceBusy: "Der Anruf konnte nicht gestartet werden. Schriftlich geht es hier weiter.",
+  voiceCut: "Der Anruf wurde unterbrochen. Ein neuer Anruf ist möglich, oder es geht schriftlich weiter.",
   call: "Sprachanruf",
 };

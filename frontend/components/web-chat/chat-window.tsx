@@ -231,8 +231,8 @@ export function ChatWindow({
           color={settings.color}
           voice={voice}
           view={view}
-          onDone={(problem, microphone) => {
-            setTalking(microphone ? "ready" : null);
+          onDone={(problem, again) => {
+            setTalking(again ? "ready" : null);
             setVoiceNote(problem);
           }}
         />

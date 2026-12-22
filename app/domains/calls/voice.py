@@ -1092,7 +1092,7 @@ async def transfer_unanswered(session: AsyncSession, *, provider_call_id: str) -
     if call is None or call.status in FINAL_STATUSES:
         return
     if call.provider == PROVIDER_WEB:
-        # Nobody calls a website's visitor back: the team answers in writing.
+        # Nobody calls a website's visitor back: they call again, or write.
         await calls.finish(session, call=call, status=CALL_FAILED, reason="ai_down")
         return
     with contextlib.suppress(whatsapp.CallError):

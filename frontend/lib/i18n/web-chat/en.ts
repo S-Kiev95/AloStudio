@@ -85,5 +85,6 @@ export const en: WebChatText = {
   voiceNoMinutes: "Today's voice time has been used up. You can keep writing here.",
   voiceWithPerson: "Someone on the team is following this conversation in writing.",
   voiceBusy: "The call couldn't start. You can keep writing here.",
+  voiceCut: "The call was cut off. You can call again or keep writing here.",
   call: "Voice call",
 };

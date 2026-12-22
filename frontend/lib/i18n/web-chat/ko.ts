@@ -85,5 +85,6 @@ export const ko: WebChatText = {
   voiceNoMinutes: "오늘의 음성 통화 시간을 모두 사용했습니다. 글로 계속 대화할 수 있습니다.",
   voiceWithPerson: "담당자가 이 대화를 글로 이어가고 있습니다.",
   voiceBusy: "통화를 시작하지 못했습니다. 글로 계속 대화할 수 있습니다.",
+  voiceCut: "통화가 끊어졌습니다. 다시 걸거나 글로 계속 대화할 수 있습니다.",
   call: "음성 통화",
 };

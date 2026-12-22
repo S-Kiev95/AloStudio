@@ -3519,6 +3519,11 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   `~/backups/alostudio-antes-demo-landing-20261222-0359.dump`), probada por
   escrito en español e inglés y con una llamada real. Falta que la pruebe el
   dueño, también «Continuar con Google» con su cuenta.
+- **Cortes de Gemini (2026-12-22):** Google suelta la conexión sola (1 de 8
+  sesiones en 45 s, medido desde staging sin AloStudio en el medio). La
+  llamada sigue en otra sesión y la IA termina lo que decía. Si no se puede,
+  el chat web avisa que se cortó y deja volver a llamar, sin pasar a una
+  persona. Vale también para WhatsApp con Gemini; CTC no tiene este arreglo.
 - **Tope de voz por bandeja:** «Minutos por día entre todos los visitantes»
   (`call_inbox_settings.daily_minutes`), para cualquier cuenta. Al llegar, el
   chat sigue por escrito.

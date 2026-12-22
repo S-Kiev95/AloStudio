@@ -85,5 +85,6 @@ export const pt: WebChatText = {
   voiceNoMinutes: "O tempo de voz de hoje já foi usado. A conversa pode continuar por escrito.",
   voiceWithPerson: "Uma pessoa da equipe acompanha esta conversa por escrito.",
   voiceBusy: "Não foi possível iniciar a chamada. A conversa pode continuar por escrito.",
+  voiceCut: "A chamada caiu. É possível ligar de novo ou continuar por escrito.",
   call: "Chamada de voz",
 };
