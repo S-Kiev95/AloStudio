@@ -274,6 +274,8 @@ export type WebVoice = {
   ai_answers: boolean;
   /** What each visitor can talk in a day. */
   visitor_seconds: number;
+  /** What all of them can together; null, no such limit. */
+  daily_minutes: number | null;
 };
 
 const webVoiceKey = (accountId: string, inboxId: number) =>
@@ -290,7 +292,7 @@ export function useWebVoice(accountId: string, inboxId: number) {
 export function useSaveWebVoice(accountId: string, inboxId: number) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { enabled: boolean; ai_voice?: string }) =>
+    mutationFn: (input: { enabled: boolean; ai_voice?: string; daily_minutes?: number | null }) =>
       apiFetch<WebVoice>(`${base(accountId)}/web_settings/${inboxId}`, {
         method: "PUT",
         body: JSON.stringify(input),

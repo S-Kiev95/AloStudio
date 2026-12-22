@@ -5,6 +5,7 @@ import { GLASS_SEQUENCE, GlassIcon } from "@/components/ui/glass-icon";
 import { BookOpen, CalendarCheck, PhoneIncoming, UserRound } from "lucide-react";
 
 import { AnimatedContent } from "./animated-content";
+import { LandingChat } from "./landing-chat";
 import { Strands } from "./strands";
 import { useLightPage } from "./use-light-page";
 
@@ -12,7 +13,14 @@ import { useLightPage } from "./use-light-page";
 const ICONS = [PhoneIncoming, BookOpen, CalendarCheck, UserRound] as const;
 
 /** Landing section for the voice AI: the orb "listens" while the copy says what it does. */
-export function VoiceAgentSection({ text }: { text: LandingText["voice"] }) {
+export function VoiceAgentSection({
+  text,
+  chat,
+}: {
+  text: LandingText["voice"];
+  /** Our own chat, to try it right there. */
+  chat: string | null;
+}) {
   const light = useLightPage();
 
   return (
@@ -57,6 +65,8 @@ export function VoiceAgentSection({ text }: { text: LandingText["voice"] }) {
               );
             })}
           </AnimatedContent>
+
+          {chat ? <LandingChat token={chat} label={text.tryIt} hint={text.tryItHint} /> : null}
         </div>
 
         <AnimatedContent distance={60} scale={0.94} className="relative mx-auto w-full max-w-[460px]">

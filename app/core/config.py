@@ -240,6 +240,9 @@ class Settings(BaseSettings):
     voice_ai_model: str = "gemini-3.8-live"
     voice_service_url: str = ""
     voice_service_token: str = ""
+    # The public token of the website chat (F22) our own landing page shows;
+    # empty, the landing has none.
+    landing_chat_token: str = ""
     # Vigilante's Guardian (PLAN.vigilante.md, etapa 3a): a daily read-only
     # report of the server, from the observability stack on the same host,
     # summarized by Gemini with ``gemini_api_key``. Off until turned on.

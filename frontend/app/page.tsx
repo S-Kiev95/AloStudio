@@ -39,6 +39,7 @@ import { publicAlternates, publicHref } from "@/lib/i18n/public-url";
 import { rich } from "@/lib/i18n/rich";
 import { getLocale, getPublicOrigin, getUrlLocale } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
+import { getLandingChat } from "@/lib/web-chat/settings";
 import { GLASS_SEQUENCE, GlassIcon } from "@/components/ui/glass-icon";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -107,10 +108,11 @@ export default async function Home() {
   const tokens = await getAuthTokens();
   if (tokens) redirect("/accounts");
 
-  const [catalog, locale, urlLocale] = await Promise.all([
+  const [catalog, locale, urlLocale, chat] = await Promise.all([
     getPublicPlans(),
     getLocale(),
     getUrlLocale(),
+    getLandingChat(),
   ]);
   const text = LANDING[locale];
   const pricingHref = publicHref(urlLocale, "/precios");
@@ -323,7 +325,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <VoiceAgentSection text={text.voice} />
+        <VoiceAgentSection text={text.voice} chat={chat} />
 
         {/* How it works: four stops along one unlit tube. */}
         <section

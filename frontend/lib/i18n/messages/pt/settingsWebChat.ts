@@ -11,6 +11,8 @@ export const settingsWebChat = {
   voiceHint: "Os visitantes podem falar com a mesma IA que responde este chat, com o que ela já sabe. Se ela não puder ajudar, uma pessoa continua por escrito.",
   voiceOn: "Permitir que falem por voz",
   voiceLimit: "Até {minutes} minutos por dia por visitante, e só com o e-mail verificado.",
+  voiceDay: "Minutos por dia somando todos os visitantes",
+  voiceDayHint: "Ao chegar ao limite, o chat continua por escrito. Vazio, não há limite.",
   voiceUnavailable: "Esta instalação não tem a IA de voz configurada.",
   voiceNoAi: "Agora nenhuma IA responde este chat ao vivo, então os visitantes não veem o botão para falar.",
   lookTitle: "Como aparece e o que diz",

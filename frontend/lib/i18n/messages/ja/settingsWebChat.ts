@@ -11,6 +11,8 @@ export const settingsWebChat = {
   voiceHint: "訪問者は、このチャットに回答しているAIとそのままの知識で話せます。対応できない場合は、担当者が文章で引き継ぎます。",
   voiceOn: "音声での会話を許可する",
   voiceLimit: "訪問者1人につき1日{minutes}分まで。メールアドレスの確認が必要です。",
+  voiceDay: "全訪問者合計の1日あたりの分数",
+  voiceDayHint: "上限に達すると、チャットは文字で続きます。空欄の場合は上限なしです。",
   voiceUnavailable: "このインストールでは音声AIが設定されていません。",
   voiceNoAi: "現在このチャットにライブで回答するAIがないため、訪問者には通話ボタンが表示されません。",
   lookTitle: "見た目と文言",

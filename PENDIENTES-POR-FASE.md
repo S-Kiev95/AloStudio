@@ -3507,6 +3507,16 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   lo que se pide antes de empezar es solo nombre o correo y es opcional, con
   Google disponible no se muestra ese formulario. En la llamada, la IA es un
   orbe (SignalOrb de React Bits) que se mueve con el audio real.
+- **Demo en la landing (paso 6, 2026-12-22, rama `feat/landing-demo-chat`):**
+  `scripts/landing_demo.py --owner <correo> [--publish]` arma una cuenta
+  propia con el chat, la IA y dos documentos (la guía de ayuda y los planes,
+  del mismo catálogo que Precios); se vuelve a correr al cambiar la guía o un
+  precio. El ajuste de instalación «Chat de la página de inicio»
+  (`LANDING_CHAT_TOKEN`) lo muestra; vacío, la landing no tiene chat. Topes:
+  15 minutos de voz por día y USD 20 de IA por mes.
+- **Tope de voz por bandeja:** «Minutos por día entre todos los visitantes»
+  (`call_inbox_settings.daily_minutes`), para cualquier cuenta. Al llegar, el
+  chat sigue por escrito.
 - **Falta:** decidir si se suma un
   tope mensual por cuenta (hoy solo hay por visitante).
 

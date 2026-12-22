@@ -128,6 +128,8 @@ class WebSettingsBody(BaseModel):
     enabled: bool
     # Left out: unchanged.
     ai_voice: str | None = None
+    # For all the visitors together; null: no such limit.
+    daily_minutes: int | None = Field(default=None, ge=1, le=1440)
 
 
 class SettingsBody(BaseModel):
@@ -392,9 +394,13 @@ async def update_web_settings(
     if body.enabled:
         await _require_calls_plan(session, ctx)
     mode = AI_MODE_ALWAYS if body.enabled else AI_MODE_OFF
-    await _save_inbox(
+    row = await _save_inbox(
         session, inbox=inbox, body=SettingsBody(enabled=True, ai_mode=mode, ai_voice=body.ai_voice)
     )
+    if row is not None and "daily_minutes" in body.model_fields_set:
+        row.daily_minutes = body.daily_minutes
+        session.add(row)
+        await session.flush()
     return await panel_state(session, inbox)
 
 
