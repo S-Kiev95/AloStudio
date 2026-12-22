@@ -3492,6 +3492,13 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
 - **Arreglado al probarlo:** la ventana seguía en «Hablando con la IA»
   después de que la IA cortaba, y el botón se podía tocar antes de saber si
   el visitante estaba verificado.
+- **Más claro para quien llega por primera vez (2026-12-22, rama
+  `feat/chat-web-claridad`):** el dueño lo probó y el navegador le bloqueó el
+  micrófono, y «Verificar el correo» no se notaba. Ahora, bajo el saludo, hay
+  dos opciones con su explicación (hablar y verificar); antes de llamar se
+  avisa que el navegador va a pedir el micrófono, y si lo bloquea se dice cómo
+  permitirlo y se reintenta ahí; al verificar para hablar se sigue directo a
+  la llamada; las acciones de abajo son botones.
 - **Falta:** una persona hablando desde su celular, y decidir si se suma un
   tope mensual por cuenta (hoy solo hay por visitante).
 
