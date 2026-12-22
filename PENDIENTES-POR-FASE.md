@@ -3763,8 +3763,9 @@ nombre o el correo: antes había que recargar.
     `~/backups/alostudio-antes-arreglos-panel-20261221-0426.dump`.
   - **Decidido por el dueño (2026-12-21):** el menú escondido y el fondo
     animado quedan como están, también en las pantallas de trabajo.
-  - **Detalles del panel (2026-12-22, rama `fix/detalles-panel`; develop y
-    staging, CTC no):** todos los errores de carga tienen «Reintentar»
+  - **Detalles del panel (2026-12-22, rama `fix/detalles-panel`; develop,
+    staging y CTC `ef91e94e`, sin Sorteos; panel anterior de CTC en
+    `frontend/.next-antes-detalles-1222`):** todos los errores de carga tienen «Reintentar»
     (`ErrorState` vuelve a pedir solo lo que falló); el menú marca Reclamos,
     Presupuestos, Cobranzas, Encuestas, Formularios y Sorteos; el foco entra al
     menú con «reducir movimiento» y no se escapa a la página tapada; naranjas y
