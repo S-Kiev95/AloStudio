@@ -3499,7 +3499,8 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   avisa que el navegador va a pedir el micrófono, y si lo bloquea se dice cómo
   permitirlo y se reintenta ahí (en develop `6b24b81b` y staging); al verificar para hablar se sigue directo a
   la llamada; las acciones de abajo son botones.
-- **Falta:** una persona hablando desde su celular, y decidir si se suma un
+- **Probado por el dueño (2026-12-22)** en Chrome, con su voz: anduvo bien.
+- **Falta:** decidir si se suma un
   tope mensual por cuenta (hoy solo hay por visitante).
 
 Los pasos 1 y 2 están en develop (`7661e8ff` y `82993920`) y staging desde
