@@ -3773,10 +3773,11 @@ nombre o el correo: antes había que recargar.
     quitar un participante o eliminar un mensaje. En el celular: título,
     reclamos, pestañas y plantillas de correo sin cortes, botones más grandes,
     y Calendario y Agenda abren en el día.
-  - **Celular más rápido (2026-12-22, rama `perf/celular`; develop y staging,
-    CTC no):** en pantallas de teléfono no se descargan los logos 3D ni se
+  - **Celular más rápido (2026-12-22, rama `perf/celular`; develop,
+    staging y CTC `5f864d34`, panel anterior en
+    `frontend/.next-antes-celular-1222`):** en pantallas de teléfono no se descargan los logos 3D ni se
     dibuja el fondo animado; queda el color liso (`lib/phone.ts`). En el
-    ingreso de CTC la descarga bajaría de 1044 a unos 480 KB; en staging son
+    ingreso de CTC la descarga bajó de 1044 a 464 KB; en staging son
     778 porque el ingreso precarga la landing. Simulando un teléfono sin placa
     de video pasa de 3 a 61 cuadros por segundo. En computadora sigue igual.
     La landing conserva en el celular sus piezas 3D (notebook, credencial).
