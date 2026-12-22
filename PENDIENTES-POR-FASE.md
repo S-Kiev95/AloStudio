@@ -3527,9 +3527,12 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
 - **Grabar audios en la Bandeja (2026-12-22):** micrófono al lado de enviar
   (VoicePill de React Bits) en WhatsApp, Instagram, chat web y notas privadas,
   hasta 4 minutos. El servidor convierte lo grabado (`uploads/audio.py`): Ogg
-  con `voice: true` para WhatsApp, M4A para el resto. En Messenger, Telegram y
-  SMS no aparece: ahí los adjuntos de una respuesta todavía no salen al
-  cliente (pendiente, y el clip no lo avisa).
+  con `voice: true` para WhatsApp, M4A para el resto. Por SMS no aparece.
+- **Adjuntos en Messenger y Telegram (2026-12-22):** antes una respuesta con
+  archivo solo mandaba el texto, sin avisar. Ahora salen imágenes, audios,
+  videos y archivos, y si uno falla el mensaje queda fallido con el motivo. Por
+  SMS y 360dialog sigue saliendo solo texto, pero ahora avisa. Falta probarlo
+  con un chat real de Messenger y con un bot de Telegram (staging no tiene).
 - **Casillas del código (2026-12-22):** el código del correo se escribe en
   seis casillas (CodeSlots de React Bits, rehecho en CSS para no sumarle una
   librería de animación al chat) y se verifica solo al completarlo. El correo

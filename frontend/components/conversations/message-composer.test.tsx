@@ -41,6 +41,20 @@ function ChatWithPending() {
   );
 }
 
+describe("MessageComposer files", () => {
+  it("offers the clip and the microphone where they reach the customer", () => {
+    for (const channel of ["Channel::FacebookPage", "Channel::Telegram"]) {
+      wrap(<MessageComposer accountId="1" displayId={1} channel={channel} />);
+      expect(screen.getByRole("button", { name: "Adjuntar archivos" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Grabar un audio" })).toBeInTheDocument();
+      cleanup();
+    }
+    wrap(<MessageComposer accountId="1" displayId={1} channel="Channel::TwilioSms" />);
+    expect(screen.getByRole("button", { name: "Adjuntar archivos" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Grabar un audio" })).toBeNull();
+  });
+});
+
 describe("MessageComposer instant send", () => {
   it("shows each message at once and sends them in order, one at a time", async () => {
     const sent: unknown[] = [];

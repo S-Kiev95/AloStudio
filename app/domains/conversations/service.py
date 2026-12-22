@@ -1661,6 +1661,8 @@ async def _maybe_send_outbound_whatsapp(
                 send_text_message_360dialog,
             )
 
+            if not await _text_can_go(session, message):
+                return
             await send_text_message_360dialog(
                 session,
                 channel=channel,
@@ -1675,6 +1677,33 @@ async def _maybe_send_outbound_whatsapp(
             message.id,
             channel.id,
         )
+
+
+async def _files_of(session: AsyncSession, message: Message) -> list[Attachment]:
+    """The message's attachments that carry a file (a location has none).
+    Loaded explicitly: a lazy-load in this cascade would MissingGreenlet."""
+    rows = await session.exec(
+        select(Attachment)
+        .where(Attachment.message_id == message.id)
+        .order_by(Attachment.id)
+    )
+    return [att for att in rows.all() if att.external_url]
+
+
+async def _text_can_go(session: AsyncSession, message: Message) -> bool:
+    """For a channel we only send text through: marks a message with files
+    as failed, so the agent knows they did not go. ``False`` when there is
+    no text left to send."""
+    if not await _files_of(session, message):
+        return True
+    has_text = bool((message.content or "").strip())
+    reason = "Por este canal solo sale texto: el archivo no se envió."
+    if has_text:
+        reason = "Por este canal solo sale texto: el archivo no se envió, el texto sí."
+    await update_message_status(
+        session, message=message, status="failed", external_error=reason
+    )
+    return has_text
 
 
 async def _maybe_send_outbound_facebook(
@@ -1698,7 +1727,10 @@ async def _maybe_send_outbound_facebook(
     if inbox is None or inbox.channel_type != CHANNEL_TYPE_FACEBOOK:
         return
     from app.domains.contacts.models import ContactInbox
-    from app.domains.facebook.sender import send_text_message_facebook
+    from app.domains.facebook.sender import (
+        send_attachment_message_facebook,
+        send_text_message_facebook,
+    )
     from app.domains.inboxes.models import FacebookPage
 
     channel = await session.get(FacebookPage, inbox.channel_id)
@@ -1721,6 +1753,27 @@ async def _maybe_send_outbound_facebook(
         return
 
     try:
+        # One per send, then the text, as on Instagram. A failure stops there:
+        # the delivery of a later send would hide it.
+        files = await _files_of(session, message)
+        if files:
+            # Meta downloads each link right away, from another session.
+            await session.commit()
+        for att in files:
+            if not await send_attachment_message_facebook(
+                session,
+                channel=channel,
+                message=message,
+                to_psid=str(ci.source_id),
+                attachment=att,
+            ):
+                # An earlier file's delivery must not hide the failure.
+                message.source_id = None
+                session.add(message)
+                await session.flush()
+                return
+        if files and not (message.content or "").strip():
+            return
         await send_text_message_facebook(
             session,
             channel=channel,
@@ -1892,6 +1945,8 @@ async def _maybe_send_outbound_twilio(
         return
 
     try:
+        if not await _text_can_go(session, message):
+            return
         await send_sms_twilio(
             session,
             channel=channel,
@@ -1944,6 +1999,8 @@ async def _maybe_send_outbound_bandwidth(
         return
 
     try:
+        if not await _text_can_go(session, message):
+            return
         await send_sms_bandwidth(
             session,
             channel=channel,
@@ -1983,6 +2040,7 @@ async def _maybe_send_outbound_telegram(
     from app.domains.inboxes.models import TelegramChannel
     from app.domains.telegram.sender import (
         chat_id_for,
+        send_attachment_telegram,
         send_text_telegram,
     )
 
@@ -1994,6 +2052,18 @@ async def _maybe_send_outbound_telegram(
         return
 
     try:
+        files = await _files_of(session, message)
+        for att in files:
+            if not await send_attachment_telegram(
+                session,
+                channel=channel,
+                message=message,
+                chat_id=chat_id,
+                attachment=att,
+            ):
+                return
+        if files and not (message.content or "").strip():
+            return
         await send_text_telegram(
             session,
             channel=channel,
