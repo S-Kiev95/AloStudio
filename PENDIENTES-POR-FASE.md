@@ -3528,6 +3528,10 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   (VoicePill de React Bits) en WhatsApp, Instagram, chat web y notas privadas,
   hasta 4 minutos. El servidor convierte lo grabado (`uploads/audio.py`): Ogg
   con `voice: true` para WhatsApp, M4A para el resto. Por SMS no aparece.
+- **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
+  se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
+  en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo
+  previsto va transparente: la línea real queda siempre sólida.
 - **Claves tapadas (2026-12-22):** el token de API y MCP, el secreto de las apps
   OAuth y el de los bots salen tapados (KeyReveal de React Bits): se ven
   mientras se mantiene apretado el ojo, 5 s como mucho, y se copian sin verlos.

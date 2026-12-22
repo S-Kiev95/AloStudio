@@ -3,169 +3,148 @@ import { describe, expect, it } from "vitest";
 
 import { MetricChart } from "./metric-chart";
 
-/** The bug this covers: every bar rendered 0px tall, so a chart with real
- *  data drew an empty box. jsdom does not lay out, so the assertion is on
- *  the style the bar is given and on the row not forcing content-height
- *  columns — the two things that produced it. */
-function bars(container: HTMLElement): HTMLElement[] {
-  return [...container.querySelectorAll<HTMLElement>("[data-bar]")];
-}
-
+const DAY = 86_400;
 const SERIES = [
   { timestamp: 1_754_870_400, value: 2 },
   { timestamp: 1_754_956_800, value: 5 },
 ];
+const last = SERIES[1].timestamp;
+const text = (v: number) => String(v);
+const chart = () => screen.getByRole("slider");
+const says = () => chart().getAttribute("aria-valuetext") ?? "";
+const press = (key: string) => fireEvent.keyDown(chart(), { key });
+
+/** Where a path goes through, without the control points of its curves. */
+function points(d: string | null | undefined): [number, number][] {
+  return [...(d ?? "").matchAll(/[ML]([\d.e-]+) ([\d.e-]+)|C(?:[\d.e-]+ ){4}([\d.e-]+) ([\d.e-]+)/g)].map(
+    (m) => [Number(m[1] ?? m[3]), Number(m[2] ?? m[4])],
+  );
+}
+const real = (c: HTMLElement) => points(c.querySelector("[data-real]")?.getAttribute("d"));
 
 describe("MetricChart", () => {
-  it("gives the tallest bar the full height", () => {
-    const { container } = render(
-      <MetricChart data={SERIES} formatValue={(v) => String(v)} />,
-    );
-    expect(bars(container).map((b) => b.style.height)).toEqual(["40%", "100%"]);
+  it("draws each day at its height, on a round scale", () => {
+    const { container } = render(<MetricChart data={SERIES} formatValue={text} />);
+    expect(real(container)).toEqual([
+      [0, 60],
+      [1000, 0],
+    ]);
   });
 
-  it("puts each axis date under its own bar, evenly spaced", () => {
+  it("never draws past the points of the series", () => {
+    const values = [0, 9, 9, 1, 0, 7, 10, 3];
+    const { container } = render(
+      <MetricChart
+        data={values.map((value, i) => ({ timestamp: last + i * DAY, value }))}
+        formatValue={text}
+      />,
+    );
+    const d = container.querySelector("[data-real]")?.getAttribute("d") ?? "";
+    const ys = [...d.matchAll(/ (-?[\d.e-]+)(?=[C ]|$)/g)].map((m) => Number(m[1]));
+    expect(ys.length).toBeGreaterThan(values.length);
+    expect(real(container).map(([, y]) => Math.round(y))).toEqual([100, 10, 10, 90, 100, 30, 0, 70]);
+  });
+
+  it("puts each axis date under its own point, evenly spaced", () => {
     // A week of 8 days: rounding fractions picked days 0, 2, 4, 5, 7 and
-    // spread them evenly, so "26" and "27" sat side by side, off their bars.
-    const week = Array.from({ length: 8 }, (_, i) => ({
-      timestamp: 1_763_769_600 + i * 86_400,
-      value: i,
-    }));
-    const { container } = render(
-      <MetricChart data={week} formatValue={(v) => String(v)} />,
-    );
-    const labels = [...container.querySelectorAll<HTMLElement>("[data-axis] > span")];
-    expect(labels.map((l) => l.style.left)).toEqual(["0px", "31.25%", "56.25%", "100%"]);
+    // spread them evenly, so "26" and "27" sat side by side.
+    const week = Array.from({ length: 8 }, (_, i) => ({ timestamp: 1_763_769_600 + i * DAY, value: i }));
+    const { container } = render(<MetricChart data={week} formatValue={text} />);
+    const at = [...container.querySelectorAll<HTMLElement>("[data-tick]")].map((l) => Number(l.dataset.tick));
+    expect(at).toEqual([0, 2 / 7, 4 / 7, 1]);
   });
 
-  it("does not size the columns by their content", () => {
-    // `items-end` did exactly that, and a percentage height inside a
-    // content-sized box resolves to nothing.
-    const { container } = render(
-      <MetricChart data={SERIES} formatValue={(v) => String(v)} />,
-    );
-    const row = container.querySelector("[data-chart-row]");
-    expect(row?.className).not.toContain("items-end");
-    expect(row?.className).toContain("h-48");
-  });
-
-  it("keeps a tiny non-zero value visible", () => {
-    const { container } = render(
-      <MetricChart
-        data={[
-          { timestamp: 1, value: 1 },
-          { timestamp: 2, value: 400 },
-        ]}
-        formatValue={(v) => String(v)}
-      />,
-    );
-    // 0.25% would be invisible; a day that had traffic must not look empty.
-    expect(bars(container)[0].style.height).toBe("2%");
-  });
-
-  it("draws nothing for a day with no traffic", () => {
-    const { container } = render(
-      <MetricChart
-        data={[
-          { timestamp: 1, value: 0 },
-          { timestamp: 2, value: 3 },
-        ]}
-        formatValue={(v) => String(v)}
-      />,
-    );
-    expect(bars(container)[0].style.height).toBe("0%");
-  });
-
-  it("labels the ends of the range", () => {
-    const { container } = render(
-      <MetricChart data={SERIES} formatValue={(v) => String(v)} />,
-    );
-    expect(container.querySelectorAll("[data-axis] span")).toHaveLength(2);
+  it("copes with a single day and with days at zero", () => {
+    const { container, rerender } = render(<MetricChart data={[SERIES[0]]} formatValue={text} />);
+    expect(says()).toContain(": 2");
+    rerender(<MetricChart data={SERIES.map((p) => ({ ...p, value: 0 }))} formatValue={text} />);
+    expect(real(container).map(([, y]) => y)).toEqual([100, 100]);
+    expect(container.innerHTML).not.toContain("NaN");
   });
 
   it("says so when there is no data at all", () => {
-    render(<MetricChart data={[]} formatValue={(v) => String(v)} />);
+    render(<MetricChart data={[]} formatValue={text} />);
     expect(screen.getByText(/Sin datos/)).toBeInTheDocument();
   });
 
-  it("highlights the peak bar and supports keyboard arrow navigation with tooltip", () => {
+  it("starts on the last day and moves with the arrow keys", () => {
+    const { container } = render(<MetricChart data={SERIES} formatValue={(v) => `${v} conv.`} />);
+    expect(says()).toMatch(/: 5 conv\. \(Máx\.\)$/);
+    expect(container.querySelector("[data-readout]")).toHaveTextContent("+150");
+    press("ArrowLeft");
+    expect(says()).toMatch(/: 2 conv\.$/);
+    press("ArrowLeft");
+    expect(chart()).toHaveAttribute("aria-valuenow", "0");
+    press("End");
+    expect(chart()).toHaveAttribute("aria-valuenow", "1");
+  });
+
+  it("does not compare today, which isn't over, with a whole day", () => {
+    const now = Math.floor(Date.now() / 1000);
     const { container } = render(
-      <MetricChart data={SERIES} formatValue={(v) => `${v} conv.`} />,
+      <MetricChart
+        data={[
+          { timestamp: now - DAY, value: 40 },
+          { timestamp: now, value: 3 },
+        ]}
+        formatValue={text}
+      />,
     );
-    const barNodes = bars(container);
-    expect(barNodes[0]).not.toHaveAttribute("data-peak");
-    expect(barNodes[1]).toHaveAttribute("data-peak", "true");
+    expect(says()).toContain("3 (Hoy)");
+    expect(container.querySelector("[data-readout]")).not.toHaveTextContent("%");
+  });
 
-    const cols = screen.getAllByRole("button");
-    fireEvent.focus(cols[1]);
-    expect(screen.getByRole("tooltip")).toHaveTextContent("5 conv.");
-
-    fireEvent.keyDown(cols[1], { key: "ArrowLeft" });
-    expect(screen.getByRole("tooltip")).toHaveTextContent("2 conv.");
+  it("keeps the chosen day when new data comes in", () => {
+    const { rerender } = render(<MetricChart data={SERIES} formatValue={text} />);
+    press("Home");
+    rerender(
+      <MetricChart data={[{ timestamp: SERIES[0].timestamp - DAY, value: 9 }, ...SERIES]} formatValue={text} />,
+    );
+    expect(chart()).toHaveAttribute("aria-valuenow", "1");
+    expect(says()).toContain(": 2");
   });
 });
 
 describe("MetricChart with a forecast (F18)", () => {
-  const DAY = 86_400;
-  const last = SERIES[SERIES.length - 1].timestamp;
   const FORECAST = [
-    // The last real day itself: already a real bar, not drawn again.
+    // The last real day itself: already a real point, not drawn again.
     { timestamp: last, p10: 1, p50: 2, p90: 3 },
     { timestamp: last + DAY, p10: 2, p50: 3, p90: 6 },
     { timestamp: last + 2 * DAY, p10: 1, p50: 4, p90: 5 },
   ];
 
-  it("draws the days after the last real one as hollow columns", () => {
-    const { container } = render(
-      <MetricChart data={SERIES} formatValue={(v) => String(v)} forecast={FORECAST} />,
-    );
-    const cols = container.querySelectorAll<HTMLElement>("[data-forecast-col]");
-    expect(cols).toHaveLength(2);
-    expect(cols[0].dataset.forecastFirst).toBe("true");
-    // The scale grows to the highest p90 (6): the band of the first day
-    // goes from 2 to 6 and its likely value sits at 3.
-    const band = cols[0].querySelector<HTMLElement>(".chart-forecast-band");
-    expect(parseFloat(band?.style.bottom ?? "")).toBeCloseTo((2 / 6) * 100);
-    expect(parseFloat(band?.style.height ?? "")).toBeCloseTo((4 / 6) * 100);
-    // The real bars are scaled by the same 6: 5 is no longer full height.
-    expect(parseFloat(bars(container)[1].style.height)).toBeCloseTo((5 / 6) * 100);
+  it("goes on after the last real day, apart from the real line", () => {
+    const { container } = render(<MetricChart data={SERIES} formatValue={text} forecast={FORECAST} />);
+    expect(container.querySelector('[data-forecast-days="2"]')).not.toBeNull();
+    // The scale grows to the highest p90 (6) and the real line ends at its
+    // last day, a third of the way.
+    const line = real(container);
+    expect(line).toHaveLength(2);
+    expect(line[1][0]).toBeCloseTo(1000 / 3);
+    expect(line[1][1]).toBeCloseTo(100 - (5 / 6) * 100);
+    // The band leaves from there, along p90 and back along p10.
+    const band = points(container.querySelector("[data-band]")?.getAttribute("d"));
+    expect(band.map(([, y]) => Math.round(6 - (y / 100) * 6))).toEqual([5, 6, 5, 1, 2, 5]);
     expect(screen.getByText("Próximos 2 días: ~7")).toBeInTheDocument();
   });
 
   it("tells the likely value and its range", () => {
-    const { container } = render(
-      <MetricChart data={SERIES} formatValue={(v) => String(v)} forecast={FORECAST} />,
-    );
-    const cols = container.querySelectorAll<HTMLElement>("[data-forecast-col]");
-    fireEvent.mouseEnter(cols[1]);
-    const tip = screen.getByRole("tooltip");
-    expect(tip).toHaveTextContent("Previsión");
-    expect(tip).toHaveTextContent("~4");
-    expect(tip).toHaveTextContent("entre 1 y 5");
-    expect(cols[1].getAttribute("aria-label")).toContain("Previsión ~4 (entre 1 y 5)");
+    render(<MetricChart data={SERIES} formatValue={text} forecast={FORECAST} />);
+    expect(says()).toContain(": 5");
+    press("ArrowRight");
+    expect(says()).toContain("~3 (entre 2 y 6) (Previsión)");
+    press("End");
+    expect(says()).toContain("~4 (entre 1 y 5) (Previsión)");
   });
 
-  it("reaches the forecast with the arrow keys", () => {
-    const { container } = render(
-      <MetricChart data={SERIES} formatValue={(v) => String(v)} forecast={FORECAST} />,
-    );
-    const cols = [...container.querySelectorAll<HTMLElement>(".chart-col")];
-    expect(cols).toHaveLength(4);
-    fireEvent.keyDown(cols[1], { key: "ArrowRight" });
-    expect(screen.getByRole("tooltip")).toHaveTextContent("~3");
-  });
-});
-
-describe("MetricChart with a forecast that doesn't follow the real days", () => {
   it("doesn't draw it after a gap", () => {
-    const last = SERIES[SERIES.length - 1].timestamp;
     const { container } = render(
       <MetricChart
         data={SERIES}
-        formatValue={(v) => String(v)}
-        forecast={[{ timestamp: last + 30 * 86_400, p10: 1, p50: 2, p90: 3 }]}
+        formatValue={text}
+        forecast={[{ timestamp: last + 30 * DAY, p10: 1, p50: 2, p90: 3 }]}
       />,
     );
-    expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(0);
+    expect(container.querySelector("[data-forecast-days]")).toBeNull();
   });
 });

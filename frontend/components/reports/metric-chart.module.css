@@ -1,0 +1,202 @@
+/* ---- the number ---- */
+.number {
+  display: inline-grid;
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 38px;
+  letter-spacing: -0.04em;
+  white-space: pre;
+}
+
+.number::before {
+  visibility: hidden;
+  grid-area: 1 / 1;
+  content: attr(data-measure);
+}
+
+.digits {
+  display: flex;
+  grid-area: 1 / 1;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  mask-image: linear-gradient(to bottom, transparent, #000 21%, #000 81%, transparent);
+}
+
+.glyph {
+  position: relative;
+}
+
+.digit {
+  display: block;
+}
+
+.ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.ghost::before {
+  content: attr(data-in);
+}
+
+/* ---- the plot ---- */
+.chart {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 34px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 176px;
+  border-radius: 4px;
+  cursor: crosshair;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.plot:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 6px;
+}
+
+.guide {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px);
+  color: var(--fg);
+  opacity: 0.14;
+}
+
+.curve {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.curve path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The fill reaches the chosen day. */
+.fill {
+  clip-path: inset(-10% calc(100% - var(--x)) 0 -1%);
+}
+
+.real {
+  stroke: var(--primary);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* What hasn't happened yet is see-through: nothing else in the chart is. */
+.band {
+  fill: var(--primary);
+  opacity: 0.13;
+}
+
+.likely {
+  stroke: var(--primary);
+  stroke-width: 2.25;
+  stroke-dasharray: 5 5;
+  stroke-linejoin: round;
+  opacity: 0.45;
+}
+
+:global(.dark) .band {
+  opacity: 0.24;
+}
+
+:global(.dark) .likely {
+  opacity: 0.65;
+}
+
+.scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-block: -7px;
+  color: var(--fg-muted);
+  text-align: end;
+}
+
+.hairline {
+  position: absolute;
+  top: -5px;
+  bottom: -6px;
+  left: var(--x);
+  width: 1px;
+  background: linear-gradient(transparent, var(--primary) 32%, var(--primary) 68%, transparent);
+  opacity: 0.6;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.point {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 6px color-mix(in srgb, var(--primary) 18%, transparent);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.point[data-forecast] {
+  border: 2px solid color-mix(in srgb, var(--primary) 60%, var(--surface));
+  background: var(--surface);
+}
+
+.tick,
+.stamp {
+  position: absolute;
+  top: calc(100% + 12px);
+  padding-block: 4px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.tick {
+  color: var(--fg-muted);
+}
+
+.stamp {
+  left: clamp(14px, var(--x), 100% - 14px);
+  padding-inline: 7px;
+  border-radius: 7px;
+  background: var(--fg);
+  color: var(--surface);
+  font-weight: 600;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .point {
+    transition:
+      width 0.18s ease-out,
+      height 0.18s ease-out;
+  }
+
+  .plot:hover .point {
+    width: 12px;
+    height: 12px;
+  }
+}

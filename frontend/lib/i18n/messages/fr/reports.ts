@@ -102,6 +102,8 @@ export const reports: Strings<typeof es> = {
     lowVolumeSpend: "Il y a encore trop peu de jours avec des dépenses pour projeter avec confiance.",
   },
   chart: {
+    byDay: "Valeur de chaque jour",
+    vsPrevious: "par rapport à la veille",
     peak: "Max.",
     today: "Auj.",
     average: "Moy.",
