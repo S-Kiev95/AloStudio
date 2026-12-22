@@ -22,15 +22,15 @@ export function Thread({
   locale,
   view,
   actions,
-  choices,
+  welcome,
 }: {
   settings: ChatSettings;
   text: WebChatText;
   locale: Locale;
   view: ChatView;
   actions: ChatActions;
-  /** What they can do besides writing, under the greeting. */
-  choices: ReactNode;
+  /** For whoever has just arrived: the greeting and what they can do. */
+  welcome: ReactNode;
 }) {
   const tag = INTL_TAGS[locale];
   const { messages, pending, typing } = view;
@@ -56,7 +56,12 @@ export function Thread({
   const writer = typing && typing.name === "" ? settings.title : typing?.name;
 
   return (
-    <div ref={scroller} className={styles.scroller} tabIndex={0}>
+    <div
+      ref={scroller}
+      className={styles.scroller}
+      data-fresh={(welcome && !view.loading) || undefined}
+      tabIndex={0}
+    >
       <div role="log" aria-label={text.thread} className={styles.thread}>
         {view.loading ? (
           <div aria-hidden className={`${styles.dots} ${styles.loading}`}>
@@ -74,10 +79,8 @@ export function Thread({
             {text.older}
           </button>
         ) : (
-          <Bubble first>{settings.greeting || text.greeting}</Bubble>
+          (welcome ?? <Bubble first>{settings.greeting || text.greeting}</Bubble>)
         )}
-
-        {choices}
 
         {messages.map((message, i) => {
           const day = dayBetween(messages[i - 1], message, tag);

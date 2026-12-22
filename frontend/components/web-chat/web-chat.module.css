@@ -25,13 +25,17 @@
   --muted: #5a636e;
   --danger: #b42318;
   --ok: #13795b;
+  --lift: 0 1px 2px rgb(20 24 32 / 0.06), 0 4px 16px rgb(20 24 32 / 0.07);
 
   color-scheme: light;
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  background: var(--surface);
+  /* The customer's color comes in from above, like light. */
+  background:
+    radial-gradient(120% 300px at 50% 0, color-mix(in srgb, var(--accent) 20%, transparent), transparent)
+    var(--canvas);
   color: var(--fg);
   font: 400 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   -webkit-text-size-adjust: 100%;
@@ -45,7 +49,8 @@
   --fg: #eceef1;
   --muted: #a3abb6;
   --danger: #ff9b8f;
-    --ok: #5fd3a8;
+  --ok: #5fd3a8;
+  --lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
 
   color-scheme: dark;
 }
@@ -59,6 +64,7 @@
     --muted: #a3abb6;
     --danger: #ff9b8f;
     --ok: #5fd3a8;
+    --lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
 
     color-scheme: dark;
   }
@@ -66,7 +72,7 @@
 
 /* What the panel's page resets and the window's own doesn't. Without weight
    (`:where`), so any rule below wins. */
-:where(.window) :where(*, *::before) {
+:where(.window) :where(*, *::before, *::after) {
   box-sizing: border-box;
 }
 
@@ -113,12 +119,37 @@
 /* --- Header ------------------------------------------------------------- */
 .header {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   min-height: 68px;
-  padding: 12px 12px 12px 20px;
+  padding: 12px 12px 12px 16px;
+}
+
+/* The business's initial; for its AI, the orb it is when it speaks. */
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   background: var(--accent);
   color: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.mark[data-ai] {
+  background:
+    radial-gradient(circle at 62% 24%, rgb(255 255 255 / 0.6), transparent 46%),
+    radial-gradient(
+      circle at 62% 34%,
+      color-mix(in srgb, var(--accent) 68%, #fff),
+      var(--accent) 52%,
+      color-mix(in srgb, var(--accent) 42%, #000)
+    );
 }
 
 .heading {
@@ -129,8 +160,8 @@
 .title {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
   line-height: 1.3;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
@@ -138,8 +169,9 @@
 }
 
 .tagline {
-  margin-top: 2px;
-  font-size: 14px;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 13.5px;
   line-height: 1.35;
 }
 
@@ -149,17 +181,12 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
-}
-
-.window .close:focus-visible {
-  outline-color: var(--ink);
-  outline-offset: -2px;
+  border-radius: 50%;
 }
 
 @media (hover: hover) {
   .close:hover {
-    background: color-mix(in srgb, var(--ink) 16%, transparent);
+    background: color-mix(in srgb, var(--fg) 9%, transparent);
   }
 }
 
@@ -172,13 +199,21 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--canvas);
   scrollbar-color: var(--line) transparent;
   scrollbar-width: thin;
 }
 
 .window .scroller:focus-visible {
   outline-offset: -2px;
+}
+
+/* Just arrived: read from the top, and in the middle if there is room. */
+.scroller[data-fresh] {
+  flex-direction: column;
+}
+
+.scroller[data-fresh] .thread {
+  margin-block: auto;
 }
 
 .thread {
@@ -237,10 +272,10 @@
 
 .bubble {
   max-width: 100%;
-  padding: 9px 13px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  padding: 10px 14px;
+  border-radius: 20px;
   background: var(--surface);
+  box-shadow: var(--lift);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -250,8 +285,8 @@
 }
 
 .own .bubble {
-  border-color: transparent;
   background: var(--accent);
+  box-shadow: none;
   color: var(--ink);
 }
 
@@ -393,9 +428,16 @@
   flex-direction: column;
   gap: 12px;
   min-height: 0;
-  padding: 16px 16px 14px;
+  padding: 20px 16px 12px;
   overflow-y: auto;
-  border-top: 1px solid var(--line);
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -4px 24px rgb(20 24 32 / 0.08);
+}
+
+/* The rest of the sheet, under it. */
+.intro + .footer {
+  background: var(--surface);
 }
 
 .introTitle {
@@ -468,10 +510,10 @@
 
 .input {
   width: 100%;
-  height: 44px;
-  padding: 0 12px;
+  height: 48px;
+  padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   background: var(--canvas);
   /* Under 16 px an iPhone zooms the whole page in. */
   font-size: 16px;
@@ -483,28 +525,88 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 46px;
-  margin-top: 2px;
-  border-radius: 23px;
+  min-height: 48px;
+  border-radius: 24px;
   background: var(--accent);
   color: var(--ink);
   font-weight: 600;
+  transition: transform 0.15s;
+}
+
+.start:active,
+.google:active,
+.second:active {
+  transform: scale(0.98);
+}
+
+/* When Google is there, that is the short way and this the other. */
+.second,
+.google {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 24px;
+  color: var(--fg);
+  font-weight: 600;
+  transition: transform 0.15s;
+}
+
+/* Google's own colors for its button. */
+.google {
+  width: 100%;
+  border-color: #747775;
+  background: #fff;
+  color: #1f1f1f;
+}
+
+.google[aria-busy="true"] {
+  opacity: 0.7;
+}
+
+@media (hover: hover) {
+  .second:hover {
+    background: var(--canvas);
+  }
+
+  .google:hover {
+    background: #f2f5fb;
+  }
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.or::before,
+.or::after {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  content: "";
 }
 
 /* --- Writing ------------------------------------------------------------ */
 .composer {
   flex: none;
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
+  padding: 6px 12px 10px;
 }
 
 .box {
   display: flex;
   align-items: flex-end;
-  padding: 3px;
+  padding: 5px;
   border: 1px solid var(--line);
-  border-radius: 24px;
-  background: var(--canvas);
+  border-radius: 27px;
+  background: var(--surface);
+  box-shadow: var(--lift);
 }
 
 .box:focus-within {
@@ -627,104 +729,196 @@
   color: var(--muted);
 }
 
-/* --- Talking ------------------------------------------------------------- */
-.call {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-  padding: 16px;
-  border-top: 1px solid var(--line);
-}
-
-.callMark {
+/* --- The AI ------------------------------------------------------------- */
+.orb {
   position: relative;
-  display: grid;
+  display: block;
   flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
+  max-width: 100%;
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--ink);
 }
 
-/* The line is open: what they say is being heard. */
-.callMark[data-live]::before {
+.orb canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Until it is drawn, or where it can't be. */
+  background: radial-gradient(closest-side, var(--orb-light) 13%, var(--accent) 84%, transparent 85%);
+}
+
+.orb canvas[data-ready] {
+  background: none;
+}
+
+/* It hears them. */
+.orb::before {
   position: absolute;
-  inset: 0;
-  border: 2px solid var(--accent);
+  inset: 14%;
   border-radius: 50%;
+  box-shadow:
+    0 -8px 40px 6px var(--orb-light),
+    0 8px 48px 6px var(--accent);
   content: "";
-  animation: heard 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  opacity: 0;
+  transition: opacity 0.5s;
 }
 
-@keyframes heard {
-  from {
-    opacity: 0.7;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.35);
-  }
+.orb[data-state="listening"]::before {
+  opacity: 0.7;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .callMark[data-live]::before {
-    animation: none;
-    opacity: 0;
-  }
-}
-
-.callState {
+.stage {
+  display: flex;
   flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  line-height: 1.35;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px 24px;
+  overflow-y: auto;
+  text-align: center;
+}
+
+.stage > :first-child {
+  margin-top: auto;
+  margin-bottom: 12px;
+}
+
+.stage > :last-child {
+  margin-bottom: auto;
+}
+
+.stageTitle {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.stage .introHint {
+  max-width: 38ch;
+}
+
+.stage > .problem {
+  max-width: 46ch;
+  text-align: left;
+}
+
+.stage > .start {
+  min-width: min(100%, 260px);
+  padding: 0 24px;
+}
+
+.stage > .quiet {
+  padding: 0 20px;
 }
 
 .callClock {
+  display: flex;
+  gap: 10px;
+  margin-top: -8px;
   color: var(--muted);
-  font-size: 13.5px;
-  font-weight: 400;
+  font-size: 14.5px;
+}
+
+.callClock [role="timer"] {
+  color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
 
-.muteCall {
+.callButtons {
+  display: flex;
+  gap: 20px;
+  margin-top: 14px;
+}
+
+.muteCall,
+.hangUp {
   display: grid;
-  flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--line);
+  width: 60px;
+  height: 60px;
   border-radius: 50%;
 }
 
+.muteCall {
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+
 .muteCall[aria-pressed="true"] {
-  border-color: transparent;
   background: var(--fg);
   color: var(--surface);
 }
 
 .hangUp {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
   background: #b42318;
   color: #fff;
 }
 
-/* --- What they can do, when they have just arrived ----------------------- */
+@media (max-height: 560px) {
+  .stage .orb {
+    width: 128px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb::before,
+  .start,
+  .second,
+  .google {
+    transition: none;
+  }
+}
+
+/* --- Just arrived --------------------------------------------------------- */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding-top: 10px;
+}
+
+.greeting {
+  max-width: 26ch;
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-wrap;
+}
+
+@media (max-height: 640px) {
+  .welcome .orb {
+    width: 64px !important;
+  }
+
+  .greeting {
+    font-size: 18px;
+  }
+}
+
 .choices {
-  overflow: hidden;
-  margin-top: 16px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--surface);
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.choices .problem {
+  margin: 0;
+}
+
+.googleFor {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  text-wrap: balance;
 }
 
 .option {
@@ -732,22 +926,16 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 64px;
+  min-height: 68px;
   padding: 12px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--lift);
   text-align: left;
-}
-
-.option + .option {
-  border-top: 1px solid var(--line);
 }
 
 .option > svg {
   color: var(--muted);
-}
-
-.window .option:focus-visible {
-  border-radius: 15px;
-  outline-offset: -3px;
 }
 
 @media (hover: hover) {
@@ -792,7 +980,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 12px 10px;
+  padding: 0 16px 12px;
   color: var(--muted);
   font-size: 12.5px;
 }

@@ -1,11 +1,12 @@
-import { AudioLines, Mic, MicOff, PhoneOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { MicrophoneBlocked, type OutgoingAudio, placeCall } from "@/components/calls/call-audio";
 import type { WebChatText } from "@/lib/i18n/web-chat";
 import { ChatError, type VoiceAnswer } from "@/lib/web-chat/api";
 import type { ChatView } from "@/lib/web-chat/chat";
 
+import { type OrbState, SignalOrb } from "./signal-orb";
 import styles from "./web-chat.module.css";
 
 export type Voice = {
@@ -27,24 +28,86 @@ function problemOf(error: unknown, text: WebChatText): string {
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
+const LOOK_MS = 80;
+/** Louder than this, somebody is speaking. */
+const SPEECH = 0.09;
+/** A breath between words is not the end of what they say. */
+const PAUSE_MS = 700;
+/** Longer without an answer, it wasn't thinking: it waits for them. */
+const THINK_MS = 8000;
+
+/** What the AI is doing, from what is heard on the line. `level` is for the
+ *  orb, which reads it on every frame. */
+function useMood(audio: { current: OutgoingAudio | null }, live: boolean) {
+  const [mood, setMood] = useState<OrbState>("thinking");
+  const level = useRef(0);
+  useEffect(() => {
+    if (!live) return;
+    let answered = 0;
+    let said = 0;
+    const look = () => {
+      const { mine, theirs } = audio.current?.levels() ?? { mine: 0, theirs: 0 };
+      const now = Date.now();
+      if (theirs > SPEECH) answered = now;
+      // Its own voice may come back through the microphone.
+      else if (mine > SPEECH && now - answered > PAUSE_MS) said = now;
+      const quiet = now - said;
+      const next =
+        now - answered < PAUSE_MS
+          ? "speaking"
+          : said > answered && quiet > PAUSE_MS && quiet < THINK_MS
+            ? "thinking"
+            : "listening";
+      level.current = next === "speaking" ? theirs : next === "listening" ? 0.15 + mine : 0;
+      setMood(next);
+    };
+    look();
+    const timer = setInterval(look, LOOK_MS);
+    return () => clearInterval(timer);
+  }, [audio, live]);
+  return { mood, level };
+}
+
+/** The AI in the middle of the window, where the conversation was. */
+function Stage({
+  name,
+  orb,
+  children,
+}: {
+  name: string;
+  orb: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.stage} role="group" aria-label={name}>
+      {orb}
+      {children}
+    </div>
+  );
+}
+
+const ORB = 208;
+
 /** Before the call: the browser is about to ask for the microphone, and who
  *  isn't told refuses it. Here too when it is refused, with how to allow it. */
 export function VoiceReady({
   text,
+  color,
   minutes,
   problem,
   onStart,
   onBack,
 }: {
   text: WebChatText;
+  color: string;
   minutes: number;
   problem: string | null;
   onStart: () => void;
   onBack: () => void;
 }) {
   return (
-    <div className={styles.intro} role="group" aria-label={text.talk}>
-      <h2 className={styles.introTitle}>{text.talk}</h2>
+    <Stage name={text.talk} orb={<SignalOrb state="idle" color={color} size={ORB} />}>
+      <h2 className={styles.stageTitle}>{text.talk}</h2>
       {problem ? (
         <p role="alert" className={styles.problem}>
           {problem}
@@ -61,7 +124,7 @@ export function VoiceReady({
       <button type="button" className={styles.quiet} onClick={onBack}>
         {text.back}
       </button>
-    </div>
+    </Stage>
   );
 }
 
@@ -69,11 +132,13 @@ export function VoiceReady({
  *  ends, for whatever reason, by saying `onDone`. */
 export function VoiceCall({
   text,
+  color,
   voice,
   view,
   onDone,
 }: {
   text: WebChatText;
+  color: string;
   voice: Voice;
   view: ChatView;
   /** With what went wrong, if something did, and whether it was the
@@ -141,6 +206,8 @@ export function VoiceCall({
     return () => clearInterval(timer);
   }, [counting, answer]);
 
+  const { mood, level } = useMood(audio, counting);
+
   // The AI hung up: the thread knows before the audio does.
   const status = view.messages.find((m) => m.id === answer?.message_id)?.call?.status;
   const hungUp = status === "completed" || status === "failed";
@@ -151,46 +218,63 @@ export function VoiceCall({
   }, [hungUp, closed]);
 
   return (
-    <div className={styles.call} role="group" aria-label={text.call}>
+    <Stage
+      name={text.call}
+      orb={
+        <SignalOrb
+          state={counting ? mood : "thinking"}
+          level={counting ? level : undefined}
+          color={color}
+          size={ORB}
+        />
+      }
+    >
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <audio ref={speaker} autoPlay />
-      <span className={styles.callMark} data-live={left !== null || undefined} aria-hidden>
-        <AudioLines size={22} />
-      </span>
-      <div className={styles.callState}>
-        <p role="status">{left === null ? text.voiceConnecting : text.voiceOn}</p>
-        {left === null ? null : (
+      {counting ? (
+        <>
+          {/* It changes with every sentence: not for a screen reader, which
+              would speak over the call. */}
+          <p className={styles.stageTitle} aria-hidden>
+            {mood === "speaking" ? text.speaking : mood === "thinking" ? text.thinking : text.listening}
+          </p>
           <p className={styles.callClock}>
-            {text.voiceLeft}{" "}
-            <span role="timer" aria-label={text.voiceLeft}>
+            <span role="status">{text.voiceOn}</span>
+            <span role="timer" aria-label={text.voiceLeft} title={text.voiceLeft}>
               {clock(left)}
             </span>
           </p>
-        )}
+        </>
+      ) : (
+        <p role="status" className={styles.stageTitle}>
+          {text.voiceConnecting}
+        </p>
+      )}
+      <div className={styles.callButtons}>
+        <button
+          type="button"
+          className={styles.muteCall}
+          aria-pressed={muted}
+          aria-label={text.mute}
+          title={text.mute}
+          onClick={() => {
+            audio.current?.setMuted(!muted);
+            setMuted(!muted);
+          }}
+        >
+          {muted ? <MicOff size={24} aria-hidden /> : <Mic size={24} aria-hidden />}
+        </button>
+        <button
+          type="button"
+          className={styles.hangUp}
+          aria-label={text.hangUp}
+          title={text.hangUp}
+          autoFocus
+          onClick={() => onDone(null)}
+        >
+          <PhoneOff size={24} aria-hidden />
+        </button>
       </div>
-      <button
-        type="button"
-        className={styles.muteCall}
-        aria-pressed={muted}
-        aria-label={text.mute}
-        title={text.mute}
-        onClick={() => {
-          audio.current?.setMuted(!muted);
-          setMuted(!muted);
-        }}
-      >
-        {muted ? <MicOff size={20} aria-hidden /> : <Mic size={20} aria-hidden />}
-      </button>
-      <button
-        type="button"
-        className={styles.hangUp}
-        aria-label={text.hangUp}
-        title={text.hangUp}
-        autoFocus
-        onClick={() => onDone(null)}
-      >
-        <PhoneOff size={20} aria-hidden />
-      </button>
-    </div>
+    </Stage>
   );
 }

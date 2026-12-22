@@ -23,6 +23,8 @@ export type ChatSettings = {
   /** How long a visitor with a verified email can talk to it a day; 0, not
    *  at all. */
   voice_seconds: number;
+  /** Their Google account proves their email. */
+  google?: boolean;
   closed: boolean;
   closed_message: string;
   fields: ChatField[];

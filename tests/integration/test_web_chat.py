@@ -106,6 +106,8 @@ async def test_settings_tell_the_look_and_write_nothing(client, db_session, chat
         "color": "#2f5bf0",
         "greeting": "",
         "ai": False,
+        "voice_seconds": 0,
+        "google": False,
         "closed": False,
         "closed_message": "",
         "fields": [],

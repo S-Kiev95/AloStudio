@@ -17,6 +17,8 @@ import type { VisitorDetails } from "@/lib/web-chat/api";
 import { type ChatView, isOwn } from "@/lib/web-chat/chat";
 import { type ChatField, type ChatSettings, inkOn } from "@/lib/web-chat/settings";
 
+import { GoogleButton } from "./google-button";
+import { SignalOrb } from "./signal-orb";
 import { named, Thread } from "./thread";
 import { type Verification, Verify } from "./verify";
 import { type Voice, VoiceCall, VoiceReady } from "./voice-call";
@@ -62,7 +64,12 @@ export function ChatWindow({
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const { verification, voice } = actions;
   const blank = view.messages.length + view.pending.length === 0;
-  const asking = settings.fields.length > 0 && view.visitor === "new" && !introduced && blank;
+  // Google gives the name and the email: asking whoever may leave them empty
+  // would only be in the way.
+  const spared =
+    verification?.google && settings.fields.every((f) => !f.required && f.name !== "phone_number");
+  const asking =
+    settings.fields.length > 0 && view.visitor === "new" && !introduced && blank && !spared;
   // Until the team takes it: the AI hands it over (open), or a person answers.
   const answers = view.messages.filter((message) => !isOwn(message));
   const ai =
@@ -91,7 +98,11 @@ export function ChatWindow({
       : undefined;
   // Whoever has just arrived is told what they can do here; afterwards the
   // same is by the writing.
+  const google = onVerify && verification?.google;
   const choosing = blank && Boolean(onTalk || onVerify);
+  // A phone isn't something Google knows: the form asks for it.
+  const googleInForm =
+    asking && google && !settings.fields.some((f) => f.required && f.name === "phone_number");
 
   return (
     <section
@@ -104,6 +115,9 @@ export function ChatWindow({
       }}
     >
       <header className={styles.header}>
+        <span className={styles.mark} data-ai={ai || undefined} aria-hidden>
+          {ai ? null : [...settings.title.trim()][0]}
+        </span>
         <div className={styles.heading}>
           <h1 className={styles.title}>{settings.title}</h1>
           {settings.tagline ? <p className={styles.tagline}>{settings.tagline}</p> : null}
@@ -120,38 +134,54 @@ export function ChatWindow({
         ) : null}
       </header>
 
-      <Thread
-        settings={settings}
-        text={text}
-        locale={locale}
-        view={view}
-        actions={actions}
-        choices={
-          choosing ? (
-            <div className={styles.choices}>
-              {onTalk ? (
-                <Choice
-                  icon={<Mic size={20} />}
-                  name={text.talk}
-                  hint={
-                    text.voiceFor.replace("{minutes}", String(minutes)) +
-                    (view.verified ? "" : ` ${text.voiceFirst}`)
-                  }
-                  onClick={onTalk}
-                />
-              ) : null}
-              {onVerify ? (
-                <Choice
-                  icon={<MailCheck size={20} />}
-                  name={text.verify}
-                  hint={text.verifyFor}
-                  onClick={onVerify}
-                />
-              ) : null}
-            </div>
-          ) : null
-        }
-      />
+      {talking && voice ? null : (
+        <Thread
+          settings={settings}
+          text={text}
+          locale={locale}
+          view={view}
+          actions={actions}
+          welcome={
+            blank ? (
+              <div className={styles.welcome}>
+                {ai && !asking ? (
+                  <SignalOrb state="idle" color={settings.color} size={104} paused={!view.open} />
+                ) : null}
+                <p className={styles.greeting}>{settings.greeting || text.greeting}</p>
+                {choosing ? (
+                  <div className={styles.choices}>
+                    {onTalk ? (
+                      <Choice
+                        icon={<Mic size={20} />}
+                        name={text.talk}
+                        hint={
+                          text.voiceFor.replace("{minutes}", String(minutes)) +
+                          (view.verified ? "" : ` ${text.voiceFirst}`)
+                        }
+                        onClick={onTalk}
+                      />
+                    ) : null}
+                    {onVerify && !google ? (
+                      <Choice
+                        icon={<MailCheck size={20} />}
+                        name={text.verify}
+                        hint={text.verifyFor}
+                        onClick={onVerify}
+                      />
+                    ) : null}
+                    {google && !asking ? (
+                      <>
+                        <GoogleButton text={text} verify={google} />
+                        <p className={styles.googleFor}>{text.googleFor}</p>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null
+          }
+        />
+      )}
 
       {view.visitor === "unknown" ? null : verifying && verification ? (
         <Verify
@@ -171,6 +201,7 @@ export function ChatWindow({
       ) : talking === "ready" ? (
         <VoiceReady
           text={text}
+          color={settings.color}
           minutes={minutes}
           problem={voiceNote}
           onStart={() => {
@@ -187,6 +218,7 @@ export function ChatWindow({
           fields={settings.fields}
           text={text}
           open={view.open}
+          google={googleInForm ? google : undefined}
           onDone={(answers) => {
             actions.introduce(answers);
             setEmail(answers.email ?? "");
@@ -196,6 +228,7 @@ export function ChatWindow({
       ) : talking && voice ? (
         <VoiceCall
           text={text}
+          color={settings.color}
           voice={voice}
           view={view}
           onDone={(problem, microphone) => {
@@ -222,8 +255,10 @@ export function ChatWindow({
       <Footer
         ai={ai}
         text={text}
-        verified={view.verified}
-        onVerify={choosing ? undefined : onVerify}
+        // Nothing to leave or end while they talk: that is hanging up.
+        verified={view.verified && !talking}
+        // With Google above, the code is the other way in.
+        onVerify={choosing && (!google || asking) ? undefined : onVerify}
         onLeave={
           verification &&
           (() => {
@@ -233,7 +268,7 @@ export function ChatWindow({
           })
         }
         onEnd={
-          settings.end_conversation && view.status && view.status !== "resolved"
+          !talking && settings.end_conversation && view.status && view.status !== "resolved"
             ? actions.end
             : undefined
         }
@@ -315,15 +350,18 @@ function Intro({
   fields,
   text,
   open,
+  google,
   onDone,
 }: {
   fields: ChatField[];
   text: WebChatText;
   open: boolean;
+  /** Instead of filling it in. */
+  google?: () => Promise<boolean>;
   onDone: (answers: VisitorDetails) => void;
 }) {
   const first = useRef<HTMLInputElement>(null);
-  useFocusOnOpen(first, open);
+  useFocusOnOpen(first, open && !google);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -339,6 +377,7 @@ function Intro({
   return (
     <form className={styles.intro} onSubmit={submit}>
       <h2 className={styles.introTitle}>{text.formTitle}</h2>
+      {google ? <GoogleButton text={text} verify={google} /> : null}
       {fields.map(({ name, required }, i) => {
         const { label, hint, ...input } = INPUTS[name];
         return (
@@ -361,7 +400,7 @@ function Intro({
           </label>
         );
       })}
-      <button type="submit" className={styles.start}>
+      <button type="submit" className={google ? styles.second : styles.start}>
         {text.start}
       </button>
     </form>

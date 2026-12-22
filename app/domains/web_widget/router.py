@@ -8,7 +8,8 @@ they differ from Chatwoot in what they trust and what they tell:
     (:mod:`app.domains.web_widget.presenters`), without the labels, notes
     or contact record the dashboard's carry;
   * what a visitor types about themselves never joins them to another
-    contact; only a code sent to their email (``/verification``) or
+    contact; only a code sent to their email (``/verification``), their
+    Google account (``/google``, ``/verification/google``) or
     ``set_user`` with the business's signature does;
   * new visitors, messages and files are counted per address and inbox.
 
@@ -18,6 +19,8 @@ Endpoints:
     their ``X-Auth-Token`` names, or a new one.
   * ``GET`` / ``PATCH /contact``, ``POST /contact/set_user``
   * ``POST /verification``, ``POST /verification/confirm``
+  * ``GET /google/authorize_url``, ``POST /google``,
+    ``POST /verification/google`` — the same with their Google account
   * ``GET  /conversations``, ``POST /conversations/{update_last_seen,
     toggle_typing,toggle_status}``
   * ``GET`` / ``POST /messages``, ``POST /uploads``
@@ -41,8 +44,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.errors import ChatwootHTTPException
 from app.core.i18n import normalize_locale
+from app.core.oauth_state import sign_oauth_state, verify_oauth_state
 from app.core.throttle import allow_widget, allow_widget_code, client_address
 from app.domains.accounts.models import Account
+from app.domains.auth.google import consent_url, google_enabled, proved_identity
 from app.domains.calls import voice as calls_voice
 from app.domains.campaigns.builder import build_campaign_conversation
 from app.domains.campaigns.models import CAMPAIGN_TYPE_ONGOING, Campaign
@@ -98,6 +103,9 @@ from app.domains.web_widget.service import (
 from app.domains.web_widget.settings import chat_color, chat_title, visitor_settings
 from app.domains.web_widget.verification import (
     email_proved,
+    google_flow,
+    google_proof,
+    google_proved,
     send_code,
     verified_session,
 )
@@ -333,6 +341,66 @@ async def widget_verification_confirm(
         contact=ctx.contact,
         contact_inbox=ctx.contact_inbox,
         email=email,
+    )
+    return _present_session(contact_inbox)
+
+
+@router.get("/google/authorize_url")
+async def widget_google_authorize_url(
+    ctx: Annotated[WidgetContext, Depends(widget_context)],
+    nonce: Annotated[str, Query(min_length=16, max_length=128)],
+) -> dict[str, str]:
+    """Where the window our page opened has to go. ``nonce`` stays in a
+    cookie of that browser, and has to come back with Google's answer."""
+    if not google_enabled():
+        raise ChatwootHTTPException(
+            status_code=404, detail={"message": "Google sign-in is off", "code": "google_off"}
+        )
+    assert ctx.inbox.id is not None
+    return {"url": consent_url(sign_oauth_state(0, flow=google_flow(ctx.inbox.id, nonce)))}
+
+
+@router.post("/google")
+async def widget_google_back(payload: dict[str, Any]) -> dict[str, str]:
+    """Google's answer, for a proof the chat's window can use once. Which
+    chat it is comes in the ``state`` we signed."""
+    flow = str(verify_oauth_state(str(payload.get("state") or "")).get("flow") or "")
+    kind, _, rest = flow.partition(":")
+    inbox_id, _, nonce = rest.partition(":")
+    if kind != "web_chat" or not nonce or nonce != payload.get("nonce"):
+        raise ChatwootHTTPException(
+            status_code=401, detail={"message": "Expired", "code": "google_expired"}
+        )
+    who = await proved_identity(str(payload.get("code") or ""))
+    name = " ".join(str(who.get("name") or "").split())[:100]
+    return {"proof": await google_proof(who["email"], name, inbox_id=int(inbox_id))}
+
+
+@router.post("/verification/google")
+async def widget_verification_google(
+    payload: dict[str, Any],
+    request: Request,
+    ctx: Annotated[WidgetContext, Depends(widget_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Like ``/verification/confirm``, with what Google proved."""
+    _refuse_blocked(ctx)
+    await _count(request, ctx, "google")
+    assert ctx.inbox.id is not None
+    who = await google_proved(str(payload.get("proof") or "")[:64], inbox_id=ctx.inbox.id)
+    if who is None:
+        raise ChatwootHTTPException(
+            status_code=422, detail={"message": "Expired", "code": "google_expired"}
+        )
+    email, name = who
+    contact_inbox = await verified_session(
+        session,
+        web_widget=ctx.web_widget,
+        inbox=ctx.inbox,
+        contact=ctx.contact,
+        contact_inbox=ctx.contact_inbox,
+        email=email,
+        name=name,
     )
     return _present_session(contact_inbox)
 

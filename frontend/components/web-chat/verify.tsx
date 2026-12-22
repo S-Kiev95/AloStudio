@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { WebChatText } from "@/lib/i18n/web-chat";
 import { ChatError } from "@/lib/web-chat/api";
 
+import { GoogleButton } from "./google-button";
 import { named } from "./thread";
 import styles from "./web-chat.module.css";
 
@@ -12,6 +13,8 @@ export type Verification = {
   request: (email: string, locale: Locale) => Promise<void>;
   /** With the right code the chat becomes the one of that email's owner. */
   confirm: (code: string) => Promise<void>;
+  /** With their Google account; false if they closed its window. */
+  google?: () => Promise<boolean>;
   /** Forgets them in this browser. */
   leave: () => void;
 };
@@ -47,6 +50,7 @@ export function Verify({
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const { google } = verification;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -73,11 +77,21 @@ export function Verify({
     <form className={styles.intro} onSubmit={submit}>
       <h2 className={styles.introTitle}>
         {text.verify}
-        <span className={styles.step}>{sent ? "2/2" : "1/2"}</span>
+        {google && !sent ? null : <span className={styles.step}>{sent ? "2/2" : "1/2"}</span>}
       </h2>
       <p role="status" className={styles.introHint}>
-        {sent ? named(text.codeSent, email) : [why, text.verifyHint].filter(Boolean).join(" ")}
+        {sent
+          ? named(text.codeSent, email)
+          : google
+            ? (why ?? text.googleFor)
+            : [why, text.verifyHint].filter(Boolean).join(" ")}
       </p>
+      {google && !sent ? (
+        <>
+          <GoogleButton text={text} verify={google} onDone={() => onDone(true)} />
+          <p className={styles.or}>{text.orCode}</p>
+        </>
+      ) : null}
       {sent ? (
         <label key="code" className={styles.label}>
           <span>{text.code}</span>
@@ -98,7 +112,8 @@ export function Verify({
           <input
             name="answer"
             className={styles.input}
-            autoFocus
+            // Google is the short way: the keyboard would cover it.
+            autoFocus={!google}
             required
             type="email"
             autoComplete="email"
@@ -114,7 +129,11 @@ export function Verify({
           {problem}
         </p>
       ) : null}
-      <button type="submit" className={styles.start} aria-disabled={busy}>
+      <button
+        type="submit"
+        className={google && !sent ? styles.second : styles.start}
+        aria-disabled={busy}
+      >
         {sent ? text.codeConfirm : text.codeSend}
       </button>
       <button

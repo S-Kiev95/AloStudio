@@ -3500,6 +3500,13 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   permitirlo y se reintenta ahí (en develop `6b24b81b` y staging); al verificar para hablar se sigue directo a
   la llamada; las acciones de abajo son botones.
 - **Probado por el dueño (2026-12-22)** en Chrome, con su voz: anduvo bien.
+- **Google, orbe y diseño nuevo (2026-12-22, rama
+  `feat/chat-web-google-orbe`), a pedido del dueño:** «Continuar con Google»
+  prueba el correo sin escribir nada y crea la ficha, con su nombre, si es
+  nuevo. Usa la dirección de regreso que ya estaba registrada en Google. Si
+  lo que se pide antes de empezar es solo nombre o correo y es opcional, con
+  Google disponible no se muestra ese formulario. En la llamada, la IA es un
+  orbe (SignalOrb de React Bits) que se mueve con el audio real.
 - **Falta:** decidir si se suma un
   tope mensual por cuenta (hoy solo hay por visitante).
 

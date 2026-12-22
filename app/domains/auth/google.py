@@ -23,6 +23,10 @@ gives the access. The address must be verified by Google and, when
 ``GOOGLE_ALLOWED_DOMAIN`` is set (a Google Workspace domain), belong to it.
 Signing in confirms a still-unconfirmed invitee, as Google already proved
 the address is theirs.
+
+The visitors of a website chat prove their email the same way and through the
+same callback (``app/domains/web_widget``), with :func:`consent_url` and
+:func:`proved_identity`; none of the rules about users apply to them.
 """
 
 from __future__ import annotations
@@ -65,7 +69,7 @@ class GoogleSignInRequest(BaseModel):
     nonce: str
 
 
-def _enabled() -> bool:
+def google_enabled() -> bool:
     settings = get_settings()
     return bool(settings.google_client_id and settings.google_client_secret)
 
@@ -97,61 +101,30 @@ def _id_token_claims(id_token: str) -> dict[str, Any]:
     return claims
 
 
-@router.get("/google")
-async def google_sign_in_status() -> dict[str, Any]:
-    """Whether the login page offers "Entrar con Google"."""
-    return {"enabled": _enabled()}
-
-
-@router.get("/google/authorize_url")
-async def google_authorize_url(
-    nonce: str = Query(min_length=16, max_length=128),
-) -> dict[str, str]:
-    if not _enabled():
-        raise ChatwootHTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"errors": ["El ingreso con Google no está activado."]},
-        )
-    settings = get_settings()
+def consent_url(state: str, **extra: str) -> str:
+    """Google's page where they choose the account."""
     params = {
-        "client_id": settings.google_client_id,
+        "client_id": get_settings().google_client_id,
         "redirect_uri": _redirect_uri(),
         "response_type": "code",
         "scope": "openid email profile",
-        "state": sign_oauth_state(0, flow=f"{_FLOW}:{nonce}"),
+        "state": state,
         "prompt": "select_account",
+        **extra,
     }
-    if settings.google_allowed_domain:
-        # Google's hint to show only accounts of that Workspace domain;
-        # the domain is checked again on the way back.
-        params["hd"] = settings.google_allowed_domain
-    return {"url": f"{AUTHORIZE_URL}?{urlencode(params)}"}
+    return f"{AUTHORIZE_URL}?{urlencode(params)}"
 
 
-@router.post("/google", status_code=status.HTTP_200_OK)
-async def google_sign_in(
-    payload: GoogleSignInRequest,
-    response: Response,
-    session: AsyncSession = Depends(get_session, scope="function"),
-) -> dict:
-    """Exchange Google's code for an AloStudio session of an invited user.
-    Answers like ``POST /auth/sign_in``."""
-    if not _enabled():
-        raise ChatwootHTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"errors": ["El ingreso con Google no está activado."]},
-        )
-    state = verify_oauth_state(payload.state)
-    if state.get("flow") != f"{_FLOW}:{payload.nonce}":
-        raise _refused("El ingreso con Google venció o no empezó en este navegador. Probá de nuevo.")
-
+async def proved_identity(code: str) -> dict[str, Any]:
+    """Who Google says they are: its claims, with ``email`` verified and in
+    lower case."""
     settings = get_settings()
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.post(
                 TOKEN_URL,
                 data={
-                    "code": payload.code,
+                    "code": code,
                     "client_id": settings.google_client_id,
                     "client_secret": settings.google_client_secret,
                     "redirect_uri": _redirect_uri(),
@@ -174,7 +147,51 @@ async def google_sign_in(
     email = str(claims.get("email") or "").strip().lower()
     if not email or claims.get("email_verified") is not True:
         raise _refused("Tu cuenta de Google no tiene un correo verificado.")
-    domain = settings.google_allowed_domain.strip().lower()
+    return {**claims, "email": email}
+
+
+@router.get("/google")
+async def google_sign_in_status() -> dict[str, Any]:
+    """Whether the login page offers "Entrar con Google"."""
+    return {"enabled": google_enabled()}
+
+
+@router.get("/google/authorize_url")
+async def google_authorize_url(
+    nonce: str = Query(min_length=16, max_length=128),
+) -> dict[str, str]:
+    if not google_enabled():
+        raise ChatwootHTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"errors": ["El ingreso con Google no está activado."]},
+        )
+    # Google's hint to show only accounts of that Workspace domain; the
+    # domain is checked again on the way back.
+    domain = get_settings().google_allowed_domain
+    state = sign_oauth_state(0, flow=f"{_FLOW}:{nonce}")
+    return {"url": consent_url(state, **({"hd": domain} if domain else {}))}
+
+
+@router.post("/google", status_code=status.HTTP_200_OK)
+async def google_sign_in(
+    payload: GoogleSignInRequest,
+    response: Response,
+    session: AsyncSession = Depends(get_session, scope="function"),
+) -> dict:
+    """Exchange Google's code for an AloStudio session of an invited user.
+    Answers like ``POST /auth/sign_in``."""
+    if not google_enabled():
+        raise ChatwootHTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"errors": ["El ingreso con Google no está activado."]},
+        )
+    state = verify_oauth_state(payload.state)
+    if state.get("flow") != f"{_FLOW}:{payload.nonce}":
+        raise _refused("El ingreso con Google venció o no empezó en este navegador. Probá de nuevo.")
+
+    claims = await proved_identity(payload.code)
+    email = claims["email"]
+    domain = get_settings().google_allowed_domain.strip().lower()
     if domain and (claims.get("hd") or "").lower() != domain:
         raise _refused(f"Entrá con tu cuenta de Google de {domain}.")
 
@@ -207,4 +224,4 @@ async def google_sign_in(
     )
 
 
-__all__ = ["router"]
+__all__ = ["consent_url", "google_enabled", "proved_identity", "router"]

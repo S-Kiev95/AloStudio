@@ -272,6 +272,7 @@ async def visitor_settings(
     session: AsyncSession, *, web_widget: WebWidget, inbox: Inbox
 ) -> dict[str, Any]:
     from app.domains.ai_agent.gate import taker_for
+    from app.domains.auth.google import google_enabled
     from app.domains.web_widget.voice import seconds_offered
 
     account = await session.get(Account, inbox.account_id)
@@ -293,6 +294,8 @@ async def visitor_settings(
         "ai": ai,
         # How long a verified visitor can talk to it; 0, only in writing.
         "voice_seconds": await seconds_offered(session, inbox),
+        # They can prove their email with their Google account.
+        "google": google_enabled(),
         "closed": closed,
         "closed_message": (inbox.out_of_office_message or "").strip() if closed else "",
         "fields": _fields_to_ask(web_widget),
