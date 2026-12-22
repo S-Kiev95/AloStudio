@@ -6,6 +6,7 @@ import type { WebChatText } from "@/lib/i18n/web-chat";
 import { ChatError, type VoiceAnswer } from "@/lib/web-chat/api";
 import type { ChatView } from "@/lib/web-chat/chat";
 
+import { PeekRating } from "./peek-rating";
 import { type OrbState, SignalOrb } from "./signal-orb";
 import styles from "./web-chat.module.css";
 
@@ -13,6 +14,8 @@ export type Voice = {
   /** The AI takes the call: its side of the audio. Throws a `ChatError`. */
   start: (sdp: string) => Promise<VoiceAnswer>;
   end: () => void;
+  /** From 1 to 5, how the call of that message went. */
+  rate: (message: number, rating: number, comment?: string) => void;
 };
 
 const CONNECT_MS = 15_000;
@@ -128,6 +131,72 @@ export function VoiceReady({
   );
 }
 
+/** After the call: how it went. Kept as soon as they choose a star, since
+ *  many leave right after; the comment is for whoever has something to add. */
+export function VoiceRating({
+  text,
+  onRate,
+  onDone,
+}: {
+  text: WebChatText;
+  onRate: (rating: number, comment?: string) => void;
+  onDone: () => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const title = useRef<HTMLHeadingElement>(null);
+  const rate = useRef(onRate);
+  rate.current = onRate;
+
+  // The call's buttons are gone, and the focus with them.
+  useEffect(() => title.current?.focus(), []);
+
+  useEffect(() => {
+    if (!rating) return;
+    // With the arrows they go through several before the one they want.
+    const timer = setTimeout(() => rate.current(rating), 500);
+    return () => clearTimeout(timer);
+  }, [rating]);
+
+  const names = [text.rate1, text.rate2, text.rate3, text.rate4, text.rate5];
+  return (
+    <div className={styles.stage} role="group" aria-label={text.rateTitle}>
+      <h2 ref={title} tabIndex={-1} className={styles.stageTitle}>
+        {rating ? text.rateThanks : text.rateTitle}
+      </h2>
+      <PeekRating value={rating} labels={names} label={text.rateTitle} onChange={setRating} />
+      <p className={styles.introHint}>{rating ? names[rating - 1] : text.rateHint}</p>
+      {rating ? (
+        <>
+          <textarea
+            className={styles.comment}
+            rows={3}
+            maxLength={1000}
+            aria-label={text.rateComment}
+            placeholder={text.rateComment}
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+          />
+          <button
+            type="button"
+            className={styles.start}
+            onClick={() => {
+              onRate(rating, comment.trim() || undefined);
+              onDone();
+            }}
+          >
+            {comment.trim() ? text.send : text.rateDone}
+          </button>
+        </>
+      ) : (
+        <button type="button" className={styles.quiet} onClick={onDone}>
+          {text.rateSkip}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Talking to the AI, where the writing goes. It starts by being shown and
  *  ends, for whatever reason, by saying `onDone`. */
 export function VoiceCall({
@@ -142,8 +211,9 @@ export function VoiceCall({
   voice: Voice;
   view: ChatView;
   /** With what went wrong, if something did, and whether calling again may
-   *  do: the microphone, once allowed, or a call that was cut off. */
-  onDone: (problem: string | null, again?: boolean) => void;
+   *  do: the microphone, once allowed, or a call that was cut off. `over`
+   *  is the message of a call that they had and ended well. */
+  onDone: (problem: string | null, again?: boolean, over?: number) => void;
 }) {
   const speaker = useRef<HTMLAudioElement>(null);
   const audio = useRef<OutgoingAudio | null>(null);
@@ -152,6 +222,9 @@ export function VoiceCall({
   const [muted, setMuted] = useState(false);
   const done = useRef(onDone);
   done.current = onDone;
+  /** The call's message, once the AI said something: before, there is
+   *  nothing to ask them about. */
+  const heard = useRef<number | undefined>(undefined);
   const { start, end } = useRef(voice).current;
 
   useEffect(() => {
@@ -166,7 +239,7 @@ export function VoiceCall({
         const line = await placeCall(speaker.current!);
         if (over) return line.close();
         audio.current = line;
-        line.onLost(() => done.current(null));
+        line.onLost(() => done.current(null, false, heard.current));
         asked = true;
         const theirs = await start(line.offerSdp);
         if (over) return end(); // They hung up while it was answering.
@@ -201,12 +274,13 @@ export function VoiceCall({
       const now = Math.round((until - Date.now()) / 1000);
       setLeft(Math.max(0, now));
       // The other side hangs up at 0; this is in case it doesn't.
-      if (now < -3) done.current(null);
+      if (now < -3) done.current(null, false, heard.current);
     }, 1000);
     return () => clearInterval(timer);
   }, [counting, answer]);
 
   const { mood, level } = useMood(audio, counting);
+  if (counting && mood === "speaking") heard.current = answer?.message_id;
 
   // The AI hung up: the thread knows before the audio does.
   const status = view.messages.find((m) => m.id === answer?.message_id)?.call?.status;
@@ -215,7 +289,8 @@ export function VoiceCall({
   // Closing the window is hanging up: nobody should be heard unawares.
   const closed = !view.open;
   useEffect(() => {
-    if (hungUp || closed) done.current(null);
+    if (closed) done.current(null);
+    else if (hungUp) done.current(null, false, heard.current);
     else if (cut) done.current(text.voiceCut, true);
   }, [hungUp, closed, cut, text]);
 
@@ -272,7 +347,7 @@ export function VoiceCall({
           aria-label={text.hangUp}
           title={text.hangUp}
           autoFocus
-          onClick={() => onDone(null)}
+          onClick={() => onDone(null, false, heard.current)}
         >
           <PhoneOff size={24} aria-hidden />
         </button>

@@ -171,6 +171,7 @@ WIDGET_LIMITS: dict[str, tuple[int, int, int]] = {
     "upload": (60, 200, 3600),
     "code": (10, 200, 3600),
     "call": (20, 200, 3600),
+    "rating": (60, 600, 3600),
     "google": (30, 300, 3600),
 }
 

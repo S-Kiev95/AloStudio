@@ -125,6 +125,13 @@ export function chatApi(websiteToken: string) {
       call<VoiceAnswer>("/calls", { token, body: { sdp, referer_url } }),
     endCall: (token: string) =>
       call<unknown>("/calls/end", { token, body: {}, keepalive: true }),
+    /** From 1 to 5, how the call of that message went. */
+    rateCall: (token: string, message_id: number, rating: number, feedback?: string) =>
+      call<unknown>("/calls/rating", {
+        token,
+        body: { message_id, rating, feedback },
+        keepalive: true,
+      }),
     seen: (token: string) =>
       call<unknown>("/conversations/update_last_seen", { token, body: {} }),
     end: (token: string) => call<unknown>("/conversations/toggle_status", { token, body: {} }),

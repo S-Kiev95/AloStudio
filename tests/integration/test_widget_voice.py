@@ -367,3 +367,47 @@ async def test_an_admin_limits_the_chats_day(client, db_session, chat):
     assert resp.json()["daily_minutes"] is None
     resp = await client.put(url, json={"enabled": True, "daily_minutes": 0}, headers=headers)
     assert resp.status_code == 422
+
+
+@respx.mock
+async def test_the_visitor_rates_the_call(client, db_session, chat):
+    _mock_voice()
+    started = (await _post(client, chat, "calls", sdp=OFFER)).json()
+    message_id = started["message_id"]
+    await _post(client, chat, "calls/end")
+
+    assert (await _post(client, chat, "calls/rating", message_id=message_id, rating=4)).is_success
+    said = await _post(
+        client, chat, "calls/rating", message_id=message_id, rating=2, feedback=" No me entendió "
+    )
+    assert said.is_success
+    # A later one without a comment doesn't lose it.
+    await _post(client, chat, "calls/rating", message_id=message_id, rating=3)
+
+    # The end of the call comes after, and keeps the rating.
+    [call] = await _calls(db_session, chat)
+    await _over(db_session, call, 40, ("customer", "Hola"))
+    message = await db_session.get(Message, message_id)
+    await db_session.refresh(message)
+    assert message.content_attributes["call_rating"] == {"rating": 3, "feedback": "No me entendió"}
+    assert message.content_attributes["data"]["duration"] == 40
+
+    base = f"/api/v1/accounts/{chat['owner'].account.id}/csat_survey_responses"
+    headers = await _headers(db_session, chat["owner"].user)
+    [row] = (await client.get(base, headers=headers)).json()
+    assert (row["rating"], row["feedback_message"]) == (3, "No me entendió")
+    assert row["voice_call"] is True and "assigned_agent" not in row
+    numbers = (await client.get(f"{base}/metrics", headers=headers)).json()
+    assert (numbers["total_count"], numbers["total_sent_messages_count"]) == (1, 1)
+
+
+@respx.mock
+async def test_only_their_own_call_and_from_1_to_5(client, db_session, chat):
+    _mock_voice()
+    message_id = (await _post(client, chat, "calls", sdp=OFFER)).json()["message_id"]
+    for rating in (0, 6):
+        bad = await _post(client, chat, "calls/rating", message_id=message_id, rating=rating)
+        assert bad.status_code == 422
+    other = {**chat, "token": await _bootstrap_widget(client, chat["ww"])}
+    theirs = await _post(client, other, "calls/rating", message_id=message_id, rating=1)
+    assert theirs.status_code == 404

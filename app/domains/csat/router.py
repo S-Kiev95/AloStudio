@@ -32,7 +32,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
 from app.domains.contacts.models import Contact
-from app.domains.conversations.models import Conversation
+from app.domains.conversations.models import CONTENT_TYPE_VOICE_CALL, Conversation, Message
 from app.domains.csat.presenters import present_response
 from app.domains.csat.service import (
     list_responses_for_account,
@@ -67,6 +67,17 @@ async def _present_rows(
         for uid in (r.assigned_agent_id, r.review_notes_updated_by_id)
         if uid is not None
     }
+
+    of_calls = set(
+        (
+            await session.exec(
+                select(Message.id).where(
+                    Message.id.in_({r.message_id for r in rows}),  # type: ignore[union-attr]
+                    Message.content_type == CONTENT_TYPE_VOICE_CALL,
+                )
+            )
+        ).all()
+    )
 
     contacts: dict[int, Contact] = {}
     if contact_ids:
@@ -145,6 +156,7 @@ async def _present_rows(
             conversation=conversations.get(r.conversation_id),
             assigned_agent=agent(r.assigned_agent_id),
             review_notes_updated_by=agent(r.review_notes_updated_by_id),
+            voice_call=r.message_id in of_calls,
         )
         for r in rows
     ]

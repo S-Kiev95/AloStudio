@@ -25,6 +25,7 @@
   --muted: #5a636e;
   --danger: #b42318;
   --ok: #13795b;
+  --star: #d97f00;
   --lift: 0 1px 2px rgb(20 24 32 / 0.06), 0 4px 16px rgb(20 24 32 / 0.07);
 
   color-scheme: light;
@@ -50,6 +51,7 @@
   --muted: #a3abb6;
   --danger: #ff9b8f;
   --ok: #5fd3a8;
+  --star: #ffb627;
   --lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
 
   color-scheme: dark;
@@ -64,6 +66,7 @@
     --muted: #a3abb6;
     --danger: #ff9b8f;
     --ok: #5fd3a8;
+    --star: #ffb627;
     --lift: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
 
     color-scheme: dark;
@@ -869,6 +872,105 @@
   .start,
   .second,
   .google {
+    transition: none;
+  }
+}
+
+/* --- How the call went ---------------------------------------------------- */
+.stageTitle:focus {
+  outline: none;
+}
+
+.stage > .rating {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  /* Room for the tip and for the stars to rise. */
+  padding-top: 40px;
+  margin-top: -14px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ratingStar {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+}
+
+.ratingStar > span,
+.ratingStar svg {
+  display: block;
+}
+
+.ratingStar svg {
+  color: var(--muted);
+}
+
+.ratingStar > span {
+  transform-origin: 50% 100%;
+  transition: transform 0.32s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ratingStar[data-lit="true"] svg {
+  fill: currentColor;
+  color: var(--star);
+}
+
+.ratingTip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--fg);
+  color: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    transform 0.32s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.18s ease;
+}
+
+.ratingTip[data-show="true"] {
+  opacity: 1;
+}
+
+.comment {
+  flex: none;
+  width: min(100%, 340px);
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  /* Under 16 px an iPhone zooms the whole page in. */
+  font-size: 16px;
+  line-height: 22px;
+  text-align: left;
+  resize: none;
+}
+
+.comment::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.comment:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ratingStar > span,
+  .ratingTip {
     transition: none;
   }
 }

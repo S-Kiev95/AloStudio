@@ -31,6 +31,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
+from app.domains.calls.models import PROVIDER_WEB, Call
 from app.domains.conversations.models import (
     CONTENT_TYPE_INPUT_CSAT,
     MESSAGE_TYPE_TEMPLATE,
@@ -235,6 +236,57 @@ async def submit_csat_response(
     return message, existing
 
 
+async def rate_voice_call(
+    session: AsyncSession,
+    *,
+    call: Call,
+    rating: int,
+    feedback_message: str | None = None,
+) -> CsatSurveyResponse:
+    """What a visitor thought of talking to the AI on the website's chat. It
+    is one more rating of the account, on the call's own message, and nobody
+    of the team is its agent. Rating again replaces it; without a comment,
+    the one already left stays."""
+    if rating not in CSAT_VALID_RATINGS:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "Rating must be one of 1..5"},
+        )
+    assert call.message_id is not None and call.contact_id is not None
+    # Locked: the end of the call writes in the same message.
+    message = (
+        await session.exec(
+            select(Message)
+            .where(Message.id == call.message_id)
+            .with_for_update(of=Message)
+            .execution_options(populate_existing=True)
+        )
+    ).one()
+    response = (
+        await session.exec(
+            select(CsatSurveyResponse).where(CsatSurveyResponse.message_id == message.id)
+        )
+    ).first()
+    if response is None:
+        response = CsatSurveyResponse(
+            account_id=call.account_id,
+            conversation_id=call.conversation_id,
+            message_id=call.message_id,
+            contact_id=call.contact_id,
+            rating=rating,
+        )
+    response.rating = rating
+    response.feedback_message = feedback_message or response.feedback_message
+    session.add(response)
+    message.content_attributes = {
+        **(message.content_attributes or {}),
+        "call_rating": {"rating": rating, "feedback": response.feedback_message},
+    }
+    session.add(message)
+    await session.flush()
+    return response
+
+
 # ---------------------------------------------------------------------------
 # Dashboard list + metrics
 # ---------------------------------------------------------------------------
@@ -293,7 +345,8 @@ async def metrics_for_account(
       * total_count: number of CsatSurveyResponse rows in range
       * ratings_count: ``{rating_int: count_int}``
       * total_sent_messages_count: number of ``input_csat`` messages
-        sent in range (denominator for response-rate dashboards)
+        sent in range, and of calls with the AI on the website's chat, which
+        ask for a rating too (denominator for response-rate dashboards)
     """
     base_resp = select(CsatSurveyResponse).where(
         CsatSurveyResponse.account_id == account_id
@@ -323,6 +376,18 @@ async def metrics_for_account(
     if range_end is not None:
         sent_stmt = sent_stmt.where(Message.created_at <= range_end)
     total_sent = int((await session.exec(sent_stmt)).one() or 0)
+    calls_stmt = (
+        select(sa_func.count())
+        .select_from(Call)
+        .where(Call.account_id == account_id)
+        .where(Call.provider == PROVIDER_WEB)
+        .where(Call.duration_seconds > 0)  # type: ignore[operator]
+    )
+    if range_start is not None:
+        calls_stmt = calls_stmt.where(Call.created_at >= range_start)
+    if range_end is not None:
+        calls_stmt = calls_stmt.where(Call.created_at <= range_end)
+    total_sent += int((await session.exec(calls_stmt)).one() or 0)
 
     return {
         "total_count": total_count,
@@ -335,6 +400,7 @@ __all__ = [
     "DEFAULT_CSAT_INPUT_MESSAGE",
     "list_responses_for_account",
     "metrics_for_account",
+    "rate_voice_call",
     "send_csat_message_on_resolve",
     "submit_csat_response",
 ]

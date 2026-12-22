@@ -20,6 +20,7 @@ def present_response(
     conversation: Conversation | None = None,
     assigned_agent: dict[str, Any] | None = None,
     review_notes_updated_by: dict[str, Any] | None = None,
+    voice_call: bool = False,
 ) -> dict[str, Any]:
     """Mirror ``_csat_survey_response.json.jbuilder`` byte-for-byte.
 
@@ -41,6 +42,8 @@ def present_response(
         body["review_notes_updated_by"] = review_notes_updated_by
     body["account_id"] = response.account_id
     body["message_id"] = response.message_id
+    # Of a call with the AI on the website's chat, not of the team.
+    body["voice_call"] = voice_call
     if contact is not None:
         # ``_contact.json.jbuilder`` is a 30-field partial; the metrics
         # surface only consumes a thin slice, so we expose id+name+email

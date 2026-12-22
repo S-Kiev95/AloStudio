@@ -252,7 +252,9 @@ function ResponseRow({
         <p className="text-xs text-fg-muted">
           {response.assigned_agent
             ? `${t("settingsCsat.agent", { name: response.assigned_agent.name })} · `
-            : ""}
+            : response.voice_call
+              ? `${t("settingsCsat.aiCall")} · `
+              : ""}
           {relativeTime(response.created_at, locale)}
         </p>
       </div>

@@ -14,4 +14,5 @@ export const settingsCsat: Strings<typeof es> = {
   anonymous: "Anonym",
   noComment: "(kein Kommentar)",
   agent: "Operator: {name}",
+  aiCall: "Anruf mit der KI",
 };
