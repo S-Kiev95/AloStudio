@@ -50,7 +50,9 @@ from app.domains.knowledge.models import KnowledgeDocument
 from app.domains.usage.models import KIND_AI, UsageLimit
 from app.domains.users.models import User
 
-ACCOUNT = "AloStudio (demo de la landing)"
+# The voice says it when it picks up. The account is known by its plan.
+ACCOUNT = "AloStudio"
+PLAN = "Demo de la landing"
 INBOX = "Chat de la landing"
 BOT = "Asistente de AloStudio"
 GUIDE = Path(__file__).parent.parent / "app/domains/help_assistant/ayuda.md"
@@ -151,7 +153,13 @@ async def _guide(session: AsyncSession, account_id: int) -> list[str]:
 
 
 async def _account(session: AsyncSession, owner: User) -> Account:
-    account = (await session.exec(select(Account).where(Account.name == ACCOUNT))).first()
+    account = (
+        await session.exec(
+            select(Account)
+            .join(AccountSubscription, col(AccountSubscription.account_id) == Account.id)
+            .where(AccountSubscription.provider == "internal", AccountSubscription.plan_name == PLAN)
+        )
+    ).first()
     if account is None:
         built = await AccountBuilder(
             session,
@@ -160,25 +168,20 @@ async def _account(session: AsyncSession, owner: User) -> Account:
             ),
         ).perform()
         account = built.account
-    set_business_profile(account, ABOUT + plans_text())
-    session.add(account)
-    subscription = (
-        await session.exec(
-            select(AccountSubscription).where(AccountSubscription.account_id == account.id)
-        )
-    ).first()
-    if subscription is None:
         assert account.id is not None
         # Ours: nobody pays for it, and voice is in the largest plan.
         session.add(
             AccountSubscription(
                 account_id=account.id,
                 provider="internal",
-                plan_name="Demo de la landing",
+                plan_name=PLAN,
                 status="active",
                 plan_features=PLAN_CATALOG[-1].to_polar_metadata(),
             )
         )
+    account.name = ACCOUNT
+    set_business_profile(account, ABOUT + plans_text())
+    session.add(account)
     await session.flush()
     return account
 
