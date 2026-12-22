@@ -181,6 +181,13 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
     }
   }
 
+  /** A code or Google proved who they are. */
+  async function verified(session: string) {
+    become(session);
+    set({ loading: true, verified: true });
+    await refresh();
+  }
+
   async function older() {
     const first = get().messages[0];
     if (!token || !first) return;
@@ -347,10 +354,15 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
     },
 
     async confirm(code: string) {
-      const session = await api.confirmCode(token, challenge, code);
-      become(session.auth_token);
-      set({ loading: true, verified: true });
-      await refresh();
+      await verified((await api.confirmCode(token, challenge, code)).auth_token);
+    },
+
+    /** False if they closed Google's window. From a click: it opens one. */
+    async google() {
+      const proof = await api.askGoogle();
+      if (!proof) return false;
+      await verified((await api.confirmGoogle(token, proof)).auth_token);
+      return true;
     },
 
     leave: forget,

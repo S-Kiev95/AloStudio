@@ -1,4 +1,5 @@
-"""Who the visitor of the website chat is (F22): a code sent to their email.
+"""Who the visitor of the website chat is (F22): a code sent to their email,
+or their Google account.
 
 What a visitor types about themselves proves nothing, so it never joins them
 to another contact (``service.save_visitor_details``). The code does: whoever
@@ -8,6 +9,11 @@ A request is a random ``challenge`` the window keeps, with its email and code
 in Redis for :data:`CODE_SECONDS`. Nothing is written in the database until
 the code comes back right, and no answer tells whether the address was
 already a customer's.
+
+With Google, the window opens a page of ours that goes there and comes back
+to the callback the panel's sign-in uses. That page can't tell which window
+asked, so it hands a :func:`google_proof` to the one that opened it, and only
+if it is ours: a link sent to somebody else gives their identity to nobody.
 """
 
 from __future__ import annotations
@@ -151,6 +157,35 @@ async def email_proved(challenge: str, code: str, *, inbox_id: int) -> str | Non
         return asked["email"] if await r.delete(_key(challenge)) else None
 
 
+# How long the page back from Google has to give it to the window.
+PROOF_SECONDS = 120
+
+
+def google_flow(inbox_id: int, nonce: str) -> str:
+    """What the signed ``state`` says: for which chat, from which browser."""
+    return f"web_chat:{inbox_id}:{nonce}"
+
+
+async def google_proof(email: str, name: str, *, inbox_id: int) -> str:
+    """What the window shows to be who Google said, once."""
+    proof = secrets.token_urlsafe(32)
+    async with _redis() as r:
+        await r.set(
+            f"web_chat:google:{proof}",
+            json.dumps({"inbox_id": inbox_id, "email": email, "name": name}),
+            ex=PROOF_SECONDS,
+        )
+    return proof
+
+
+async def google_proved(proof: str, *, inbox_id: int) -> tuple[str, str] | None:
+    """``(email, name)`` of that proof; None if it expired or was used."""
+    async with _redis() as r:
+        stored = await r.getdel(f"web_chat:google:{proof}")
+    who = json.loads(stored) if stored else {}
+    return (who["email"], who["name"]) if who.get("inbox_id") == inbox_id else None
+
+
 # ---------------------------------------------------------------------------
 # Joining them to their contact
 # ---------------------------------------------------------------------------
@@ -237,8 +272,10 @@ async def verified_session(
     contact: Contact | None,
     contact_inbox: ContactInbox | None,
     email: str,
+    name: str = "",
 ) -> ContactInbox:
-    """The visitor's session as the owner of ``email``.
+    """The visitor's session as the owner of ``email``, whose name goes to
+    their record if it had none.
 
     ``contact`` is who they were until now. The record the chat itself made
     for them joins the owner's. A record that is more than that (the team
@@ -290,6 +327,13 @@ async def verified_session(
         session.add(contact_inbox)
         await _set_email(session, contact, email)
 
+    if name and contact.is_unnamed:
+        before = contact_snapshot(contact)
+        contact.name = name
+        session.add(contact)
+        await session.flush()
+        await dispatch_contact_updated(session, contact, before)
+
     if teller is not None:
         await _tell(
             session,
@@ -301,4 +345,11 @@ async def verified_session(
     return contact_inbox
 
 
-__all__ = ["email_proved", "send_code", "verified_session"]
+__all__ = [
+    "email_proved",
+    "google_flow",
+    "google_proof",
+    "google_proved",
+    "send_code",
+    "verified_session",
+]

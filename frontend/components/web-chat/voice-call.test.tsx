@@ -54,6 +54,7 @@ const line = {
   waitConnected: vi.fn(async () => true),
   startSending: vi.fn(),
   setMuted: vi.fn(),
+  levels: vi.fn(() => ({ mine: 0, theirs: 0 })),
   onLost: vi.fn(),
   close: vi.fn(),
 };

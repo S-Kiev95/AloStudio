@@ -9,4 +9,7 @@ export const authCallback: Strings<typeof es> = {
   ssoNoToken: "アクセスリンクにトークンが含まれていません。",
   ssoFailed: "ログインできませんでした。リンクの有効期限が切れている可能性があります。",
   ssoTitle: "Postiz からのアクセス",
+  /** Read by a customer's visitor: neutral, like the chat's texts. */
+  chatTitle: "Googleで確認中",
+  chatLost: "このウィンドウを閉じて、チャットからもう一度お試しください。",
 };
