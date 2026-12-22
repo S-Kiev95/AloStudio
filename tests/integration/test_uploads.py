@@ -12,10 +12,14 @@ Two layers:
 
 from __future__ import annotations
 
+import io
 from collections.abc import AsyncIterator
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
+import av
 import httpx
+import numpy as np
 import pytest
 from httpx import ASGITransport, AsyncClient
 
@@ -118,3 +122,53 @@ async def test_presigned_put_roundtrip_live():
             presigned_put_url(key), content=b"hola desde el test"
         )
         assert put_resp.status_code == 200, put_resp.text
+
+
+def _recording(container: str, codec: str, seconds: int = 2) -> bytes:
+    """A tone, as a browser records it."""
+    out = io.BytesIO()
+    with av.open(out, mode="w", format=container) as target:
+        stream = target.add_stream(codec, rate=48_000, layout="mono")
+        tone = np.sin(np.arange(48_000 * seconds) * 2 * np.pi * 440 / 48_000)
+        frame = av.AudioFrame.from_ndarray(
+            (tone * 8_000).astype(np.int16).reshape(1, -1), format="s16", layout="mono"
+        )
+        frame.sample_rate = 48_000
+        target.mux(stream.encode(frame))
+        target.mux(stream.encode(None))
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("recorded", [("webm", "libopus"), ("ogg", "libopus"), ("mp4", "aac")])
+@pytest.mark.parametrize("extension", ["ogg", "m4a"])
+async def test_a_recording_becomes_what_the_channel_takes(
+    client, db_session, monkeypatch, recorded, extension
+):
+    owner, hdrs = await _seeded(db_session)
+    stored = AsyncMock(return_value={"key": "k", "file_url": "http://store/k"})
+    monkeypatch.setattr("app.domains.uploads.router.store_upload_blob", stored)
+    url = f"/api/v1/accounts/{owner.account.id}/uploads/voice_note"
+    files = {"file": ("nota", _recording(*recorded), "audio/webm")}
+    resp = await client.post(url, headers=hdrs, files=files, data={"extension": extension})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["file_url"] == "http://store/k"
+    sent = stored.call_args.kwargs
+    assert sent["filename"] == f"nota-de-voz.{extension}"
+    with av.open(io.BytesIO(sent["data"])) as audio:
+        stream = audio.streams.audio[0]
+        assert stream.codec_context.name == {"ogg": "opus", "m4a": "aac"}[extension]
+        assert stream.codec_context.channels == 1
+        assert audio.duration / av.time_base == pytest.approx(2, abs=0.15)
+
+
+async def test_what_is_not_a_recording_is_refused(client, db_session, monkeypatch):
+    owner, hdrs = await _seeded(db_session)
+    stored = AsyncMock()
+    monkeypatch.setattr("app.domains.uploads.router.store_upload_blob", stored)
+    url = f"/api/v1/accounts/{owner.account.id}/uploads/voice_note"
+    for data in (b"", b"hola" * 100):
+        resp = await client.post(
+            url, headers=hdrs, files={"file": ("x", data)}, data={"extension": "ogg"}
+        )
+        assert resp.status_code == 422
+    stored.assert_not_called()

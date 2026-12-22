@@ -196,6 +196,9 @@ export const conversations: Strings<typeof es> = {
     quickReplies: "빠른 답장",
     attach: "파일 첨부",
     uploadFailed: "일부 파일을 업로드하지 못했습니다. 다시 시도하세요.",
+    record: "오디오 녹음",
+    stopRecording: "녹음 종료",
+    voiceNote: "음성 메모",
     removeAttachment: "{name} 제거",
   },
   scheduled: {

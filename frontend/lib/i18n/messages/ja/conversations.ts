@@ -196,6 +196,9 @@ export const conversations: Strings<typeof es> = {
     quickReplies: "クイック返信",
     attach: "ファイルを添付",
     uploadFailed: "一部のファイルをアップロードできませんでした。もう一度お試しください。",
+    record: "音声を録音",
+    stopRecording: "録音を終了",
+    voiceNote: "ボイスメモ",
     removeAttachment: "{name} を外す",
   },
   scheduled: {

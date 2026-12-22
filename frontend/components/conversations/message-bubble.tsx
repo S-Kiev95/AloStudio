@@ -199,12 +199,21 @@ function fmtTime(s: number): string {
 
 /** WhatsApp-style voice/audio player: round play button + seek bar + time,
  *  and below it what the note says once it has been transcribed (F8). */
-function AudioAttachment({ src, transcript }: { src: string; transcript?: string }) {
+export function AudioAttachment({
+  src,
+  transcript,
+  seconds = 0,
+}: {
+  src: string;
+  transcript?: string;
+  /** Of a recording just made: Chrome's files don't say how long they are. */
+  seconds?: number;
+}) {
   const t = useT();
   const ref = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [cur, setCur] = useState(0);
-  const [dur, setDur] = useState(0);
+  const [dur, setDur] = useState(seconds);
 
   function toggle() {
     const a = ref.current;
@@ -236,7 +245,10 @@ function AudioAttachment({ src, transcript }: { src: string; transcript?: string
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
           onTimeUpdate={(e) => setCur(e.currentTarget.currentTime)}
-          onLoadedMetadata={(e) => setDur(e.currentTarget.duration)}
+          onLoadedMetadata={(e) => {
+            const { duration } = e.currentTarget;
+            setDur(Number.isFinite(duration) ? duration : seconds);
+          }}
         >
           <track kind="captions" />
         </audio>

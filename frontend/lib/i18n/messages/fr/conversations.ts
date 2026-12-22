@@ -196,6 +196,9 @@ export const conversations: Strings<typeof es> = {
     quickReplies: "Réponses rapides",
     attach: "Joindre des fichiers",
     uploadFailed: "Certains fichiers n’ont pas pu être envoyés. Réessayez.",
+    record: "Enregistrer un audio",
+    stopRecording: "Arrêter l’enregistrement",
+    voiceNote: "Note vocale",
     removeAttachment: "Retirer {name}",
   },
   scheduled: {

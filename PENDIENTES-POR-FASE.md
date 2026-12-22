@@ -3524,6 +3524,12 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   llamada sigue en otra sesión y la IA termina lo que decía. Si no se puede,
   el chat web avisa que se cortó y deja volver a llamar, sin pasar a una
   persona. Vale también para WhatsApp con Gemini; CTC no tiene este arreglo.
+- **Grabar audios en la Bandeja (2026-12-22):** micrófono al lado de enviar
+  (VoicePill de React Bits) en WhatsApp, Instagram, chat web y notas privadas,
+  hasta 4 minutos. El servidor convierte lo grabado (`uploads/audio.py`): Ogg
+  con `voice: true` para WhatsApp, M4A para el resto. En Messenger, Telegram y
+  SMS no aparece: ahí los adjuntos de una respuesta todavía no salen al
+  cliente (pendiente, y el clip no lo avisa).
 - **Casillas del código (2026-12-22):** el código del correo se escribe en
   seis casillas (CodeSlots de React Bits, rehecho en CSS para no sumarle una
   librería de animación al chat) y se verifica solo al completarlo. El correo
