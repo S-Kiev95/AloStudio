@@ -3528,6 +3528,9 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   (VoicePill de React Bits) en WhatsApp, Instagram, chat web y notas privadas,
   hasta 4 minutos. El servidor convierte lo grabado (`uploads/audio.py`): Ogg
   con `voice: true` para WhatsApp, M4A para el resto. Por SMS no aparece.
+- **Diagrama de redes en la landing (2026-12-22):** `NetworkRelay`, al lado del
+  título de Funciones: puntos que salen sin parar de la A de AloStudio hacia
+  WhatsApp, Instagram y X (AgentRelay de React Bits, sin nada para elegir).
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo
