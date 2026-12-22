@@ -94,6 +94,7 @@ export const es = {
   voiceNoMinutes: "Ya se usó el tiempo de voz de hoy. La conversación puede seguir por escrito.",
   voiceWithPerson: "Una persona del equipo sigue esta conversación por escrito.",
   voiceBusy: "No se pudo iniciar la llamada. La conversación puede seguir por escrito.",
+  voiceCut: "La llamada se cortó. Se puede volver a llamar o seguir por escrito.",
   call: "Llamada de voz",
 };
 
