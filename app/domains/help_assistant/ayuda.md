@@ -14,7 +14,7 @@ En Bandeja, la lista tiene pestañas Mías, Sin asignar y Todas, y estados Abier
 
 ## Responder un mensaje
 pantallas: bandeja
-Abrí la conversación en Bandeja y escribí en la caja de abajo. Enter envía y Shift+Enter hace una línea nueva. El clip adjunta archivos e imágenes.
+Abrí la conversación en Bandeja y escribí en la caja de abajo. Enter envía y Shift+Enter hace una línea nueva. El clip adjunta archivos e imágenes. El micrófono, al lado del botón de enviar, graba un audio: un toque empieza y otro termina, o se mantiene apretado mientras se habla; deslizando a la izquierda se cancela. Antes de enviarlo se puede escuchar o borrar. Está en WhatsApp, Instagram, el chat web y las notas privadas, hasta 4 minutos.
 
 ## Usar una respuesta rápida
 pantallas: bandeja

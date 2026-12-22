@@ -11,6 +11,7 @@ import {
   Paperclip,
   Send,
   ShoppingBag,
+  Trash2,
   X,
   Zap,
 } from "lucide-react";
@@ -44,6 +45,8 @@ import {
 } from "@/components/instagram/cards-editor";
 import { FormPicker } from "@/components/whatsapp-forms/form-picker";
 import { AiSuggestion } from "@/components/conversations/ai-suggestion";
+import { AudioAttachment } from "@/components/conversations/message-bubble";
+import { type Recording, VoiceRecorder } from "@/components/conversations/voice-recorder";
 import {
   ScheduleForm,
   ScheduledMessages,
@@ -56,18 +59,23 @@ import { Listbox } from "@/components/ui/listbox";
 import { Textarea } from "@/components/ui/textarea";
 import { WritingAssist } from "@/components/conversations/writing-assist";
 import { useCannedResponses } from "@/lib/api/canned-responses";
-import { useConversation, useSendMessage, useTypingNotice } from "@/lib/api/conversations";
+import {
+  type OutgoingAttachment,
+  useConversation,
+  useSendMessage,
+  useTypingNotice,
+} from "@/lib/api/conversations";
 import { useScheduleMessage } from "@/lib/api/scheduled-messages";
-import { uploadAttachment } from "@/lib/api/uploads";
+import { uploadAttachment, uploadVoiceNote } from "@/lib/api/uploads";
 import { useWhatsappTemplates } from "@/lib/api/whatsapp-templates";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
-type PendingAttachment = {
+type PendingAttachment = OutgoingAttachment & {
   key: string;
-  external_url: string;
-  file_type: string;
   name: string;
+  /** Recorded here: to hear it before sending it. */
+  recording?: { url: string; seconds: number };
   // Local object URL for an instant image thumbnail (revoked on remove/send).
   previewUrl?: string;
 };
@@ -75,6 +83,20 @@ type PendingAttachment = {
 // Matches the backend's NUMBER_OF_PERMITTED_ATTACHMENTS cap.
 const MAX_ATTACHMENTS = 15;
 const MAX_TEXTAREA_HEIGHT_PX = 144; // ~6 lines
+// Where a reply's audio reaches the customer; the others send only text.
+const AUDIO_CHANNELS = ["Channel::Whatsapp", "Channel::Instagram", "Channel::WebWidget"];
+
+function release(attachment: PendingAttachment) {
+  if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
+  if (attachment.recording) URL.revokeObjectURL(attachment.recording.url);
+}
+
+const toSend = ({ external_url, file_type, extension, meta }: PendingAttachment) => ({
+  external_url,
+  file_type,
+  ...(extension ? { extension } : {}),
+  ...(meta ? { meta } : {}),
+});
 
 const WHATSAPP_24H_NOTICE =
   "Pasaron 24 h desde el último mensaje del contacto. Solo podés mandar una plantilla.";
@@ -121,6 +143,10 @@ export function MessageComposer({
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState(false);
+  const [micBlocked, setMicBlocked] = useState(false);
+  /** The conversation on screen, for a recording that comes back later. */
+  const shownRef = useRef(displayId);
+  shownRef.current = displayId;
   // The AI suggestion the draft started from (shadow mode): sent along, so
   // the AI learns whether it went out as is or edited.
   const [aiReplyId, setAiReplyId] = useState<number | null>(null);
@@ -273,10 +299,30 @@ export function MessageComposer({
     setUploading(false);
   }
 
+  async function onRecorded({ blob, seconds }: Recording) {
+    setUploadError(false);
+    setUploading(true);
+    try {
+      const up = await uploadVoiceNote(accountId, blob, isWhatsapp ? "ogg" : "m4a");
+      if (shownRef.current !== displayId) return;
+      const note: PendingAttachment = {
+        ...up,
+        name: t("conversations.composer.voiceNote"),
+        key: String(keyRef.current++),
+        recording: { url: URL.createObjectURL(blob), seconds },
+      };
+      setAttachments((prev) => [...prev, note]);
+    } catch {
+      setUploadError(true);
+    } finally {
+      setUploading(false);
+    }
+  }
+
   function removeAttachment(key: string) {
     setAttachments((prev) => {
       const gone = prev.find((a) => a.key === key);
-      if (gone?.previewUrl) URL.revokeObjectURL(gone.previewUrl);
+      if (gone) release(gone);
       return prev.filter((a) => a.key !== key);
     });
   }
@@ -293,6 +339,11 @@ export function MessageComposer({
     const hasButtons = Object.keys(withButtons).length > 0;
     // Instagram shows buttons only with a text.
     if (hasButtons && !text) return;
+    // WhatsApp drops the text that goes with an audio: a recording is a
+    // message of its own, before the rest.
+    const notes = text || hasCards ? attachments.filter((a) => a.recording) : [];
+    const files = attachments.filter((a) => !notes.includes(a));
+    if (notes.length > 0) send.mutate({ isPrivate, attachments: notes.map(toSend) });
     // The thread shows it right away (and keeps it if it fails), so the box
     // is free for the next message.
     send.mutate({
@@ -301,12 +352,7 @@ export function MessageComposer({
       aiReplyId: !isPrivate && aiReplyId ? aiReplyId : undefined,
       ...withButtons,
       ...(hasCards ? { instagramCards: cardsOut } : {}),
-      attachments: attachments.length
-        ? attachments.map((a) => ({
-            external_url: a.external_url,
-            file_type: a.file_type,
-          }))
-        : undefined,
+      attachments: files.length ? files.map(toSend) : undefined,
     });
     setContent("");
     typing.stop();
@@ -314,9 +360,7 @@ export function MessageComposer({
     if (hasCards) setCards(null);
     if (!isPrivate) setAiReplyId(null);
     setPickerOpen(false);
-    attachments.forEach(
-      (a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl),
-    );
+    attachments.forEach(release);
     setAttachments([]);
     textareaRef.current?.focus();
   }
@@ -624,7 +668,21 @@ export function MessageComposer({
       {attachments.length > 0 ? (
         <div className="mb-2 flex flex-wrap gap-2">
           {attachments.map((att) =>
-            att.previewUrl ? (
+            att.recording ? (
+              <div key={att.key} className="flex max-w-full items-center gap-1">
+                <AudioAttachment src={att.recording.url} seconds={att.recording.seconds} />
+                <button
+                  type="button"
+                  onClick={() => removeAttachment(att.key)}
+                  aria-label={t("conversations.composer.removeAttachment", {
+                    name: att.name,
+                  })}
+                  className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-hover-glass hover:text-danger"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            ) : att.previewUrl ? (
               <div
                 key={att.key}
                 className="group relative h-20 w-20 overflow-hidden rounded-md border border-glass"
@@ -952,6 +1010,20 @@ export function MessageComposer({
                 <CalendarClock className="h-3.5 w-3.5" aria-hidden />
               </Button>
             ) : null}
+            {isPrivate || (AUDIO_CHANNELS.includes(channel ?? "") && !windowClosed) ? (
+              <VoiceRecorder
+                key={displayId}
+                labels={{
+                  record: t("conversations.composer.record"),
+                  stop: t("conversations.composer.stopRecording"),
+                  cancel: t("actions.cancel"),
+                }}
+                disabled={uploading || attachments.length >= MAX_ATTACHMENTS}
+                onRecorded={(recording) => void onRecorded(recording)}
+                onBlocked={() => setMicBlocked(true)}
+                onStart={() => setMicBlocked(false)}
+              />
+            ) : null}
             <Button
               type="button"
               variant={isPrivate ? "ghost" : "primary"}
@@ -978,9 +1050,11 @@ export function MessageComposer({
         ) : null}
       </div>
 
-      {uploadError ? (
+      {uploadError || micBlocked ? (
         <p role="alert" className="mt-1 text-xs text-danger">
-          {t("conversations.composer.uploadFailed")}
+          {uploadError
+            ? t("conversations.composer.uploadFailed")
+            : t("helpAssistant.problems.microphone")}
         </p>
       ) : null}
     </div>
