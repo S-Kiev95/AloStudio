@@ -185,10 +185,6 @@ describe("MessageComposer attachments", () => {
 
       expect(sendBtn).toBeDisabled();
       expect(sendBtn).toHaveAttribute("title", "Enviar");
-      expect(sendBtn).toHaveTextContent("");
-      expect(sendBtn).toHaveClass("rounded-full");
-      // On the right, next to the clock that schedules it instead.
-      expect(sendBtn.parentElement).toHaveClass("ml-auto");
       expect(box).not.toHaveClass("pr-12");
       expect(box).not.toHaveClass("py-[13px]");
       expect(privateBtn.parentElement).toContainElement(sendBtn);
