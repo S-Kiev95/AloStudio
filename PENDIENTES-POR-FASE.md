@@ -3528,6 +3528,9 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   (VoicePill de React Bits) en WhatsApp, Instagram, chat web y notas privadas,
   hasta 4 minutos. El servidor convierte lo grabado (`uploads/audio.py`): Ogg
   con `voice: true` para WhatsApp, M4A para el resto. Por SMS no aparece.
+- **Claves tapadas (2026-12-22):** el token de API y MCP, el secreto de las apps
+  OAuth y el de los bots salen tapados (KeyReveal de React Bits): se ven
+  mientras se mantiene apretado el ojo, 5 s como mucho, y se copian sin verlos.
 - **Botón de enviar de la Bandeja (2026-12-22):** el avión se pliega, espera la
   respuesta, despega y deja un tilde (FoldSend de React Bits), también en los
   correos. No traba: se puede mandar otro mensaje mientras sale el anterior.
