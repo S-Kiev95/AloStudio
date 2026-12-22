@@ -59,4 +59,17 @@ export const ja: WebChatText = {
   leave: "ログアウト",
   leaveConfirm: "ログアウトしますか?もう一度メールを確認するまで、この端末に会話は表示されません。",
   leaveNo: "キャンセル",
+
+  talk: "AIと話す",
+  voiceConnecting: "接続中…",
+  voiceOn: "AIと通話中",
+  voiceLeft: "残り時間",
+  mute: "マイクをミュート",
+  hangUp: "通話を終了",
+  voiceVerify: "音声で話すには、先にメールアドレスの確認が必要です。",
+  micBlocked: "ブラウザーでマイクが許可されていません。サイトの権限で変更できます。",
+  voiceNoMinutes: "本日の通話時間を使い切りました。引き続き文章でやり取りできます。",
+  voiceWithPerson: "担当者がこの会話に文章で対応しています。",
+  voiceBusy: "通話を開始できませんでした。引き続き文章でやり取りできます。",
+  call: "音声通話",
 };

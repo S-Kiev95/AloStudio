@@ -18,6 +18,8 @@ import { cn } from "@/lib/utils";
 
 /** The state of a call as the conversation keeps it (Chatwoot's names). */
 type CallData = {
+  /** "web": from the chat on the customer's website (F22). */
+  provider?: string;
   status?: string;
   call_direction?: "inbound" | "outbound";
   duration?: number | null;
@@ -47,6 +49,9 @@ function length(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+const incomingKey = (data: CallData) =>
+  data.provider === "web" ? "calls.bubble.incomingWeb" : "calls.bubble.incoming";
+
 /** What a call says in the conversation list. */
 export function useVoiceCallPreview(): (message: Message) => string {
   const t = useT();
@@ -56,11 +61,11 @@ export function useVoiceCallPreview(): (message: Message) => string {
     if (data.call_direction === "outbound") {
       return missed ? t("calls.bubble.notAnswered") : t("calls.bubble.outgoing");
     }
-    return missed ? t("calls.bubble.missed") : t("calls.bubble.incoming");
+    return missed ? t("calls.bubble.missed") : t(incomingKey(data));
   };
 }
 
-/** A WhatsApp call inside the conversation: ringing, on, over or missed. */
+/** A call (WhatsApp's or the website's) inside the conversation: ringing, on, over or missed. */
 export function VoiceCallMessage({ message }: { message: Message }) {
   const t = useT();
   const data = callData(message);
@@ -93,7 +98,7 @@ export function VoiceCallMessage({ message }: { message: Message }) {
         ? t("calls.bubble.inProgress")
         : ringing
           ? t("calls.bubble.ringing")
-          : t("calls.bubble.incoming");
+          : t(incomingKey(data));
     if (missed) {
       detail = status === "failed" ? t("calls.bubble.failed") : t("calls.bubble.noAnswer");
     } else if (ringing) {

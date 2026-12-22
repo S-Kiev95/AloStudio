@@ -77,6 +77,7 @@ MESSAGES: dict[str, str] = {
     "whatsapp.contact_fallback": "連絡先",
     # A WhatsApp call in a conversation (F7)
     "calls.message": "WhatsApp通話",
+    "calls.message_web": "ウェブサイトからの通話",
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "品質管理とお問い合わせへの対応",
     # Who said what, in a call's transcript
@@ -180,6 +181,7 @@ MESSAGES: dict[str, str] = {
     "calls.ai.email_not_allowed": "この受信箱ではAIが連絡先を保存できません",
     "calls.ai.transfer_live": "ただいまチームの担当者におつなぎします。そのまま少々お待ちください。",
     "calls.ai.transfer_later": "チームの担当者がこのWhatsAppでできるだけ早くご連絡します。",
+    "calls.ai.transfer_later_web": "担当者がこのチャットでできるだけ早く文章でお返事します。",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "問い合わせに回答",

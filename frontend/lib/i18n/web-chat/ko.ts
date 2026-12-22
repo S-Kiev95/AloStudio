@@ -59,4 +59,17 @@ export const ko: WebChatText = {
   leave: "로그아웃",
   leaveConfirm: "로그아웃할까요? 이메일을 다시 인증할 때까지 이 기기에 대화가 표시되지 않습니다.",
   leaveNo: "취소",
+
+  talk: "AI와 통화",
+  voiceConnecting: "연결 중…",
+  voiceOn: "AI와 통화 중",
+  voiceLeft: "남은 시간",
+  mute: "마이크 음소거",
+  hangUp: "통화 종료",
+  voiceVerify: "음성으로 대화하려면 먼저 이메일을 인증해야 합니다.",
+  micBlocked: "브라우저에서 마이크를 허용하지 않습니다. 사이트 권한에서 변경할 수 있습니다.",
+  voiceNoMinutes: "오늘의 음성 통화 시간을 모두 사용했습니다. 글로 계속 대화할 수 있습니다.",
+  voiceWithPerson: "담당자가 이 대화를 글로 이어가고 있습니다.",
+  voiceBusy: "통화를 시작하지 못했습니다. 글로 계속 대화할 수 있습니다.",
+  call: "음성 통화",
 };

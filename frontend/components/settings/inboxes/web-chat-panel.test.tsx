@@ -187,4 +187,28 @@ describe("WebChatPanel", () => {
     fireEvent.change(screen.getByLabelText("Idioma"), { target: { value: "en" } });
     await waitFor(() => expect(chat.getByText("Before we start")).toBeInTheDocument());
   });
+
+  it("lets the visitors talk to the AI and picks its voice", async () => {
+    let saved: unknown = null;
+    const voice = {
+      enabled: false,
+      ai_voice: "Kore",
+      ai_voices: ["Kore", "Puck"],
+      ai_available: true,
+      ai_answers: true,
+      visitor_seconds: 180,
+    };
+    server.use(
+      http.get("*/calls/web_settings/4", () => HttpResponse.json(voice)),
+      http.put("*/calls/web_settings/4", async ({ request }) => {
+        saved = await request.json();
+        return HttpResponse.json({ ...voice, ...(saved as object) });
+      }),
+    );
+    show();
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Dejar que hablen por voz/ }));
+    await waitFor(() => expect(saved).toEqual({ enabled: true }));
+    fireEvent.change(await screen.findByLabelText("Voz"), { target: { value: "Puck" } });
+    await waitFor(() => expect(saved).toEqual({ enabled: true, ai_voice: "Puck" }));
+  });
 });

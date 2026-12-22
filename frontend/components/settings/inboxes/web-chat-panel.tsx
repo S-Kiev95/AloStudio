@@ -4,6 +4,7 @@ import { Check, Copy, ExternalLink, MessageCircle } from "lucide-react";
 import Link from "next/link";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
+import { WebVoiceCard } from "@/components/calls/web-voice-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,7 @@ export function WebChatPanel({ accountId, inbox }: { accountId: string; inbox: I
       <InstallCard script={inbox.web_widget_script ?? ""} token={inbox.website_token ?? ""} />
       {/* Another inbox starts from its own settings, not from this draft. */}
       <LookCard key={inbox.id} accountId={accountId} inbox={inbox} />
+      <WebVoiceCard accountId={accountId} inboxId={inbox.id} />
     </>
   );
 }
@@ -449,6 +451,7 @@ function LookCard({ accountId, inbox }: { accountId: string; inbox: InboxDetail 
                   color: colorOk ? draft.color : (saved.widget_color ?? ""),
                   greeting: draft.greeting.trim(),
                   ai: false,
+                  voice_seconds: 0,
                   closed: false,
                   closed_message: draft.away.trim(),
                   fields: ASKABLE_NAMES.filter((name) => draft.ask[name] !== "no").map((name) => ({

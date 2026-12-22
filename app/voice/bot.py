@@ -41,6 +41,7 @@ from pipecat.frames.frames import (
     ErrorFrame,
     InterimTranscriptionFrame,
     LLMFullResponseStartFrame,
+    LLMMessagesAppendFrame,
     LLMRunFrame,
     MetricsFrame,
     ProposedUserStoppedSpeakingFrame,
@@ -110,6 +111,14 @@ FILLER_QUIET_SECONDS = 3.0
 FIRST_WORD_MAX_SECONDS = 15.0
 ANSWER_MAX_SECONDS = 8.0
 AI_DOWN = "La IA de voz dejó de responder durante la llamada."
+# A call with a time limit (the website's chat): how long before its end the
+# AI is told to say goodbye, and how long the browser has to connect.
+WRAP_UP_SECONDS = 25.0
+CONNECT_MAX_SECONDS = 20.0
+TIME_IS_UP = (
+    "(Se termina el tiempo de la llamada. Decile ahora a la persona, en una sola frase, que se "
+    "terminó el tiempo para hablar, que puede seguir por escrito en este mismo chat, y chau.)"
+)
 META_URL = META_REALTIME_WS_URL
 
 HANDOFF = FunctionSchema(
@@ -502,8 +511,11 @@ async def start_call(
     tools: list[dict[str, Any]] | None = None,
     can_hand_off: bool = True,
     helper: str = "",
+    web: bool = False,
+    max_seconds: int | None = None,
 ) -> VoiceCall:
-    """Answer Meta's offer and start talking once the audio connects."""
+    """Answer Meta's offer (or a visitor's browser's, ``web``) and start
+    talking once the audio connects."""
     connection = SmallWebRTCConnection(ICE_SERVERS)
     await connection.initialize(sdp=sdp_offer, type="offer")
     answer = connection.get_answer() or {}
@@ -576,7 +588,7 @@ async def start_call(
             {
                 "ok": bool(done),
                 "pase_en_vivo": live,
-                "decile_al_cliente": calls_voice.handoff_words(live),
+                "decile_al_cliente": calls_voice.handoff_words(live, web=web),
             }
         )
         if live:
@@ -677,6 +689,36 @@ async def start_call(
         await _in_session(calls_voice.ai_hangup, provider_call_id=provider_call_id)
         await call.stop()
 
+    async def time_limit(seconds: int) -> None:
+        """The call ends at ``seconds`` whatever is being said; a little
+        before, the AI is told to say goodbye."""
+        ends_at = time.monotonic() + seconds
+        # With little time left, the greeting goes first.
+        await asyncio.sleep(seconds - min(WRAP_UP_SECONDS, seconds / 3))
+        if not (call.done or call.hanging_up):
+            await worker.queue_frames(
+                [
+                    # An instruction: Muse refuses a user's turn in writing.
+                    LLMMessagesAppendFrame(
+                        messages=[{"role": "developer", "content": TIME_IS_UP}], run_llm=True
+                    )
+                ]
+            )
+        await asyncio.sleep(max(0.0, ends_at - time.monotonic()))
+        if call.done:
+            return
+        log.info("voice.time_limit provider_call_id=%s", provider_call_id)
+        call.hanging_up = True
+        await _in_session(calls_voice.ai_hangup, provider_call_id=provider_call_id)
+        await call.stop()
+
+    async def connect_limit() -> None:
+        """A browser that never connects (a network that blocks it) doesn't
+        keep the line taken."""
+        await asyncio.sleep(CONNECT_MAX_SECONDS)
+        if notes.connected_at is None and not call.done:
+            await call.stop()
+
     async def hangup(params: FunctionCallParams) -> None:
         await params.result_callback({"ok": True})
         call.spawn(hang_up(wait=True))
@@ -734,6 +776,8 @@ async def start_call(
     async def _connected(_transport: Any, _client: Any) -> None:
         notes.connected_at = time.monotonic()
         call.spawn(watch_goodbye())
+        if max_seconds:
+            call.spawn(time_limit(max_seconds))
         if opening_delay:
             # Meta is reading its recording notice to both sides.
             await asyncio.sleep(opening_delay)
@@ -794,4 +838,6 @@ async def start_call(
                 await call.stop()
 
     call.runner_task = asyncio.create_task(run())
+    if web:
+        call.spawn(connect_limit())
     return call

@@ -21,6 +21,7 @@ Endpoints:
   * ``GET  /conversations``, ``POST /conversations/{update_last_seen,
     toggle_typing,toggle_status}``
   * ``GET`` / ``POST /messages``, ``POST /uploads``
+  * ``POST /calls``, ``POST /calls/end`` — talking to the AI
   * ``GET  /campaigns``, ``POST /events``
 
 Anchors:
@@ -42,6 +43,7 @@ from app.core.errors import ChatwootHTTPException
 from app.core.i18n import normalize_locale
 from app.core.throttle import allow_widget, allow_widget_code, client_address
 from app.domains.accounts.models import Account
+from app.domains.calls import voice as calls_voice
 from app.domains.campaigns.builder import build_campaign_conversation
 from app.domains.campaigns.models import CAMPAIGN_TYPE_ONGOING, Campaign
 from app.domains.contacts.models import ContactInbox
@@ -70,6 +72,7 @@ from app.domains.conversations.service import (
     toggle_status,
 )
 from app.domains.uploads.service import store_upload_blob
+from app.domains.web_widget import voice as web_voice
 from app.domains.web_widget.deps import (
     WidgetContext,
     widget_context,
@@ -490,6 +493,61 @@ async def widget_messages_create(
         **present_visitor_message(msg, echo_id=echo_id),
         "conversation": present_visitor_conversation(conv),
     }
+
+
+@router.post("/calls")
+async def widget_call_start(
+    payload: dict[str, Any],
+    request: Request,
+    ctx: Annotated[WidgetContext, Depends(widget_context_required)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """The visitor talks to the AI: their browser's WebRTC offer (``sdp``,
+    whole) in, ours out, with how long they have. Only with their email
+    verified. Nothing is written if the AI can't take it."""
+    assert ctx.contact is not None and ctx.contact_inbox is not None
+    _refuse_blocked(ctx)
+    if not ctx.contact_inbox.hmac_verified:
+        raise ChatwootHTTPException(
+            status_code=403, detail={"message": "not_verified", "code": "not_verified"}
+        )
+    sdp = payload.get("sdp")
+    if not isinstance(sdp, str) or not 10 <= len(sdp) <= 20000:
+        raise ChatwootHTTPException(status_code=422, detail={"message": "sdp: invalid"})
+    await _count(request, ctx, "call")
+    conv = await _last_conversation_for(session, ctx)
+    call, answer, seconds = await web_voice.start(
+        session, inbox=ctx.inbox, contact=ctx.contact, conversation=conv, sdp=sdp
+    )
+    try:
+        if conv is None:
+            page = page_address(payload.get("referer_url"))
+            conv = await create_conversation(
+                session,
+                contact_inbox=ctx.contact_inbox,
+                params=ConversationBuilderParams(
+                    additional_attributes={"referer": page} if page else None
+                ),
+            )
+        saved = await web_voice.keep(
+            session, call=call, contact=ctx.contact, conversation=conv
+        )
+    except Exception:
+        # The AI is already waiting for them, for a call that isn't there.
+        await calls_voice.end_ai_call(call.provider_call_id)
+        raise
+    return {"sdp_answer": answer, "seconds": seconds, "message_id": saved.message_id}
+
+
+@router.post("/calls/end")
+async def widget_call_end(
+    ctx: Annotated[WidgetContext, Depends(widget_context_required)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """The visitor hung up, or closed the page."""
+    assert ctx.contact is not None and ctx.contact.id is not None
+    await web_voice.hang_up(session, ctx.contact.id)
+    return {"status": "ok"}
 
 
 @router.post("/uploads")

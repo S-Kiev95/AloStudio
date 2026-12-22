@@ -20,6 +20,9 @@ export type ChatSettings = {
   greeting: string;
   /** An AI answers right now. */
   ai: boolean;
+  /** How long a visitor with a verified email can talk to it a day; 0, not
+   *  at all. */
+  voice_seconds: number;
   closed: boolean;
   closed_message: string;
   fields: ChatField[];

@@ -263,6 +263,42 @@ export function useSaveCallSettings(accountId: string, inboxId: number) {
   });
 }
 
+/** Whether a website's chat lets its visitors talk to its AI (admins, F22). */
+export type WebVoice = {
+  enabled: boolean;
+  ai_voice: string;
+  ai_voices: string[];
+  /** The installation has the voice AI set up. */
+  ai_available: boolean;
+  /** An AI answers this chat right now. */
+  ai_answers: boolean;
+  /** What each visitor can talk in a day. */
+  visitor_seconds: number;
+};
+
+const webVoiceKey = (accountId: string, inboxId: number) =>
+  ["calls", accountId, "web-settings", inboxId] as const;
+
+export function useWebVoice(accountId: string, inboxId: number) {
+  return useQuery({
+    queryKey: webVoiceKey(accountId, inboxId),
+    queryFn: () => apiFetch<WebVoice>(`${base(accountId)}/web_settings/${inboxId}`),
+    retry: false,
+  });
+}
+
+export function useSaveWebVoice(accountId: string, inboxId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { enabled: boolean; ai_voice?: string }) =>
+      apiFetch<WebVoice>(`${base(accountId)}/web_settings/${inboxId}`, {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
+    onSuccess: (saved) => qc.setQueryData(webVoiceKey(accountId, inboxId), saved),
+  });
+}
+
 /** Send Meta the template for asking permission after 24 hours. */
 export function useCreatePermissionTemplate(accountId: string, inboxId: number) {
   const qc = useQueryClient();

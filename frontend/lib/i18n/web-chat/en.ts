@@ -59,4 +59,17 @@ export const en: WebChatText = {
   leave: "Sign out",
   leaveConfirm: "Sign out? This device won't show the conversation until you verify your email again.",
   leaveNo: "Stay",
+
+  talk: "Talk to the AI",
+  voiceConnecting: "Connecting…",
+  voiceOn: "Talking to the AI",
+  voiceLeft: "Time left",
+  mute: "Mute the microphone",
+  hangUp: "End the call",
+  voiceVerify: "To talk by voice, verify your email first.",
+  micBlocked: "The browser doesn't allow the microphone. You can change it in the site's permissions.",
+  voiceNoMinutes: "Today's voice time has been used up. You can keep writing here.",
+  voiceWithPerson: "Someone on the team is following this conversation in writing.",
+  voiceBusy: "The call couldn't start. You can keep writing here.",
+  call: "Voice call",
 };

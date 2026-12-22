@@ -91,7 +91,7 @@ export function Thread({
                 }
                 files={message.attachments}
               >
-                {message.content}
+                {message.call ? callLine(message.call, text) : message.content}
               </Bubble>
             </Fragment>
           );
@@ -262,6 +262,12 @@ function Linked({ text }: { text: string }) {
       part
     ),
   );
+}
+
+/** «Voice call · 1:05». */
+function callLine({ seconds }: NonNullable<ChatMessage["call"]>, text: WebChatText): string {
+  if (!seconds) return text.call;
+  return `${text.call} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** Who it says: somebody without a name speaks for the business. */
