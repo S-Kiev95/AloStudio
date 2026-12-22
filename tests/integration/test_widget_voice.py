@@ -26,7 +26,7 @@ from app.domains.calls.models import (
     Call,
     CallInboxSettings,
 )
-from app.domains.contacts.models import ContactInbox
+from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.conversations.listeners import wait_for_pending_broadcasts
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_OPEN,
@@ -285,6 +285,26 @@ async def test_the_handoff_goes_on_in_writing(client, db_session, chat):
     conv = await db_session.get(Conversation, call.conversation_id)
     await db_session.refresh(conv)
     assert conv.status == CONVERSATION_STATUS_OPEN
+
+
+@respx.mock
+async def test_it_does_not_ask_again_for_the_verified_email(client, db_session, chat):
+    contact = await db_session.get(Contact, chat["visitor"].contact_id)
+    contact.name, contact.email = "Ana", "ana@example.com"
+    db_session.add(contact)
+    await db_session.flush()
+    route = _mock_voice()
+    await _post(client, chat, "calls", sdp=OFFER)
+    told = json.loads(route.calls.last.request.content)["instructions"]
+    assert "Ya verificó su email" in told and "puede estar mal" not in told
+    assert "ana@example.com" not in told
+    # What was heard doesn't become a note against the verified one.
+    [call] = await _calls(db_session, chat)
+    before = len((await db_session.exec(select(Message))).all())
+    assert not await calls_voice.save_confirmed_email(
+        db_session, provider_call_id=call.provider_call_id, email="bana@example.com"
+    )
+    assert len((await db_session.exec(select(Message))).all()) == before
 
 
 async def test_the_window_knows_whether_it_can_offer_it(client, db_session, chat):
