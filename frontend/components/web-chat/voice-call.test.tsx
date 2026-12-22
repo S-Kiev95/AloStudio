@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MicrophoneBlocked, placeCall } from "@/components/calls/call-audio";
@@ -83,7 +83,11 @@ function window_(view: Partial<ChatView> = {}, settings: Partial<ChatSettings> =
   );
 }
 
-const talk = () => fireEvent.click(screen.getByRole("button", { name: es.talk }));
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const talk = () => {
+  press(es.talk);
+  press(es.voiceStart);
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -137,21 +141,44 @@ describe("hablar con la IA desde el chat", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(said);
   });
 
-  it("asks for nothing of the server without a microphone", async () => {
-    vi.mocked(placeCall).mockRejectedValueOnce(new MicrophoneBlocked());
+  it("says how to allow the microphone, and tries again", async () => {
+    vi.mocked(placeCall)
+      .mockRejectedValueOnce(new MicrophoneBlocked())
+      .mockRejectedValueOnce(new MicrophoneBlocked(true));
     render(window_());
     talk();
     expect(await screen.findByRole("alert")).toHaveTextContent(es.micBlocked);
+    press(es.retry);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(es.micMissing));
     expect(voice.start).not.toHaveBeenCalled();
     expect(voice.end).not.toHaveBeenCalled();
+    press(es.retry);
+    await screen.findByText(es.voiceOn);
   });
 
-  it("asks to verify the email first", async () => {
+  it("asks to verify the email first, and then goes on to the call", async () => {
     render(window_({ verified: false }));
-    talk();
-    await act(async () => {});
+    press(es.talk);
     expect(screen.getByRole("status")).toHaveTextContent(es.voiceVerify);
+    fireEvent.change(screen.getByLabelText(es.email), { target: { value: "ana@example.com" } });
+    press(es.codeSend);
+    fireEvent.change(await screen.findByLabelText(es.code), { target: { value: "123456" } });
+    press(es.codeConfirm);
+    expect(await screen.findByRole("button", { name: es.voiceStart })).toBeInTheDocument();
+    // The microphone, only when they say so.
     expect(placeCall).not.toHaveBeenCalled();
+  });
+
+  it("moves next to the writing once the conversation has started", () => {
+    const { rerender } = render(window_({ verified: false }));
+    expect(screen.getByRole("button", { name: es.talk })).toHaveAccessibleDescription(
+      `${es.voiceFor.replace("{minutes}", "3")} ${es.voiceFirst}`,
+    );
+    rerender(window_({ verified: false, messages: [callMessage("completed", 42)] }));
+    expect(screen.getByRole("button", { name: es.talk })).not.toHaveAccessibleDescription(
+      new RegExp(es.voiceFirst),
+    );
+    expect(screen.getByRole("button", { name: es.verify })).toBeInTheDocument();
   });
 
   it("is not offered when it is off or a person has the chat", () => {

@@ -24,6 +24,7 @@
   --fg: #1a1e24;
   --muted: #5a636e;
   --danger: #b42318;
+  --ok: #13795b;
 
   color-scheme: light;
   display: flex;
@@ -44,6 +45,7 @@
   --fg: #eceef1;
   --muted: #a3abb6;
   --danger: #ff9b8f;
+    --ok: #5fd3a8;
 
   color-scheme: dark;
 }
@@ -56,6 +58,7 @@
     --fg: #eceef1;
     --muted: #a3abb6;
     --danger: #ff9b8f;
+    --ok: #5fd3a8;
 
     color-scheme: dark;
   }
@@ -396,8 +399,20 @@
 }
 
 .introTitle {
-  font-size: 15px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 17px;
   font-weight: 600;
+  line-height: 1.3;
+}
+
+.step {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .introHint {
@@ -411,10 +426,29 @@
   margin: 0;
 }
 
-.intro > .link {
-  align-self: center;
-  min-height: 32px;
+.quiet {
+  flex: none;
+  min-height: 40px;
+  margin-top: -4px;
+  border-radius: 20px;
+  color: var(--muted);
   font-size: 14px;
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .quiet:hover {
+    background: var(--canvas);
+    color: var(--fg);
+  }
+}
+
+.input.codeInput {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  text-align: center;
 }
 
 .start[aria-disabled="true"] {
@@ -444,7 +478,11 @@
 }
 
 .start {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: 46px;
   margin-top: 2px;
   border-radius: 23px;
@@ -497,6 +535,7 @@
 }
 
 .attach,
+.talk,
 .send {
   display: grid;
   flex: none;
@@ -516,6 +555,22 @@
   }
 }
 
+/* The customer's color, soft: it is there to be seen, but writing is first. */
+.talk {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--fg);
+}
+
+@media (hover: hover) {
+  .talk:hover {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+}
+
+.box .send {
+  margin-left: 4px;
+}
+
 .send {
   background: var(--accent);
   color: var(--ink);
@@ -530,6 +585,9 @@
 
 .problem {
   margin-bottom: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
   color: var(--danger);
   font-size: 13.5px;
   overflow-wrap: anywhere;
@@ -574,28 +632,77 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  padding: 14px 12px 14px 18px;
+  gap: 10px;
+  padding: 16px;
   border-top: 1px solid var(--line);
+}
+
+.callMark {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+}
+
+/* The line is open: what they say is being heard. */
+.callMark[data-live]::before {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  content: "";
+  animation: heard 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes heard {
+  from {
+    opacity: 0.7;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .callMark[data-live]::before {
+    animation: none;
+    opacity: 0;
+  }
 }
 
 .callState {
   flex: 1;
   min-width: 0;
   font-weight: 600;
+  line-height: 1.35;
 }
 
 .callClock {
-  margin-right: 4px;
   color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
-.call .attach {
-  color: var(--fg);
+.muteCall {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
 }
 
-.call .attach[aria-pressed="true"] {
+.muteCall[aria-pressed="true"] {
+  border-color: transparent;
   background: var(--fg);
   color: var(--surface);
 }
@@ -611,6 +718,72 @@
   color: #fff;
 }
 
+/* --- What they can do, when they have just arrived ----------------------- */
+.choices {
+  overflow: hidden;
+  margin-top: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.option + .option {
+  border-top: 1px solid var(--line);
+}
+
+.option > svg {
+  color: var(--muted);
+}
+
+.window .option:focus-visible {
+  border-radius: 15px;
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .option:hover {
+    background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  }
+}
+
+.optionIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.optionText {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.optionText strong {
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+}
+
 /* --- Below -------------------------------------------------------------- */
 .footer {
   display: flex;
@@ -618,20 +791,49 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 2px 16px;
-  padding: 0 18px 8px;
+  gap: 8px;
+  padding: 0 12px 10px;
   color: var(--muted);
   font-size: 12.5px;
 }
 
-.footer .link {
-  min-height: 28px;
-  color: inherit;
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 18px;
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 500;
 }
 
-/* Its own line, so the links don't move when there is one more. */
+.verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding-left: 4px;
+  color: var(--fg);
+  font-size: 13.5px;
+}
+
+.verified svg {
+  color: var(--ok);
+}
+
+.verified .link {
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--muted);
+}
+
+/* Its own line, so the buttons don't move when there is one more. */
 .footer .wide {
   flex: 1 0 100%;
+  text-align: center;
 }
 
 /* On its side even when it is alone. */
@@ -643,13 +845,13 @@
   .footer .link:hover {
     color: var(--fg);
   }
+
+  .action:hover {
+    background: var(--canvas);
+  }
 }
 
 .choice {
   display: flex;
-  gap: 16px;
-}
-
-.choice .link {
-  color: var(--fg);
+  gap: 8px;
 }

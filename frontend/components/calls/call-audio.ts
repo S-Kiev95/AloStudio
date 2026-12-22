@@ -12,7 +12,8 @@ const ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 const GATHER_TIMEOUT_MS = 3000;
 
 export class MicrophoneBlocked extends Error {
-  constructor() {
+  /** `missing`: the device has none, there is nothing to allow. */
+  constructor(readonly missing = false) {
     super("microphone");
     this.name = "MicrophoneBlocked";
   }
@@ -66,8 +67,8 @@ async function openLine(speaker: HTMLAudioElement): Promise<Line> {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
-  } catch {
-    throw new MicrophoneBlocked();
+  } catch (error) {
+    throw new MicrophoneBlocked(error instanceof DOMException && error.name === "NotFoundError");
   }
   const mic = stream.getAudioTracks()[0];
   if (mic) mic.enabled = false;
