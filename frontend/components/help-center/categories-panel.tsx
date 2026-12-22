@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type Category,
   type CategoryInput,
@@ -93,9 +94,11 @@ export function CategoriesPanel({
         {isLoading ? (
           <p className="p-6 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-6 text-center text-sm text-danger">
-            {t("helpCenter.categoriesLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-6 text-center"
+            message={t("helpCenter.categoriesLoadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-6 text-center text-sm text-fg-muted">
             {t("helpCenter.noCategories")}

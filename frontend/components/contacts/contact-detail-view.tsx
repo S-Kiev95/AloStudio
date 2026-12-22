@@ -13,6 +13,7 @@ import { ContactOpportunitiesCard } from "@/components/crm/contact-opportunities
 import { ContactStatementCard } from "@/components/crm/contact-statement-card";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContactDocumentsPanel } from "@/components/knowledge/contact-documents-panel";
 import { ContactStage } from "@/components/lifecycle/contact-stage";
@@ -75,9 +76,11 @@ export function ContactDetailView({
       {isLoading ? (
         <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError || !contact ? (
-        <p role="alert" className="p-8 text-center text-sm text-danger">
-          {t("conversations.contact.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-center p-8 text-center"
+          message={t("conversations.contact.loadFailed")}
+        />
       ) : (
         <>
           <div className="flex items-center gap-3">

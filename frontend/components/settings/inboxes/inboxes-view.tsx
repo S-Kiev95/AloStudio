@@ -21,6 +21,7 @@ import {
   WhatsApp,
 } from "@/components/ui/brand-icons";
 import { buttonVariants } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   channelLabel,
   type Inbox,
@@ -65,9 +66,11 @@ export function InboxesView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsHours.inboxesLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsHours.inboxesLoadFailed")}
+          />
         ) : (inboxes?.length ?? 0) === 0 ? (
           <div className="p-8 text-center">
             <p className="text-sm text-fg-muted">{t("settingsInboxes.empty")}</p>

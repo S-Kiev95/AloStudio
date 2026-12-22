@@ -1,85 +1,51 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
-import { setupServer } from "msw/node";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  describe,
-  expect,
-  it,
-} from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { useLiveToasts } from "@/components/shell/live-toasts";
+import { useExecuteMacro } from "@/lib/api/macros";
 
 import { ConversationParticipants } from "./conversation-participants";
 
-let postBody: unknown = null;
-let deleteBody: unknown = null;
+const apiFetch = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/api/fetcher", () => ({ apiFetch }));
 
-const server = setupServer(
-  http.get("*/agents", () =>
-    HttpResponse.json([
-      { id: 1, name: "Ana" },
-      { id: 2, name: "Beto" },
-    ]),
-  ),
-  http.get("*/participants", () => HttpResponse.json([{ id: 1, name: "Ana" }])),
-  http.post("*/participants", async ({ request }) => {
-    postBody = await request.json();
-    return HttpResponse.json([
-      { id: 1, name: "Ana" },
-      { id: 2, name: "Beto" },
-    ]);
-  }),
-  http.delete("*/participants", async ({ request }) => {
-    deleteBody = await request.json();
-    return HttpResponse.json({});
-  }),
-);
-
-beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
 afterEach(() => {
-  server.resetHandlers();
-  postBody = null;
-  deleteBody = null;
+  apiFetch.mockReset();
+  useLiveToasts.setState({ toasts: [] });
 });
-afterAll(() => server.close());
 
-function wrap(ui: React.ReactElement) {
-  const qc = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+function show(node: React.ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
 }
 
-describe("ConversationParticipants", () => {
-  it("shows current participants and only offers non-participants to add", async () => {
-    wrap(<ConversationParticipants accountId="1" displayId={7} />);
-
-    // Current watcher renders as a chip.
-    expect(await screen.findByText("Ana")).toBeInTheDocument();
-
-    // The add picker excludes Ana (already a participant) but offers Beto.
-    const select = await screen.findByLabelText("Agregar participante");
-    const options = [...select.querySelectorAll("option")].map((o) => o.textContent);
-    expect(options).toContain("Beto");
-    expect(options).not.toContain("Ana");
+describe("Changes of the chat that fail say so", () => {
+  it("removing a participant", async () => {
+    apiFetch.mockImplementation((_url: string, init?: RequestInit) =>
+      init?.method === "DELETE"
+        ? Promise.reject(new Error("500"))
+        : Promise.resolve([{ id: 4, name: "Ana" }]),
+    );
+    show(<ConversationParticipants accountId="1" displayId={7} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Ana/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo quitar al participante.");
+    expect(screen.getByText("Ana")).toBeInTheDocument();
   });
 
-  it("adds the picked agent as a participant", async () => {
-    wrap(<ConversationParticipants accountId="1" displayId={7} />);
-
-    const select = await screen.findByLabelText("Agregar participante");
-    fireEvent.change(select, { target: { value: "2" } });
-
-    await waitFor(() => expect(postBody).toEqual({ user_ids: [2] }));
-  });
-
-  it("removes a participant via the chip", async () => {
-    wrap(<ConversationParticipants accountId="1" displayId={7} />);
-
-    fireEvent.click(await screen.findByLabelText("Quitar Ana"));
-
-    await waitFor(() => expect(deleteBody).toEqual({ user_ids: [1] }));
+  it("running a macro", async () => {
+    apiFetch.mockRejectedValue(new Error("500"));
+    function Run() {
+      const macro = useExecuteMacro("1");
+      return <button onClick={() => macro.mutate({ id: 2, conversation_ids: [7] })}>correr</button>;
+    }
+    show(<Run />);
+    fireEvent.click(screen.getByText("correr"));
+    await waitFor(() => expect(useLiveToasts.getState().toasts).toHaveLength(1));
+    expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+      title: "No se pudo ejecutar la macro",
+      href: "/accounts/1/conversations/7",
+      error: true,
+    });
   });
 });

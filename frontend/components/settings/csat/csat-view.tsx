@@ -10,6 +10,7 @@ import {
   HorizontalBarList,
   KpiCard,
 } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type CsatMetrics,
@@ -72,9 +73,11 @@ export function CsatView({ accountId }: { accountId: string }) {
       {metrics.isLoading ? (
         <p className="text-sm text-fg-muted">{t("reports.loadingMetrics")}</p>
       ) : metrics.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("settingsCsat.metricsFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("settingsCsat.metricsFailed")}
+        />
       ) : metrics.data ? (
         <>
           <MetricsCards data={metrics.data} />
@@ -103,9 +106,11 @@ export function CsatView({ accountId }: { accountId: string }) {
           {responses.isLoading ? (
             <p className="py-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
           ) : responses.isError ? (
-            <p role="alert" className="py-8 text-center text-sm text-danger">
-              {t("settingsCsat.responsesFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center py-8 text-center"
+              message={t("settingsCsat.responsesFailed")}
+            />
           ) : (responses.data?.length ?? 0) === 0 ? (
             <p className="py-8 text-center text-sm text-fg-muted">
               {t("settingsCsat.noResponses")}

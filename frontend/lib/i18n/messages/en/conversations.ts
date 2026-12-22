@@ -48,6 +48,9 @@ export const conversations: Strings<typeof es> = {
     labels: "Couldn't change the labels",
     assignee: "Couldn't change the assignee",
     team: "Couldn't change the team",
+    macro: "Couldn't run the macro",
+    macroHint: "Some steps may have been applied. Check the conversation and try again.",
+    message: "Couldn't delete the message",
     where: "{name}: left as it was. Try again.",
     fallback: "Conversation #{id}",
     bulk: "Couldn't complete the change",
@@ -162,6 +165,7 @@ export const conversations: Strings<typeof es> = {
   },
   participants: {
     addFailed: "Couldn't add.",
+    removeFailed: "Couldn't remove the participant.",
     title: "Participants",
     none: "No one is following this conversation.",
     add: "Add participant",

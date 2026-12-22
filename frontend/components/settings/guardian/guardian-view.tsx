@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { ApiError } from "@/lib/api/errors";
 import {
   type GuardianAction,
@@ -63,12 +64,12 @@ export function GuardianView() {
     return <p className="text-sm text-fg-muted">{t("common.loading")}</p>;
   }
   if (reports.isError) {
-    return (
+    return reports.error instanceof ApiError && reports.error.status === 401 ? (
       <p role="alert" className="text-sm text-danger">
-        {reports.error instanceof ApiError && reports.error.status === 401
-          ? t("guardian.operatorOnly")
-          : t("guardian.loadFailed")}
+        {t("guardian.operatorOnly")}
       </p>
+    ) : (
+      <ErrorState bare className="items-start" message={t("guardian.loadFailed")} />
     );
   }
 

@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { SurveyStatsView, useSurveyFilters } from "@/components/survey-stats/survey-stats-view";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import {
@@ -80,9 +81,11 @@ export function PollsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("polls.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("polls.loadFailed")}
+          />
         ) : (data ?? []).length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("polls.empty")}</p>
         ) : (
@@ -160,9 +163,11 @@ function PollReportView({
       {isLoading ? (
         <p className="text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError || !data ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("polls.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("polls.loadFailed")}
+        />
       ) : (
         <>
           <PageHeader

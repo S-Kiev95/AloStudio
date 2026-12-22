@@ -7,6 +7,7 @@ import { formatMoney } from "@/components/crm/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UsageMeter } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { ApiError } from "@/lib/api/errors";
 import {
   type BillingStatus,
@@ -76,9 +77,11 @@ export function BillingView({ accountId }: { accountId: string }) {
       {installation.isLoading || status.isLoading ? (
         <p className="text-sm text-fg-muted">{t("common.loading")}</p>
       ) : status.isError || !status.data ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("billing.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("billing.loadFailed")}
+        />
       ) : (
         <StatusCard
           accountId={accountId}

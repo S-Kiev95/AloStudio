@@ -4,6 +4,7 @@ import { AppWindow } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type OAuthAuthorization,
   useOAuthAuthorizations,
@@ -27,9 +28,11 @@ export function ApprovedApps({ accountId }: { accountId: string }) {
       {isLoading ? (
         <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError ? (
-        <p role="alert" className="p-8 text-center text-sm text-danger">
-          {t("settingsOauth.approvedLoadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-center p-8 text-center"
+          message={t("settingsOauth.approvedLoadFailed")}
+        />
       ) : (data?.length ?? 0) === 0 ? (
         <p className="p-8 text-center text-sm text-fg-muted">
           {t("settingsOauth.noneApproved")}

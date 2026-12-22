@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   NOTIFICATION_TYPES,
   type NotificationType,
@@ -99,9 +100,11 @@ export function NotificationsSettingsView({
           {settings.isLoading ? (
             <p className="text-sm text-fg-muted">{t("common.loading")}</p>
           ) : settings.isError ? (
-            <p role="alert" className="text-sm text-danger">
-              {t("settingsNotif.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-start"
+              message={t("settingsNotif.loadFailed")}
+            />
           ) : (
             <div className="space-y-4">
               {error ? (

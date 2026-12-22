@@ -4,6 +4,7 @@ import { Plus, UserMinus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { useAgents } from "@/lib/api/account";
 import { useInboxMembers, useSetInboxMembers } from "@/lib/api/inboxes";
 import { useT } from "@/lib/i18n/provider";
@@ -136,9 +137,11 @@ export function InboxMembersPanel({
       {members.isLoading ? (
         <p className="text-sm text-fg-muted">{t("settingsInboxes.loadingAgents")}</p>
       ) : members.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("settingsAgents.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("settingsAgents.loadFailed")}
+        />
       ) : (members.data?.length ?? 0) === 0 ? (
         <p className="text-sm text-fg-muted">
           {t("settingsInboxes.noMembers")}

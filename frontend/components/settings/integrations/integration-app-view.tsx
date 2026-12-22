@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { selectClassName } from "@/components/ui/select";
 import { useInboxes } from "@/lib/api/inboxes";
@@ -43,9 +44,11 @@ export function IntegrationAppView({
       {isLoading ? (
         <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError || !app ? (
-        <p role="alert" className="p-8 text-center text-sm text-danger">
-          {t("settingsIntegrations.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-center p-8 text-center"
+          message={t("settingsIntegrations.loadFailed")}
+        />
       ) : (
         <>
           <Card>

@@ -3763,11 +3763,17 @@ nombre o el correo: antes había que recargar.
     `~/backups/alostudio-antes-arreglos-panel-20261221-0426.dump`.
   - **Decidido por el dueño (2026-12-21):** el menú escondido y el fondo
     animado quedan como están, también en las pantallas de trabajo.
-  - **Falta:** errores sin «Reintentar»; cortes y botones chicos en el celular;
-    el menú no marca Reclamos, Presupuestos, Cobranzas, Encuestas, Formularios
-    ni Sorteos; foco del menú con «reducir movimiento»; textos naranjas y
-    números del menú con poco contraste; macros y participantes que fallan sin
-    aviso; editor de plantillas de correo, que se sale 16 px en el celular.
+  - **Detalles del panel (2026-12-22, rama `fix/detalles-panel`; develop y
+    staging, CTC no):** todos los errores de carga tienen «Reintentar»
+    (`ErrorState` vuelve a pedir solo lo que falló); el menú marca Reclamos,
+    Presupuestos, Cobranzas, Encuestas, Formularios y Sorteos; el foco entra al
+    menú con «reducir movimiento» y no se escapa a la página tapada; naranjas y
+    números del menú con contraste AA (con prueba); avisan si fallan una macro,
+    quitar un participante o eliminar un mensaje. En el celular: título,
+    reclamos, pestañas y plantillas de correo sin cortes, botones más grandes,
+    y Calendario y Agenda abren en el día.
+  - **Falta (menor):** en iPhone, los campos con letra chica agrandan la
+    página al tocarlos; en el celular los filtros de la Bandeja ocupan mucho.
 - **Campañas inactivas que se enviaban igual (2026-12-21, rama
   `fix/campanas-inactivas`; en develop `f1781729`, staging, CTC `49e99a06` y
   `main`):** el envío no miraba «Activa». Ahora la respeta, se detiene si se

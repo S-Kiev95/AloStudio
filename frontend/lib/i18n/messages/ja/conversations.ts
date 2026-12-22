@@ -48,6 +48,9 @@ export const conversations: Strings<typeof es> = {
     labels: "ラベルを変更できませんでした",
     assignee: "担当者を変更できませんでした",
     team: "チームを変更できませんでした",
+    macro: "マクロを実行できませんでした",
+    macroHint: "一部の手順は実行された可能性があります。会話を確認して、もう一度お試しください。",
+    message: "メッセージを削除できませんでした",
     where: "{name}: 変更前のままです。もう一度お試しください。",
     fallback: "会話 #{id}",
     bulk: "変更を完了できませんでした",
@@ -162,6 +165,7 @@ export const conversations: Strings<typeof es> = {
   },
   participants: {
     addFailed: "追加できませんでした。",
+    removeFailed: "参加者を削除できませんでした。",
     title: "参加者",
     none: "この会話をフォローしている人はいません。",
     add: "参加者を追加",

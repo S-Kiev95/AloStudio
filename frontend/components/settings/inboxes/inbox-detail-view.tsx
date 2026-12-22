@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmailBrandingPanel } from "./email-branding-panel";
 import { EmailTemplatePanel } from "./email-template-panel";
 import { EmailTransportPanel } from "./email-transport-panel";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api/errors";
 import {
@@ -86,9 +87,11 @@ export function InboxDetailView({
   }
   if (isError || !inbox) {
     return (
-      <p role="alert" className="p-8 text-center text-sm text-danger">
-        {t("settingsInboxes.loadFailed")}
-      </p>
+      <ErrorState
+        bare
+        className="items-center p-8 text-center"
+        message={t("settingsInboxes.loadFailed")}
+      />
     );
   }
 

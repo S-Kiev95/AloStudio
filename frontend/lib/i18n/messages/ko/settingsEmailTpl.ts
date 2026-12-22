@@ -66,6 +66,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   left: "왼쪽",
   center: "가운데",
   right: "오른쪽",
+  loadFailed: "템플릿을 불러오지 못했습니다.",
   createFailed: "만들지 못했습니다.",
   intro:
     "조직 템플릿, 개인 템플릿, 디자인된 서명을 캔버스나 AI로 직접 만들어 보세요.",

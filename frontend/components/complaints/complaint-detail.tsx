@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,9 +54,11 @@ export function ComplaintDetail({ accountId, complaintId }: { accountId: string;
   if (isLoading) return <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>;
   if (isError || !complaint) {
     return (
-      <p role="alert" className="p-8 text-center text-sm text-danger">
-        {t("complaints.detail.loadFailed")}
-      </p>
+      <ErrorState
+        bare
+        className="items-center p-8 text-center"
+        message={t("complaints.detail.loadFailed")}
+      />
     );
   }
 

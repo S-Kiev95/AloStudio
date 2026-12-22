@@ -3,6 +3,7 @@
 import { ChevronRight, Puzzle } from "lucide-react";
 import Link from "next/link";
 
+import { ErrorState } from "@/components/ui/error-state";
 import { type IntegrationApp, useIntegrationApps } from "@/lib/api/integrations";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
@@ -19,9 +20,11 @@ export function IntegrationsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsIntegrations.listLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsIntegrations.listLoadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("settingsIntegrations.empty")}

@@ -17,6 +17,7 @@ import { CallButton } from "@/components/calls/call-button";
 import { CloseDialog } from "@/components/closing/close-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type AdReferral,
   useConversation,
@@ -521,9 +522,11 @@ export function ConversationView({
           {messages.isLoading ? (
             <p className="text-center text-sm text-fg-muted">{t("common.loading")}</p>
           ) : messages.isError ? (
-            <p role="alert" className="text-center text-sm text-danger">
-              {t("conversations.view.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center text-center"
+              message={t("conversations.view.loadFailed")}
+            />
           ) : (messages.data?.payload.length ?? 0) === 0 &&
             (isEmail || pending.length === 0) ? (
             <p className="text-center text-sm text-fg-muted">{t("conversations.view.noMessages")}</p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ErrorState } from "@/components/ui/error-state";
 import { useKnowledgeBases, useKnowledgeDocuments } from "@/lib/api/knowledge";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import { useT } from "@/lib/i18n/provider";
@@ -28,9 +29,11 @@ export function ContactDocumentsPanel({
       {docs.isLoading ? (
         <p className="text-sm text-fg-muted">{t("common.loading")}</p>
       ) : docs.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("knowledge.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("knowledge.loadFailed")}
+        />
       ) : (docs.data ?? []).length === 0 ? (
         <p className="text-sm text-fg-muted">{t("knowledge.contactEmpty")}</p>
       ) : (

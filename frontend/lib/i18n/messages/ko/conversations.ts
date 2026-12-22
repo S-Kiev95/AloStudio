@@ -48,6 +48,9 @@ export const conversations: Strings<typeof es> = {
     labels: "라벨을 변경하지 못했습니다",
     assignee: "담당자를 변경하지 못했습니다",
     team: "팀을 변경하지 못했습니다",
+    macro: "매크로를 실행하지 못했습니다",
+    macroHint: "일부 단계는 적용되었을 수 있습니다. 대화를 확인하고 다시 시도해 주세요.",
+    message: "메시지를 삭제하지 못했습니다",
     where: "{name}: 이전 상태 그대로입니다. 다시 시도해 주세요.",
     fallback: "대화 #{id}",
     bulk: "변경을 완료하지 못했습니다",
@@ -162,6 +165,7 @@ export const conversations: Strings<typeof es> = {
   },
   participants: {
     addFailed: "추가하지 못했습니다.",
+    removeFailed: "참여자를 제거하지 못했습니다.",
     title: "참여자",
     none: "이 대화를 팔로우하는 사람이 없습니다.",
     add: "참여자 추가",

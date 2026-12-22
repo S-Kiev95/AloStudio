@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { selectClassName } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -66,9 +67,11 @@ export function PortalDetailView({
       {isLoading ? (
         <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError || !portal ? (
-        <p role="alert" className="p-8 text-center text-sm text-danger">
-          {t("helpCenter.portalLoadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-center p-8 text-center"
+          message={t("helpCenter.portalLoadFailed")}
+        />
       ) : (
         <>
           <div className="flex items-center gap-3">

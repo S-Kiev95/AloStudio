@@ -5,6 +5,7 @@ import { useState } from "react";
 import { formatMoney } from "@/components/crm/money";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { ApiError } from "@/lib/api/errors";
 import { type BillingPlan, startCheckout, useBillingPlans } from "@/lib/api/billing";
 import { INTL_TAGS } from "@/lib/i18n/config";
@@ -36,9 +37,11 @@ export function PlanPicker({ accountId }: { accountId: string }) {
   }
   if (plans.isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t("billing.plans.loadFailed")}
-      </p>
+      <ErrorState
+        bare
+        className="items-start"
+        message={t("billing.plans.loadFailed")}
+      />
     );
   }
   if (!plans.data?.length) {

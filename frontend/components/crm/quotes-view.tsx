@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { selectClassName } from "@/components/ui/select";
 import { type Quote, type QuoteStatus, useQuotes } from "@/lib/api/crm";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
@@ -120,9 +121,11 @@ export function QuotesView({ accountId }: { accountId: string }) {
             {t("common.loading")}
           </p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("quotes.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("quotes.loadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="flex flex-col items-center gap-2 p-8 text-center text-sm text-fg-muted">
             <FileText className="h-5 w-5" aria-hidden />
