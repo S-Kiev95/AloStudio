@@ -187,6 +187,8 @@ export const es = {
       },
     ],
     live: "Llamada de WhatsApp · la IA está atendiendo",
+    tryIt: "Probá nuestro asistente",
+    tryItHint: "Preguntale lo que quieras sobre AloStudio. Contesta por escrito y, con tu correo verificado, también por voz.",
   },
   how: {
     title: "Poné a andar tu operación en cuatro pasos",

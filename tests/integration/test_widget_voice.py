@@ -34,6 +34,7 @@ from app.domains.conversations.models import (
     Message,
 )
 from app.domains.usage.models import UsageRecord
+from app.domains.web_widget.voice import seconds_offered
 from app.main import app
 from tests.integration import test_whatsapp_calls as calls_tests
 from tests.integration.test_whatsapp_calls import _headers
@@ -306,4 +307,43 @@ async def test_an_admin_turns_it_on_and_picks_the_voice(client, db_session, chat
     assert resp.status_code == 200, resp.text
     assert (resp.json()["enabled"], resp.json()["ai_voice"]) == (False, "Kore")
     resp = await client.put(url, headers=headers, json={"enabled": True, "ai_voice": "X"})
+    assert resp.status_code == 422
+
+
+@respx.mock
+async def test_the_chat_has_minutes_a_day_for_all(client, db_session, chat):
+    route = _mock_voice()
+    row = await db_session.get(CallInboxSettings, chat["inbox"].id)
+    row.daily_minutes = 2
+    db_session.add(row)
+    await db_session.flush()
+
+    # What the chat has left, when it is less than what the visitor has.
+    resp = await _post(client, chat, "calls", sdp=OFFER)
+    assert resp.json()["seconds"] == 120
+    [call] = await _calls(db_session, chat)
+    # Under way it counts whole, so nobody else gets in.
+    assert await seconds_offered(db_session, chat["inbox"]) == 0
+    await _over(db_session, call, 60)
+    assert await seconds_offered(db_session, chat["inbox"]) == 180
+
+    await _post(client, chat, "calls", sdp=OFFER)
+    await _over(db_session, (await _calls(db_session, chat))[1], 50)
+    resp = await _post(client, chat, "calls", sdp=OFFER)
+    assert (resp.status_code, resp.json()["code"]) == (409, "voice_off")
+    assert route.call_count == 2
+
+
+async def test_an_admin_limits_the_chats_day(client, db_session, chat):
+    owner, inbox = chat["owner"], chat["inbox"]
+    url = f"/api/v1/accounts/{owner.account.id}/calls/web_settings/{inbox.id}"
+    headers = await _headers(db_session, owner.user)
+    resp = await client.put(url, json={"enabled": True, "daily_minutes": 30}, headers=headers)
+    assert resp.json()["daily_minutes"] == 30
+    # Left out, it stays; null takes it away.
+    resp = await client.put(url, json={"enabled": True}, headers=headers)
+    assert resp.json()["daily_minutes"] == 30
+    resp = await client.put(url, json={"enabled": True, "daily_minutes": None}, headers=headers)
+    assert resp.json()["daily_minutes"] is None
+    resp = await client.put(url, json={"enabled": True, "daily_minutes": 0}, headers=headers)
     assert resp.status_code == 422

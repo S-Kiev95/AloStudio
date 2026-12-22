@@ -417,7 +417,7 @@ async def test_public_settings_tell_the_login_page_what_to_show(client, monkeypa
     get_settings.cache_clear()
     resp = await client.get("/api/v1/installation/public")
     assert resp.status_code == 200
-    assert resp.json() == {"signup_enabled": True, "multitenant": True}
+    assert resp.json() == {"signup_enabled": True, "multitenant": True, "landing_chat": ""}
 
 
 async def _connected(client, db_session, suffix: str):

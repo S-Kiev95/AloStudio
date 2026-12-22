@@ -7,7 +7,8 @@ its instructions, knowledge bases and permissions, so there is nothing to
 write twice; the inbox only says whether it talks, and with which voice.
 
 Only for visitors with a verified email, ``VISITOR_SECONDS`` a day each: a
-nameless one would get new minutes by clearing the browser. When the AI
+nameless one would get new minutes by clearing the browser. The inbox can also
+limit what all of them talk in a day (``daily_minutes``). When the AI
 can't help, a person goes on in writing, in the same chat.
 """
 
@@ -33,6 +34,7 @@ from app.domains.calls.models import (
     CALL_COMPLETED,
     PROVIDER_WEB,
     Call,
+    CallInboxSettings,
 )
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import (
@@ -66,7 +68,29 @@ async def seconds_offered(session: AsyncSession, inbox: Inbox) -> int:
         return 0
     if not await plan_allows_calls(session, inbox.account_id):
         return 0
+    left = await _chat_seconds_left(session, row)
+    if left is not None and left < LEAST_SECONDS:
+        return 0
     return VISITOR_SECONDS if await taker_for(session, inbox) is not None else 0
+
+
+async def _chat_seconds_left(session: AsyncSession, row: CallInboxSettings) -> int | None:
+    """What is left of the chat's ``daily_minutes``; None, it has no limit.
+    A call under way counts whole: its length comes when it ends."""
+    if row.daily_minutes is None:
+        return None
+    calls_today = await session.exec(
+        select(Call.status, Call.duration_seconds).where(
+            Call.inbox_id == row.inbox_id,
+            Call.provider == PROVIDER_WEB,
+            col(Call.created_at) > datetime.now(UTC) - VISITOR_WINDOW,
+        )
+    )
+    used = sum(
+        VISITOR_SECONDS if status in ACTIVE_STATUSES else seconds or 0
+        for status, seconds in calls_today.all()
+    )
+    return max(row.daily_minutes * 60 - used, 0)
 
 
 async def _web_calls(session: AsyncSession, contact_id: int) -> list[Call]:
@@ -122,6 +146,18 @@ async def start(
     left = VISITOR_SECONDS - used
     if left < LEAST_SECONDS:
         raise _refusal(429, "no_minutes")
+    chosen = await calls.inbox_settings(session, inbox.id)
+    if chosen is not None and chosen.daily_minutes is not None:
+        # In turns, until this call is saved: the next one has to count it.
+        await session.exec(
+            select(CallInboxSettings.inbox_id)
+            .where(CallInboxSettings.inbox_id == inbox.id)
+            .with_for_update()
+        )
+        chat_left = await _chat_seconds_left(session, chosen) or 0
+        if chat_left < LEAST_SECONDS:
+            raise _refusal(409, "voice_off")
+        left = min(left, chat_left)
 
     call = Call(
         account_id=inbox.account_id,
@@ -172,6 +208,7 @@ async def panel_state(session: AsyncSession, inbox: Inbox) -> dict[str, Any]:
         "ai_available": voice.ready(),
         "ai_answers": await taker_for(session, inbox) is not None,
         "visitor_seconds": VISITOR_SECONDS,
+        "daily_minutes": row.daily_minutes if row is not None else None,
         "model": get_settings().voice_ai_model,
     }
 

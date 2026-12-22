@@ -1,6 +1,7 @@
 "use client";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { useSaveWebVoice, useWebVoice } from "@/lib/api/calls";
@@ -54,6 +55,31 @@ export function WebVoiceCard({ accountId, inboxId }: { accountId: string; inboxI
                   </option>
                 ))}
               </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="web-voice-day">{t("settingsWebChat.voiceDay")}</Label>
+              <Input
+                key={data.daily_minutes ?? "none"}
+                id="web-voice-day"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={1440}
+                className="max-w-40"
+                defaultValue={data.daily_minutes ?? ""}
+                disabled={save.isPending}
+                aria-describedby="web-voice-day-hint"
+                onBlur={(e) => {
+                  if (!e.target.reportValidity()) return;
+                  const minutes = e.target.value ? Number(e.target.value) : null;
+                  if (minutes !== data.daily_minutes) {
+                    save.mutate({ enabled: true, daily_minutes: minutes });
+                  }
+                }}
+              />
+              <p id="web-voice-day-hint" className="text-xs text-fg-muted">
+                {t("settingsWebChat.voiceDayHint")}
+              </p>
             </div>
             <p className="text-xs text-fg-muted">{t("calls.settings.aiCostHint")}</p>
           </>

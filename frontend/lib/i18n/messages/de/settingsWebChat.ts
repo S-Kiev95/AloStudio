@@ -11,6 +11,8 @@ export const settingsWebChat = {
   voiceHint: "Besucher können mit derselben KI sprechen, die diesen Chat beantwortet, mit allem, was sie schon weiß. Kann sie nicht helfen, macht eine Person schriftlich weiter.",
   voiceOn: "Sprechen erlauben",
   voiceLimit: "Bis zu {minutes} Minuten pro Tag und Besucher, nur mit bestätigter E-Mail-Adresse.",
+  voiceDay: "Minuten pro Tag für alle Besucher zusammen",
+  voiceDayHint: "Sind sie aufgebraucht, geht der Chat schriftlich weiter. Leer: keine Grenze.",
   voiceUnavailable: "In dieser Installation ist die Sprach-KI nicht eingerichtet.",
   voiceNoAi: "Zurzeit beantwortet keine KI diesen Chat live, daher sehen Besucher die Schaltfläche zum Sprechen nicht.",
   lookTitle: "Aussehen und Texte",

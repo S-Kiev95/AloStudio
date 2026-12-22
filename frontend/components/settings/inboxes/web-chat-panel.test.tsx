@@ -197,6 +197,7 @@ describe("WebChatPanel", () => {
       ai_available: true,
       ai_answers: true,
       visitor_seconds: 180,
+      daily_minutes: null,
     };
     server.use(
       http.get("*/calls/web_settings/4", () => HttpResponse.json(voice)),
@@ -210,5 +211,10 @@ describe("WebChatPanel", () => {
     await waitFor(() => expect(saved).toEqual({ enabled: true }));
     fireEvent.change(await screen.findByLabelText("Voz"), { target: { value: "Puck" } });
     await waitFor(() => expect(saved).toEqual({ enabled: true, ai_voice: "Puck" }));
+    const day = await screen.findByLabelText("Minutos por día entre todos los visitantes");
+    await waitFor(() => expect(day).toBeEnabled());
+    fireEvent.change(day, { target: { value: "30" } });
+    fireEvent.blur(day);
+    await waitFor(() => expect(saved).toEqual({ enabled: true, daily_minutes: 30 }));
   });
 });

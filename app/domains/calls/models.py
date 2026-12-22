@@ -271,3 +271,6 @@ class CallInboxSettings(TimestampMixin, table=True):
     # The knowledge bases the voice AI searches (F19), like a chat bot's
     # ``knowledge_base_ids``: None searches all the caller may read.
     ai_knowledge_base_ids: list[int] | None = Field(default=None, sa_column=Column(JSON, nullable=True))
+    # A website's chat (F22): how long all its visitors together can talk to
+    # the AI in 24 hours. None: only each one's own limit.
+    daily_minutes: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))
