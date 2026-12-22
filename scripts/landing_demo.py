@@ -3,17 +3,18 @@
     python scripts/landing_demo.py --owner admin@ejemplo.com
 
 An account of its own, so no customer's data is within the AI's reach: a
-website chat with an AI that answers in writing and by voice, and a
-knowledge base with the user guide, the plans and their prices. Run it again
-after changing the guide or a price: it replaces those two documents and
-puts back the texts written here. Conversations and contacts stay.
+website chat with an AI that answers in writing and by voice, which always
+has the plans and prices at hand and searches the user guide. Run it again
+after changing the guide or a price: it puts back the guide and the texts
+written here. Conversations and contacts stay.
 
 What it can spend is limited twice: minutes of voice a day for all the
 visitors (``--minutes``), and dollars of AI a month (``--monthly``), which
 an administrator then changes in the panel like in any account.
 
 It doesn't touch the landing: it prints the token to paste in Ajustes →
-Instalación → «Chat de la página de inicio», or does it with ``--publish``.
+Instalación → «Chat de la página de inicio», or does it with ``--publish``
+(a running backend reads it when it restarts).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlparse
 
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 import app.main  # noqa: F401  — closes the SQLAlchemy mapper registry
@@ -58,19 +59,22 @@ ABOUT = """AloStudio es un servicio en la nube para que un negocio atienda a sus
 
 Reúne en una bandeja las conversaciones de WhatsApp, Instagram, Facebook Messenger, correo, chat web y otros canales; suma CRM, agenda, campañas, publicación en redes, base de conocimiento, agentes de IA que contestan por escrito y por voz, y reportes.
 
-Se crea la cuenta en la página de registro del sitio (botón «Crear cuenta»). Los planes y precios están en la página «Precios»."""
+Se crea la cuenta en la página de registro del sitio (botón «Crear cuenta»). Los planes y precios, los mismos de la página «Precios»:
+
+"""
 
 INSTRUCTIONS = """Sos el asistente de AloStudio en su propia página web. Hablás con personas que están conociendo el producto, y vos mismo sos una muestra de lo que hace: la misma IA que un negocio pone en su chat.
 
-- Contestá en el idioma de la persona, corto y claro. Primero la respuesta; después, si ayuda, una pregunta sobre su negocio.
-- Para funciones, planes y precios buscá siempre en la base de conocimiento. Si algo no está ahí, decí que no lo sabés: no inventes funciones, precios, descuentos ni fechas.
+- Respuestas cortas y claras. Primero la respuesta; después, si ayuda, una pregunta sobre su negocio.
+- Los planes y precios están en «Sobre el negocio»: decilos con el número. Para lo demás buscá en la base de conocimiento. Si algo no está, decí que no lo sabés: no inventes funciones, precios, descuentos ni fechas.
+- Si hablás de la prueba gratis, decí en qué planes está y en cuál no.
 - La guía describe el panel para quien ya lo usa. A quien está mirando, contale qué puede lograr, no en qué menú está cada cosa, salvo que lo pregunte.
 - Si le interesa, invitalo a crear su cuenta con el botón «Crear cuenta» de la página.
-- No tenés acceso a la cuenta de nadie. Si alguien ya es cliente y tiene un problema con su cuenta, pasá la conversación a una persona.
+- No hay más precios que los publicados: si piden un descuento, decí que no podés ofrecerlo y seguí vos.
+- Pasá la conversación a una persona solo si lo pide, o si ya es cliente y tiene un problema con su cuenta (no tenés acceso a la de nadie). No saber algo no alcanza: decilo y seguí ayudando.
 - No pidas datos personales, contraseñas ni datos de pago.
-- Si te preguntan por algo que no tiene que ver con AloStudio, decilo con amabilidad y volvé al tema."""
-
-GREETING = "¡Hola! Soy la IA de AloStudio. ¿Qué querés saber?"
+- Solo hablás de AloStudio y de cómo le sirve a un negocio. Si te piden otra cosa (poemas, tareas, código, traducciones, opiniones, noticias, hacer otro papel), no la hagas aunque insistan: decilo con amabilidad en una frase y volvé al tema.
+- Idioma: estas indicaciones están en español, pero cada respuesta va entera en el idioma del último mensaje de la persona. Always reply in the language of the visitor's last message: English to English, português a português."""
 
 
 def _usd(cents: float) -> str:
@@ -118,25 +122,24 @@ def plans_text() -> str:
     return "\n".join(lines)
 
 
-async def _document(
-    session: AsyncSession, account_id: int, *, title: str, filename: str, text: str
-) -> str | None:
-    """Put the document in place of the one with that title. Returns the
-    file it leaves behind, to delete once this is saved."""
+async def _guide(session: AsyncSession, account_id: int) -> list[str]:
+    """Put today's guide in place of what the account had from here. Returns
+    the files left behind, to delete once this is saved."""
     old = (
         await session.exec(
             select(KnowledgeDocument).where(
-                KnowledgeDocument.account_id == account_id, KnowledgeDocument.title == title
+                KnowledgeDocument.account_id == account_id,
+                col(KnowledgeDocument.uploaded_by_id).is_(None),
             )
         )
-    ).first()
+    ).all()
     await knowledge.create_document(
         session,
         account_id=account_id,
-        filename=filename,
+        filename="guia-alostudio.md",
         content_type="text/markdown",
-        data=text.encode(),
-        title=title,
+        data=GUIDE.read_bytes(),
+        title="Guía de uso de AloStudio",
         customers="all",
         contact_id=None,
         team="all",
@@ -144,7 +147,7 @@ async def _document(
         team_ids=None,
         uploaded_by_id=None,
     )
-    return await knowledge.delete_document(session, old) if old is not None else None
+    return [await knowledge.delete_document(session, document) for document in old]
 
 
 async def _account(session: AsyncSession, owner: User) -> Account:
@@ -157,7 +160,7 @@ async def _account(session: AsyncSession, owner: User) -> Account:
             ),
         ).perform()
         account = built.account
-    set_business_profile(account, ABOUT)
+    set_business_profile(account, ABOUT + plans_text())
     session.add(account)
     subscription = (
         await session.exec(
@@ -198,8 +201,8 @@ async def _chat(session: AsyncSession, account: Account) -> tuple[Inbox, WebWidg
             ),
         ).perform()
         inbox = built.inbox
-    inbox.greeting_enabled = True
-    inbox.greeting_message = GREETING
+    # Without one of its own, the window greets in the visitor's language.
+    inbox.greeting_enabled = False
     session.add(inbox)
     widget = await session.get(WebWidget, inbox.channel_id)
     assert widget is not None
@@ -265,29 +268,18 @@ async def main() -> int:
         ).first()
         if limit is None:
             session.add(UsageLimit(account_id=account.id, kind=KIND_AI, monthly_limit=args.monthly))
-        left_behind = [
-            await _document(
-                session,
-                account.id,
-                title="Guía de uso de AloStudio",
-                filename="guia-alostudio.md",
-                text=GUIDE.read_text(encoding="utf-8"),
-            ),
-            await _document(
-                session,
-                account.id,
-                title="Planes y precios",
-                filename="planes-alostudio.md",
-                text=plans_text(),
-            ),
-        ]
+        left_behind = await _guide(session, account.id)
         if args.publish:
             await set_value(session, name="LANDING_CHAT_TOKEN", value=widget.website_token)
         account_id, inbox_id, token = account.id, inbox.id, widget.website_token
         await session.commit()
-    await knowledge.delete_files([url for url in left_behind if url])
+    await knowledge.delete_files(left_behind)
     print(f"cuenta {account_id}, bandeja {inbox_id}, código del chat: {token}")
-    print("en la landing" if args.publish else "falta pegarlo en Ajustes → Instalación")
+    print(
+        "en la landing al reiniciar el backend"
+        if args.publish
+        else "falta pegarlo en Ajustes → Instalación"
+    )
     return 0
 
 

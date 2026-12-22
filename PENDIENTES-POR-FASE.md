@@ -3509,9 +3509,10 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   orbe (SignalOrb de React Bits) que se mueve con el audio real.
 - **Demo en la landing (paso 6, 2026-12-22, rama `feat/landing-demo-chat`):**
   `scripts/landing_demo.py --owner <correo> [--publish]` arma una cuenta
-  propia con el chat, la IA y dos documentos (la guía de ayuda y los planes,
-  del mismo catálogo que Precios); se vuelve a correr al cambiar la guía o un
-  precio. El ajuste de instalación «Chat de la página de inicio»
+  propia con el chat, la IA, la guía de ayuda como documento y los planes en
+  «Sobre el negocio» (del mismo catálogo que Precios: buscándolos en un
+  documento no llegaba a decir el precio); se vuelve a correr al cambiar la
+  guía o un precio, y después se reinicia el backend. El ajuste de instalación «Chat de la página de inicio»
   (`LANDING_CHAT_TOKEN`) lo muestra; vacío, la landing no tiene chat. Topes:
   15 minutos de voz por día y USD 20 de IA por mes.
 - **Tope de voz por bandeja:** «Minutos por día entre todos los visitantes»
