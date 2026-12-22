@@ -230,3 +230,15 @@ async def test_a_web_call_the_ai_cannot_take_stays_with_the_ai(line: Line, monke
     # In writing the same AI still answers: nobody has to take the chat.
     assert "ai_handoff" not in names
     assert time.monotonic() - began < 15
+
+
+async def test_a_forgotten_request_reaches_the_team_and_the_crm(line: Line, monkeypatch):
+    async def first(gemini: Gemini) -> None:
+        await asyncio.sleep(1.5)
+        await gemini.says("Hola.")
+        await gemini._put(input_transcription=Transcription(text="¿Podés anotarme al de Excel?"))
+        await gemini.says("Ya registré tu interés. Un integrante del equipo te contactará. ¡Chau!")
+
+    await line.ring(monkeypatch, first)
+    assert "ai_handoff" in line.backend.names()
+    assert line.backend.got("keep_request")["title"] == "Podés anotarme al de Excel"

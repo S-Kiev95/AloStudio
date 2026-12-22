@@ -47,7 +47,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -700,7 +700,9 @@ def _tool_rules(row: CallInboxSettings, *, handoff: bool) -> list[str]:
             "la V. Solo decí que guardaste un dato si save_contact_details respondió bien "
             "en esta llamada; si no lo usaste, usalo ahora. "
             "Si muestra interés concreto en comprar, creá una oportunidad con "
-            "create_opportunity. Podés mover su etapa con set_contact_stage o poner una "
+            "create_opportunity"
+            + (" (si lo derivás con quiere_comprar ya queda creada)" if handoff else "")
+            + ". Podés mover su etapa con set_contact_stage o poner una "
             "etiqueta con add_label cuando corresponda, solo de las que ya existen."
         )
     if rules:
@@ -855,6 +857,10 @@ async def build_instructions(
         + ".\n"
         "- Nunca digas que una persona lo va a contactar sin usar derivar_a_persona en ese "
         "mismo turno: si no usás la herramienta, nadie se entera.\n"
+        "- Si quiere anotarse, comprar o contratar algo, lo primero es usar derivar_a_persona "
+        "con quiere_comprar: eso lo deja anotado y le avisa al equipo. Recién después decile que "
+        "una persona se lo confirma. Sin haberla usado no digas que registraste su interés ni "
+        "su pedido.\n"
     )
     if not handoff:
         to_a_person = ""
@@ -929,7 +935,12 @@ async def build_instructions(
         caller.append(
             f"El cliente se llama {contact.name}" + ("." if web else " (según WhatsApp).")
         )
-    if row.ai_can_update_crm and contact is not None and contact.email:
+    if web and contact is not None and contact.email:
+        caller.append(
+            "Ya verificó su email en este chat y el equipo lo tiene: no se lo pidas ni se lo "
+            "hagas deletrear, tampoco para anotarlo" + (", ni le pidas el nombre." if contact.name else ".")
+        )
+    elif row.ai_can_update_crm and contact is not None and contact.email:
         # Not the address itself: only whether there is one to replace.
         caller.append(
             "Ya hay un email guardado para este cliente y puede estar mal: si te dice "
@@ -1166,8 +1177,18 @@ def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
 # The AI told the customer somebody will get in touch — or that it is
 # passing them to someone right now («te paso con una persona del equipo»,
 # call 26), which nobody hears about unless it really handed over.
+#
+# Or, on 2026-12-22, that «un integrante del equipo te contactará» and that
+# it wrote down what they wanted, having done neither: any way of saying so.
 _PROMISED_A_PERSON = re.compile(
-    r"\b(una persona|alguien)\b.{0,60}\b(contact|comunic|llam|escrib)"
+    r"\b(una persona|alguien|(un|una|el|la|nuestro|del) (integrante|equipo|asesora?|agente"
+    r"|compañer[oa]|representante|vendedora?|encargad[oa]))\b"
+    r".{0,60}\b(contact|comunic|llam|escrib)"
+    r"|\b(te|lo|la|se)( vamos| van?) a (contactar|comunicar|llamar|escribir)"
+    r"|\bnos (vamos a )?(comunica|contacta|pone)\w* .{0,12}\b(vos|contigo|usted)\b"
+    r"|\bte (contactar|llamar|escribir)(á|án|emos)\b"
+    r"|\b(ya |te |lo |dejé |queda |quedó ){0,3}(registr|anot|asent)(é|ado|ada)\b.{0,20}"
+    r"\b(interés|pedido|solicitud|consulta|inscripción)\b"
     r"|\bte (paso|comunico|transfiero|derivo)\b.{0,30}"
     r"\b(una persona|alguien|un agente|una agente|un asesor|una asesora"
     r"|el equipo|un compañero|una compañera)",
@@ -1189,6 +1210,57 @@ def promised_a_person(segments: list[dict[str, Any]]) -> bool:
     return False
 
 
+_WANTS = re.compile(
+    r"\b(anot[aá]\w*|inscrib\w*|inscripci[oó]n|matricular\w*|comprar\w*|contratar\w*"
+    r"|encargar\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def wanted(segments: list[dict[str, Any]]) -> str | None:
+    """What the customer asked to sign up for or buy, in their words."""
+    for segment in reversed(segments):
+        if segment.get("speaker") != "customer":
+            continue
+        for sentence in reversed(_SENTENCE.findall(str(segment.get("text") or ""))):
+            if _WANTS.search(sentence) and not re.search(r"\bno\b", sentence, re.IGNORECASE):
+                return sentence.strip(" ¿?¡!.,")
+    return None
+
+
+async def keep_request(session: AsyncSession, *, provider_call_id: str, title: str) -> bool:
+    """An opportunity for what the customer wants, if this call left none and
+    the AI may touch the CRM. Also once the call is over."""
+    from app.domains.ai_agent import tools as ai_tools
+    from app.domains.crm.models import CrmOpportunity
+    from app.domains.knowledge.models import VIA_VOICE
+
+    call = await calls.by_provider_id(session, provider_call_id)
+    if call is None or not call.ai_answered:
+        return False
+    conversation = await session.get(Conversation, call.conversation_id)
+    row = await settings_of(session, call)
+    if conversation is None or row is None or not row.ai_can_update_crm:
+        return False
+    left = await session.exec(
+        select(CrmOpportunity.id)
+        .where(
+            CrmOpportunity.conversation_id == conversation.id,
+            col(CrmOpportunity.created_at) >= call.created_at,
+        )
+        .limit(1)
+    )
+    if left.first() is not None:
+        return True
+    run = ai_tools.ToolRun(
+        conversation=conversation, config=tool_config(row), live=True, knowledge=False, via=VIA_VOICE
+    )
+    result = await ai_tools.run_tool(
+        session, run, ai_tools.TOOL_OPPORTUNITY, {"title": title[:200]}
+    )
+    return bool(result.get("created"))
+
+
 # Spelling an email out loud, as the AI repeats it back before saving.
 _LETTER_NAMES = {
     "a": "a", "be": "b", "ce": "c", "de": "d", "e": "e", "efe": "f", "ge": "g",
@@ -1200,6 +1272,10 @@ _LETTER_NAMES = {
 _DIGITS = {
     "cero": "0", "uno": "1", "dos": "2", "tres": "3", "cuatro": "4",
     "cinco": "5", "seis": "6", "siete": "7", "ocho": "8", "nueve": "9",
+}
+_TENS = {
+    "veinte": "2", "treinta": "3", "cuarenta": "4", "cincuenta": "5",
+    "sesenta": "6", "setenta": "7", "ochenta": "8", "noventa": "9",
 }
 _SYMBOLS = {"punto": ".", "guion": "-", "guión": "-"}
 # Words that come right before the spelling («tu correo es …»): where the
@@ -1240,6 +1316,12 @@ def _spelled_part(words: list[str]) -> str:
             # How b and v are told apart here: the descriptor decides.
             out.append("b" if nxt == "larga" else "v")
             i += 2
+            continue
+        if w in _TENS:
+            # «cincuenta y ocho», «cincuenta».
+            unit = _DIGITS.get(words[i + 2]) if nxt == "y" and i + 2 < len(words) else None
+            out.append(_TENS[w] + (unit or "0"))
+            i += 3 if unit else 1
             continue
         if w in _DIGITS:
             out.append(_DIGITS[w])
@@ -1313,6 +1395,8 @@ async def save_confirmed_email(
     row = await settings_of(session, call)
     if conversation is None or row is None:
         return False
+    if call.provider == PROVIDER_WEB:
+        return False  # Theirs is verified: what was heard can only be worse.
     reason = t(DEFAULT_LOCALE, "calls.ai.email_not_allowed")
     if row.ai_can_update_crm:
         run = ai_tools.ToolRun(
