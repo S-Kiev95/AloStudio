@@ -195,6 +195,7 @@ export const conversations = {
     uploadFailed: "No se pudieron subir algunos archivos. Reintentá.",
     record: "Grabar un audio",
     stopRecording: "Terminar la grabación",
+    textOnly: "Por SMS solo se puede enviar texto",
     voiceNote: "Nota de voz",
     removeAttachment: "Quitar {name}",
   },

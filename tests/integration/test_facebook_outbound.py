@@ -31,6 +31,7 @@ from app.domains.conversations.models import (
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
+    _AttachmentSpec,
     create_conversation,
     create_message,
 )
@@ -286,3 +287,68 @@ async def test_outgoing_message_via_create_message_hits_graph(db_session):
 
     await db_session.refresh(msg)
     assert msg.source_id == "mid.cascade"
+
+
+async def _send_files(db_session, conv, user, *names, content=""):
+    return await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(
+            content=content,
+            message_type="outgoing",
+            attachments=[
+                _AttachmentSpec(external_url=f"http://store.test/{name}", file_type=kind)
+                for name, kind in names
+            ],
+        ),
+        user_id=user.id,
+    )
+
+
+@respx.mock
+async def test_files_go_one_by_one_before_the_text(db_session):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-files", psid="PSID-F")
+    route = respx.post(_expected_url(channel)).mock(
+        side_effect=[
+            httpx.Response(200, json={"message_id": f"mid.{n}"}) for n in range(3)
+        ]
+    )
+    msg = await _send_files(
+        db_session, conv, user, ("a.jpg", "image"), ("b.m4a", "audio"), content="mirá"
+    )
+    bodies = [json.loads(c.request.content) for c in route.calls]
+    assert [b["message"]["attachment"]["type"] for b in bodies[:2]] == ["image", "audio"]
+    assert "/public/attachments/" in bodies[0]["message"]["attachment"]["payload"]["url"]
+    assert bodies[2]["message"] == {"text": "mirá"}
+    await db_session.refresh(msg)
+    assert msg.source_id == "mid.2"
+
+
+@respx.mock
+async def test_a_file_alone_sends_no_empty_text(db_session):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-alone", psid="PSID-A")
+    route = respx.post(_expected_url(channel)).mock(
+        return_value=httpx.Response(200, json={"message_id": "mid.a"})
+    )
+    await _send_files(db_session, conv, user, ("a.pdf", "file"))
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_a_refused_file_marks_the_message_failed(db_session):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-refused", psid="PSID-R")
+    route = respx.post(_expected_url(channel)).mock(
+        side_effect=[
+            httpx.Response(200, json={"message_id": "mid.ok"}),
+            httpx.Response(400, json={"error": {"message": "too big", "code": 100}}),
+        ]
+    )
+    msg = await _send_files(
+        db_session, conv, user, ("a.jpg", "image"), ("b.mp4", "video"), content="hola"
+    )
+    assert route.call_count == 2
+    await db_session.refresh(msg)
+    assert msg.status_str == "failed"
+    assert msg.content_attributes["external_error"]
+    # Else the delivery of the first file would show it as delivered.
+    assert msg.source_id is None

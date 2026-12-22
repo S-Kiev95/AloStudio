@@ -84,7 +84,16 @@ type PendingAttachment = OutgoingAttachment & {
 const MAX_ATTACHMENTS = 15;
 const MAX_TEXTAREA_HEIGHT_PX = 144; // ~6 lines
 // Where a reply's audio reaches the customer; the others send only text.
-const AUDIO_CHANNELS = ["Channel::Whatsapp", "Channel::Instagram", "Channel::WebWidget"];
+const AUDIO_CHANNELS = [
+  "Channel::Whatsapp",
+  "Channel::Instagram",
+  "Channel::FacebookPage",
+  "Channel::Telegram",
+  "Channel::WebWidget",
+];
+// Shown as a voice note only from Ogg.
+const OGG_CHANNELS = ["Channel::Whatsapp", "Channel::Telegram"];
+const TEXT_ONLY_CHANNELS = ["Channel::Sms", "Channel::TwilioSms"];
 
 function release(attachment: PendingAttachment) {
   if (attachment.previewUrl) URL.revokeObjectURL(attachment.previewUrl);
@@ -173,6 +182,7 @@ export function MessageComposer({
   const isWhatsapp = channel === "Channel::Whatsapp";
   const isInstagram = channel === "Channel::Instagram";
   const windowClosed = isWhatsapp && !canReply;
+  const textOnly = !isPrivate && TEXT_ONLY_CHANNELS.includes(channel ?? "");
   // WhatsApp free text can only be scheduled before the window closes.
   const textUntil = isWhatsapp ? (conv.data?.schedule_text_until ?? null) : undefined;
   // In its last minutes it can still be sent, no longer scheduled.
@@ -303,7 +313,11 @@ export function MessageComposer({
     setUploadError(false);
     setUploading(true);
     try {
-      const up = await uploadVoiceNote(accountId, blob, isWhatsapp ? "ogg" : "m4a");
+      const up = await uploadVoiceNote(
+        accountId,
+        blob,
+        OGG_CHANNELS.includes(channel ?? "") ? "ogg" : "m4a",
+      );
       if (shownRef.current !== displayId) return;
       const note: PendingAttachment = {
         ...up,
@@ -989,8 +1003,9 @@ export function MessageComposer({
           size="sm"
           onClick={() => fileRef.current?.click()}
           loading={uploading}
-          disabled={uploading || attachments.length >= MAX_ATTACHMENTS}
+          disabled={uploading || textOnly || attachments.length >= MAX_ATTACHMENTS}
           aria-label={t("conversations.composer.attach")}
+          title={textOnly ? t("conversations.composer.textOnly") : undefined}
         >
           <Paperclip className="h-3.5 w-3.5" aria-hidden />
         </Button>

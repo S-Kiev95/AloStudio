@@ -73,6 +73,9 @@ def _content_type(filename: str, header: str | None) -> tuple[str, str]:
 
 async def fetch_attachments(
     attachments: list[Attachment],
+    *,
+    max_bytes: int = MAX_ATTACHMENT_BYTES,
+    max_total: int = MAX_TOTAL_BYTES,
 ) -> list[FetchedFile]:
     """Download what can be downloaded, in order, within the size budget."""
     out: list[FetchedFile] = []
@@ -100,14 +103,14 @@ async def fetch_attachments(
                 continue
 
             content = resp.content
-            if len(content) > MAX_ATTACHMENT_BYTES:
+            if len(content) > max_bytes:
                 log.warning(
                     "email.attachment.too_large attachment_id=%s bytes=%s",
                     attachment.id,
                     len(content),
                 )
                 continue
-            if total + len(content) > MAX_TOTAL_BYTES:
+            if total + len(content) > max_total:
                 log.warning(
                     "email.attachment.budget_exhausted attachment_id=%s",
                     attachment.id,

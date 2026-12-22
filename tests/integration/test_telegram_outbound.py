@@ -28,9 +28,11 @@ from app.domains.conversations.models import (
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
+    _AttachmentSpec,
     create_conversation,
     create_message,
 )
+from app.domains.email.attachments import FetchedFile
 from app.domains.inboxes.models import Inbox, TelegramChannel
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
@@ -355,3 +357,82 @@ async def test_cascade_skips_when_chat_id_missing(db_session):
     )
     assert msg is not None
     assert not route.called
+
+
+def _bot(channel, method):
+    return f"https://api.telegram.org/bot{channel.bot_token}/{method}"
+
+
+async def _send_file(db_session, conv, user, monkeypatch, file, content=""):
+    async def fetched(_attachments, **_limits):
+        return [file] if file else []
+
+    monkeypatch.setattr("app.domains.telegram.sender.fetch_attachments", fetched)
+    return await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(
+            content=content,
+            message_type="outgoing",
+            attachments=[_AttachmentSpec(external_url="http://store.test/x")],
+        ),
+        user_id=user.id,
+    )
+
+
+@pytest.mark.parametrize(
+    ("kind", "method", "field"),
+    [
+        ("image/png", "sendPhoto", "photo"),
+        ("image/gif", "sendDocument", "document"),
+        ("video/mp4", "sendVideo", "video"),
+        ("audio/ogg", "sendVoice", "voice"),
+        ("audio/mpeg", "sendAudio", "audio"),
+        ("application/pdf", "sendDocument", "document"),
+    ],
+)
+@respx.mock
+async def test_a_file_goes_by_its_own_method(db_session, monkeypatch, kind, method, field):
+    channel, _inbox, conv, user = await _seed(
+        db_session, suffix=f"-{kind.replace('/', '-')}", bot_token=f"1:{kind[-3:]}"
+    )
+    route = respx.post(_bot(channel, method)).mock(
+        return_value=httpx.Response(200, json={"ok": True, "result": {"message_id": 5}})
+    )
+    file = FetchedFile("archivo.x", b"contenido", *kind.split("/"))
+    msg = await _send_file(db_session, conv, user, monkeypatch, file)
+    assert route.call_count == 1
+    body = route.calls.last.request.content
+    assert f'name="{field}"; filename="archivo.x"'.encode() in body
+    assert b"contenido" in body
+    await db_session.refresh(msg)
+    assert msg.source_id == "5"
+
+
+@respx.mock
+async def test_the_text_follows_the_file(db_session, monkeypatch):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-both")
+    answer = httpx.Response(200, json={"ok": True, "result": {"message_id": 6}})
+    file_route = respx.post(_bot(channel, "sendPhoto")).mock(return_value=answer)
+    text_route = respx.post(_bot(channel, "sendMessage")).mock(return_value=answer)
+    file = FetchedFile("a.jpg", b"x", "image", "jpeg")
+    await _send_file(db_session, conv, user, monkeypatch, file, content="mirá")
+    assert file_route.called
+    assert json.loads(text_route.calls.last.request.content)["text"] == "mirá"
+
+
+@respx.mock
+async def test_a_refused_or_unreadable_file_marks_the_message_failed(db_session, monkeypatch):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-bad")
+    respx.post(_bot(channel, "sendPhoto")).mock(
+        return_value=httpx.Response(400, json={"ok": False, "description": "PHOTO_INVALID"})
+    )
+    file = FetchedFile("a.jpg", b"x", "image", "jpeg")
+    msg = await _send_file(db_session, conv, user, monkeypatch, file, content="hola")
+    await db_session.refresh(msg)
+    assert msg.status_str == "failed"
+    assert "PHOTO_INVALID" in msg.content_attributes["external_error"]
+
+    msg = await _send_file(db_session, conv, user, monkeypatch, None)
+    await db_session.refresh(msg)
+    assert msg.status_str == "failed"
