@@ -3528,6 +3528,14 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   (VoicePill de React Bits) en WhatsApp, Instagram, chat web y notas privadas,
   hasta 4 minutos. El servidor convierte lo grabado (`uploads/audio.py`): Ogg
   con `voice: true` para WhatsApp, M4A para el resto. Por SMS no aparece.
+- **CTC al día con develop, sin la landing (2026-12-22, `b8bb3822`):** los
+  arreglos del panel del 21/12, el chat web con voz, Google y casillas (F22),
+  grabar audios, adjuntos por Messenger y Telegram, botón de enviar, claves
+  tapadas y gráficos por día. Afuera: la landing, los sorteos y los vivos. La
+  IA de voz sigue apagada y no hay ningún chat web creado. Donde más abajo
+  dice que CTC no tiene algo de esto, ya lo tiene. `main` no se tocó.
+  Respaldo: `~/backups/alostudio-antes-todo-20261222-1446.dump` y
+  `frontend/.next-antes-todo-1222`.
 - **Diagrama de redes en la landing (2026-12-22):** `NetworkRelay`, al lado del
   título de Funciones: puntos que salen sin parar de la A de AloStudio hacia
   WhatsApp, Instagram y X (AgentRelay de React Bits, sin nada para elegir).
