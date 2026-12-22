@@ -14,6 +14,7 @@ const SETTINGS: ChatSettings = {
   color: "#7a1f4b",
   greeting: "",
   ai: false,
+  voice_seconds: 0,
   closed: false,
   closed_message: "",
   fields: [],

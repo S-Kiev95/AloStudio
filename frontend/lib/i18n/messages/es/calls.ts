@@ -78,6 +78,7 @@ export const calls = {
     speakerCustomer: "Cliente",
     summary: "Resumen (IA)",
     incoming: "Llamada de WhatsApp",
+    incomingWeb: "Llamada desde la web",
     ringing: "Llamada entrante",
     inProgress: "Llamada en curso",
     missed: "Llamada perdida",

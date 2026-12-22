@@ -37,6 +37,7 @@ from app.domains.calls.models import (
     DIRECTION_INBOUND,
     DIRECTION_OUTBOUND,
     FINAL_STATUSES,
+    PROVIDER_WEB,
     Call,
     CallInboxSettings,
 )
@@ -85,6 +86,13 @@ _MESSAGE_STATUS = {
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _title(call: Call) -> str:
+    """What the conversation's list says of a call."""
+    return t(
+        DEFAULT_LOCALE, "calls.message_web" if call.provider == PROVIDER_WEB else "calls.message"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -338,9 +346,11 @@ async def start_inbound(
     from_number: str | None,
     to_number: str | None,
     sdp_offer: str | None,
+    by_ai: bool = False,
 ) -> Call | None:
     """Record a call the customer is making and put it in the conversation.
-    ``None`` when Meta repeats an event we already have."""
+    ``None`` when Meta repeats an event we already have. ``by_ai``: the
+    voice AI already has it, so it rings for nobody."""
     if await by_provider_id(session, provider_call_id) is not None:
         return None
     call = Call(
@@ -350,7 +360,8 @@ async def start_inbound(
         contact_id=contact.id,
         provider=provider,
         provider_call_id=provider_call_id,
-        status=CALL_RINGING,
+        status=CALL_CONNECTING if by_ai else CALL_RINGING,
+        ai_answered=by_ai,
         from_number=from_number,
         to_number=to_number,
         sdp_offer=sdp_offer,
@@ -362,7 +373,7 @@ async def start_inbound(
         session,
         conversation=conversation,
         params=MessageBuilderParams(
-            content=t(DEFAULT_LOCALE, "calls.message"),
+            content=_title(call),
             message_type="incoming",
             content_type="voice_call",
             content_attributes={"data": _message_data(call, None)},
@@ -725,7 +736,7 @@ async def save_transcript(
                 "customer": t(DEFAULT_LOCALE, "calls.speaker.customer"),
             }
             lines = [f"{labels.get(s['speaker'], s['speaker'])}: {s['text']}" for s in segments]
-            text = t(DEFAULT_LOCALE, "calls.message")
+            text = _title(call)
             if lines:
                 text = text + "\n\n" + "\n".join(lines)
             message.content = text[:150_000]

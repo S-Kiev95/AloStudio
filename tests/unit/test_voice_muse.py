@@ -518,3 +518,25 @@ async def test_without_tools_it_has_no_helper(phone: Phone):
     assert "delegation" not in {
         key for key, value in phone.sessions[0].handshake["session"].items() if value
     }
+
+
+async def test_a_call_with_a_time_limit_says_goodbye_and_ends(
+    phone: Phone, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(bot, "WRAP_UP_SECONDS", 2.0)
+    told: list[str] = []
+
+    async def script(muse: Muse) -> None:
+        await muse.says("Hola, CTC Salto.")
+        while True:
+            event = json.dumps(await muse.next("conversation.item.create"), ensure_ascii=False)
+            if "Se termina el tiempo" in event:
+                told.append(event)
+                return  # It goes quiet: the clock ends the call anyway.
+
+    started = time.monotonic()
+    await phone.ring(script, web=True, max_seconds=6)
+    assert told
+    assert time.monotonic() - started < 12
+    assert "ai_hangup" in phone.backend.names()
+    assert 5 <= phone.backend.got("ai_call_over")["usage"]["audio_seconds"] <= 8

@@ -569,6 +569,48 @@
   color: var(--muted);
 }
 
+/* --- Talking ------------------------------------------------------------- */
+.call {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 12px 14px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.callState {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.callClock {
+  margin-right: 4px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.call .attach {
+  color: var(--fg);
+}
+
+.call .attach[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--surface);
+}
+
+.hangUp {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #b42318;
+  color: #fff;
+}
+
 /* --- Below -------------------------------------------------------------- */
 .footer {
   display: flex;

@@ -75,6 +75,7 @@ MESSAGES: dict[str, str] = {
     "whatsapp.contact_fallback": "연락처",
     # A WhatsApp call in a conversation (F7)
     "calls.message": "WhatsApp 통화",
+    "calls.message_web": "웹사이트에서 온 통화",
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "품질 관리 및 문의 후속 조치",
     # Who said what, in a call's transcript
@@ -171,6 +172,7 @@ MESSAGES: dict[str, str] = {
     "calls.ai.email_not_allowed": "이 받은편지함에서는 AI가 연락처 정보를 저장할 수 없습니다",
     "calls.ai.transfer_live": "지금 팀 담당자에게 연결해 드리겠습니다. 잠시만 기다려 주세요.",
     "calls.ai.transfer_later": "팀 담당자가 이 WhatsApp으로 최대한 빨리 연락드리겠습니다.",
+    "calls.ai.transfer_later_web": "담당자가 이 채팅에서 가능한 한 빨리 글로 답변해 드리겠습니다.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "문의 답변 완료",

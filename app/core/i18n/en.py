@@ -77,6 +77,7 @@ MESSAGES: dict[str, str] = {
     "whatsapp.contact_fallback": "A contact",
     # A WhatsApp call in a conversation (F7)
     "calls.message": "WhatsApp call",
+    "calls.message_web": "Call from the website",
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "quality assurance and follow-up of your request",
     # Who said what, in a call's transcript
@@ -173,6 +174,7 @@ MESSAGES: dict[str, str] = {
     "calls.ai.email_not_allowed": "this inbox doesn't let the AI save contact details",
     "calls.ai.transfer_live": "I'm putting you through to a person on the team now. Please hold the line for a moment.",
     "calls.ai.transfer_later": "A person on the team will contact you on this same WhatsApp as soon as possible.",
+    "calls.ai.transfer_later_web": "A person on the team will answer you in writing in this same chat as soon as possible.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "Question answered",
