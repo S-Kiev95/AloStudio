@@ -39,7 +39,7 @@ export function VisitorChat({ token, settings, locale, text }: VisitorChatProps)
       actions={{
         ...chat,
         verification: settings.google ? chat : { ...chat, google: undefined },
-        voice: { start: chat.startCall, end: chat.endCall },
+        voice: { start: chat.startCall, end: chat.endCall, rate: chat.rateCall },
         close: page?.framed ? () => page.say({ type: "close" }) : undefined,
       }}
     />

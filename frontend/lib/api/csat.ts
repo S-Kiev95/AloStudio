@@ -13,6 +13,8 @@ export type CsatResponse = {
   review_notes_updated_by?: Agent | null;
   account_id: number;
   message_id: number;
+  /** Of a call with the AI on the website's chat. */
+  voice_call?: boolean;
   contact: {
     id: number;
     name: string | null;

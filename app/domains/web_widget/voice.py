@@ -42,6 +42,7 @@ from app.domains.conversations.models import (
     CONVERSATION_STATUS_SNOOZED,
     Conversation,
 )
+from app.domains.csat.service import rate_voice_call
 from app.domains.inboxes.models import Inbox
 
 log = logging.getLogger(__name__)
@@ -111,6 +112,30 @@ async def hang_up(session: AsyncSession, contact_id: int) -> None:
         if call.status in ACTIVE_STATUSES:
             await voice.end_ai_call(call.provider_call_id)
             await calls.finish(session, call=call, status=CALL_COMPLETED)
+
+
+async def rate(
+    session: AsyncSession,
+    contact_id: int,
+    *,
+    message_id: int,
+    rating: int,
+    feedback: str | None,
+) -> None:
+    """What this visitor thought of a call of theirs."""
+    call = (
+        await session.exec(
+            select(Call).where(
+                Call.message_id == message_id,
+                Call.contact_id == contact_id,
+                Call.provider == PROVIDER_WEB,
+            )
+        )
+    ).first()
+    if call is None:
+        raise _refusal(404, "no_call")
+    await rate_voice_call(session, call=call, rating=rating, feedback_message=feedback)
+    await calls.broadcast_call(session, call)
 
 
 async def start(
@@ -219,6 +244,7 @@ __all__ = [
     "hang_up",
     "keep",
     "panel_state",
+    "rate",
     "seconds_offered",
     "start",
 ]

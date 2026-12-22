@@ -24,7 +24,7 @@ Endpoints:
   * ``GET  /conversations``, ``POST /conversations/{update_last_seen,
     toggle_typing,toggle_status}``
   * ``GET`` / ``POST /messages``, ``POST /uploads``
-  * ``POST /calls``, ``POST /calls/end`` — talking to the AI
+  * ``POST /calls``, ``POST /calls/{end,rating}`` — talking to the AI
   * ``GET  /campaigns``, ``POST /events``
 
 Anchors:
@@ -38,6 +38,7 @@ from typing import Annotated, Any
 
 from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from pydantic import BaseModel, Field
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -615,6 +616,34 @@ async def widget_call_end(
     """The visitor hung up, or closed the page."""
     assert ctx.contact is not None and ctx.contact.id is not None
     await web_voice.hang_up(session, ctx.contact.id)
+    return {"status": "ok"}
+
+
+class CallRating(BaseModel):
+    message_id: int
+    rating: int = Field(ge=1, le=5)
+    feedback: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/calls/rating")
+async def widget_call_rating(
+    payload: CallRating,
+    request: Request,
+    ctx: Annotated[WidgetContext, Depends(widget_context_required)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """From 1 to 5, how the call went (``message_id``, as ``POST /calls``
+    gave it), and a comment if they want."""
+    assert ctx.contact is not None and ctx.contact.id is not None
+    _refuse_blocked(ctx)
+    await _count(request, ctx, "rating")
+    await web_voice.rate(
+        session,
+        ctx.contact.id,
+        message_id=payload.message_id,
+        rating=payload.rating,
+        feedback=(payload.feedback or "").strip() or None,
+    )
     return {"status": "ok"}
 
 

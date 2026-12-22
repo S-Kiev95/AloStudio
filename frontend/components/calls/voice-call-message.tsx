@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { RatingStars } from "@/components/settings/csat/rating-stars";
 import type { Message } from "@/lib/api/conversations";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,12 @@ function callData(message: Message): CallData {
   return data && typeof data === "object" ? (data as CallData) : {};
 }
 
+/** What the visitor thought of it, if they said: beside the call's data. */
+function ratingOf(message: Message): { rating: number; feedback?: string | null } | null {
+  const rating = message.content_attributes?.call_rating;
+  return rating && typeof rating === "object" ? (rating as { rating: number }) : null;
+}
+
 function length(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -69,6 +76,7 @@ export function useVoiceCallPreview(): (message: Message) => string {
 export function VoiceCallMessage({ message }: { message: Message }) {
   const t = useT();
   const data = callData(message);
+  const rated = ratingOf(message);
   const status = data.status ?? "ringing";
   const missed = status === "no-answer" || status === "failed";
   const ringing = status === "ringing";
@@ -148,6 +156,14 @@ export function VoiceCallMessage({ message }: { message: Message }) {
       </span>
     </div>
       {pending ? <span className="text-xs opacity-80">{pending}</span> : null}
+      {rated ? (
+        <div className="flex flex-col gap-1 text-xs">
+          <RatingStars rating={rated.rating} size={14} />
+          {rated.feedback ? (
+            <p className="whitespace-pre-wrap break-words">{rated.feedback}</p>
+          ) : null}
+        </div>
+      ) : null}
       {data.summary ? (
         <div className="rounded-md bg-surface/60 px-2.5 py-2 text-xs">
           <p className="mb-1 inline-flex items-center gap-1 font-medium">
