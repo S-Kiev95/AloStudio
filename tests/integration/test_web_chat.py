@@ -4,6 +4,7 @@ The endpoints ported from Chatwoot are in ``test_widget_*_router.py``."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -556,8 +557,10 @@ async def test_the_mail_carries_no_link_of_the_business(client, db_session, chat
     _, code = await _ask_code(client, widget, mailed, "ana@example.com")
     mail = mailed.call_args.args[0]
     plain, html = (part.get_content() for part in mail.iter_parts())
+    # In the page each number is in its own slot.
+    assert "".join(re.findall(r">(\d)</td>", html)) == code
     for text in (mail["Subject"], plain, html):
-        assert code in text and "Rosa S.R.L. 24/7 en" in text
+        assert (text is html or code in text) and "Rosa S.R.L. 24/7 en" in text
         assert "mala.example" not in text and "://" not in text
 
 
