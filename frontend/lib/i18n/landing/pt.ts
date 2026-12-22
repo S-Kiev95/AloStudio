@@ -180,6 +180,8 @@ export const pt: LandingText = {
       },
     ],
     live: "Ligação do WhatsApp · a IA está atendendo",
+    tryIt: "Teste nosso assistente",
+    tryItHint: "Pergunte o que quiser sobre o AloStudio. Ele responde por escrito e, com seu e-mail verificado, também por voz.",
   },
   how: {
     title: "Coloque sua operação para rodar em quatro passos",

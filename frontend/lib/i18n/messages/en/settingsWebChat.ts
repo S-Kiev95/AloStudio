@@ -11,6 +11,8 @@ export const settingsWebChat = {
   voiceHint: "Visitors can talk to the same AI that answers this chat, with what it already knows. If it can't help, a person continues in writing.",
   voiceOn: "Let them talk by voice",
   voiceLimit: "Up to {minutes} minutes a day per visitor, and only with a verified email.",
+  voiceDay: "Minutes a day for all visitors together",
+  voiceDayHint: "Once they run out, the chat goes on in writing. Leave it empty for no limit.",
   voiceUnavailable: "This installation doesn't have the voice AI set up.",
   voiceNoAi: "No AI is answering this chat live right now, so visitors don't see the button to talk.",
   lookTitle: "How it looks and what it says",

@@ -177,6 +177,8 @@ export const ko: LandingText = {
       },
     ],
     live: "WhatsApp 통화 · AI가 응대 중",
+    tryIt: "어시스턴트 체험하기",
+    tryItHint: "AloStudio에 대해 무엇이든 물어보세요. 글로 답하고, 이메일을 인증하면 음성으로도 대화할 수 있습니다.",
   },
   how: {
     title: "네 단계로 운영을 시작하세요",
