@@ -378,7 +378,13 @@ export function useMessageSearch(
 // ---------------------------------------------------------------------------
 // Mutations
 // ---------------------------------------------------------------------------
-export type OutgoingAttachment = { external_url: string; file_type: string };
+export type OutgoingAttachment = {
+  external_url: string;
+  file_type: string;
+  extension?: string;
+  /** `voice`: recorded in the inbox, so WhatsApp shows it as a voice note. */
+  meta?: { voice?: boolean };
+};
 
 export type MessageTemplateParams = {
   name: string;

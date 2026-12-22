@@ -93,7 +93,15 @@ async def test_audio_has_no_caption():
     assert ok is True
     body = json.loads(send.calls.last.request.content)
     assert body["type"] == "audio"
-    assert "caption" not in body["audio"]
+    assert body["audio"] == {"id": "M2"}
+
+    # Recorded in the inbox: Meta shows it as a voice note.
+    att.meta = {"voice": True}
+    assert await send_media_message_cloud(
+        _FakeSession(), channel=_channel(), message=msg, to_phone="1",
+        attachment=att,
+    )
+    assert json.loads(send.calls.last.request.content)["audio"] == {"id": "M2", "voice": True}
 
 
 @respx.mock

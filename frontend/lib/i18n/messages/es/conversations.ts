@@ -193,6 +193,9 @@ export const conversations = {
     quickReplies: "Respuestas rápidas",
     attach: "Adjuntar archivos",
     uploadFailed: "No se pudieron subir algunos archivos. Reintentá.",
+    record: "Grabar un audio",
+    stopRecording: "Terminar la grabación",
+    voiceNote: "Nota de voz",
     removeAttachment: "Quitar {name}",
   },
   scheduled: {

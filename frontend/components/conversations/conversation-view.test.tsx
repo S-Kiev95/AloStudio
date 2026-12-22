@@ -151,7 +151,7 @@ describe("ConversationView — el correo de quien escribe desde una web", () => 
 
     on({ channel: "Channel::WebWidget", hmac_verified: true });
     const verified = renderView();
-    expect(await screen.findByText("Verificado con un código")).toBeInTheDocument();
+    expect(await screen.findByText("Correo verificado")).toBeInTheDocument();
     verified.unmount();
 
     on({ channel: "Channel::WebWidget", hmac_verified: false });

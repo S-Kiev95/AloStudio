@@ -1,0 +1,159 @@
+/* A round button that opens to the left, over its neighbours, while it
+   records. */
+.pill {
+  --size: 32px;
+  --clock: 36px;
+  --wave: 74px;
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 999px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+
+/* Fingers get 44 px. */
+.pill::before {
+  position: absolute;
+  inset: -6px -3px;
+  content: "";
+}
+
+.pill:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.pill[data-state="asking"] {
+  color: var(--primary);
+}
+
+.pill[data-state="recording"] {
+  z-index: 10;
+}
+
+.capsule {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  pointer-events: none;
+  transition: width 0.2s var(--ease);
+}
+
+.pill:hover:not(:disabled) .capsule {
+  background: var(--surface-2);
+}
+
+.pill:focus-visible .capsule {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.pill[data-state="recording"] .capsule {
+  width: calc(100% + var(--clock) + var(--wave) + 12px);
+  border-color: var(--danger);
+  background: var(--surface);
+  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.25);
+}
+
+.time,
+.wave,
+.cancel {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pill[data-state="recording"] :is(.time, .wave) {
+  opacity: calc(1 - 2 * var(--cancel));
+  transition: opacity 0.2s ease;
+}
+
+.time {
+  right: 100%;
+  width: var(--clock);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transform: translateX(var(--slide));
+}
+
+.wave {
+  top: 20%;
+  right: calc(100% + var(--clock));
+  width: var(--wave);
+  height: 60%;
+  color: var(--primary);
+  transform: translateX(var(--slide));
+}
+
+.cancel {
+  right: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: calc(var(--clock) + var(--wave));
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pill[data-state="recording"] .cancel {
+  opacity: calc(2 * var(--cancel) - 1);
+}
+
+.glyph {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.glyph > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s var(--ease);
+}
+
+.stop {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  background: var(--danger-solid);
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.pill[data-state="recording"] .stop {
+  opacity: 1;
+  transform: none;
+}
+
+.pill[data-state="recording"] .mic {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capsule,
+  .glyph > * {
+    transition: none;
+  }
+}

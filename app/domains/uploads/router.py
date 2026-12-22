@@ -11,13 +11,15 @@ public widget surface can reuse it verbatim.
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+import asyncio
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel, ConfigDict
 
 from app.core.deps import AccountContext, account_context
 from app.core.errors import ChatwootHTTPException
+from app.domains.uploads.audio import FORMATS, MAX_BYTES, VoiceNoteError, to_voice_note
 from app.domains.uploads.email_assets_router import email_asset_url
 from app.domains.uploads.images import (
     ImageConversionError,
@@ -65,6 +67,33 @@ async def upload_blob(
         filename=file.filename,
         content_type=file.content_type,
         data=data,
+    )
+
+
+@router.post("/voice_note")
+async def upload_voice_note(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    file: Annotated[UploadFile, File()],
+    extension: Annotated[Literal["ogg", "m4a"], Form()],
+) -> dict[str, Any]:
+    """What an agent records in the inbox, converted to what its channel
+    takes (``ogg`` for WhatsApp, ``m4a`` for the rest)."""
+    assert ctx.account.id is not None
+    data = await file.read(MAX_BYTES + 1)
+    try:
+        if len(data) > MAX_BYTES:
+            raise VoiceNoteError("too_big")
+        audio = await asyncio.to_thread(to_voice_note, data, extension)
+    except VoiceNoteError as exc:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "No pudimos leer la grabación. Probá grabarla de nuevo."},
+        ) from exc
+    return await store_upload_blob(
+        ctx.account.id,
+        filename=f"nota-de-voz.{extension}",
+        content_type=FORMATS[extension][3],
+        data=audio,
     )
 
 
