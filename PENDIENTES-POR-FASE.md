@@ -3776,8 +3776,10 @@ nombre o el correo: antes había que recargar.
   - **Celular más rápido (2026-12-22, rama `perf/celular`; develop y staging,
     CTC no):** en pantallas de teléfono no se descargan los logos 3D ni se
     dibuja el fondo animado; queda el color liso (`lib/phone.ts`). En el
-    ingreso la descarga baja de 1044 a unos 480 KB. En computadora y tableta
-    sigue todo igual.
+    ingreso de CTC la descarga bajaría de 1044 a unos 480 KB; en staging son
+    778 porque el ingreso precarga la landing. Simulando un teléfono sin placa
+    de video pasa de 3 a 61 cuadros por segundo. En computadora sigue igual.
+    La landing conserva en el celular sus piezas 3D (notebook, credencial).
   - **Falta (menor):** en iPhone, los campos con letra chica agrandan la
     página al tocarlos; en el celular los filtros de la Bandeja ocupan mucho.
 - **Campañas inactivas que se enviaban igual (2026-12-21, rama
