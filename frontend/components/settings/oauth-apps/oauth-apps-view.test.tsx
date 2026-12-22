@@ -150,7 +150,8 @@ describe("Ajustes → Apps OAuth", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Crear app" }));
 
-    expect(await screen.findByText("alo_secret_unavez")).toBeInTheDocument();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Mantené apretado para ver: Client secret" }), { key: "Enter" });
+    expect(screen.getByText("Client secret: alo_secret_unavez")).toBeInTheDocument();
     expect(screen.getByText(/no se vuelve a mostrar/)).toBeInTheDocument();
     expect(sent).toEqual({
       name: "Conector",
@@ -158,7 +159,8 @@ describe("Ajustes → Apps OAuth", () => {
       confidential: true,
     });
     fireEvent.click(screen.getByRole("button", { name: "Cerrar" }));
-    expect(screen.queryByText("alo_secret_unavez")).not.toBeInTheDocument();
+    expect(screen.queryByText(/alo_secret_unavez/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copiar Client secret" })).toBeNull();
   });
 
   it("muestra el error del backend junto al formulario", async () => {
@@ -192,7 +194,8 @@ describe("Ajustes → Apps OAuth", () => {
     );
     renderView();
     fireEvent.click(await screen.findByRole("button", { name: "Regenerar secreto de Mi integración" }));
-    expect(await screen.findByText("alo_secret_nuevo")).toBeInTheDocument();
+    fireEvent.keyDown(await screen.findByRole("button", { name: "Mantené apretado para ver: Client secret" }), { key: "Enter" });
+    expect(screen.getByText("Client secret: alo_secret_nuevo")).toBeInTheDocument();
     expect(window.confirm).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Borrar Mi integración" }));
