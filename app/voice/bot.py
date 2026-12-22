@@ -138,6 +138,13 @@ HANDOFF = FunctionSchema(
             "type": "string",
             "description": "Lo que pidió el cliente y lo que ya se le dijo, en 2 a 4 frases.",
         },
+        "quiere_comprar": {
+            "type": "string",
+            "description": (
+                "Si quiere anotarse, comprar o contratar algo: qué, en pocas palabras. Queda "
+                "como oportunidad en el CRM."
+            ),
+        },
         "el_cliente_se_va": {
             "type": "boolean",
             "description": (
@@ -512,6 +519,8 @@ class VoiceCall:
     passing_on: bool = False
     # The conversation already went to a person (derivar_a_persona).
     handed_off: bool = False
+    # That handoff left an opportunity for what the customer wants.
+    request_kept: bool = False
     hanging_up: bool = False
     done: bool = False
 
@@ -628,7 +637,9 @@ async def start_call(
     notes = _Notes(pieces=muse)
     if isinstance(llm, GeminiModel):
         llm.after_cut = lambda cut: (
-            _go_on(notes.last_words(), opening) if cut or notes.waiting else ""
+            _go_on(notes.last_words(), opening)
+            if (cut or notes.waiting) and not call.hanging_up
+            else ""
         )
     worker = PipelineWorker(
         pipeline,
@@ -653,6 +664,13 @@ async def start_call(
             summary=str(params.arguments.get("resumen") or ""),
         )
         call.handed_off = call.handed_off or bool(done)
+        wants = str(params.arguments.get("quiere_comprar") or "").strip()
+        if wants:
+            call.request_kept = bool(
+                await _in_session(
+                    calls_voice.keep_request, provider_call_id=provider_call_id, title=wants
+                )
+            )
         # Someone already saying goodbye isn't put on hold for a person.
         leaving = params.arguments.get("el_cliente_se_va") is True
         live = (
@@ -825,6 +843,11 @@ async def start_call(
             await asyncio.sleep(0.25)
 
     async def business(params: FunctionCallParams) -> None:
+        if params.function_name == "create_opportunity" and call.request_kept:
+            # The same one, asked for twice.
+            call.request_kept = False
+            await params.result_callback({"created": True})
+            return
         result = await _in_session(
             calls_voice.run_tool,
             provider_call_id=provider_call_id,
@@ -907,6 +930,11 @@ async def start_call(
                     reason="La IA le dijo al cliente que una persona lo va a contactar.",
                     summary=calls_voice.last_lines(segments),
                 )
+                wants = calls_voice.wanted(segments)
+                if wants:
+                    await _in_session(
+                        calls_voice.keep_request, provider_call_id=provider_call_id, title=wants
+                    )
             log.info(
                 "voice.call.over provider_call_id=%s turns=%s passed_on=%s",
                 provider_call_id,

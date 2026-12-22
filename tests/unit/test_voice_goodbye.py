@@ -11,6 +11,7 @@ from app.domains.calls.voice import (
     last_lines,
     promised_a_person,
     spelled_email,
+    wanted,
 )
 
 
@@ -24,6 +25,13 @@ def _ai(text: str) -> dict[str, str]:
         "Te anoto que una persona del equipo te contactará para confirmar tu inscripción.",
         "Listo, alguien del equipo te va a escribir por WhatsApp.",
         "Una persona te llama mañana.",
+        # The owner's call of 2026-12-22: neither handed over nor written down.
+        "Un integrante del equipo te contactará pronto para confirmarlo.",
+        "No puedo inscribirte directamente, pero ya registré tu interés.",
+        "Nos vamos a comunicar con vos mañana.",
+        "Te vamos a llamar para coordinar el pago.",
+        "Te contactaremos a la brevedad.",
+        "Dale, ya quedó anotado tu pedido.",
     ],
 )
 def test_a_promise_counts(text: str) -> None:
@@ -36,10 +44,23 @@ def test_a_promise_counts(text: str) -> None:
         "¿Querés que una persona te contacte?",
         "Soy un asistente de inteligencia artificial. ¿En qué puedo ayudarte?",
         "Tenemos el curso de inglés. ¿Te interesa?",
+        "El equipo atiende de lunes a viernes.",
+        "La inscripción cuesta 500 pesos.",
+        "Podés seguir por escrito en este mismo chat.",
     ],
 )
 def test_an_offer_or_small_talk_does_not(text: str) -> None:
     assert not promised_a_person([_ai(text)])
+
+
+def test_what_they_wanted_is_in_their_words() -> None:
+    segments = [
+        {"speaker": "customer", "text": "Hola. ¿Podés anotarme al de Excel?"},
+        _ai("¿Querés comprar también el libro?"),
+        {"speaker": "customer", "text": "No quiero comprar nada más. Gracias."},
+    ]
+    assert wanted(segments) == "Podés anotarme al de Excel"
+    assert wanted(segments[1:]) is None
 
 
 def test_only_the_ai_promises() -> None:
@@ -99,6 +120,8 @@ def test_the_email_confirmed_on_call_26() -> None:
         ("Perfecto, es V, E, Z, E, Q, U, I, E, L, cinco, ocho, arroba Gmail punto com. ¿Es correcto?", "vezequiel58@gmail.com"),
         ("Tu correo es be larga, ele, a, ene, ce, a, arroba hotmail punto com. ¿Está bien?", "blanca@hotmail.com"),
         ("Queda ana punto perez guion bajo dos arroba empresa punto com punto uy.", "ana.perez_2@empresa.com.uy"),
+        ("Tu correo es ve corta ezequiel cincuenta y ocho arroba gmail punto com. ¿Es correcto?", "vezequiel58@gmail.com"),
+        ("Es ana noventa arroba gmail punto com", "ana90@gmail.com"),
         ("Es doble ve, a, ele, te, e, erre arroba gmail punto com", "walter@gmail.com"),
     ],
 )

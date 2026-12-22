@@ -3524,6 +3524,12 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   llamada sigue en otra sesión y la IA termina lo que decía. Si no se puede,
   el chat web avisa que se cortó y deja volver a llamar, sin pasar a una
   persona. Vale también para WhatsApp con Gemini; CTC no tiene este arreglo.
+- **Pedidos por voz (2026-12-22):** quien quiere anotarse o comprar pasa al
+  equipo y queda como oportunidad en un solo paso (`quiere_comprar` en
+  `derivar_a_persona`). Si la IA promete un contacto o dice que registró el
+  pedido sin haberlo hecho, se hace al terminar la llamada. A quien verificó
+  su correo no se lo vuelve a pedir. En la llamada del dueño se había perdido
+  un pedido de Excel. Vale también para WhatsApp; CTC no lo tiene.
 - **Tope de voz por bandeja:** «Minutos por día entre todos los visitantes»
   (`call_inbox_settings.daily_minutes`), para cualquier cuenta. Al llegar, el
   chat sigue por escrito.
