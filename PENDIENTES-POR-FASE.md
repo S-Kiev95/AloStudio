@@ -3681,9 +3681,8 @@ nombre o el correo: antes había que recargar.
     `tests/integration/test_reports_live.py`. Falta mirarlo con sesión en
     staging. Respaldo
     `~/backups/alostudio-antes-arreglos-panel-20261221-0426.dump`.
-  - **A decidir por el dueño:** si el menú lateral queda fijo en vez de
-    escondido, y si se saca el fondo animado de las pantallas de trabajo
-    (recomendado: las dos cosas).
+  - **Decidido por el dueño (2026-12-21):** el menú escondido y el fondo
+    animado quedan como están, también en las pantallas de trabajo.
   - **Falta:** errores sin «Reintentar»; cortes y botones chicos en el celular;
     el menú no marca Reclamos, Presupuestos, Cobranzas, Encuestas, Formularios
     ni Sorteos; foco del menú con «reducir movimiento»; textos naranjas y
