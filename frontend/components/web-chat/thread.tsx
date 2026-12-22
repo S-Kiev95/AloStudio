@@ -22,12 +22,15 @@ export function Thread({
   locale,
   view,
   actions,
+  choices,
 }: {
   settings: ChatSettings;
   text: WebChatText;
   locale: Locale;
   view: ChatView;
   actions: ChatActions;
+  /** What they can do besides writing, under the greeting. */
+  choices: ReactNode;
 }) {
   const tag = INTL_TAGS[locale];
   const { messages, pending, typing } = view;
@@ -73,6 +76,8 @@ export function Thread({
         ) : (
           <Bubble first>{settings.greeting || text.greeting}</Bubble>
         )}
+
+        {choices}
 
         {messages.map((message, i) => {
           const day = dayBetween(messages[i - 1], message, tag);

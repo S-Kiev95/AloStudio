@@ -71,7 +71,10 @@ export function Verify({
 
   return (
     <form className={styles.intro} onSubmit={submit}>
-      <h2 className={styles.introTitle}>{text.verify}</h2>
+      <h2 className={styles.introTitle}>
+        {text.verify}
+        <span className={styles.step}>{sent ? "2/2" : "1/2"}</span>
+      </h2>
       <p role="status" className={styles.introHint}>
         {sent ? named(text.codeSent, email) : [why, text.verifyHint].filter(Boolean).join(" ")}
       </p>
@@ -80,7 +83,7 @@ export function Verify({
           <span>{text.code}</span>
           <input
             name="answer"
-            className={styles.input}
+            className={`${styles.input} ${styles.codeInput}`}
             autoFocus
             required
             inputMode="numeric"
@@ -116,7 +119,7 @@ export function Verify({
       </button>
       <button
         type="button"
-        className={styles.link}
+        className={styles.quiet}
         onClick={() => {
           setProblem(null);
           if (sent) setSent(false);

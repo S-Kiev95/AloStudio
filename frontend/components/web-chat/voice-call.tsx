@@ -1,4 +1,4 @@
-import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { AudioLines, Mic, MicOff, PhoneOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { MicrophoneBlocked, type OutgoingAudio, placeCall } from "@/components/calls/call-audio";
@@ -17,7 +17,7 @@ export type Voice = {
 const CONNECT_MS = 15_000;
 
 function problemOf(error: unknown, text: WebChatText): string {
-  if (error instanceof MicrophoneBlocked) return text.micBlocked;
+  if (error instanceof MicrophoneBlocked) return error.missing ? text.micMissing : text.micBlocked;
   const { code } = error instanceof ChatError ? error : new ChatError(0);
   if (code === "no_minutes") return text.voiceNoMinutes;
   if (code === "with_a_person") return text.voiceWithPerson;
@@ -26,6 +26,44 @@ function problemOf(error: unknown, text: WebChatText): string {
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+/** Before the call: the browser is about to ask for the microphone, and who
+ *  isn't told refuses it. Here too when it is refused, with how to allow it. */
+export function VoiceReady({
+  text,
+  minutes,
+  problem,
+  onStart,
+  onBack,
+}: {
+  text: WebChatText;
+  minutes: number;
+  problem: string | null;
+  onStart: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <div className={styles.intro} role="group" aria-label={text.talk}>
+      <h2 className={styles.introTitle}>{text.talk}</h2>
+      {problem ? (
+        <p role="alert" className={styles.problem}>
+          {problem}
+        </p>
+      ) : (
+        <p className={styles.introHint}>
+          {text.voiceFor.replace("{minutes}", String(minutes))} {text.voiceReady}
+        </p>
+      )}
+      <button type="button" className={styles.start} autoFocus onClick={onStart}>
+        <Mic size={18} aria-hidden />
+        {problem ? text.retry : text.voiceStart}
+      </button>
+      <button type="button" className={styles.quiet} onClick={onBack}>
+        {text.back}
+      </button>
+    </div>
+  );
+}
 
 /** Talking to the AI, where the writing goes. It starts by being shown and
  *  ends, for whatever reason, by saying `onDone`. */
@@ -38,8 +76,9 @@ export function VoiceCall({
   text: WebChatText;
   voice: Voice;
   view: ChatView;
-  /** With what went wrong, if something did. */
-  onDone: (problem: string | null) => void;
+  /** With what went wrong, if something did, and whether it was the
+   *  microphone: that they can fix, and try again. */
+  onDone: (problem: string | null, microphone?: boolean) => void;
 }) {
   const speaker = useRef<HTMLAudioElement>(null);
   const audio = useRef<OutgoingAudio | null>(null);
@@ -73,7 +112,7 @@ export function VoiceCall({
         setAnswer(theirs);
         setLeft(theirs.seconds);
       } catch (error) {
-        if (!over) done.current(problemOf(error, text));
+        if (!over) done.current(problemOf(error, text), error instanceof MicrophoneBlocked);
       }
     }
     void connect();
@@ -115,17 +154,23 @@ export function VoiceCall({
     <div className={styles.call} role="group" aria-label={text.call}>
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <audio ref={speaker} autoPlay />
-      <p role="status" className={styles.callState}>
-        {left === null ? text.voiceConnecting : text.voiceOn}
-      </p>
-      {left === null ? null : (
-        <span className={styles.callClock} role="timer" aria-label={text.voiceLeft}>
-          {clock(left)}
-        </span>
-      )}
+      <span className={styles.callMark} data-live={left !== null || undefined} aria-hidden>
+        <AudioLines size={22} />
+      </span>
+      <div className={styles.callState}>
+        <p role="status">{left === null ? text.voiceConnecting : text.voiceOn}</p>
+        {left === null ? null : (
+          <p className={styles.callClock}>
+            {text.voiceLeft}{" "}
+            <span role="timer" aria-label={text.voiceLeft}>
+              {clock(left)}
+            </span>
+          </p>
+        )}
+      </div>
       <button
         type="button"
-        className={styles.attach}
+        className={styles.muteCall}
         aria-pressed={muted}
         aria-label={text.mute}
         title={text.mute}
