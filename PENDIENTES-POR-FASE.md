@@ -3515,6 +3515,10 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   guía o un precio, y después se reinicia el backend. El ajuste de instalación «Chat de la página de inicio»
   (`LANDING_CHAT_TOKEN`) lo muestra; vacío, la landing no tiene chat. Topes:
   15 minutos de voz por día y USD 20 de IA por mes.
+  En staging desde el 2026-12-22 (cuenta 26, respaldo
+  `~/backups/alostudio-antes-demo-landing-20261222-0359.dump`), probada por
+  escrito en español e inglés y con una llamada real. Falta que la pruebe el
+  dueño, también «Continuar con Google» con su cuenta.
 - **Tope de voz por bandeja:** «Minutos por día entre todos los visitantes»
   (`call_inbox_settings.daily_minutes`), para cualquier cuenta. Al llegar, el
   chat sigue por escrito.
