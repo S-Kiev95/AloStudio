@@ -102,6 +102,8 @@ export const reports: Strings<typeof es> = {
     lowVolumeSpend: "確かな見込みには、まだ支出のある日が少なすぎます。",
   },
   chart: {
+    byDay: "日ごとの値",
+    vsPrevious: "前日比",
     peak: "最大",
     today: "今日",
     average: "平均",
