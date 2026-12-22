@@ -3528,6 +3528,9 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   (VoicePill de React Bits) en WhatsApp, Instagram, chat web y notas privadas,
   hasta 4 minutos. El servidor convierte lo grabado (`uploads/audio.py`): Ogg
   con `voice: true` para WhatsApp, M4A para el resto. Por SMS no aparece.
+- **Botón de enviar de la Bandeja (2026-12-22):** el avión se pliega, espera la
+  respuesta, despega y deja un tilde (FoldSend de React Bits), también en los
+  correos. No traba: se puede mandar otro mensaje mientras sale el anterior.
 - **Adjuntos en Messenger y Telegram (2026-12-22):** antes una respuesta con
   archivo solo mandaba el texto, sin avisar. Ahora salen imágenes, audios,
   videos y archivos, y si uno falla el mensaje queda fallido con el motivo. Por

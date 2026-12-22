@@ -9,7 +9,6 @@ import {
   GalleryHorizontal,
   MousePointerClick,
   Paperclip,
-  Send,
   ShoppingBag,
   Trash2,
   X,
@@ -52,6 +51,7 @@ import {
   ScheduledMessages,
   defaultScheduleTime,
 } from "@/components/conversations/scheduled-messages";
+import { SendButton, SendRoom, sendResult } from "@/components/conversations/send-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -167,6 +167,7 @@ export function MessageComposer({
   const wrapRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef(0);
   const send = useSendMessage(accountId, displayId);
+  const [launch, setLaunch] = useState(0);
   const schedule = useScheduleMessage(accountId, displayId);
   const canned = useCannedResponses(accountId);
   const conv = useConversation(accountId, displayId);
@@ -368,6 +369,7 @@ export function MessageComposer({
       ...(hasCards ? { instagramCards: cardsOut } : {}),
       attachments: files.length ? files.map(toSend) : undefined,
     });
+    setLaunch((n) => n + 1);
     setContent("");
     typing.stop();
     if (hasButtons) setButtons(null);
@@ -1011,7 +1013,7 @@ export function MessageComposer({
         </Button>
 
         {!templateOpen ? (
-          <div className="ml-auto flex items-center gap-2">
+          <SendRoom>
             {!isPrivate && !windowClosed && canScheduleText ? (
               <Button
                 type="button"
@@ -1039,10 +1041,13 @@ export function MessageComposer({
                 onStart={() => setMicBlocked(false)}
               />
             ) : null}
-            <Button
-              type="button"
-              variant={isPrivate ? "ghost" : "primary"}
-              size="icon"
+            <SendButton
+              key={`send-${displayId}`}
+              launch={launch}
+              result={sendResult(send)}
+              label={t("actions.send")}
+              sentLabel={t("conversations.composer.sentNow")}
+              tone={isPrivate ? "warning" : "primary"}
               onClick={submit}
               disabled={
                 uploading ||
@@ -1051,17 +1056,8 @@ export function MessageComposer({
                   attachments.length === 0 &&
                   !(isInstagram && !isPrivate && cards && cardsToSend(cards)?.length))
               }
-              aria-label={t("actions.send")}
-              title={t("actions.send")}
-              className={cn(
-                "h-8 w-8 rounded-full p-0",
-                isPrivate &&
-                  "border border-warning bg-warning text-white hover:bg-warning hover:opacity-90 dark:text-bg",
-              )}
-            >
-              <Send className="h-4 w-4" aria-hidden />
-            </Button>
-          </div>
+            />
+          </SendRoom>
         ) : null}
       </div>
 

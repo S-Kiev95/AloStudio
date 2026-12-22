@@ -198,6 +198,7 @@ export const conversations: Strings<typeof es> = {
     uploadFailed: "一部のファイルをアップロードできませんでした。もう一度お試しください。",
     record: "音声を録音",
     stopRecording: "録音を終了",
+    sentNow: "送信済み",
     textOnly: "SMSではテキストのみ送信できます",
     voiceNote: "ボイスメモ",
     removeAttachment: "{name} を外す",
