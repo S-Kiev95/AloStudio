@@ -136,7 +136,7 @@ export function EmailPreviewFrame({
         <span className="text-xs font-medium text-fg-muted">
           {title ?? t("settingsEmailTpl.preview")}
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {!compact ? (
             <div
               role="group"
@@ -148,7 +148,7 @@ export function EmailPreviewFrame({
                 aria-pressed={viewport === "desktop"}
                 onClick={() => setViewport("desktop")}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors",
+                  "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors max-sm:min-h-8",
                   viewport === "desktop"
                     ? "bg-focused text-lit"
                     : "text-fg-muted hover:bg-hover-glass hover:text-fg",
@@ -162,7 +162,7 @@ export function EmailPreviewFrame({
                 aria-pressed={viewport === "mobile"}
                 onClick={() => setViewport("mobile")}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors",
+                  "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors max-sm:min-h-8",
                   viewport === "mobile"
                     ? "bg-focused text-lit"
                     : "text-fg-muted hover:bg-hover-glass hover:text-fg",
@@ -184,7 +184,7 @@ export function EmailPreviewFrame({
               aria-pressed={scheme === "light"}
               onClick={() => setScheme("light")}
               className={cn(
-                "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors",
+                "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors max-sm:min-h-8",
                 scheme === "light"
                   ? "bg-focused text-lit"
                   : "text-fg-muted hover:bg-hover-glass hover:text-fg",
@@ -198,7 +198,7 @@ export function EmailPreviewFrame({
               aria-pressed={scheme === "dark"}
               onClick={() => setScheme("dark")}
               className={cn(
-                "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors",
+                "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium transition-colors max-sm:min-h-8",
                 scheme === "dark"
                   ? "bg-focused text-lit"
                   : "text-fg-muted hover:bg-hover-glass hover:text-fg",

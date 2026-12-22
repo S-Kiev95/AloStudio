@@ -6,6 +6,7 @@ import { useState } from "react";
 import { NetworkIcon, networkLabel } from "@/components/publications/network-icon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -62,12 +63,12 @@ export function InstallationView() {
     return <p className="text-sm text-fg-muted">{t("common.loading")}</p>;
   }
   if (configs.isError) {
-    return (
+    return configs.error instanceof ApiError && configs.error.status === 401 ? (
       <p role="alert" className="text-sm text-danger">
-        {configs.error instanceof ApiError && configs.error.status === 401
-          ? t("settingsInstall.operatorOnly")
-          : t("settingsInstall.loadFailed")}
+        {t("settingsInstall.operatorOnly")}
       </p>
+    ) : (
+      <ErrorState bare className="items-start" message={t("settingsInstall.loadFailed")} />
     );
   }
 

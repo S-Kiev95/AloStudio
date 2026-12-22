@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { type Activity, useActivities } from "@/lib/api/crm";
 import { useT } from "@/lib/i18n/provider";
 
@@ -40,9 +41,11 @@ export function ContactActivitiesCard({
         {isLoading ? (
           <p className="text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("activities.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("activities.loadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="text-sm text-fg-muted">{t("activities.noneForContact")}</p>
         ) : (

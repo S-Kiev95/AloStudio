@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { type InstagramPost, useInstagramPosts } from "@/lib/api/instagram-posts";
 import { relativeTime } from "@/lib/time";
@@ -39,9 +40,11 @@ export function PostList({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("publications.calendar.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("publications.calendar.loadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("instagram.list.empty")}

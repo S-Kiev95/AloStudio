@@ -5,6 +5,7 @@ import { useState } from "react";
 import { formatMoney } from "@/components/crm/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api/errors";
@@ -47,9 +48,11 @@ export function CreditsSection({
         {credits.isLoading ? (
           <p className="text-sm text-fg-muted">{t("common.loading")}</p>
         ) : credits.isError || !credits.data ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("billing.credits.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("billing.credits.loadFailed")}
+          />
         ) : (
           <>
             <Balance data={credits.data} />

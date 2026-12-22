@@ -263,7 +263,7 @@ export function BlockEditor({
   const previewHtml = renderBlocks(doc, { kind });
 
   return (
-    <div onKeyDown={onKeyDown} className="grid gap-4 lg:grid-cols-2">
+    <div onKeyDown={onKeyDown} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* ---- Left column: toolbar, page settings, block stack & palette ---- */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-glass bg-surface px-3 py-2">
@@ -353,7 +353,7 @@ export function BlockEditor({
                   onClick={() =>
                     setSelected(selected === block.id ? null : block.id)
                   }
-                  className="flex-1 text-left text-sm font-medium text-fg"
+                  className="flex-1 text-left text-sm font-medium text-fg max-sm:min-h-9"
                   aria-expanded={selected === block.id}
                 >
                   {t(BLOCK_NAMES[block.type])}
@@ -464,7 +464,7 @@ function IconButton({
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
-      className="rounded-sm p-1 text-fg-muted hover:bg-hover-glass hover:text-fg disabled:opacity-40"
+      className="rounded-sm p-1 text-fg-muted hover:bg-hover-glass hover:text-fg disabled:opacity-40 max-sm:p-2.5"
     >
       {children}
     </button>

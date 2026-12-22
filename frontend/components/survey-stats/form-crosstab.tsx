@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ExportButtons, usePercent } from "@/components/survey-stats/survey-stats-view";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Select } from "@/components/ui/select";
 import {
   type SurveyQuery,
@@ -103,9 +104,11 @@ export function FormCrosstab({
             </Select>
           </div>
           {cross.isError ? (
-            <p role="alert" className="text-sm text-danger">
-              {t("surveyStats.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-start"
+              message={t("surveyStats.loadFailed")}
+            />
           ) : !data ? (
             <p role="status" className="text-sm text-fg-muted">
               {t("surveyStats.loading")}

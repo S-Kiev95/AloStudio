@@ -10,6 +10,7 @@ import {
 import { PublicationEditorDialog } from "@/components/publications/publication-editor-dialog";
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import {
   type ParsedPublicationError,
@@ -106,9 +107,11 @@ export function SetsView({ accountId }: { accountId: string }) {
         {setsQuery.isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : setsQuery.isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsSets.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsSets.loadFailed")}
+          />
         ) : sets.length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("settingsSets.empty")}

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useIsAccountAdmin } from "@/lib/api/profile";
@@ -195,9 +196,11 @@ export function SignaturesView({ accountId }: { accountId: string }) {
         {signaturesQuery.isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : signaturesQuery.isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsSignatures.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsSignatures.loadFailed")}
+          />
         ) : signatures.length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("settingsSignatures.empty")}

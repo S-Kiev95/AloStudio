@@ -20,6 +20,7 @@ import {
 import { textLength } from "@/components/publications/network-rules";
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -338,12 +339,7 @@ export function PlugsView({ accountId }: { accountId: string }) {
           {t("common.loading")}
         </div>
       ) : isError ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-glass bg-surface p-8 text-center text-sm text-danger"
-        >
-          {t("settingsPlugs.loadFailed")}
-        </div>
+        <ErrorState message={t("settingsPlugs.loadFailed")} />
       ) : compatibleChannels.length === 0 ? (
         <div className="space-y-4 rounded-xl border border-glass bg-surface p-6">
           <div className="space-y-1">

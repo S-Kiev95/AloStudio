@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type Payment,
   useContactStatement,
@@ -118,9 +119,11 @@ export function ContactStatementCard({
         {isLoading ? (
           <p className="text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError || !data ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("collections.statement.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("collections.statement.loadFailed")}
+          />
         ) : (
           <>
             {data.balances.length > 0 ? (

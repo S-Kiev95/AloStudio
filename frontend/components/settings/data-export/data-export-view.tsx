@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type DataExport,
   type DataExportStatus,
@@ -119,9 +120,11 @@ export function DataExportView({ accountId }: { accountId: string }) {
             {list.isLoading ? (
               <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
             ) : list.isError ? (
-              <p role="alert" className="p-8 text-center text-sm text-danger">
-                {t("settingsExport.loadFailed")}
-              </p>
+              <ErrorState
+                bare
+                className="items-center p-8 text-center"
+                message={t("settingsExport.loadFailed")}
+              />
             ) : exports.length === 0 ? (
               <p className="p-8 text-center text-sm text-fg-muted">{t("settingsExport.empty")}</p>
             ) : (

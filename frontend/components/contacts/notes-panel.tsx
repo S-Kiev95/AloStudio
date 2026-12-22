@@ -4,6 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type ContactNote,
@@ -75,9 +76,11 @@ export function NotesPanel({
       {isLoading ? (
         <p className="text-sm text-fg-muted">{t("contacts.notes.loading")}</p>
       ) : isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("contacts.notes.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("contacts.notes.loadFailed")}
+        />
       ) : (data?.length ?? 0) === 0 ? (
         <p className="text-sm text-fg-muted">
           {t("contacts.notes.empty")}

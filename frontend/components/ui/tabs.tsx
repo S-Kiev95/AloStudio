@@ -68,6 +68,29 @@ function useTabTubeGlide(
   }, [activeKey, activeSelector, railRef, tubeRef]);
 }
 
+/** Marks on the rail which side has more tabs out of sight (`data-more`), so
+ *  the cut on phones reads as "there is more" (app/globals.css fades it). */
+function useMoreTabs(railRef: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const update = () => {
+      const max = rail.scrollWidth - rail.clientWidth;
+      const more = [rail.scrollLeft > 4 && "start", rail.scrollLeft < max - 4 && "end"].filter(Boolean);
+      if (more.length) rail.dataset.more = more.join(" ");
+      else delete rail.dataset.more;
+    };
+    update();
+    rail.addEventListener("scroll", update, { passive: true });
+    const observer = new ResizeObserver(update);
+    observer.observe(rail);
+    return () => {
+      rail.removeEventListener("scroll", update);
+      observer.disconnect();
+    };
+  }, [railRef]);
+}
+
 /**
  * Tabs — section tab rail (DESIGN.md §Tabs).
  * Tilt Neon 17px on a 1px Unlit Glass bottom rule, 4px apart, 10x14px padding;
@@ -125,6 +148,7 @@ export function TabsList({
     ctx?.value ?? null,
     '[role="tab"][aria-selected="true"]',
   );
+  useMoreTabs(railRef);
 
   function handleKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     onKeyDown?.(e);
@@ -233,6 +257,7 @@ export function NavTabs({
   const activeHref = items.find((i) => i.active)?.href ?? null;
 
   useTabTubeGlide(navRef, tubeRef, activeHref, '[aria-current="page"]');
+  useMoreTabs(navRef);
 
   useEffect(() => {
     const activeEl = navRef.current?.querySelector<HTMLElement>(

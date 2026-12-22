@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { type Activity, useActivities } from "@/lib/api/crm";
 import { useProfile } from "@/lib/api/profile";
@@ -66,9 +67,11 @@ export function TasksView({ accountId }: { accountId: string }) {
       {isLoading ? (
         <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError ? (
-        <p role="alert" className="p-8 text-center text-sm text-danger">
-          {t("activities.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-center p-8 text-center"
+          message={t("activities.loadFailed")}
+        />
       ) : (data?.length ?? 0) === 0 ? (
         <p className="p-8 text-center text-sm text-fg-muted">
           {show === "done" ? t("activities.noneDone") : t("activities.nonePending")}

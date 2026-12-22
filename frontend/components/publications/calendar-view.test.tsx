@@ -333,6 +333,17 @@ describe("CalendarView — grilla, paginación y estados", () => {
     expect(screen.queryByText("Editar publicación")).toBeNull();
   });
 
+  it("en el celular abre en el día de hoy", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) => ({ matches: query === "(max-width: 639px)", addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
+    );
+    renderCalendar();
+    expect((await screen.findByTestId("calendar-day-headers")).style.gridTemplateColumns).toBe(
+      "64px repeat(1, minmax(0, 1fr))",
+    );
+    expect(screen.getByRole("button", { name: "Día" })).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("alinea la cabecera con las columnas de la grilla en vistas Semana, Día y Mes usando el mismo contenedor y plantilla de columnas", async () => {
     renderCalendar();
 

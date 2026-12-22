@@ -9,6 +9,8 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // The AI orange as text is a darker one (AA on the light surfaces).
+      textColor: { electrode: "rgb(var(--neon-electrode-ink-rgb) / <alpha-value>)" },
       colors: {
         bg: "rgb(var(--bg-rgb) / <alpha-value>)",
         surface: "rgb(var(--surface-rgb) / <alpha-value>)",

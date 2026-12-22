@@ -14,6 +14,7 @@ import { useState } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type Campaign,
@@ -91,9 +92,11 @@ export function CampaignsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("campaigns.listLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("campaigns.listLoadFailed")}
+          />
         ) : filtered.length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("campaigns.empty")}

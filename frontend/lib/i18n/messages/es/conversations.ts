@@ -45,6 +45,9 @@ export const conversations = {
     labels: "No se pudieron cambiar las etiquetas",
     assignee: "No se pudo cambiar el asignado",
     team: "No se pudo cambiar el equipo",
+    macro: "No se pudo ejecutar la macro",
+    macroHint: "Puede que algunos pasos se hayan aplicado. Revisá la conversación y probá de nuevo.",
+    message: "No se pudo eliminar el mensaje",
     where: "{name}: quedó como estaba. Probá de nuevo.",
     fallback: "Conversación #{id}",
     bulk: "No se pudo completar el cambio",
@@ -159,6 +162,7 @@ export const conversations = {
   },
   participants: {
     addFailed: "No se pudo agregar.",
+    removeFailed: "No se pudo quitar al participante.",
     title: "Participantes",
     none: "Nadie sigue esta conversación.",
     add: "Agregar participante",

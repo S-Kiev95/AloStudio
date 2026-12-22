@@ -598,6 +598,16 @@ export function useDeleteMessage(accountId: string, displayId: number) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] });
     },
+    onError: () => {
+      const t = clientT();
+      pushErrorToast(
+        t("conversations.failed.message"),
+        t("conversations.failed.where", {
+          name: t("conversations.failed.fallback", { id: displayId }),
+        }),
+        `/accounts/${accountId}/conversations/${displayId}`,
+      );
+    },
   });
 }
 

@@ -7,6 +7,7 @@ import {
   ChartEmptyState,
   HorizontalBarList,
 } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { useClosingReport, useClosingSettings } from "@/lib/api/closing";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 
@@ -49,9 +50,11 @@ export function ClosingReportCard({
             ))}
           </div>
         ) : report.isError ? (
-          <p role="alert" className="py-6 text-center text-sm text-danger">
-            {t("closing.report.failed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center py-6 text-center"
+            message={t("closing.report.failed")}
+          />
         ) : total === 0 ? (
           settings.data && !settings.data.enabled ? (
             <div className="chart-track rounded-md px-4 py-7 text-center text-sm text-fg-muted">

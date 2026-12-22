@@ -153,7 +153,7 @@ export function DashboardShell({
             <div className="neon-sign min-w-0 flex-1 overflow-visible">
               {/* Glow overflows freely (DESIGN.md); on phones we move Theme and
                   AccountSwitcher into the drawer so the full title reads cleanly. */}
-              <h1 className="whitespace-nowrap text-[22px] leading-[1.15] sm:text-[26px] lg:text-[34px]">
+              <h1 className="whitespace-nowrap text-[22px] leading-[1.15] max-sm:-m-2 max-sm:overflow-hidden max-sm:text-ellipsis max-sm:p-2 max-sm:text-[clamp(17px,5.2vw,22px)] sm:text-[26px] lg:text-[34px]">
                 {signTitle}
               </h1>
             </div>
