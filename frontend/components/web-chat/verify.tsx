@@ -29,12 +29,15 @@ function problemOf(error: unknown, text: WebChatText): string {
 export function Verify({
   text,
   locale,
+  why,
   told,
   verification,
   onDone,
 }: {
   text: WebChatText;
   locale: Locale;
+  /** What it is needed for, if they didn't come for it. */
+  why: string | null;
   /** The address they already gave, if any. */
   told: string;
   verification: Verification;
@@ -70,7 +73,7 @@ export function Verify({
     <form className={styles.intro} onSubmit={submit}>
       <h2 className={styles.introTitle}>{text.verify}</h2>
       <p role="status" className={styles.introHint}>
-        {sent ? named(text.codeSent, email) : text.verifyHint}
+        {sent ? named(text.codeSent, email) : [why, text.verifyHint].filter(Boolean).join(" ")}
       </p>
       {sent ? (
         <label key="code" className={styles.label}>

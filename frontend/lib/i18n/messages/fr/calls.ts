@@ -81,6 +81,7 @@ export const calls: Strings<typeof es> = {
     speakerCustomer: "Client",
     summary: "Résumé (IA)",
     incoming: "Appel WhatsApp",
+    incomingWeb: "Appel depuis le site web",
     ringing: "Appel entrant",
     inProgress: "Appel en cours",
     missed: "Appel manqué",

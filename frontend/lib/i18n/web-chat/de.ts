@@ -59,4 +59,17 @@ export const de: WebChatText = {
   leave: "Abmelden",
   leaveConfirm: "Abmelden? Dieses Gerät zeigt das Gespräch erst wieder, wenn Sie Ihre E-Mail erneut bestätigen.",
   leaveNo: "Bleiben",
+
+  talk: "Mit der KI sprechen",
+  voiceConnecting: "Verbindung wird aufgebaut…",
+  voiceOn: "Gespräch mit der KI",
+  voiceLeft: "Verbleibende Zeit",
+  mute: "Mikrofon stummschalten",
+  hangUp: "Anruf beenden",
+  voiceVerify: "Zum Sprechen muss zuerst die E-Mail-Adresse bestätigt werden.",
+  micBlocked: "Der Browser erlaubt das Mikrofon nicht. Das lässt sich in den Berechtigungen der Website ändern.",
+  voiceNoMinutes: "Die Sprechzeit für heute ist aufgebraucht. Schriftlich geht es hier weiter.",
+  voiceWithPerson: "Jemand aus dem Team betreut dieses Gespräch schriftlich.",
+  voiceBusy: "Der Anruf konnte nicht gestartet werden. Schriftlich geht es hier weiter.",
+  call: "Sprachanruf",
 };

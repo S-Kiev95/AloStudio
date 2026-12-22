@@ -59,4 +59,17 @@ export const fr: WebChatText = {
   leave: "Se déconnecter",
   leaveConfirm: "Se déconnecter ? Cet appareil n'affichera plus la conversation tant que l'e-mail n'est pas vérifié à nouveau.",
   leaveNo: "Rester",
+
+  talk: "Parler avec l'IA",
+  voiceConnecting: "Connexion…",
+  voiceOn: "En conversation avec l'IA",
+  voiceLeft: "Temps restant",
+  mute: "Couper le micro",
+  hangUp: "Terminer l'appel",
+  voiceVerify: "Pour parler de vive voix, il faut d'abord vérifier l'adresse e-mail.",
+  micBlocked: "Le navigateur n'autorise pas le micro. Cela se change dans les autorisations du site.",
+  voiceNoMinutes: "Le temps de parole d'aujourd'hui est épuisé. La conversation peut continuer par écrit.",
+  voiceWithPerson: "Une personne de l'équipe suit cette conversation par écrit.",
+  voiceBusy: "L'appel n'a pas pu démarrer. La conversation peut continuer par écrit.",
+  call: "Appel vocal",
 };

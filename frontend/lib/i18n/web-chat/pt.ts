@@ -59,4 +59,17 @@ export const pt: WebChatText = {
   leave: "Sair",
   leaveConfirm: "Sair? Este dispositivo não mostrará a conversa até verificar o e-mail de novo.",
   leaveNo: "Ficar",
+
+  talk: "Falar com a IA",
+  voiceConnecting: "Conectando…",
+  voiceOn: "Falando com a IA",
+  voiceLeft: "Tempo restante",
+  mute: "Silenciar o microfone",
+  hangUp: "Encerrar a chamada",
+  voiceVerify: "Para falar por voz, primeiro é preciso verificar o e-mail.",
+  micBlocked: "O navegador não permite usar o microfone. Isso pode ser alterado nas permissões do site.",
+  voiceNoMinutes: "O tempo de voz de hoje já foi usado. A conversa pode continuar por escrito.",
+  voiceWithPerson: "Uma pessoa da equipe acompanha esta conversa por escrito.",
+  voiceBusy: "Não foi possível iniciar a chamada. A conversa pode continuar por escrito.",
+  call: "Chamada de voz",
 };

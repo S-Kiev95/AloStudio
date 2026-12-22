@@ -1,4 +1,4 @@
-import { ArrowUp, FileText, Paperclip, X } from "lucide-react";
+import { ArrowUp, FileText, Mic, Paperclip, X } from "lucide-react";
 import {
   type CSSProperties,
   type FormEvent,
@@ -17,6 +17,7 @@ import { type ChatField, type ChatSettings, inkOn } from "@/lib/web-chat/setting
 
 import { named, Thread } from "./thread";
 import { type Verification, Verify } from "./verify";
+import { type Voice, VoiceCall } from "./voice-call";
 import styles from "./web-chat.module.css";
 
 export type ChatActions = {
@@ -28,6 +29,8 @@ export type ChatActions = {
   end: () => Promise<void>;
   /** Not in the panel's preview. */
   verification?: Verification;
+  /** Not in the panel's preview either. */
+  voice?: Voice;
   /** Only with a site around it. */
   close?: () => void;
 };
@@ -51,7 +54,10 @@ export function ChatWindow({
   /** What they said their email is, to verify it without typing it again. */
   const [email, setEmail] = useState("");
   const [verifying, setVerifying] = useState(false);
-  const { verification } = actions;
+  const [talking, setTalking] = useState(false);
+  /** What to tell them about the call: why it can't be, or what is missing. */
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const { verification, voice } = actions;
   const asking =
     settings.fields.length > 0 &&
     view.visitor === "new" &&
@@ -104,10 +110,12 @@ export function ChatWindow({
         <Verify
           text={text}
           locale={locale}
+          why={voiceNote}
           told={email}
           verification={verification}
           onDone={(verified) => {
             setVerifying(false);
+            setVoiceNote(null);
             if (verified) setIntroduced(true);
           }}
         />
@@ -122,14 +130,37 @@ export function ChatWindow({
             setIntroduced(true);
           }}
         />
+      ) : talking && voice ? (
+        <VoiceCall
+          text={text}
+          voice={voice}
+          view={view}
+          onDone={(problem) => {
+            setTalking(false);
+            setVoiceNote(problem);
+          }}
+        />
       ) : (
         <Composer
           attachments={settings.attachments}
+          note={voiceNote}
+          onTalk={
+            voice && verification && ai && settings.voice_seconds > 0
+              ? () => {
+                  setVoiceNote(view.verified ? null : text.voiceVerify);
+                  if (view.verified) setTalking(true);
+                  else setVerifying(true);
+                }
+              : undefined
+          }
           text={text}
           open={view.open}
           // Straight from the form: what comes next is writing.
           autoFocus={introduced}
-          onSend={actions.send}
+          onSend={(content, files) => {
+            setVoiceNote(null);
+            actions.send(content, files);
+          }}
         />
       )}
 
@@ -138,13 +169,17 @@ export function ChatWindow({
         text={text}
         verified={view.verified}
         onVerify={
-          verification && view.visitor !== "unknown" && !verifying
-            ? () => setVerifying(true)
+          verification && view.visitor !== "unknown" && !verifying && !talking
+            ? () => {
+                setVoiceNote(null);
+                setVerifying(true);
+              }
             : undefined
         }
         onLeave={
           verification &&
           (() => {
+            setTalking(false);
             verification.leave();
             setIntroduced(false);
           })
@@ -267,12 +302,17 @@ function Composer({
   text,
   open,
   autoFocus,
+  note,
+  onTalk,
   onSend,
 }: {
   attachments: boolean;
   text: WebChatText;
   open: boolean;
   autoFocus: boolean;
+  note: string | null;
+  /** Without it, only in writing. */
+  onTalk?: () => void;
   onSend: ChatActions["send"];
 }) {
   const [draft, setDraft] = useState("");
@@ -311,9 +351,9 @@ function Composer({
 
   return (
     <form className={styles.composer} onSubmit={submit}>
-      {problem ? (
+      {(problem ?? note) ? (
         <p role="alert" className={styles.problem}>
-          {problem}
+          {problem ?? note}
         </p>
       ) : null}
       {files.length > 0 ? (
@@ -382,6 +422,17 @@ function Composer({
             add(pasted);
           }}
         />
+        {onTalk ? (
+          <button
+            type="button"
+            className={styles.attach}
+            aria-label={text.talk}
+            title={text.talk}
+            onClick={onTalk}
+          >
+            <Mic size={20} aria-hidden />
+          </button>
+        ) : null}
         <button
           type="submit"
           className={styles.send}

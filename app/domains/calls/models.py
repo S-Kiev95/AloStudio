@@ -56,6 +56,9 @@ FINAL_STATUSES = (CALL_COMPLETED, CALL_MISSED, CALL_FAILED)
 DIRECTION_INBOUND = "inbound"
 DIRECTION_OUTBOUND = "outbound"
 PROVIDER_WHATSAPP = "whatsapp"
+# From the chat on the customer's website (F22): the visitor's browser and
+# the voice AI, with nobody in between.
+PROVIDER_WEB = "web"
 
 # Languages Meta can read the recording notice in (``announcement_language``).
 ANNOUNCEMENT_LANGUAGES = ("es", "es_ES", "en", "pt", "fr", "de", "it", "nl", "hi", "kn", "te", "vi")

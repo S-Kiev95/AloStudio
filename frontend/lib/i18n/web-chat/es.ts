@@ -68,6 +68,19 @@ export const es = {
   leave: "Salir",
   leaveConfirm: "¿Salir? En este dispositivo ya no se verá la conversación hasta verificar el correo otra vez.",
   leaveNo: "Quedarse",
+
+  talk: "Hablar con la IA",
+  voiceConnecting: "Conectando…",
+  voiceOn: "Hablando con la IA",
+  voiceLeft: "Tiempo restante",
+  mute: "Silenciar el micrófono",
+  hangUp: "Terminar la llamada",
+  voiceVerify: "Para hablar por voz primero hay que verificar el correo.",
+  micBlocked: "El navegador no permite usar el micrófono. Se puede cambiar en los permisos del sitio.",
+  voiceNoMinutes: "Ya se usó el tiempo de voz de hoy. La conversación puede seguir por escrito.",
+  voiceWithPerson: "Una persona del equipo sigue esta conversación por escrito.",
+  voiceBusy: "No se pudo iniciar la llamada. La conversación puede seguir por escrito.",
+  call: "Llamada de voz",
 };
 
 export type WebChatText = Strings<typeof es>;
