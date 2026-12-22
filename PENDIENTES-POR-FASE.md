@@ -3773,6 +3773,11 @@ nombre o el correo: antes había que recargar.
     quitar un participante o eliminar un mensaje. En el celular: título,
     reclamos, pestañas y plantillas de correo sin cortes, botones más grandes,
     y Calendario y Agenda abren en el día.
+  - **Celular más rápido (2026-12-22, rama `perf/celular`; develop y staging,
+    CTC no):** en pantallas de teléfono no se descargan los logos 3D ni se
+    dibuja el fondo animado; queda el color liso (`lib/phone.ts`). En el
+    ingreso la descarga baja de 1044 a unos 480 KB. En computadora y tableta
+    sigue todo igual.
   - **Falta (menor):** en iPhone, los campos con letra chica agrandan la
     página al tocarlos; en el celular los filtros de la Bandeja ocupan mucho.
 - **Campañas inactivas que se enviaban igual (2026-12-21, rama
