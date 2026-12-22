@@ -279,6 +279,32 @@ describe("the chat's window", () => {
     expect(verification.confirm).toHaveBeenLastCalledWith("123456");
   });
 
+  it("offers Google first where it can, and the code as the other way", async () => {
+    const google = vi.fn(async () => true);
+    const verification = { request: vi.fn(), confirm: vi.fn(), leave: vi.fn(), google };
+    const { unmount } = show({ verification });
+    google.mockRejectedValueOnce(new ChatError(0, "popup_blocked"));
+    fireEvent.click(screen.getByRole("button", { name: es.google }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(es.googleBlocked);
+    fireEvent.click(screen.getByRole("button", { name: es.verify }));
+    expect(screen.getByLabelText(es.email)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: es.google }));
+    // Verified: back to writing.
+    expect(await screen.findByRole("textbox", { name: es.write })).toBeInTheDocument();
+    unmount();
+
+    // In the form too, unless the business needs what Google doesn't know.
+    const { unmount: gone } = show({ verification, settings: { fields: [{ name: "email", required: true }] } });
+    expect(screen.getAllByRole("button", { name: es.google })).toHaveLength(1);
+    gone();
+    // What may be left empty isn't asked when Google can give it.
+    const { unmount: bye } = show({ verification, settings: { fields: [{ name: "email", required: false }] } });
+    expect(screen.queryByText(es.formTitle)).toBeNull();
+    bye();
+    show({ verification, settings: { fields: [{ name: "phone_number", required: true }] } });
+    expect(screen.queryByRole("button", { name: es.google })).toBeNull();
+  });
+
   it("doesn't ask again for the email they gave at the start", () => {
     const verification = { request: vi.fn(), confirm: vi.fn(), leave: vi.fn() };
     show({ settings: { fields: [{ name: "email", required: true }] }, verification });

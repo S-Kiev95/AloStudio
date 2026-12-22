@@ -25,7 +25,7 @@ export const conversations: Strings<typeof es> = {
     loading: "연락처를 불러오는 중…",
     loadFailed: "연락처를 불러오지 못했습니다.",
     blocked: "차단됨",
-    emailVerified: "코드로 인증됨",
+    emailVerified: "인증된 이메일",
     emailUnverified: "인증되지 않음",
     fullProfile: "전체 프로필 보기",
     customAttributes: "사용자 지정 속성",

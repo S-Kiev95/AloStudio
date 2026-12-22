@@ -1,3 +1,5 @@
+import { askGoogle } from "./google";
+
 /**
  * The visitor's side of the website chat (F22): `/api/v1/widget/*`, public,
  * with the chat's token in the address and the visitor's in a header. Not
@@ -114,6 +116,11 @@ export function chatApi(websiteToken: string) {
     /** The session of the address's owner; maybe not the one they had. */
     confirmCode: (token: string | null, challenge: string, code: string) =>
       call<ChatSession>("/verification/confirm", { token, body: { challenge, code } }),
+    /** Google's window: null if they closed it. */
+    askGoogle: () => askGoogle(websiteToken),
+    /** Like `confirmCode`, with what that window gave. */
+    confirmGoogle: (token: string | null, proof: string) =>
+      call<ChatSession>("/verification/google", { token, body: { proof } }),
     startCall: (token: string, sdp: string, referer_url: string) =>
       call<VoiceAnswer>("/calls", { token, body: { sdp, referer_url } }),
     endCall: (token: string) =>

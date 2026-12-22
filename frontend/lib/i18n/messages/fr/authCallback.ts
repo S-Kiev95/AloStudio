@@ -9,4 +9,7 @@ export const authCallback: Strings<typeof es> = {
   ssoNoToken: "Le lien d’accès ne contient pas de jeton.",
   ssoFailed: "Connexion impossible. Le lien a peut-être expiré.",
   ssoTitle: "Accès depuis Postiz",
+  /** Read by a customer's visitor: neutral, like the chat's texts. */
+  chatTitle: "Vérification avec Google",
+  chatLost: "Vous pouvez fermer cette fenêtre et réessayer depuis le chat.",
 };

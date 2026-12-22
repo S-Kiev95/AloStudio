@@ -9,4 +9,7 @@ export const authCallback: Strings<typeof es> = {
   ssoNoToken: "The access link doesn't include a token.",
   ssoFailed: "Couldn't sign in. The link may have expired.",
   ssoTitle: "Access from Postiz",
+  /** Read by a customer's visitor: neutral, like the chat's texts. */
+  chatTitle: "Verifying with Google",
+  chatLost: "You can close this window and try again from the chat.",
 };
