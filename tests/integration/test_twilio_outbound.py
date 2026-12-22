@@ -28,6 +28,7 @@ from app.domains.conversations.models import (
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
+    _AttachmentSpec,
     create_conversation,
     create_message,
 )
@@ -345,3 +346,26 @@ async def test_outgoing_via_create_message_hits_twilio(db_session):
     assert body["Body"] == "from+cascade"
     await db_session.refresh(msg)
     assert msg.source_id == "SM-cascade"
+
+
+@respx.mock
+async def test_a_file_by_sms_is_told_and_the_text_goes(db_session):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-file")
+    route = respx.post(_expected_url(channel)).mock(
+        return_value=httpx.Response(201, json={"sid": "SM-file"})
+    )
+    for content, sends in (("hola", 1), ("", 1)):
+        msg = await create_message(
+            db_session,
+            conversation=conv,
+            params=MessageBuilderParams(
+                content=content,
+                message_type="outgoing",
+                attachments=[_AttachmentSpec(external_url="http://store.test/a.jpg")],
+            ),
+            user_id=user.id,
+        )
+        assert route.call_count == sends
+        await db_session.refresh(msg)
+        assert msg.status_str == "failed"
+        assert "archivo" in msg.content_attributes["external_error"]

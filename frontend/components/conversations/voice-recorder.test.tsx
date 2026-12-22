@@ -176,7 +176,7 @@ describe("recording in the inbox", () => {
   });
 
   it("is only where the audio reaches the customer", () => {
-    const { rerender } = render(composer("Channel::Telegram"));
+    const { rerender } = render(composer("Channel::TwilioSms"));
     expect(screen.queryByRole("button", { name: RECORD })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Nota privada" }));
     expect(screen.getByRole("button", { name: RECORD })).toBeInTheDocument();

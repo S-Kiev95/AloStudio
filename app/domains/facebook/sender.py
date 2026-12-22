@@ -1,4 +1,4 @@
-"""Facebook Messenger outbound — text via Graph API.
+"""Facebook Messenger outbound — text and attachments via Graph API.
 
 Ported from:
   reference/chatwoot/app/services/facebook/send_on_facebook_service.rb
@@ -10,6 +10,7 @@ the query-param form rather than a Bearer header for this endpoint).
 
 5d.4 scope:
   * Plain text messages.
+  * Attachments, one per send: Meta downloads each from a signed link.
   * ``messaging_type: RESPONSE`` — a reply inside the 24-hour window.
     Chatwoot's ``ACCOUNT_UPDATE`` tag is retired: Meta refuses it with
     subcode 1893061. A refused send is marked failed, with Meta's reason.
@@ -17,8 +18,6 @@ the query-param form rather than a Bearer header for this endpoint).
     so 5d.3's delivery / read events can match against it.
 
 Deferred to later phases:
-  * Attachments (image / file / video / sticker) — needs Phase 10
-    storage.
   * ``input_select`` (quick_replies) — interactive UI.
   * ``HUMAN_AGENT`` tag, to reply past the 24-hour window. Needs Meta's
     Human Agent feature.
@@ -33,12 +32,17 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
-from app.domains.conversations.models import Message
+from app.domains.conversations.models import Attachment, Message
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import FacebookPage
 from app.domains.instagram.graph import meta_error_text
 
 log = logging.getLogger(__name__)
+
+# What the Send API knows; anything else goes as a plain file.
+_SEND_TYPES = ("image", "audio", "video", "file")
+# Meta answers after downloading the file: it allows itself 75 s for a video.
+_ATTACHMENT_TIMEOUT = 80.0
 
 
 def _api_url(channel: FacebookPage) -> str:
@@ -58,7 +62,64 @@ async def send_text_message_facebook(
     message: Message,
     to_psid: str,
 ) -> bool:
-    """POST a text message to Meta's Messenger Graph endpoint.
+    """POST a text message to Meta's Messenger Graph endpoint."""
+    return await _post_send(
+        session,
+        channel=channel,
+        message=message,
+        to_psid=to_psid,
+        content={"text": message.content or ""},
+    )
+
+
+async def send_attachment_message_facebook(
+    session: AsyncSession,
+    *,
+    channel: FacebookPage,
+    message: Message,
+    to_psid: str,
+    attachment: Attachment,
+) -> bool:
+    """POST one attachment to Meta's Messenger Graph endpoint."""
+    if attachment.id is None or not attachment.external_url:
+        log.warning(
+            "facebook.send.skip reason=attachment_without_blob channel_id=%s message_id=%s",
+            channel.id,
+            message.id,
+        )
+        return False
+
+    # Imported lazily: the router imports models that import this module.
+    from app.domains.conversations.attachments_router import (
+        public_attachment_url,
+    )
+
+    kind = attachment.file_type_str
+    return await _post_send(
+        session,
+        channel=channel,
+        message=message,
+        to_psid=to_psid,
+        content={
+            "attachment": {
+                "type": kind if kind in _SEND_TYPES else "file",
+                "payload": {"url": public_attachment_url(attachment.id)},
+            }
+        },
+        timeout=_ATTACHMENT_TIMEOUT,
+    )
+
+
+async def _post_send(
+    session: AsyncSession,
+    *,
+    channel: FacebookPage,
+    message: Message,
+    to_psid: str,
+    content: dict[str, Any],
+    timeout: float = 15.0,
+) -> bool:
+    """POST one send to Meta and stamp the returned mid.
 
     Returns ``True`` on success, ``False`` on transport / 4xx / 5xx
     (logged but never raised — same contract as the WhatsApp
@@ -81,12 +142,12 @@ async def send_text_message_facebook(
 
     body: dict[str, Any] = {
         "recipient": {"id": to_psid},
-        "message": {"text": message.content or ""},
+        "message": content,
         "messaging_type": "RESPONSE",
     }
     url = _api_url(channel)
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(url, json=body)
     except (httpx.RequestError, httpx.TimeoutException) as exc:
         log.warning(
@@ -134,4 +195,4 @@ async def send_text_message_facebook(
     return True
 
 
-__all__ = ["send_text_message_facebook"]
+__all__ = ["send_attachment_message_facebook", "send_text_message_facebook"]
