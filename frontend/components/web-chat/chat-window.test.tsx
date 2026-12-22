@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { es } from "@/lib/i18n/web-chat/es";
@@ -264,19 +264,25 @@ describe("the chat's window", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("ana@example.com");
     expect(verification.request).toHaveBeenLastCalledWith("ana@example.com", "es");
 
-    type(es.code, "000000");
+    type(es.code, "00 000");
+    expect(screen.getByLabelText(es.code)).toHaveValue("00000");
+    expect(verification.confirm).not.toHaveBeenCalled();
     verification.confirm.mockRejectedValueOnce(new ChatError(422, "wrong_code"));
-    press(es.codeConfirm);
+    type(es.code, "000000"); // Whole: it goes by itself.
     expect(await screen.findByText(es.codeWrong)).toBeInTheDocument();
+    // The slots empty, to write it again, and what happened stays said.
+    await waitFor(() => expect(screen.getByLabelText(es.code)).toHaveValue(""));
+    expect(screen.getByText(es.codeWrong)).toBeInTheDocument();
     press(es.codeAgain); // What they wrote is still there, to correct it.
     expect(screen.getByLabelText(es.email)).toHaveValue("ana@example.com");
     expect(screen.queryByText(es.codeWrong)).toBeNull();
     press(es.codeSend);
     await screen.findByLabelText(es.code);
-    type(es.code, " 123456 ");
-    press(es.codeConfirm);
+    type(es.code, "1 2 3\t4 5 6 "); // As it is copied from the mail.
+    press(es.codeConfirm); // Whoever presses it anyway doesn't send it twice.
     expect(await screen.findByLabelText(es.write)).toBeInTheDocument();
     expect(verification.confirm).toHaveBeenLastCalledWith("123456");
+    expect(verification.confirm).toHaveBeenCalledTimes(2);
   });
 
   it("offers Google first where it can, and the code as the other way", async () => {
