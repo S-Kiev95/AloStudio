@@ -1,0 +1,203 @@
+.field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 14px;
+}
+
+.key {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--fg-muted);
+  transition:
+    rotate 0.18s ease,
+    color 0.18s ease;
+}
+
+.field[data-visible] .key {
+  color: var(--primary);
+  rotate: -12deg;
+}
+
+/* One cell per character: nothing moves when it is shown. */
+.text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  padding: 6px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  line-height: 20px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.04ch;
+  height: 20px;
+}
+
+.dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--fg-muted);
+  animation: dot 0.15s ease backwards;
+  animation-delay: calc(var(--delay) * 0.45);
+}
+
+.digit {
+  animation: digit 0.21s cubic-bezier(0.18, 0.85, 0.25, 1) backwards;
+  animation-delay: var(--delay);
+}
+
+.button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: var(--fg);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  transition: background 0.15s ease;
+}
+
+.button > svg:not(.timer) {
+  width: 17px;
+  height: 17px;
+}
+
+/* Fingers get 44 px. */
+.button::before {
+  position: absolute;
+  inset: -2px;
+  content: "";
+}
+
+.button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.button:active {
+  background: color-mix(in srgb, currentColor 17%, transparent);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.button[data-copy="copied"] {
+  color: var(--success);
+}
+
+.button[data-copy="failed"] {
+  color: var(--danger);
+}
+
+/* What is left before it hides by itself. */
+.timer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+
+.timer rect {
+  stroke-dasharray: 1;
+  animation: timer 5s linear forwards;
+}
+
+.pop {
+  animation: pop 0.18s ease;
+}
+
+.status {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 7px);
+  pointer-events: none;
+}
+
+.bubble {
+  display: block;
+  padding: 7px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  animation: bubble 0.15s ease;
+}
+
+@keyframes dot {
+  from {
+    scale: 0.55;
+  }
+}
+
+@keyframes digit {
+  from {
+    color: var(--primary);
+    opacity: 0;
+    filter: blur(3px);
+    translate: 0 7px;
+  }
+}
+
+@keyframes timer {
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes pop {
+  from {
+    rotate: -12deg;
+    scale: 0.78;
+  }
+}
+
+@keyframes bubble {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key {
+    transition: none;
+  }
+
+  .dot,
+  .digit,
+  .timer rect,
+  .pop,
+  .bubble {
+    animation: none;
+  }
+}
