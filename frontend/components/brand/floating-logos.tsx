@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { useAuthSingularity } from "@/components/auth/black-hole-context";
+import { PHONE_SCREEN } from "@/lib/phone";
 
 /**
  * 3D channel logos drifting in the empty space of their parent, bouncing off
@@ -406,11 +407,12 @@ export function FloatingLogos() {
     const canvas = canvasRef.current;
     const host = canvas?.parentElement;
     if (!canvas || !host) return;
-    // Decorative only: a data-saving connection skips three.js and the models.
+    // Decorative only: phones and data-saving connections skip three.js and
+    // the models.
     const connection = (
       navigator as Navigator & { connection?: { saveData?: boolean } }
     ).connection;
-    if (connection?.saveData) {
+    if (connection?.saveData || window.matchMedia(PHONE_SCREEN).matches) {
       singularityRef.current?.registerWebGL(false);
       return;
     }
