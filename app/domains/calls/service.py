@@ -264,6 +264,8 @@ async def broadcast_call(session: AsyncSession, call: Call) -> None:
     """Tell the inbox's agents. Best effort: a Redis hiccup must not lose
     the call, the panel also asks for the active calls every few seconds."""
     try:
+        if call.provider == PROVIDER_WEB:
+            await _tell_visitor(session, call)
         audience = await _audience(session, account_id=call.account_id, inbox_id=call.inbox_id)
         tokens = [token for token in audience.values() if token]
         if not tokens:
@@ -273,6 +275,20 @@ async def broadcast_call(session: AsyncSession, call: Call) -> None:
         await broadcaster.publish(tokens, CALL_UPDATED, payload)
     except Exception:
         log.exception("calls.broadcast_failed call_id=%s", call.id)
+
+
+async def _tell_visitor(session: AsyncSession, call: Call) -> None:
+    """The visitor's window follows the call by its message: when the AI
+    hangs up, that is how it finds out."""
+    from app.domains.conversations import events as ev
+    from app.domains.conversations.listeners import ActionCableListener
+
+    message = await session.get(Message, call.message_id) if call.message_id else None
+    if message is not None:
+        # Async code cannot load it later, inside the listener.
+        await session.refresh(message, ["conversation"])
+        listener = ActionCableListener(session, await get_broadcaster(), None)
+        await listener.dispatch(ev.MESSAGE_UPDATED, message=message)
 
 
 async def can_see(session: AsyncSession, *, call: Call, account_id: int, user_id: int) -> bool:

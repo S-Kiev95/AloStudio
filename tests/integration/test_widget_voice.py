@@ -27,6 +27,7 @@ from app.domains.calls.models import (
     CallInboxSettings,
 )
 from app.domains.contacts.models import ContactInbox
+from app.domains.conversations.listeners import wait_for_pending_broadcasts
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_OPEN,
     Conversation,
@@ -34,12 +35,14 @@ from app.domains.conversations.models import (
 )
 from app.domains.usage.models import UsageRecord
 from app.main import app
+from tests.integration import test_whatsapp_calls as calls_tests
 from tests.integration.test_whatsapp_calls import _headers
 from tests.integration.test_widget_conversations_router import _bootstrap_widget, _seed_widget
 
 pytestmark = pytest.mark.integration
 
 VOICE_URL = "http://voice.test"
+broadcasts = calls_tests.broadcasts
 OFFER = "v=0 the browser's offer"
 ANSWER = "v=0 our answer"
 
@@ -166,6 +169,22 @@ async def test_a_verified_visitor_talks_to_the_chats_ai(client, db_session, chat
     [shown] = [m for m in seen.json()["payload"] if m.get("call")]
     assert shown["call"] == {"status": "completed", "seconds": 42}
     assert shown["content"] == ""
+
+
+@respx.mock
+async def test_the_window_finds_out_that_the_ai_hung_up(client, db_session, chat, broadcasts):
+    _mock_voice()
+    await _post(client, chat, "calls", sdp=OFFER)
+    [call] = await _calls(db_session, chat)
+    await _over(db_session, call, 42)
+    await db_session.commit()
+    await wait_for_pending_broadcasts()
+    told = [
+        data["call"]
+        for tokens, event, data in broadcasts.sent
+        if event == "message.updated" and chat["visitor"].pubsub_token in tokens
+    ]
+    assert told[-1] == {"status": "completed", "seconds": 42}
 
 
 @respx.mock
