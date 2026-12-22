@@ -178,7 +178,7 @@ describe("ReportsView forecasts (F18)", () => {
     expect(await screen.findByText("Próxima semana, hora por hora")).toBeInTheDocument();
     // The chart waits for the real series too.
     await waitFor(() =>
-      expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(3),
+      expect(container.querySelector('[data-forecast-days="3"]')).not.toBeNull(),
     );
     expect(screen.getByText("Próximos 3 días: ~36")).toBeInTheDocument();
   });
@@ -195,7 +195,7 @@ describe("ReportsView forecasts (F18)", () => {
         "La previsión aparece con 4 semanas de conversaciones: faltan 8 días.",
       ),
     ).toBeInTheDocument();
-    expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(0);
+    expect(container.querySelector("[data-forecast-days]")).toBeNull();
     expect(screen.queryByText("Próxima semana, hora por hora")).not.toBeInTheDocument();
   });
 });

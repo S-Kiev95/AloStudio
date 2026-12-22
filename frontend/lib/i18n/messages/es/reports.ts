@@ -99,6 +99,8 @@ export const reports = {
     lowVolumeSpend: "Todavía hay pocos días con gasto para proyectar con confianza.",
   },
   chart: {
+    byDay: "Valor de cada día",
+    vsPrevious: "respecto del día anterior",
     peak: "Máx.",
     today: "Hoy",
     average: "Prom.",
