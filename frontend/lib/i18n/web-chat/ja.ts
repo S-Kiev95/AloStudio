@@ -85,5 +85,6 @@ export const ja: WebChatText = {
   voiceNoMinutes: "本日の通話時間を使い切りました。引き続き文章でやり取りできます。",
   voiceWithPerson: "担当者がこの会話に文章で対応しています。",
   voiceBusy: "通話を開始できませんでした。引き続き文章でやり取りできます。",
+  voiceCut: "通話が切れました。もう一度かけ直すか、文章でやり取りを続けられます。",
   call: "音声通話",
 };

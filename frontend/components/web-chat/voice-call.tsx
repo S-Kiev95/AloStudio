@@ -141,9 +141,9 @@ export function VoiceCall({
   color: string;
   voice: Voice;
   view: ChatView;
-  /** With what went wrong, if something did, and whether it was the
-   *  microphone: that they can fix, and try again. */
-  onDone: (problem: string | null, microphone?: boolean) => void;
+  /** With what went wrong, if something did, and whether calling again may
+   *  do: the microphone, once allowed, or a call that was cut off. */
+  onDone: (problem: string | null, again?: boolean) => void;
 }) {
   const speaker = useRef<HTMLAudioElement>(null);
   const audio = useRef<OutgoingAudio | null>(null);
@@ -210,12 +210,14 @@ export function VoiceCall({
 
   // The AI hung up: the thread knows before the audio does.
   const status = view.messages.find((m) => m.id === answer?.message_id)?.call?.status;
-  const hungUp = status === "completed" || status === "failed";
+  const hungUp = status === "completed";
+  const cut = status === "failed";
   // Closing the window is hanging up: nobody should be heard unawares.
   const closed = !view.open;
   useEffect(() => {
     if (hungUp || closed) done.current(null);
-  }, [hungUp, closed]);
+    else if (cut) done.current(text.voiceCut, true);
+  }, [hungUp, closed, cut, text]);
 
   return (
     <Stage

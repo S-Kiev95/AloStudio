@@ -131,6 +131,18 @@ describe("hablar con la IA desde el chat", () => {
     await screen.findByRole("textbox", { name: es.write });
   });
 
+  it("says the call was cut off, and calls again", async () => {
+    const { rerender } = render(window_());
+    talk();
+    await screen.findByText(es.voiceOn);
+    rerender(window_({ messages: [callMessage("failed", 16)] }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(es.voiceCut);
+    voice.start.mockResolvedValueOnce({ sdp_answer: "answer", seconds: 49, message_id: 10 });
+    press(es.retry);
+    await screen.findByText(es.voiceOn);
+    expect(placeCall).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     [new ChatError(429, "no_minutes"), es.voiceNoMinutes],
     [new ChatError(409, "with_a_person"), es.voiceWithPerson],
