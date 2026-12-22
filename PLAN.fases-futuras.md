@@ -907,21 +907,12 @@ Detalles en `PENDIENTES-POR-FASE.md`.
   falta la parte del botón, y que la ventana no diga «Correo verificado» a
   quien entró así.
 
-**3. Voz en tiempo real, solo en Max.** El mismo botón ofrece hablar con la
-IA de voz de la cuenta, con la animación Strands que ya está en la landing
-(`components/public/strands.tsx`). Contesta el proceso `app.voice` (F7, paso
-3), que hoy recibe las llamadas de WhatsApp: falta que acepte las que vienen
-de un navegador.
-- Solo para visitantes verificados (paso 2), con 4 o 5 minutos cada uno (idea
-  del dueño; la propuesta es 5 por día). A los anónimos se les ofrece
-  verificarse: borrando los datos del navegador tendrían minutos nuevos.
-- Gemini cuesta US$ 0,02 a 0,03 por minuto: 5 minutos son US$ 0,10 a 0,15.
-- La IA avisa cuando queda un minuto y después se sigue por escrito.
-
-Antes de empezar, decidir con el dueño:
-- El tope mensual de minutos por cuenta, además del de cada persona.
-- Qué pasa cuando la IA deriva a una persona: sonar en el panel como una
-  llamada de WhatsApp, o seguir por escrito en el mismo chat.
+**3. Voz en tiempo real.** Hecho (2026-12-21), en develop y staging: el
+visitante verificado habla con la IA del chat hasta 3 minutos por día (tope
+del dueño), con Gemini. Si hace falta una persona, se sigue por escrito.
+Detalles en `PENDIENTES-POR-FASE.md`.
+- Más adelante, si hace falta: un tope mensual de minutos por cuenta. Hoy
+  solo hay tope por visitante.
 
 **4. Demo en nuestra landing.** Nuestro propio chat, con una IA que responde
 sobre AloStudio. Necesita una cuenta propia con la base de conocimiento
