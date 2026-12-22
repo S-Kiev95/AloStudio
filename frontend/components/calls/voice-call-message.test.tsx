@@ -35,6 +35,17 @@ describe("VoiceCallMessage", () => {
     expect(screen.getByText("Atendió Sofía · 2:05")).toBeInTheDocument();
   });
 
+  it("shows what the visitor thought of the call", () => {
+    const message = call({ status: "completed", duration: 40, ai: true, provider: "web" });
+    message.content_attributes = {
+      ...message.content_attributes,
+      call_rating: { rating: 2, feedback: "No me entendió" },
+    };
+    render(<VoiceCallMessage message={message} />);
+    expect(screen.getByLabelText("2 de 5")).toBeInTheDocument();
+    expect(screen.getByText("No me entendió")).toBeInTheDocument();
+  });
+
   it("says the recording is on its way, then shows what was said", () => {
     const { rerender } = render(
       <VoiceCallMessage

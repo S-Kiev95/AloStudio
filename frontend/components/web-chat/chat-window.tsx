@@ -21,7 +21,7 @@ import { GoogleButton } from "./google-button";
 import { SignalOrb } from "./signal-orb";
 import { named, Thread } from "./thread";
 import { type Verification, Verify } from "./verify";
-import { type Voice, VoiceCall, VoiceReady } from "./voice-call";
+import { type Voice, VoiceCall, VoiceRating, VoiceReady } from "./voice-call";
 import styles from "./web-chat.module.css";
 
 export type ChatActions = {
@@ -59,7 +59,8 @@ export function ChatWindow({
   const [email, setEmail] = useState("");
   /** For what, if they are verifying their email. */
   const [verifying, setVerifying] = useState<"chat" | "voice" | null>(null);
-  const [talking, setTalking] = useState<"ready" | "call" | null>(null);
+  /** A number: the message of the call that has just ended, to rate it. */
+  const [talking, setTalking] = useState<"ready" | "call" | number | null>(null);
   /** Why the call can't be, or stopped. */
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
   const { verification, voice } = actions;
@@ -213,6 +214,12 @@ export function ChatWindow({
             setTalking(null);
           }}
         />
+      ) : typeof talking === "number" ? (
+        <VoiceRating
+          text={text}
+          onRate={(rating, comment) => voice?.rate(talking, rating, comment)}
+          onDone={() => setTalking(null)}
+        />
       ) : asking ? (
         <Intro
           fields={settings.fields}
@@ -231,8 +238,8 @@ export function ChatWindow({
           color={settings.color}
           voice={voice}
           view={view}
-          onDone={(problem, again) => {
-            setTalking(again ? "ready" : null);
+          onDone={(problem, again, over) => {
+            setTalking(again ? "ready" : (over ?? null));
             setVoiceNote(problem);
           }}
         />

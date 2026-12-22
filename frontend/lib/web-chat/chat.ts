@@ -380,6 +380,11 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
       api.endCall(token).then(refresh, () => {});
     },
 
+    /** Nothing to tell them if it doesn't arrive: it was a favour. */
+    rateCall(message: number, rating: number, feedback?: string) {
+      if (token) api.rateCall(token, message, rating, feedback).catch(() => {});
+    },
+
     older,
 
     async end() {

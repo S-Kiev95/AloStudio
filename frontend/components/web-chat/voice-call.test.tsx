@@ -61,6 +61,7 @@ const line = {
 const voice = {
   start: vi.fn(async () => ({ sdp_answer: "answer", seconds: 65, message_id: 9 })),
   end: vi.fn(),
+  rate: vi.fn(),
 };
 
 function window_(view: Partial<ChatView> = {}, settings: Partial<ChatSettings> = {}) {
@@ -93,6 +94,7 @@ const talk = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(placeCall).mockResolvedValue(line);
+  line.levels.mockReturnValue({ mine: 0, theirs: 0 });
   Element.prototype.scrollTo = vi.fn() as never; // Not in jsdom.
   window.matchMedia = vi.fn(() => ({ matches: false })) as never;
 });
@@ -129,6 +131,40 @@ describe("hablar con la IA desde el chat", () => {
     await waitFor(() => expect(placeCall).toHaveBeenCalledTimes(2));
     rerender(window_({ open: false }));
     await screen.findByRole("textbox", { name: es.write });
+  });
+
+  it("asks how it went once they heard the AI, and keeps the answer", async () => {
+    line.levels.mockReturnValue({ mine: 0, theirs: 0.5 });
+    render(window_());
+    talk();
+    await screen.findByText(es.speaking);
+    press(es.hangUp);
+    expect(screen.getByRole("heading", { name: es.rateTitle })).toHaveFocus();
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: `4/5: ${es.rate4}` }), { detail: 0 });
+    expect(screen.getByRole("radio", { name: `4/5: ${es.rate4}` })).toBeChecked();
+    // Even if they leave without anything else.
+    await waitFor(() => expect(voice.rate).toHaveBeenCalledWith(9, 4, undefined));
+
+    fireEvent.keyDown(screen.getByRole("radiogroup"), { key: "ArrowLeft" });
+    fireEvent.change(screen.getByRole("textbox", { name: es.rateComment }), {
+      target: { value: " Tardó un poco " },
+    });
+    press(es.send);
+    expect(voice.rate).toHaveBeenLastCalledWith(9, 3, "Tardó un poco");
+    expect(screen.getByRole("textbox", { name: es.write })).toBeInTheDocument();
+  });
+
+  it("lets them skip the rating", async () => {
+    line.levels.mockReturnValue({ mine: 0, theirs: 0.5 });
+    const { rerender } = render(window_());
+    talk();
+    await screen.findByText(es.speaking);
+    rerender(window_({ messages: [callMessage("completed", 42)] }));
+    fireEvent.click(await screen.findByRole("button", { name: es.rateSkip }));
+    expect(voice.rate).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: es.write })).toBeInTheDocument();
   });
 
   it("says the call was cut off, and calls again", async () => {

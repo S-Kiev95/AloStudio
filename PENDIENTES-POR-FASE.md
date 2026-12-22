@@ -3524,6 +3524,11 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   llamada sigue en otra sesión y la IA termina lo que decía. Si no se puede,
   el chat web avisa que se cortó y deja volver a llamar, sin pasar a una
   persona. Vale también para WhatsApp con Gemini; CTC no tiene este arreglo.
+- **Nota de la llamada (2026-12-22):** al terminar de hablar con la IA, el
+  visitante la califica de 1 a 5 y puede comentar. Se guarda como una
+  respuesta más de CSAT, sin agente, sobre el mensaje de la llamada. El
+  componente es PeekRating de React Bits, con los íconos de lucide. No se pide
+  si la IA no llegó a hablar o si la llamada se cortó.
 - **Pedidos por voz (2026-12-22):** quien quiere anotarse o comprar pasa al
   equipo y queda como oportunidad en un solo paso (`quiere_comprar` en
   `derivar_a_persona`). Si la IA promete un contacto o dice que registró el

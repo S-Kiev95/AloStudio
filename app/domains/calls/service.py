@@ -420,6 +420,8 @@ async def _sync_message(session: AsyncSession, call: Call) -> None:
     answered_by = (
         await session.get(User, call.answered_by_id) if call.answered_by_id else None
     )
+    # Fresh and held: the visitor may be rating the call right now.
+    await session.refresh(message, ["content_attributes"], with_for_update=True)
     attrs = dict(message.content_attributes or {})
     attrs["data"] = _message_data(call, answered_by)
     message.content_attributes = attrs

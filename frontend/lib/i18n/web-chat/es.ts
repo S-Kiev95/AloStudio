@@ -95,6 +95,17 @@ export const es = {
   voiceWithPerson: "Una persona del equipo sigue esta conversación por escrito.",
   voiceBusy: "No se pudo iniciar la llamada. La conversación puede seguir por escrito.",
   voiceCut: "La llamada se cortó. Se puede volver a llamar o seguir por escrito.",
+  rateTitle: "¿Cómo estuvo la llamada?",
+  rateHint: "La opinión ayuda a mejorar las respuestas.",
+  rateThanks: "Gracias por la opinión",
+  rateComment: "¿Algo para contar? (opcional)",
+  rateDone: "Listo",
+  rateSkip: "Ahora no",
+  rate1: "Muy mala",
+  rate2: "Mala",
+  rate3: "Regular",
+  rate4: "Buena",
+  rate5: "Muy buena",
   call: "Llamada de voz",
 };
 
