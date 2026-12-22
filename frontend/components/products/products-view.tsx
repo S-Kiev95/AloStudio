@@ -8,6 +8,7 @@ import { RelationsCard } from "@/components/data-graph/relations-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type Product,
@@ -140,9 +141,11 @@ export function ProductsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("products.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("products.loadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("products.empty")}

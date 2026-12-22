@@ -132,9 +132,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
           <SummaryCardsSkeleton />
         </div>
       ) : summary.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("reports.metricsFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("reports.metricsFailed")}
+        />
       ) : summary.data ? (
         <SummaryCards data={summary.data} />
       ) : null}
@@ -165,9 +167,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
               <ChartSkeleton />
             </div>
           ) : series.isError ? (
-            <p role="alert" className="py-12 text-center text-sm text-danger">
-              {t("reports.seriesFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center py-12 text-center"
+              message={t("reports.seriesFailed")}
+            />
           ) : (
             <>
               <MetricChart
@@ -219,9 +223,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
               <div className="h-56 animate-pulse rounded-md chart-track" />
             </div>
           ) : traffic.isError ? (
-            <p role="alert" className="py-8 text-center text-sm text-danger">
-              {t("reports.trafficFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center py-8 text-center"
+              message={t("reports.trafficFailed")}
+            />
           ) : (
             <TrafficHeatmap data={traffic.data?.data ?? []} />
           )}
@@ -237,9 +243,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
           {bot.isLoading ? (
             <p className="py-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
           ) : bot.isError ? (
-            <p role="alert" className="py-8 text-center text-sm text-danger">
-              {t("reports.botFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center py-8 text-center"
+              message={t("reports.botFailed")}
+            />
           ) : bot.data ? (
             <BotMetricsCards data={bot.data} />
           ) : null}

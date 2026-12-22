@@ -17,6 +17,7 @@ import { isVoiceCallMessage, useVoiceCallPreview } from "@/components/calls/voic
 import { pushErrorToast } from "@/components/shell/live-toasts";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
+import { ErrorState } from "@/components/ui/error-state";
 import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
 import {
@@ -447,7 +448,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
                   clearSelected();
                 }}
                 className={cn(
-                  "rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                  "rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors max-sm:min-h-8",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
                   isActive
                     ? "border-neon bg-focused text-lit"
@@ -669,9 +670,11 @@ export function ConversationList({ accountId }: { accountId: string }) {
         {active.isLoading ? (
           <p className="p-6 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : active.isError ? (
-          <p role="alert" className="p-6 text-center text-sm text-danger">
-            {t("conversations.list.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-6 text-center"
+            message={t("conversations.list.loadFailed")}
+          />
         ) : searching ? (
           hits.length === 0 ? (
             <p className="p-6 text-center text-sm text-fg-muted">
@@ -847,7 +850,7 @@ function ConversationRow({
           onChange={onToggle}
           aria-label={t("conversations.list.select", { name })}
           className={cn(
-            "h-3.5 w-3.5 rounded-sm border-glass accent-neon transition-opacity focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon",
+            "h-3.5 w-3.5 rounded-sm border-glass accent-neon max-sm:h-5 max-sm:w-5 transition-opacity focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon",
             selected ? "opacity-100" : "opacity-40 group-hover:opacity-100",
           )}
         />

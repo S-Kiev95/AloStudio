@@ -66,6 +66,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   left: "Esquerda",
   center: "Centro",
   right: "Direita",
+  loadFailed: "Não foi possível carregar os modelos.",
   createFailed: "Não foi possível criar.",
   intro:
     "Crie modelos da organização, seus modelos pessoais e assinaturas com design ou com ajuda da IA.",

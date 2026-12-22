@@ -17,6 +17,7 @@ import { EmailDesigner } from "@/components/settings/inboxes/email-designer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -258,6 +259,8 @@ function TemplateListSection({
 
           {templates.isLoading ? (
             <p className="text-sm text-fg-muted">{t("common.loading")}</p>
+          ) : templates.isError ? (
+            <ErrorState bare className="items-start" message={t("settingsEmailTpl.loadFailed")} />
           ) : list.length === 0 ? (
             <p className="text-sm text-fg-muted">
               {scope === "personal"

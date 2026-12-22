@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { type BarTone, KpiCard } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type CampaignAnalytics,
   useCampaignAnalytics,
@@ -61,9 +62,11 @@ export function CampaignAnalyticsPanel({
             ))}
           </div>
         ) : isError || !data ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("reports.metricsFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("reports.metricsFailed")}
+          />
         ) : (
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-3">

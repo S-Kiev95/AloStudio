@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type ArticleInput,
   useArticle,
@@ -50,9 +51,11 @@ export function ArticleDetailView({
       {isLoading ? (
         <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError || !article ? (
-        <p role="alert" className="p-8 text-center text-sm text-danger">
-          {t("helpCenter.articleLoadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-center p-8 text-center"
+          message={t("helpCenter.articleLoadFailed")}
+        />
       ) : (
         <Card>
           <CardHeader>

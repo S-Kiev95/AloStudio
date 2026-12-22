@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { type Opportunity, useOpportunities, usePipelines } from "@/lib/api/crm";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
@@ -51,9 +52,11 @@ export function ContactOpportunitiesCard({
         {isLoading ? (
           <p className="text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("opportunities.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("opportunities.loadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="text-sm text-fg-muted">{t("opportunities.noneForContact")}</p>
         ) : (

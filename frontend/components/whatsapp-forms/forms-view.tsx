@@ -9,6 +9,7 @@ import { FormCrosstab, useCrosstabPick } from "@/components/survey-stats/form-cr
 import { SurveyStatsView, useSurveyFilters } from "@/components/survey-stats/survey-stats-view";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { Select } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FormBuilder } from "@/components/whatsapp-forms/form-builder";
@@ -87,9 +88,11 @@ export function FormsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("whatsappForms.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("whatsappForms.loadFailed")}
+          />
         ) : (data ?? []).length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("whatsappForms.empty")}</p>
         ) : (
@@ -171,9 +174,11 @@ function FormReportView({
       {isLoading ? (
         <p className="text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError || !data ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("whatsappForms.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("whatsappForms.loadFailed")}
+        />
       ) : (
         <>
           <PageHeader

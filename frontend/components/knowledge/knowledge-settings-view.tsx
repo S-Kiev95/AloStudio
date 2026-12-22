@@ -20,6 +20,7 @@ import { ContactPicker, type PickedContact } from "@/components/crm/contact-pick
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -132,9 +133,11 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
           {docs.isLoading ? (
             <p className="text-sm text-fg-muted">{t("common.loading")}</p>
           ) : docs.isError ? (
-            <p role="alert" className="text-sm text-danger">
-              {t("knowledge.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-start"
+              message={t("knowledge.loadFailed")}
+            />
           ) : (
             <>
               <KnowledgeFolder accountId={accountId} docs={shown} base={current} isAdmin={isAdmin} />
@@ -1001,9 +1004,11 @@ function QueriesList({ accountId, documentId }: { accountId: string; documentId:
       {queries.isLoading ? (
         <p className="text-fg-muted">{t("common.loading")}</p>
       ) : queries.isError ? (
-        <p role="alert" className="text-danger">
-          {t("knowledge.queriesFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("knowledge.queriesFailed")}
+        />
       ) : (queries.data ?? []).length === 0 ? (
         <p className="text-fg-muted">{t("knowledge.queriesEmpty")}</p>
       ) : (

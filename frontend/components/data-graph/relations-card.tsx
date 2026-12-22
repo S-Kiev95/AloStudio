@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type DataGraph,
@@ -200,9 +201,11 @@ export function RelationsCard({
         {isLoading ? (
           <p className="text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("dataGraph.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("dataGraph.loadFailed")}
+          />
         ) : others.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("dataGraph.empty")}</p>
         ) : (

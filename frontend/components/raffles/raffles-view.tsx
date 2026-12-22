@@ -9,6 +9,7 @@ import { WinnerCard } from "@/components/raffles/winner-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import {
   type Raffle,
@@ -91,9 +92,11 @@ export function RafflesView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("raffles.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("raffles.loadFailed")}
+          />
         ) : (data ?? []).length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {isAdmin ? t("raffles.empty") : t("raffles.adminOnly")}

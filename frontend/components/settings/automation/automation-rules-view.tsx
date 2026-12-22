@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   AUTOMATION_EVENT_LABELS,
   type AutomationRule,
@@ -38,9 +39,11 @@ export function AutomationRulesView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsAutomation.listLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsAutomation.listLoadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("settingsAutomation.empty")}

@@ -8,6 +8,7 @@ import { useOriginSummary } from "@/components/crm/contact-origin-card";
 import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import {
   type Contact,
@@ -196,7 +197,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
               <button
                 type="button"
                 onClick={() => applySegment(seg)}
-                className="rounded-l-pill px-2.5 py-0.5 font-medium text-fg hover:bg-hover-glass"
+                className="rounded-l-pill px-2.5 py-0.5 font-medium text-fg hover:bg-hover-glass max-sm:min-h-8"
               >
                 {seg.name}
               </button>
@@ -204,7 +205,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
                 type="button"
                 aria-label={t("contacts.deleteSegment", { name: seg.name })}
                 onClick={() => void removeSegment(seg)}
-                className="rounded-r-pill py-0.5 pl-1 pr-2 text-fg-muted hover:text-danger"
+                className="rounded-r-pill py-0.5 pl-1 pr-2 text-fg-muted hover:text-danger max-sm:min-h-8 max-sm:px-2.5"
               >
                 <X className="h-3 w-3" aria-hidden />
               </button>
@@ -223,7 +224,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
               setPage(1);
             }}
             className={cn(
-              "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-xs transition-colors",
+              "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-xs transition-colors max-sm:min-h-8",
               "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
               optedOut
                 ? "border-neon bg-focused font-medium text-lit"
@@ -251,7 +252,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
                   setPage(1);
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-xs transition-colors",
+                  "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-xs transition-colors max-sm:min-h-8",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
                   on
                     ? "border-neon bg-focused font-medium text-lit"
@@ -282,7 +283,7 @@ export function ContactsView({ accountId }: { accountId: string }) {
                   setPage(1);
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-xs transition-colors",
+                  "inline-flex items-center gap-1 rounded-pill border px-2.5 py-0.5 text-xs transition-colors max-sm:min-h-8",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
                   on
                     ? "border-neon bg-focused font-medium text-lit"
@@ -304,9 +305,11 @@ export function ContactsView({ accountId }: { accountId: string }) {
         {active.isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : active.isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("contacts.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("contacts.loadFailed")}
+          />
         ) : items.length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {searching

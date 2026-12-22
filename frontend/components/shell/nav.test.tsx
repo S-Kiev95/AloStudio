@@ -57,6 +57,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("Every section lights its menu item", () => {
+  it.each([
+    ["complaints/3", "crm"],
+    ["quotes", "crm"],
+    ["collections", "crm"],
+    ["polls", "campaigns"],
+    ["forms", "campaigns"],
+    ["raffles", "campaigns"],
+  ])("%s", (path, key) => {
+    expect(activeNavItemKey(`/accounts/1/${path}`, "1")).toBe(key);
+  });
+});
+
 describe("Navigation and CRM tabs", () => {
   it("lists main sidebar items in the expected order with Agente right after Calendario", () => {
     const t = createTranslate("es");

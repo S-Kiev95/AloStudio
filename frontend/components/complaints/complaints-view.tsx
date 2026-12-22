@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
@@ -149,9 +150,11 @@ export function ComplaintsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("complaints.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("complaints.loadFailed")}
+          />
         ) : (data?.payload.length ?? 0) === 0 ? (
           <p className="flex flex-col items-center gap-2 p-8 text-center text-sm text-fg-muted">
             <MessageSquareWarning className="h-5 w-5" aria-hidden />
@@ -203,7 +206,7 @@ function ComplaintRows({ accountId, complaints }: { accountId: string; complaint
                   .join(" · ")}
               </span>
             </span>
-            <span className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <span className="flex w-full flex-wrap items-center gap-1.5 pl-11 sm:w-auto sm:shrink-0 sm:pl-0">
               <IdentityBadge complaint={c} />
               {c.assessment ? <VerdictBadge verdict={c.assessment} /> : null}
               <ComplaintStatusBadge status={c.status} />

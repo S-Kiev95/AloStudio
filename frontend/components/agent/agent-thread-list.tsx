@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type AgentThreadSummary,
   getAgentErrorMessage,
@@ -87,12 +88,14 @@ export function AgentThreadList({ accountId }: { accountId: string }) {
         {threadsQuery.isLoading ? (
           <p className="p-6 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : threadsQuery.isError ? (
-          <p role="alert" className="p-6 text-center text-sm text-danger">
-            {getAgentErrorMessage(
+          <ErrorState
+            bare
+            className="items-center p-6 text-center"
+            message={getAgentErrorMessage(
               threadsQuery.error,
               t("agent.chatsLoadFailed"),
             )}
-          </p>
+          />
         ) : threads.length === 0 ? (
           <p className="p-6 text-center text-sm text-fg-muted">
             {t("agent.noChats")}

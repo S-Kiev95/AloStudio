@@ -57,6 +57,22 @@ describe.each([
     expect(contrast(color("neon-backdrop"), color("neon-electrode"))).toBeGreaterThanOrEqual(AA);
   });
 
+  it("texto naranja, también sobre su propio fondo", () => {
+    for (const surface of ["surface", "surface-2", "bg"]) {
+      for (const amount of [0, 0.1, 0.15]) {
+        const tint = mix(color("warning"), color(surface), amount);
+        expect(contrast(color("warning"), tint)).toBeGreaterThanOrEqual(AA);
+      }
+      const ai = mix(color("neon-electrode"), color(surface), 0.1);
+      expect(contrast(color("neon-electrode-ink"), ai)).toBeGreaterThanOrEqual(AA);
+    }
+  });
+
+  it("números del menú, también en la sección actual", () => {
+    expect(contrast(color("info"), color("surface"))).toBeGreaterThanOrEqual(AA);
+    expect(contrast(color("info"), color("neon-focused-glass"))).toBeGreaterThanOrEqual(AA);
+  });
+
   it("iniciales de los avatares, en todos los tonos", () => {
     for (const hue of HUES.map(hex)) {
       const background = mix(hue, color("neon-focused-glass"), 0.2);

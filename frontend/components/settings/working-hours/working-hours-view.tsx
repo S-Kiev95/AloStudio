@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { selectClassName } from "@/components/ui/select";
 import { useInbox, useInboxes, useUpdateInbox } from "@/lib/api/inboxes";
 import {
@@ -72,9 +73,11 @@ export function WorkingHoursView({ accountId }: { accountId: string }) {
       {inboxes.isLoading ? (
         <p className="text-sm text-fg-muted">{t("contacts.inboxes.loading")}</p>
       ) : inboxes.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("settingsHours.inboxesLoadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("settingsHours.inboxesLoadFailed")}
+        />
       ) : (inboxes.data?.length ?? 0) === 0 ? (
         <p className="text-sm text-fg-muted">
           {t("settingsHours.noInboxes")}
@@ -158,9 +161,11 @@ function Schedule({
   }
   if (isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t("settingsHours.loadFailed")}
-      </p>
+      <ErrorState
+        bare
+        className="items-start"
+        message={t("settingsHours.loadFailed")}
+      />
     );
   }
 

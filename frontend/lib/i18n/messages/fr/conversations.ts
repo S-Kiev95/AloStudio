@@ -48,6 +48,9 @@ export const conversations: Strings<typeof es> = {
     labels: "Impossible de changer les étiquettes",
     assignee: "Impossible de changer l’attribution",
     team: "Impossible de changer l’équipe",
+    macro: "Impossible d’exécuter la macro",
+    macroHint: "Certaines étapes ont peut-être été appliquées. Vérifiez la conversation et réessayez.",
+    message: "Impossible de supprimer le message",
     where: "{name} : rien n’a changé. Réessayez.",
     fallback: "Conversation nº {id}",
     bulk: "Impossible de terminer la modification",
@@ -162,6 +165,7 @@ export const conversations: Strings<typeof es> = {
   },
   participants: {
     addFailed: "Ajout impossible.",
+    removeFailed: "Impossible de retirer le participant.",
     title: "Participants",
     none: "Personne ne suit cette conversation.",
     add: "Ajouter un participant",

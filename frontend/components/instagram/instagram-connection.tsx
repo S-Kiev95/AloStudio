@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Facebook, Instagram } from "@/components/ui/brand-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   startOAuth,
   useInstagramConnectOptions,
@@ -116,9 +117,11 @@ export function InstagramConnection({ accountId }: { accountId: string }) {
           {inboxes.isLoading ? (
             <p className="text-sm text-fg-muted">{t("common.loading")}</p>
           ) : inboxes.isError ? (
-            <p role="alert" className="text-sm text-danger">
-              {t("instagram.connect.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-start"
+              message={t("instagram.connect.loadFailed")}
+            />
           ) : (inboxes.data?.length ?? 0) === 0 ? (
             <p className="text-sm text-fg-muted">
               {t("instagram.connect.none")}

@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { KpiCard } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { ApiError } from "@/lib/api/errors";
 import {
   type ForecastsResponse,
@@ -677,9 +678,11 @@ export function CostsView({ accountId }: { accountId: string }) {
       ) : q.isLoading ? (
         <p className="text-sm text-fg-muted">{t("common.loading")}</p>
       ) : q.isError || !data || !wa || !aiData ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("usage.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("usage.loadFailed")}
+        />
       ) : (
         <>
           {(sync.data?.sync_errors ?? []).map((e) => (

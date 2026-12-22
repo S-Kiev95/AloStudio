@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { ErrorState } from "@/components/ui/error-state";
 import { useAgents } from "@/lib/api/account";
 import {
   type ReportRange,
@@ -89,9 +90,11 @@ export function SummaryTable({
   }
   if (query.isError) {
     return (
-      <p role="alert" className="py-10 text-center text-sm text-danger">
-        {t("reports.table.loadFailed")}
-      </p>
+      <ErrorState
+        bare
+        className="items-center py-10 text-center"
+        message={t("reports.table.loadFailed")}
+      />
     );
   }
   if (rows.length === 0) {

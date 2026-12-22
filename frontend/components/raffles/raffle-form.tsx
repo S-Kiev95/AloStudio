@@ -4,6 +4,7 @@ import { ImageIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -111,9 +112,11 @@ export function RaffleForm({
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-medium text-fg">{t("raffles.post")}</legend>
         {media.isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {(media.error as Error).message || t("raffles.postsFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={(media.error as Error).message || t("raffles.postsFailed")}
+          />
         ) : media.isSuccess && media.data.length === 0 ? (
           <p className="text-sm text-fg-muted">{t("raffles.postsEmpty")}</p>
         ) : !media.isSuccess ? (

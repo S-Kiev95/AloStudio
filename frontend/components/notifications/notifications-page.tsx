@@ -7,6 +7,7 @@ import { useState } from "react";
 import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   notificationDetail,
@@ -86,9 +87,11 @@ export function NotificationsPage({ accountId }: { accountId: string }) {
           {list.isLoading ? (
             <p className="px-4 py-6 text-sm text-fg-muted">{t("common.loading")}</p>
           ) : list.isError ? (
-            <p role="alert" className="px-4 py-6 text-sm text-danger">
-              {t("notificationsPage.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-start px-4 py-6"
+              message={t("notificationsPage.loadFailed")}
+            />
           ) : rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-fg-muted">
               {filter === "unread"

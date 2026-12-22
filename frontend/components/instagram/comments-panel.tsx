@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Textarea } from "@/components/ui/textarea";
 import {
   type IgComment,
@@ -113,10 +114,12 @@ export function CommentsPanel({
       {isLoading ? (
         <p className="text-sm text-fg-muted">{t("instagram.comments.loading")}</p>
       ) : isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {(error as { message?: string })?.message ??
+        <ErrorState
+          bare
+          className="items-start"
+          message={(error as { message?: string })?.message ??
             t("instagram.comments.loadFailed")}
-        </p>
+        />
       ) : threads.length === 0 ? (
         <p className="text-sm text-fg-muted">{t("instagram.comments.empty")}</p>
       ) : (

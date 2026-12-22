@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type CompanyInput,
   useCompany,
@@ -86,9 +87,11 @@ export function CompanyDetailView({
   if (isLoading) return <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>;
   if (isError || !company) {
     return (
-      <p role="alert" className="p-8 text-center text-sm text-danger">
-        {t("companies.loadFailed")}
-      </p>
+      <ErrorState
+        bare
+        className="items-center p-8 text-center"
+        message={t("companies.loadFailed")}
+      />
     );
   }
 

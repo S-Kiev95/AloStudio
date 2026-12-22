@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type Article,
@@ -118,9 +119,11 @@ export function ArticlesPanel({
         {isLoading ? (
           <p className="p-6 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-6 text-center text-sm text-danger">
-            {t("helpCenter.articlesLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-6 text-center"
+            message={t("helpCenter.articlesLoadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-6 text-center text-sm text-fg-muted">
             {debouncedQuery

@@ -9,6 +9,7 @@ import { TrafficHeatmap } from "@/components/reports/traffic-heatmap";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HorizontalBarList, KpiCard } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Select } from "@/components/ui/select";
 import { useAgentStatus } from "@/lib/api/agent";
@@ -182,9 +183,11 @@ export function SurveyStatsView({
           {t("surveyStats.loading")}
         </p>
       ) : isError || !stats ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("surveyStats.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("surveyStats.loadFailed")}
+        />
       ) : (
         <div
           aria-busy={isRefreshing || undefined}

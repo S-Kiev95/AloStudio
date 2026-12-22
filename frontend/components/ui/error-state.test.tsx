@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -31,5 +32,26 @@ describe("ErrorState", () => {
     );
 
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("without onRetry asks again only for what failed", async () => {
+    const good = vi.fn().mockResolvedValue("ok");
+    const bad = vi.fn().mockRejectedValueOnce(new Error("500")).mockResolvedValue("listo");
+    function View() {
+      useQuery({ queryKey: ["good"], queryFn: good });
+      const q = useQuery({ queryKey: ["bad"], queryFn: bad });
+      if (q.isError) return <ErrorState bare message="No cargó" />;
+      return <p>{q.data ?? "…"}</p>;
+    }
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <View />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("listo")).toBeInTheDocument();
+    expect(good).toHaveBeenCalledTimes(1);
+    expect(bad).toHaveBeenCalledTimes(2);
   });
 });

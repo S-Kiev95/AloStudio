@@ -49,7 +49,7 @@ export function SegmentedControl<T extends string | number | undefined>({
             aria-pressed={active}
             onClick={() => onValueChange(opt.value)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md font-medium transition-colors",
+              "inline-flex items-center gap-1.5 rounded-md font-medium transition-colors max-sm:min-h-9",
               "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
               "disabled:pointer-events-none disabled:opacity-40",
               size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm",

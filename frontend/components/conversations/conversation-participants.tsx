@@ -47,6 +47,15 @@ export function ConversationParticipants({
     }
   }
 
+  async function onRemove(userId: number) {
+    setError(null);
+    try {
+      await remove.mutateAsync(userId);
+    } catch {
+      setError(t("conversations.participants.removeFailed"));
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-glass px-4 py-1.5">
       <span className="text-xs font-medium text-fg-muted">{t("conversations.participants.title")}</span>
@@ -60,7 +69,7 @@ export function ConversationParticipants({
           <button
             type="button"
             aria-label={t("conversations.participants.remove", { name: p.name })}
-            onClick={() => remove.mutate(p.id)}
+            onClick={() => void onRemove(p.id)}
             disabled={remove.isPending}
             className="rounded-sm p-0.5 text-fg-muted hover:text-danger disabled:opacity-50"
           >
