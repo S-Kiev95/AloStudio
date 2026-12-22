@@ -159,5 +159,7 @@ describe("hablar con la IA desde el chat", () => {
     expect(screen.queryByRole("button", { name: es.talk })).toBeNull();
     rerender(window_({ status: "open" }));
     expect(screen.queryByRole("button", { name: es.talk })).toBeNull();
+    rerender(window_({ loading: true, verified: false }));
+    expect(screen.queryByRole("button", { name: es.talk })).toBeNull();
   });
 });

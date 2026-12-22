@@ -145,7 +145,8 @@ export function ChatWindow({
           attachments={settings.attachments}
           note={voiceNote}
           onTalk={
-            voice && verification && ai && settings.voice_seconds > 0
+            // While it loads, whether they are verified isn't known yet.
+            voice && verification && ai && settings.voice_seconds > 0 && !view.loading
               ? () => {
                   setVoiceNote(view.verified ? null : text.voiceVerify);
                   if (view.verified) setTalking(true);
