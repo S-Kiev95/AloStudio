@@ -309,7 +309,7 @@ export const fr: LandingText = {
       description:
         "Offres Basic, Pro et Max d'AloStudio avec 5 utilisateurs inclus, plafond mensuel d'IA, crédits prépayés sans expiration et limites claires de la Base de connaissances.",
       ogDescription:
-        "Choisissez entre Basic (USD 10/mois), Pro (USD 25/mois) et Max (USD 50/mois), avec 5 utilisateurs inclus dans chaque offre.",
+        "Choisissez entre Basic (USD 30/mois), Pro (USD 60/mois) et Max (USD 120/mois), avec 5 utilisateurs inclus dans chaque offre.",
     },
     title: "Choisissez l'offre qui accompagne votre équipe",
     text: "Commencez par 30 jours d'essai gratuit sur Basic ou Pro, ou passez directement à Max si vous avez besoin des appels WhatsApp et de l'IA vocale. Changez d'offre ou annulez quand vous voulez depuis le portail de paiement.",

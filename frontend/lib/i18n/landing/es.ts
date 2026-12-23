@@ -316,7 +316,7 @@ export const es = {
       description:
         "Planes Basic, Pro y Max de AloStudio con 5 usuarios incluidos, tope mensual de IA, créditos prepagos sin vencimiento y límites claros de Base de conocimiento.",
       ogDescription:
-        "Elegí entre Basic (USD 10/mes), Pro (USD 25/mes) y Max (USD 50/mes), todos con 5 usuarios incluidos.",
+        "Elegí entre Basic (USD 30/mes), Pro (USD 60/mes) y Max (USD 120/mes), todos con 5 usuarios incluidos.",
     },
     title: "Elegí el plan que acompaña a tu equipo",
     text: "Empezá con 30 días de prueba gratis en Basic o Pro, o pasá directo a Max si necesitás llamadas de WhatsApp e IA de voz. Cambiás de plan o cancelás cuando quieras desde el portal de pagos.",

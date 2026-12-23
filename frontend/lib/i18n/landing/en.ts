@@ -307,7 +307,7 @@ export const en: LandingText = {
       description:
         "AloStudio's Basic, Pro and Max plans with 5 users included, a monthly AI cap, prepaid credits that don't expire and clear Knowledge base limits.",
       ogDescription:
-        "Choose between Basic (USD 10/month), Pro (USD 25/month) and Max (USD 50/month), all with 5 users included.",
+        "Choose between Basic (USD 30/month), Pro (USD 60/month) and Max (USD 120/month), all with 5 users included.",
     },
     title: "Choose the plan that fits your team",
     text: "Start with a 30-day free trial on Basic or Pro, or go straight to Max if you need WhatsApp calls and voice AI. Change plans or cancel whenever you like from the billing portal.",

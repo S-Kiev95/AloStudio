@@ -23,7 +23,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert list(by_slug) == ["basic", "pro", "max"]
 
     basic = by_slug["basic"]
-    assert basic.price_usd_cents == 1000
+    assert basic.price_usd_cents == 3000
     assert basic.trial_days == 30
     assert basic.included_users == INCLUDED_USERS_PER_PLAN == 5
     assert basic.channels_scope == "meta"
@@ -33,7 +33,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert (basic.knowledge.documents, basic.knowledge.mb, basic.knowledge.minutes) == (50, 200, 60)
 
     pro = by_slug["pro"]
-    assert pro.price_usd_cents == 2500
+    assert pro.price_usd_cents == 6000
     assert pro.trial_days == 30
     assert pro.included_users == 5
     assert pro.channels_scope == "all"
@@ -43,7 +43,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert (pro.knowledge.documents, pro.knowledge.mb, pro.knowledge.minutes) == (300, 1024, 300)
 
     max_plan = by_slug["max"]
-    assert max_plan.price_usd_cents == 5000
+    assert max_plan.price_usd_cents == 12000
     assert max_plan.trial_days is None
     assert max_plan.included_users == 5
     assert max_plan.channels_scope == "all"

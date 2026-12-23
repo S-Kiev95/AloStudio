@@ -304,7 +304,7 @@ export const ko: LandingText = {
       description:
         "사용자 5명, 월간 AI 한도, 만료되지 않는 선불 크레딧, 명확한 지식 베이스 한도를 제공하는 AloStudio의 Basic, Pro, Max 요금제.",
       ogDescription:
-        "Basic(월 USD 10), Pro(월 USD 25), Max(월 USD 50) 중에서 선택하세요. 모두 사용자 5명이 포함됩니다.",
+        "Basic(월 USD 30), Pro(월 USD 60), Max(월 USD 120) 중에서 선택하세요. 모두 사용자 5명이 포함됩니다.",
     },
     title: "우리 팀에 맞는 요금제를 선택하세요",
     text: "Basic이나 Pro의 30일 무료 체험으로 시작하거나, WhatsApp 통화와 음성 AI가 필요하면 바로 Max로 가세요. 요금제 변경과 취소는 결제 포털에서 언제든 할 수 있습니다.",

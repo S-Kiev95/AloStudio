@@ -304,7 +304,7 @@ export const ja: LandingText = {
       description:
         "AloStudioのBasic、Pro、Maxプラン。5ユーザー込み、AIの月間上限、期限のないプリペイドクレジット、明確なナレッジベースの上限。",
       ogDescription:
-        "Basic(月USD 10)、Pro(月USD 25)、Max(月USD 50)から選べます。すべて5ユーザー込み。",
+        "Basic(月USD 30)、Pro(月USD 60)、Max(月USD 120)から選べます。すべて5ユーザー込み。",
     },
     title: "チームに合ったプランを選ぶ",
     text: "BasicまたはProの30日間無料トライアルから始めるか、WhatsApp通話と音声AIが必要ならMaxへ。プランの変更や解約は、支払いポータルからいつでもできます。",
