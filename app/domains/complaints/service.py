@@ -191,7 +191,14 @@ def complaint_rule(settings: Any, *, spoken: bool, handoff: bool = True) -> str:
         "register_complaint antes de pasarlo a una persona. Primero preguntale su nombre "
         f"completo y su {id_label(settings)}, aunque ya sepas cómo se llama: sin esos datos "
         f"no se puede tomar el reclamo, decíselo con amabilidad.{confirm}"
-        + (f" Preguntale también: {asks}." if asks else "")
+        # Asked before registering, not left out: in a call the AI skipped it
+        # (2026-12-23, «la fecha en que pasó»).
+        + (
+            f" Antes de registrarlo, preguntale también: {asks}. Esperá la respuesta y "
+            "ponela en el reclamo; si no lo sabe, poné que no lo sabe."
+            if asks
+            else ""
+        )
         + " En el reclamo poné lo que pasó con sus palabras, con fechas y montos. No "
         "prometas una solución ni digas si corresponde: lo decide una persona. Después "
         f"decile {number} y que una persona del equipo lo revisa y lo contacta."
