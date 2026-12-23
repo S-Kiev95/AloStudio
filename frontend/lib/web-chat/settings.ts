@@ -102,6 +102,12 @@ export function inkOn(color: string): string {
   return contrast(color, "#ffffff") >= 3 ? "#ffffff" : DARK_INK;
 }
 
+/** AloStudio's own blue (`WEB_WIDGET_DEFAULT_COLOR`), what a chat has until
+ *  somebody picks another: its button is our neon sign. */
+export function isNeon(color: string): boolean {
+  return color.toLowerCase() === "#2f5bf0";
+}
+
 /** Their color makes small text hard to read (under 4.5:1). */
 export function isFaint(color: string): boolean {
   return contrast(color, inkOn(color)) < 4.5;

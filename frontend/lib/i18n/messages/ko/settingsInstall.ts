@@ -172,7 +172,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     OPENAI_AGENT_MODEL: {
       title: "에이전트 모델",
-      description: "채팅 에이전트가 쓰는 OpenAI 모델입니다. 예: gpt-5.4-mini(빠르고 저렴) 또는 gpt-5.5(더 뛰어남).",
+      description: "채팅 에이전트가 쓰는 OpenAI 모델입니다. 예: gpt-6-luna(가장 저렴), gpt-5.4-mini 또는 gpt-5.5(더 뛰어남).",
     },
     LOCAL_LLM_URL: {
       title: "Free AI: 주소",

@@ -22,6 +22,7 @@ function paste(over: Partial<LoaderConfig> = {}) {
     title: "Florería Rosa",
     color: "#7a1f4b",
     ink: "#ffffff",
+    neon: false,
     side: "right",
     text: "",
     locale: "es",
@@ -68,6 +69,15 @@ afterEach(() => {
 });
 
 describe("the button on the customer's site", () => {
+  it("is AloStudio's neon sign only with AloStudio's color", () => {
+    paste();
+    expect(shadow()!.querySelector(".neon")).toBeNull();
+    document.querySelector("#alostudio-chat")!.remove();
+    delete (window as { AloStudioChat?: unknown }).AloStudioChat;
+    paste({ neon: true });
+    expect(shadow()!.querySelector(".root.neon button")).not.toBeNull();
+  });
+
   it("loads the window only when the visitor opens it", () => {
     paste();
     expect(button()).toHaveAttribute("aria-label", "Abrir el chat");

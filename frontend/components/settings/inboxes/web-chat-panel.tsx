@@ -27,7 +27,7 @@ import type { WebChatText } from "@/lib/i18n/web-chat/es";
 import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@/lib/web-chat/api";
 import type { ChatView } from "@/lib/web-chat/chat";
-import { type ChatField, type ChatSettings, inkOn, isFaint } from "@/lib/web-chat/settings";
+import { type ChatField, type ChatSettings, inkOn, isFaint, isNeon } from "@/lib/web-chat/settings";
 
 /**
  * Ajustes → Bandejas de entrada → a website's chat (F22): the line to paste
@@ -666,9 +666,17 @@ function Preview({
           />
         </div>
         <span
-          style={{ background: settings.color, color: inkOn(settings.color) }}
+          style={
+            isNeon(settings.color)
+              ? undefined
+              : { background: settings.color, color: inkOn(settings.color) }
+          }
           className={cn(
-            "inline-flex h-[60px] min-w-[60px] items-center justify-center gap-2.5 rounded-full text-base font-semibold shadow-[0_1px_2px_rgb(0_0_0/.16),0_8px_24px_rgb(0_0_0/.2)]",
+            "inline-flex h-[60px] min-w-[60px] items-center justify-center gap-2.5 rounded-full text-base font-semibold",
+            // The same as `.neon` and `.button` in chat.js.
+            isNeon(settings.color)
+              ? "border-2 border-[#4f7dff] bg-[#070b1c] text-[#dbe4ff] shadow-[0_0_12px_rgb(61_107_255/.6),inset_0_0_12px_rgb(61_107_255/.4),0_8px_24px_rgb(0_0_0/.28)] [&_svg]:[filter:drop-shadow(0_0_1.5px_#3d6bff)_drop-shadow(0_0_5px_#3d6bff)]"
+              : "shadow-[0_1px_2px_rgb(0_0_0/.16),0_8px_24px_rgb(0_0_0/.2)]",
             settings.launcher_text && "pl-5 pr-6",
           )}
         >
