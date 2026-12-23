@@ -65,7 +65,7 @@ export const billing: Strings<typeof es> = {
     count: "{count} 크레딧",
     unit: "크레딧",
     receive: "{credit}을 받습니다.",
-    reference: "참고: 채팅에서 AI 답변 하나에 약 2크레딧, AI와의 통화 1분에 약 100크레딧이 듭니다.",
+    reference: "참고: 채팅에서 AI 답변 하나에 보통 1크레딧 미만, AI와의 통화 1분에 약 100크레딧이 듭니다.",
     buy: "크레딧 충전",
     buyFailed: "결제 페이지를 열 수 없습니다.",
     taxes: "국가별 세금은 결제 시 추가됩니다.",

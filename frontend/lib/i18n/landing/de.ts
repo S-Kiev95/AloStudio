@@ -335,7 +335,7 @@ export const de: LandingText = {
       load: "Aufladung (USD, ohne Steuern)",
       credited: "Du bekommst",
       count: "{count} Credits",
-      note: "Zum Vergleich: Eine KI-Antwort im Chat verbraucht etwa 2 Credits, eine Minute Anruf mit der KI etwa 100.",
+      note: "Zum Vergleich: Eine KI-Antwort im Chat verbraucht meist weniger als 1 Credit, eine Minute Anruf mit der KI etwa 100.",
     },
     table: {
       title: "Was jeder Tarif enthält, ohne Kleingedrucktes",

@@ -333,7 +333,7 @@ export const en: LandingText = {
       load: "Top-up (USD, before tax)",
       credited: "You get",
       count: "{count} credits",
-      note: "For reference, an AI reply in a chat uses about 2 credits and a minute of a call with the AI, about 100.",
+      note: "For reference, an AI reply in a chat usually uses less than 1 credit and a minute of a call with the AI, about 100.",
     },
     table: {
       title: "What each plan includes, with no fine print",

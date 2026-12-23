@@ -65,7 +65,7 @@ export const billing: Strings<typeof es> = {
     count: "{count} créditos",
     unit: "créditos",
     receive: "Você recebe {credit}.",
-    reference: "Como referência: uma resposta da IA no chat gasta cerca de 2 créditos; um minuto de chamada com a IA, cerca de 100.",
+    reference: "Como referência: uma resposta da IA no chat costuma gastar menos de 1 crédito; um minuto de chamada com a IA, cerca de 100.",
     buy: "Carregar créditos",
     buyFailed: "Não foi possível abrir a página de pagamento.",
     taxes: "Os impostos do seu país são somados no pagamento.",

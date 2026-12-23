@@ -124,7 +124,7 @@ def plans_text() -> str:
         "## Créditos de IA",
         "Cuando se termina la IA incluida en el plan se puede cargar saldo desde "
         f"USD {credits.minimum_usd:g}: cada USD son {_credits(credits.per_usd_paid)}. No vencen. "
-        "Como referencia, una respuesta de la IA en el chat gasta unos 2 créditos y un minuto "
+        "Como referencia, una respuesta de la IA en el chat suele gastar menos de 1 crédito y un minuto "
         "de llamada con la IA, unos 100.",
         "",
     ]

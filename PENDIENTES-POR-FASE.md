@@ -670,9 +670,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   USD 120 por mes. La prueba, los créditos y lo demás de cada plan no cambian.
 - **GPT-6 Luna en el chat (dueño, 2026-12-23):** en staging, con el ajuste
   «Modelo del agente»; el valor por defecto sigue siendo gpt-5.4-mini. Con el
-  agente real cuesta unas 4,5 veces menos y tarda unos 2 s más. Falta: rehacer
-  «unos 2 créditos por respuesta» de la página de precios (mide 0,4 a 0,5) si
-  queda. Claude Haiku 5.5, comparado el mismo día con el agente real: responde
+  agente real cuesta unas 4,5 veces menos y tarda unos 2 s más. El dueño lo confirmó
+  el mismo día; la web dice «menos de 1 crédito» por respuesta (mide 0,4 a 0,5).
+  Claude Haiku 5.5, comparado el mismo día con el agente real: responde
   bien y tarda 1 a 2 s menos, pero cuesta 1,6 a 1,9 veces más por respuesta y
   pide un mensaje más para agendar; no hay cliente de Anthropic en la app.
 - **Sandbox primero, producción después (dueño, 2026-11-15):** todo F2 se
