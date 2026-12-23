@@ -14,7 +14,6 @@ import { type Inbox, useInboxes } from "@/lib/api/inboxes";
 import { type Team, useTeams } from "@/lib/api/teams";
 import { Button } from "@/components/ui/button";
 import { Listbox } from "@/components/ui/listbox";
-import { selectClassName } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
@@ -101,7 +100,6 @@ const PRIORITY_OPTS = [
   { v: "urgent", l: "conversations.priority.urgent" },
 ];
 
-const SELECT_CLS = selectClassName("sm");
 
 const needsValue = (op: FilterOperator) =>
   op === "equal_to" || op === "not_equal_to";
@@ -208,7 +206,7 @@ export function ConversationFilters({
   }
 
   return (
-    <div className="mb-3 space-y-3 rounded-md border border-glass bg-surface-2 p-3">
+    <div className="space-y-3 rounded-md border border-glass bg-surface-2 p-3 max-sm:space-y-2 max-sm:p-2.5 sm:mb-3">
       {rows.map((row, i) => {
         const def = attrDef(row.attribute_key);
         return (
@@ -283,7 +281,7 @@ export function ConversationFilters({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-2 border-t border-glass pt-3">
+      <div className="flex items-center gap-2 border-t border-glass pt-3 max-sm:pt-2">
         <Button type="button" size="sm" onClick={apply}>
           {t("actions.apply")}
         </Button>
@@ -301,14 +299,20 @@ export function ConversationFilters({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-glass pt-3">
+      {/* On a phone, only once there is something to save. */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 border-t border-glass pt-3 max-sm:pt-2",
+          buildConditions().length === 0 && "max-sm:hidden",
+        )}
+      >
         <input
           type="text"
           value={saveName}
           onChange={(e) => setSaveName(e.target.value)}
           placeholder={t("conversations.filters.saveAsView")}
           aria-label={t("conversations.filters.viewName")}
-          className={cn(SELECT_CLS, "min-w-[10rem] flex-1")}
+          className="glass-field h-9 min-w-[10rem] flex-1 rounded-control border border-glass bg-field px-2.5 text-xs text-fg placeholder:text-fg-muted sm:text-sm"
         />
         <Button
           type="button"

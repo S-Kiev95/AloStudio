@@ -426,8 +426,8 @@ export function ConversationList({ accountId }: { accountId: string }) {
           </button>
         </div>
 
-        {/* Status pills */}
-        <div className="flex flex-wrap gap-1">
+        {/* Status pills: on a phone, one line that slides sideways */}
+        <div className="flex gap-1 max-sm:-mx-2.5 max-sm:overflow-x-auto max-sm:px-2.5 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap">
           {STATUS_PILLS.map((pill) => {
             const isActive =
               !searching && !filtering && !unattended && status === pill.key;
@@ -448,7 +448,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
                   clearSelected();
                 }}
                 className={cn(
-                  "rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors max-sm:min-h-8",
+                  "shrink-0 rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors max-sm:min-h-8",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
                   isActive
                     ? "border-neon bg-focused text-lit"
@@ -469,7 +469,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
                 clearSelected();
               }}
               className={cn(
-                "inline-flex items-center gap-1 rounded-pill border py-0.5 pl-2.5 pr-1.5 text-xs font-medium transition-colors",
+                "inline-flex shrink-0 items-center gap-1 rounded-pill border py-0.5 pl-2.5 pr-1.5 text-xs font-medium transition-colors",
                 "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
                 !searching && !filtering
                   ? "border-neon bg-focused text-lit"
@@ -484,10 +484,14 @@ export function ConversationList({ accountId }: { accountId: string }) {
 
         {/* Channel and inbox selectors on one compact row so the first chats
             sit higher in the 320px rail: picking a channel narrows the
-            inboxes to that channel's and starts over from all of them. */}
+            inboxes to that channel's and starts over from all of them.
+            On a phone they wait behind the filters button, unless in use. */}
         <div
           data-testid="conversation-filter-selects"
-          className="grid grid-cols-2 gap-1.5"
+          className={cn(
+            "grid grid-cols-2 gap-1.5",
+            !showFilters && !channelType && inboxId == null && "max-sm:hidden",
+          )}
         >
           <Listbox
             size="sm"
@@ -524,14 +528,14 @@ export function ConversationList({ accountId }: { accountId: string }) {
         !showFilters &&
         selected.size === 0 &&
         (views.data?.length ?? 0) > 0 ? (
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span className="text-[11px] font-medium text-fg-muted">
+          <div className="flex items-center gap-1.5 pt-0.5 max-sm:-mx-2.5 max-sm:overflow-x-auto max-sm:px-2.5 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden sm:flex-wrap">
+            <span className="shrink-0 text-[11px] font-medium text-fg-muted">
               {t("conversations.list.views")}
             </span>
             {views.data!.map((v) => (
               <span
                 key={v.id}
-                className="inline-flex items-center gap-1 rounded-pill border border-glass bg-field py-0.5 pl-2.5 pr-1 text-xs"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-glass bg-field py-0.5 pl-2.5 pr-1 text-xs"
               >
                 <button
                   type="button"

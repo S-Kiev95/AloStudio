@@ -3824,8 +3824,10 @@ nombre o el correo: antes había que recargar.
     778 porque el ingreso precarga la landing. Simulando un teléfono sin placa
     de video pasa de 3 a 61 cuadros por segundo. En computadora sigue igual.
     La landing conserva en el celular sus piezas 3D (notebook, credencial).
-  - **Falta (menor):** en iPhone, los campos con letra chica agrandan la
-    página al tocarlos; en el celular los filtros de la Bandeja ocupan mucho.
+  - **Detalles del celular (2026-12-23, develop y staging):** en iPhone los
+    campos usan letra de 16 px y la página ya no se agranda al tocarlos (sin ver
+    en un iPhone real); en la Bandeja, canal y bandeja quedan detrás del botón de
+    filtros, y estados y vistas en una línea.
 - **Campañas inactivas que se enviaban igual (2026-12-21, rama
   `fix/campanas-inactivas`; en develop `f1781729`, staging, CTC `49e99a06` y
   `main`):** el envío no miraba «Activa». Ahora la respeta, se detiene si se
