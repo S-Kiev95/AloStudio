@@ -787,6 +787,14 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      de TikTok «AloStudio» (7703584196452452360) sigue «In review» para
      producción (enviada el 2026-12-10); TikTok avisa que tarda más que lo
      normal.
+     **2026-12-23: aprobada.** La app «AloStudio» está «Live in production»
+     (Login Kit y Content Posting API; retorno en `alostudio.sideradev.com`).
+     El dueño pegó sus claves en Ajustes → Instalación de staging y conectó su
+     cuenta de TikTok. La primera vez TikTok rechazó la conexión: el backend
+     corre con dos procesos y solo uno tenía la clave nueva; desde `b32ab0c1`
+     cada proceso vuelve a leer la configuración cada 20 s. Falta: publicar
+     un video de prueba (saldrá privado) y pedir la auditoría de Direct Post
+     («Apply» en Content Posting API) para publicar público.
 - **Dominio propio (agente B, 2026-12-09): `alostudio.sideradev.com`.** El
   dueño compró `sideradev.com` en Hostinger (cuenta eviera995) con el plan
   Starter Business Email. El dominio principal va a otra VPS; el subdominio
