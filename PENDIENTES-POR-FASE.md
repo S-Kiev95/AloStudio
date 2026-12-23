@@ -793,8 +793,10 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      cuenta de TikTok. La primera vez TikTok rechazó la conexión: el backend
      corre con dos procesos y solo uno tenía la clave nueva; desde `b32ab0c1`
      cada proceso vuelve a leer la configuración cada 20 s. Falta: publicar
-     un video de prueba (saldrá privado) y pedir la auditoría de Direct Post
-     («Apply» en Content Posting API) para publicar público.
+     un video de prueba (saldrá privado). **Auditoría de Direct Post pedida
+     el 2026-12-23** (organización «Sidera Dev», menos de 100 cuentas por
+     día, con `tiktok-demo.mp4`); TikTok responde en 2 a 4 semanas y el
+     estado se ve en Manage apps. Hasta entonces, todo sale privado.
 - **Dominio propio (agente B, 2026-12-09): `alostudio.sideradev.com`.** El
   dueño compró `sideradev.com` en Hostinger (cuenta eviera995) con el plan
   Starter Business Email. El dominio principal va a otra VPS; el subdominio
