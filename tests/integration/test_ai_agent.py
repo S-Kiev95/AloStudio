@@ -1205,6 +1205,35 @@ async def test_crm_tools_fill_only_what_is_missing(db_session, queued, model):
     ]
 
 
+async def test_a_name_or_email_the_customer_never_said_is_refused(db_session, queued, model):
+    _owner, _h, _inbox, _bot, conv = await _held(db_session, "crm-invented", can_update_crm=True)
+    contact = await db_session.get(Contact, conv.contact_id)
+    contact.name, contact.email = "", None
+    db_session.add(contact)
+    await db_session.flush()
+    message = await _incoming(db_session, conv, "Quiero un corte mañana")
+    model.replies = [
+        _call("save_contact_details", {"name": "María"}),
+        _call("save_contact_details", {"email": "maria@example.com"}),
+        {"content": "¿Me decís tu nombre?"},
+    ]
+    await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+    assert "no dijo ese nombre" in model.calls[1][-1]["content"]
+    assert "no dijo ese email" in model.calls[2][-1]["content"]
+    await db_session.refresh(contact)
+    assert not contact.name and contact.email is None
+
+    # Said, with other capitals and without the accent.
+    message = await _incoming(db_session, conv, "soy maria lopez, Maria@Example.com")
+    model.replies = [
+        _call("save_contact_details", {"name": "María López", "email": "maria@example.com"}),
+        {"content": "¡Gracias, María!"},
+    ]
+    await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+    await db_session.refresh(contact)
+    assert (contact.name, contact.email) == ("María López", "maria@example.com")
+
+
 async def test_a_taken_email_is_refused(db_session, queued, model):
     owner, _h, _inbox, _bot, conv = await _held(db_session, "crm-email", can_update_crm=True)
     db_session.add(Contact(account_id=owner.account.id, name="Otra", email="dup@example.com"))

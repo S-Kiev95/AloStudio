@@ -2,7 +2,7 @@ import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { getPublicOrigin } from "@/lib/i18n/server";
 import { WEB_CHAT } from "@/lib/i18n/web-chat";
 import { type LoaderConfig, loaderSource } from "@/lib/web-chat/loader";
-import { type ChatSettings, fetchChatSettings, inkOn } from "@/lib/web-chat/settings";
+import { type ChatSettings, fetchChatSettings, inkOn, isNeon } from "@/lib/web-chat/settings";
 
 const FRESH_MS = 15_000;
 const recent = new Map<string, Promise<ChatSettings | null>>();
@@ -45,6 +45,7 @@ export async function GET(
     title: settings.title,
     color: settings.color,
     ink: inkOn(settings.color),
+    neon: isNeon(settings.color),
     side: settings.position,
     text: settings.launcher_text,
     locale: settings.locale,

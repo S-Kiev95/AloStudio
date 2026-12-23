@@ -172,7 +172,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     OPENAI_AGENT_MODEL: {
       title: "Modèle de l’agent",
-      description: "Le modèle OpenAI qu’utilise l’agent de chat, par exemple gpt-5.4-mini (rapide et économique) ou gpt-5.5 (plus performant).",
+      description: "Le modèle OpenAI qu’utilise l’agent de chat, par exemple gpt-6-luna (le moins cher), gpt-5.4-mini ou gpt-5.5 (plus performant).",
     },
     LOCAL_LLM_URL: {
       title: "IA Free : adresse",

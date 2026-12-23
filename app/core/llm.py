@@ -169,6 +169,10 @@ async def chat_completion(
     if tools:
         payload["tools"] = tools
         payload["parallel_tool_calls"] = False
+        if settings.openai_agent_model.startswith("gpt-6"):
+            # Chat Completions refuses tools from this family unless its
+            # reasoning is off.
+            payload["reasoning_effort"] = "none"
         if tool_choice:
             payload["tool_choice"] = tool_choice
     if response_format:

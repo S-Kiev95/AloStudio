@@ -592,12 +592,14 @@ async def _run_model(
     )
     # Complaints (Ajustes → Reclamos): only live, a shadow run can't give a number.
     complaints = await taking(session, conversation.account_id) if config.mode == MODE_LIVE else None
+    history = await _history(session, conversation)
     run = ToolRun(
         conversation=conversation,
         config=config,
         live=config.mode == MODE_LIVE,
         knowledge=knowledge,
         complaints=complaints is not None,
+        said="\n".join(m["content"] for m in history if m["role"] == "user"),
     )
     specs = specs_for(config, knowledge=knowledge, complaints=complaints is not None)
     messages: list[dict[str, Any]] = [
@@ -607,7 +609,7 @@ async def _run_model(
                 session, conversation, bot, knowledge=knowledge, complaints=complaints
             ),
         },
-        *await _history(session, conversation),
+        *history,
     ]
     steps: list[dict[str, Any]] = []
     for step in range(MAX_MODEL_CALLS):

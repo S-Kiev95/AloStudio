@@ -29,6 +29,8 @@ log = logging.getLogger(__name__)
 
 # model -> (input, cached input, output), USD per 1M tokens.
 PRICES_USD_PER_MILLION: dict[str, tuple[Decimal, Decimal, Decimal]] = {
+    # Read on 2026-12-23.
+    "gpt-6-luna": (Decimal("0.10"), Decimal("0.01"), Decimal("0.50")),
     "gpt-5.4-mini": (Decimal("0.75"), Decimal("0.075"), Decimal("4.50")),
     "gpt-4o": (Decimal("2.50"), Decimal("1.25"), Decimal("10.00")),
     "text-embedding-3-small": (Decimal("0.02"), Decimal("0.02"), Decimal("0")),

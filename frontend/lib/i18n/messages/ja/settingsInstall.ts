@@ -172,7 +172,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     OPENAI_AGENT_MODEL: {
       title: "エージェントのモデル",
-      description: "チャットエージェントが使う OpenAI のモデル。例: gpt-5.4-mini (高速で安価) や gpt-5.5 (より高性能)。",
+      description: "チャットエージェントが使う OpenAI のモデル。例: gpt-6-luna (最も安価), gpt-5.4-mini や gpt-5.5 (より高性能)。",
     },
     LOCAL_LLM_URL: {
       title: "Free AI: アドレス",
