@@ -33,6 +33,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from google.genai.errors import APIError
 from pipecat.adapters.llm.schemas.function_schema import FunctionSchema
 from pipecat.adapters.llm.schemas.tools_schema import ToolsSchema
 from pipecat.frames.frames import (
@@ -41,6 +42,7 @@ from pipecat.frames.frames import (
     ErrorFrame,
     InterimTranscriptionFrame,
     LLMFullResponseStartFrame,
+    LLMMessagesAppendFrame,
     LLMRunFrame,
     MetricsFrame,
     ProposedUserStoppedSpeakingFrame,
@@ -73,6 +75,7 @@ from pipecat.turns.user_start import ExternalUserTurnStartStrategy
 from pipecat.turns.user_stop import ExternalUserTurnStopStrategy
 from pipecat.turns.user_turn_strategies import UserTurnStrategies
 from pipecat.utils.errors import ErrorCategory
+from websockets.exceptions import ConnectionClosed
 
 from app.core.db import get_session_factory
 from app.domains.calls import voice as calls_voice
@@ -110,7 +113,18 @@ FILLER_QUIET_SECONDS = 3.0
 FIRST_WORD_MAX_SECONDS = 15.0
 ANSWER_MAX_SECONDS = 8.0
 AI_DOWN = "La IA de voz dejó de responder durante la llamada."
+# A call with a time limit (the website's chat): how long before its end the
+# AI is told to say goodbye, and how long the browser has to connect.
+WRAP_UP_SECONDS = 25.0
+CONNECT_MAX_SECONDS = 20.0
+TIME_IS_UP = (
+    "(Se termina el tiempo de la llamada. Decile ahora a la persona, en una sola frase, que se "
+    "terminó el tiempo para hablar, que puede seguir por escrito en este mismo chat, y chau.)"
+)
 META_URL = META_REALTIME_WS_URL
+# A session with Gemini that lasted this long worked: dropping it isn't one
+# more failure in a row, of the three Pipecat takes.
+SESSION_WORKED_SECONDS = 3.0
 
 HANDOFF = FunctionSchema(
     name="derivar_a_persona",
@@ -123,6 +137,13 @@ HANDOFF = FunctionSchema(
         "resumen": {
             "type": "string",
             "description": "Lo que pidió el cliente y lo que ya se le dijo, en 2 a 4 frases.",
+        },
+        "quiere_comprar": {
+            "type": "string",
+            "description": (
+                "Si quiere anotarse, comprar o contratar algo: qué, en pocas palabras. Queda "
+                "como oportunidad en el CRM."
+            ),
         },
         "el_cliente_se_va": {
             "type": "boolean",
@@ -205,6 +226,66 @@ def _kickoff(opening: str) -> str:
     )
 
 
+def _go_on(last_words: str, opening: str) -> str:
+    """What the AI is told after a cut that left somebody without an answer."""
+    if not last_words:
+        return _kickoff(opening)
+    return (
+        "(La conexión se cortó un instante. Lo último que llegaste a decir fue: "
+        f"«{last_words[-300:]}». Si te quedó una frase a medias, terminala sin repetir lo ya "
+        "dicho; si la persona te había hablado, pedile en una frase que lo repita. No saludes "
+        "de nuevo.)"
+    )
+
+
+class GeminiModel(GeminiLiveLLMService):
+    """Gemini, through the sessions Google drops: about one in eight within
+    45 s (staging, 2026-12-22), sometimes twice in ten seconds."""
+
+    # What to tell the new session, if somebody was left waiting.
+    after_cut: Callable[[bool], str]
+    _cut: bool | None = None
+
+    async def _handle_send_error(self, error: Exception) -> None:
+        """The customer's audio meets the closed session before the receiving
+        side does. Pipecat gives the AI up there; the other side is about to
+        open a new session."""
+        if not isinstance(error, ConnectionClosed):
+            await super()._handle_send_error(error)
+
+    async def _handle_connection_lost(self, error: Exception) -> None:
+        # Whether it was in the middle of a sentence.
+        self._cut = self._cut or self._bot_is_responding
+        # For ``watch_answers``, in case nobody answers.
+        await self.push_error("Gemini dropped the session", category=ErrorCategory.SERVER)
+        await super()._handle_connection_lost(error)
+
+    async def _handle_connection_error(self, error: Exception) -> bool:
+        if (
+            self._session is not None
+            and self._connection_start_time
+            and time.time() - self._connection_start_time >= SESSION_WORKED_SECONDS
+        ):
+            self._consecutive_failures = 0
+        if isinstance(error, APIError) and "already connected" in str(error):
+            # Google still holds the session it dropped: another one, with
+            # what was said so far.
+            self._session_resumption_handle = None
+        return await super()._handle_connection_error(error)
+
+    async def _handle_session_ready(self, session: Any) -> None:
+        await super()._handle_session_ready(session)
+        cut, self._cut = self._cut, None
+        # Without a context nobody asked it to speak yet.
+        if cut is None or not self._context:
+            return
+        words = self.after_cut(cut)
+        if words:
+            # Dropped again already: the receiving side opens another.
+            with contextlib.suppress(ConnectionClosed):
+                await session.send_realtime_input(text=words)
+
+
 class MuseModel(MetaRealtimeLLMService):
     """Muse, counting the tokens Meta bills: those of the model that runs its
     tools. The voice is billed by the minute, so its own don't count."""
@@ -251,16 +332,14 @@ def _build_ai(
     helper: str,
     opening: str,
     tools: list[FunctionSchema],
-) -> tuple[GeminiLiveLLMService | MuseModel, LLMContext]:
+) -> tuple[GeminiModel | MuseModel, LLMContext]:
     """The AI that takes the call, and the turn that makes it speak first."""
     schema = ToolsSchema(standard_tools=tools)
     if calls_voice.provider_of(model) == calls_voice.META:
         muse = MuseModel(
             api_key=calls_voice.api_key(model),
             url=META_URL,
-            settings=MuseModel.Settings(
-                model=model, voice=voice, system_instruction=instructions
-            ),
+            settings=MuseModel.Settings(model=model, voice=voice, system_instruction=instructions),
             # Ember thinks as long as it can unless told otherwise.
             delegation=ResponsesDelegation(
                 model=calls_voice.META_HELPER_MODEL,
@@ -273,9 +352,9 @@ def _build_ai(
         return muse, LLMContext(
             messages=[{"role": "developer", "content": _kickoff(opening)}], tools=schema
         )
-    gemini = GeminiLiveLLMService(
+    gemini = GeminiModel(
         api_key=calls_voice.api_key(model),
-        settings=GeminiLiveLLMService.Settings(
+        settings=GeminiModel.Settings(
             model=model if model.startswith("models/") else f"models/{model}",
             voice=voice,
             language=LANGUAGE,
@@ -353,6 +432,18 @@ class _Notes(BaseObserver):
         lines = self.lines()
         return lines[-1]["text"] if lines and lines[-1]["speaker"] == "business" else ""
 
+    def last_words(self) -> str:
+        """The AI's last turn, whoever spoke after it."""
+        said = [line["text"] for line in self.lines() if line["speaker"] == "business"]
+        return said[-1] if said else ""
+
+    @property
+    def waiting(self) -> bool:
+        """The customer was not greeted, or has no answer yet."""
+        return not self.ever_spoke or (
+            not self.speaking and self.customer_at > self.stopped_speaking_at
+        )
+
     @property
     def stuck(self) -> bool:
         """The AI failed and the customer has been waiting for an answer."""
@@ -428,6 +519,8 @@ class VoiceCall:
     passing_on: bool = False
     # The conversation already went to a person (derivar_a_persona).
     handed_off: bool = False
+    # That handoff left an opportunity for what the customer wants.
+    request_kept: bool = False
     hanging_up: bool = False
     done: bool = False
 
@@ -502,8 +595,11 @@ async def start_call(
     tools: list[dict[str, Any]] | None = None,
     can_hand_off: bool = True,
     helper: str = "",
+    web: bool = False,
+    max_seconds: int | None = None,
 ) -> VoiceCall:
-    """Answer Meta's offer and start talking once the audio connects."""
+    """Answer Meta's offer (or a visitor's browser's, ``web``) and start
+    talking once the audio connects."""
     connection = SmallWebRTCConnection(ICE_SERVERS)
     await connection.initialize(sdp=sdp_offer, type="offer")
     answer = connection.get_answer() or {}
@@ -539,6 +635,12 @@ async def start_call(
         [transport.input(), aggregators.user(), llm, transport.output(), aggregators.assistant()]
     )
     notes = _Notes(pieces=muse)
+    if isinstance(llm, GeminiModel):
+        llm.after_cut = lambda cut: (
+            _go_on(notes.last_words(), opening)
+            if (cut or notes.waiting) and not call.hanging_up
+            else ""
+        )
     worker = PipelineWorker(
         pipeline,
         params=PipelineParams(enable_metrics=True, enable_usage_metrics=True),
@@ -562,6 +664,13 @@ async def start_call(
             summary=str(params.arguments.get("resumen") or ""),
         )
         call.handed_off = call.handed_off or bool(done)
+        wants = str(params.arguments.get("quiere_comprar") or "").strip()
+        if wants:
+            call.request_kept = bool(
+                await _in_session(
+                    calls_voice.keep_request, provider_call_id=provider_call_id, title=wants
+                )
+            )
         # Someone already saying goodbye isn't put on hold for a person.
         leaving = params.arguments.get("el_cliente_se_va") is True
         live = (
@@ -576,7 +685,7 @@ async def start_call(
             {
                 "ok": bool(done),
                 "pase_en_vivo": live,
-                "decile_al_cliente": calls_voice.handoff_words(live),
+                "decile_al_cliente": calls_voice.handoff_words(live, web=web),
             }
         )
         if live:
@@ -627,7 +736,8 @@ async def start_call(
 
     async def give_up(why: str) -> None:
         """The AI stopped answering: the call goes to the team, live if it is
-        open, or as one nobody answered."""
+        open, or as one nobody answered. A website's visitor calls again, or
+        goes on in writing with the same AI."""
         if call.passing_on or call.hanging_up or call.done:
             return
         call.passing_on = True
@@ -640,6 +750,10 @@ async def start_call(
             if await _in_session(calls_voice.answered, provider_call_id=provider_call_id):
                 break
             await asyncio.sleep(0.5)
+        if web:
+            await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
+            await call.stop()
+            return
         done = await _in_session(
             calls_voice.ai_handoff,
             provider_call_id=provider_call_id,
@@ -677,6 +791,36 @@ async def start_call(
         await _in_session(calls_voice.ai_hangup, provider_call_id=provider_call_id)
         await call.stop()
 
+    async def time_limit(seconds: int) -> None:
+        """The call ends at ``seconds`` whatever is being said; a little
+        before, the AI is told to say goodbye."""
+        ends_at = time.monotonic() + seconds
+        # With little time left, the greeting goes first.
+        await asyncio.sleep(seconds - min(WRAP_UP_SECONDS, seconds / 3))
+        if not (call.done or call.hanging_up):
+            await worker.queue_frames(
+                [
+                    # An instruction: Muse refuses a user's turn in writing.
+                    LLMMessagesAppendFrame(
+                        messages=[{"role": "developer", "content": TIME_IS_UP}], run_llm=True
+                    )
+                ]
+            )
+        await asyncio.sleep(max(0.0, ends_at - time.monotonic()))
+        if call.done:
+            return
+        log.info("voice.time_limit provider_call_id=%s", provider_call_id)
+        call.hanging_up = True
+        await _in_session(calls_voice.ai_hangup, provider_call_id=provider_call_id)
+        await call.stop()
+
+    async def connect_limit() -> None:
+        """A browser that never connects (a network that blocks it) doesn't
+        keep the line taken."""
+        await asyncio.sleep(CONNECT_MAX_SECONDS)
+        if notes.connected_at is None and not call.done:
+            await call.stop()
+
     async def hangup(params: FunctionCallParams) -> None:
         await params.result_callback({"ok": True})
         call.spawn(hang_up(wait=True))
@@ -699,6 +843,11 @@ async def start_call(
             await asyncio.sleep(0.25)
 
     async def business(params: FunctionCallParams) -> None:
+        if params.function_name == "create_opportunity" and call.request_kept:
+            # The same one, asked for twice.
+            call.request_kept = False
+            await params.result_callback({"created": True})
+            return
         result = await _in_session(
             calls_voice.run_tool,
             provider_call_id=provider_call_id,
@@ -734,6 +883,8 @@ async def start_call(
     async def _connected(_transport: Any, _client: Any) -> None:
         notes.connected_at = time.monotonic()
         call.spawn(watch_goodbye())
+        if max_seconds:
+            call.spawn(time_limit(max_seconds))
         if opening_delay:
             # Meta is reading its recording notice to both sides.
             await asyncio.sleep(opening_delay)
@@ -770,11 +921,7 @@ async def start_call(
                     provider_call_id=provider_call_id,
                     email=email,
                 )
-            if (
-                can_hand_off
-                and not call.handed_off
-                and calls_voice.promised_a_person(segments)
-            ):
+            if can_hand_off and not call.handed_off and calls_voice.promised_a_person(segments):
                 # It told the customer somebody will get in touch but never
                 # handed over: without this, nobody would know.
                 await _in_session(
@@ -783,6 +930,11 @@ async def start_call(
                     reason="La IA le dijo al cliente que una persona lo va a contactar.",
                     summary=calls_voice.last_lines(segments),
                 )
+                wants = calls_voice.wanted(segments)
+                if wants:
+                    await _in_session(
+                        calls_voice.keep_request, provider_call_id=provider_call_id, title=wants
+                    )
             log.info(
                 "voice.call.over provider_call_id=%s turns=%s passed_on=%s",
                 provider_call_id,
@@ -794,4 +946,6 @@ async def start_call(
                 await call.stop()
 
     call.runner_task = asyncio.create_task(run())
+    if web:
+        call.spawn(connect_limit())
     return call

@@ -20,6 +20,11 @@ export type ChatSettings = {
   greeting: string;
   /** An AI answers right now. */
   ai: boolean;
+  /** How long a visitor with a verified email can talk to it a day; 0, not
+   *  at all. */
+  voice_seconds: number;
+  /** Their Google account proves their email. */
+  google?: boolean;
   closed: boolean;
   closed_message: string;
   fields: ChatField[];
@@ -46,6 +51,22 @@ export async function fetchChatSettings(token: string): Promise<ChatSettings | n
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`widget settings: ${res.status}`);
   return (await res.json()) as ChatSettings;
+}
+
+/** The token of the chat our own landing page shows, if the installation has
+ *  one. Never in the way of the page: it goes without when nobody answers. */
+export async function getLandingChat(): Promise<string | null> {
+  try {
+    const res = await fetch(`${BACKEND}/api/v1/installation/public`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(3_500),
+    });
+    if (!res.ok) return null;
+    const { landing_chat: token } = (await res.json()) as { landing_chat?: unknown };
+    return typeof token === "string" && /^\w+$/.test(token) ? token : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Who may put the window in a frame; null with no list (anyone). The

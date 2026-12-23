@@ -22,12 +22,15 @@ export function Thread({
   locale,
   view,
   actions,
+  welcome,
 }: {
   settings: ChatSettings;
   text: WebChatText;
   locale: Locale;
   view: ChatView;
   actions: ChatActions;
+  /** For whoever has just arrived: the greeting and what they can do. */
+  welcome: ReactNode;
 }) {
   const tag = INTL_TAGS[locale];
   const { messages, pending, typing } = view;
@@ -53,7 +56,12 @@ export function Thread({
   const writer = typing && typing.name === "" ? settings.title : typing?.name;
 
   return (
-    <div ref={scroller} className={styles.scroller} tabIndex={0}>
+    <div
+      ref={scroller}
+      className={styles.scroller}
+      data-fresh={(welcome && !view.loading) || undefined}
+      tabIndex={0}
+    >
       <div role="log" aria-label={text.thread} className={styles.thread}>
         {view.loading ? (
           <div aria-hidden className={`${styles.dots} ${styles.loading}`}>
@@ -71,7 +79,7 @@ export function Thread({
             {text.older}
           </button>
         ) : (
-          <Bubble first>{settings.greeting || text.greeting}</Bubble>
+          (welcome ?? <Bubble first>{settings.greeting || text.greeting}</Bubble>)
         )}
 
         {messages.map((message, i) => {
@@ -91,7 +99,7 @@ export function Thread({
                 }
                 files={message.attachments}
               >
-                {message.content}
+                {message.call ? callLine(message.call, text) : message.content}
               </Bubble>
             </Fragment>
           );
@@ -262,6 +270,12 @@ function Linked({ text }: { text: string }) {
       part
     ),
   );
+}
+
+/** «Voice call · 1:05». */
+function callLine({ seconds }: NonNullable<ChatMessage["call"]>, text: WebChatText): string {
+  if (!seconds) return text.call;
+  return `${text.call} · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 /** Who it says: somebody without a name speaks for the business. */

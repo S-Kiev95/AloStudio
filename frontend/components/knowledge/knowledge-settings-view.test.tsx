@@ -207,6 +207,27 @@ function renderView() {
   );
 }
 
+/** What the form puts in the upload (the fake server can't read it back). */
+function spyOnUpload(): Record<string, FormDataEntryValue> {
+  const sent: Record<string, FormDataEntryValue> = {};
+  const append = FormData.prototype.append as (
+    this: FormData,
+    name: string,
+    value: string | Blob,
+    filename?: string,
+  ) => void;
+  vi.spyOn(FormData.prototype, "append").mockImplementation(function (
+    this: FormData,
+    name: string,
+    value: string | Blob,
+    filename?: string,
+  ) {
+    sent[name] = value as FormDataEntryValue;
+    return filename === undefined ? append.call(this, name, value) : append.call(this, name, value, filename);
+  });
+  return sent;
+}
+
 describe("KnowledgeSettingsView", () => {
   it("lists each document with its state and who sees it", async () => {
     renderView();
@@ -331,23 +352,7 @@ describe("KnowledgeSettingsView", () => {
   });
 
   it("uploads a file with who may see it", async () => {
-    // What the form puts in the upload (the fake server can't read it back).
-    const sent: Record<string, FormDataEntryValue> = {};
-    const append = FormData.prototype.append as (
-      this: FormData,
-      name: string,
-      value: string | Blob,
-      filename?: string,
-    ) => void;
-    vi.spyOn(FormData.prototype, "append").mockImplementation(function (
-      this: FormData,
-      name: string,
-      value: string | Blob,
-      filename?: string,
-    ) {
-      sent[name] = value as FormDataEntryValue;
-      return filename === undefined ? append.call(this, name, value) : append.call(this, name, value, filename);
-    });
+    const sent = spyOnUpload();
     renderView();
     fireEvent.click(await screen.findByRole("button", { name: "Subir" }));
     expect(await screen.findByText("Elegí un archivo.")).toBeInTheDocument();
@@ -372,22 +377,7 @@ describe("KnowledgeSettingsView", () => {
   });
 
   it("uploads files dropped on the folder into its base, with its audience", async () => {
-    const sent: Record<string, FormDataEntryValue> = {};
-    const append = FormData.prototype.append as (
-      this: FormData,
-      name: string,
-      value: string | Blob,
-      filename?: string,
-    ) => void;
-    vi.spyOn(FormData.prototype, "append").mockImplementation(function (
-      this: FormData,
-      name: string,
-      value: string | Blob,
-      filename?: string,
-    ) {
-      sent[name] = value as FormDataEntryValue;
-      return filename === undefined ? append.call(this, name, value) : append.call(this, name, value, filename);
-    });
+    const sent = spyOnUpload();
     renderView();
     const folder = await screen.findByRole("button", { name: "Carpeta con los documentos más nuevos" });
     const desk = folder.closest(".knowledge-desk")!;
@@ -405,6 +395,49 @@ describe("KnowledgeSettingsView", () => {
     expect(sent.customers).toBe("none");
     expect(sent.team).toBe("all");
     expect((sent.file as File).name).toBe("horarios.txt");
+  });
+
+  it("with no base yet, says the first upload makes «General» and sends no base", async () => {
+    server.use(
+      http.get("*/knowledge", () => HttpResponse.json({ documents: [] })),
+      http.get("*/knowledge/bases", () => HttpResponse.json({ bases: [] })),
+    );
+    const sent = spyOnUpload();
+    renderView();
+    expect(
+      await screen.findByText("Todavía no hay bases: el primer documento que subas crea «General»."),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Nueva base" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar la base" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Subir un documento" })).toBeInTheDocument();
+    expect(await screen.findByText("Todavía no hay documentos.")).toBeInTheDocument();
+
+    const file = new File(["Reglamento interno"], "reglamento.txt", { type: "text/plain" });
+    fireEvent.change(screen.getByLabelText("Archivo"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Subir" }));
+    expect(await screen.findByText(/Subido\. Se está leyendo/)).toBeInTheDocument();
+    expect(sent.base_id).toBeUndefined();
+    expect(sent.customers).toBe("none");
+    expect(sent.team).toBe("all");
+  });
+
+  it("still says it was uploaded once the first upload made «General»", async () => {
+    let made: KnowledgeBase[] = [];
+    server.use(
+      http.get("*/knowledge", () => HttpResponse.json({ documents: [] })),
+      http.get("*/knowledge/bases", () => HttpResponse.json({ bases: made })),
+      http.post("*/knowledge", () => {
+        made = [{ id: 1, name: "General", customers: "none", team: "all", user_ids: [], team_ids: [] }];
+        return HttpResponse.json({ ...docs[0], id: 4, status: "pending", title: "Reglamento" });
+      }),
+    );
+    renderView();
+    await screen.findByText("Todavía no hay bases: el primer documento que subas crea «General».");
+    const file = new File(["Reglamento interno"], "reglamento.txt", { type: "text/plain" });
+    fireEvent.change(await screen.findByLabelText("Archivo"), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole("button", { name: "Subir" }));
+    expect(await screen.findByRole("button", { name: "General 0" })).toBeInTheDocument();
+    expect(screen.getByText(/Subido\. Se está leyendo/)).toBeInTheDocument();
   });
 
   it("tries the search as another user", async () => {

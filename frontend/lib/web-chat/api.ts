@@ -1,3 +1,5 @@
+import { askGoogle } from "./google";
+
 /**
  * The visitor's side of the website chat (F22): `/api/v1/widget/*`, public,
  * with the chat's token in the address and the visitor's in a header. Not
@@ -20,7 +22,11 @@ export type ChatMessage = {
   created_at: number | null;
   sender: { type: "ai" | "bot" | "agent"; name: string } | null;
   attachments: ChatAttachment[];
+  /** They talked to the AI: `content` is empty. */
+  call?: { status: string | null; seconds: number | null };
 };
+
+export type VoiceAnswer = { sdp_answer: string; seconds: number; message_id: number };
 
 export type ChatStatus = "open" | "resolved" | "pending" | "snoozed";
 export type ChatState = { status: ChatStatus; contact_last_seen_at: number | null };
@@ -52,11 +58,13 @@ export type ChatApi = ReturnType<typeof chatApi>;
 export function chatApi(websiteToken: string) {
   async function call<T>(
     path: string,
-    { token, body, query = {} }: {
+    { token, body, query = {}, keepalive }: {
       token?: string | null;
       /** A POST with it; without it, a GET. */
       body?: unknown;
       query?: Record<string, string>;
+      /** It has to arrive even if the page closes. */
+      keepalive?: boolean;
     },
   ): Promise<T> {
     const search = new URLSearchParams({ website_token: websiteToken, ...query });
@@ -69,6 +77,7 @@ export function chatApi(websiteToken: string) {
       res = await fetch(`${API}${path}?${search}`, {
         method: body === undefined ? "GET" : "POST",
         headers,
+        keepalive,
         body: body === undefined || isForm ? (body as FormData | undefined) : JSON.stringify(body),
       });
     } catch {
@@ -107,6 +116,22 @@ export function chatApi(websiteToken: string) {
     /** The session of the address's owner; maybe not the one they had. */
     confirmCode: (token: string | null, challenge: string, code: string) =>
       call<ChatSession>("/verification/confirm", { token, body: { challenge, code } }),
+    /** Google's window: null if they closed it. */
+    askGoogle: () => askGoogle(websiteToken),
+    /** Like `confirmCode`, with what that window gave. */
+    confirmGoogle: (token: string | null, proof: string) =>
+      call<ChatSession>("/verification/google", { token, body: { proof } }),
+    startCall: (token: string, sdp: string, referer_url: string) =>
+      call<VoiceAnswer>("/calls", { token, body: { sdp, referer_url } }),
+    endCall: (token: string) =>
+      call<unknown>("/calls/end", { token, body: {}, keepalive: true }),
+    /** From 1 to 5, how the call of that message went. */
+    rateCall: (token: string, message_id: number, rating: number, feedback?: string) =>
+      call<unknown>("/calls/rating", {
+        token,
+        body: { message_id, rating, feedback },
+        keepalive: true,
+      }),
     seen: (token: string) =>
       call<unknown>("/conversations/update_last_seen", { token, body: {} }),
     end: (token: string) => call<unknown>("/conversations/toggle_status", { token, body: {} }),

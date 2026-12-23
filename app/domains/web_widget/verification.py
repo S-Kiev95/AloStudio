@@ -1,4 +1,5 @@
-"""Who the visitor of the website chat is (F22): a code sent to their email.
+"""Who the visitor of the website chat is (F22): a code sent to their email,
+or their Google account.
 
 What a visitor types about themselves proves nothing, so it never joins them
 to another contact (``service.save_visitor_details``). The code does: whoever
@@ -8,6 +9,11 @@ A request is a random ``challenge`` the window keeps, with its email and code
 in Redis for :data:`CODE_SECONDS`. Nothing is written in the database until
 the code comes back right, and no answer tells whether the address was
 already a customer's.
+
+With Google, the window opens a page of ours that goes there and comes back
+to the callback the panel's sign-in uses. That page can't tell which window
+asked, so it hands a :func:`google_proof` to the one that opened it, and only
+if it is ours: a link sent to somebody else gives their identity to nobody.
 """
 
 from __future__ import annotations
@@ -65,9 +71,20 @@ def _ink_on(color: str) -> str:
 def _code_html(
     *, business: str, color: str, title: str, code: str, where: str, note: str, locale: str
 ) -> str:
-    """The mail, with the chat's header so they recognize it. Tables and
-    inline styles: mail programs drop the rest."""
+    """The mail: AloStudio's night blue, with the business's name and color
+    so they recognize it, and the code in slots like the ones of the chat.
+    Copied, the numbers come with spaces between them; the chat drops those.
+    Tables and inline styles: mail programs drop the rest, and where the glow
+    is dropped the flat color stays."""
     font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+    slot = (
+        "height:58px;border:1px solid #3a58b8;border-radius:12px;color:#ffffff;"
+        f"font-size:28px;line-height:58px;font-weight:700;{font}"
+    )
+    slots = '<td width="6" style="font-size:0;line-height:0;">&nbsp;</td>'.join(
+        f'<td width="16%" align="center" bgcolor="#16255a" style="{slot}">{number}</td>'
+        for number in code
+    )
     return f"""\
 <!doctype html>
 <html lang="{locale}">
@@ -75,21 +92,30 @@ def _code_html(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light">
 </head>
-<body style="margin:0;padding:0;background:#f3f4f6;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#f3f4f6">
-<tr><td align="center" style="padding:32px 16px;">
+<body style="margin:0;padding:0;background:#eef1f8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef1f8">
+<tr><td align="center" style="padding:32px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" \
-style="max-width:440px;border-radius:16px;overflow:hidden;{font}">
-<tr><td bgcolor="{color}" style="padding:20px 28px;color:{_ink_on(color)};\
-font-size:18px;line-height:1.3;font-weight:600;">{escape(business)}</td></tr>
-<tr><td style="padding:28px 28px 0;color:#15171c;font-size:16px;line-height:1.5;">\
-{escape(title)}</td></tr>
-<tr><td style="padding:8px 28px;color:#15171c;font-size:40px;line-height:1.2;\
-font-weight:700;letter-spacing:6px;white-space:nowrap;">{code}</td></tr>
-<tr><td style="padding:0 28px;color:#15171c;font-size:16px;line-height:1.5;">\
+style="max-width:460px;border-radius:20px;overflow:hidden;{font}">
+<tr><td bgcolor="#0b1533" style="padding:26px 24px 30px;background-color:#0b1533;\
+background-image:radial-gradient(120% 90% at 85% 0%,#2446b8 0%,#142460 42%,#0b1533 78%);">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td width="36" height="36" align="center" bgcolor="{color}" style="width:36px;height:36px;\
+border-radius:11px;color:{_ink_on(color)};font-size:18px;line-height:36px;font-weight:700;">\
+{escape(business[:1].upper())}</td>
+<td style="padding-left:12px;color:#ffffff;font-size:16px;line-height:1.3;font-weight:600;">\
+{escape(business)}</td>
+</tr></table>
+<div style="padding:26px 0 18px;color:#ffffff;font-size:22px;line-height:1.3;font-weight:700;">\
+{escape(title)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="ltr" \
+style="table-layout:fixed;border-collapse:separate;"><tr>{slots}</tr></table>
+</td></tr>
+<tr><td style="padding:24px 24px 0;color:#0c1124;font-size:16px;line-height:1.5;font-weight:600;">\
 {escape(where)}</td></tr>
-<tr><td style="padding:20px 28px 28px;color:#5b6270;font-size:14px;line-height:1.5;">\
+<tr><td style="padding:6px 24px 28px;color:#5f6987;font-size:14px;line-height:1.55;">\
 {escape(note)}</td></tr>
 </table>
 </td></tr>
@@ -149,6 +175,35 @@ async def email_proved(challenge: str, code: str, *, inbox_id: int) -> str | Non
             return None
         # Two requests at once with the right code: only one deletes it.
         return asked["email"] if await r.delete(_key(challenge)) else None
+
+
+# How long the page back from Google has to give it to the window.
+PROOF_SECONDS = 120
+
+
+def google_flow(inbox_id: int, nonce: str) -> str:
+    """What the signed ``state`` says: for which chat, from which browser."""
+    return f"web_chat:{inbox_id}:{nonce}"
+
+
+async def google_proof(email: str, name: str, *, inbox_id: int) -> str:
+    """What the window shows to be who Google said, once."""
+    proof = secrets.token_urlsafe(32)
+    async with _redis() as r:
+        await r.set(
+            f"web_chat:google:{proof}",
+            json.dumps({"inbox_id": inbox_id, "email": email, "name": name}),
+            ex=PROOF_SECONDS,
+        )
+    return proof
+
+
+async def google_proved(proof: str, *, inbox_id: int) -> tuple[str, str] | None:
+    """``(email, name)`` of that proof; None if it expired or was used."""
+    async with _redis() as r:
+        stored = await r.getdel(f"web_chat:google:{proof}")
+    who = json.loads(stored) if stored else {}
+    return (who["email"], who["name"]) if who.get("inbox_id") == inbox_id else None
 
 
 # ---------------------------------------------------------------------------
@@ -237,8 +292,10 @@ async def verified_session(
     contact: Contact | None,
     contact_inbox: ContactInbox | None,
     email: str,
+    name: str = "",
 ) -> ContactInbox:
-    """The visitor's session as the owner of ``email``.
+    """The visitor's session as the owner of ``email``, whose name goes to
+    their record if it had none.
 
     ``contact`` is who they were until now. The record the chat itself made
     for them joins the owner's. A record that is more than that (the team
@@ -290,6 +347,13 @@ async def verified_session(
         session.add(contact_inbox)
         await _set_email(session, contact, email)
 
+    if name and contact.is_unnamed:
+        before = contact_snapshot(contact)
+        contact.name = name
+        session.add(contact)
+        await session.flush()
+        await dispatch_contact_updated(session, contact, before)
+
     if teller is not None:
         await _tell(
             session,
@@ -301,4 +365,11 @@ async def verified_session(
     return contact_inbox
 
 
-__all__ = ["email_proved", "send_code", "verified_session"]
+__all__ = [
+    "email_proved",
+    "google_flow",
+    "google_proof",
+    "google_proved",
+    "send_code",
+    "verified_session",
+]

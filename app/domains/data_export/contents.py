@@ -121,6 +121,8 @@ SHEETS: tuple[Sheet, ...] = (
     # A call's WebRTC session descriptions are plumbing, not the call.
     Sheet("conversations/calls.csv", "calls", drop=("sdp_offer", "sdp_answer")),
     Sheet("conversations/instagram_comments.csv", "instagram_comments"),
+    Sheet("conversations/instagram_raffles.csv", "instagram_raffles"),
+    Sheet("conversations/instagram_raffle_entries.csv", "instagram_raffle_entries"),
     Sheet("conversations/campaigns.csv", "campaigns"),
     # CRM
     Sheet("crm/pipelines.csv", "crm_pipelines"),

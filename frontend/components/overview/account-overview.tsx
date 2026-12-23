@@ -65,7 +65,7 @@ const LIVE: {
     label: "overview.live.unattended",
     icon: ClockIcon,
     animate: "loop",
-    query: "status=open",
+    query: "status=open&unattended=1",
   },
   {
     key: "unassigned",

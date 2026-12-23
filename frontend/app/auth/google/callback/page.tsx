@@ -8,6 +8,9 @@ import { NeonWordmark } from "@/components/brand/neon-wordmark";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
 import { messageFromBody } from "@/lib/api/errors";
 import { useT } from "@/lib/i18n/provider";
+import { isChatState } from "@/lib/web-chat/google";
+
+import { ChatExchange } from "./chat-exchange";
 
 /**
  * Google sends the browser back here with `code` and `state`. We hand them
@@ -74,6 +77,23 @@ function GoogleExchange() {
   );
 }
 
+/** The panel's sign-in and the website chat's visitors come back to the same
+ *  address: the one registered with Google. */
+function Callback() {
+  const params = useSearchParams();
+  if (isChatState(params.get("state"))) {
+    return <ChatExchange code={params.get("code")} state={params.get("state")} />;
+  }
+  return (
+    <>
+      <div className="mb-7">
+        <NeonWordmark className="text-[38px]" />
+      </div>
+      <GoogleExchange />
+    </>
+  );
+}
+
 export default function GoogleCallbackPage() {
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center p-4 sm:p-6">
@@ -81,11 +101,8 @@ export default function GoogleCallbackPage() {
         <ThemeToggle />
       </div>
       <div className="page-enter glass-panel w-full max-w-[420px] rounded-panel bg-surface p-7 sm:p-9">
-        <div className="mb-7">
-          <NeonWordmark className="text-[38px]" />
-        </div>
         <Suspense>
-          <GoogleExchange />
+          <Callback />
         </Suspense>
       </div>
     </div>

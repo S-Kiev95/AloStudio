@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { selectClassName } from "@/components/ui/select";
 import {
   type Appointment,
@@ -105,9 +106,11 @@ export function ContactAppointmentsCard({
         {isLoading ? (
           <p className="text-sm text-fg-muted">{t("agenda.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("agenda.contactLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("agenda.contactLoadFailed")}
+          />
         ) : upcoming.length === 0 ? (
           <p className="text-sm text-fg-muted">
             {t("agenda.contactEmpty")}

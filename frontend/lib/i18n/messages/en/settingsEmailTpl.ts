@@ -66,6 +66,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   left: "Left",
   center: "Center",
   right: "Right",
+  loadFailed: "Couldn't load the templates.",
   createFailed: "Couldn't create it.",
   intro:
     "Design organization templates, your own personal templates, and rich signatures manually or with AI.",

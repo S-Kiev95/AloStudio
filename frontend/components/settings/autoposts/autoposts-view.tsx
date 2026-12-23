@@ -17,6 +17,7 @@ import {
 } from "@/components/publications/network-icon";
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -311,7 +312,7 @@ export function AutopostsView({ accountId }: { accountId: string }) {
       </div>
 
       {isAdmin ? (
-        <div className="rounded-xl border border-glass bg-surface-1 p-5">
+        <div className="rounded-xl border border-glass bg-surface p-5">
           <Button type="button" onClick={openCreate}>
             <Plus className="h-4 w-4" aria-hidden />
             {t("settingsAutoposts.add")}
@@ -328,9 +329,11 @@ export function AutopostsView({ accountId }: { accountId: string }) {
         {autopostsQuery.isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : autopostsQuery.isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsAutoposts.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsAutoposts.loadFailed")}
+          />
         ) : autoposts.length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("settingsAutoposts.empty")}

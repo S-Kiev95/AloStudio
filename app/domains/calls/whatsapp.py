@@ -199,6 +199,8 @@ async def accept(
 
 
 async def terminate(session: AsyncSession, *, call: Call) -> None:
+    if call.provider != PROVIDER_WHATSAPP:
+        return  # Meta isn't in it: the voice process holds the audio.
     await _call_action(await channel_for(session, call), call=call, action="terminate")
 
 

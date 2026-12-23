@@ -11,12 +11,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { CallButton } from "@/components/calls/call-button";
 import { CloseDialog } from "@/components/closing/close-dialog";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type AdReferral,
   useConversation,
@@ -98,6 +99,23 @@ function AdOrigin({ referral }: { referral?: AdReferral | null }) {
   );
 }
 
+const PHONE_QUERY = "(max-width: 639px)";
+
+function subscribePhone(onChange: () => void) {
+  const mql = window.matchMedia(PHONE_QUERY);
+  mql.addEventListener?.("change", onChange);
+  return () => mql.removeEventListener?.("change", onChange);
+}
+
+/** Phone width (below `sm`), where the details float over the thread. */
+function useIsPhone(): boolean {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 function StatusChip({ status }: { status: string }) {
   const t = useT();
   const s = STATUS_CHIP[status];
@@ -126,9 +144,15 @@ export function ConversationView({
   const {
     contactCollapsed,
     toggleContactCollapsed,
-    detailsCollapsed,
+    detailsCollapsed: panelCollapsed,
     toggleDetailsCollapsed,
   } = useInboxPanels();
+  // On a phone the details cover the thread while open, so every chat starts
+  // with them closed; the desktop preference is left alone.
+  const isPhone = useIsPhone();
+  const [phoneDetailsOpen, setPhoneDetailsOpen] = useState(false);
+  useEffect(() => setPhoneDetailsOpen(false), [displayId]);
+  const detailsCollapsed = isPhone ? !phoneDetailsOpen : panelCollapsed;
   const conv = useConversation(accountId, displayId);
   // F8: a search hit opens the thread *at* that message (`?message=`).
   const searchParams = useSearchParams();
@@ -277,7 +301,7 @@ export function ConversationView({
     <div className="flex min-h-0 flex-1 overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <header className="flex shrink-0 items-center gap-3 border-b border-glass px-4 py-3">
+        <header className="flex shrink-0 items-center gap-1.5 border-b border-glass px-3 py-3 sm:gap-3 sm:px-4">
           <Link
             href={`/accounts/${accountId}/conversations`}
             aria-label={t("actions.back")}
@@ -334,6 +358,7 @@ export function ConversationView({
           <Button
             variant="secondary"
             size="sm"
+            className="w-9 shrink-0 px-0 sm:w-auto sm:px-3.5"
             loading={toggle.isPending}
             onClick={() => {
               if (!resolved && closing.data?.enabled) setClosingOpen(true);
@@ -342,11 +367,13 @@ export function ConversationView({
           >
             {resolved ? (
               <>
-                <RotateCcw className="h-4 w-4" aria-hidden /> {t("conversations.list.reopen")}
+                <RotateCcw className={cn("h-4 w-4", toggle.isPending && "hidden sm:block")} aria-hidden />
+                <span className="sr-only sm:not-sr-only">{t("conversations.list.reopen")}</span>
               </>
             ) : (
               <>
-                <CheckCircle2 className="h-4 w-4" aria-hidden /> {t("conversations.list.resolve")}
+                <CheckCircle2 className={cn("h-4 w-4", toggle.isPending && "hidden sm:block")} aria-hidden />
+                <span className="sr-only sm:not-sr-only">{t("conversations.list.resolve")}</span>
               </>
             )}
           </Button>
@@ -367,19 +394,22 @@ export function ConversationView({
               thumbnail={conv.data?.meta?.sender?.thumbnail}
             />
           ) : null}
+          {/* On a phone it lives in the details, to leave room for the name. */}
           <button
             type="button"
             onClick={() => setSearchOpen((open) => !open)}
             aria-expanded={searchOpen}
             aria-label={t("conversations.view.searchInChat")}
             title={t("conversations.view.searchInChat")}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-hover-glass hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon"
+            className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-control text-fg-muted transition-colors hover:bg-hover-glass hover:text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon sm:inline-flex"
           >
             <Search className="h-4 w-4" aria-hidden />
           </button>
           <button
             type="button"
-            onClick={toggleDetailsCollapsed}
+            onClick={() =>
+              isPhone ? setPhoneDetailsOpen((open) => !open) : toggleDetailsCollapsed()
+            }
             aria-expanded={!detailsCollapsed}
             aria-label={detailsToggleLabel}
             title={detailsToggleLabel}
@@ -397,14 +427,28 @@ export function ConversationView({
           data-testid="conversation-details-panel"
           data-collapsed={detailsCollapsed ? "true" : "false"}
           className={cn(
-            "transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none",
+            "max-sm:relative max-sm:z-20 transition-[max-height,opacity] duration-200 ease-out motion-reduce:transition-none",
             detailsCollapsed
               ? "hidden max-h-0 overflow-hidden opacity-0"
               : "shrink-0 opacity-100",
           )}
         >
           {!detailsCollapsed ? (
-            <>
+            // On a phone this floats over the thread instead of pushing it down.
+            <div className="max-sm:absolute max-sm:inset-x-0 max-sm:top-0 max-sm:bg-surface max-sm:shadow-menu">
+              {isPhone ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhoneDetailsOpen(false);
+                    setSearchOpen(true);
+                  }}
+                  className="flex h-11 w-full items-center gap-2 border-b border-glass px-4 text-sm text-fg hover:bg-hover-glass"
+                >
+                  <Search className="h-4 w-4 text-fg-muted" aria-hidden />
+                  {t("conversations.view.searchInChat")}
+                </button>
+              ) : null}
               {/* Meta Business Agent handoff (WhatsApp numbers answered by Meta's AI) */}
               <AiHandoff
                 accountId={accountId}
@@ -433,7 +477,7 @@ export function ConversationView({
                   displayId={displayId}
                 />
               ) : null}
-            </>
+            </div>
           ) : null}
         </div>
 
@@ -478,9 +522,11 @@ export function ConversationView({
           {messages.isLoading ? (
             <p className="text-center text-sm text-fg-muted">{t("common.loading")}</p>
           ) : messages.isError ? (
-            <p role="alert" className="text-center text-sm text-danger">
-              {t("conversations.view.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center text-center"
+              message={t("conversations.view.loadFailed")}
+            />
           ) : (messages.data?.payload.length ?? 0) === 0 &&
             (isEmail || pending.length === 0) ? (
             <p className="text-center text-sm text-fg-muted">{t("conversations.view.noMessages")}</p>
@@ -620,6 +666,7 @@ export function ConversationView({
       <ContactPanel
         accountId={accountId}
         contactId={contactId}
+        conversation={conv}
         currentDisplayId={displayId}
         conversationStatus={status}
         emailVerified={

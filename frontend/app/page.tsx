@@ -27,6 +27,7 @@ import { BlurText } from "@/components/public/blur-text";
 import { ChannelCarousel } from "@/components/public/channel-carousel";
 import { DeviceShowcase } from "@/components/public/device-showcase";
 import { FeatureIndex } from "@/components/public/feature-index";
+import { NetworkRelay } from "@/components/public/network-relay";
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
 import { VoiceAgentSection } from "@/components/public/voice-agent-section";
@@ -39,6 +40,7 @@ import { publicAlternates, publicHref } from "@/lib/i18n/public-url";
 import { rich } from "@/lib/i18n/rich";
 import { getLocale, getPublicOrigin, getUrlLocale } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
+import { getLandingChat } from "@/lib/web-chat/settings";
 import { GLASS_SEQUENCE, GlassIcon } from "@/components/ui/glass-icon";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -107,10 +109,11 @@ export default async function Home() {
   const tokens = await getAuthTokens();
   if (tokens) redirect("/accounts");
 
-  const [catalog, locale, urlLocale] = await Promise.all([
+  const [catalog, locale, urlLocale, chat] = await Promise.all([
     getPublicPlans(),
     getLocale(),
     getUrlLocale(),
+    getLandingChat(),
   ]);
   const text = LANDING[locale];
   const pricingHref = publicHref(urlLocale, "/precios");
@@ -232,13 +235,16 @@ export default async function Home() {
           className="scroll-mt-24 border-t border-glass bg-surface/35 py-20 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-2xl">
-              <h2 id="funciones-title" className={SECTION_TITLE}>
-                {text.features.title}
-              </h2>
-              <p className="mt-4 text-sm leading-relaxed text-fg-muted sm:text-base">
-                {text.features.text}
-              </p>
+            <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+              <div className="max-w-2xl">
+                <h2 id="funciones-title" className={SECTION_TITLE}>
+                  {text.features.title}
+                </h2>
+                <p className="mt-4 text-sm leading-relaxed text-fg-muted sm:text-base">
+                  {text.features.text}
+                </p>
+              </div>
+              <NetworkRelay text={text.carousel} className="mx-auto max-w-lg" />
             </div>
 
             <div className="mt-12 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
@@ -323,7 +329,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <VoiceAgentSection text={text.voice} />
+        <VoiceAgentSection text={text.voice} chat={chat} />
 
         {/* How it works: four stops along one unlit tube. */}
         <section

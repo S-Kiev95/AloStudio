@@ -1,9 +1,8 @@
 "use client";
 
-import { Loader2, Send } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { SendButton, sendResult } from "@/components/conversations/send-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,6 +26,7 @@ export function EmailComposer({
 }) {
   const t = useT();
   const send = useSendMessage(accountId, displayId);
+  const [launch, setLaunch] = useState(0);
   const [content, setContent] = useState("");
   const [cc, setCc] = useState("");
   const [bcc, setBcc] = useState("");
@@ -37,6 +37,7 @@ export function EmailComposer({
     e.preventDefault();
     if (!content.trim()) return;
     setError(null);
+    setLaunch((n) => n + 1);
     try {
       await send.mutateAsync({
         content: content.trim(),
@@ -116,20 +117,14 @@ export function EmailComposer({
         <p className="text-xs text-fg-muted">
           {t("conversations.email.signatureNote")}
         </p>
-        <Button
+        <SendButton
           type="submit"
-          size="icon"
-          aria-label={t("actions.send")}
-          title={t("actions.send")}
+          launch={launch}
+          result={sendResult(send)}
+          label={t("actions.send")}
+          sentLabel={t("conversations.composer.sentNow")}
           disabled={!content.trim() || send.isPending}
-          className="h-8 w-8 shrink-0 rounded-full p-0"
-        >
-          {send.isPending ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <Send className="h-4 w-4" aria-hidden />
-          )}
-        </Button>
+        />
       </div>
     </form>
   );

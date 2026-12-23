@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   ATTRIBUTE_DISPLAY_TYPES,
@@ -111,9 +112,11 @@ export function CustomAttributesView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsAttrs.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsAttrs.loadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("settingsAttrs.empty")}

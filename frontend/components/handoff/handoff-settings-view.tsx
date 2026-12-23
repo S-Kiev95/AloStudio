@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Select } from "@/components/ui/select";
 import { useLabels } from "@/lib/api/labels";
 import {
@@ -90,9 +91,11 @@ export function HandoffSettingsView({ accountId }: { accountId: string }) {
         {rules.isLoading ? (
           <p className="text-sm text-fg-muted">{t("common.loading")}</p>
         ) : rules.isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {t("handoff.problems.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={t("handoff.problems.loadFailed")}
+          />
         ) : (
           <>
             <fieldset className="space-y-2">

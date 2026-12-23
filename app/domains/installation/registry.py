@@ -423,6 +423,17 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         ),
         group=BRAND_GROUP,
     ),
+    ConfigSpec(
+        name="LANDING_CHAT_TOKEN",
+        setting="landing_chat_token",
+        title="Chat de la página de inicio",
+        description=(
+            "El código del chat web que se muestra en la landing. Está en la línea "
+            "para pegar de esa bandeja, entre /widget/ y /chat.js. Vacío, la "
+            "landing no tiene chat."
+        ),
+        group=BRAND_GROUP,
+    ),
     # --- AI --------------------------------------------------------------
     ConfigSpec(
         name="OPENAI_API_KEY",

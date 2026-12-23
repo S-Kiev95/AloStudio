@@ -12,7 +12,8 @@ const ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
 const GATHER_TIMEOUT_MS = 3000;
 
 export class MicrophoneBlocked extends Error {
-  constructor() {
+  /** `missing`: the device has none, there is nothing to allow. */
+  constructor(readonly missing = false) {
     super("microphone");
     this.name = "MicrophoneBlocked";
   }
@@ -26,6 +27,8 @@ export type CallAudio = {
   /** Start sending the microphone (after Meta confirmed the call). */
   startSending: () => void;
   setMuted: (muted: boolean) => void;
+  /** How loud each side is right now, 0 to 1; to draw it. */
+  levels: () => { mine: number; theirs: number };
   /** Called once if the connection drops for good. */
   onLost: (cb: () => void) => void;
   close: () => void;
@@ -50,6 +53,20 @@ function gathered(pc: RTCPeerConnection): Promise<void> {
   });
 }
 
+/** The volume of a stream. 0 where the browser can't measure it. */
+function meter(ctx: AudioContext, stream: MediaStream): () => number {
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const wave = new Uint8Array(analyser.fftSize);
+  return () => {
+    analyser.getByteTimeDomainData(wave);
+    const power = wave.reduce((sum, v) => sum + ((v - 128) / 128) ** 2, 0) / wave.length;
+    // Speech is around 0.1; that fills the scale.
+    return Math.min(1, Math.sqrt(power) * 5);
+  };
+}
+
 type Line = {
   pc: RTCPeerConnection;
   stream: MediaStream;
@@ -66,8 +83,8 @@ async function openLine(speaker: HTMLAudioElement): Promise<Line> {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
-  } catch {
-    throw new MicrophoneBlocked();
+  } catch (error) {
+    throw new MicrophoneBlocked(error instanceof DOMException && error.name === "NotFoundError");
   }
   const mic = stream.getAudioTracks()[0];
   if (mic) mic.enabled = false;
@@ -76,6 +93,8 @@ async function openLine(speaker: HTMLAudioElement): Promise<Line> {
   let live = false;
   let lost: (() => void) | null = null;
   let closed = false;
+  let ctx: AudioContext | null = null;
+  let volume: { mine: () => number; theirs: () => number } | null = null;
 
   pc.ontrack = (event) => {
     speaker.srcObject = event.streams[0] ?? new MediaStream([event.track]);
@@ -114,12 +133,26 @@ async function openLine(speaker: HTMLAudioElement): Promise<Line> {
       muted = value;
       if (mic && live) mic.enabled = !value;
     },
+    levels: () => {
+      const theirs = speaker.srcObject;
+      if (!volume && !closed && theirs instanceof MediaStream) {
+        try {
+          ctx ??= new AudioContext();
+          void ctx.resume().catch(() => undefined);
+          volume = { mine: meter(ctx, stream), theirs: meter(ctx, theirs) };
+        } catch {
+          volume = { mine: () => 0, theirs: () => 0 };
+        }
+      }
+      return { mine: volume?.mine() ?? 0, theirs: volume?.theirs() ?? 0 };
+    },
     onLost: (cb) => {
       lost = cb;
     },
     close: () => {
       if (closed) return;
       closed = true;
+      void ctx?.close().catch(() => undefined);
       stream.getTracks().forEach((track) => track.stop());
       pc.close();
       speaker.srcObject = null;

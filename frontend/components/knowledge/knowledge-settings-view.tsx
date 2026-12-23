@@ -20,6 +20,7 @@ import { ContactPicker, type PickedContact } from "@/components/crm/contact-pick
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -115,7 +116,9 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
             onPick={setPicked}
           />
           {isAdmin && !bases.isLoading ? (
-            <UploadForm key={current?.id ?? "first"} accountId={accountId} baseId={current?.id ?? null} />
+            // A new form for each base picked, but not when the first upload
+            // makes «General»: it still says it was uploaded.
+            <UploadForm key={picked ?? "first"} accountId={accountId} baseId={current?.id ?? null} />
           ) : null}
         </CardContent>
       </Card>
@@ -130,9 +133,11 @@ export function KnowledgeSettingsView({ accountId }: { accountId: string }) {
           {docs.isLoading ? (
             <p className="text-sm text-fg-muted">{t("common.loading")}</p>
           ) : docs.isError ? (
-            <p role="alert" className="text-sm text-danger">
-              {t("knowledge.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-start"
+              message={t("knowledge.loadFailed")}
+            />
           ) : (
             <>
               <KnowledgeFolder accountId={accountId} docs={shown} base={current} isAdmin={isAdmin} />
@@ -590,7 +595,10 @@ function UploadFields({
   const upload = useUploadKnowledge(accountId);
   const fileRef = useRef<HTMLInputElement>(null);
   const choosing = baseId === undefined;
-  const [target, setTarget] = useState<number | null>(baseId ?? bases[0]?.id ?? null);
+  // On a contact's card the base is chosen here; on the settings page it is
+  // the one picked above (also «General» once the first upload made it).
+  const [chosen, setChosen] = useState<number | null>(bases[0]?.id ?? null);
+  const target = choosing ? chosen : (baseId ?? null);
   const targetBase = bases.find((b) => b.id === target) ?? null;
   function audienceFor(id: number | null): AudienceValue {
     const found = bases.find((b) => b.id === id);
@@ -663,7 +671,7 @@ function UploadFields({
             value={String(target ?? "")}
             onChange={(e) => {
               const id = Number(e.target.value);
-              setTarget(id);
+              setChosen(id);
               setAudience(audienceFor(id));
             }}
           >
@@ -996,9 +1004,11 @@ function QueriesList({ accountId, documentId }: { accountId: string; documentId:
       {queries.isLoading ? (
         <p className="text-fg-muted">{t("common.loading")}</p>
       ) : queries.isError ? (
-        <p role="alert" className="text-danger">
-          {t("knowledge.queriesFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("knowledge.queriesFailed")}
+        />
       ) : (queries.data ?? []).length === 0 ? (
         <p className="text-fg-muted">{t("knowledge.queriesEmpty")}</p>
       ) : (

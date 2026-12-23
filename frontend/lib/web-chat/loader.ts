@@ -229,6 +229,7 @@ export function chatLoader(cfg: LoaderConfig): void {
     const load = () => {
       if (frame) return;
       frame = document.createElement("iframe");
+      frame.allow = "microphone; autoplay"; // To talk to the AI.
       frame.title = cfg.title || labels.open;
       frame.src = `${cfg.origin}/widget/${cfg.token}`;
       panel.appendChild(frame);

@@ -66,6 +66,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   left: "Links",
   center: "Mitte",
   right: "Rechts",
+  loadFailed: "Die Vorlagen konnten nicht geladen werden.",
   createFailed: "Erstellen nicht möglich.",
   intro:
     "Gestalte Organisationsvorlagen, eigene Vorlagen und gestaltete Signaturen — grafisch, in HTML oder mit KI.",

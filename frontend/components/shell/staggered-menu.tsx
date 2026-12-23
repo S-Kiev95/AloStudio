@@ -117,8 +117,11 @@ export function StaggeredMenu({
         gsap.set(items, { yPercent: 0, rotate: 0, "--sm-num-opacity": 1 });
         if (backdrop) gsap.set(backdrop, { opacity: 1 });
         panel.dataset.settled = "";
-        closeRef.current?.focus();
-        return;
+        // With reduced motion app/globals.css gives every property a 0.01 ms
+        // transition, `visibility` too: the panel can't take focus until
+        // that is over.
+        const focus = window.setTimeout(() => closeRef.current?.focus({ preventScroll: true }), 50);
+        return () => window.clearTimeout(focus);
       }
       gsap.set(items, { yPercent: 140, rotate: 10, "--sm-num-opacity": 0 });
       const timeline = gsap.timeline({
@@ -166,6 +169,20 @@ export function StaggeredMenu({
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      // Tab goes round inside the menu: the page behind is covered.
+      if (e.key !== "Tab") return;
+      const stops = Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])") ?? [],
+      ).filter((el) => el.checkVisibility?.() ?? true);
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) return;
+      const at = document.activeElement;
+      const inside = panelRef.current?.contains(at);
+      if (!inside || at === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

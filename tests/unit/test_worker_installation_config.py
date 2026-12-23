@@ -62,3 +62,42 @@ async def test_a_failed_refresh_does_not_stop_the_job(monkeypatch):
 
     monkeypatch.setattr(service, "refresh_if_stale", refresh)
     await WorkerSettings.on_job_start({"job_id": "x"})
+
+
+# ---------------------------------------------------------------------------
+# The API: each uvicorn worker re-reads what another one saved (2026-12-23).
+# ---------------------------------------------------------------------------
+@pytest.mark.asyncio
+async def test_the_api_reads_again_what_another_worker_saved(monkeypatch):
+    calls = []
+
+    async def apply(session):
+        calls.append(session)
+        return {}
+
+    monkeypatch.setattr(service, "apply_overlay", apply)
+    monkeypatch.setattr(service, "_last_loaded_at", None)
+    await service.keep_fresh()
+    await service.keep_fresh()  # fresh: not read again
+    assert len(calls) == 1
+    # Aged out: read once more.
+    monkeypatch.setattr(
+        service, "_last_loaded_at", service.time.monotonic() - service.REFRESH_INTERVAL_SECONDS - 1
+    )
+    await service.keep_fresh()
+    assert len(calls) == 2
+
+
+@pytest.mark.asyncio
+async def test_a_failed_read_keeps_the_settings_and_waits(monkeypatch):
+    calls = []
+
+    async def apply(session):
+        calls.append(session)
+        raise ConnectionError("db down")
+
+    monkeypatch.setattr(service, "apply_overlay", apply)
+    monkeypatch.setattr(service, "_last_loaded_at", None)
+    await service.keep_fresh()
+    await service.keep_fresh()  # not on every request while the database is down
+    assert len(calls) == 1

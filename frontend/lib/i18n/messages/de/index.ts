@@ -4,6 +4,7 @@ import { core } from "./core";
 import { companies } from "./companies";
 import { quotes } from "./quotes";
 import { polls } from "./polls";
+import { raffles } from "./raffles";
 import { whatsappForms } from "./whatsappForms";
 import { surveyStats } from "./surveyStats";
 import { activities } from "./activities";
@@ -84,6 +85,7 @@ export const de: Messages = {
   companies,
   quotes,
   polls,
+  raffles,
   whatsappForms,
   surveyStats,
   activities,

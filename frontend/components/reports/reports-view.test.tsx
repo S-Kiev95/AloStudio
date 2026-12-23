@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -88,6 +88,25 @@ describe("ReportsView", () => {
     expect(screen.getByText("Sin atender")).toBeInTheDocument();
   });
 
+  it("si fallan los contadores en vivo avisa y reintenta, sin ceros falsos", async () => {
+    let fails = true;
+    server.use(
+      http.get("*/live_reports/conversation_metrics", () =>
+        fails
+          ? new HttpResponse(null, { status: 500 })
+          : HttpResponse.json({ open: 57, unattended: 2, unassigned: 1, pending: 3 }),
+      ),
+    );
+    renderWithQuery(<ReportsView accountId="1" />);
+
+    expect(await screen.findByText("No pudimos cargar el estado actual.")).toBeInTheDocument();
+    expect(screen.queryByText("Sin atender")).not.toBeInTheDocument();
+
+    fails = false;
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("57")).toBeInTheDocument();
+  });
+
   it("offers CSV + Excel export links for the current scope", async () => {
     renderWithQuery(<ReportsView accountId="1" />);
 
@@ -159,7 +178,7 @@ describe("ReportsView forecasts (F18)", () => {
     expect(await screen.findByText("Próxima semana, hora por hora")).toBeInTheDocument();
     // The chart waits for the real series too.
     await waitFor(() =>
-      expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(3),
+      expect(container.querySelector('[data-forecast-days="3"]')).not.toBeNull(),
     );
     expect(screen.getByText("Próximos 3 días: ~36")).toBeInTheDocument();
   });
@@ -176,7 +195,7 @@ describe("ReportsView forecasts (F18)", () => {
         "La previsión aparece con 4 semanas de conversaciones: faltan 8 días.",
       ),
     ).toBeInTheDocument();
-    expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(0);
+    expect(container.querySelector("[data-forecast-days]")).toBeNull();
     expect(screen.queryByText("Próxima semana, hora por hora")).not.toBeInTheDocument();
   });
 });

@@ -12,12 +12,15 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import { RatingStars } from "@/components/settings/csat/rating-stars";
 import type { Message } from "@/lib/api/conversations";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
 /** The state of a call as the conversation keeps it (Chatwoot's names). */
 type CallData = {
+  /** "web": from the chat on the customer's website (F22). */
+  provider?: string;
   status?: string;
   call_direction?: "inbound" | "outbound";
   duration?: number | null;
@@ -41,11 +44,20 @@ function callData(message: Message): CallData {
   return data && typeof data === "object" ? (data as CallData) : {};
 }
 
+/** What the visitor thought of it, if they said: beside the call's data. */
+function ratingOf(message: Message): { rating: number; feedback?: string | null } | null {
+  const rating = message.content_attributes?.call_rating;
+  return rating && typeof rating === "object" ? (rating as { rating: number }) : null;
+}
+
 function length(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
+
+const incomingKey = (data: CallData) =>
+  data.provider === "web" ? "calls.bubble.incomingWeb" : "calls.bubble.incoming";
 
 /** What a call says in the conversation list. */
 export function useVoiceCallPreview(): (message: Message) => string {
@@ -56,14 +68,15 @@ export function useVoiceCallPreview(): (message: Message) => string {
     if (data.call_direction === "outbound") {
       return missed ? t("calls.bubble.notAnswered") : t("calls.bubble.outgoing");
     }
-    return missed ? t("calls.bubble.missed") : t("calls.bubble.incoming");
+    return missed ? t("calls.bubble.missed") : t(incomingKey(data));
   };
 }
 
-/** A WhatsApp call inside the conversation: ringing, on, over or missed. */
+/** A call (WhatsApp's or the website's) inside the conversation: ringing, on, over or missed. */
 export function VoiceCallMessage({ message }: { message: Message }) {
   const t = useT();
   const data = callData(message);
+  const rated = ratingOf(message);
   const status = data.status ?? "ringing";
   const missed = status === "no-answer" || status === "failed";
   const ringing = status === "ringing";
@@ -93,7 +106,7 @@ export function VoiceCallMessage({ message }: { message: Message }) {
         ? t("calls.bubble.inProgress")
         : ringing
           ? t("calls.bubble.ringing")
-          : t("calls.bubble.incoming");
+          : t(incomingKey(data));
     if (missed) {
       detail = status === "failed" ? t("calls.bubble.failed") : t("calls.bubble.noAnswer");
     } else if (ringing) {
@@ -143,6 +156,14 @@ export function VoiceCallMessage({ message }: { message: Message }) {
       </span>
     </div>
       {pending ? <span className="text-xs opacity-80">{pending}</span> : null}
+      {rated ? (
+        <div className="flex flex-col gap-1 text-xs">
+          <RatingStars rating={rated.rating} size={14} />
+          {rated.feedback ? (
+            <p className="whitespace-pre-wrap break-words">{rated.feedback}</p>
+          ) : null}
+        </div>
+      ) : null}
       {data.summary ? (
         <div className="rounded-md bg-surface/60 px-2.5 py-2 text-xs">
           <p className="mb-1 inline-flex items-center gap-1 font-medium">

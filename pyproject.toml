@@ -36,6 +36,7 @@ dependencies = [
     "python-pptx>=1.0",
     "pypdfium2>=4.30",
     "fpdf2>=2.8",
+    "av>=15",
 ]
 
 [dependency-groups]

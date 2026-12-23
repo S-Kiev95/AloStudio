@@ -1,0 +1,250 @@
+/* Takes what its toolbar has left. The label shows only if it fits there, so
+   it never pushes the buttons onto one more line. */
+.room {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 76px;
+  container: send / inline-size;
+}
+
+/* With the clock too. A container is not sized by what it holds. */
+.room:has(> :nth-child(3)) {
+  min-width: 116px;
+}
+
+/* The footprint never changes: only the surface inside shrinks around the
+   plane, so nothing in the toolbar moves while a message goes out. */
+.button {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 112px;
+  height: 36px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  isolation: isolate;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    scale 0.2s var(--ease),
+    opacity 0.2s ease;
+}
+
+/* Fingers get 44 px. */
+.button::before {
+  position: absolute;
+  inset: -4px;
+  content: "";
+}
+
+.button:active {
+  scale: 0.965;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* An empty box disables it; not dimmed while its last message flies. */
+.button:disabled {
+  cursor: default;
+}
+
+.button:disabled[data-stage="ready"] {
+  opacity: 0.5;
+}
+
+:global(.dark) .button[data-tone="warning"] {
+  color: var(--bg);
+}
+
+.button .surface {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  margin: auto;
+  border-radius: 12px;
+  pointer-events: none;
+  transition:
+    width 0.3s var(--ease),
+    border-radius 0.3s var(--ease);
+}
+
+.button:is([data-stage="fold"], [data-stage="wait"], [data-stage="fly"]) .surface {
+  width: 46px;
+  border-radius: 18px;
+}
+
+.button[data-stage="failed"] .surface {
+  background-color: var(--danger-solid);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  perspective: 160px;
+}
+
+.plane {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.paper {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Out of the button, the plane needs a color that shows on the panel. */
+.button[data-stage="fly"] .plane {
+  animation: leave 0.52s linear forwards;
+}
+
+.trail {
+  position: absolute;
+  inset: 0;
+  color: var(--primary);
+  stroke-width: 1.6;
+}
+
+.trail path {
+  stroke-dasharray: 0.28 1.4;
+  stroke-dashoffset: 0.28;
+  animation: trail 0.52s ease-in forwards;
+}
+
+.trail path + path {
+  stroke-width: 1.2;
+  animation-delay: 40ms;
+}
+
+.status {
+  stroke-width: 2.8;
+  animation: pop 0.3s var(--ease);
+}
+
+.status path {
+  stroke-dasharray: 1;
+  animation: draw 0.3s var(--ease);
+}
+
+.label {
+  max-width: 84px;
+  padding-left: 8px;
+  overflow: hidden;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    max-width 0.3s var(--ease),
+    padding 0.3s var(--ease),
+    opacity 0.18s ease 0.08s;
+}
+
+.button:is([data-stage="fold"], [data-stage="wait"], [data-stage="fly"]) .label {
+  max-width: 0;
+  padding-left: 0;
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+@container send (max-width: 209px) {
+  .button {
+    width: 36px;
+    border-radius: 18px;
+  }
+
+  .button .surface,
+  .button:is([data-stage="fold"], [data-stage="wait"], [data-stage="fly"]) .surface {
+    width: 100%;
+    border-radius: 18px;
+  }
+
+  .label {
+    display: none;
+  }
+}
+
+@keyframes leave {
+  0%,
+  45% {
+    color: inherit;
+  }
+  65%,
+  100% {
+    color: var(--primary);
+  }
+}
+
+@keyframes trail {
+  0% {
+    opacity: 0;
+    stroke-dashoffset: 0.28;
+  }
+  40% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes pop {
+  from {
+    scale: 0.65;
+    opacity: 0;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .button .surface,
+  .label {
+    transition: none;
+  }
+
+  .button .plane,
+  .status,
+  .status path {
+    animation: none;
+  }
+}

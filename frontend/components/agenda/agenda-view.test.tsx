@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Appointment } from "@/lib/api/appointments";
 
@@ -63,6 +63,17 @@ describe("AgendaView", () => {
     expect(screen.getByTestId("agenda-now-line")).toBeInTheDocument();
     // The week asked for: Monday 9 to the next Monday.
     expect(new Date(lastUrl!.searchParams.get("from")!)).toEqual(new Date(2026, 10, 9));
+  });
+
+  it("on a phone opens on today", async () => {
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) => ({ matches: query === "(max-width: 639px)", addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList,
+    );
+    renderAgenda();
+    await screen.findByTestId("appointment-card-1");
+    expect(screen.getByRole("button", { name: "Día" })).toHaveAttribute("aria-pressed", "true");
+    expect(new Date(lastUrl!.searchParams.get("from")!)).toEqual(new Date(2026, 10, 11));
+    vi.restoreAllMocks();
   });
 
   it("switches to the month grid", async () => {

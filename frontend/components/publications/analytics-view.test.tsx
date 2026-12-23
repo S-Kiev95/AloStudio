@@ -237,6 +237,6 @@ describe("PublicationsAnalyticsView forecasts (F18)", () => {
         "Aciertos del último mes: lo real cayó dentro de la banda 17 de 20 días · error medio 120,4 por día (repetir la semana anterior: 181).",
       ),
     ).toBeInTheDocument();
-    expect(container.querySelectorAll("[data-forecast-col]")).toHaveLength(3);
+    expect(container.querySelector('[data-forecast-days="3"]')).not.toBeNull();
   });
 });

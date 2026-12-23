@@ -60,6 +60,7 @@ from app.domains.calls import voice, whatsapp
 from app.domains.calls.models import (
     AI_GREETING_MAX,
     AI_INSTRUCTIONS_MAX,
+    AI_MODE_ALWAYS,
     AI_MODE_OFF,
     AI_MODES,
     ANNOUNCEMENT_LANGUAGES,
@@ -77,7 +78,12 @@ from app.domains.calls.models import (
     CallInboxSettings,
 )
 from app.domains.contacts.models import Contact
-from app.domains.inboxes.models import CHANNEL_TYPE_WHATSAPP, Inbox, WhatsappChannel
+from app.domains.inboxes.models import (
+    CHANNEL_TYPE_WEB_WIDGET,
+    CHANNEL_TYPE_WHATSAPP,
+    Inbox,
+    WhatsappChannel,
+)
 from app.domains.whatsapp.business_agent import business_agent_enabled
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/calls", tags=["calls"])
@@ -116,6 +122,14 @@ class PermissionRequestBody(BaseModel):
 
 class PermissionTemplateBody(BaseModel):
     text: str | None = Field(default=None, max_length=1024)
+
+
+class WebSettingsBody(BaseModel):
+    enabled: bool
+    # Left out: unchanged.
+    ai_voice: str | None = None
+    # For all the visitors together; null: no such limit.
+    daily_minutes: int | None = Field(default=None, ge=1, le=1440)
 
 
 class SettingsBody(BaseModel):
@@ -340,6 +354,54 @@ def _apply_recording(row: CallInboxSettings, body: SettingsBody) -> None:
     row.transcribe = transcribe
     row.purpose = purpose or None
     row.announcement_language = language
+
+
+# ---------------------------------------------------------------------------
+# The website's chat: whether its visitors can talk to the AI (F22)
+# ---------------------------------------------------------------------------
+async def _web_inbox(session: AsyncSession, ctx: AccountContext, inbox_id: int) -> Inbox:
+    inbox = await session.get(Inbox, inbox_id)
+    if (
+        inbox is None
+        or inbox.account_id != _account_id(ctx)
+        or inbox.channel_type != CHANNEL_TYPE_WEB_WIDGET
+    ):
+        raise ChatwootHTTPException(status_code=404, detail=_NOT_FOUND)
+    return inbox
+
+
+@router.get("/web_settings/{inbox_id}")
+async def show_web_settings(
+    inbox_id: Annotated[int, Path()],
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    from app.domains.web_widget.voice import panel_state
+
+    return await panel_state(session, await _web_inbox(session, ctx, inbox_id))
+
+
+@router.put("/web_settings/{inbox_id}")
+async def update_web_settings(
+    inbox_id: Annotated[int, Path()],
+    body: WebSettingsBody,
+    ctx: Annotated[AccountContext, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    from app.domains.web_widget.voice import panel_state
+
+    inbox = await _web_inbox(session, ctx, inbox_id)
+    if body.enabled:
+        await _require_calls_plan(session, ctx)
+    mode = AI_MODE_ALWAYS if body.enabled else AI_MODE_OFF
+    row = await _save_inbox(
+        session, inbox=inbox, body=SettingsBody(enabled=True, ai_mode=mode, ai_voice=body.ai_voice)
+    )
+    if row is not None and "daily_minutes" in body.model_fields_set:
+        row.daily_minutes = body.daily_minutes
+        session.add(row)
+        await session.flush()
+    return await panel_state(session, inbox)
 
 
 @router.get("/settings/{inbox_id}")

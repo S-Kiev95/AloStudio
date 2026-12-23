@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { es } from "@/lib/i18n/web-chat/es";
@@ -14,6 +14,7 @@ const SETTINGS: ChatSettings = {
   color: "#7a1f4b",
   greeting: "",
   ai: false,
+  voice_seconds: 0,
   closed: false,
   closed_message: "",
   fields: [],
@@ -263,19 +264,51 @@ describe("the chat's window", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("ana@example.com");
     expect(verification.request).toHaveBeenLastCalledWith("ana@example.com", "es");
 
-    type(es.code, "000000");
+    type(es.code, "00 000");
+    expect(screen.getByLabelText(es.code)).toHaveValue("00000");
+    expect(verification.confirm).not.toHaveBeenCalled();
     verification.confirm.mockRejectedValueOnce(new ChatError(422, "wrong_code"));
-    press(es.codeConfirm);
+    type(es.code, "000000"); // Whole: it goes by itself.
     expect(await screen.findByText(es.codeWrong)).toBeInTheDocument();
+    // The slots empty, to write it again, and what happened stays said.
+    await waitFor(() => expect(screen.getByLabelText(es.code)).toHaveValue(""));
+    expect(screen.getByText(es.codeWrong)).toBeInTheDocument();
     press(es.codeAgain); // What they wrote is still there, to correct it.
     expect(screen.getByLabelText(es.email)).toHaveValue("ana@example.com");
     expect(screen.queryByText(es.codeWrong)).toBeNull();
     press(es.codeSend);
     await screen.findByLabelText(es.code);
-    type(es.code, " 123456 ");
-    press(es.codeConfirm);
+    type(es.code, "1 2 3\t4 5 6 "); // As it is copied from the mail.
+    press(es.codeConfirm); // Whoever presses it anyway doesn't send it twice.
     expect(await screen.findByLabelText(es.write)).toBeInTheDocument();
     expect(verification.confirm).toHaveBeenLastCalledWith("123456");
+    expect(verification.confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers Google first where it can, and the code as the other way", async () => {
+    const google = vi.fn(async () => true);
+    const verification = { request: vi.fn(), confirm: vi.fn(), leave: vi.fn(), google };
+    const { unmount } = show({ verification });
+    google.mockRejectedValueOnce(new ChatError(0, "popup_blocked"));
+    fireEvent.click(screen.getByRole("button", { name: es.google }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(es.googleBlocked);
+    fireEvent.click(screen.getByRole("button", { name: es.verify }));
+    expect(screen.getByLabelText(es.email)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: es.google }));
+    // Verified: back to writing.
+    expect(await screen.findByRole("textbox", { name: es.write })).toBeInTheDocument();
+    unmount();
+
+    // In the form too, unless the business needs what Google doesn't know.
+    const { unmount: gone } = show({ verification, settings: { fields: [{ name: "email", required: true }] } });
+    expect(screen.getAllByRole("button", { name: es.google })).toHaveLength(1);
+    gone();
+    // What may be left empty isn't asked when Google can give it.
+    const { unmount: bye } = show({ verification, settings: { fields: [{ name: "email", required: false }] } });
+    expect(screen.queryByText(es.formTitle)).toBeNull();
+    bye();
+    show({ verification, settings: { fields: [{ name: "phone_number", required: true }] } });
+    expect(screen.queryByRole("button", { name: es.google })).toBeNull();
   });
 
   it("doesn't ask again for the email they gave at the start", () => {

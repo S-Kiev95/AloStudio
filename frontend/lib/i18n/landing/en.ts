@@ -180,6 +180,8 @@ export const en: LandingText = {
       },
     ],
     live: "WhatsApp call · the AI is answering",
+    tryIt: "Try our assistant",
+    tryItHint: "Ask it anything about AloStudio. It answers in writing and, once your email is verified, by voice too.",
   },
   how: {
     title: "Get your operation running in four steps",

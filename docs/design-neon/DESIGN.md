@@ -18,8 +18,8 @@ colors:
   text-primary: "#e7ecff"
   text-secondary: "#8d97b8"
   menu-dots: "#6c7699"
-  cobalt-core: "#3d6bff"
-  cobalt-core-hover: "#5a82ff"
+  cobalt-core: "#3a68ff"
+  cobalt-core-hover: "#2f5bf0"
   lit-text: "#dbe4ff"
   table-text-focused: "#7fa0ff"
   electrode: "#ff6a3d"
@@ -257,7 +257,7 @@ Soft rectangles throughout. Small chips use 4px corners; cards, tables and the s
 Bent glass carrying current.
 - **Shape:** gently rounded (10px), 40px tall, 24px horizontal padding.
 - **Primary:** Cobalt Tube Core body, white text, the lit-tube-solid core edge and halo. This is the default of the shared `<Button>`.
-- **Hover / Focus:** body brightens to Struck Cobalt and the halo widens; keyboard focus adds the global 2px cobalt outline at 2px offset.
+- **Hover / Focus:** body deepens to `cobalt-core-hover` (white text stays AA) and the halo widens; keyboard focus adds the global 2px cobalt outline at 2px offset.
 - **Secondary:** shared `<Button secondary>`: Raised Panel fill, Cold White text, no light.
 - **Simple:** quiet utility buttons: translucent Simple Glass fill with a 1px Unlit Glass outline; hover lowers opacity. Never lit.
 - **Caller-painted (destructive, ghost):** when a caller supplies its own background class, the button drops the lit tube entirely and keeps only white text, so a red delete never glows cobalt.

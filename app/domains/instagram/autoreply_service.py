@@ -125,6 +125,7 @@ async def record_private_reply(
     text: str,
     recipient_igsid: str,
     message_id: str | None,
+    automation: str = "instagram_comment_autoreply",
 ) -> Conversation | None:
     """Land the DM we just sent in the agent inbox.
 
@@ -205,7 +206,7 @@ async def record_private_reply(
                     # marker is what lets the UI and reports tell it apart
                     # from an agent's reply instead of crediting a human.
                     content_attributes={
-                        "automation": "instagram_comment_autoreply",
+                        "automation": automation,
                         # Already sent: create_message must not send it again.
                         "external_echo": True,
                         "instagram_comment_id": comment.ig_comment_id,

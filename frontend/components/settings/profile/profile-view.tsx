@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -119,9 +120,11 @@ export function ProfileView() {
           {profile.isLoading ? (
             <p className="text-sm text-fg-muted">{t("common.loading")}</p>
           ) : profile.isError ? (
-            <p role="alert" className="text-sm text-danger">
-              {t("profile.loadFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-start"
+              message={t("profile.loadFailed")}
+            />
           ) : (
             <div className="space-y-4">
               {error ? (

@@ -43,15 +43,17 @@ async def _described(
 
 
 @router.get("/public")
-async def public_settings() -> dict[str, bool]:
+async def public_settings() -> dict[str, Any]:
     """What an anonymous screen needs to know about the installation: the
     login page shows "Crear cuenta" only when signup is open, and a
-    multitenant install connects Meta channels only through Meta's flows.
-    Booleans only, nothing that could be a secret."""
+    multitenant install connects Meta channels only through Meta's flows, and
+    the landing page shows our own chat. Nothing that could be a secret (a
+    chat's token is in the page of whoever uses it)."""
     settings = get_settings()
     return {
         "signup_enabled": settings.enable_account_signup,
         "multitenant": settings.multitenant,
+        "landing_chat": settings.landing_chat_token.strip(),
     }
 
 

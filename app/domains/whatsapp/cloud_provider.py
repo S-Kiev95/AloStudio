@@ -310,6 +310,9 @@ async def send_media_message_cloud(
             type_content: dict[str, Any] = {"id": media_id}
             if wa_type != "audio" and message.content:
                 type_content["caption"] = message.content
+            # Recorded in the inbox: a voice note, not an audio file.
+            if wa_type == "audio" and (attachment.meta or {}).get("voice"):
+                type_content["voice"] = True
             if wa_type == "document":
                 type_content["filename"] = filename
             body: dict[str, Any] = {

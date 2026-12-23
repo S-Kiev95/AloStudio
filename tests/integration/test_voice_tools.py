@@ -17,6 +17,7 @@ from app.domains.calls import voice
 from app.domains.calls.models import AI_MODE_ALWAYS, CallInboxSettings
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import MESSAGE_TYPE_ACTIVITY, Message
+from app.domains.crm.models import CrmOpportunity
 from app.domains.working_hours.models import WorkingHour
 from tests.integration import test_voice_calls as voice_tests
 from tests.integration.test_ai_agent import _open_every_day
@@ -301,3 +302,23 @@ async def test_without_crm_permission_it_only_leaves_a_note(db_session, seeded, 
     assert not contact.email
     notes, _activity = await _notes_and_activity(db_session, call.conversation_id)
     assert any("no deja que la IA guarde" in n for n in notes)
+
+
+async def test_a_request_is_kept_once_even_after_the_call(db_session, seeded, voice_ready, queued):
+    await _allow(db_session, seeded, ai_can_update_crm=True)
+    sent, call = await _answered(db_session, seeded)
+    assert "quiere_comprar" in sent["instructions"]
+    call.status = "completed"
+    db_session.add(call)
+    await db_session.flush()
+    for title in ("Curso de Excel", "Podés anotarme al de Excel"):
+        assert await voice.keep_request(db_session, provider_call_id="wacid.ABC", title=title)
+    kept = (await db_session.exec(select(CrmOpportunity))).all()
+    assert [(o.title, o.contact_id) for o in kept] == [("Curso de Excel", call.contact_id)]
+
+
+async def test_without_crm_permission_no_request_is_kept(db_session, seeded, voice_ready, queued):
+    await _allow(db_session, seeded, ai_can_update_crm=False)
+    await _answered(db_session, seeded)
+    assert not await voice.keep_request(db_session, provider_call_id="wacid.ABC", title="Excel")
+    assert (await db_session.exec(select(CrmOpportunity))).all() == []

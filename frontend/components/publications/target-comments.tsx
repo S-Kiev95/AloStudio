@@ -4,6 +4,7 @@ import { MessageCircle, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { Textarea } from "@/components/ui/textarea";
 import {
   parsePublicationError,
@@ -140,9 +141,12 @@ export function TargetComments({
       {query.isLoading ? (
         <p className="text-xs text-fg-muted">{t("common.loading")}</p>
       ) : query.isError ? (
-        <p role="alert" className="text-xs text-danger">
-          {parsePublicationError(query.error).message}
-        </p>
+        <ErrorState
+          bare
+          compact
+          className="items-start"
+          message={parsePublicationError(query.error).message}
+        />
       ) : comments.length === 0 ? (
         <p className="text-xs text-fg-muted">{t("publications.comments.empty")}</p>
       ) : (

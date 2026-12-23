@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartSkeleton, KpiCard } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { selectClassName } from "@/components/ui/select";
 import {
@@ -101,16 +102,25 @@ export function ReportsView({ accountId }: { accountId: string }) {
       />
 
       {/* Live snapshot */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {LIVE_CARDS.map((c) => (
-          <KpiCard
-            key={c.key}
-            label={t(c.label)}
-            value={(live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
-            loading={live.isLoading}
-          />
-        ))}
-      </div>
+      {live.isError ? (
+        <ErrorState
+          compact
+          message={t("overview.liveFailed")}
+          onRetry={() => void live.refetch()}
+          retrying={live.isFetching}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {LIVE_CARDS.map((c) => (
+            <KpiCard
+              key={c.key}
+              label={t(c.label)}
+              value={(live.data?.[c.key] ?? 0).toLocaleString(intlTag)}
+              loading={live.isPending}
+            />
+          ))}
+        </div>
+      )}
 
       {/* F18: the last four weeks in a few sentences */}
       <SummaryInWords accountId={accountId} />
@@ -122,9 +132,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
           <SummaryCardsSkeleton />
         </div>
       ) : summary.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("reports.metricsFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("reports.metricsFailed")}
+        />
       ) : summary.data ? (
         <SummaryCards data={summary.data} />
       ) : null}
@@ -155,9 +167,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
               <ChartSkeleton />
             </div>
           ) : series.isError ? (
-            <p role="alert" className="py-12 text-center text-sm text-danger">
-              {t("reports.seriesFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center py-12 text-center"
+              message={t("reports.seriesFailed")}
+            />
           ) : (
             <>
               <MetricChart
@@ -209,9 +223,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
               <div className="h-56 animate-pulse rounded-md chart-track" />
             </div>
           ) : traffic.isError ? (
-            <p role="alert" className="py-8 text-center text-sm text-danger">
-              {t("reports.trafficFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center py-8 text-center"
+              message={t("reports.trafficFailed")}
+            />
           ) : (
             <TrafficHeatmap data={traffic.data?.data ?? []} />
           )}
@@ -227,9 +243,11 @@ export function ReportsView({ accountId }: { accountId: string }) {
           {bot.isLoading ? (
             <p className="py-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
           ) : bot.isError ? (
-            <p role="alert" className="py-8 text-center text-sm text-danger">
-              {t("reports.botFailed")}
-            </p>
+            <ErrorState
+              bare
+              className="items-center py-8 text-center"
+              message={t("reports.botFailed")}
+            />
           ) : bot.data ? (
             <BotMetricsCards data={bot.data} />
           ) : null}

@@ -40,6 +40,30 @@ export async function uploadAttachment(
   return { external_url: data.file_url, file_type: mimeToFileType(file.type) };
 }
 
+/** WhatsApp shows a voice note only from Ogg; M4A plays everywhere else. */
+export type VoiceNoteExtension = "ogg" | "m4a";
+
+/** Upload what was recorded in the inbox: each browser records in its own
+ *  format, so the backend converts it to the one the channel takes. */
+export async function uploadVoiceNote(
+  accountId: string,
+  recording: Blob,
+  extension: VoiceNoteExtension,
+) {
+  const form = new FormData();
+  form.append("file", recording, "nota-de-voz");
+  form.append("extension", extension);
+  const res = await fetch(
+    `${API_BASE}/api/v1/accounts/${accountId}/uploads/voice_note`,
+    { method: "POST", body: form },
+  );
+  if (!res.ok) {
+    throw new Error(clientT()("apiErrors.uploadFailed", { status: res.status }));
+  }
+  const data = (await res.json()) as { file_url: string };
+  return { external_url: data.file_url, file_type: "audio", extension, meta: { voice: true } };
+}
+
 /**
  * Stage an image for an Instagram post.
  *

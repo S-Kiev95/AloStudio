@@ -61,6 +61,7 @@ from app.domains.ai_agent.tools import (
 )
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import (
+    CONTENT_TYPE_VOICE_CALL,
     CONVERSATION_STATUS_PENDING,
     CONVERSATION_STATUS_RESOLVED,
     MESSAGE_TYPE_INCOMING,
@@ -105,6 +106,8 @@ async def on_message_created(session: AsyncSession, message: Message) -> None:
     if message.private or message.conversation_id is None:
         return
     if message.message_type == MESSAGE_TYPE_INCOMING:
+        if _is_web_call(message):
+            return  # The visitor is already talking to the AI (F22).
         conversation = await session.get(Conversation, message.conversation_id)
         if conversation is None:
             return
@@ -120,6 +123,17 @@ async def on_message_created(session: AsyncSession, message: Message) -> None:
             return
         await _settle_suggestions(session, message)
         await _release_to_person(session, message)
+
+
+def _is_web_call(message: Message) -> bool:
+    from app.domains.calls.models import PROVIDER_WEB
+
+    data = (message.content_attributes or {}).get("data")
+    return (
+        message.content_type == CONTENT_TYPE_VOICE_CALL
+        and isinstance(data, dict)
+        and data.get("provider") == PROVIDER_WEB
+    )
 
 
 async def _should_run(conversation: Conversation, bot: AgentBot) -> bool:

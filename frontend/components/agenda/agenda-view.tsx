@@ -80,6 +80,13 @@ export function AgendaView({ accountId, now: nowProp }: { accountId: string; now
   const [mode, setMode] = useState<DisplayMode>("calendar");
   const [period, setPeriod] = useState<CalendarPeriod>("week");
   const [cursor, setCursor] = useState<Date>(() => startOfWeekMonday(nowProp ?? new Date()));
+  // Three of the seven days fit on a phone: it opens on today.
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 639px)").matches) return;
+    setPeriod("day");
+    setCursor(startOfLocalDay(nowProp ?? new Date()));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening
+  }, []);
   const [statusFilter, setStatusFilter] = useState<
     AppointmentStatus | undefined
   >(undefined);

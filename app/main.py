@@ -1,7 +1,8 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastmcp.utilities.lifespan import combine_lifespans
 from starlette.routing import Route
 
@@ -123,6 +124,7 @@ from app.domains.publishing.router import (
     callback_router as publishing_oauth_callback_router,
 )
 from app.domains.publishing.router import router as publishing_router
+from app.domains.raffles.router import router as raffles_router
 from app.domains.reporting.router import (
     live_reports_router,
     summary_reports_router,
@@ -235,6 +237,16 @@ def create_app() -> FastAPI:
     from app.core.middleware import RequestIdMiddleware
 
     app.add_middleware(RequestIdMiddleware)
+    if settings.app_env != "test":
+        # Ajustes → Instalación saved in another uvicorn worker (tests
+        # set their own settings).
+        from app.domains.installation.service import keep_fresh
+
+        @app.middleware("http")
+        async def _fresh_installation_config(request: Request, call_next: Any) -> Any:
+            await keep_fresh()
+            return await call_next(request)
+
     app.include_router(health_router)
     app.include_router(client_errors_router)
     app.include_router(accounts_router)
@@ -423,6 +435,7 @@ def create_app() -> FastAPI:
     # Messages scheduled in a conversation, sent at their time (F5).
     app.include_router(scheduled_messages_router)
     app.include_router(polls_router)
+    app.include_router(raffles_router)
     app.include_router(forms_router)
     # Multi-network publishing: one publication, many channels, each
     # published by its network adapter.

@@ -13,6 +13,7 @@ import {
   vi,
 } from "vitest";
 
+import { useLiveToasts } from "@/components/shell/live-toasts";
 import { ConversationView } from "./conversation-view";
 
 let mockViewParams = new URLSearchParams();
@@ -150,7 +151,7 @@ describe("ConversationView — el correo de quien escribe desde una web", () => 
 
     on({ channel: "Channel::WebWidget", hmac_verified: true });
     const verified = renderView();
-    expect(await screen.findByText("Verificado con un código")).toBeInTheDocument();
+    expect(await screen.findByText("Correo verificado")).toBeInTheDocument();
     verified.unmount();
 
     on({ channel: "Channel::WebWidget", hmac_verified: false });
@@ -442,6 +443,27 @@ describe("ConversationView — notas de cierre (F17)", () => {
     release();
   });
 
+  it("si Resolver falla, vuelve atrás y lo avisa con el nombre", async () => {
+    useLiveToasts.setState({ toasts: [] });
+    server.use(
+      http.post("*/api/v1/accounts/:accountId/conversations/18/toggle_status", () =>
+        HttpResponse.json({ error: "x" }, { status: 500 }),
+      ),
+    );
+    renderView();
+    await screen.findAllByText("Lucía Fernández");
+    fireEvent.click(await screen.findByRole("button", { name: "Resolver" }));
+
+    await waitFor(() => expect(useLiveToasts.getState().toasts).toHaveLength(1));
+    expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+      error: true,
+      title: "No se pudo cambiar el estado",
+      description: "Lucía Fernández: quedó como estaba. Probá de nuevo.",
+      href: "/accounts/1/conversations/18",
+    });
+    expect(await screen.findByRole("button", { name: "Resolver" })).toBeInTheDocument();
+  });
+
   it("muestra autoría vía MCP en burbujas y permite enviar el borrador con un clic", async () => {
     let sentBody: unknown = null;
     server.use(
@@ -520,5 +542,91 @@ describe("ConversationView — notas de cierre (F17)", () => {
     expect((sentBody as { content?: string }).content).toBe(
       "Te reservo el turno del jueves a las 18.",
     );
+  });
+});
+
+describe("ConversationView — en el celular", () => {
+  const desktopMatchMedia = window.matchMedia;
+  beforeEach(() => {
+    window.matchMedia = (query: string) =>
+      ({ ...desktopMatchMedia(query), matches: query === "(max-width: 639px)" }) as MediaQueryList;
+  });
+  afterEach(() => {
+    window.matchMedia = desktopMatchMedia;
+  });
+
+  it("empieza con los detalles plegados y los abre sin cambiar la preferencia del escritorio", async () => {
+    window.localStorage.setItem(INBOX_DETAILS_COLLAPSED_KEY, "0");
+    renderView();
+
+    expect(await screen.findByTestId("collapsed-assignee-summary")).toHaveTextContent(
+      "Asignada a Sofía Costa",
+    );
+    expect(screen.queryByLabelText("Asignar operador")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar detalles" }));
+    expect(screen.getByLabelText("Asignar operador")).toBeInTheDocument();
+    expect(window.localStorage.getItem(INBOX_DETAILS_COLLAPSED_KEY)).toBe("0");
+  });
+
+  it("busca en el chat desde los detalles, que se cierran", async () => {
+    renderView();
+    fireEvent.click(await screen.findByRole("button", { name: "Mostrar detalles" }));
+    fireEvent.click(
+      within(screen.getByTestId("conversation-details-panel")).getByRole("button", {
+        name: "Buscar en esta conversación",
+      }),
+    );
+    expect(screen.getByPlaceholderText("Buscar en este chat…")).toBeInTheDocument();
+    expect(screen.getByTestId("conversation-details-panel")).toHaveAttribute(
+      "data-collapsed",
+      "true",
+    );
+  });
+});
+
+describe("ConversationView — cuando la conversación no carga", () => {
+  it("el panel de contacto avisa y reintenta, en vez de decir que no hay contacto", async () => {
+    let fails = true;
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        fails ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(baseConversation),
+      ),
+    );
+    renderView();
+    const panel = screen.getByTestId("inbox-contact-panel");
+    const retry = await within(panel).findByRole("button", { name: "Reintentar" });
+    expect(within(panel).getByText("No se pudo cargar el contacto.")).toBeInTheDocument();
+    expect(within(panel).queryByText(/Sin contacto asociado/)).not.toBeInTheDocument();
+
+    fails = false;
+    fireEvent.click(retry);
+    expect(await within(panel).findByText("lucia@ejemplo.com")).toBeInTheDocument();
+  });
+
+  it("si falla sólo el contacto, también se puede reintentar", async () => {
+    let fails = true;
+    const ok = { payload: { id: 55, name: "Lucía Fernández", email: "lucia@ejemplo.com", custom_attributes: {} } };
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/contacts/55", () =>
+        fails ? new HttpResponse(null, { status: 500 }) : HttpResponse.json(ok),
+      ),
+    );
+    renderView();
+    const panel = screen.getByTestId("inbox-contact-panel");
+    const retry = await within(panel).findByRole("button", { name: "Reintentar" });
+    fails = false;
+    fireEvent.click(retry);
+    expect(await within(panel).findByText("lucia@ejemplo.com")).toBeInTheDocument();
+  });
+
+  it("si de verdad no tiene contacto, lo sigue diciendo", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        HttpResponse.json({ ...baseConversation, meta: { ...baseConversation.meta, sender: null } }),
+      ),
+    );
+    renderView();
+    expect(await screen.findByText(/Sin contacto asociado/)).toBeInTheDocument();
   });
 });

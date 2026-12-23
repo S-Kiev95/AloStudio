@@ -789,6 +789,34 @@ WhatsApp con botones y junten las respuestas, y que puedan hacer sorteos.
     Activity Issues» (no hay tema de políticas), cuenta de prueba
     551865941342281, caso 29095308580172212 («Are free-to-enter giveaways
     allowed under the WhatsApp Business Messaging Policy?»).
+  - **Respuesta de Meta (leída el 2026-12-18 en el chat del caso):** un
+    sorteo gratis con un producto o servicio de premio **cuenta como juego
+    online** (sección 6): el premio tiene valor monetario. Todo mensaje que lo
+    promocione, plantilla o dentro de las 24 h, necesita permiso previo por
+    escrito de Meta. Se pide en Configuración del negocio → Autorizaciones y
+    verificaciones, pero solo para Australia, Japón, Colombia, México y Perú
+    (lista vigente en la sección 5 de la política). **Uruguay no está: por
+    ahora no se pueden hacer sorteos por WhatsApp para usuarios de Uruguay.**
+    La consulta no cubrió Instagram.
+  - **Decisión del dueño (2026-12-18): sorteos solo por Instagram.** Nada de
+    WhatsApp: ni anunciarlos, ni participar, ni avisar al ganador. Tampoco
+    participar por completar una encuesta o un formulario de WhatsApp.
+    Programado (detalle en PENDIENTES, F20):
+    1. Crear el sorteo sobre una publicación propia, con premio, fecha de
+       cierre, bases y condiciones (con la aclaración de que Instagram no lo
+       patrocina) y, si se quiere, una palabra que el comentario debe tener.
+    2. Al cerrar, pedir a Meta todos los comentarios (no alcanza con los que
+       llegaron por webhook) y contar una participación por persona, sin la
+       cuenta propia.
+    3. Elegir al azar ganador y suplentes, y guardar lista, semilla y hora.
+    4. Una persona confirma al ganador; recién ahí se le responde el
+       comentario y se le escribe por privado. Meta acepta un solo privado por
+       comentario y hasta 7 días después: si pasó más, solo queda responder
+       en público.
+    Ya existe: leer y responder comentarios (`instagram/comments_client.py`)
+    y el mensaje privado a quien comenta (`send_private_reply_instagram`).
+    Antes de ofrecerlo a clientes: confirmar con Loterías o un abogado que
+    un sorteo gratuito no necesita autorización en Uruguay.
 - **Orden sugerido:** encuestas con botones → reporte de respuestas →
   Flows → sorteos.
 
@@ -879,21 +907,12 @@ Detalles en `PENDIENTES-POR-FASE.md`.
   falta la parte del botón, y que la ventana no diga «Correo verificado» a
   quien entró así.
 
-**3. Voz en tiempo real, solo en Max.** El mismo botón ofrece hablar con la
-IA de voz de la cuenta, con la animación Strands que ya está en la landing
-(`components/public/strands.tsx`). Contesta el proceso `app.voice` (F7, paso
-3), que hoy recibe las llamadas de WhatsApp: falta que acepte las que vienen
-de un navegador.
-- Solo para visitantes verificados (paso 2), con 4 o 5 minutos cada uno (idea
-  del dueño; la propuesta es 5 por día). A los anónimos se les ofrece
-  verificarse: borrando los datos del navegador tendrían minutos nuevos.
-- Gemini cuesta US$ 0,02 a 0,03 por minuto: 5 minutos son US$ 0,10 a 0,15.
-- La IA avisa cuando queda un minuto y después se sigue por escrito.
-
-Antes de empezar, decidir con el dueño:
-- El tope mensual de minutos por cuenta, además del de cada persona.
-- Qué pasa cuando la IA deriva a una persona: sonar en el panel como una
-  llamada de WhatsApp, o seguir por escrito en el mismo chat.
+**3. Voz en tiempo real.** Hecho (2026-12-21), en develop y staging: el
+visitante verificado habla con la IA del chat hasta 3 minutos por día (tope
+del dueño), con Gemini. Si hace falta una persona, se sigue por escrito.
+Detalles en `PENDIENTES-POR-FASE.md`.
+- Más adelante, si hace falta: un tope mensual de minutos por cuenta. Hoy
+  solo hay tope por visitante.
 
 **4. Demo en nuestra landing.** Nuestro propio chat, con una IA que responde
 sobre AloStudio. Necesita una cuenta propia con la base de conocimiento
@@ -902,6 +921,104 @@ cargada (la guía de ayuda sirve de punto de partida) y un tope de gasto.
 **Ideas para después, sin decidir:** mandar por correo la respuesta si el
 visitante ya se fue y dejó el suyo; mostrar al equipo lo que el visitante
 está escribiendo y en qué página está; una encuesta al terminar.
+
+## F23. Vivos en YouTube y Facebook (a futuro)
+
+**En pausa por decisión del dueño (2026-12-22).** Lo que hace falta es
+transmitir una sola vez, también desde el navegador, a todas las plataformas,
+y eso pide un servidor de video: hoy es mucho recurso propio o pagar otro
+servicio.
+
+**Lo hecho** (YouTube con un programa como OBS, y el chat) se sacó de develop y
+staging y quedó en la rama `feat/vivos-youtube`, probado solo con YouTube
+simulado. Para retomarlo: revertir en develop el commit «revert: vivos de
+YouTube» (unir la rama otra vez no alcanza, porque git ya la da por unida) y
+revisar que la migración `a2c4e6f8b0d3` siga a la última.
+
+**Para cuando se retome** (precios y límites leídos el 2026-12-22)
+- Transmitir una vez a varias: LiveKit recibe la cámara del navegador y la
+  reenvía. En su nube, unos US$ 1,20 por hora después de las 10 incluidas por
+  mes (plan Ship); en un servidor propio recomiendan 4 procesadores y 4 GB por
+  vivo simultáneo. Cloudflare Stream reenvía, pero no lo que viene del
+  navegador.
+- Empezar por YouTube y Twitch (su API da la clave y el chat). Facebook pide
+  otra revisión; Instagram y TikTok, solo pegando la clave a mano, a confirmar.
+- IA en el chat, con reglas por vivo: contestar a todos, solo preguntas, solo a
+  quienes pagan (Super Chats y miembros vienen marcados) o solo si nombran al
+  canal. Cada respuesta gasta 20 de las 10.000 unidades diarias de YouTube.
+- En la pantalla, decir «tu programa de transmisión» y no solo OBS.
+
+**Qué hace AloStudio y qué no.** Programa el vivo, da los datos para
+transmitir, muestra el chat para contestarlo y guarda el resultado. El video
+lo manda un programa como OBS: AloStudio no captura cámara ni retransmite.
+
+**Lo que permiten las plataformas** (documentación leída el 2026-12-21)
+
+| | YouTube | Facebook (Página) |
+|---|---|---|
+| Programar | Sí, hasta 3 años antes | Sí, hasta 7 días antes |
+| Empezar y terminar | Solo, al llegar o cortarse el video, o con un botón | Solo a la hora si llega video, o con un botón |
+| Leer el chat | Sí | Sí |
+| Contestar | Sí, como el canal | Sin confirmar: la documentación no dice cómo |
+| Requisitos | Canal verificado y sin restricciones de vivos en 90 días | 100 seguidores y cuenta de 60 días |
+| Permisos | Ya los pedimos (`youtube.force-ssl`) | `pages_manage_posts` y `pages_read_engagement` ya están; falta la revisión de «Live Video API» |
+
+**Paso 1. YouTube: programar y transmitir.**
+- Pantalla «Vivos», desde el Calendario; programan los administradores: título,
+  descripción, fecha, miniatura, privacidad y «hecho para niños» (este último
+  no se puede cambiar después).
+- API: `liveBroadcasts.insert`, `liveStreams.insert` y `liveBroadcasts.bind`,
+  con `enableAutoStart` y `enableAutoStop`.
+- Una tabla propia (`live_broadcasts`), no `publications`: un vivo tiene otros
+  estados (programado, en vivo, terminado, cancelado).
+- La clave de transmisión se guarda cifrada y se muestra tapada, con botón de
+  copiar: quien la tenga puede transmitir en el canal.
+- Cada vivo tiene su propia clave: con una compartida, prender OBS también
+  arrancaría los otros vivos programados con ella.
+- Listo cuando: un vivo programado en AloStudio sale desde OBS en un canal de
+  prueba, en privado, y al cortar OBS queda como terminado.
+
+**Paso 2. YouTube: el chat.**
+- El chat se lee y contesta en la pantalla del vivo, **no en la Bandeja**: son
+  muchos mensajes cortos de gente a la que YouTube no deja escribirle por
+  privado, y taparían las conversaciones de clientes.
+- Se lee cada 15 segundos solo mientras alguien tiene el vivo abierto, y la
+  lectura se guarda para todos: diez personas mirando gastan lo mismo que una.
+  No hay proceso de fondo: sin nadie mirando, no se gasta cuota.
+- **Límite que manda:** la cuota es de 10.000 unidades por día para toda la
+  instalación, no por cliente. Leer cuesta 5 y contestar 20. Cada 15 segundos
+  son 1.200 por hora, más 120 del estado: unas 7 horas y media de vivo mirado
+  al día entre todas las cuentas. Falta avisar al acercarse; para vender la
+  función a varios clientes, pedirle más cuota a Google.
+- Listo cuando: un mensaje escrito en YouTube aparece en el panel, la
+  respuesta se ve en YouTube y el consumo medido coincide con esta cuenta.
+
+**Paso 3. Facebook.**
+- Primero, una prueba corta con la Página propia y la app de Skiev para
+  confirmar lo que la documentación no aclara: contestar como la Página, qué
+  permiso pide leer los comentarios, cuánto dura la dirección de transmisión
+  y la duración máxima. Dos páginas de esa documentación ya no existen.
+- Si sale bien, pedir la revisión de «Live Video API» **después** de que se
+  resuelvan las que están en curso.
+- Usa la misma pantalla. El estado llega por el webhook `live_videos`.
+- Listo cuando: lo mismo que los pasos 1 y 2, en la Página de prueba.
+
+**Paso 4. Al terminar.** El enlace a la grabación ya está. Faltan las cifras
+(espectadores, mensajes) con las demás publicaciones.
+
+**Afuera por ahora**
+- Transmitir desde el navegador, y mandar un solo video a las dos redes:
+  necesitan un servidor de video propio. Mientras tanto, lo segundo se hace
+  con un complemento de OBS.
+- Instagram: no deja transmitir desde otra app. Recibir los comentarios de un
+  vivo y contestar por privado (webhook `live_comments`) sigue siendo lo más
+  útil para CTC, y se puede hacer aparte sin esperar esta fase.
+- TikTok: sin una API pública de vivos conocida; confirmar antes de prometer.
+
+**Para decidir con el dueño**
+1. ¿En qué planes entra? Hoy, en los mismos que publicar en YouTube.
+   Propuesta: solo Max, por la cuota compartida.
+2. ¿Qué canal de YouTube se usa para probar?
 
 ## Descartado
 

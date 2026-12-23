@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from "react";
 import { Facebook } from "@/components/ui/brand-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -196,9 +197,11 @@ function MetaCatalogCardInner({
         ) : null}
 
         {nonce && pending.isError ? (
-          <p role="alert" className="text-sm text-danger">
-            {errorText(pending.error)}
-          </p>
+          <ErrorState
+            bare
+            className="items-start"
+            message={errorText(pending.error)}
+          />
         ) : null}
 
         {picking ? (

@@ -63,6 +63,7 @@ export const settingsEmailTpl = {
   left: "Izquierda",
   center: "Centro",
   right: "Derecha",
+  loadFailed: "No se pudieron cargar las plantillas.",
   createFailed: "No se pudo crear.",
   intro:
     "Diseñá plantillas de la organización, tus plantillas personales y firmas con diseño o con ayuda de la IA.",

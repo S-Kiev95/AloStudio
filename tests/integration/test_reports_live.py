@@ -7,6 +7,7 @@ Anchors:
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -144,6 +145,31 @@ async def test_live_counters_reflect_seeded_conversations(client, db_session):
     assert body["open"] == 2
     assert body["unattended"] == 2
     assert body["unassigned"] == 2
+
+
+async def test_unattended_list_matches_the_counter(client, db_session):
+    """The overview card opens ``conversation_type=unattended``: same ones."""
+    owner, headers = await _seed_admin(db_session, "-una")
+    waiting = await _seed_conversation(db_session, owner)
+    answered = await _seed_conversation(db_session, owner)
+    answered.first_reply_created_at = datetime.now(UTC).replace(tzinfo=None)
+    db_session.add(answered)
+    resolved = await _seed_conversation(db_session, owner)
+    await toggle_status(db_session, conversation=resolved, status="resolved")
+    await db_session.flush()
+
+    metrics = await client.get(
+        f"/api/v2/accounts/{owner.account.id}/live_reports/conversation_metrics",
+        headers=headers,
+    )
+    listed = await client.get(
+        f"/api/v1/accounts/{owner.account.id}/conversations"
+        "?status=open&conversation_type=unattended",
+        headers=headers,
+    )
+    data = listed.json()["data"]
+    assert [c["id"] for c in data["payload"]] == [waiting.display_id]
+    assert data["meta"]["all_count"] == metrics.json()["unattended"] == 1
 
 
 # ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HorizontalBarList } from "@/components/ui/chart-primitives";
+import { ErrorState } from "@/components/ui/error-state";
 import { useLifecycleReport } from "@/lib/api/lifecycle";
 import { useT } from "@/lib/i18n/provider";
 
@@ -35,9 +36,11 @@ export function LifecycleReportCard({
             ))}
           </div>
         ) : report.isError ? (
-          <p role="alert" className="py-6 text-center text-sm text-danger">
-            {t("lifecycle.report.failed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center py-6 text-center"
+            message={t("lifecycle.report.failed")}
+          />
         ) : !report.data?.enabled ? (
           <div className="chart-track rounded-md px-4 py-7 text-center text-sm text-fg-muted">
             {t("lifecycle.report.off")}{" "}

@@ -3,6 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Agent } from "./account";
 import { apiFetch } from "./fetcher";
 
+import { pushErrorToast } from "@/components/shell/live-toasts";
+import { clientT } from "@/lib/i18n/client-t";
+
 export type MacroVisibility = "personal" | "global";
 
 /** Allow-list mirrors backend's MACRO_ALLOWED_ACTIONS. */
@@ -145,6 +148,14 @@ export function useExecuteMacro(accountId: string) {
         qc.invalidateQueries({ queryKey: ["conversation", accountId, id] });
         qc.invalidateQueries({ queryKey: ["messages", accountId, id] });
       }
+    },
+    onError: (_err, input) => {
+      const t = clientT();
+      pushErrorToast(
+        t("conversations.failed.macro"),
+        t("conversations.failed.macroHint"),
+        `/accounts/${accountId}/conversations/${input.conversation_ids[0]}`,
+      );
     },
   });
 }

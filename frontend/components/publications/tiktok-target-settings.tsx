@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type Channel,
   type TargetSettings,
@@ -174,10 +175,14 @@ export function TikTokTargetSettings({
   }
   if (info.isError || !data || data.can_post === false) {
     return (
-      <p role="alert" className="text-xs text-danger">
-        {data?.message ??
-          t("publications.tiktok.checkFailed")}
-      </p>
+      <ErrorState
+        bare
+        compact
+        className="items-start"
+        message={data?.message ?? t("publications.tiktok.checkFailed")}
+        onRetry={() => void info.refetch()}
+        retrying={info.isFetching}
+      />
     );
   }
 

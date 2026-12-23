@@ -171,7 +171,7 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
       settleUnread();
       const last = payload[payload.length - 1];
       const age = Date.now() - (last?.created_at ?? 0) * 1000;
-      if (ai && meta.status === "pending" && last && isOwn(last) && age < AI_WAIT_MS) {
+      if (ai && meta.status === "pending" && last && isOwn(last) && !last.call && age < AI_WAIT_MS) {
         showTyping(null, AI_WAIT_MS - Math.max(age, 0));
       }
     } catch (error) {
@@ -179,6 +179,13 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
     } finally {
       set({ loading: false });
     }
+  }
+
+  /** A code or Google proved who they are. */
+  async function verified(session: string) {
+    become(session);
+    set({ loading: true, verified: true });
+    await refresh();
   }
 
   async function older() {
@@ -216,7 +223,7 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
       if (isOwn(message)) {
         // It can come this way before the request that sent it answers.
         const flying = get().pending.find((p) => !p.failed);
-        if (flying?.content === message.content) drop(flying.key);
+        if (!message.call && flying?.content === message.content) drop(flying.key);
       } else if (event === "message.created") {
         hideTyping();
       }
@@ -347,13 +354,36 @@ export function createWebChat({ api, ai }: { api: ChatApi; ai: boolean }) {
     },
 
     async confirm(code: string) {
-      const session = await api.confirmCode(token, challenge, code);
-      become(session.auth_token);
-      set({ loading: true, verified: true });
-      await refresh();
+      await verified((await api.confirmCode(token, challenge, code)).auth_token);
+    },
+
+    /** False if they closed Google's window. From a click: it opens one. */
+    async google() {
+      const proof = await api.askGoogle();
+      if (!proof) return false;
+      await verified((await api.confirmGoogle(token, proof)).auth_token);
+      return true;
     },
 
     leave: forget,
+
+    /** Talking to the AI; only with their email verified. */
+    async startCall(sdp: string) {
+      if (!token) throw new ChatError(403);
+      const answer = await api.startCall(token, sdp, where);
+      void refresh(); // The call is now in the thread.
+      return answer;
+    },
+
+    endCall() {
+      if (!token) return;
+      api.endCall(token).then(refresh, () => {});
+    },
+
+    /** Nothing to tell them if it doesn't arrive: it was a favour. */
+    rateCall(message: number, rating: number, feedback?: string) {
+      if (token) api.rateCall(token, message, rating, feedback).catch(() => {});
+    },
 
     older,
 

@@ -70,7 +70,7 @@ export function ChannelPicker({ accountId }: { accountId: string }) {
                 <span className="font-medium text-fg">{t(c.label as MessageKey)}</span>
                 <span className="text-xs text-fg-muted">
                   {t("billing.notInPlan")}{" "}
-                  <Link href={`/accounts/${accountId}/settings/billing`} className="text-neon underline">
+                  <Link href={`/accounts/${accountId}/settings/billing`} className="text-info underline">
                     {t("billing.seePlans")}
                   </Link>
                 </span>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
 import {
   type CampaignInput,
   useCampaign,
@@ -46,9 +47,11 @@ export function CampaignDetailView({
       {isLoading ? (
         <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
       ) : isError || !campaign ? (
-        <p role="alert" className="p-8 text-center text-sm text-danger">
-          {t("campaigns.loadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-center p-8 text-center"
+          message={t("campaigns.loadFailed")}
+        />
       ) : (
         <>
           <Card>

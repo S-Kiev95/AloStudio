@@ -14,7 +14,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { isVoiceCallMessage, useVoiceCallPreview } from "@/components/calls/voice-call-message";
+import { pushErrorToast } from "@/components/shell/live-toasts";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Avatar } from "@/components/ui/avatar";
+import { ErrorState } from "@/components/ui/error-state";
 import { Listbox } from "@/components/ui/listbox";
 import { useAgents, useLabels } from "@/lib/api/account";
 import {
@@ -80,6 +83,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
       ? Number(inboxParam)
       : undefined;
   const channelType = searchParams.get("channel") ?? undefined;
+  const unattended = searchParams.get("unattended") === "1";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const q = searchParams.get("q") ?? "";
 
@@ -141,6 +145,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
     assigneeType,
     inboxId,
     channelType,
+    unattended,
     page,
   });
   // F8: search answers with messages — the line, not the conversation.
@@ -168,7 +173,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
   const listRef = useRef<HTMLUListElement>(null);
   const seenConvIdsRef = useRef<Set<number> | null>(null);
   const listFilterKeyRef = useRef<string>("");
-  const listFilterKey = `${accountId}|${status}|${assigneeType ?? ""}|${inboxId ?? ""}|${channelType ?? ""}|${page}|${filtering ? JSON.stringify(filters) : ""}`;
+  const listFilterKey = `${accountId}|${status}|${assigneeType ?? ""}|${inboxId ?? ""}|${channelType ?? ""}|${unattended}|${page}|${filtering ? JSON.stringify(filters) : ""}`;
 
   useEffect(() => {
     if (listFilterKeyRef.current !== listFilterKey) {
@@ -205,6 +210,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
   const views = useCustomViews(accountId, "conversation");
   const createView = useCreateCustomView(accountId);
   const deleteView = useDeleteCustomView(accountId);
+  const confirm = useConfirm();
   const agents = useAgents(accountId);
   const labels = useLabels(accountId);
   const inboxes = useInboxes(accountId);
@@ -239,24 +245,40 @@ export function ConversationList({ accountId }: { accountId: string }) {
       return next;
     });
   }
-  async function bulkStatus(newStatus: string) {
+  /** Apply it to the selected ones, and say it when it failed or when the
+   *  server left some out (no longer there, or not the agent's to see). */
+  async function runBulk(change: Omit<Parameters<typeof bulk.mutateAsync>[0], "ids">) {
     const ids = [...selected];
     if (ids.length === 0) return;
-    await bulk.mutateAsync({ ids, fields: { status: newStatus } });
-    clearSelected();
+    const names = new Map(items.map((c) => [c.id, c.meta?.sender?.name]));
+    try {
+      const { payload } = await bulk.mutateAsync({ ids, ...change });
+      clearSelected();
+      const missed = ids.filter((id) => !payload.updated.includes(id));
+      if (missed.length === 0) return;
+      pushErrorToast(
+        t("conversations.failed.partial", {
+          done: ids.length - missed.length,
+          total: ids.length,
+        }),
+        t("conversations.failed.partialHint", {
+          names: missed
+            .map((id) => names.get(id) ?? t("conversations.failed.fallback", { id }))
+            .join(", "),
+        }),
+      );
+    } catch {
+      // The selection stays, to try again.
+      pushErrorToast(
+        t("conversations.failed.bulk"),
+        t("conversations.failed.bulkHint"),
+      );
+    }
   }
-  async function bulkAssign(assigneeId: number | null) {
-    const ids = [...selected];
-    if (ids.length === 0) return;
-    await bulk.mutateAsync({ ids, fields: { assignee_id: assigneeId } });
-    clearSelected();
-  }
-  async function bulkAddLabel(title: string) {
-    const ids = [...selected];
-    if (ids.length === 0) return;
-    await bulk.mutateAsync({ ids, labels: { add: [title] } });
-    clearSelected();
-  }
+  const bulkStatus = (status: string) => runBulk({ fields: { status } });
+  const bulkAssign = (assigneeId: number | null) =>
+    runBulk({ fields: { assignee_id: assigneeId } });
+  const bulkAddLabel = (title: string) => runBulk({ labels: { add: [title] } });
   function applyFilters(conds: FilterCondition[], match: "AND" | "OR") {
     setFilters(conds);
     setFilterMatch(match);
@@ -283,6 +305,16 @@ export function ConversationList({ accountId }: { accountId: string }) {
     if (conds.length === 0) return;
     const match = conds[0]?.query_operator === "OR" ? "OR" : "AND";
     applyFilters(conds, match);
+  }
+
+  async function removeView(view: CustomView) {
+    if (!(await confirm(t("conversations.list.deleteViewConfirm", { name: view.name }))))
+      return;
+    try {
+      await deleteView.mutateAsync(view.id);
+    } catch {
+      pushErrorToast(t("actions.deleteFailed"), view.name);
+    }
   }
 
   return (
@@ -397,7 +429,8 @@ export function ConversationList({ accountId }: { accountId: string }) {
         {/* Status pills */}
         <div className="flex flex-wrap gap-1">
           {STATUS_PILLS.map((pill) => {
-            const isActive = !searching && !filtering && status === pill.key;
+            const isActive =
+              !searching && !filtering && !unattended && status === pill.key;
             return (
               <button
                 key={pill.key}
@@ -405,13 +438,17 @@ export function ConversationList({ accountId }: { accountId: string }) {
                 aria-pressed={isActive}
                 onClick={() => {
                   setParams(
-                    { status: pill.key === "open" ? null : pill.key, page: null },
+                    {
+                      status: pill.key === "open" ? null : pill.key,
+                      unattended: null,
+                      page: null,
+                    },
                     true,
                   );
                   clearSelected();
                 }}
                 className={cn(
-                  "rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors",
+                  "rounded-pill border px-2.5 py-0.5 text-xs font-medium transition-colors max-sm:min-h-8",
                   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
                   isActive
                     ? "border-neon bg-focused text-lit"
@@ -422,6 +459,27 @@ export function ConversationList({ accountId }: { accountId: string }) {
               </button>
             );
           })}
+          {/* Only while on: the overview's «Sin atender» card turns it on. */}
+          {unattended ? (
+            <button
+              type="button"
+              aria-pressed={!searching && !filtering}
+              onClick={() => {
+                setParams({ unattended: null, page: null }, true);
+                clearSelected();
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-pill border py-0.5 pl-2.5 pr-1.5 text-xs font-medium transition-colors",
+                "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
+                !searching && !filtering
+                  ? "border-neon bg-focused text-lit"
+                  : "border-glass bg-field text-fg-muted hover:bg-hover-glass hover:text-fg",
+              )}
+            >
+              {t("overview.live.unattended")}
+              <X className="h-3 w-3" aria-hidden />
+            </button>
+          ) : null}
         </div>
 
         {/* Channel and inbox selectors on one compact row so the first chats
@@ -484,7 +542,7 @@ export function ConversationList({ accountId }: { accountId: string }) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => deleteView.mutate(v.id)}
+                  onClick={() => void removeView(v)}
                   aria-label={t("conversations.list.deleteView", { name: v.name })}
                   className="rounded-pill p-0.5 text-fg-muted hover:bg-hover-glass hover:text-danger"
                 >
@@ -612,9 +670,11 @@ export function ConversationList({ accountId }: { accountId: string }) {
         {active.isLoading ? (
           <p className="p-6 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : active.isError ? (
-          <p role="alert" className="p-6 text-center text-sm text-danger">
-            {t("conversations.list.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-6 text-center"
+            message={t("conversations.list.loadFailed")}
+          />
         ) : searching ? (
           hits.length === 0 ? (
             <p className="p-6 text-center text-sm text-fg-muted">
@@ -790,7 +850,7 @@ function ConversationRow({
           onChange={onToggle}
           aria-label={t("conversations.list.select", { name })}
           className={cn(
-            "h-3.5 w-3.5 rounded-sm border-glass accent-neon transition-opacity focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon",
+            "h-3.5 w-3.5 rounded-sm border-glass accent-neon max-sm:h-5 max-sm:w-5 transition-opacity focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-neon",
             selected ? "opacity-100" : "opacity-40 group-hover:opacity-100",
           )}
         />

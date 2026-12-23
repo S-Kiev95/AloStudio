@@ -18,6 +18,8 @@ export const AUTH_COOKIES = {
  * there (its value travels in the signed state; see the backend's
  * `app/domains/auth/google.py`). */
 export const GOOGLE_NONCE_COOKIE = "alo_google_nonce";
+/** The same for a visitor of a website chat. */
+export const GOOGLE_CHAT_NONCE_COOKIE = "alo_google_chat_nonce";
 
 /** Header names the backend (devise-token-auth) expects. */
 export const AUTH_HEADERS = {

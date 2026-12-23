@@ -77,6 +77,7 @@ MESSAGES: dict[str, str] = {
     "whatsapp.contact_fallback": "連絡先",
     # A WhatsApp call in a conversation (F7)
     "calls.message": "WhatsApp通話",
+    "calls.message_web": "ウェブサイトからの通話",
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "品質管理とお問い合わせへの対応",
     # Who said what, in a call's transcript
@@ -107,6 +108,13 @@ MESSAGES: dict[str, str] = {
     "polls.export.phone": "電話番号",
     "polls.export.answer": "回答",
     "polls.export.date": "日付",
+    "raffles.export.position": "順位",
+    "raffles.export.username": "ユーザー名",
+    "raffles.export.comment": "コメント",
+    "raffles.export.date": "日付",
+    "raffles.export.participant": "参加者",
+    "raffles.export.ticket": "抽選番号",
+    "raffles.export.seed": "シード",
     "forms.flow.next": "次へ",
     "forms.flow.send": "送信",
     "forms.flow.label_text": "回答",
@@ -173,6 +181,7 @@ MESSAGES: dict[str, str] = {
     "calls.ai.email_not_allowed": "この受信箱ではAIが連絡先を保存できません",
     "calls.ai.transfer_live": "ただいまチームの担当者におつなぎします。そのまま少々お待ちください。",
     "calls.ai.transfer_later": "チームの担当者がこのWhatsAppでできるだけ早くご連絡します。",
+    "calls.ai.transfer_later_web": "担当者がこのチャットでできるだけ早く文章でお返事します。",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "問い合わせに回答",
@@ -364,10 +373,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.code.title": "メールアドレスの確認コード",
     "web_chat.code.where": "チャット画面に入力してください。",
     "web_chat.code.note": "有効期限は{minutes}分です。お心当たりがない場合は、このメールを無視してください。",
-    "web_chat.note.verified": "{email}が本人のメールアドレスであることをコードで確認しました。",
-    "web_chat.note.verified_instead": "{email}が本人のメールアドレスであることをコードで確認しました。{old}から変更されました。",
+    "web_chat.note.verified": "{email}が本人のメールアドレスであることを確認しました。",
+    "web_chat.note.verified_instead": "{email}が本人のメールアドレスであることを確認しました。{old}から変更されました。",
     "web_chat.note.told_by": "このメールアドレスは別の連絡先にありましたが、チャットで伝えられただけでした：{contact}。同じ人であれば、統合できます。",
-    "web_chat.note.email_moved": "{email}はこの連絡先から外れました。ここではチャットで伝えられただけでしたが、別の連絡先がコードで確認しました：{contact}。同じ人であれば、統合できます。",
+    "web_chat.note.email_moved": "{email}はこの連絡先から外れました。ここではチャットで伝えられただけでしたが、別の連絡先が確認しました：{contact}。同じ人であれば、統合できます。",
     "conversations.activity.status.resolved": "{name}が会話を解決済みにしました",
     "conversations.activity.status.open": "{name}が会話を再開しました",
     "conversations.activity.status.pending": "{name}が会話を保留中にしました",

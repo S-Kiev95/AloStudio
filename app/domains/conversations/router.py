@@ -320,6 +320,7 @@ async def index_conversations(
     status_filter: str | None = Query(None, alias="status"),
     inbox_id: int | None = Query(None),
     channel_type: str | None = Query(None, description="Comma-separated Channel::* names"),
+    conversation_type: str | None = Query(None, description="'unattended': no first reply yet"),
     team_id: int | None = Query(None),
     labels: list[str] | None = Query(None),
     q: str | None = Query(None),
@@ -328,8 +329,8 @@ async def index_conversations(
     """``GET /conversations`` — delegates to :func:`conversation_finder`.
 
     Phase 4b: full ConversationFinder subset (status / assignee_type /
-    inbox_id / team_id / labels / q). Conversation_type, source_id and
-    updated_within remain deferred — see ``finder.py`` docstring.
+    inbox_id / conversation_type=unattended / team_id / labels / q).
+    source_id and updated_within remain deferred — see ``finder.py`` docstring.
     """
     assert ctx.account.id is not None
     result = await conversation_finder(
@@ -341,6 +342,7 @@ async def index_conversations(
             "status": status_filter,
             "inbox_id": inbox_id,
             "channel_type": channel_type,
+            "conversation_type": conversation_type,
             "team_id": team_id,
             "labels": labels,
             "q": q,

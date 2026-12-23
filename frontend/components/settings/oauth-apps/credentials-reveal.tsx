@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { KeyReveal } from "@/components/ui/key-reveal";
 
 import { CopyField } from "./copy-field";
 import { useT } from "@/lib/i18n/provider";
@@ -33,7 +34,12 @@ export function CredentialsReveal({
       </div>
       {/* i18n-ignore-start: OAuth field names */}
       <CopyField label="Client ID" value={clientId} />
-      {clientSecret ? <CopyField label="Client secret" value={clientSecret} /> : null}
+      {clientSecret ? (
+        <div className="space-y-1">
+          <p className="text-xs font-medium uppercase text-fg-muted">Client secret</p>
+          <KeyReveal label="Client secret" value={clientSecret} />
+        </div>
+      ) : null}
       {/* i18n-ignore-end */}
       <div className="flex justify-end">
         <Button size="sm" variant="ghost" onClick={onDismiss}>

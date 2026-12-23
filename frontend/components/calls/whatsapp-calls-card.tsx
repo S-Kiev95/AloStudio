@@ -81,7 +81,7 @@ const VOICE_LABEL: Record<string, MessageKey> = {
   seaside: "calls.settings.voiceSpainMan",
 };
 
-function voiceLabel(t: Translate, name: string): string {
+export function voiceLabel(t: Translate, name: string): string {
   const key = VOICE_LABEL[name];
   return key ? t(key, { name: name.charAt(0).toUpperCase() + name.slice(1) }) : name;
 }
@@ -98,7 +98,7 @@ type Flag =
   | "ai_can_book"
   | "ai_can_update_crm";
 
-function problemKey(err: unknown): string {
+export function problemKey(err: unknown): string {
   const code = (err as { body?: { code?: unknown } })?.body?.code;
   // F2: the account's plan does not include calls (it is our refusal, not Meta's).
   if (code === "plan_upgrade_required") return "billing.notInPlan";
@@ -618,7 +618,7 @@ export function WhatsappCallsCard({
   );
 }
 
-function Toggle({
+export function Toggle({
   checked,
   onChange,
   disabled,

@@ -56,6 +56,9 @@ FINAL_STATUSES = (CALL_COMPLETED, CALL_MISSED, CALL_FAILED)
 DIRECTION_INBOUND = "inbound"
 DIRECTION_OUTBOUND = "outbound"
 PROVIDER_WHATSAPP = "whatsapp"
+# From the chat on the customer's website (F22): the visitor's browser and
+# the voice AI, with nobody in between.
+PROVIDER_WEB = "web"
 
 # Languages Meta can read the recording notice in (``announcement_language``).
 ANNOUNCEMENT_LANGUAGES = ("es", "es_ES", "en", "pt", "fr", "de", "it", "nl", "hi", "kn", "te", "vi")
@@ -268,3 +271,6 @@ class CallInboxSettings(TimestampMixin, table=True):
     # The knowledge bases the voice AI searches (F19), like a chat bot's
     # ``knowledge_base_ids``: None searches all the caller may read.
     ai_knowledge_base_ids: list[int] | None = Field(default=None, sa_column=Column(JSON, nullable=True))
+    # A website's chat (F22): how long all its visitors together can talk to
+    # the AI in 24 hours. None: only each one's own limit.
+    daily_minutes: int | None = Field(default=None, sa_column=Column(Integer, nullable=True))

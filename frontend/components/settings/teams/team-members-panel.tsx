@@ -4,6 +4,7 @@ import { Plus, UserMinus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { useAgents } from "@/lib/api/account";
 import {
   useSetTeamMembers,
@@ -136,9 +137,11 @@ export function TeamMembersPanel({
       {members.isLoading ? (
         <p className="text-sm text-fg-muted">{t("settingsTeams.loadingMembers")}</p>
       ) : members.isError ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("settingsTeams.membersLoadFailed")}
-        </p>
+        <ErrorState
+          bare
+          className="items-start"
+          message={t("settingsTeams.membersLoadFailed")}
+        />
       ) : (members.data?.length ?? 0) === 0 ? (
         <p className="text-sm text-fg-muted">{t("settingsTeams.noMembers")}</p>
       ) : (

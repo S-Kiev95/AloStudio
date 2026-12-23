@@ -77,6 +77,7 @@ MESSAGES: dict[str, str] = {
     "whatsapp.contact_fallback": "A contact",
     # A WhatsApp call in a conversation (F7)
     "calls.message": "WhatsApp call",
+    "calls.message_web": "Call from the website",
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "quality assurance and follow-up of your request",
     # Who said what, in a call's transcript
@@ -107,6 +108,13 @@ MESSAGES: dict[str, str] = {
     "polls.export.phone": "Phone",
     "polls.export.answer": "Answer",
     "polls.export.date": "Date",
+    "raffles.export.position": "Place",
+    "raffles.export.username": "Username",
+    "raffles.export.comment": "Comment",
+    "raffles.export.date": "Date",
+    "raffles.export.participant": "Participant",
+    "raffles.export.ticket": "Draw number",
+    "raffles.export.seed": "Seed",
     "forms.flow.next": "Next",
     "forms.flow.send": "Send",
     "forms.flow.label_text": "Your answer",
@@ -173,6 +181,7 @@ MESSAGES: dict[str, str] = {
     "calls.ai.email_not_allowed": "this inbox doesn't let the AI save contact details",
     "calls.ai.transfer_live": "I'm putting you through to a person on the team now. Please hold the line for a moment.",
     "calls.ai.transfer_later": "A person on the team will contact you on this same WhatsApp as soon as possible.",
+    "calls.ai.transfer_later_web": "A person on the team will answer you in writing in this same chat as soon as possible.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "Question answered",
@@ -364,10 +373,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.code.title": "Code to verify your email",
     "web_chat.code.where": "Enter it in the chat window.",
     "web_chat.code.note": "It expires in {minutes} minutes. If you didn't ask for it, you can ignore this email.",
-    "web_chat.note.verified": "Verified that {email} is their email, with a code.",
-    "web_chat.note.verified_instead": "Verified that {email} is their email, with a code. It replaces {old}.",
+    "web_chat.note.verified": "Verified that {email} is their email.",
+    "web_chat.note.verified_instead": "Verified that {email} is their email. It replaces {old}.",
     "web_chat.note.told_by": "That email was on another record, where it had only been said in a chat: {contact}. If they are the same person, you can merge them.",
-    "web_chat.note.email_moved": "{email} is no longer on this record: here it had only been said in a chat, and another contact has now verified it with a code: {contact}. If they are the same person, you can merge them.",
+    "web_chat.note.email_moved": "{email} is no longer on this record: here it had only been said in a chat, and another contact has now verified it: {contact}. If they are the same person, you can merge them.",
     "conversations.activity.status.resolved": "{name} resolved the conversation",
     "conversations.activity.status.open": "{name} reopened the conversation",
     "conversations.activity.status.pending": "{name} marked the conversation as pending",

@@ -16,6 +16,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.domains.agent_bots.models import AGENT_BOT_TYPE_AI, AgentBot
 from app.domains.conversations.models import (
     CONTENT_TYPE_INPUT_CSAT,
+    CONTENT_TYPE_VOICE_CALL,
     MESSAGE_TYPE_ACTIVITY,
     SENDER_TYPE_AGENT_BOT,
     SENDER_TYPE_USER,
@@ -88,6 +89,11 @@ def present_visitor_message(
         "sender": (senders or {}).get((message.sender_type, message.sender_id)),
         "attachments": [_attachment(a) for a in message.attachments if a.external_url],
     }
+    if message.content_type == CONTENT_TYPE_VOICE_CALL:
+        # That they talked and for how long; what was said is the team's.
+        data = (message.content_attributes or {}).get("data") or {}
+        body["content"] = ""
+        body["call"] = {"status": data.get("status"), "seconds": data.get("duration")}
     if echo_id:
         body["echo_id"] = echo_id
     return body

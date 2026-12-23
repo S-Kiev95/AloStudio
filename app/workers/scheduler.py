@@ -657,6 +657,8 @@ class WorkerSettings:
             JOB_TIMEOUT_SECONDS as PUBLICATION_JOB_TIMEOUT_SECONDS,
         )
         from app.workers.publishing import publish_publication_task
+        from app.workers.raffles import JOB_TIMEOUT_SECONDS as RAFFLE_TIMEOUT
+        from app.workers.raffles import draw_raffle_task
         from app.workers.scheduled_messages import send_scheduled_messages_task
 
         return [
@@ -669,6 +671,9 @@ class WorkerSettings:
             # Enqueued by the comment webhook when an inbox has
             # auto-reply switched on.
             send_comment_autoreply_task,
+            # Enqueued from Campañas → Sorteos: reads every comment of the
+            # post and draws. One try: a person starts it again.
+            func(draw_raffle_task, timeout=RAFFLE_TIMEOUT, max_tries=1),
             # Enqueued when the AI registers a complaint: the AI's view of
             # whether it falls within the business's rules. One try: the
             # 5-minute tick takes the ones still pending.

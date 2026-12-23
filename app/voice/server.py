@@ -81,6 +81,9 @@ class CallSpec(BaseModel):
     tools: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
     # Whether the AI may leave the conversation to a person.
     handoff: bool = True
+    # From the website's chat (F22), and how long it may last.
+    web: bool = False
+    max_seconds: int | None = Field(default=None, ge=1, le=3600)
 
 
 class AgentAnswer(BaseModel):
@@ -114,6 +117,8 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
         tools=spec.tools,
         can_hand_off=spec.handoff,
         helper=spec.helper,
+        web=spec.web,
+        max_seconds=spec.max_seconds,
         on_done=lambda: _calls.pop(spec.provider_call_id, None),
     )
     _calls[spec.provider_call_id] = call

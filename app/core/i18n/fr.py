@@ -83,6 +83,7 @@ MESSAGES: dict[str, str] = {
     "whatsapp.contact_fallback": "Un contact",
     # A WhatsApp call in a conversation (F7)
     "calls.message": "Appel WhatsApp",
+    "calls.message_web": "Appel depuis le site web",
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "contrôle qualité et suivi de votre demande",
     # Who said what, in a call's transcript
@@ -113,6 +114,13 @@ MESSAGES: dict[str, str] = {
     "polls.export.phone": "Téléphone",
     "polls.export.answer": "Réponse",
     "polls.export.date": "Date",
+    "raffles.export.position": "Place",
+    "raffles.export.username": "Nom d’utilisateur",
+    "raffles.export.comment": "Commentaire",
+    "raffles.export.date": "Date",
+    "raffles.export.participant": "Participant",
+    "raffles.export.ticket": "Numéro du tirage",
+    "raffles.export.seed": "Graine",
     "forms.flow.next": "Suivant",
     "forms.flow.send": "Envoyer",
     "forms.flow.label_text": "Votre réponse",
@@ -179,6 +187,7 @@ MESSAGES: dict[str, str] = {
     "calls.ai.email_not_allowed": "cette boîte de réception ne permet pas à l'IA d'enregistrer les données du contact",
     "calls.ai.transfer_live": "Je vous passe maintenant une personne de l'équipe. Restez en ligne un instant, s'il vous plaît.",
     "calls.ai.transfer_later": "Une personne de l'équipe vous contactera sur ce même WhatsApp dès que possible.",
+    "calls.ai.transfer_later_web": "Une personne de l'équipe vous répondra par écrit dans ce même chat dès que possible.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "Question répondue",
@@ -370,10 +379,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.code.title": "Code pour vérifier votre e-mail",
     "web_chat.code.where": "Saisissez-le dans la fenêtre du chat.",
     "web_chat.code.note": "Il expire dans {minutes} minutes. Si vous ne l'avez pas demandé, ignorez cet e-mail.",
-    "web_chat.note.verified": "A vérifié avec un code que {email} est son adresse e-mail.",
-    "web_chat.note.verified_instead": "A vérifié avec un code que {email} est son adresse e-mail. Elle remplace {old}.",
+    "web_chat.note.verified": "A vérifié que {email} est son adresse e-mail.",
+    "web_chat.note.verified_instead": "A vérifié que {email} est son adresse e-mail. Elle remplace {old}.",
     "web_chat.note.told_by": "Cette adresse figurait sur une autre fiche, où elle avait seulement été donnée dans un chat : {contact}. S'il s'agit de la même personne, vous pouvez les fusionner.",
-    "web_chat.note.email_moved": "{email} n'est plus sur cette fiche : l'adresse y avait seulement été donnée dans un chat, et un autre contact vient de la vérifier avec un code : {contact}. S'il s'agit de la même personne, vous pouvez les fusionner.",
+    "web_chat.note.email_moved": "{email} n'est plus sur cette fiche : l'adresse y avait seulement été donnée dans un chat, et un autre contact vient de la vérifier : {contact}. S'il s'agit de la même personne, vous pouvez les fusionner.",
     "conversations.activity.status.resolved": "{name} a résolu la conversation",
     "conversations.activity.status.open": "{name} a rouvert la conversation",
     "conversations.activity.status.pending": "{name} a mis la conversation en attente",

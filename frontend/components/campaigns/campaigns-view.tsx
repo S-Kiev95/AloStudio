@@ -3,6 +3,7 @@
 import {
   ChevronRight,
   ClipboardList,
+  Gift,
   ListChecks,
   Megaphone,
   Plus,
@@ -14,6 +15,7 @@ import { useState } from "react";
 
 import { PageHeader } from "@/components/shell/page-header";
 import { buttonVariants } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   type Campaign,
@@ -53,7 +55,7 @@ export function CampaignsView({ accountId }: { accountId: string }) {
       <PageHeader
         title={t("nav.campaigns")}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link
               href={`/accounts/${accountId}/polls`}
               className={buttonVariants({ size: "sm", variant: "secondary" })}
@@ -67,6 +69,13 @@ export function CampaignsView({ accountId }: { accountId: string }) {
             >
               <ClipboardList className="h-4 w-4" aria-hidden />
               {t("whatsappForms.pageTitle")}
+            </Link>
+            <Link
+              href={`/accounts/${accountId}/raffles`}
+              className={buttonVariants({ size: "sm", variant: "secondary" })}
+            >
+              <Gift className="h-4 w-4" aria-hidden />
+              {t("raffles.pageTitle")}
             </Link>
             <Link
               href={`/accounts/${accountId}/campaigns/new`}
@@ -91,9 +100,11 @@ export function CampaignsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("campaigns.listLoadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("campaigns.listLoadFailed")}
+          />
         ) : filtered.length === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("campaigns.empty")}
@@ -138,6 +149,14 @@ function CampaignRow({
     }
   }
 
+  // Over is over, even if it was left enabled.
+  const completed = campaign.campaign_status === "completed";
+  const stateLabel = completed
+    ? t("campaigns.completed")
+    : campaign.enabled
+      ? t("campaigns.active")
+      : t("campaigns.inactive");
+
   const progress = campaignProgressText(campaign, t, INTL_TAGS[locale]);
   const when = progress
     ? progress
@@ -145,9 +164,7 @@ function CampaignRow({
       ? t("campaigns.scheduledAt", {
           when: new Date(campaign.scheduled_at).toLocaleString(INTL_TAGS[locale]),
         })
-      : campaign.campaign_status === "completed"
-        ? t("campaigns.completed")
-        : t("campaigns.active");
+      : stateLabel;
 
   const ongoing = campaign.campaign_type === "ongoing";
   const TypeIcon = ongoing ? Megaphone : Send;
@@ -179,18 +196,19 @@ function CampaignRow({
             </p>
           ) : null}
         </div>
-        <span className="rounded-pill bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg-muted">
+        {/* On a phone the title needs the room; the icon already tells them apart. */}
+        <span className="hidden rounded-pill bg-surface-2 px-2 py-0.5 text-xs font-medium text-fg-muted sm:inline">
           {t(TYPE_LABEL[campaign.campaign_type])}
         </span>
         <span
           className={cn(
             "rounded-pill px-2 py-0.5 text-xs font-medium",
-            campaign.enabled
+            campaign.enabled && !completed
               ? "bg-success/10 text-success"
               : "bg-surface-2 text-fg-muted",
           )}
         >
-          {campaign.enabled ? t("campaigns.active") : t("campaigns.inactive")}
+          {stateLabel}
         </span>
       </Link>
       <button

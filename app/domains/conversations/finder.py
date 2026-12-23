@@ -15,6 +15,8 @@ Phase 4b subset:
     for now we use the simpler "in this account" guard).
   * ``channel_type`` (comma-separated ``Channel::*`` names — the
     conversations of every inbox of those channels, e.g. all WhatsApp).
+  * ``conversation_type`` (only ``unattended``: nobody answered yet, the
+    same rule as the ``unattended`` counter of the live reports).
   * ``team_id`` (single id, scoped to the account).
   * ``labels`` (list of strings — OR semantics, mirrors Rails
     ``tagged_with(labels, any: true)``).
@@ -24,7 +26,7 @@ Phase 4b subset:
     :data:`app.domains.conversations.router.RESULTS_PER_PAGE`).
 
 Deferred (logged here, ports in later phases):
-  * ``conversation_type`` (mention / participating / unattended) —
+  * ``conversation_type`` ``mention`` / ``participating`` —
     needs the Mention model + ConversationParticipant queries
     (Phase 9 alongside notifications).
   * ``source_id`` filter — used by widgets to look up by external
@@ -148,6 +150,15 @@ def _apply_query(stmt: Select, *, q: str | None) -> Select:
     return stmt.where(Conversation.id.in_(sub))
 
 
+def _apply_conversation_type(stmt: Select, *, conversation_type: str | None) -> Select:
+    """``unattended`` — no first reply yet. Must stay equal to what
+    ``reporting.service.live_conversation_metrics`` counts: the overview
+    card opens this list."""
+    if conversation_type == "unattended":
+        return stmt.where(Conversation.first_reply_created_at.is_(None))  # type: ignore[union-attr]
+    return stmt
+
+
 async def conversation_finder(
     session: AsyncSession,
     *,
@@ -174,6 +185,7 @@ async def conversation_finder(
     team_id = params.get("team_id")
     labels = params.get("labels")
     q = params.get("q")
+    conversation_type = params.get("conversation_type")
     channel_types = [
         part.strip()
         for part in str(params.get("channel_type") or "").split(",")
@@ -202,6 +214,7 @@ async def conversation_finder(
         base = _apply_status(base, status=status)
     base = _apply_inbox(base, inbox_id=inbox_id)
     base = _apply_channel_type(base, channel_types=channel_types)
+    base = _apply_conversation_type(base, conversation_type=conversation_type)
     base = _apply_team(base, team_id=team_id)
     base = _apply_labels(base, labels=labels)
     base = _apply_query(base, q=q)
@@ -224,6 +237,9 @@ async def conversation_finder(
         count_select = _apply_status(count_select, status=status)
     count_select = _apply_inbox(count_select, inbox_id=inbox_id)
     count_select = _apply_channel_type(count_select, channel_types=channel_types)
+    count_select = _apply_conversation_type(
+        count_select, conversation_type=conversation_type
+    )
     count_select = _apply_team(count_select, team_id=team_id)
     count_select = _apply_labels(count_select, labels=labels)
     count_select = _apply_query(count_select, q=q)

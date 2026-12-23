@@ -6,12 +6,14 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
   vi,
 } from "vitest";
 
+import { useLiveToasts } from "@/components/shell/live-toasts";
 import { ConversationList } from "./conversation-list";
 import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 
@@ -19,9 +21,10 @@ import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 // component renders outside a Next.js router (empty params → defaults).
 let mockParams = new URLSearchParams();
 const mockReplace = vi.fn();
+const mockPush = vi.fn();
 vi.mock("next/navigation", () => ({
   useSearchParams: () => mockParams,
-  useRouter: () => ({ push: vi.fn(), replace: mockReplace }),
+  useRouter: () => ({ push: mockPush, replace: mockReplace }),
   usePathname: () => "/accounts/1/conversations",
 }));
 
@@ -358,6 +361,112 @@ describe("ConversationList", () => {
       ids: [42],
       fields: {},
       labels: { add: ["urgent"] },
+    });
+  });
+
+  it("«Sin atender» pide sólo las que nadie contestó y se quita con un clic", async () => {
+    mockParams = new URLSearchParams("status=open&unattended=1");
+    mockPush.mockClear();
+    let asked: URLSearchParams | null = null;
+    server.use(
+      http.get("*/conversations", ({ request }) => {
+        asked = new URL(request.url).searchParams;
+        return HttpResponse.json({
+          data: {
+            meta: { mine_count: 0, assigned_count: 0, unassigned_count: 1, all_count: 1 },
+            payload: [conversation],
+          },
+        });
+      }),
+    );
+    renderWithQuery(<ConversationList accountId="1" />);
+    await screen.findByText("Diana");
+    expect(asked!.get("status")).toBe("open");
+    expect(asked!.get("conversation_type")).toBe("unattended");
+    expect(screen.getByRole("button", { name: "Abiertas" })).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sin atender" }));
+    expect(mockPush).toHaveBeenCalledWith(
+      expect.stringMatching(/\?status=open$/),
+      { scroll: false },
+    );
+    mockParams = new URLSearchParams();
+  });
+
+  it("pregunta antes de eliminar una vista guardada", async () => {
+    let deletes = 0;
+    server.use(
+      http.get("*/custom_filters", () =>
+        HttpResponse.json([
+          { id: 5, name: "Urgentes", filter_type: "conversation", query: { payload: [] } },
+        ]),
+      ),
+      http.delete("*/custom_filters/5", () => {
+        deletes += 1;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderWithQuery(<ConversationList accountId="1" />);
+    const remove = await screen.findByRole("button", { name: "Eliminar vista Urgentes" });
+
+    fireEvent.click(remove);
+    await waitFor(() =>
+      expect(ask).toHaveBeenCalledWith(
+        '¿Eliminar la vista "Urgentes"? Las conversaciones no se borran.',
+      ),
+    );
+    expect(deletes).toBe(0);
+
+    fireEvent.click(remove);
+    await waitFor(() => expect(deletes).toBe(1));
+    ask.mockRestore();
+  });
+
+  describe("cuando un cambio en lote no sale", () => {
+    beforeEach(() => useLiveToasts.setState({ toasts: [] }));
+
+    it("avisa y deja la selección para probar de nuevo", async () => {
+      server.use(
+        http.post("*/bulk_actions", () => HttpResponse.json({ error: "x" }, { status: 500 })),
+      );
+      renderWithQuery(<ConversationList accountId="1" />);
+      fireEvent.click(await screen.findByLabelText("Seleccionar Diana"));
+      fireEvent.click(screen.getByRole("button", { name: "Resolver" }));
+
+      await waitFor(() => expect(useLiveToasts.getState().toasts).toHaveLength(1));
+      expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+        error: true,
+        title: "No se pudo completar el cambio",
+      });
+      expect(screen.getByLabelText("Seleccionar Diana")).toBeChecked();
+    });
+
+    it("si cambió sólo una parte, dice cuántas y cuáles faltaron", async () => {
+      server.use(
+        http.get("*/conversations", () =>
+          HttpResponse.json({
+            data: {
+              meta: { mine_count: 0, assigned_count: 0, unassigned_count: 2, all_count: 2 },
+              payload: [
+                conversation,
+                { ...conversation, id: 43, meta: { ...conversation.meta, sender: { id: 2, name: "Pedro" } } },
+              ],
+            },
+          }),
+        ),
+        http.post("*/bulk_actions", () => HttpResponse.json({ payload: { updated: [42] } })),
+      );
+      renderWithQuery(<ConversationList accountId="1" />);
+      fireEvent.click(await screen.findByLabelText("Seleccionar Diana"));
+      fireEvent.click(screen.getByLabelText("Seleccionar Pedro"));
+      fireEvent.click(screen.getByRole("button", { name: "Resolver" }));
+
+      await waitFor(() => expect(useLiveToasts.getState().toasts).toHaveLength(1));
+      expect(useLiveToasts.getState().toasts[0]).toMatchObject({
+        title: "Se cambiaron 1 de 2",
+        description: "Quedaron sin cambiar: Pedro.",
+      });
     });
   });
 });

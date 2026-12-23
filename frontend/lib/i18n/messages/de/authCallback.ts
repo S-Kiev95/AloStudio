@@ -9,4 +9,7 @@ export const authCallback: Strings<typeof es> = {
   ssoNoToken: "Der Zugangslink enthält kein Token.",
   ssoFailed: "Anmeldung nicht möglich. Der Link ist vielleicht abgelaufen.",
   ssoTitle: "Zugang über Postiz",
+  /** Read by a customer's visitor: neutral, like the chat's texts. */
+  chatTitle: "Bestätigung mit Google",
+  chatLost: "Sie können dieses Fenster schließen und es im Chat erneut versuchen.",
 };

@@ -66,6 +66,7 @@ export const settingsEmailTpl: Strings<typeof es> = {
   left: "左",
   center: "中央",
   right: "右",
+  loadFailed: "テンプレートを読み込めませんでした。",
   createFailed: "作成できませんでした。",
   intro:
     "組織のテンプレート、個人テンプレート、デザイン付きの署名をキャンバスや AI で作成できます。",

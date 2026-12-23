@@ -200,7 +200,7 @@ describe("AccountOverview — encabezado con órbita de redes", () => {
     );
     expect(hrefs).toEqual([
       "/accounts/42/conversations?status=open",
-      "/accounts/42/conversations?status=open",
+      "/accounts/42/conversations?status=open&unattended=1",
       "/accounts/42/conversations?assignee=unassigned",
       "/accounts/42/conversations?status=pending",
     ]);

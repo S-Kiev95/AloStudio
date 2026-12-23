@@ -75,6 +75,7 @@ MESSAGES: dict[str, str] = {
     "whatsapp.contact_fallback": "연락처",
     # A WhatsApp call in a conversation (F7)
     "calls.message": "WhatsApp 통화",
+    "calls.message_web": "웹사이트에서 온 통화",
     # What Meta reads to both sides before recording a call (F7)
     "calls.default_purpose": "품질 관리 및 문의 후속 조치",
     # Who said what, in a call's transcript
@@ -105,6 +106,13 @@ MESSAGES: dict[str, str] = {
     "polls.export.phone": "전화번호",
     "polls.export.answer": "답변",
     "polls.export.date": "날짜",
+    "raffles.export.position": "순위",
+    "raffles.export.username": "사용자 이름",
+    "raffles.export.comment": "댓글",
+    "raffles.export.date": "날짜",
+    "raffles.export.participant": "참가자",
+    "raffles.export.ticket": "추첨 번호",
+    "raffles.export.seed": "시드",
     "forms.flow.next": "다음",
     "forms.flow.send": "보내기",
     "forms.flow.label_text": "답변",
@@ -171,6 +179,7 @@ MESSAGES: dict[str, str] = {
     "calls.ai.email_not_allowed": "이 받은편지함에서는 AI가 연락처 정보를 저장할 수 없습니다",
     "calls.ai.transfer_live": "지금 팀 담당자에게 연결해 드리겠습니다. 잠시만 기다려 주세요.",
     "calls.ai.transfer_later": "팀 담당자가 이 WhatsApp으로 최대한 빨리 연락드리겠습니다.",
+    "calls.ai.transfer_later_web": "담당자가 이 채팅에서 가능한 한 빨리 글로 답변해 드리겠습니다.",
     # Why a conversation closed (F17): the default categories, and the
     # title of the private note a closing leaves
     "closing.default.answered": "문의 답변 완료",
@@ -362,10 +371,10 @@ MESSAGES: dict[str, str] = {
     "web_chat.code.title": "이메일 인증 코드",
     "web_chat.code.where": "채팅 창에 입력하세요.",
     "web_chat.code.note": "{minutes}분 후에 만료됩니다. 요청하지 않았다면 이 이메일을 무시하세요.",
-    "web_chat.note.verified": "{email}이 본인의 이메일임을 코드로 인증했습니다.",
-    "web_chat.note.verified_instead": "{email}이 본인의 이메일임을 코드로 인증했습니다. {old}을 대체합니다.",
+    "web_chat.note.verified": "{email}이 본인의 이메일임을 인증했습니다.",
+    "web_chat.note.verified_instead": "{email}이 본인의 이메일임을 인증했습니다. {old}을 대체합니다.",
     "web_chat.note.told_by": "이 이메일은 다른 연락처에 있었지만 채팅에서 언급되었을 뿐입니다: {contact}. 같은 사람이면 병합할 수 있습니다.",
-    "web_chat.note.email_moved": "{email}은 더 이상 이 연락처에 없습니다. 여기서는 채팅에서 언급되었을 뿐이고, 다른 연락처가 코드로 인증했습니다: {contact}. 같은 사람이면 병합할 수 있습니다.",
+    "web_chat.note.email_moved": "{email}은 더 이상 이 연락처에 없습니다. 여기서는 채팅에서 언급되었을 뿐이고, 다른 연락처가 인증했습니다: {contact}. 같은 사람이면 병합할 수 있습니다.",
     "conversations.activity.status.resolved": "{name}님이 대화를 해결했습니다",
     "conversations.activity.status.open": "{name}님이 대화를 다시 열었습니다",
     "conversations.activity.status.pending": "{name}님이 대화를 보류했습니다",

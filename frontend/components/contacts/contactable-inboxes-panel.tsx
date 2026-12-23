@@ -2,6 +2,7 @@
 
 import { Inbox } from "lucide-react";
 
+import { ErrorState } from "@/components/ui/error-state";
 import { useContactableInboxes } from "@/lib/api/contacts";
 import { useT } from "@/lib/i18n/provider";
 
@@ -23,9 +24,11 @@ export function ContactableInboxesPanel({
   }
   if (isError) {
     return (
-      <p role="alert" className="text-sm text-danger">
-        {t("contacts.inboxes.loadFailed")}
-      </p>
+      <ErrorState
+        bare
+        className="items-start"
+        message={t("contacts.inboxes.loadFailed")}
+      />
     );
   }
   if (!data || data.length === 0) {

@@ -11,6 +11,7 @@ import {
   it,
 } from "vitest";
 
+import { useLiveToasts } from "@/components/shell/live-toasts";
 import { ConversationActions } from "./conversation-actions";
 import { chooseListboxOption } from "@/components/ui/listbox-test-utils";
 
@@ -63,6 +64,32 @@ describe("ConversationActions macros", () => {
 
     await waitFor(() => expect(executeBody).not.toBeNull());
     expect(executeBody).toEqual({ conversation_ids: [42] });
+  });
+});
+
+describe("ConversationActions cuando el servidor no acepta el cambio", () => {
+  it("avisa si no se pudo cambiar la prioridad ni quitar la etiqueta", async () => {
+    useLiveToasts.setState({ toasts: [] });
+    server.use(
+      http.post("*/conversations/42/toggle_priority", () => HttpResponse.json({}, { status: 500 })),
+      http.post("*/conversations/42/labels", () => HttpResponse.json({}, { status: 500 })),
+    );
+    wrap(
+      <ConversationActions
+        accountId="1"
+        displayId={42}
+        priority={null}
+        assigneeId={null}
+        labels={["ventas"]}
+      />,
+    );
+    const titles = () => useLiveToasts.getState().toasts.map((x) => x.title);
+
+    await chooseListboxOption("Prioridad", "high");
+    await waitFor(() => expect(titles()).toEqual(["No se pudo cambiar la prioridad"]));
+
+    fireEvent.click(screen.getByRole("button", { name: "ventas" }));
+    await waitFor(() => expect(titles()).toContain("No se pudieron cambiar las etiquetas"));
   });
 });
 

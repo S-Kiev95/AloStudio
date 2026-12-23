@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ErrorState } from "@/components/ui/error-state";
+import { KeyReveal } from "@/components/ui/key-reveal";
 import {
   type AgentBot,
   type AgentBotInput,
@@ -89,9 +91,11 @@ export function AgentBotsView({ accountId }: { accountId: string }) {
         {isLoading ? (
           <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
         ) : isError ? (
-          <p role="alert" className="p-8 text-center text-sm text-danger">
-            {t("settingsBots.loadFailed")}
-          </p>
+          <ErrorState
+            bare
+            className="items-center p-8 text-center"
+            message={t("settingsBots.loadFailed")}
+          />
         ) : (data?.length ?? 0) === 0 ? (
           <p className="p-8 text-center text-sm text-fg-muted">
             {t("settingsBots.empty")}
@@ -144,7 +148,7 @@ function BotRow({
   }
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-hover-glass">
+    <li className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-hover-glass">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-focused text-lit">
         <Bot className="h-4 w-4" aria-hidden />
       </span>
@@ -168,12 +172,6 @@ function BotRow({
         ) : null}
         {bot.outgoing_url ? (
           <p className="truncate text-xs text-fg-muted">{bot.outgoing_url}</p>
-        ) : null}
-        {revealed ? (
-          <p className="text-xs">
-            <span className="text-fg-muted">{t("settingsBots.secret")} </span>
-            <code className="text-fg">{revealed}</code>
-          </p>
         ) : null}
         {error ? (
           <p role="alert" className="text-xs text-danger">
@@ -223,6 +221,11 @@ function BotRow({
             <Trash2 className="h-4 w-4" aria-hidden />
           </button>
         </>
+      ) : null}
+      {revealed ? (
+        <div className="basis-full">
+          <KeyReveal label={t("settingsBots.secret").replace(/[:：]\s*$/, "")} value={revealed} />
+        </div>
       ) : null}
     </li>
   );

@@ -8,7 +8,8 @@ they differ from Chatwoot in what they trust and what they tell:
     (:mod:`app.domains.web_widget.presenters`), without the labels, notes
     or contact record the dashboard's carry;
   * what a visitor types about themselves never joins them to another
-    contact; only a code sent to their email (``/verification``) or
+    contact; only a code sent to their email (``/verification``), their
+    Google account (``/google``, ``/verification/google``) or
     ``set_user`` with the business's signature does;
   * new visitors, messages and files are counted per address and inbox.
 
@@ -18,9 +19,12 @@ Endpoints:
     their ``X-Auth-Token`` names, or a new one.
   * ``GET`` / ``PATCH /contact``, ``POST /contact/set_user``
   * ``POST /verification``, ``POST /verification/confirm``
+  * ``GET /google/authorize_url``, ``POST /google``,
+    ``POST /verification/google`` — the same with their Google account
   * ``GET  /conversations``, ``POST /conversations/{update_last_seen,
     toggle_typing,toggle_status}``
   * ``GET`` / ``POST /messages``, ``POST /uploads``
+  * ``POST /calls``, ``POST /calls/{end,rating}`` — talking to the AI
   * ``GET  /campaigns``, ``POST /events``
 
 Anchors:
@@ -34,14 +38,18 @@ from typing import Annotated, Any
 
 from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from pydantic import BaseModel, Field
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.db import get_session
 from app.core.errors import ChatwootHTTPException
 from app.core.i18n import normalize_locale
+from app.core.oauth_state import sign_oauth_state, verify_oauth_state
 from app.core.throttle import allow_widget, allow_widget_code, client_address
 from app.domains.accounts.models import Account
+from app.domains.auth.google import consent_url, google_enabled, proved_identity
+from app.domains.calls import voice as calls_voice
 from app.domains.campaigns.builder import build_campaign_conversation
 from app.domains.campaigns.models import CAMPAIGN_TYPE_ONGOING, Campaign
 from app.domains.contacts.models import ContactInbox
@@ -70,6 +78,7 @@ from app.domains.conversations.service import (
     toggle_status,
 )
 from app.domains.uploads.service import store_upload_blob
+from app.domains.web_widget import voice as web_voice
 from app.domains.web_widget.deps import (
     WidgetContext,
     widget_context,
@@ -95,6 +104,9 @@ from app.domains.web_widget.service import (
 from app.domains.web_widget.settings import chat_color, chat_title, visitor_settings
 from app.domains.web_widget.verification import (
     email_proved,
+    google_flow,
+    google_proof,
+    google_proved,
     send_code,
     verified_session,
 )
@@ -334,6 +346,66 @@ async def widget_verification_confirm(
     return _present_session(contact_inbox)
 
 
+@router.get("/google/authorize_url")
+async def widget_google_authorize_url(
+    ctx: Annotated[WidgetContext, Depends(widget_context)],
+    nonce: Annotated[str, Query(min_length=16, max_length=128)],
+) -> dict[str, str]:
+    """Where the window our page opened has to go. ``nonce`` stays in a
+    cookie of that browser, and has to come back with Google's answer."""
+    if not google_enabled():
+        raise ChatwootHTTPException(
+            status_code=404, detail={"message": "Google sign-in is off", "code": "google_off"}
+        )
+    assert ctx.inbox.id is not None
+    return {"url": consent_url(sign_oauth_state(0, flow=google_flow(ctx.inbox.id, nonce)))}
+
+
+@router.post("/google")
+async def widget_google_back(payload: dict[str, Any]) -> dict[str, str]:
+    """Google's answer, for a proof the chat's window can use once. Which
+    chat it is comes in the ``state`` we signed."""
+    flow = str(verify_oauth_state(str(payload.get("state") or "")).get("flow") or "")
+    kind, _, rest = flow.partition(":")
+    inbox_id, _, nonce = rest.partition(":")
+    if kind != "web_chat" or not nonce or nonce != payload.get("nonce"):
+        raise ChatwootHTTPException(
+            status_code=401, detail={"message": "Expired", "code": "google_expired"}
+        )
+    who = await proved_identity(str(payload.get("code") or ""))
+    name = " ".join(str(who.get("name") or "").split())[:100]
+    return {"proof": await google_proof(who["email"], name, inbox_id=int(inbox_id))}
+
+
+@router.post("/verification/google")
+async def widget_verification_google(
+    payload: dict[str, Any],
+    request: Request,
+    ctx: Annotated[WidgetContext, Depends(widget_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """Like ``/verification/confirm``, with what Google proved."""
+    _refuse_blocked(ctx)
+    await _count(request, ctx, "google")
+    assert ctx.inbox.id is not None
+    who = await google_proved(str(payload.get("proof") or "")[:64], inbox_id=ctx.inbox.id)
+    if who is None:
+        raise ChatwootHTTPException(
+            status_code=422, detail={"message": "Expired", "code": "google_expired"}
+        )
+    email, name = who
+    contact_inbox = await verified_session(
+        session,
+        web_widget=ctx.web_widget,
+        inbox=ctx.inbox,
+        contact=ctx.contact,
+        contact_inbox=ctx.contact_inbox,
+        email=email,
+        name=name,
+    )
+    return _present_session(contact_inbox)
+
+
 # ===========================================================================
 # Conversations + messages (5a.3)
 # ===========================================================================
@@ -490,6 +562,89 @@ async def widget_messages_create(
         **present_visitor_message(msg, echo_id=echo_id),
         "conversation": present_visitor_conversation(conv),
     }
+
+
+@router.post("/calls")
+async def widget_call_start(
+    payload: dict[str, Any],
+    request: Request,
+    ctx: Annotated[WidgetContext, Depends(widget_context_required)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """The visitor talks to the AI: their browser's WebRTC offer (``sdp``,
+    whole) in, ours out, with how long they have. Only with their email
+    verified. Nothing is written if the AI can't take it."""
+    assert ctx.contact is not None and ctx.contact_inbox is not None
+    _refuse_blocked(ctx)
+    if not ctx.contact_inbox.hmac_verified:
+        raise ChatwootHTTPException(
+            status_code=403, detail={"message": "not_verified", "code": "not_verified"}
+        )
+    sdp = payload.get("sdp")
+    if not isinstance(sdp, str) or not 10 <= len(sdp) <= 20000:
+        raise ChatwootHTTPException(status_code=422, detail={"message": "sdp: invalid"})
+    await _count(request, ctx, "call")
+    conv = await _last_conversation_for(session, ctx)
+    call, answer, seconds = await web_voice.start(
+        session, inbox=ctx.inbox, contact=ctx.contact, conversation=conv, sdp=sdp
+    )
+    try:
+        if conv is None:
+            page = page_address(payload.get("referer_url"))
+            conv = await create_conversation(
+                session,
+                contact_inbox=ctx.contact_inbox,
+                params=ConversationBuilderParams(
+                    additional_attributes={"referer": page} if page else None
+                ),
+            )
+        saved = await web_voice.keep(
+            session, call=call, contact=ctx.contact, conversation=conv
+        )
+    except Exception:
+        # The AI is already waiting for them, for a call that isn't there.
+        await calls_voice.end_ai_call(call.provider_call_id)
+        raise
+    return {"sdp_answer": answer, "seconds": seconds, "message_id": saved.message_id}
+
+
+@router.post("/calls/end")
+async def widget_call_end(
+    ctx: Annotated[WidgetContext, Depends(widget_context_required)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """The visitor hung up, or closed the page."""
+    assert ctx.contact is not None and ctx.contact.id is not None
+    await web_voice.hang_up(session, ctx.contact.id)
+    return {"status": "ok"}
+
+
+class CallRating(BaseModel):
+    message_id: int
+    rating: int = Field(ge=1, le=5)
+    feedback: str | None = Field(default=None, max_length=1000)
+
+
+@router.post("/calls/rating")
+async def widget_call_rating(
+    payload: CallRating,
+    request: Request,
+    ctx: Annotated[WidgetContext, Depends(widget_context_required)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """From 1 to 5, how the call went (``message_id``, as ``POST /calls``
+    gave it), and a comment if they want."""
+    assert ctx.contact is not None and ctx.contact.id is not None
+    _refuse_blocked(ctx)
+    await _count(request, ctx, "rating")
+    await web_voice.rate(
+        session,
+        ctx.contact.id,
+        message_id=payload.message_id,
+        rating=payload.rating,
+        feedback=(payload.feedback or "").strip() or None,
+    )
+    return {"status": "ok"}
 
 
 @router.post("/uploads")
