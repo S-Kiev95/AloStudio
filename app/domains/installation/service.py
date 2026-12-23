@@ -8,13 +8,15 @@ editing a file on the server.
 
 Freshness across processes: the API and the ARQ worker each hold their
 own ``Settings``, so a write in one is not instantly visible in the
-other. Each process refreshes on a timer (see :func:`refresh_if_stale`),
+other. Each process refreshes on a timer (see :func:`refresh_if_stale`;
+the API, which runs several uvicorn workers, through :func:`keep_fresh`),
 and the process that performs a write refreshes immediately, so the
 operator always sees their own change take effect at once.
 """
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -30,6 +32,8 @@ from app.core.config import (
 from app.core.errors import ChatwootHTTPException
 from app.domains.installation.models import InstallationConfig
 from app.domains.installation.registry import CONFIG_SPECS, ConfigSpec, spec_for
+
+log = logging.getLogger(__name__)
 
 # How long a process may serve a stale overlay. Config changes are rare;
 # a short window costs a query per interval per process.
@@ -80,6 +84,31 @@ async def refresh_if_stale(session: AsyncSession) -> bool:
         return False
     await apply_overlay(session)
     return True
+
+
+async def keep_fresh() -> None:
+    """For the API, before a request: re-read the overlay once it ages out.
+
+    Staging runs uvicorn with two workers; a key saved in Ajustes →
+    Instalación reached only the one that took the save, and TikTok refused
+    the connection when its return landed on the other (2026-12-23). The
+    clock moves first, so requests arriving together read it once, and a
+    database that fails keeps what was loaded last.
+    """
+    global _last_loaded_at
+    if (
+        _last_loaded_at is not None
+        and time.monotonic() - _last_loaded_at < REFRESH_INTERVAL_SECONDS
+    ):
+        return
+    _last_loaded_at = time.monotonic()
+    from app.core.db import get_session_factory
+
+    try:
+        async with get_session_factory()() as session:
+            await apply_overlay(session)
+    except Exception as exc:  # noqa: BLE001 — keep what was loaded last
+        log.warning("installation_config.refresh_failed error=%s", type(exc).__name__)
 
 
 def reset_overlay() -> None:
@@ -225,6 +254,7 @@ __all__ = [
     "apply_overlay",
     "clear_value",
     "describe",
+    "keep_fresh",
     "load_overlay",
     "mask",
     "refresh_if_stale",
