@@ -672,7 +672,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   «Modelo del agente»; el valor por defecto sigue siendo gpt-5.4-mini. Con el
   agente real cuesta unas 4,5 veces menos y tarda unos 2 s más. Falta: rehacer
   «unos 2 créditos por respuesta» de la página de precios (mide 0,4 a 0,5) si
-  queda, y probar Claude Haiku 5.5 (sin clave de Anthropic).
+  queda. Claude Haiku 5.5, comparado el mismo día con el agente real: responde
+  bien y tarda 1 a 2 s menos, pero cuesta 1,6 a 1,9 veces más por respuesta y
+  pide un mensaje más para agendar; no hay cliente de Anthropic en la app.
 - **Sandbox primero, producción después (dueño, 2026-11-15):** todo F2 se
   termina y se prueba de punta a punta en Polar sandbox (alta, checkout,
   prueba gratis, renovación, falta de pago, portal). Recién con eso probado
