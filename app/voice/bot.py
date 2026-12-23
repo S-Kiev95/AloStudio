@@ -116,6 +116,9 @@ AI_DOWN = "La IA de voz dejó de responder durante la llamada."
 # A call with a time limit (the website's chat): how long before its end the
 # AI is told to say goodbye, and how long the browser has to connect.
 WRAP_UP_SECONDS = 25.0
+# What the goodbye at the end of the account's AI money may cost.
+WRAP_UP_USD = 0.02
+MONEY_CHECK_SECONDS = 1.0
 CONNECT_MAX_SECONDS = 20.0
 TIME_IS_UP = (
     "(Se termina el tiempo de la llamada. Decile ahora a la persona, en una sola frase, que se "
@@ -521,6 +524,8 @@ class VoiceCall:
     handed_off: bool = False
     # That handoff left an opportunity for what the customer wants.
     request_kept: bool = False
+    # Its time or its money is over: the AI is saying goodbye.
+    ending: bool = False
     hanging_up: bool = False
     done: bool = False
 
@@ -597,6 +602,7 @@ async def start_call(
     helper: str = "",
     web: bool = False,
     max_seconds: int | None = None,
+    max_usd: float | None = None,
 ) -> VoiceCall:
     """Answer Meta's offer (or a visitor's browser's, ``web``) and start
     talking once the audio connects."""
@@ -794,9 +800,31 @@ async def start_call(
     async def time_limit(seconds: int) -> None:
         """The call ends at ``seconds`` whatever is being said; a little
         before, the AI is told to say goodbye."""
-        ends_at = time.monotonic() + seconds
         # With little time left, the greeting goes first.
-        await asyncio.sleep(seconds - min(WRAP_UP_SECONDS, seconds / 3))
+        wrap_up = min(WRAP_UP_SECONDS, seconds / 3)
+        await asyncio.sleep(seconds - wrap_up)
+        await end_in(wrap_up)
+
+    async def money_limit(usd: float) -> None:
+        """The call ends before the AI uses up what the account has left.
+        Once a person has it, it costs no AI."""
+        while not (call.done or call.hanging_up or call.passing_on):
+            seconds = round(time.monotonic() - (notes.connected_at or time.monotonic()))
+            cost = calls_voice.cost_of(model, {**notes.usage, "audio_seconds": seconds})
+            if cost is None:
+                return
+            if float(cost) >= usd - WRAP_UP_USD:
+                log.info("voice.money_limit provider_call_id=%s", provider_call_id)
+                await end_in(WRAP_UP_SECONDS)
+                return
+            await asyncio.sleep(MONEY_CHECK_SECONDS)
+
+    async def end_in(seconds: float) -> None:
+        """Tell the AI to say goodbye, and hang up at ``seconds``."""
+        if call.ending:
+            return
+        call.ending = True
+        ends_at = time.monotonic() + seconds
         if not (call.done or call.hanging_up):
             await worker.queue_frames(
                 [
@@ -807,7 +835,7 @@ async def start_call(
                 ]
             )
         await asyncio.sleep(max(0.0, ends_at - time.monotonic()))
-        if call.done:
+        if call.done or call.passing_on:
             return
         log.info("voice.time_limit provider_call_id=%s", provider_call_id)
         call.hanging_up = True
@@ -885,6 +913,8 @@ async def start_call(
         call.spawn(watch_goodbye())
         if max_seconds:
             call.spawn(time_limit(max_seconds))
+        if max_usd is not None:
+            call.spawn(money_limit(max_usd))
         if opening_delay:
             # Meta is reading its recording notice to both sides.
             await asyncio.sleep(opening_delay)

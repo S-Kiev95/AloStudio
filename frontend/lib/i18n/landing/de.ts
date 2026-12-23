@@ -263,7 +263,7 @@ export const de: LandingText = {
       },
       {
         q: "Wie werden KI und WhatsApp-Nachrichten abgerechnet?",
-        a: "Jeder Tarif enthält ein monatliches KI-Limit (USD 5 bei Basic, USD 15 bei Pro und USD 40 bei Max). Brauchst du mehr, lädst du KI-Guthaben ab USD 5 auf, das nicht verfällt. WhatsApp-Vorlagen rechnet Meta direkt über dein WhatsApp-Business-Konto ab; AloStudio berechnet sie dir nie noch einmal und zeigt dir die geschätzten Ausgaben in der Kostenübersicht.",
+        a: "Jeder Tarif enthält jeden Monat KI-Credits (4.000 bei Basic, 12.000 bei Pro und 30.000 bei Max; 2.000 während der Testphase). Brauchst du mehr, lädst du KI-Guthaben ab USD 5 auf, das nicht verfällt. WhatsApp-Vorlagen rechnet Meta direkt über dein WhatsApp-Business-Konto ab; AloStudio berechnet sie dir nie noch einmal und zeigt dir die geschätzten Ausgaben in der Kostenübersicht.",
       },
       {
         q: "Kann ich Claude, ChatGPT oder einen anderen Assistenten mit meinem Konto verbinden?",
@@ -286,7 +286,7 @@ export const de: LandingText = {
     allChannels:
       "Alle Kanäle und Netzwerke (Meta, E-Mail, Webchat, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord und Slack)",
     users: "{count} Benutzer inklusive (Administratoren und Mitarbeiter)",
-    aiCap: "Monatliches KI-Limit von {amount} + Guthaben ohne Verfallsdatum",
+    aiCap: "{count} KI-Credits pro Monat + Aufladung ohne Verfallsdatum",
     knowledge:
       "Wissensdatenbank: {documents} Dokumente · {storage} · {minutes} Min./Monat Audio und Video",
     forecasts: "ML-Prognosen (Nachfrage, Ausgaben und Beitragsleistung)",
@@ -298,7 +298,7 @@ export const de: LandingText = {
     extraUserAsk: "Zusätzliche Benutzer: auf Anfrage",
     popular: "Am beliebtesten",
     perMonth: "/ Monat",
-    trial: "{days} Tage kostenlos testen",
+    trial: "{days} Tage kostenlos testen mit {count} KI-Credits",
     noTrial: "Ohne kostenlose Testphase",
     choose: "Den Tarif {plan} wählst du beim ersten Öffnen der Oberfläche.",
   },
@@ -329,15 +329,13 @@ export const de: LandingText = {
     },
     credits: {
       title: "Prepaid-KI-Guthaben",
-      text: "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben verfällt nicht und wird zu den tatsächlichen Kosten des Anbieters verbraucht.",
+      text: "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben verfällt nicht und wird erst genutzt, wenn die Credits deines Tarifs aufgebraucht sind.",
       textExpires:
-        "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben hat ein Verfallsdatum und wird zu den tatsächlichen Kosten des Anbieters verbraucht.",
+        "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben hat ein Verfallsdatum und wird erst genutzt, wenn die Credits deines Tarifs aufgebraucht sind.",
       load: "Aufladung (USD, ohne Steuern)",
-      credited: "Gutschrift auf dein KI-Guthaben",
-      range: "USD {from} bis {to}",
-      rangeLast: "USD {from} oder mehr",
-      share: "{pct} % des Betrags",
-      note: "Je größer die Aufladung, desto kleiner die Marge und desto mehr echtes Guthaben bekommst du.",
+      credited: "Du bekommst",
+      count: "{count} Credits",
+      note: "Zum Vergleich: Eine KI-Antwort im Chat verbraucht etwa 2 Credits, eine Minute Anruf mit der KI etwa 100.",
     },
     table: {
       title: "Was jeder Tarif enthält, ohne Kleingedrucktes",
@@ -345,7 +343,7 @@ export const de: LandingText = {
       concept: "Leistung",
       price: "Monatspreis",
       trial: "Kostenloser Test",
-      trialDays: "{days} Tage",
+      trialDays: "{days} Tage, mit {count} KI-Credits",
       noTrial: "Ohne Test",
       users: "Benutzer inklusive",
       usersCount: "{count} Benutzer",

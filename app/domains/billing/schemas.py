@@ -46,20 +46,17 @@ class ExtraUserDTO(BaseModel):
     note: str
 
 
-class CreditTierDTO(BaseModel):
-    """One AI credit top-up tier (matches ``billing.service.CREDIT_TIERS``)."""
-
-    from_usd: float
-    share: float
-
-
 class AiCreditsDTO(BaseModel):
     """Pay-as-you-go AI credits that extend any plan's monthly AI cap."""
 
     minimum_usd: float
     currency: str = "USD"
     expires: bool = False
-    tiers: list[CreditTierDTO]
+    # Credits USD 1 buys, and the ones USD 1 of a plan's AI cap amounts to.
+    per_usd_paid: int
+    per_ai_usd: int
+    # What a free trial includes.
+    trial: int
 
 
 class PublicPlansCatalogResponse(BaseModel):

@@ -660,6 +660,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   (monto libre desde USD 5, margen 50 / 35 / 25 %, sin vencimiento, solo
   IA; el tope del plan pasó a ser solo de IA). El webhook
   de pagos no puede tirar excepciones.
+- **Créditos con precio único (dueño, 2026-12-23):** USD 1 = 1.000 créditos y
+  la mitad es margen, sin tramos. Basic 4.000, Pro 12.000 y Max 30.000 por
+  mes; 2.000 en la prueba gratis. El panel, los avisos y la web los muestran en
+  créditos (CTC sigue en dólares, sin planes) y una llamada con la IA se corta
+  antes de pasarse del saldo. Detalle en `PLAN.multitenant.md`. Al pasar a
+  Polar producción, crear los productos con el catálogo nuevo.
 - **Sandbox primero, producción después (dueño, 2026-11-15):** todo F2 se
   termina y se prueba de punta a punta en Polar sandbox (alta, checkout,
   prueba gratis, renovación, falta de pago, portal). Recién con eso probado

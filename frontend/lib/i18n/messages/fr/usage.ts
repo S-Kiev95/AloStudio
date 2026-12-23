@@ -20,6 +20,7 @@ export const usage: Strings<typeof es> = {
   neverSynced: "Meta n'a pas encore été consulté ce mois-ci.",
   aiTitle: "Intelligence artificielle",
   aiHint: "Estimé avec les prix publics de chaque fournisseur ({date}). Modèles locaux et Free : 0 $ US.",
+  aiHintCredits: "En crédits de votre forfait. Les modèles locaux ne consomment pas de crédits.",
   total: "Total",
   messages: "Messages",
   billable: "Facturés",
@@ -65,6 +66,7 @@ export const usage: Strings<typeof es> = {
   limitReachedAi: "Plafond atteint : l'agent et les réponses automatiques sont coupés jusqu'au mois prochain ou jusqu'à ce que vous augmentiez le plafond.",
   limitHintWhatsapp: "Dans la devise de votre compte WhatsApp. Une fois atteint, les modèles et envois groupés s'arrêtent ; nous prévenons à 80 % et 100 %.",
   limitHintAi: "En dollars. Une fois atteint, les appels à l'IA s'arrêtent ; nous prévenons à 80 % et 100 %.",
+  limitHintAiCredits: "En crédits. Une fois atteint, les appels à l'IA s'arrêtent ; nous prévenons à 80 % et 100 %.",
   limitInvalid: "Saisissez un nombre supérieur ou égal à 0.",
   limitFailed: "Impossible d'enregistrer le plafond.",
   purposes: {

@@ -27,6 +27,9 @@ export type BillingStatus = {
   /** Unix seconds: a renewal charge failed and the account stays open
    *  until then, while Polar retries the card. */
   access_until?: number | null;
+  /** Multitenant: AI amounts come in USD and are shown in credits, this
+   *  many a dollar (components/billing/use-ai-credits.ts). */
+  credits_per_ai_usd?: number;
   /** The plan's monthly AI cap and the credit that extends it. */
   usage?: { cap: number; spent: number; currency: string; credit_balance: number };
   /** What the plan includes: inbox channels and networks (null: all of
@@ -136,14 +139,14 @@ export async function openBillingPortal(accountId: string): Promise<void> {
   window.location.href = url;
 }
 
-export type CreditTier = { from: number; share: number };
-
 export type BillingCredits = {
+  /** USD of AI, like each purchase's `credit`. */
   balance: number;
   currency: string;
   minimum: number;
-  /** Highest threshold first, as the backend checks them. */
-  tiers: CreditTier[];
+  /** Part of what is paid that buys AI. */
+  share: number;
+  credits_per_ai_usd: number;
   purchases: Array<{ id: number; paid: number; credit: number; refunded: boolean; paid_at: number }>;
 };
 
@@ -162,13 +165,10 @@ export function useBillingCredits(
   });
 }
 
-/** USD of credit an amount buys, with the backend's tiers (0 under the
- *  minimum). In whole cents, half a cent up, exactly as the backend
- *  credits it (``credit_for`` in billing/service.py). */
-export function creditFor(amount: number, tiers: CreditTier[]): number {
-  const cents = Math.round(amount * 100);
-  const tier = tiers.find((t) => cents >= Math.round(t.from * 100));
-  return tier ? Math.round(cents * tier.share) / 100 : 0;
+/** USD of AI an amount buys. In whole cents, half a cent up, exactly as
+ *  the backend credits it (`credit_for` in billing/service.py). */
+export function creditFor(amount: number, share: number): number {
+  return Math.round(Math.round(amount * 100) * share) / 100;
 }
 
 /** Polar's payment page for that much credit (USD, before taxes). */

@@ -3,6 +3,7 @@
 import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 
+import { useAiCredits } from "@/components/billing/use-ai-credits";
 import { ForecastNote } from "@/components/reports/forecast-note";
 import { MetricChart } from "@/components/reports/metric-chart";
 import { SpendProjection } from "@/components/reports/spend-projection";
@@ -31,6 +32,7 @@ import {
 } from "@/lib/api/usage";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
+import { cn } from "@/lib/utils";
 
 import { LimitEditor } from "./limit-editor";
 
@@ -572,6 +574,8 @@ function WhatsappCard({
 export function CostsView({ accountId }: { accountId: string }) {
   const t = useT();
   const money = useMoney();
+  // Multitenant: the plan's AI is counted in credits, not dollars.
+  const credits = useAiCredits(accountId);
   const tag = useIntlTag();
   const [month, setMonth] = useState(() => currentMonth());
   const q = useUsageSummary(accountId, month);
@@ -615,9 +619,16 @@ export function CostsView({ accountId }: { accountId: string }) {
     [aiSpendForecastRow, month],
   );
 
-  const prevCompare = (current: number, previous: number | undefined, currency: string | null) => {
+  const aiMoney = (usd: number) => credits?.format(usd) ?? money(usd, "USD");
+
+  const prevCompare = (
+    current: number,
+    previous: number | undefined,
+    currency: string | null,
+    format = money,
+  ) => {
     if (previous === undefined || !currency) return null;
-    const formatted = money(previous, currency);
+    const formatted = format(previous, currency);
     const delta = formatDeltaPct(current, previous);
     return delta
       ? t("usage.vsPrevMonth", { amount: formatted, delta })
@@ -690,7 +701,9 @@ export function CostsView({ accountId }: { accountId: string }) {
               {t("usage.syncError", { name: e.name, message: e.message ?? "" })}
             </p>
           ))}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div
+            className={cn("grid gap-3", credits ? "sm:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4")}
+          >
             <Stat
               label={t("usage.whatsappTitle")}
               value={
@@ -713,11 +726,11 @@ export function CostsView({ accountId }: { accountId: string }) {
             />
             <Stat
               label={t("usage.aiTitle")}
-              value={money(aiData.total_cost, aiData.currency)}
+              value={aiMoney(aiData.total_cost)}
               hint={`${aiData.requests.toLocaleString(tag)} ${t("usage.requests").toLowerCase()}${aiAudioHint ? ` · ${aiAudioHint}` : ""}`}
               comparison={
                 prev
-                  ? prevCompare(aiData.total_cost, prev.ai.total_cost, aiData.currency)
+                  ? prevCompare(aiData.total_cost, prev.ai.total_cost, aiData.currency, aiMoney)
                   : null
               }
             />
@@ -735,25 +748,28 @@ export function CostsView({ accountId }: { accountId: string }) {
                   : null
               }
             />
-            <Stat
-              label={t("usage.total")}
-              value={
-                (wa.currency ?? "USD") === aiData.currency
-                  ? money(wa.total_cost + aiData.total_cost, aiData.currency)
-                  : t("usage.several")
-              }
-              comparison={
-                prev &&
-                (wa.currency ?? "USD") === aiData.currency &&
-                (prev.whatsapp.currency ?? "USD") === prev.ai.currency
-                  ? prevCompare(
-                      wa.total_cost + aiData.total_cost,
-                      prev.whatsapp.total_cost + prev.ai.total_cost,
-                      aiData.currency,
-                    )
-                  : null
-              }
-            />
+            {/* Credits and Meta's bill don't add up. */}
+            {credits ? null : (
+              <Stat
+                label={t("usage.total")}
+                value={
+                  (wa.currency ?? "USD") === aiData.currency
+                    ? money(wa.total_cost + aiData.total_cost, aiData.currency)
+                    : t("usage.several")
+                }
+                comparison={
+                  prev &&
+                  (wa.currency ?? "USD") === aiData.currency &&
+                  (prev.whatsapp.currency ?? "USD") === prev.ai.currency
+                    ? prevCompare(
+                        wa.total_cost + aiData.total_cost,
+                        prev.whatsapp.total_cost + prev.ai.total_cost,
+                        aiData.currency,
+                      )
+                    : null
+                }
+              />
+            )}
           </div>
 
           <WhatsappCard
@@ -795,7 +811,9 @@ export function CostsView({ accountId }: { accountId: string }) {
             <CardHeader>
               <CardTitle>{t("usage.aiTitle")}</CardTitle>
               <p className="text-sm text-fg-muted">
-                {t("usage.aiHint", { date: aiData.prices_checked_on })}
+                {credits
+                  ? t("usage.aiHintCredits")
+                  : t("usage.aiHint", { date: aiData.prices_checked_on })}
               </p>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -809,7 +827,7 @@ export function CostsView({ accountId }: { accountId: string }) {
                   />
                   <SpendProjection
                     projection={forecasts.data?.spend?.ai}
-                    money={(v) => money(v, aiData.currency)}
+                    money={aiMoney}
                     showAccuracy
                   />
                   {forecasts.data?.spend?.ai?.status !== "ready" ? (
@@ -834,7 +852,7 @@ export function CostsView({ accountId }: { accountId: string }) {
                     }))}
                     formatValue={(v) =>
                       aiData.total_cost > 0
-                        ? money(v, aiData.currency)
+                        ? aiMoney(v)
                         : v.toLocaleString(tag)
                     }
                     forecast={aiData.total_cost > 0 ? aiForecastPoints : undefined}
@@ -866,8 +884,8 @@ export function CostsView({ accountId }: { accountId: string }) {
                           row.audio_seconds,
                         ),
                         row.cost === 0 && row.requests > 0
-                          ? `${money(0, aiData.currency)} (${t("usage.free")})`
-                          : money(row.cost, aiData.currency),
+                          ? `${aiMoney(0)} (${t("usage.free")})`
+                          : aiMoney(row.cost),
                       ])}
                       shares={sharesFrom(
                         aiPurposes.map((r) => r.cost),
@@ -906,8 +924,8 @@ export function CostsView({ accountId }: { accountId: string }) {
                             row.audio_seconds,
                           ),
                           row.cost === 0 && row.requests > 0
-                            ? `${money(0, aiData.currency)} (${t("usage.free")})`
-                            : money(row.cost, aiData.currency),
+                            ? `${aiMoney(0)} (${t("usage.free")})`
+                            : aiMoney(row.cost),
                         ])}
                         shares={sharesFrom(
                           aiProviders.map((r) => r.cost),

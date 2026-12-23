@@ -32,7 +32,8 @@ from app.domains.billing.catalog import get_public_plans_catalog
 from app.domains.billing.schemas import PublicPlansCatalogResponse
 from app.domains.billing.service import (
     CREDIT_MINIMUM_CENTS,
-    CREDIT_TIERS,
+    CREDIT_SHARE,
+    CREDITS_PER_AI_USD,
     credit_left_of,
     credit_purchases,
     handle_webhook,
@@ -82,6 +83,9 @@ async def billing_status(
     assert ctx.account.id is not None
     out = present_subscription(await subscription_for(session, ctx.account.id))
     out["allows"] = await plan_allows(session, ctx.account.id)
+    if get_settings().multitenant:
+        # Amounts of AI go in USD; the panel shows them in credits.
+        out["credits_per_ai_usd"] = CREDITS_PER_AI_USD
     cap = await plan_usage_cap(session, ctx.account.id)
     if cap is not None:
         # The plan and its state matter more than the meter: a failing sum
@@ -94,7 +98,7 @@ async def billing_status(
         else:
             out["usage"] = {
                 "cap": float(cap),
-                "spent": round(float(spent), 2),
+                "spent": round(float(spent), 4),
                 "currency": "USD",
                 "credit_balance": float(balance),
             }
@@ -112,8 +116,8 @@ async def billing_credits(
         "balance": float(await credit_balance(session, ctx.account.id)),
         "currency": "USD",
         "minimum": CREDIT_MINIMUM_CENTS / 100,
-        # Cheapest tier last, as the backend checks them.
-        "tiers": [{"from": cents / 100, "share": float(share)} for cents, share in CREDIT_TIERS],
+        "share": float(CREDIT_SHARE),
+        "credits_per_ai_usd": CREDITS_PER_AI_USD,
         "purchases": [
             {
                 "id": p.id,

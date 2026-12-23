@@ -164,7 +164,10 @@ function ComparisonTable({ catalog, locale, text }: SectionProps) {
                 {plans.map((plan) => (
                   <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
                     {plan.trial_days
-                      ? fill(table.trialDays, { days: plan.trial_days })
+                      ? fill(table.trialDays, {
+                          days: plan.trial_days,
+                          count: formatCount(catalog.ai_credits.trial, tag),
+                        })
                       : table.noTrial}
                   </td>
                 ))}
@@ -250,7 +253,13 @@ function ComparisonTable({ catalog, locale, text }: SectionProps) {
                     key={plan.slug}
                     className="px-5 py-3.5 font-numeric font-medium tabular-nums text-fg"
                   >
-                    {formatUsdFromCents(plan.ai_usage_cap_usd_cents, tag)} {perMonth}
+                    {fill(text.pricingPage.credits.count, {
+                      count: formatCount(
+                        (plan.ai_usage_cap_usd_cents / 100) * catalog.ai_credits.per_ai_usd,
+                        tag,
+                      ),
+                    })}{" "}
+                    {perMonth}
                   </td>
                 ))}
               </tr>
@@ -323,7 +332,6 @@ function AiCreditsSection({ catalog, locale, text }: SectionProps) {
   const { extra, credits } = text.pricingPage;
   const tag = INTL_TAGS[locale];
   const { ai_credits, extra_user } = catalog;
-  const tiers = ai_credits.tiers;
 
   return (
     <section className="border-t border-glass bg-surface/35 py-16">
@@ -407,29 +415,18 @@ function AiCreditsSection({ catalog, locale, text }: SectionProps) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-glass">
-                    {tiers.map((tier, index) => {
-                      const next = tiers[index + 1];
-                      const rangeLabel = next
-                        ? fill(credits.range, {
-                            from: tier.from_usd,
-                            to: (next.from_usd - 0.01).toLocaleString(tag, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            }),
-                          })
-                        : fill(credits.rangeLast, { from: tier.from_usd });
-                      const pct = Math.round(tier.share * 100);
-                      return (
-                        <tr key={tier.from_usd}>
-                          <td className="px-4 py-2.5 font-numeric tabular-nums text-fg">
-                            {rangeLabel}
-                          </td>
-                          <td className="px-4 py-2.5 font-numeric font-medium tabular-nums text-electrode">
-                            {fill(credits.share, { pct })}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {[ai_credits.minimum_usd, 20, 100].map((usd) => (
+                      <tr key={usd}>
+                        <td className="px-4 py-2.5 font-numeric tabular-nums text-fg">
+                          {formatUsdFromCents(usd * 100, tag)}
+                        </td>
+                        <td className="px-4 py-2.5 font-numeric font-medium tabular-nums text-electrode">
+                          {fill(credits.count, {
+                            count: formatCount(usd * ai_credits.per_usd_paid, tag),
+                          })}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

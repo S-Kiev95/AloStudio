@@ -41,11 +41,8 @@ const CREDITS = {
   balance: 12.5,
   currency: "USD",
   minimum: 5,
-  tiers: [
-    { from: 100, share: 0.75 },
-    { from: 50, share: 0.65 },
-    { from: 5, share: 0.5 },
-  ],
+  share: 0.5,
+  credits_per_ai_usd: 2000,
   purchases: [{ id: 1, paid: 25, credit: 12.5, refunded: false, paid_at: 1_797_000_000 }],
 };
 
@@ -255,6 +252,7 @@ describe("BillingView", () => {
           plan_name: "Basic",
           current_period_end: 1_797_000_000,
           cancel_at_period_end: false,
+          credits_per_ai_usd: 2000,
           usage: { cap: 5, spent: 5.5, currency: "USD", credit_balance: 0 },
         },
       }),
@@ -264,13 +262,14 @@ describe("BillingView", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByRole("alert")).toHaveTextContent(/Llegaste al tope del plan/);
   });
-  it("los créditos muestran el saldo, lo que se recibe y el tramo siguiente", async () => {
+  it("los créditos muestran el saldo, lo que se recibe y el consumo en créditos", async () => {
     server.use(
       ...handlers({
         billing: {
           status: "active",
           has_access: true,
           plan_name: "Basic",
+          credits_per_ai_usd: 2000,
           usage: { cap: 5, spent: 6, currency: "USD", credit_balance: 12.5 },
         },
       }),
@@ -279,10 +278,11 @@ describe("BillingView", () => {
     expect(await screen.findByText("Créditos de IA")).toBeVisible();
     expect(screen.getByText("Pasaste el tope del plan: la IA sigue con tus créditos.")).toBeVisible();
     const input = await screen.findByLabelText("Monto a cargar (USD)");
-    expect(screen.getByText(/Recibís US.{1,3}10,00 de crédito/)).toBeVisible();
-    expect(screen.getByText(/Con US.{1,3}50,00 recibís US.{1,3}32,50/)).toBeVisible();
+    expect(screen.getByText(/12\.000 créditos de 10\.000 créditos/)).toBeVisible();
+    expect(screen.getByText("25.000 créditos")).toBeVisible();
+    expect(screen.getByText("Recibís 20.000 créditos.")).toBeVisible();
     fireEvent.change(input, { target: { value: "100" } });
-    expect(screen.getByText(/Recibís US.{1,3}75,00 de crédito/)).toBeVisible();
+    expect(screen.getByText("Recibís 100.000 créditos.")).toBeVisible();
     fireEvent.change(input, { target: { value: "3" } });
     expect(screen.getByText(/Mínimo US.{1,3}5,00/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Cargar créditos" })).toBeDisabled();

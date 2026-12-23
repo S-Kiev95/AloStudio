@@ -97,24 +97,33 @@ def _forget_limit_checks(account_id: int) -> None:
 
 # --- AI credits --------------------------------------------------------------
 #
-# Pay what you want from USD 5; the more it is, the less margin we keep
-# (decided by the owner on 2026-11-16). Thresholds on the amount paid
-# without taxes, in cents: (from, share of it that becomes credit).
+# Pay what you want from USD 5: half of it, without taxes, buys AI and half
+# is our margin, whatever the amount (owner, 2026-12-23; before, the margin
+# went down with the amount). Stored in USD of AI at cost, shown in credits:
+# USD 1 paid is 1000 credits, which buy USD 0.50 of AI.
 CREDIT_MINIMUM_CENTS = 500
-CREDIT_TIERS: tuple[tuple[int, Decimal], ...] = (
-    (10_000, Decimal("0.75")),
-    (5_000, Decimal("0.65")),
-    (CREDIT_MINIMUM_CENTS, Decimal("0.50")),
-)
+CREDIT_SHARE = Decimal("0.50")
+CREDITS_PER_AI_USD = 2000
+
+# AI a free trial includes, in USD at cost (2000 credits), or the plan's cap
+# if it is lower (owner, 2026-12-23).
+TRIAL_CAP = Decimal("1.00")
 
 
 def credit_for(paid_cents: int) -> Decimal:
     """USD of AI credit that ``paid_cents`` buys (0 under the minimum)."""
-    for threshold, share in CREDIT_TIERS:
-        if paid_cents >= threshold:
-            # Half a cent up, like the screen's preview (lib/api/billing.ts).
-            return (Decimal(paid_cents) * share / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    return Decimal(0)
+    if paid_cents < CREDIT_MINIMUM_CENTS:
+        return Decimal(0)
+    # Half a cent up, like the screen's preview (lib/api/billing.ts).
+    return (Decimal(paid_cents) * CREDIT_SHARE / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
+def ai_amount(usd: Decimal | float) -> str:
+    """AI spend as the account sees it: credits on a multitenant install,
+    USD where the business pays its own provider."""
+    if get_settings().multitenant:
+        return f"{round(Decimal(str(usd)) * CREDITS_PER_AI_USD)}"
+    return f"{usd:.2f}"
 
 
 def _is_credits_order(data: dict[str, Any]) -> bool:
@@ -337,7 +346,7 @@ async def plan_allows(session: AsyncSession, account_id: int) -> dict[str, Any]:
 
 async def plan_usage_cap(session: AsyncSession, account_id: int) -> Decimal | None:
     """The plan's monthly cap on AI spend, in USD, or None (also
-    for a value that isn't a positive number)."""
+    for a value that isn't a positive number). Lower during a free trial."""
     features = await _plan_features(session, account_id)
     cents = (features or {}).get("usage_cap_usd_cents")
     if isinstance(cents, bool) or not isinstance(cents, int | float | str):
@@ -348,7 +357,9 @@ async def plan_usage_cap(session: AsyncSession, account_id: int) -> Decimal | No
         return None
     if not value.is_finite() or value <= 0:
         return None
-    return (value / 100).quantize(Decimal("0.01"))
+    cap = (value / 100).quantize(Decimal("0.01"))
+    sub = await subscription_for(session, account_id)
+    return min(cap, TRIAL_CAP) if sub is not None and sub.status == "trialing" else cap
 
 
 # The knowledge base's caps (F19 paso 6): documents, megabytes and minutes
@@ -412,10 +423,13 @@ def present_subscription(sub: AccountSubscription | None) -> dict[str, Any]:
 
 
 __all__ = [
+    "CREDITS_PER_AI_USD",
     "CREDIT_MINIMUM_CENTS",
-    "CREDIT_TIERS",
+    "CREDIT_SHARE",
     "KNOWLEDGE_LIMIT_KEYS",
     "PAST_DUE_GRACE",
+    "TRIAL_CAP",
+    "ai_amount",
     "credit_for",
     "credit_left_of",
     "credit_purchases",

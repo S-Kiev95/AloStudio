@@ -51,7 +51,7 @@ const CATALOG: PublicPlansCatalog = {
       publishing_networks: ["Facebook", "Instagram", "Threads"],
       whatsapp_calls: false,
       forecasts: false,
-      ai_usage_cap_usd_cents: 500,
+      ai_usage_cap_usd_cents: 200,
       knowledge: { documents: 50, mb: 200, minutes: 60 },
       highlighted: false,
     },
@@ -90,7 +90,7 @@ const CATALOG: PublicPlansCatalog = {
       ],
       whatsapp_calls: false,
       forecasts: true,
-      ai_usage_cap_usd_cents: 1500,
+      ai_usage_cap_usd_cents: 600,
       knowledge: { documents: 300, mb: 1024, minutes: 300 },
       highlighted: true,
     },
@@ -129,7 +129,7 @@ const CATALOG: PublicPlansCatalog = {
       ],
       whatsapp_calls: true,
       forecasts: true,
-      ai_usage_cap_usd_cents: 4000,
+      ai_usage_cap_usd_cents: 1500,
       knowledge: { documents: 1000, mb: 3072, minutes: 600 },
       highlighted: false,
     },
@@ -144,11 +144,9 @@ const CATALOG: PublicPlansCatalog = {
     minimum_usd: 5,
     currency: "USD",
     expires: false,
-    tiers: [
-      { from_usd: 5, share: 0.5 },
-      { from_usd: 50, share: 0.65 },
-      { from_usd: 100, share: 0.75 },
-    ],
+    per_usd_paid: 1000,
+    per_ai_usd: 2000,
+    trial: 2000,
   },
   common_features: [
     "5 usuarios incluidos (administradores y operadores)",
@@ -193,9 +191,10 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getAllByText(/A consultar/i).length).toBeGreaterThan(0);
 
     // Créditos de IA
-    expect(screen.getByText("50 % del monto cargado")).toBeInTheDocument();
-    expect(screen.getByText("65 % del monto cargado")).toBeInTheDocument();
-    expect(screen.getByText("75 % del monto cargado")).toBeInTheDocument();
+    expect(screen.getByText("5.000 créditos")).toBeInTheDocument();
+    expect(screen.getByText("100.000 créditos")).toBeInTheDocument();
+    expect(screen.getByText(/^12\.000 créditos de IA por mes/)).toBeInTheDocument();
+    expect(screen.getAllByText(/30 días de prueba gratis con 2\.000 créditos de IA/)).toHaveLength(2);
 
     // Botones por plan apuntan a /registro sin inventar parámetros
     const signupLinks = screen
