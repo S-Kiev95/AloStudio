@@ -65,7 +65,7 @@ export const billing: Strings<typeof es> = {
     count: "{count} crédits",
     unit: "crédits",
     receive: "Vous recevez {credit}.",
-    reference: "À titre indicatif : une réponse de l'IA dans le chat consomme environ 2 crédits ; une minute d'appel avec l'IA, environ 100.",
+    reference: "À titre indicatif : une réponse de l'IA dans le chat consomme en général moins de 1 crédit ; une minute d'appel avec l'IA, environ 100.",
     buy: "Recharger",
     buyFailed: "Impossible d’ouvrir la page de paiement.",
     taxes: "Les taxes de votre pays s’ajoutent au paiement.",

@@ -446,7 +446,7 @@ El checkout de Polar no funciona dentro del navegador de la app de Claude
   plan más créditos, o el tope del admin): el servicio de voz mira el gasto
   cada segundo y la IA se despide. Con menos de USD 0,05 no atiende. Cada
   llamada mira el saldo al empezar: varias a la vez pueden pasarse un poco.
-- Medido en staging: respuesta del chat ≈ 2 créditos, minuto de voz con
+- Medido en staging: respuesta del chat ≈ 2 créditos (0,4 a 0,5 con GPT-6 Luna), minuto de voz con
   Gemini ≈ 100.
 
 Para cuando el tope del plan no alcanza: el cliente carga saldo y la IA

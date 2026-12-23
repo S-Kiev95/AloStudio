@@ -336,7 +336,7 @@ export const fr: LandingText = {
       load: "Recharge (USD, hors taxes)",
       credited: "Vous recevez",
       count: "{count} crédits",
-      note: "À titre indicatif, une réponse de l'IA dans le chat consomme environ 2 crédits et une minute d'appel avec l'IA, environ 100.",
+      note: "À titre indicatif, une réponse de l'IA dans le chat consomme en général moins de 1 crédit et une minute d'appel avec l'IA, environ 100.",
     },
     table: {
       title: "Ce qu'inclut chaque offre, sans petits caractères",

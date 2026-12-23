@@ -330,7 +330,7 @@ export const ko: LandingText = {
       load: "충전 금액(USD, 세금 별도)",
       credited: "받는 크레딧",
       count: "{count} 크레딧",
-      note: "참고로 채팅에서 AI 답변 하나에 약 2크레딧, AI와의 통화 1분에 약 100크레딧이 듭니다.",
+      note: "참고로 채팅에서 AI 답변 하나에 보통 1크레딧 미만, AI와의 통화 1분에 약 100크레딧이 듭니다.",
     },
     table: {
       title: "요금제별 포함 내용, 숨은 조건 없이",

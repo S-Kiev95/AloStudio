@@ -335,7 +335,7 @@ export const pt: LandingText = {
       load: "Recarga (USD, sem impostos)",
       credited: "Você recebe",
       count: "{count} créditos",
-      note: "Como referência, uma resposta da IA no chat gasta cerca de 2 créditos e um minuto de chamada com a IA, cerca de 100.",
+      note: "Como referência, uma resposta da IA no chat costuma gastar menos de 1 crédito e um minuto de chamada com a IA, cerca de 100.",
     },
     table: {
       title: "O que cada plano inclui, sem letras miúdas",

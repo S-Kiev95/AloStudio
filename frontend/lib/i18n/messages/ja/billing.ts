@@ -65,7 +65,7 @@ export const billing: Strings<typeof es> = {
     count: "{count} クレジット",
     unit: "クレジット",
     receive: "{credit}を受け取れます。",
-    reference: "目安：チャットでの AI の返信 1 件で約 2 クレジット、AI との通話 1 分で約 100 クレジットを使います。",
+    reference: "目安：チャットでの AI の返信 1 件で通常 1 クレジット未満、AI との通話 1 分で約 100 クレジットを使います。",
     buy: "クレジットを追加",
     buyFailed: "支払いページを開けませんでした。",
     taxes: "お住まいの国の税金は支払い時に加算されます。",

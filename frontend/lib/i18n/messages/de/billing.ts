@@ -65,7 +65,7 @@ export const billing: Strings<typeof es> = {
     count: "{count} Credits",
     unit: "Credits",
     receive: "Du bekommst {credit}.",
-    reference: "Zum Vergleich: Eine KI-Antwort im Chat verbraucht etwa 2 Credits, eine Minute Anruf mit der KI etwa 100.",
+    reference: "Zum Vergleich: Eine KI-Antwort im Chat verbraucht meist weniger als 1 Credit, eine Minute Anruf mit der KI etwa 100.",
     buy: "Guthaben aufladen",
     buyFailed: "Die Zahlungsseite konnte nicht geöffnet werden.",
     taxes: "Die Steuern deines Landes kommen bei der Zahlung dazu.",

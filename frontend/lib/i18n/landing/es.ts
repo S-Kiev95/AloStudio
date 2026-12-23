@@ -343,7 +343,7 @@ export const es = {
       load: "Carga (USD, sin impuestos)",
       credited: "Recibís",
       count: "{count} créditos",
-      note: "Como referencia, una respuesta de la IA en el chat gasta unos 2 créditos y un minuto de llamada con la IA, unos 100.",
+      note: "Como referencia, una respuesta de la IA en el chat suele gastar menos de 1 crédito y un minuto de llamada con la IA, unos 100.",
     },
     table: {
       title: "Qué incluye cada plan, sin letra chica",
