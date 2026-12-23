@@ -4198,3 +4198,13 @@
       drop-shadow(0 0 22px rgb(var(--neon-core-rgb) / 0.45));
   }
 }
+
+/* iPhone and iPad (only WebKit there knows this property): Safari zooms the
+   page in on touching a field with text under 16px, and leaves it zoomed. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
