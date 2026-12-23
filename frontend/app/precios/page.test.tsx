@@ -34,7 +34,7 @@ const CATALOG: PublicPlansCatalog = {
       name: "Basic",
       tagline: "Para ordenar tus canales de Meta",
       description: "Plan Basic",
-      price_usd_cents: 1000,
+      price_usd_cents: 3000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -60,7 +60,7 @@ const CATALOG: PublicPlansCatalog = {
       name: "Pro",
       tagline: "Todas las redes y predicciones",
       description: "Plan Pro",
-      price_usd_cents: 2500,
+      price_usd_cents: 6000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -99,7 +99,7 @@ const CATALOG: PublicPlansCatalog = {
       name: "Max",
       tagline: "Llamadas de WhatsApp e IA de voz",
       description: "Plan Max",
-      price_usd_cents: 5000,
+      price_usd_cents: 12000,
       currency: "USD",
       interval: "month",
       trial_days: null,
@@ -170,9 +170,9 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getByRole("heading", { level: 3, name: "Pro" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Max" })).toBeInTheDocument();
 
-    expect(screen.getByText("USD 10")).toBeInTheDocument();
-    expect(screen.getByText("USD 25")).toBeInTheDocument();
-    expect(screen.getByText("USD 50")).toBeInTheDocument();
+    expect(screen.getByText("USD 30")).toBeInTheDocument();
+    expect(screen.getByText("USD 60")).toBeInTheDocument();
+    expect(screen.getByText("USD 120")).toBeInTheDocument();
 
     // Topes de Base de conocimiento (F19) en la tabla comparativa
     expect(screen.getByText("Hasta 50")).toBeInTheDocument();

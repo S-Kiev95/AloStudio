@@ -164,7 +164,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
             "Instagram, Facebook y Threads), además de correo, chat web y API. "
             "Incluye 5 usuarios, CRM, 4.000 créditos de IA por mes (2.000 durante la prueba) y Base de conocimiento."
         ),
-        price_usd_cents=1000,
+        price_usd_cents=3000,
         trial_days=30,
         included_users=INCLUDED_USERS_PER_PLAN,
         channels_scope="meta",
@@ -182,7 +182,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
             "YouTube, TikTok, LinkedIn, X, Discord y Slack), predicciones con ML, "
             "12.000 créditos de IA por mes (2.000 durante la prueba) y mayor Base de conocimiento."
         ),
-        price_usd_cents=2500,
+        price_usd_cents=6000,
         trial_days=30,
         included_users=INCLUDED_USERS_PER_PLAN,
         channels_scope="all",
@@ -201,7 +201,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
             "atención por IA de voz, grabación y resumen), 30.000 créditos "
             "de IA por mes y la mayor Base de conocimiento."
         ),
-        price_usd_cents=5000,
+        price_usd_cents=12000,
         trial_days=None,
         included_users=INCLUDED_USERS_PER_PLAN,
         channels_scope="all",

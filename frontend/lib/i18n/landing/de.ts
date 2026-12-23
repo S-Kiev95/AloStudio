@@ -308,7 +308,7 @@ export const de: LandingText = {
       description:
         "Die AloStudio-Tarife Basic, Pro und Max mit 5 Benutzern, monatlichem KI-Limit, Prepaid-Guthaben ohne Verfallsdatum und klaren Limits der Wissensdatenbank.",
       ogDescription:
-        "Wähle zwischen Basic (USD 10/Monat), Pro (USD 25/Monat) und Max (USD 50/Monat), alle mit 5 Benutzern inklusive.",
+        "Wähle zwischen Basic (USD 30/Monat), Pro (USD 60/Monat) und Max (USD 120/Monat), alle mit 5 Benutzern inklusive.",
     },
     title: "Wähle den Tarif, der zu deinem Team passt",
     text: "Starte mit 30 kostenlosen Testtagen in Basic oder Pro, oder geh direkt zu Max, wenn du WhatsApp-Anrufe und Sprach-KI brauchst. Tarif wechseln oder kündigen kannst du jederzeit im Zahlungsportal.",

@@ -30,9 +30,9 @@ El script [`ops/polar/sync_polar_products.py`](../../ops/polar/sync_polar_produc
 
 | Producto | Precio | Prueba gratis | Metadata clave que carga el script |
 |---|---|---|---|
-| **Basic** | USD 10/mes | 30 días | `kind=plan`, `plan=basic`, `channels=meta`, `whatsapp_calls=false`, `forecasts=false`, `usage_cap_usd_cents=200`, `included_users=5`, `knowledge_documents=50`, `knowledge_mb=200`, `knowledge_minutes=60` |
-| **Pro** | USD 25/mes | 30 días | `kind=plan`, `plan=pro`, `channels=all`, `whatsapp_calls=false`, `forecasts=true`, `usage_cap_usd_cents=600`, `included_users=5`, `knowledge_documents=300`, `knowledge_mb=1024`, `knowledge_minutes=300` |
-| **Max** | USD 50/mes | Sin prueba | `kind=plan`, `plan=max`, `channels=all`, `whatsapp_calls=true`, `forecasts=true`, `usage_cap_usd_cents=1500`, `included_users=5`, `knowledge_documents=1000`, `knowledge_mb=3072`, `knowledge_minutes=600` |
+| **Basic** | USD 30/mes | 30 días | `kind=plan`, `plan=basic`, `channels=meta`, `whatsapp_calls=false`, `forecasts=false`, `usage_cap_usd_cents=200`, `included_users=5`, `knowledge_documents=50`, `knowledge_mb=200`, `knowledge_minutes=60` |
+| **Pro** | USD 60/mes | 30 días | `kind=plan`, `plan=pro`, `channels=all`, `whatsapp_calls=false`, `forecasts=true`, `usage_cap_usd_cents=600`, `included_users=5`, `knowledge_documents=300`, `knowledge_mb=1024`, `knowledge_minutes=300` |
+| **Max** | USD 120/mes | Sin prueba | `kind=plan`, `plan=max`, `channels=all`, `whatsapp_calls=true`, `forecasts=true`, `usage_cap_usd_cents=1500`, `included_users=5`, `knowledge_documents=1000`, `knowledge_mb=3072`, `knowledge_minutes=600` |
 | **Créditos de IA** | Monto libre desde USD 5 (sugerido USD 20, pago único) | — | `kind=ai_credits` |
 | **Usuario extra** | Por unidad / mes (`unit_based`) | — | `kind=extra_user`, `included_users_base=5` (solo se crea si pasás `--extra-user-price-usd`) |
 
@@ -109,7 +109,7 @@ Ingresá a tu instalación multitenant de AloStudio con tu usuario **superadmini
 Antes de abrir el registro público a clientes, hacé una prueba real punta a punta con una cuenta de prueba en producción:
 
 1. Creá una cuenta nueva desde `/registro`, confirmá el correo e iniciá sesión.
-2. Verificá que aparezca la pantalla **Elegí un plan** mostrando **Basic (USD 10/mes, 30 días gratis)**, **Pro (USD 25/mes, 30 días gratis)** y **Max (USD 50/mes, sin prueba)** — y que **no** aparezca `Usuario extra` ni `Créditos de IA` como plan.
+2. Verificá que aparezca la pantalla **Elegí un plan** mostrando **Basic (USD 30/mes, 30 días gratis)**, **Pro (USD 60/mes, 30 días gratis)** y **Max (USD 120/mes, sin prueba)** — y que **no** aparezca `Usuario extra` ni `Créditos de IA` como plan.
 3. **Prueba de suscripción con prueba gratis (USD 0 hoy):**
    - Elegí **Basic** y completá el checkout de Polar con tu tarjeta real (cobra USD 0 hoy por los 30 días de prueba).
    - Al volver a `/accounts/<id>/settings/billing?checkout_id=...`, confirmá en pocos segundos que la cuenta pasa a **En prueba gratis**, se abre el panel y aparece la barra de consumo de IA de 2.000 créditos (los de la prueba gratis).

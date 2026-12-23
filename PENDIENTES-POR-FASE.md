@@ -666,6 +666,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   créditos (CTC sigue en dólares, sin planes) y una llamada con la IA se corta
   antes de pasarse del saldo. Detalle en `PLAN.multitenant.md`. Al pasar a
   Polar producción, crear los productos con el catálogo nuevo.
+- **Precios nuevos (dueño, 2026-12-23):** Basic USD 30, Pro USD 60 y Max
+  USD 120 por mes. La prueba, los créditos y lo demás de cada plan no cambian.
 - **GPT-6 Luna en el chat (dueño, 2026-12-23):** en staging, con el ajuste
   «Modelo del agente»; el valor por defecto sigue siendo gpt-5.4-mini. Con el
   agente real cuesta unas 4,5 veces menos y tarda unos 2 s más. Falta: rehacer

@@ -297,9 +297,9 @@ Todos recurrentes mensuales, en USD, precio fijo.
 
 | Plan | Precio | Prueba | Incluye | Producto | Precio (price id) |
 |---|---|---|---|---|---|
-| Basic | USD 10/mes | 30 días | Redes de Meta (Facebook, Instagram, WhatsApp, Messenger) | `552e7618-e08e-47e6-995b-8049bc827722` | `e139fc26-37a0-49a7-a3e4-661af6c4c7a5` |
-| Pro | USD 25/mes | 30 días | Basic + resto de las redes | `cb6b25c0-813f-486c-80b7-5d19341f09dd` | `1aed31d0-33e4-4d8b-8e6e-6377db37fbda` |
-| Max | USD 50/mes | sin prueba | Pro + llamadas de WhatsApp; 30.000 créditos de IA por mes | `ab94ac2c-ab4f-4004-a184-f81ec4aee352` | `839dbfc0-5502-4f4c-8599-6be2cc96b54e` |
+| Basic | USD 30/mes | 30 días | Redes de Meta (Facebook, Instagram, WhatsApp, Messenger) | `552e7618-e08e-47e6-995b-8049bc827722` | `bfc9ad02-c5ec-44e7-bb8a-c99b98d7e3f5` |
+| Pro | USD 60/mes | 30 días | Basic + resto de las redes | `cb6b25c0-813f-486c-80b7-5d19341f09dd` | `192c5fe3-2b7b-463c-baeb-2a65f0eb72b3` |
+| Max | USD 120/mes | sin prueba | Pro + llamadas de WhatsApp; 30.000 créditos de IA por mes | `ab94ac2c-ab4f-4004-a184-f81ec4aee352` | `8e74b315-3e11-4b61-9b1b-cc034a9152e8` |
 
 - Metadata de cada producto (para leer el plan sin depender del nombre):
   `plan` (`basic` / `pro` / `max`), `channels` (`meta` / `all`),

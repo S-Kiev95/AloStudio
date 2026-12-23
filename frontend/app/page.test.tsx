@@ -42,7 +42,7 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       name: "Basic",
       tagline: "Para ordenar tus canales de Meta",
       description: "Plan Basic",
-      price_usd_cents: 1000,
+      price_usd_cents: 3000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -61,7 +61,7 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       name: "Pro",
       tagline: "Todas las redes y predicciones",
       description: "Plan Pro",
-      price_usd_cents: 2500,
+      price_usd_cents: 6000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -80,7 +80,7 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       name: "Max",
       tagline: "Con llamadas de WhatsApp e IA de voz",
       description: "Plan Max",
-      price_usd_cents: 5000,
+      price_usd_cents: 12000,
       currency: "USD",
       interval: "month",
       trial_days: null,
@@ -165,9 +165,9 @@ describe("Portada / Landing", () => {
     const pricingLinks = screen.getAllByRole("link", { name: /precios|comparar planes/i });
     expect(pricingLinks.some((a) => a.getAttribute("href") === "/precios")).toBe(true);
 
-    expect(screen.getByText("USD 10")).toBeInTheDocument();
-    expect(screen.getByText("USD 25")).toBeInTheDocument();
-    expect(screen.getByText("USD 50")).toBeInTheDocument();
+    expect(screen.getByText("USD 30")).toBeInTheDocument();
+    expect(screen.getByText("USD 60")).toBeInTheDocument();
+    expect(screen.getByText("USD 120")).toBeInTheDocument();
     expect(redirect).not.toHaveBeenCalled();
   });
 
