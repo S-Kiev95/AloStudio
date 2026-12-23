@@ -19,6 +19,8 @@ import { INTL_TAGS } from "@/lib/i18n/config";
 import { useLocale, useT } from "@/lib/i18n/provider";
 import { shortDate } from "@/lib/time";
 
+import { useCreditsText } from "./use-ai-credits";
+
 /** AI credit (F2 multitenant): the balance that keeps AI running past the
  *  plan's cap, buying more for any amount from the minimum, and past
  *  top-ups. Admins only. */
@@ -72,11 +74,11 @@ function useMoney() {
 
 function Balance({ data }: { data: BillingCredits }) {
   const t = useT();
-  const money = useMoney();
+  const credits = useCreditsText();
   return (
     <div className="flex items-baseline justify-between gap-2">
       <span className="text-sm text-fg">{t("billing.credits.balance")}</span>
-      <span className="text-lg font-medium text-fg">{money(data.balance, data.currency)}</span>
+      <span className="text-lg font-medium text-fg">{credits(data.balance, data.credits_per_ai_usd)}</span>
     </div>
   );
 }
@@ -84,6 +86,7 @@ function Balance({ data }: { data: BillingCredits }) {
 function BuyForm({ accountId, data }: { accountId: string; data: BillingCredits }) {
   const t = useT();
   const money = useMoney();
+  const credits = useCreditsText();
   const [amount, setAmount] = useState(String(Math.max(data.minimum, 20)));
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,9 +94,6 @@ function BuyForm({ accountId, data }: { accountId: string; data: BillingCredits 
   // Whole cents: what Polar charges.
   const value = Math.round(Number(amount.replace(",", ".")) * 100) / 100;
   const valid = Number.isFinite(value) && value >= data.minimum;
-  const credit = valid ? creditFor(value, data.tiers) : 0;
-  // The cheapest tier above this amount: it pays to say what it'd give.
-  const next = [...data.tiers].reverse().find((tier) => tier.from > value);
 
   async function buy() {
     setError(null);
@@ -129,17 +129,12 @@ function BuyForm({ accountId, data }: { accountId: string; data: BillingCredits 
       </div>
       <p className="text-sm text-fg">
         {valid
-          ? t("billing.credits.receive", { credit: money(credit, data.currency) })
+          ? t("billing.credits.receive", {
+              credit: credits(creditFor(value, data.share), data.credits_per_ai_usd),
+            })
           : t("billing.credits.minimum", { amount: money(data.minimum, data.currency) })}
       </p>
-      {valid && next ? (
-        <p className="text-xs text-fg-muted">
-          {t("billing.credits.nextTier", {
-            amount: money(next.from, data.currency),
-            credit: money(creditFor(next.from, data.tiers), data.currency),
-          })}
-        </p>
-      ) : null}
+      <p className="text-xs text-fg-muted">{t("billing.credits.reference")}</p>
       <p className="text-xs text-fg-muted">{t("billing.credits.taxes")}</p>
       {error ? (
         <p role="alert" className="text-sm text-danger">
@@ -153,6 +148,7 @@ function BuyForm({ accountId, data }: { accountId: string; data: BillingCredits 
 function History({ data }: { data: BillingCredits }) {
   const t = useT();
   const money = useMoney();
+  const credits = useCreditsText();
   const locale = useLocale();
   if (!data.purchases.length) return null;
   return (
@@ -165,7 +161,7 @@ function History({ data }: { data: BillingCredits }) {
             <span>
               {t("billing.credits.paidFor", {
                 paid: money(p.paid, data.currency),
-                credit: money(p.credit, data.currency),
+                credit: credits(p.credit, data.credits_per_ai_usd),
               })}
               {p.refunded ? ` · ${t("billing.credits.refunded")}` : ""}
             </span>

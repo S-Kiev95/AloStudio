@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useAiCredits } from "@/components/billing/use-ai-credits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -462,6 +463,7 @@ function Results({ accountId }: { accountId: string }) {
   const tag = useIntlTag();
   const title = useQuestionTitle();
   const report = useDecisionReport(accountId);
+  const credits = useAiCredits(accountId);
   const data = report.data;
   if (report.isLoading) return <p className="text-sm text-fg-muted">{t("decisions.loading")}</p>;
   if (!data) return null;
@@ -470,8 +472,9 @@ function Results({ accountId }: { accountId: string }) {
   const money = new Intl.NumberFormat(tag, { style: "currency", currency: "USD" });
   // Jev costs millionths of a dollar per call: "US$ 0,00" would read as free.
   const cost = data.month.cost_usd;
-  const usd =
-    cost > 0 && cost < 0.01
+  const spent = credits
+    ? credits.format(cost)
+    : cost > 0 && cost < 0.01
       ? t("decisions.lessThan", { amount: money.format(0.01) })
       : money.format(cost);
   return (
@@ -479,7 +482,7 @@ function Results({ accountId }: { accountId: string }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label={t("decisions.stats.decided", { days: data.days })} value={String(data.conversations)} />
         <Stat label={t("decisions.stats.labeled")} value={String(data.labeled_conversations)} />
-        <Stat label={t("decisions.stats.cost", { calls: data.month.calls })} value={usd} />
+        <Stat label={t("decisions.stats.cost", { calls: data.month.calls })} value={spent} />
       </div>
       <p className="text-xs text-fg-muted">{t("decisions.resultsHint")}</p>
       {data.priority && data.priority.set_by_ai > 0 ? (

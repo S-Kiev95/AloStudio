@@ -260,7 +260,7 @@ export const ko: LandingText = {
       },
       {
         q: "AI와 WhatsApp 메시지 요금은 어떻게 청구되나요?",
-        a: "요금제마다 월간 AI 사용 한도가 있습니다(Basic USD 5, Pro USD 15, Max USD 40). 더 필요하면 만료되지 않는 AI 크레딧을 USD 5부터 충전할 수 있습니다. WhatsApp 템플릿 발송 비용은 Meta가 WhatsApp Business 계정으로 직접 청구합니다. AloStudio는 이를 다시 청구하지 않으며, 비용 화면에 예상 지출을 보여 줍니다.",
+        a: "요금제마다 매월 AI 크레딧이 포함됩니다(Basic 4,000, Pro 12,000, Max 30,000, 무료 체험 중에는 2,000). 더 필요하면 만료되지 않는 AI 크레딧을 USD 5부터 충전할 수 있습니다. WhatsApp 템플릿 발송 비용은 Meta가 WhatsApp Business 계정으로 직접 청구합니다. AloStudio는 이를 다시 청구하지 않으며, 비용 화면에 예상 지출을 보여 줍니다.",
       },
       {
         q: "Claude, ChatGPT 또는 다른 어시스턴트를 내 계정에 연결할 수 있나요?",
@@ -283,7 +283,7 @@ export const ko: LandingText = {
     allChannels:
       "모든 채널과 네트워크(Meta, 이메일, 웹 채팅, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord, Slack)",
     users: "사용자 {count}명 포함(관리자 및 상담원)",
-    aiCap: "월간 AI 한도 {amount} + 만료되지 않는 크레딧 충전",
+    aiCap: "월 AI 크레딧 {count} + 만료되지 않는 충전",
     knowledge:
       "지식 베이스: 문서 {documents}개 · {storage} · 오디오 및 동영상 월 {minutes}분",
     forecasts: "머신러닝 예측(수요, 비용, 게시물 성과)",
@@ -294,7 +294,7 @@ export const ko: LandingText = {
     extraUserAsk: "추가 사용자: 문의",
     popular: "가장 인기",
     perMonth: "/ 월",
-    trial: "{days}일 무료 체험",
+    trial: "{days}일 무료 체험(AI 크레딧 {count} 포함)",
     noTrial: "무료 체험 없음",
     choose: "{plan} 요금제는 로그인 후 화면에서 선택합니다.",
   },
@@ -324,15 +324,13 @@ export const ko: LandingText = {
     },
     credits: {
       title: "선불 AI 크레딧",
-      text: "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액은 만료되지 않으며 공급업체의 실제 비용으로 차감됩니다.",
+      text: "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액은 만료되지 않으며 요금제의 크레딧을 다 쓴 뒤에 사용됩니다.",
       textExpires:
-        "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액에는 만료일이 있으며 공급업체의 실제 비용으로 차감됩니다.",
+        "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액에는 만료일이 있으며 요금제의 크레딧을 다 쓴 뒤에 사용됩니다.",
       load: "충전 금액(USD, 세금 별도)",
-      credited: "AI 잔액에 적립되는 금액",
-      range: "USD {from}~{to}",
-      rangeLast: "USD {from} 이상",
-      share: "충전 금액의 {pct}%",
-      note: "많이 충전할수록 수수료가 낮아지고 실제 사용 가능한 크레딧이 늘어납니다.",
+      credited: "받는 크레딧",
+      count: "{count} 크레딧",
+      note: "참고로 채팅에서 AI 답변 하나에 약 2크레딧, AI와의 통화 1분에 약 100크레딧이 듭니다.",
     },
     table: {
       title: "요금제별 포함 내용, 숨은 조건 없이",
@@ -340,7 +338,7 @@ export const ko: LandingText = {
       concept: "항목",
       price: "월 요금",
       trial: "무료 체험",
-      trialDays: "{days}일",
+      trialDays: "{days}일(AI 크레딧 {count} 포함)",
       noTrial: "체험 없음",
       users: "포함된 사용자",
       usersCount: "{count}명",

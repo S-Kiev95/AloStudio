@@ -263,7 +263,7 @@ export const en: LandingText = {
       },
       {
         q: "How are AI and WhatsApp messages charged?",
-        a: "Each plan comes with a monthly AI usage cap (USD 5 on Basic, USD 15 on Pro and USD 40 on Max). If you need more, you can add AI credits from USD 5 that don't expire. Meta bills WhatsApp template messages directly to your WhatsApp Business account; AloStudio never charges you for them again and shows you the estimated spend on the Costs screen.",
+        a: "Each plan comes with AI credits every month (4,000 on Basic, 12,000 on Pro and 30,000 on Max; 2,000 during the free trial). If you need more, you can add AI credits from USD 5 that don't expire. Meta bills WhatsApp template messages directly to your WhatsApp Business account; AloStudio never charges you for them again and shows you the estimated spend on the Costs screen.",
       },
       {
         q: "Can I connect Claude, ChatGPT or another assistant to my account?",
@@ -286,7 +286,7 @@ export const en: LandingText = {
     allChannels:
       "Every channel and network (Meta, email, web chat, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord and Slack)",
     users: "{count} users included (administrators and agents)",
-    aiCap: "Monthly AI cap of {amount} + credit top-ups that don't expire",
+    aiCap: "{count} AI credits a month + top-ups that don't expire",
     knowledge:
       "Knowledge base: {documents} documents · {storage} · {minutes} min/month of audio and video",
     forecasts: "ML predictions (demand, spending and post performance)",
@@ -297,7 +297,7 @@ export const en: LandingText = {
     extraUserAsk: "Extra users: contact us",
     popular: "Most popular",
     perMonth: "/ month",
-    trial: "{days}-day free trial",
+    trial: "{days}-day free trial with {count} AI credits",
     noTrial: "No free trial",
     choose: "You pick the {plan} plan when you enter the panel.",
   },
@@ -327,15 +327,13 @@ export const en: LandingText = {
     },
     credits: {
       title: "Prepaid AI credits",
-      text: "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance doesn't expire and is used at the provider's actual cost.",
+      text: "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance doesn't expire and is only used once your plan's credits run out.",
       textExpires:
-        "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance expires and is used at the provider's actual cost.",
+        "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance expires and is only used once your plan's credits run out.",
       load: "Top-up (USD, before tax)",
-      credited: "Credited to your AI balance",
-      range: "USD {from} to {to}",
-      rangeLast: "USD {from} or more",
-      share: "{pct}% of the amount",
-      note: "The bigger the top-up, the lower the margin and the more real credit for your operation.",
+      credited: "You get",
+      count: "{count} credits",
+      note: "For reference, an AI reply in a chat uses about 2 credits and a minute of a call with the AI, about 100.",
     },
     table: {
       title: "What each plan includes, with no fine print",
@@ -343,7 +341,7 @@ export const en: LandingText = {
       concept: "Item",
       price: "Monthly price",
       trial: "Free trial",
-      trialDays: "{days} days",
+      trialDays: "{days} days, with {count} AI credits",
       noTrial: "No trial",
       users: "Users included",
       usersCount: "{count} users",

@@ -14,7 +14,7 @@ from app.domains.billing.catalog import (
     PLAN_CATALOG,
     get_public_plans_catalog,
 )
-from app.domains.billing.service import CREDIT_MINIMUM_CENTS, CREDIT_TIERS, KNOWLEDGE_LIMIT_KEYS
+from app.domains.billing.service import CREDIT_MINIMUM_CENTS, KNOWLEDGE_LIMIT_KEYS
 from app.main import app
 
 
@@ -29,7 +29,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert basic.channels_scope == "meta"
     assert basic.whatsapp_calls is False
     assert basic.forecasts is False
-    assert basic.ai_usage_cap_usd_cents == 500
+    assert basic.ai_usage_cap_usd_cents == 200
     assert (basic.knowledge.documents, basic.knowledge.mb, basic.knowledge.minutes) == (50, 200, 60)
 
     pro = by_slug["pro"]
@@ -39,7 +39,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert pro.channels_scope == "all"
     assert pro.whatsapp_calls is False
     assert pro.forecasts is True
-    assert pro.ai_usage_cap_usd_cents == 1500
+    assert pro.ai_usage_cap_usd_cents == 600
     assert (pro.knowledge.documents, pro.knowledge.mb, pro.knowledge.minutes) == (300, 1024, 300)
 
     max_plan = by_slug["max"]
@@ -49,7 +49,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert max_plan.channels_scope == "all"
     assert max_plan.whatsapp_calls is True
     assert max_plan.forecasts is True
-    assert max_plan.ai_usage_cap_usd_cents == 4000
+    assert max_plan.ai_usage_cap_usd_cents == 1500
     assert (max_plan.knowledge.documents, max_plan.knowledge.mb, max_plan.knowledge.minutes) == (
         1000,
         3072,
@@ -88,7 +88,12 @@ async def test_public_plans_endpoint_is_anonymous_and_returns_catalog() -> None:
     body = resp.json()
     assert [p["slug"] for p in body["plans"]] == ["basic", "pro", "max"]
     assert body["ai_credits"]["minimum_usd"] == CREDIT_MINIMUM_CENTS / 100
-    assert len(body["ai_credits"]["tiers"]) == len(CREDIT_TIERS)
+    credits = body["ai_credits"]
+    assert (credits["per_usd_paid"], credits["per_ai_usd"], credits["trial"]) == (1000, 2000, 2000)
+    # The descriptions Polar shows say the same credits as the caps.
+    for plan in body["plans"]:
+        included = plan["ai_usage_cap_usd_cents"] * credits["per_ai_usd"] // 100
+        assert f"{included:,} créditos".replace(",", ".") in plan["description"]
     assert body["extra_user"]["currency"] == "USD"
 
 

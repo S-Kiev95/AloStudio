@@ -30,9 +30,9 @@ El script [`ops/polar/sync_polar_products.py`](../../ops/polar/sync_polar_produc
 
 | Producto | Precio | Prueba gratis | Metadata clave que carga el script |
 |---|---|---|---|
-| **Basic** | USD 10/mes | 30 días | `kind=plan`, `plan=basic`, `channels=meta`, `whatsapp_calls=false`, `forecasts=false`, `usage_cap_usd_cents=500`, `included_users=5`, `knowledge_documents=50`, `knowledge_mb=200`, `knowledge_minutes=60` |
-| **Pro** | USD 25/mes | 30 días | `kind=plan`, `plan=pro`, `channels=all`, `whatsapp_calls=false`, `forecasts=true`, `usage_cap_usd_cents=1500`, `included_users=5`, `knowledge_documents=300`, `knowledge_mb=1024`, `knowledge_minutes=300` |
-| **Max** | USD 50/mes | Sin prueba | `kind=plan`, `plan=max`, `channels=all`, `whatsapp_calls=true`, `forecasts=true`, `usage_cap_usd_cents=4000`, `included_users=5`, `knowledge_documents=1000`, `knowledge_mb=3072`, `knowledge_minutes=600` |
+| **Basic** | USD 10/mes | 30 días | `kind=plan`, `plan=basic`, `channels=meta`, `whatsapp_calls=false`, `forecasts=false`, `usage_cap_usd_cents=200`, `included_users=5`, `knowledge_documents=50`, `knowledge_mb=200`, `knowledge_minutes=60` |
+| **Pro** | USD 25/mes | 30 días | `kind=plan`, `plan=pro`, `channels=all`, `whatsapp_calls=false`, `forecasts=true`, `usage_cap_usd_cents=600`, `included_users=5`, `knowledge_documents=300`, `knowledge_mb=1024`, `knowledge_minutes=300` |
+| **Max** | USD 50/mes | Sin prueba | `kind=plan`, `plan=max`, `channels=all`, `whatsapp_calls=true`, `forecasts=true`, `usage_cap_usd_cents=1500`, `included_users=5`, `knowledge_documents=1000`, `knowledge_mb=3072`, `knowledge_minutes=600` |
 | **Créditos de IA** | Monto libre desde USD 5 (sugerido USD 20, pago único) | — | `kind=ai_credits` |
 | **Usuario extra** | Por unidad / mes (`unit_based`) | — | `kind=extra_user`, `included_users_base=5` (solo se crea si pasás `--extra-user-price-usd`) |
 
@@ -112,13 +112,13 @@ Antes de abrir el registro público a clientes, hacé una prueba real punta a pu
 2. Verificá que aparezca la pantalla **Elegí un plan** mostrando **Basic (USD 10/mes, 30 días gratis)**, **Pro (USD 25/mes, 30 días gratis)** y **Max (USD 50/mes, sin prueba)** — y que **no** aparezca `Usuario extra` ni `Créditos de IA` como plan.
 3. **Prueba de suscripción con prueba gratis (USD 0 hoy):**
    - Elegí **Basic** y completá el checkout de Polar con tu tarjeta real (cobra USD 0 hoy por los 30 días de prueba).
-   - Al volver a `/accounts/<id>/settings/billing?checkout_id=...`, confirmá en pocos segundos que la cuenta pasa a **En prueba gratis**, se abre el panel y aparece la barra de consumo de IA de USD 5.
+   - Al volver a `/accounts/<id>/settings/billing?checkout_id=...`, confirmá en pocos segundos que la cuenta pasa a **En prueba gratis**, se abre el panel y aparece la barra de consumo de IA de 2.000 créditos (los de la prueba gratis).
    - Verificá en Polar → **Webhooks → Deliveries** que `subscription.created` / `subscription.active` devolvieron HTTP `202`.
    - Verificá en **Ajustes → Base de conocimiento** que aparezcan los topes del plan Basic (`50 documentos`, `200 MB`, `60 min`).
 4. **Prueba de compra real chica + reembolso (USD 5 en Créditos de IA):**
    - Desde la misma cuenta, en **Ajustes → Facturación → Créditos de IA**, ingresá **USD 5** (el mínimo real) y tocá **Cargar créditos**.
    - Pagá los USD 5 con tu tarjeta real en Polar producción.
-   - Al volver, confirmá que el webhook `order.paid` devolvió HTTP `202` y que tu saldo acreditado figura en **USD 2,50** (tramo del 50 %).
+   - Al volver, confirmá que el webhook `order.paid` devolvió HTTP `202` y que tu saldo acreditado figura en **5.000 créditos**.
    - Ahora entrá a **Polar producción → Sales → Orders**, abrí esa orden de USD 5 y tocá **Refund** (reembolso completo).
    - Confirmá en Polar → **Webhooks** que llegó `order.refunded` con HTTP `202` y que en AloStudio la carga quedó marcada como **reembolsada** y el saldo volvió a **USD 0,00**.
 5. **Cerrar la suscripción de prueba:**

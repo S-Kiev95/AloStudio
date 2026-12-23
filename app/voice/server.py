@@ -84,6 +84,8 @@ class CallSpec(BaseModel):
     # From the website's chat (F22), and how long it may last.
     web: bool = False
     max_seconds: int | None = Field(default=None, ge=1, le=3600)
+    # USD of AI the account has left: the call ends before using it up.
+    max_usd: float | None = Field(default=None, ge=0)
 
 
 class AgentAnswer(BaseModel):
@@ -119,6 +121,7 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
         helper=spec.helper,
         web=spec.web,
         max_seconds=spec.max_seconds,
+        max_usd=spec.max_usd,
         on_done=lambda: _calls.pop(spec.provider_call_id, None),
     )
     _calls[spec.provider_call_id] = call

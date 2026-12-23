@@ -238,6 +238,19 @@ async def _inside_hours(session: AsyncSession, inbox_id: int, now: datetime) -> 
     )
 
 
+# Under about a minute of AI (USD 0.05 with Gemini) a call would end
+# before it is any use.
+LEAST_CALL_USD = Decimal("0.05")
+
+
+async def affordable(session: AsyncSession, account_id: int) -> bool:
+    """Whether the account has AI left for a call."""
+    from app.domains.usage.limits import ai_money_left
+
+    left = await ai_money_left(session, account_id)
+    return left is None or left >= LEAST_CALL_USD
+
+
 # What the AI does with a ringing call.
 _NOW = "now"  # takes it at once: it never rings for the people
 _AFTER_WAIT = "after_wait"  # rings for the people first; takes it if nobody does
@@ -255,10 +268,7 @@ async def _plan(session: AsyncSession, call: Call, row: CallInboxSettings | None
         return None
     if row.ai_mode == AI_MODE_AFTER_HOURS and await _inside_hours(session, call.inbox_id, _now()):
         return None
-    from app.domains.usage.limits import limit_reached
-    from app.domains.usage.models import KIND_AI
-
-    if await limit_reached(session, call.account_id, KIND_AI):
+    if not await affordable(session, call.account_id):
         return None
     if row.ai_mode == AI_MODE_NO_ANSWER:
         return _AFTER_WAIT
@@ -445,11 +455,13 @@ async def call_spec(
     """What the voice process needs to take a call (``CallSpec`` there)."""
     from app.domains.complaints.service import taking
     from app.domains.knowledge.service import any_for_customer
+    from app.domains.usage.limits import ai_money_left
 
     knowledge = await any_for_customer(
         session, call.account_id, call.contact_id, base_ids=base_ids(row)
     )
     complaints = await taking(session, call.account_id)
+    money = await ai_money_left(session, call.account_id)
     briefing = await build_instructions(
         session, call, row, knowledge=knowledge, complaints=complaints
     )
@@ -472,6 +484,7 @@ async def call_spec(
         "model": get_settings().voice_ai_model,
         "web": call.provider == PROVIDER_WEB,
         "max_seconds": max_seconds,
+        "max_usd": float(money) if money is not None else None,
     }
 
 

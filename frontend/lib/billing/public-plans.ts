@@ -3,7 +3,7 @@
  * endpoint `GET /api/v1/billing/plans/public` (`app/domains/billing/catalog.py`).
  *
  * Plan prices, included users, AI spend caps, knowledge-base caps and AI credit
- * tiers are never duplicated in frontend constants.
+ * prices are never duplicated in frontend constants.
  */
 
 export type KnowledgeLimits = {
@@ -39,16 +39,16 @@ export type PublicExtraUser = {
   note: string;
 };
 
-export type PublicCreditTier = {
-  from_usd: number;
-  share: number;
-};
-
 export type PublicAiCredits = {
   minimum_usd: number;
   currency: string;
   expires: boolean;
-  tiers: PublicCreditTier[];
+  /** Credits USD 1 buys. */
+  per_usd_paid: number;
+  /** Credits in USD 1 of a plan's AI cap. */
+  per_ai_usd: number;
+  /** Credits a free trial includes. */
+  trial: number;
 };
 
 export type PublicPlansCatalog = {

@@ -178,7 +178,7 @@ En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Antigravity o Copilo
 
 ## Facturación y planes
 pantallas: ajustes_facturacion
-En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago.
+En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago. La IA se cuenta en créditos: cada plan trae una cantidad por mes (4.000 en Basic, 12.000 en Pro y 30.000 en Max; 2.000 durante la prueba gratis) y se pueden cargar más desde USD 5 (cada USD son 1.000 créditos, no vencen). Una respuesta de la IA en el chat gasta unos 2 créditos y un minuto de llamada con la IA, unos 100. Si se terminan durante una llamada, la IA se despide y corta.
 
 ## Cambiar de cuenta y de tema
 pantallas: inicio

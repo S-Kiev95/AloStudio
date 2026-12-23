@@ -20,13 +20,17 @@ from typing import Any, Literal
 
 from app.domains.billing.schemas import (
     AiCreditsDTO,
-    CreditTierDTO,
     ExtraUserDTO,
     KnowledgeLimitsDTO,
     PlanCatalogItemDTO,
     PublicPlansCatalogResponse,
 )
-from app.domains.billing.service import CREDIT_MINIMUM_CENTS, CREDIT_TIERS
+from app.domains.billing.service import (
+    CREDIT_MINIMUM_CENTS,
+    CREDIT_SHARE,
+    CREDITS_PER_AI_USD,
+    TRIAL_CAP,
+)
 
 # ---------------------------------------------------------------------------
 # Extra user pricing (configurable in one place)
@@ -158,7 +162,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         description=(
             "Bandeja unificada y publicación para las redes de Meta (WhatsApp, "
             "Instagram, Facebook y Threads), además de correo, chat web y API. "
-            "Incluye 5 usuarios, CRM, IA con tope mensual de USD 5 y Base de conocimiento."
+            "Incluye 5 usuarios, CRM, 4.000 créditos de IA por mes (2.000 durante la prueba) y Base de conocimiento."
         ),
         price_usd_cents=1000,
         trial_days=30,
@@ -166,7 +170,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         channels_scope="meta",
         whatsapp_calls=False,
         forecasts=False,
-        ai_usage_cap_usd_cents=500,
+        ai_usage_cap_usd_cents=200,
         knowledge=KnowledgeLimitsSpec(documents=50, mb=200, minutes=60),
     ),
     PlanSpec(
@@ -176,7 +180,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         description=(
             "Todo lo de Basic más el resto de los canales y redes (Telegram, SMS, "
             "YouTube, TikTok, LinkedIn, X, Discord y Slack), predicciones con ML, "
-            "tope mensual de IA de USD 15 y mayor Base de conocimiento."
+            "12.000 créditos de IA por mes (2.000 durante la prueba) y mayor Base de conocimiento."
         ),
         price_usd_cents=2500,
         trial_days=30,
@@ -184,7 +188,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         channels_scope="all",
         whatsapp_calls=False,
         forecasts=True,
-        ai_usage_cap_usd_cents=1500,
+        ai_usage_cap_usd_cents=600,
         knowledge=KnowledgeLimitsSpec(documents=300, mb=1024, minutes=300),
         highlighted=True,
     ),
@@ -194,8 +198,8 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         tagline="Operación completa con llamadas de WhatsApp e IA de voz",
         description=(
             "Todo lo de Pro más llamadas de WhatsApp desde el navegador (con "
-            "atención por IA de voz, grabación y resumen), tope mensual de IA "
-            "de USD 40 y la mayor Base de conocimiento."
+            "atención por IA de voz, grabación y resumen), 30.000 créditos "
+            "de IA por mes y la mayor Base de conocimiento."
         ),
         price_usd_cents=5000,
         trial_days=None,
@@ -203,7 +207,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         channels_scope="all",
         whatsapp_calls=True,
         forecasts=True,
-        ai_usage_cap_usd_cents=4000,
+        ai_usage_cap_usd_cents=1500,
         knowledge=KnowledgeLimitsSpec(documents=1000, mb=3072, minutes=600),
     ),
 )
@@ -211,8 +215,8 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
 AI_CREDITS_PRODUCT: dict[str, Any] = {
     "name": "Créditos de IA",
     "description": (
-        "Saldo prepago de IA para seguir operando cuando se completa el tope mensual "
-        "del plan. Monto libre desde USD 5, sin vencimiento."
+        "Saldo prepago de IA para seguir operando cuando se terminan los créditos "
+        "del plan. Cada USD son 1.000 créditos. Monto libre desde USD 5, sin vencimiento."
     ),
     "minimum_amount_cents": CREDIT_MINIMUM_CENTS,
     "preset_amount_cents": 2000,
@@ -250,11 +254,6 @@ def resolve_extra_user_price_cents() -> int | None:
 def get_public_plans_catalog() -> PublicPlansCatalogResponse:
     """Build the read-only public plans catalog DTO."""
     extra_cents = resolve_extra_user_price_cents()
-    # Expose tiers from lowest to highest for readability on the pricing page.
-    tiers = [
-        CreditTierDTO(from_usd=cents / 100, share=float(share))
-        for cents, share in sorted(CREDIT_TIERS, key=lambda item: item[0])
-    ]
     return PublicPlansCatalogResponse(
         currency="USD",
         plans=[plan.to_dto() for plan in PLAN_CATALOG],
@@ -272,7 +271,9 @@ def get_public_plans_catalog() -> PublicPlansCatalogResponse:
             minimum_usd=CREDIT_MINIMUM_CENTS / 100,
             currency="USD",
             expires=False,
-            tiers=tiers,
+            per_usd_paid=int(CREDITS_PER_AI_USD * CREDIT_SHARE),
+            per_ai_usd=CREDITS_PER_AI_USD,
+            trial=int(TRIAL_CAP * CREDITS_PER_AI_USD),
         ),
         common_features=list(COMMON_PLAN_FEATURES),
     )

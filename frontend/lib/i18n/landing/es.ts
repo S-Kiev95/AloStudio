@@ -270,7 +270,7 @@ export const es = {
       },
       {
         q: "¿Cómo se cobran la IA y los mensajes de WhatsApp?",
-        a: "Cada plan trae un tope mensual de consumo de IA (USD 5 en Basic, USD 15 en Pro y USD 40 en Max). Si necesitás más, cargás créditos de IA desde USD 5 que no vencen. Los envíos de plantillas de WhatsApp te los factura Meta directo en tu cuenta de WhatsApp Business; AloStudio nunca te los vuelve a cobrar y te muestra el gasto estimado en la pantalla de Gastos.",
+        a: "Cada plan trae créditos de IA todos los meses (4.000 en Basic, 12.000 en Pro y 30.000 en Max; 2.000 durante la prueba gratis). Si necesitás más, cargás créditos de IA desde USD 5 que no vencen. Los envíos de plantillas de WhatsApp te los factura Meta directo en tu cuenta de WhatsApp Business; AloStudio nunca te los vuelve a cobrar y te muestra el gasto estimado en la pantalla de Gastos.",
       },
       {
         q: "¿Puedo conectar Claude, ChatGPT u otro asistente a mi cuenta?",
@@ -293,7 +293,7 @@ export const es = {
     allChannels:
       "Todos los canales y redes (Meta, correo, chat web, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord y Slack)",
     users: "{count} usuarios incluidos (administradores y operadores)",
-    aiCap: "Tope mensual de IA de {amount} + recarga de créditos sin vencimiento",
+    aiCap: "{count} créditos de IA por mes + recarga sin vencimiento",
     knowledge:
       "Base de conocimiento: {documents} documentos · {storage} · {minutes} min/mes de audio y video",
     forecasts:
@@ -306,7 +306,7 @@ export const es = {
     extraUserAsk: "Usuarios extra: a consultar",
     popular: "Más elegido",
     perMonth: "/ mes",
-    trial: "{days} días de prueba gratis",
+    trial: "{days} días de prueba gratis con {count} créditos de IA",
     noTrial: "Sin prueba gratis",
     choose: "Elegís el plan {plan} al ingresar al panel.",
   },
@@ -337,15 +337,13 @@ export const es = {
     },
     credits: {
       title: "Créditos de IA prepagos",
-      text: "Si un mes superás el tope de IA incluido en tu plan, podés cargar saldo libre desde {amount} directo desde Ajustes → Facturación. El saldo no vence y se descuenta al costo real del proveedor.",
+      text: "Si un mes superás el tope de IA incluido en tu plan, podés cargar saldo libre desde {amount} directo desde Ajustes → Facturación. El saldo no vence y se usa recién cuando se terminan los créditos del plan.",
       textExpires:
-        "Si un mes superás el tope de IA incluido en tu plan, podés cargar saldo libre desde {amount} directo desde Ajustes → Facturación. El saldo tiene vencimiento y se descuenta al costo real del proveedor.",
+        "Si un mes superás el tope de IA incluido en tu plan, podés cargar saldo libre desde {amount} directo desde Ajustes → Facturación. El saldo tiene vencimiento y se usa recién cuando se terminan los créditos del plan.",
       load: "Carga (USD, sin impuestos)",
-      credited: "Se acredita en saldo de IA",
-      range: "USD {from} a {to}",
-      rangeLast: "USD {from} o más",
-      share: "{pct} % del monto cargado",
-      note: "A mayor carga, menor margen y más crédito real para tu operación.",
+      credited: "Recibís",
+      count: "{count} créditos",
+      note: "Como referencia, una respuesta de la IA en el chat gasta unos 2 créditos y un minuto de llamada con la IA, unos 100.",
     },
     table: {
       title: "Qué incluye cada plan, sin letra chica",
@@ -353,7 +351,7 @@ export const es = {
       concept: "Concepto",
       price: "Precio mensual",
       trial: "Prueba gratis",
-      trialDays: "{days} días",
+      trialDays: "{days} días, con {count} créditos de IA",
       noTrial: "Sin prueba",
       users: "Usuarios incluidos",
       usersCount: "{count} usuarios",

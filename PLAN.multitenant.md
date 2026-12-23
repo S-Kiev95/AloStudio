@@ -299,7 +299,7 @@ Todos recurrentes mensuales, en USD, precio fijo.
 |---|---|---|---|---|---|
 | Basic | USD 10/mes | 30 días | Redes de Meta (Facebook, Instagram, WhatsApp, Messenger) | `552e7618-e08e-47e6-995b-8049bc827722` | `e139fc26-37a0-49a7-a3e4-661af6c4c7a5` |
 | Pro | USD 25/mes | 30 días | Basic + resto de las redes | `cb6b25c0-813f-486c-80b7-5d19341f09dd` | `1aed31d0-33e4-4d8b-8e6e-6377db37fbda` |
-| Max | USD 50/mes | sin prueba | Pro + llamadas de WhatsApp; tope de consumo USD 40/mes | `ab94ac2c-ab4f-4004-a184-f81ec4aee352` | `839dbfc0-5502-4f4c-8599-6be2cc96b54e` |
+| Max | USD 50/mes | sin prueba | Pro + llamadas de WhatsApp; 30.000 créditos de IA por mes | `ab94ac2c-ab4f-4004-a184-f81ec4aee352` | `839dbfc0-5502-4f4c-8599-6be2cc96b54e` |
 
 - Metadata de cada producto (para leer el plan sin depender del nombre):
   `plan` (`basic` / `pro` / `max`), `channels` (`meta` / `all`),
@@ -349,7 +349,8 @@ cantidad de usuarios y cada usuario extra se cobra aparte, por mes.
 
 Decisiones del dueño: correo, chat web y API vienen en todos los planes;
 (2026-11-16, con los créditos: el tope pasa a ser solo de IA, ver abajo);
-el tope suma IA y WhatsApp; Basic USD 5, Pro USD 15, Max USD 40.
+el tope suma IA y WhatsApp; Basic USD 5, Pro USD 15, Max USD 40 (desde el 2026-12-23: USD 2, 6 y 15, en
+créditos; ver «Créditos de IA»).
 
 - **De dónde salen:** la metadata del producto de Polar se copia en
   `account_subscriptions.plan_features` (migración `8f4d2b6a1c3e`) con
@@ -428,6 +429,25 @@ El checkout de Polar no funciona dentro del navegador de la app de Claude
 (error de React de la página de Polar); en Chrome sí.
 
 ### Créditos de IA (decidido y hecho 2026-11-16)
+
+**Cambio del 2026-12-23 (dueño): precio único y todo en créditos.**
+
+- USD 1 pagado = 1.000 créditos. La mitad paga la IA y la otra mitad es
+  nuestro margen, sin importar el monto: 2.000 créditos = USD 1 de costo real
+  de IA. Reemplaza los tramos de 50 / 35 / 25 % de más abajo.
+- IA incluida por mes: Basic 4.000 créditos (USD 2 de costo), Pro 12.000
+  (USD 6), Max 30.000 (USD 15). Antes USD 5 / 15 / 40.
+- La prueba gratis incluye 2.000 créditos (USD 1), en Basic y en Pro.
+- La base sigue guardando todo en USD al costo; los créditos son solo cómo
+  se muestra (`CREDITS_PER_AI_USD` en `billing/service.py`, que la API manda
+  al panel). Las cargas viejas conservan su saldo. Una instalación de una
+  sola cuenta (CTC) sigue viendo dólares: paga ella a su proveedor.
+- Una llamada con la IA se corta sola antes de gastar lo que queda (tope del
+  plan más créditos, o el tope del admin): el servicio de voz mira el gasto
+  cada segundo y la IA se despide. Con menos de USD 0,05 no atiende. Cada
+  llamada mira el saldo al empezar: varias a la vez pueden pasarse un poco.
+- Medido en staging: respuesta del chat ≈ 2 créditos, minuto de voz con
+  Gemini ≈ 100.
 
 Para cuando el tope del plan no alcanza: el cliente carga saldo y la IA
 sigue andando después del tope.

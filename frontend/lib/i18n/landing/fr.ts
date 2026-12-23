@@ -263,7 +263,7 @@ export const fr: LandingText = {
       },
       {
         q: "Comment sont facturés l'IA et les messages WhatsApp ?",
-        a: "Chaque offre comprend un plafond mensuel de consommation d'IA (USD 5 pour Basic, USD 15 pour Pro et USD 40 pour Max). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Meta vous facture directement les envois de modèles WhatsApp sur votre compte WhatsApp Business ; AloStudio ne vous les refacture jamais et affiche la dépense estimée dans l'écran Dépenses.",
+        a: "Chaque offre comprend des crédits d'IA chaque mois (4 000 pour Basic, 12 000 pour Pro et 30 000 pour Max ; 2 000 pendant l'essai gratuit). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Meta vous facture directement les envois de modèles WhatsApp sur votre compte WhatsApp Business ; AloStudio ne vous les refacture jamais et affiche la dépense estimée dans l'écran Dépenses.",
       },
       {
         q: "Puis-je connecter Claude, ChatGPT ou un autre assistant à mon compte ?",
@@ -286,7 +286,7 @@ export const fr: LandingText = {
     allChannels:
       "Tous les canaux et réseaux (Meta, e-mail, chat web, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord et Slack)",
     users: "{count} utilisateurs inclus (administrateurs et agents)",
-    aiCap: "Plafond mensuel d'IA de {amount} + recharge de crédits sans expiration",
+    aiCap: "{count} crédits d'IA par mois + recharge sans expiration",
     knowledge:
       "Base de connaissances : {documents} documents · {storage} · {minutes} min/mois d'audio et de vidéo",
     forecasts:
@@ -299,7 +299,7 @@ export const fr: LandingText = {
     extraUserAsk: "Utilisateurs supplémentaires : nous consulter",
     popular: "Le plus choisi",
     perMonth: "/ mois",
-    trial: "{days} jours d'essai gratuit",
+    trial: "{days} jours d'essai gratuit avec {count} crédits d'IA",
     noTrial: "Sans essai gratuit",
     choose: "Vous choisissez l'offre {plan} en entrant dans le panneau.",
   },
@@ -330,15 +330,13 @@ export const fr: LandingText = {
     },
     credits: {
       title: "Crédits d'IA prépayés",
-      text: "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde n'expire pas et est débité au coût réel du fournisseur.",
+      text: "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde n'expire pas et n'est utilisé qu'une fois les crédits de l'offre épuisés.",
       textExpires:
-        "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde a une date d'expiration et est débité au coût réel du fournisseur.",
+        "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde a une date d'expiration et n'est utilisé qu'une fois les crédits de l'offre épuisés.",
       load: "Recharge (USD, hors taxes)",
-      credited: "Crédité sur le solde d'IA",
-      range: "USD {from} à {to}",
-      rangeLast: "USD {from} ou plus",
-      share: "{pct} % du montant rechargé",
-      note: "Plus la recharge est élevée, plus la marge baisse et plus vous obtenez de crédit réel.",
+      credited: "Vous recevez",
+      count: "{count} crédits",
+      note: "À titre indicatif, une réponse de l'IA dans le chat consomme environ 2 crédits et une minute d'appel avec l'IA, environ 100.",
     },
     table: {
       title: "Ce qu'inclut chaque offre, sans petits caractères",
@@ -346,7 +344,7 @@ export const fr: LandingText = {
       concept: "Élément",
       price: "Prix mensuel",
       trial: "Essai gratuit",
-      trialDays: "{days} jours",
+      trialDays: "{days} jours, avec {count} crédits d'IA",
       noTrial: "Sans essai",
       users: "Utilisateurs inclus",
       usersCount: "{count} utilisateurs",

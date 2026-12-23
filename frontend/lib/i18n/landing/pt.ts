@@ -263,7 +263,7 @@ export const pt: LandingText = {
       },
       {
         q: "Como são cobradas a IA e as mensagens do WhatsApp?",
-        a: "Cada plano traz um limite mensal de consumo de IA (USD 5 no Basic, USD 15 no Pro e USD 40 no Max). Se precisar de mais, você adiciona créditos de IA a partir de USD 5, que não vencem. Os envios de modelos do WhatsApp são faturados pela Meta diretamente na sua conta do WhatsApp Business; o AloStudio nunca cobra por eles de novo e mostra o gasto estimado na tela de Gastos.",
+        a: "Cada plano traz créditos de IA todos os meses (4.000 no Basic, 12.000 no Pro e 30.000 no Max; 2.000 durante o teste grátis). Se precisar de mais, você adiciona créditos de IA a partir de USD 5, que não vencem. Os envios de modelos do WhatsApp são faturados pela Meta diretamente na sua conta do WhatsApp Business; o AloStudio nunca cobra por eles de novo e mostra o gasto estimado na tela de Gastos.",
       },
       {
         q: "Posso conectar o Claude, o ChatGPT ou outro assistente à minha conta?",
@@ -286,7 +286,7 @@ export const pt: LandingText = {
     allChannels:
       "Todos os canais e redes (Meta, e-mail, chat web, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord e Slack)",
     users: "{count} usuários incluídos (administradores e atendentes)",
-    aiCap: "Limite mensal de IA de {amount} + recarga de créditos sem vencimento",
+    aiCap: "{count} créditos de IA por mês + recarga sem vencimento",
     knowledge:
       "Base de conhecimento: {documents} documentos · {storage} · {minutes} min/mês de áudio e vídeo",
     forecasts: "Previsões com ML (demanda, gastos e desempenho de publicações)",
@@ -298,7 +298,7 @@ export const pt: LandingText = {
     extraUserAsk: "Usuários extras: sob consulta",
     popular: "Mais escolhido",
     perMonth: "/ mês",
-    trial: "{days} dias de teste grátis",
+    trial: "{days} dias de teste grátis com {count} créditos de IA",
     noTrial: "Sem teste grátis",
     choose: "Você escolhe o plano {plan} ao entrar no painel.",
   },
@@ -329,15 +329,13 @@ export const pt: LandingText = {
     },
     credits: {
       title: "Créditos de IA pré-pagos",
-      text: "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo não vence e é descontado pelo custo real do provedor.",
+      text: "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo não vence e só é usado quando acabam os créditos do plano.",
       textExpires:
-        "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo tem vencimento e é descontado pelo custo real do provedor.",
+        "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo tem vencimento e só é usado quando acabam os créditos do plano.",
       load: "Recarga (USD, sem impostos)",
-      credited: "Creditado no saldo de IA",
-      range: "USD {from} a {to}",
-      rangeLast: "USD {from} ou mais",
-      share: "{pct}% do valor recarregado",
-      note: "Quanto maior a recarga, menor a margem e mais crédito real para sua operação.",
+      credited: "Você recebe",
+      count: "{count} créditos",
+      note: "Como referência, uma resposta da IA no chat gasta cerca de 2 créditos e um minuto de chamada com a IA, cerca de 100.",
     },
     table: {
       title: "O que cada plano inclui, sem letras miúdas",
@@ -345,7 +343,7 @@ export const pt: LandingText = {
       concept: "Item",
       price: "Preço mensal",
       trial: "Teste grátis",
-      trialDays: "{days} dias",
+      trialDays: "{days} dias, com {count} créditos de IA",
       noTrial: "Sem teste",
       users: "Usuários incluídos",
       usersCount: "{count} usuários",

@@ -540,3 +540,26 @@ async def test_a_call_with_a_time_limit_says_goodbye_and_ends(
     assert time.monotonic() - started < 12
     assert "ai_hangup" in phone.backend.names()
     assert 5 <= phone.backend.got("ai_call_over")["usage"]["audio_seconds"] <= 8
+
+
+async def test_a_call_ends_before_using_up_the_accounts_ai_money(
+    phone: Phone, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(bot, "WRAP_UP_SECONDS", 2.0)
+    monkeypatch.setattr(bot, "WRAP_UP_USD", 0.0005)
+    told: list[str] = []
+
+    async def script(muse: Muse) -> None:
+        await muse.says("Hola, CTC Salto.")
+        while True:
+            event = json.dumps(await muse.next("conversation.item.create"), ensure_ascii=False)
+            if "Se termina el tiempo" in event:
+                told.append(event)
+                return
+
+    started = time.monotonic()
+    # USD 0.02 a minute: about four seconds, and the goodbye.
+    await phone.ring(script, web=True, max_seconds=60, max_usd=0.0018)
+    assert len(told) == 1
+    assert time.monotonic() - started < 15
+    assert "ai_hangup" in phone.backend.names()

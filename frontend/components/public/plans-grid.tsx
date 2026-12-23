@@ -33,11 +33,13 @@ type PlansGridProps = {
 
 function PlanHighlights({
   plan,
+  creditsPerUsd,
   mode,
   locale,
   text: { plans: text },
 }: {
   plan: PublicPlanItem;
+  creditsPerUsd: number;
   mode: "summary" | "full";
   locale: Locale;
   text: LandingText;
@@ -62,7 +64,7 @@ function PlanHighlights({
     {
       icon: Sparkles,
       text: fill(text.aiCap, {
-        amount: formatUsdFromCents(plan.ai_usage_cap_usd_cents, tag),
+        count: formatCount((plan.ai_usage_cap_usd_cents / 100) * creditsPerUsd, tag),
       }),
       accent: true,
     },
@@ -183,14 +185,23 @@ export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridPro
                 </div>
                 <p className="mt-1.5 text-xs text-fg-muted">
                   {plan.trial_days
-                    ? fill(text.plans.trial, { days: plan.trial_days })
+                    ? fill(text.plans.trial, {
+                        days: plan.trial_days,
+                        count: formatCount(catalog.ai_credits.trial, tag),
+                      })
                     : text.plans.noTrial}
                   {" · "}
                   {extraPriceLabel}
                 </p>
               </div>
 
-              <PlanHighlights plan={plan} mode={mode} locale={locale} text={text} />
+              <PlanHighlights
+                plan={plan}
+                creditsPerUsd={catalog.ai_credits.per_ai_usd}
+                mode={mode}
+                locale={locale}
+                text={text}
+              />
             </div>
 
             <div className="mt-6 pt-4">

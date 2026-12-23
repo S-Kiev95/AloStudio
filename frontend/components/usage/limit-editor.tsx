@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useAiCredits } from "@/components/billing/use-ai-credits";
 import { Button } from "@/components/ui/button";
 import { UsageMeter } from "@/components/ui/chart-primitives";
 import { Input } from "@/components/ui/input";
@@ -28,10 +29,13 @@ export function LimitEditor({
   const t = useT();
   const tag = useIntlTag();
   const save = useSetUsageLimit(accountId);
+  const aiCredits = useAiCredits(accountId);
+  const credits = kind === "ai" ? aiCredits : null;
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const money = (n: number) =>
+    credits?.format(n) ??
     new Intl.NumberFormat(tag, {
       style: "currency",
       currency,
@@ -55,7 +59,11 @@ export function LimitEditor({
   const cap = limit?.monthly_limit ?? null;
   const percent = Math.min(limit?.percent ?? 0, 100);
   const hint =
-    kind === "whatsapp" ? t("usage.limitHintWhatsapp") : t("usage.limitHintAi");
+    kind === "whatsapp"
+      ? t("usage.limitHintWhatsapp")
+      : credits
+        ? t("usage.limitHintAiCredits")
+        : t("usage.limitHintAi");
   const tone = limit?.reached ? "danger" : percent >= 80 ? "warn" : "ok";
 
   return (
@@ -72,7 +80,7 @@ export function LimitEditor({
             className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              void submit(Number(value.replace(",", ".")));
+              void submit(Number(value.replace(",", ".")) / (credits?.perUsd ?? 1));
             }}
           >
             <Input
@@ -83,7 +91,7 @@ export function LimitEditor({
               onChange={(e) => setValue(e.target.value)}
               autoFocus
             />
-            <span className="text-xs text-fg-muted">{currency}</span>
+            <span className="text-xs text-fg-muted">{credits ? t("billing.credits.unit") : currency}</span>
             <Button type="submit" size="sm" loading={save.isPending}>
               {t("usage.limitSave")}
             </Button>
@@ -112,7 +120,7 @@ export function LimitEditor({
               variant="secondary"
               size="sm"
               onClick={() => {
-                setValue(cap === null ? "" : String(cap));
+                setValue(cap === null ? "" : String(cap * (credits?.perUsd ?? 1)));
                 setEditing(true);
               }}
             >

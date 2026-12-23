@@ -436,15 +436,52 @@ async def test_the_plan_cap_is_ai_only_and_credit_extends_it(multitenant, client
     assert await limit_reached(db_session, account_id, "ai")
 
 
-def test_credit_tiers():
+async def test_a_free_trial_includes_less_ai(multitenant, client, db_session):
+    from app.domains.billing.service import plan_usage_cap
+
+    owner, _ = await _owner(db_session, "-trialcap")
+    account_id = owner.account.id
+    await _with_plan(db_session, account_id, BASIC)
+    assert await plan_usage_cap(db_session, account_id) == Decimal("5.00")
+    await _set_status(db_session, account_id, "trialing")
+    assert await plan_usage_cap(db_session, account_id) == Decimal("1.00")
+    # A plan with less than that keeps its own cap.
+    await _with_plan(db_session, account_id, {**BASIC, "usage_cap_usd_cents": 50})
+    await _set_status(db_session, account_id, "trialing")
+    assert await plan_usage_cap(db_session, account_id) == Decimal("0.50")
+
+
+async def test_the_ai_money_left_adds_plan_and_credit_under_the_admins_cap(
+    multitenant, client, db_session
+):
+    from datetime import UTC, datetime, timedelta
+
+    from app.domains.calls.voice import affordable
+    from app.domains.usage.limits import ai_money_left, set_limit
+
+    owner, _ = await _owner(db_session, "-left")
+    account_id = owner.account.id
+    await _with_plan(db_session, account_id, BASIC)  # USD 5 of AI
+    await _credit(client, account_id, "ord_left", 2000, datetime.now(UTC) - timedelta(minutes=5))
+    await _spend_ai(db_session, account_id, "2", "ai-left-1")
+    assert await ai_money_left(db_session, account_id) == Decimal("13")  # 3 + 10
+    await set_limit(db_session, account_id, "ai", 6)
+    assert await ai_money_left(db_session, account_id) == Decimal("4")
+    assert await affordable(db_session, account_id)
+    await _spend_ai(db_session, account_id, "3.98", "ai-left-2")  # not even a minute left
+    assert not await affordable(db_session, account_id)
+    await _spend_ai(db_session, account_id, "3", "ai-left-3")
+    assert await ai_money_left(db_session, account_id) == 0
+
+
+def test_credit_is_half_of_what_was_paid():
     from app.domains.billing.service import credit_for
 
     assert credit_for(499) == 0
     assert credit_for(500) == Decimal("2.50")
     assert credit_for(4900) == Decimal("24.50")
-    assert credit_for(5000) == Decimal("32.50")
-    assert credit_for(10_000) == Decimal("75.00")
-    assert credit_for(20_000) == Decimal("150.00")
+    assert credit_for(5000) == Decimal("25.00")
+    assert credit_for(20_000) == Decimal("100.00")
     assert credit_for(501) == Decimal("2.51")  # 2.505: half a cent up, like the screen
 
 
@@ -588,7 +625,7 @@ async def test_the_plan_cap_tells_the_admins_at_80_and_100(multitenant, client, 
     assert note is not None and note.user_id == owner.user.id
     assert note.primary_actor_type == "AccountSubscription"
     assert note.meta["level"] == 80 and note.meta["source"] == "plan"
-    assert "4.50 / 5.00" in note.meta["title"]
+    assert "9000 / 10000" in note.meta["title"]  # credits
     # Once per level and month.
     assert await notify_limits(db_session) == []
 
@@ -649,7 +686,7 @@ async def test_the_admins_hear_when_the_ai_credit_runs_low_and_out(multitenant, 
     await _spend_ai(db_session, account_id, "3", "ai-low-2")  # used up
     notes = [n for n in await alerts() if n.meta["source"] == "credit"]
     assert sources(notes) == [("credit", 100)]
-    assert "0.00 USD" in notes[0].meta["title"]
+    assert notes[0].meta["title"].endswith(": 0")
 
 
 async def test_an_unusual_day_of_ai_spend_is_reported_once(multitenant, client, db_session):
@@ -676,7 +713,7 @@ async def test_an_unusual_day_of_ai_spend_is_reported_once(multitenant, client, 
     [spike] = await notify_limits(db_session)
     note = await db_session.get(Notification, spike)
     assert note is not None and note.meta["source"] == "spike"
-    assert "2.50 USD" in note.meta["title"]
+    assert "5000 créditos" in note.meta["title"]
     await _spend_ai(db_session, account_id, "5", "ai-spike-3")
     assert await notify_limits(db_session) == []  # once a day
 
