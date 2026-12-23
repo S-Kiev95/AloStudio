@@ -140,7 +140,8 @@ def test_the_rule_asks_who_they_are_first():
     )
     chat = complaint_rule(settings, spoken=False)
     assert "nombre completo y su número de socio, aunque ya sepas cómo se llama" in chat
-    assert "Preguntale también: la fecha del cobro." in chat
+    assert "Antes de registrarlo, preguntale también: la fecha del cobro." in chat
+    assert "si no lo sabe, poné que no lo sabe" in chat
     assert "No prometas una solución" in chat
     assert "número por número" not in chat
     spoken = complaint_rule(settings, spoken=True)
@@ -149,7 +150,7 @@ def test_the_rule_asks_who_they_are_first():
     assert "derivar_a_persona" not in complaint_rule(settings, spoken=True, handoff=False)
     assert "R-0007 es «el reclamo número siete»" in spoken
     default = complaint_rule(ComplaintSettings(account_id=1, enabled=True), spoken=False)
-    assert "cédula o número de cliente" in default and "Preguntale también" not in default
+    assert "cédula o número de cliente" in default and "preguntale también" not in default
 
 
 @pytest.mark.parametrize(

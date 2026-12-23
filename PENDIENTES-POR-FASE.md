@@ -2687,7 +2687,15 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   y staging desde el 2026-12-20 (`8be7e96d`, respaldo
   `~/backups/alostudio-antes-voz-bases-20261220-1826.dump`, migración
   aplicada); en el panel de staging se ve la elección y se probó sin
-  guardar. Falta: probarlo con una llamada real.
+  guardar. **Probado con llamadas reales el 2026-12-23** (TestWhatsapp):
+  en la primera la IA contestó con el catálogo (tenía cursos, de otro
+  negocio) y buscó en la base solo cuando el cliente nombró el documento.
+  Arreglo (`dc311915`): junto al catálogo dice que no es todo y que busque
+  lo que no esté. Demo Co quedó como un solo negocio, La Brasa de Ceibal:
+  24 platos como productos (sin mandarlos a Meta), los tres cursos ocultos
+  (la sincronización los sacó del catálogo de prueba de Meta; reactivarlos
+  los vuelve a mandar) y «menu cafe» solo para el equipo. En la segunda
+  llamada buscó sola «horarios de atención y delivery».
 
 ## Reclamos (agente B, a pedido del dueño, 2026-12-20, rama `feat/reclamos`)
 
@@ -2775,6 +2783,11 @@ pagina de reclamos en el CRM / chat y llamadas».
   corresponde». Llamada del dueño a TestWhatsapp: R-0002, el nombre coincide
   con la ficha, evaluación «dudoso» porque faltaban la fecha y la foto que
   piden las reglas. Quedan activados en esa cuenta.
+- 2026-12-23: en la llamada la IA no preguntó «la fecha en que pasó».
+  Arreglo (`72584132`): lo que pide el negocio se pregunta antes de
+  registrarlo, y si no lo sabe se anota. Probado: R-0003 por llamada trae
+  «el día de ayer». Las reglas de Demo Co siguen siendo de cobros y pedidos
+  rotos, no de comida: por eso lo evaluó «no parece que corresponda».
 - **Falta:** llevarlo a CTC (con OK del dueño). Quien ya había guardado sus
   notificaciones tiene que tildar «Nuevo reclamo para revisar» para recibirlo
   por correo o push.

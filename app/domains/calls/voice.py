@@ -952,7 +952,15 @@ async def build_instructions(
         about.append("Centro de ayuda del negocio:\n" + mark_past(articles, now.date()))
     products = await _products(session, call.account_id)
     if products:
-        about.append("Productos y servicios:\n" + products)
+        # With the list in front, a call answered from it and searched the
+        # documents only when the caller named one (2026-12-23).
+        more = (
+            "\n(No es todo: si lo que pregunta no está en esta lista o pide más detalle, "
+            "buscalo con search_knowledge antes de contestar.)"
+            if knowledge
+            else ""
+        )
+        about.append("Productos y servicios:\n" + products + more)
     # With the weekday, «el martes» is a date; in numbers, for the tools.
     today = [f"Ahora es {today_text(now)} ({now:%Y-%m-%d}), {now:%H:%M} ({now.tzinfo})."]
     if business_said != "\n\n".join(said):

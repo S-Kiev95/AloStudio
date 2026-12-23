@@ -601,3 +601,21 @@ def test_gemini_4_live_costs_the_same_as_3_8():
     }
     assert voice.cost_of("models/gemini-4-live", usage) == voice.cost_of("gemini-3.8-live", usage)
     assert voice.cost_of("gemini-4-live", usage) is not None
+
+
+async def test_the_product_list_says_the_documents_have_more(
+    db_session, seeded, with_meta, queued, monkeypatch
+):
+    # With the catalog in front, a call answered from it and searched the
+    # documents only when the caller named one.
+    async def listed(*_args: Any) -> str:
+        return "- Curso de Excel — 1300.00 UYU"
+
+    monkeypatch.setattr(voice, "_products", listed)
+    call = await _ring(db_session, seeded)
+    row = await _mode(db_session, seeded, AI_MODE_ALWAYS)
+    searched = (await voice.build_instructions(db_session, call, row, knowledge=True)).text
+    assert "- Curso de Excel — 1300.00 UYU\n(No es todo:" in searched
+    assert "buscalo con search_knowledge antes de contestar" in searched
+    plain = (await voice.build_instructions(db_session, call, row)).text
+    assert "Curso de Excel" in plain and "(No es todo:" not in plain
