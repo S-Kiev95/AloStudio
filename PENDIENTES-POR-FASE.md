@@ -2768,9 +2768,16 @@ pagina de reclamos en el CRM / chat y llamadas».
 
   Quedó apagado. CTC no tiene clave de OpenAI en Instalación: registra los
   reclamos, pero no da la opinión de si corresponden.
-- **Falta:** activarlo en una cuenta de staging y probar un reclamo real por
-  chat y por llamada. Quien ya había guardado sus notificaciones tiene que
-  tildar «Nuevo reclamo para revisar» para recibirlo por correo o push.
+- **Probado en staging el 2026-12-23** (cuenta 1, Demo Co: la IA solo
+  atiende en TestWhatsapp y en el chat web de prueba, no en la bandeja 14).
+  Chat: sin cédula no lo tomó; con los datos registró R-0001, identidad «sin
+  comprobar» (chat web sin correo verificado) y la IA lo evaluó «parece que
+  corresponde». Llamada del dueño a TestWhatsapp: R-0002, el nombre coincide
+  con la ficha, evaluación «dudoso» porque faltaban la fecha y la foto que
+  piden las reglas. Quedan activados en esa cuenta.
+- **Falta:** llevarlo a CTC (con OK del dueño). Quien ya había guardado sus
+  notificaciones tiene que tildar «Nuevo reclamo para revisar» para recibirlo
+  por correo o push.
 
 ## F13. Multi-idioma
 
