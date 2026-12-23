@@ -666,6 +666,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   créditos (CTC sigue en dólares, sin planes) y una llamada con la IA se corta
   antes de pasarse del saldo. Detalle en `PLAN.multitenant.md`. Al pasar a
   Polar producción, crear los productos con el catálogo nuevo.
+- **GPT-6 Luna en el chat (dueño, 2026-12-23):** en staging, con el ajuste
+  «Modelo del agente»; el valor por defecto sigue siendo gpt-5.4-mini. Con el
+  agente real cuesta unas 4,5 veces menos y tarda unos 2 s más. Falta: rehacer
+  «unos 2 créditos por respuesta» de la página de precios (mide 0,4 a 0,5) si
+  queda, y probar Claude Haiku 5.5 (sin clave de Anthropic).
 - **Sandbox primero, producción después (dueño, 2026-11-15):** todo F2 se
   termina y se prueba de punta a punta en Polar sandbox (alta, checkout,
   prueba gratis, renovación, falta de pago, portal). Recién con eso probado
