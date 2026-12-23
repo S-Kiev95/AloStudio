@@ -1,16 +1,18 @@
 import Image from "next/image";
 import { type CSSProperties, useId } from "react";
 
-import { Instagram, WhatsApp, XLogo } from "@/components/ui/brand-icons";
+import { Instagram, LinkedIn, TikTok, WhatsApp, XLogo } from "@/components/ui/brand-icons";
 import type { LandingText } from "@/lib/i18n/landing/es";
 import { cn } from "@/lib/utils";
 
 import styles from "./network-relay.module.css";
 
 const NETWORKS = [
+  { key: "tiktok", name: "TikTok", icon: TikTok, tint: "#fe2c55" },
   { key: "whatsapp", name: "WhatsApp", icon: WhatsApp, tint: "#25d366" },
   { key: "instagram", name: "Instagram", icon: Instagram, tint: "#e1306c" },
   { key: "x", name: "X", icon: XLogo, tint: "var(--fg)" },
+  { key: "linkedin", name: "LinkedIn", icon: LinkedIn, tint: "#0a66c2" },
 ] as const;
 
 const CARD = 64;
