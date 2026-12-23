@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import styles from "./network-relay.module.css";
 
 const NETWORKS = [
-  { key: "tiktok", name: "TikTok", icon: TikTok, tint: "#fe2c55" },
+  // TikTok on its black tile, as the app icon.
+  { key: "tiktok", name: "TikTok", icon: TikTok, tint: "#fe2c55", tile: "#000" },
   { key: "whatsapp", name: "WhatsApp", icon: WhatsApp, tint: "#25d366" },
   { key: "instagram", name: "Instagram", icon: Instagram, tint: "#e1306c" },
   { key: "x", name: "X", icon: XLogo, tint: "var(--fg)" },
@@ -63,13 +64,16 @@ export function NetworkRelay({
         })}
       </svg>
       <ul className={styles.list} style={{ gap: GAP }}>
-        {NETWORKS.map(({ key, name, icon: Icon, tint }) => (
+        {NETWORKS.map(({ key, name, icon: Icon, tint, ...rest }) => (
           <li
             key={key}
             className={styles.card}
             style={{ height: CARD, "--tint": tint } as CSSProperties}
           >
-            <span className={styles.mark}>
+            <span
+              className={styles.mark}
+              style={"tile" in rest ? { background: rest.tile, color: "#fff" } : undefined}
+            >
               <Icon className="h-6 w-6" aria-hidden />
             </span>
             <span className="min-w-0">
