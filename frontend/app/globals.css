@@ -2814,9 +2814,7 @@
     height: 100%;
     overflow: hidden;
     border-radius: var(--rc-radius);
-    background:
-      linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.1) 45%, transparent 60%),
-      linear-gradient(160deg, color-mix(in srgb, var(--rc-base) 78%, rgb(var(--neon-core-rgb))), var(--rc-base) 60%);
+    background: var(--rc-base);
     box-shadow: var(--rc-shadow);
     transform: translate3d(0, var(--rc-lift, 0px), 0) rotateX(var(--rc-rotate-x, 0deg))
       rotateY(var(--rc-rotate-y, 0deg));
@@ -2830,6 +2828,9 @@
     display: block;
     width: 100%;
     height: 100%;
+    /* Only a hint of the metal: more of it greys the plate and washes out
+       the text on top. */
+    opacity: 0.12;
   }
   .reflective-card__content {
     position: relative;
@@ -2846,15 +2847,15 @@
       inset 0 1px 0 var(--rc-rim-highlight);
     pointer-events: none;
   }
-  /* At night, a dark plate one step over the page: the metal is only a hint
-     of light under the cursor, or it washes out the text on top. */
+  .reflective-card--lit .reflective-card__body {
+    background: #eef3ff;
+    box-shadow: 0 0 34px -8px rgb(var(--neon-core-rgb) / 0.28), var(--rc-shadow);
+  }
+  /* At night, a dark plate one step over the page. */
   .dark .reflective-card {
     --fg-rgb: 255 255 255;
     --fg-muted-rgb: 148 163 184;
     --neon-glass-rgb: 39 46 63;
-  }
-  .dark .reflective-card__body {
-    background: var(--rc-base);
   }
   .dark .reflective-card__canvas {
     opacity: 0.06;

@@ -21,9 +21,9 @@ const THEMES = {
     "--rc-rim-highlight": "rgba(255, 255, 255, 0.06)",
   },
   light: {
-    "--rc-base": "#dfe6f6",
+    "--rc-base": "#fbfcff",
     "--rc-shadow": "0 22px 44px -22px rgba(24, 34, 80, 0.32), 0 6px 16px -10px rgba(24, 34, 80, 0.18)",
-    "--rc-rim": "rgba(40, 70, 170, 0.14)",
+    "--rc-rim": "rgba(24, 34, 80, 0.12)",
     "--rc-rim-highlight": "rgba(255, 255, 255, 0.85)",
   },
 } as const;
