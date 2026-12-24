@@ -173,104 +173,108 @@ export function AgendaHourlyGrid({
   const gridTemplateColumns = `64px repeat(${days.length}, minmax(0, 1fr))`;
 
   return (
-    <div data-testid="agenda-hourly-grid" className="glass-card overflow-x-auto rounded-md">
-      <div className="min-w-[680px]">
-        <div
-          ref={scrollerRef}
-          onWheel={markMoved}
-          onTouchStart={markMoved}
-          onPointerDown={markMoved}
-          onKeyDown={markMoved}
-          style={{ scrollbarGutter: "stable" }}
-          className="relative max-h-[640px] overflow-y-auto"
-        >
+    <div data-testid="agenda-hourly-grid" className="glass-card rounded-md">
+      {/* The scroll goes inside: the card's glow sticks out of the card,
+          and would get scrollbars of its own. */}
+      <div className="overflow-x-auto rounded-[inherit]">
+        <div className="min-w-[680px]">
           <div
-            className="sticky top-0 z-30 grid border-b border-glass bg-surface-2"
-            style={{ gridTemplateColumns }}
+            ref={scrollerRef}
+            onWheel={markMoved}
+            onTouchStart={markMoved}
+            onPointerDown={markMoved}
+            onKeyDown={markMoved}
+            style={{ scrollbarGutter: "stable" }}
+            className="relative max-h-[640px] overflow-y-auto"
           >
-            <div className="p-2" />
-            {days.map((day) => {
-              const isToday = day.key === todayKey;
-              return (
-                <div
-                  key={day.key}
-                  className="flex flex-col items-center justify-center border-l border-glass px-2 py-2.5 text-center"
-                >
-                  <span className="text-xs font-medium text-fg-muted">{day.longName}</span>
-                  <span
-                    className={cn(
-                      "mt-0.5 inline-flex items-center gap-1 font-numeric text-xs font-semibold tabular-nums",
-                      isToday ? "text-lit" : "text-fg",
-                    )}
+            <div
+              className="sticky top-0 z-30 grid border-b border-glass bg-surface-2"
+              style={{ gridTemplateColumns }}
+            >
+              <div className="p-2" />
+              {days.map((day) => {
+                const isToday = day.key === todayKey;
+                return (
+                  <div
+                    key={day.key}
+                    className="flex flex-col items-center justify-center border-l border-glass px-2 py-2.5 text-center"
                   >
-                    {isToday ? <span className="h-1.5 w-1.5 rounded-full bg-neon" aria-hidden /> : null}
-                    {day.dateShort}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="relative">
-            {showNowLine ? (
-              <div
-                data-testid="agenda-now-line"
-                style={{ top: `${nowPct}%` }}
-                className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
-              >
-                <span className="ml-1.5 rounded-sm bg-neon px-1.5 py-0.5 font-numeric text-[10px] font-semibold leading-none tabular-nums text-white">
-                  {formatClockHHMM(now)}
-                </span>
-                <div className="h-[2px] flex-1 bg-neon" />
-              </div>
-            ) : null}
-
-            {HOURS.map((hour) => (
-              <div
-                key={hour}
-                className="grid border-b border-glass last:border-b-0"
-                style={{ gridTemplateColumns }}
-              >
-                <div className="flex items-start justify-center px-2 py-3 font-numeric text-xs tabular-nums text-fg-muted">
-                  {formatHourLabel(hour)}
-                </div>
-                {days.map((day) => {
-                  const items = day.byHour.get(hour) ?? [];
-                  const label = t("agenda.newAt", {
-                    day: day.longName,
-                    date: day.dayNumber,
-                    time: formatHourLabel(hour),
-                  });
-                  return (
-                    <div
-                      key={`${day.key}-${hour}`}
-                      data-testid={`agenda-slot-${day.key}-${hour}`}
-                      aria-label={label}
-                      onClick={() => onCreateAt(day.date, hour)}
-                      className="min-h-14 cursor-pointer space-y-1.5 border-l border-glass p-1.5 transition-colors hover:bg-hover-glass"
+                    <span className="text-xs font-medium text-fg-muted">{day.longName}</span>
+                    <span
+                      className={cn(
+                        "mt-0.5 inline-flex items-center gap-1 font-numeric text-xs font-semibold tabular-nums",
+                        isToday ? "text-lit" : "text-fg",
+                      )}
                     >
-                      {items.map((appt) => (
-                        <AppointmentCard key={appt.id} appointment={appt} onClick={onSelect} />
-                      ))}
-                      {items.length > 0 ? (
-                        <button
-                          type="button"
-                          aria-label={label}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onCreateAt(day.date, hour);
-                          }}
-                          className="flex w-full items-center justify-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-fg-muted hover:bg-hover-glass hover:text-lit"
-                        >
-                          <Plus className="h-3 w-3" aria-hidden />
-                          {t("publications.calendar.add")}
-                        </button>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+                      {isToday ? <span className="h-1.5 w-1.5 rounded-full bg-neon" aria-hidden /> : null}
+                      {day.dateShort}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="relative">
+              {showNowLine ? (
+                <div
+                  data-testid="agenda-now-line"
+                  style={{ top: `${nowPct}%` }}
+                  className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
+                >
+                  <span className="ml-1.5 rounded-sm bg-neon px-1.5 py-0.5 font-numeric text-[10px] font-semibold leading-none tabular-nums text-white">
+                    {formatClockHHMM(now)}
+                  </span>
+                  <div className="h-[2px] flex-1 bg-neon" />
+                </div>
+              ) : null}
+
+              {HOURS.map((hour) => (
+                <div
+                  key={hour}
+                  className="grid border-b border-glass last:border-b-0"
+                  style={{ gridTemplateColumns }}
+                >
+                  <div className="flex items-start justify-center px-2 py-3 font-numeric text-xs tabular-nums text-fg-muted">
+                    {formatHourLabel(hour)}
+                  </div>
+                  {days.map((day) => {
+                    const items = day.byHour.get(hour) ?? [];
+                    const label = t("agenda.newAt", {
+                      day: day.longName,
+                      date: day.dayNumber,
+                      time: formatHourLabel(hour),
+                    });
+                    return (
+                      <div
+                        key={`${day.key}-${hour}`}
+                        data-testid={`agenda-slot-${day.key}-${hour}`}
+                        aria-label={label}
+                        onClick={() => onCreateAt(day.date, hour)}
+                        className="min-h-14 cursor-pointer space-y-1.5 border-l border-glass p-1.5 transition-colors hover:bg-hover-glass"
+                      >
+                        {items.map((appt) => (
+                          <AppointmentCard key={appt.id} appointment={appt} onClick={onSelect} />
+                        ))}
+                        {items.length > 0 ? (
+                          <button
+                            type="button"
+                            aria-label={label}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onCreateAt(day.date, hour);
+                            }}
+                            className="flex w-full items-center justify-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-medium text-fg-muted hover:bg-hover-glass hover:text-lit"
+                          >
+                            <Plus className="h-3 w-3" aria-hidden />
+                            {t("publications.calendar.add")}
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -294,62 +298,66 @@ export function AgendaMonthGrid({
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
   return (
-    <div data-testid="agenda-month-grid" className="glass-card overflow-x-auto rounded-md">
-      <div className="min-w-[680px]">
-        <div className="grid grid-cols-7 border-b border-glass bg-surface-2">
-          {shortWeekdayNames(locale).map((wd) => (
-            <div
-              key={wd}
-              className="border-l border-glass px-2 py-2 text-center text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted first:border-l-0"
-            >
-              {wd}
-            </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-7">
-          {days.map((day, idx) => {
-            const isToday = day.key === todayKey;
-            const visible = expanded.has(day.key) ? day.items : day.items.slice(0, MONTH_MAX_VISIBLE);
-            const overflow = day.items.length - visible.length;
-            return (
+    <div data-testid="agenda-month-grid" className="glass-card rounded-md">
+      {/* The scroll goes inside: the card's glow sticks out of the card,
+          and would get scrollbars of its own. */}
+      <div className="overflow-x-auto rounded-[inherit]">
+        <div className="min-w-[680px]">
+          <div className="grid grid-cols-7 border-b border-glass bg-surface-2">
+            {shortWeekdayNames(locale).map((wd) => (
               <div
-                key={day.key}
-                data-testid={`agenda-month-day-${day.key}`}
-                onClick={() => onCreateOn(day.date)}
-                className={cn(
-                  "min-h-28 cursor-pointer space-y-1.5 border-b border-l border-glass p-2 transition-colors hover:bg-hover-glass",
-                  idx % 7 === 0 && "border-l-0",
-                  !day.inCurrentMonth && "bg-field opacity-65",
-                )}
+                key={wd}
+                className="border-l border-glass px-2 py-2 text-center text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted first:border-l-0"
               >
-                <span
+                {wd}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {days.map((day, idx) => {
+              const isToday = day.key === todayKey;
+              const visible = expanded.has(day.key) ? day.items : day.items.slice(0, MONTH_MAX_VISIBLE);
+              const overflow = day.items.length - visible.length;
+              return (
+                <div
+                  key={day.key}
+                  data-testid={`agenda-month-day-${day.key}`}
+                  onClick={() => onCreateOn(day.date)}
                   className={cn(
-                    "font-numeric text-xs font-semibold tabular-nums",
-                    isToday ? "rounded-pill bg-focused px-2 py-0.5 text-lit" : "text-fg",
+                    "min-h-28 cursor-pointer space-y-1.5 border-b border-l border-glass p-2 transition-colors hover:bg-hover-glass",
+                    idx % 7 === 0 && "border-l-0",
+                    !day.inCurrentMonth && "bg-field opacity-65",
                   )}
                 >
-                  {day.dayNumber}
-                </span>
-                <div className="space-y-1">
-                  {visible.map((appt) => (
-                    <AppointmentCard key={appt.id} appointment={appt} onClick={onSelect} showTime />
-                  ))}
-                  {overflow > 0 ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setExpanded((prev) => new Set(prev).add(day.key));
-                      }}
-                      className="w-full rounded-sm px-1.5 py-0.5 text-left font-numeric text-[11px] font-medium tabular-nums text-lit hover:bg-hover-glass"
-                    >
-                      {t("publications.calendar.more", { count: overflow })}
-                    </button>
-                  ) : null}
+                  <span
+                    className={cn(
+                      "font-numeric text-xs font-semibold tabular-nums",
+                      isToday ? "rounded-pill bg-focused px-2 py-0.5 text-lit" : "text-fg",
+                    )}
+                  >
+                    {day.dayNumber}
+                  </span>
+                  <div className="space-y-1">
+                    {visible.map((appt) => (
+                      <AppointmentCard key={appt.id} appointment={appt} onClick={onSelect} showTime />
+                    ))}
+                    {overflow > 0 ? (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpanded((prev) => new Set(prev).add(day.key));
+                        }}
+                        className="w-full rounded-sm px-1.5 py-0.5 text-left font-numeric text-[11px] font-medium tabular-nums text-lit hover:bg-hover-glass"
+                      >
+                        {t("publications.calendar.more", { count: overflow })}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
