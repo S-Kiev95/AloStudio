@@ -620,8 +620,8 @@ async def _run_model(
                 tool_choice="none" if step == MAX_MODEL_CALLS - 1 else None,
             )
         calls = [c for c in out.get("tool_calls") or [] if isinstance(c, dict)]
+        text = (out.get("content") or "").strip()
         if not calls:
-            text = (out.get("content") or "").strip()
             if text:
                 reply.content = text[:REPLY_LIMIT]
                 reply.status = STATUS_ANSWERED
@@ -641,7 +641,9 @@ async def _run_model(
             steps.append(entry)
             if name == TOOL_HANDOFF:
                 reply.summary = str(arguments.get("summary") or "").strip()[:SUMMARY_LIMIT] or "-"
-                reply.content = str(arguments.get("reply") or "").strip()[:REPLY_LIMIT] or None
+                # Left out of ``reply`` but written next to the call: it is for them too.
+                told = str(arguments.get("reply") or "").strip() or text
+                reply.content = told[:REPLY_LIMIT] or None
                 reply.status = STATUS_HANDOFF
                 handed = True
                 break

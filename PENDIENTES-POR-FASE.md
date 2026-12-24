@@ -702,6 +702,17 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   Claude Haiku 5.5, comparado el mismo día con el agente real: responde
   bien y tarda 1 a 2 s menos, pero cuesta 1,6 a 1,9 veces más por respuesta y
   pide un mensaje más para agendar; no hay cliente de Anthropic en la app.
+- **Una sola respuesta de la IA (2026-12-24, rama `fix/ia-una-sola-respuesta`,
+  en código del agente A):** con herramientas, GPT-5.4 y GPT-6 escriben un
+  borrador antes de contestar, y Chat Completions los devuelve pegados: el
+  cliente leía dos veces casi lo mismo (21 de 36 mensajes de prueba con Luna, 7
+  de 36 con gpt-5.4-mini). A veces la pregunta quedaba en el borrador y no le
+  llegaba nada. `core/llm.py`: cuando hay herramientas, `chat_completion` usa
+  la API Responses, que los separa (0 de 62 en la misma prueba); recibe y
+  devuelve lo mismo que antes, así que los agentes no cambian. OpenAI guarda por
+  defecto lo que pasa por esa API: va con `store: false`.
+  `ai_agent/service.py`: si pasa la conversación a una persona sin `reply`, el
+  cliente recibe lo que la IA escribió al lado.
 - **Sandbox primero, producción después (dueño, 2026-11-15):** todo F2 se
   termina y se prueba de punta a punta en Polar sandbox (alta, checkout,
   prueba gratis, renovación, falta de pago, portal). Recién con eso probado
