@@ -1,6 +1,7 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
 import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
+import { clientLocale } from "@/lib/i18n/client-t";
 
 import { apiFetch } from "./fetcher";
 import { usePublicInstallation } from "./installation";
@@ -123,6 +124,14 @@ export function useBillingPlans(accountId: string, enabled = true) {
   });
 }
 
+/** Polar's pages open in the panel's language (it has the seven of them), if
+ *  its organization has «Localized Checkout» on; in English otherwise. */
+export function inOurLanguage(url: string): string {
+  const page = new URL(url);
+  page.searchParams.set("locale", clientLocale());
+  return page.toString();
+}
+
 /** The plan picked on the landing page (`?plan=`), for who has no account yet. */
 export function usePublicPlan(slug: string | null) {
   return useQuery({
@@ -144,7 +153,7 @@ export async function startCheckout(
     `${base(accountId)}/checkout`,
     { method: "POST", body: JSON.stringify({ product_id: productId }) },
   );
-  window.location.href = url;
+  window.location.href = inOurLanguage(url);
 }
 
 /** Polar's customer portal: card, invoices, change plan, cancel. */
@@ -152,7 +161,7 @@ export async function openBillingPortal(accountId: string): Promise<void> {
   const { url } = await apiFetch<{ url: string }>(`${base(accountId)}/portal`, {
     method: "POST",
   });
-  window.location.href = url;
+  window.location.href = inOurLanguage(url);
 }
 
 export type BillingCredits = {
@@ -193,5 +202,5 @@ export async function startCreditsCheckout(accountId: string, amount: number): P
     method: "POST",
     body: JSON.stringify({ amount }),
   });
-  window.location.href = url;
+  window.location.href = inOurLanguage(url);
 }

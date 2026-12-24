@@ -126,7 +126,10 @@ describe("SubscriptionGate", () => {
     searchParams = new URLSearchParams("plan=max");
     window.history.replaceState(null, "", "/accounts/1?plan=max");
     renderGate();
-    // It could not open: the plans stay, to try again.
+    // Nothing else meanwhile: seen for a second, the plans looked like a step back.
+    expect(await screen.findByRole("status")).toHaveTextContent("Te llevamos a la página de pago");
+    expect(screen.queryByRole("button", { name: "Elegir Max" })).toBeNull();
+    // It could not open: now the plans, to try again.
     expect(await screen.findByRole("alert")).toHaveTextContent("Polar no contesta");
     expect(asked).toEqual([{ product_id: "p_max" }]);
     expect(window.location.search).toBe("");
