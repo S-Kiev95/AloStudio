@@ -235,7 +235,7 @@ export default async function Home() {
           className="scroll-mt-24 border-t border-glass bg-surface/35 py-20 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               <div className="max-w-2xl">
                 <h2 id="funciones-title" className={SECTION_TITLE}>
                   {text.features.title}
@@ -244,7 +244,11 @@ export default async function Home() {
                   {text.features.text}
                 </p>
               </div>
-              <NetworkRelay text={text.carousel} className="mx-auto max-w-lg" />
+              <NetworkRelay
+                text={text.relay}
+                networks={text.carousel}
+                className="mx-auto w-full max-w-2xl"
+              />
             </div>
 
             <div className="mt-12 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">

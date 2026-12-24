@@ -47,7 +47,7 @@ export function PublicHeader({
 }: PublicChromeProps & { active?: "home" | "pricing" }) {
   return (
     <header className="sticky top-0 z-30 border-b border-glass bg-bg/80 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 max-[359px]:px-3 sm:gap-4 sm:px-6">
         <div className="min-w-0 flex-1">
           {/* Data only: the menu brings its own Link (see `linkComponent`). */}
           <PillNav
@@ -68,12 +68,15 @@ export function PublicHeader({
 
         <div className="flex shrink-0 items-center gap-2">
           <PublicLanguage locale={locale} path={active === "pricing" ? "/precios" : "/"} />
-          <ThemeToggle />
+          {/* Its icon has air of its own: on phones the menu button needs it. */}
+          <div className="-mx-2 sm:mx-0">
+            <ThemeToggle />
+          </div>
           <Link
             href="/login"
             className={cn(
               buttonVariants({ variant: "secondary", size: "sm" }),
-              "whitespace-nowrap px-3 sm:px-4",
+              "whitespace-nowrap px-3 max-[359px]:px-2 sm:px-4",
             )}
           >
             {text.login}

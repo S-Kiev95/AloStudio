@@ -6,20 +6,30 @@ import { LANDING } from "@/lib/i18n/landing";
 import { NetworkRelay } from "./network-relay";
 
 describe("NetworkRelay", () => {
-  it("goes from AloStudio to TikTok, WhatsApp, Instagram, X and LinkedIn, with what each does", () => {
-    const text = LANDING.es.carousel;
-    const { container } = render(<NetworkRelay text={text} />);
-    const group = screen.getByRole("group", { name: text.label });
-    expect(within(group).getByRole("img", { name: "AloStudio" })).toBeInTheDocument();
-    expect(within(group).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      `TikTok${text.uses.tiktok}`,
-      `WhatsApp${text.uses.whatsapp}`,
-      `Instagram${text.uses.instagram}`,
-      `X${text.uses.x}`,
-      `LinkedIn${text.uses.linkedin}`,
+  it("goes from the assistants and the web panel to AloStudio, and on to its networks", () => {
+    const { relay, carousel } = LANDING.es;
+    const { container } = render(<NetworkRelay text={relay} networks={carousel} />);
+    const names = (label: string) =>
+      within(screen.getByRole("list", { name: label }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent);
+    expect(names(relay.managers)).toEqual(["Claude", "Gemini", relay.web, "ChatGPT", "Grok"]);
+    expect(screen.getByRole("img", { name: "AloStudio" })).toBeInTheDocument();
+    expect(names(carousel.label)).toEqual([
+      `TikTok${carousel.uses.tiktok}`,
+      `WhatsApp${carousel.uses.whatsapp}`,
+      `Instagram${carousel.uses.instagram}`,
+      `X${carousel.uses.x}`,
+      `LinkedIn${carousel.uses.linkedin}`,
     ]);
-    // A wire, its dots and their halo for each one; nothing to press.
-    expect(container.querySelectorAll("g path")).toHaveLength(15);
+    expect(screen.getByText(relay.caption)).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+
+    // Every dot goes the right way: into AloStudio on one side, out on the
+    // other, across and (on phones) down.
+    const starts = [...container.querySelectorAll("svg[aria-hidden][preserveAspectRatio]")].map((svg) =>
+      new Set([...svg.querySelectorAll("path")].map((p) => p.getAttribute("d")?.split("C")[0])).size,
+    );
+    expect(starts).toEqual([5, 5, 1, 1]);
   });
 });

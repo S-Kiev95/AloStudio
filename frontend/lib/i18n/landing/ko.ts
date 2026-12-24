@@ -123,7 +123,7 @@ export const ko: LandingText = {
         short: "커넥터와 보고서",
         title: "MCP로 내 어시스턴트를 연결하고 데이터는 언제든 가져가세요",
         summary:
-          "AloStudio를 화면에서 사용하거나, MCP와 OAuth 2.0을 통해 내 사용자와 권한으로 Claude, ChatGPT, Codex, Antigravity, Copilot을 연결하세요. 자동화용 토큰도 제공합니다.",
+          "AloStudio를 화면에서 사용하거나, MCP와 OAuth 2.0을 통해 내 사용자와 권한으로 Claude, ChatGPT, Gemini(Antigravity), Grok, Codex, Copilot을 연결하세요. 자동화용 토큰도 제공합니다.",
         bullets: [
           "응대, 시간, 종료 사유, 단계 보고서를 CSV와 Excel(XLSX)로 다운로드.",
           "월간 한도를 설정하고 80%와 100%에서 알림을 받는 WhatsApp 및 AI 비용 화면.",
@@ -131,6 +131,12 @@ export const ko: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "AloStudio를 사용하는 방법",
+    web: "웹",
+    caption:
+      "웹에서 직접 사용하거나 내 에이전트를 연결하세요. 에이전트는 내 사용자와 권한으로 작동합니다.",
   },
   carousel: {
     label: "AloStudio가 지원하는 네트워크",

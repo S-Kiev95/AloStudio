@@ -126,7 +126,7 @@ export const de: LandingText = {
         title:
           "Verbinde deinen eigenen Assistenten per MCP und nimm deine Daten jederzeit mit",
         summary:
-          "Nutze AloStudio in der Oberfläche oder verbinde Claude, ChatGPT, Codex, Antigravity oder Copilot mit deinem Benutzer und deinen Berechtigungen über MCP und OAuth 2.0, dazu Tokens für Automatisierungen.",
+          "Nutze AloStudio in der Oberfläche oder verbinde Claude, ChatGPT, Gemini (mit Antigravity), Grok, Codex oder Copilot mit deinem Benutzer und deinen Berechtigungen über MCP und OAuth 2.0, dazu Tokens für Automatisierungen.",
         bullets: [
           "Berichte zu Service, Zeiten, Abschlussgründen und Phasen zum Herunterladen als CSV und Excel (XLSX).",
           "Kostenübersicht für WhatsApp und KI mit einstellbaren Monatslimits und Warnungen bei 80 % und 100 %.",
@@ -134,6 +134,12 @@ export const de: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "Womit du AloStudio steuerst",
+    web: "Web",
+    caption:
+      "Nutze es im Web oder bring deinen Agenten mit, der mit deinem Benutzer und deinen Berechtigungen arbeitet.",
   },
   carousel: {
     label: "Netzwerke, mit denen AloStudio arbeitet",
