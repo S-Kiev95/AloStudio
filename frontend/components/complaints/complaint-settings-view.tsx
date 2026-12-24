@@ -115,7 +115,8 @@ export function ComplaintSettingsView({ accountId }: { accountId: string }) {
                 <Input
                   value={idLabel}
                   maxLength={ID_LABEL_MAX}
-                  placeholder={settings.data?.default_id_label}
+                  placeholder={t("complaints.settings.idLabelDefault")}
+                  className="placeholder-shown:text-ellipsis"
                   onChange={(e) => {
                     edited();
                     setIdLabel(e.target.value);

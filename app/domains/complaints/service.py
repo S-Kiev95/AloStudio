@@ -106,7 +106,6 @@ def present_settings(row: ComplaintSettings | None) -> dict[str, Any]:
     return {
         "enabled": bool(row and row.enabled),
         "id_label": (row.id_label if row else None) or "",
-        "default_id_label": DEFAULT_ID_LABEL,
         "id_field": (row.id_field if row else None) or None,
         "ask_for": (row.ask_for if row else None) or "",
         "rules": (row.rules if row else None) or "",
@@ -177,20 +176,47 @@ async def save_settings(
 def complaint_rule(settings: Any, *, spoken: bool, handoff: bool = True) -> str:
     """How the AI takes a complaint (Ajustes → Reclamos), in the chat or in a
     call (``spoken``): who they are first, then what happened, no promises.
-    ``handoff`` False: the call can't go to a person now (its rules say so)."""
+    ``handoff`` False: the call can't go to a person now (its rules say so).
+    The same for any type of business: what is its own comes in ``settings``."""
     asks = " ".join((settings.ask_for or "").split())
-    confirm = " Repetí el dato para confirmarlo, número por número." if spoken else ""
-    person = "usá derivar_a_persona como siempre" if spoken else "pasala a una persona"
+    # A document is digits; a plate or a booking code has letters; a name, neither.
+    confirm = (
+        " Repetí el dato para confirmarlo: los números de a uno y, si es un código con "
+        "letras, letra por letra."
+        if spoken
+        else ""
+    )
+    # Who they are comes first, except when waiting for it does harm: a clinic,
+    # a gas company or a building's administration get those complaints too.
+    if spoken:
+        person = unknown = "usá derivar_a_persona como siempre"
+        danger = "decile que llame ya a emergencias" + (f" y {person}" if handoff else "")
+    else:
+        # Handing over ends its turn: what it doesn't put in ``reply``, the
+        # customer never reads.
+        person = "pasá la conversación a una persona"
+        unknown = f"{person} y avisale en reply"
+        danger = "usá ya hand_off_to_person y en su reply decile que llame a emergencias"
+    # GPT-6 Luna looked it up first, found nothing and handed the customer over
+    # while asking who they were (5 of 30 on 2026-12-24).
+    wait = (
+        "Para eso no busques nada ni lo pases a una persona: esperá su respuesta. Si no los "
+        f"sabe o no los quiere dar, {unknown}."
+        if handoff
+        else "Para eso no busques nada: esperá su respuesta."
+    )
     number = (
         "el número del reclamo sin los ceros de adelante (R-0007 es «el reclamo número siete»)"
         if spoken
         else "el número del reclamo"
     )
     return (
-        "- Si el cliente quiere hacer un reclamo o se queja de algo que pasó, tomalo con "
-        "register_complaint antes de pasarlo a una persona. Primero preguntale su nombre "
-        f"completo y su {id_label(settings)}, aunque ya sepas cómo se llama: sin esos datos "
-        f"no se puede tomar el reclamo, decíselo con amabilidad.{confirm}"
+        "- Si el cliente quiere hacer un reclamo o se queja de algo que pasó, tomalo vos con "
+        "register_complaint. Si es una emergencia o alguien corre peligro, no le pidas datos ni "
+        f"lo registres: {danger}. Si no, contestale preguntándole su nombre completo (full_name) "
+        f"y el dato con el que el negocio lo reconoce (id_value): {id_label(settings)}. "
+        "Preguntáselos aunque ya sepas cómo se llama: sin los dos no se puede tomar el reclamo, "
+        f"decíselo con amabilidad. {wait}{confirm}"
         # Asked before registering, not left out: in a call the AI skipped it
         # (2026-12-23, «la fecha en que pasó»).
         + (
@@ -199,8 +225,9 @@ def complaint_rule(settings: Any, *, spoken: bool, handoff: bool = True) -> str:
             if asks
             else ""
         )
-        + " En el reclamo poné lo que pasó con sus palabras, con fechas y montos. No "
-        "prometas una solución ni digas si corresponde: lo decide una persona. Después "
+        + " En el reclamo poné lo que pasó con sus palabras, con las fechas, los lugares, los "
+        "nombres y los números que diga. No prometas una solución ni digas si corresponde: lo "
+        "decide una persona. Después "
         f"decile {number} y que una persona del equipo lo revisa y lo contacta."
         + (f" Si igual quiere hablar con una persona, {person}." if handoff else "")
     )
@@ -209,10 +236,28 @@ def complaint_rule(settings: Any, *, spoken: bool, handoff: bool = True) -> str:
 # ---------------------------------------------------------------------------
 # Registering one (the AI's tool)
 # ---------------------------------------------------------------------------
+# Chinese, Japanese and Korean names go without a space between the family
+# name and the given one: «田中太郎» is a full name.
+_UNSPACED_NAME = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3]{2,}")
+# What the AI writes when the customer didn't give the datum: «no lo sabe»,
+# «sin número», «n/a». Not whatever starts that way: «Sin Fronteras» and
+# «No Limits» can be the company the business knows them by.
+_NOT_GIVEN = re.compile(
+    r"\W*(?:no|nada|ningun[oa]?|desconocid[oa]|n/?a|none|unknown"
+    r"|(?:no|nao) (?:(?:se|me|lo|la|los|las|o|a) )*"
+    r"(?:sabe|se|tiene|tengo|tem|dio|dijo|deu|disse|quiere|quiso|quer|recuerda|recuerdo|lembra"
+    r"|aplica|corresponde|disponible|disponivel|(?:especific|inform|indic|proporcion)\w*)\b.*"
+    r"|(?:sin|sem) (?:datos?|dados?|numero|codigo|documento"
+    r"|(?:identific|especific|inform|indic)\w*)\b.*"
+    r"|not (?:provided|given|known|available|applicable|specified|sure)\b.*"
+    r")\W*"
+)
+
+
 def _full_name(value: Any) -> str:
     name = _clean(value, NAME_MAX)
     words = [w for w in re.findall(r"[^\W\d_]+", name) if len(w) > 1]
-    if len(words) < 2:
+    if len(words) < 2 and not _UNSPACED_NAME.search(name):
         raise ComplaintError(
             "Falta el nombre completo: pedile su nombre y su apellido. Sin eso no se puede "
             "tomar el reclamo."
@@ -221,8 +266,13 @@ def _full_name(value: Any) -> str:
 
 
 def _claimed_id(value: Any, label: str) -> str:
+    """The datum as they said it. Each business picks its own, so anything
+    goes, however short (apartment 4, member 12), but having said it."""
     said = _clean(value, ID_MAX)
-    if len(re.sub(r"[\W_]", "", said)) < 3:
+    has_number = any(ch.isdigit() for ch in said)  # «No. 1234» is one
+    if not re.search(r"[^\W_]", said) or (
+        not has_number and _NOT_GIVEN.fullmatch(ident.fold(said))
+    ):
         raise ComplaintError(f"Falta su {label}: pedíselo. Sin eso no se puede tomar el reclamo.")
     return said
 

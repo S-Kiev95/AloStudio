@@ -99,17 +99,67 @@ def test_the_number_the_customer_hears():
     assert [code(1), code(42), code(12345)] == ["R-0001", "R-0042", "R-12345"]
 
 
-@pytest.mark.parametrize("name", ["Ana", "  ana  ", "A. B.", "Ana 123", ""])
+@pytest.mark.parametrize("name", ["Ana", "  ana  ", "A. B.", "Ana 123", "", "金"])
 def test_a_full_name_has_a_first_and_a_last_name(name):
     with pytest.raises(ComplaintError, match="nombre completo"):
         _full_name(name)
 
 
-def test_full_names_and_data_that_are_enough():
-    assert _full_name("  María   José Pérez ") == "María José Pérez"
-    assert _claimed_id("4.123.456-7", "cédula") == "4.123.456-7"
-    with pytest.raises(ComplaintError, match="Falta su cédula"):
-        _claimed_id("1-2", "cédula")
+@pytest.mark.parametrize("name", ["  María   José Pérez ", "Li Na", "田中太郎", "김철수"])
+def test_full_names(name):
+    """Chinese, Japanese and Korean ones go without a space."""
+    assert _full_name(name) == " ".join(name.split())
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "4.123.456-7",  # an ID document
+        "4",  # a building: the apartment
+        "12 B",
+        "45",  # a gym: the member
+        "SBA 1234",  # a garage: the plate
+        "HX7K2",  # a hotel: the booking
+        "Luna",  # a vet: the pet
+        "Noelia Sinclair, 3° B",  # a school: the student
+        "ana@example.com",
+        "No. 1234",
+        "診察券12",
+        "Sin Fronteras",  # a supplier: the company
+        "No Limits",
+        "No Secrets",
+        "Nada Surf",
+        "Noviembre",
+    ],
+)
+def test_each_business_asks_for_its_own_datum(said):
+    assert _claimed_id(said, "dato") == said
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "",
+        " - ",
+        "...",
+        "no",
+        "No lo sabe",
+        "No se lo dijo",
+        "No la recuerda.",
+        "no tiene número de socio",
+        "sin dato",
+        "N/A",
+        "ninguno",
+        "desconocido",
+        "unknown",
+        "none",
+        "not provided",
+        "não sabe",
+    ],
+)
+def test_not_giving_the_datum_is_not_a_datum(said):
+    with pytest.raises(ComplaintError, match="Falta su número de socio"):
+        _claimed_id(said, "número de socio")
 
 
 def _config(mode: str) -> AiConfig:
@@ -139,29 +189,53 @@ def test_the_rule_asks_who_they_are_first():
         account_id=1, enabled=True, id_label="número de socio", ask_for="la fecha\ndel cobro"
     )
     chat = complaint_rule(settings, spoken=False)
-    assert "nombre completo y su número de socio, aunque ya sepas cómo se llama" in chat
+    assert "su nombre completo (full_name)" in chat
+    assert "lo reconoce (id_value): número de socio. Preguntáselos aunque" in chat
+    # GPT-6 Luna handed them over while still asking who they were.
+    assert "esperá su respuesta. Si no los sabe" in chat and "avisale en reply" in chat
     assert "Antes de registrarlo, preguntale también: la fecha del cobro." in chat
     assert "si no lo sabe, poné que no lo sabe" in chat
     assert "No prometas una solución" in chat
-    assert "número por número" not in chat
+    assert "Repetí el dato" not in chat
     spoken = complaint_rule(settings, spoken=True)
-    assert "número por número" in spoken and "derivar_a_persona" in spoken
+    assert "los números de a uno" in spoken and "letra por letra" in spoken
+    assert "derivar_a_persona" in spoken
     # A call that can't go to a person now isn't told to hand it over.
-    assert "derivar_a_persona" not in complaint_rule(settings, spoken=True, handoff=False)
+    closed = complaint_rule(settings, spoken=True, handoff=False)
+    assert "derivar_a_persona" not in closed and "pases a una persona" not in closed
     assert "R-0007 es «el reclamo número siete»" in spoken
     default = complaint_rule(ComplaintSettings(account_id=1, enabled=True), spoken=False)
-    assert "cédula o número de cliente" in default and "preguntale también" not in default
+    assert "(id_value): documento de identidad o número de cliente." in default
+    assert "preguntale también" not in default
+
+
+def test_an_emergency_does_not_wait_for_who_they_are():
+    """A clinic or a gas company takes complaints too."""
+    settings = ComplaintSettings(account_id=1, enabled=True)
+    chat = complaint_rule(settings, spoken=False)
+    assert "alguien corre peligro, no le pidas datos" in chat
+    assert "usá ya hand_off_to_person y en su reply decile que llame a emergencias." in chat
+    call = complaint_rule(settings, spoken=True)
+    assert "decile que llame ya a emergencias y usá derivar_a_persona" in call
+    closed = complaint_rule(settings, spoken=True, handoff=False)
+    assert "decile que llame ya a emergencias." in closed
 
 
 @pytest.mark.parametrize(
     ("content", "expected"),
     [
         (
-            json.dumps({"verdict": "likely", "reason": " Lo cubre la regla. "}),
-            ("likely", "Lo cubre la regla."),
+            json.dumps({"basis": "Regla.", "verdict": "likely", "reason": " La cubre. "}),
+            ("likely", "La cubre."),
         ),
-        (json.dumps({"verdict": "maybe", "reason": "x"}), None),
-        (json.dumps({"verdict": "unclear", "reason": "  "}), None),
+        # No rule speaks of it: neither a yes nor a no.
+        (
+            json.dumps({"basis": " ", "verdict": "unlikely", "reason": "No lo nombra."}),
+            ("unclear", "No lo nombra."),
+        ),
+        (json.dumps({"verdict": "likely", "reason": "x"}), ("unclear", "x")),
+        (json.dumps({"basis": "x", "verdict": "maybe", "reason": "x"}), None),
+        (json.dumps({"basis": "x", "verdict": "unclear", "reason": "  "}), None),
         ("no es json", None),
         (None, None),
         (json.dumps(["likely"]), None),

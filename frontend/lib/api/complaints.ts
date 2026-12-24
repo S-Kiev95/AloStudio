@@ -40,7 +40,7 @@ export type Complaint = {
   status: ComplaintStatus;
   claimed_name: string;
   claimed_id: string;
-  /** What the datum was («cédula», «número de socio»…). */
+  /** What the datum was («número de socio», «matrícula del auto»…). */
   id_label: string;
   identity: ComplaintIdentity;
   /** Each comparison: ``name`` and, when the business picked a field,
@@ -99,7 +99,6 @@ export type ComplaintSettings = {
   enabled: boolean;
   /** The datum asked for besides the full name; "" for the default. */
   id_label: string;
-  default_id_label: string;
   /** The card's field it is compared with: ``email``, ``phone`` or
    *  ``attr:<key>`` (a contact attribute); null: only the name. */
   id_field: string | null;
@@ -111,10 +110,7 @@ export type ComplaintSettings = {
   assessment_available: boolean;
 };
 
-export type ComplaintSettingsInput = Omit<
-  ComplaintSettings,
-  "default_id_label" | "assessment_available"
->;
+export type ComplaintSettingsInput = Omit<ComplaintSettings, "assessment_available">;
 
 function base(accountId: string): string {
   return `/api/v1/accounts/${accountId}/complaints`;
