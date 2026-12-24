@@ -3111,6 +3111,52 @@
   }
 }
 
+/* The tour of the app (components/shell/app-tour.tsx): the whole screen, dark
+   but for a ring around what it is about. Its shadow is the darkness, so the
+   ring is the hole in it. */
+@layer components {
+  .app-tour {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    animation: app-tour-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .app-tour::backdrop { background: transparent; }
+  .app-tour-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 14px;
+    pointer-events: none;
+    box-shadow: 0 0 0 200vmax rgb(var(--neon-backdrop-rgb) / 0.72);
+  }
+  .app-tour-ring[data-lit] {
+    outline: 2px solid var(--neon-core);
+    outline-offset: -1px;
+  }
+  .dark .app-tour-ring[data-lit]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 18px 0 var(--neon-halo);
+  }
+  @keyframes app-tour-in {
+    from { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-tour { animation: none; }
+  }
+}
+
 /* Border glow on every card and modal (lib/specular-light.ts →
    listenForBorderGlow), after React Bits «BorderGlow». Near the edge a cobalt
    mesh lights the border and a soft halo spills in and out, both inside a cone

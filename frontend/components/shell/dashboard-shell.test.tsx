@@ -45,6 +45,7 @@ const PROFILE = {
   pubsubToken: null,
   activeAccountId: 1,
   locale: "es",
+  tourPending: false,
   accounts: [{ id: 1, name: "Instituto CTC", role: "administrator" }],
 };
 

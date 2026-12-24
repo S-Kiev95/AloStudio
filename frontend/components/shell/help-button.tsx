@@ -60,6 +60,7 @@ export function HelpButton({ accountId }: { accountId: string }) {
     <>
       <button
         type="button"
+        data-tour="help"
         aria-label={t("helpAssistant.title")}
         title={t("helpAssistant.title")}
         aria-expanded={open}

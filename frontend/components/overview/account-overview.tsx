@@ -313,7 +313,7 @@ export function AccountOverview({ accountId }: { accountId: string }) {
         )}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card data-stagger-card="" className="p-5 lg:col-span-2">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
