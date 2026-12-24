@@ -680,8 +680,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   staging con Pro; Polar cobró los USD 60 sin prueba gratis porque reconoce
   una tarjeta que ya tuvo una («Prevent trial abuse»): la prueba gratis falta
   verla con otra tarjeta de prueba. Las páginas de Polar se piden en el idioma
-  del panel; hay que activar «Localized Checkout» en Polar (Settings → Preview
-  Features), también en producción.
+  del panel: «Localized Checkout» (Polar, Settings → Preview Features) quedó
+  activado en sandbox; falta activarlo en producción.
 - **Correos del sistema con diseño (2026-12-23):** confirmar el correo, elegir
   contraseña, invitación y avisos usan `action_mail` (`app/core/mail.py`), con
   la misma página que el código del chat web y su versión en texto.
