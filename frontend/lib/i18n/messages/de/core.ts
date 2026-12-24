@@ -117,7 +117,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "Passwort zurücksetzen",
       subtitle: "Wir schicken dir einen Link zum Zurücksetzen.",
-      sent: "Wenn die E-Mail existiert, bekommst du in wenigen Minuten eine Anleitung.",
+      sent: "Sieh im Posteingang von {email} nach. Wenn unsere E-Mail in ein paar Minuten nicht da ist, schau im Spam nach oder prüfe, ob du dich mit dieser Adresse registriert hast.",
       submit: "Link senden",
       backToLogin: "Zurück zur Anmeldung",
     },

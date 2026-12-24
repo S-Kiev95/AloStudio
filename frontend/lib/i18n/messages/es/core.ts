@@ -113,7 +113,7 @@ export const core = {
     forgot: {
       title: "Recuperar contraseña",
       subtitle: "Te enviamos un enlace para restablecerla.",
-      sent: "Si el email existe, vas a recibir instrucciones en unos minutos.",
+      sent: "Revisá la bandeja de {email}. Si en unos minutos no ves nuestro correo, mirá en spam o fijate que sea el email con el que te registraste.",
       submit: "Enviar enlace",
       backToLogin: "Volver a iniciar sesión",
     },

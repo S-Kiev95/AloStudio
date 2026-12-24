@@ -12,7 +12,7 @@ import { errorKey, type ForgotInput, forgotSchema } from "@/lib/auth/schemas";
 import { useT } from "@/lib/i18n/provider";
 
 export default function ForgotPasswordPage() {
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState("");
   const t = useT();
   const {
     register,
@@ -26,7 +26,7 @@ export default function ForgotPasswordPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(values),
     });
-    setSent(true);
+    setSentTo(values.email);
   }
 
   return (
@@ -40,13 +40,13 @@ export default function ForgotPasswordPage() {
         </p>
       </div>
 
-      {sent ? (
+      {sentTo ? (
         <div className="space-y-4">
           <p
             role="status"
-            className="rounded-control border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+            className="break-words rounded-control border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
           >
-            {t("auth.forgot.sent")}
+            {t("auth.forgot.sent", { email: sentTo })}
           </p>
           <Link href="/login" className="inline-block text-sm text-info hover:underline">
             {t("auth.forgot.backToLogin")}

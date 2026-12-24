@@ -116,7 +116,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "Recuperar senha",
       subtitle: "Enviamos um link para redefini-la.",
-      sent: "Se o e-mail existir, você vai receber instruções em alguns minutos.",
+      sent: "Confira a caixa de entrada de {email}. Se em alguns minutos nosso e-mail não aparecer, veja no spam ou confirme se é o e-mail com que você se cadastrou.",
       submit: "Enviar link",
       backToLogin: "Voltar para entrar",
     },
