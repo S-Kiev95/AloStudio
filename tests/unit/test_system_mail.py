@@ -38,3 +38,22 @@ def test_a_name_with_html_is_shown_not_run():
     )
     html = mail.get_body(("html",)).get_content()
     assert "<script" not in html and "<b>" not in html and "<i>" not in html
+
+
+def test_an_email_on_the_night_blue_is_white():
+    """Gmail would make it a link of its own blue."""
+    mail = action_mail(
+        "es",
+        to="a@example.com",
+        subject="Hola",
+        name="ana.p+x@example.com.uy",
+        body=f"Un aviso\n\n{LINK}",
+        link=LINK,
+        action="Ir",
+    )
+    plain, html = (part.get_content() for part in mail.iter_parts())
+    assert "ana.p+x@example.com.uy" in plain and "mailto" not in plain
+    assert (
+        '<a href="mailto:ana.p+x@example.com.uy" style="color:#ffffff;font-weight:700;text-decoration:none;">'
+        "ana.p+x@example.com.uy</a>,"
+    ) in html

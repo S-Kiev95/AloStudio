@@ -115,7 +115,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "비밀번호 재설정",
       subtitle: "재설정 링크를 보내 드립니다.",
-      sent: "등록된 이메일이라면 몇 분 안에 안내 메일이 도착합니다.",
+      sent: "{email} 받은편지함을 확인해 주세요. 몇 분이 지나도 메일이 보이지 않으면 스팸함을 살펴보거나 가입할 때 사용한 이메일인지 확인해 주세요.",
       submit: "링크 보내기",
       backToLogin: "로그인으로 돌아가기",
     },

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from email.message import EmailMessage
 from html import escape
 
@@ -128,6 +129,18 @@ background-image:radial-gradient(120% 90% at 85% 0%,#2446b8 0%,#142460 42%,#0b15
 """
 
 
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _on_night(text: str) -> str:
+    """``text`` for the night blue. Gmail turns an email address into a link
+    of its own blue, unreadable there: it goes as a link already, in white."""
+    return _EMAIL.sub(
+        lambda m: f'<a href="mailto:{m[0]}" style="color:#ffffff;font-weight:700;text-decoration:none;">{m[0]}</a>',
+        escape(text),
+    )
+
+
 def action_mail(
     locale: str,
     *,
@@ -147,7 +160,7 @@ def action_mail(
     at = paragraphs.index(link)
     icon = f"{get_settings().app_base_url.rstrip('/')}/brand/alostudio-icon-192.png"
     before = "".join(
-        f'<div style="padding:10px 0 0;color:#d5ddf7;font-size:15px;line-height:1.55;">{escape(p)}</div>'
+        f'<div style="padding:10px 0 0;color:#d5ddf7;font-size:15px;line-height:1.55;">{_on_night(p)}</div>'
         for p in (t(locale, "mail.greeting", name=name), *paragraphs[:at])
     )
     night = f"""\
@@ -157,7 +170,7 @@ def action_mail(
 <td style="padding-left:12px;color:#ffffff;font-size:17px;line-height:1.3;font-weight:600;">AloStudio</td>
 </tr></table>
 <div style="padding:26px 0 4px;color:#ffffff;font-size:22px;line-height:1.3;font-weight:700;">\
-{escape(subject)}</div>
+{_on_night(subject)}</div>
 {before}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:22px;"><tr>
 <td align="center" bgcolor="#2f5bf0" style="border:1px solid #7d9dff;border-radius:12px;\
