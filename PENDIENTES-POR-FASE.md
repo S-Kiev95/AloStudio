@@ -3628,9 +3628,12 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     contra la base real sin dejar nada.
   - De paso, el menú de la portada ya no tapa el idioma en celulares de 344 px
     para arriba (en los de 320 px se pisan 10 px).
-  - **Falta en el encabezado:** al abrir la portada en un celular, el menú de
-    computadora se ve encimado unos 2 segundos: `PillNav` se pliega recién
-    cuando carga el JavaScript. Viene de antes.
+  - **El encabezado al abrir (2026-12-24):** en el celular, el menú de
+    computadora se veía encimado unos 2 segundos, hasta que cargaba el
+    JavaScript. Ahora el HTML del servidor trae los enlaces y el botón, y el
+    CSS deja a la vista el que entra (`[data-unmeasured]`). La animación de
+    entrada también es de CSS: antes el logo aparecía, se borraba y volvía. En
+    computadora el menú quedó alineado con los botones (estaba 3 px arriba).
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo
