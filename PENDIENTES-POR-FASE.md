@@ -3668,6 +3668,8 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     CSS deja a la vista el que entra (`[data-unmeasured]`). La animación de
     entrada también es de CSS: antes el logo aparecía, se borraba y volvía. En
     computadora el menú quedó alineado con los botones (estaba 3 px arriba).
+    El logo redondo se enciende como el cartel, con el parpadeo de sus letras
+    (solo en el tema oscuro; en el claro entra con el salto de siempre).
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo

@@ -3452,8 +3452,32 @@
     animation: pill-nav-slot 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(200ms + var(--pn-i) * 50ms) backwards;
   }
 
+  /* At night the logo is a sign: it doesn't pop, it waits in its place with
+     the tube off and lights up along with the letters of the wordmark, with
+     their flicker. Only the filter moves, which the browser can play while
+     the page's code loads. The pop is muted through its values, not by
+     dropping the animation, or it would play again on a change to light. */
+  .dark .pill-nav__logo {
+    --pn-pop-opacity: 1;
+    --pn-pop-scale: 1;
+  }
+
+  .dark .pill-nav[data-intro] .pill-nav__mark {
+    animation: pill-nav-ignite 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
   @keyframes pill-nav-pop {
-    from { opacity: 0; transform: scale(0.6); }
+    from { opacity: var(--pn-pop-opacity, 0); transform: scale(var(--pn-pop-scale, 0.6)); }
+  }
+
+  /* `neon-letter-ignite-2` for a picture: an unlit tube is gray glass. */
+  @keyframes pill-nav-ignite {
+    0% { filter: grayscale(1) brightness(0.35); }
+    22% { filter: grayscale(0) brightness(1); }
+    38% { filter: grayscale(1) brightness(0.45); }
+    58% { filter: grayscale(0) brightness(1.15); }
+    74% { filter: grayscale(0.5) brightness(0.55); }
+    100% { filter: grayscale(0) brightness(1); }
   }
 
   @keyframes pill-nav-unroll {
@@ -3519,6 +3543,10 @@
     height: 100%;
     overflow: hidden;
     border-radius: 999px;
+  }
+
+  .dark .pill-nav__mark {
+    box-shadow: 0 0 14px var(--neon-halo);
   }
 
   .pill-nav__mark img,
@@ -3810,7 +3838,8 @@
       transition: none;
     }
 
-    .pill-nav[data-intro] :is(.pill-nav__logo, .pill-nav__toggle, .pill-nav__bar, .pill-nav__slot) {
+    .pill-nav[data-intro] :is(.pill-nav__logo, .pill-nav__toggle, .pill-nav__bar, .pill-nav__slot),
+    .dark .pill-nav[data-intro] .pill-nav__mark {
       animation: none;
     }
   }
