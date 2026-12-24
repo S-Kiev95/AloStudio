@@ -19,7 +19,9 @@ import {
  * PillNav — a pill-shaped navigation bar with a round logo bubble beside it
  * (React Bits «PillNav»). Hovering an item rises a cobalt circle through its
  * pill as the label rolls over; a small dot slides to the current page. When
- * the links no longer fit they fold into a menu button with a panel.
+ * the links no longer fit they fold into a menu button with a panel. The
+ * server's HTML carries both, and the stylesheet shows the one that fits until
+ * this code measures them (`[data-unmeasured]`).
  *
  * Colors come from the theme tokens in globals.css (`.pill-nav` block), so it
  * follows the light and dark themes; the highlight is the brand cobalt.
@@ -134,10 +136,8 @@ export function PillNav({
 }: PillNavProps) {
   const panelId = useId();
   const rootRef = useRef<HTMLElement>(null);
-  const barRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
-  const logoRef = useRef<HTMLSpanElement>(null);
   const markRef = useRef<HTMLSpanElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -145,11 +145,9 @@ export function PillNav({
   const measureListRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<(HTMLLIElement | null)[]>([]);
   const engineRef = useRef<Engine | null>(null);
-  const introRef = useRef(intro);
-  const slideRef = useRef(false);
-  const pendingRef = useRef<boolean | null>(null);
   const [selected, setSelected] = useState(defaultActiveIndex);
-  const [collapsed, setCollapsed] = useState(collapse === "always");
+  /** Null until measured: the server doesn't know the width of the screen. */
+  const [collapsed, setCollapsed] = useState(collapse === "auto" ? null : collapse === "always");
   const [open, setOpen] = useState(false);
   const [panelShown, setPanelShown] = useState(false);
 
@@ -171,9 +169,7 @@ export function PillNav({
       dotAlpha: 0,
       hover: -1,
       focus: false,
-      waiting: slideRef.current && !reduce,
     };
-    slideRef.current = false;
     const rects: { left: number; width: number }[] = [];
     let raf = 0;
     let last = 0;
@@ -211,7 +207,7 @@ export function PillNav({
       last = now;
       let busy = false;
       const target = rects[s.activeIndex];
-      if (target && !state.waiting) {
+      if (target) {
         const center = target.left + target.width / 2;
         if (state.dotAlpha < 0.02) {
           state.dotX = center;
@@ -289,14 +285,6 @@ export function PillNav({
     render();
     wake();
 
-    let timer = 0;
-    if (state.waiting) {
-      timer = window.setTimeout(() => {
-        state.waiting = false;
-        wake();
-      }, 420);
-    }
-
     const resizeObserver =
       typeof ResizeObserver === "undefined"
         ? null
@@ -310,7 +298,6 @@ export function PillNav({
 
     return () => {
       cancelAnimationFrame(raf);
-      window.clearTimeout(timer);
       resizeObserver?.disconnect();
       engineRef.current = null;
     };
@@ -326,7 +313,7 @@ export function PillNav({
     const measureEl = measureRef.current;
     if (!root || !measureEl) return undefined;
     const evaluate = () => {
-      if (collapse === "always" || collapse === "never") {
+      if (collapse !== "auto") {
         setCollapsed(collapse === "always");
         return;
       }
@@ -340,9 +327,7 @@ export function PillNav({
       const pad = readVar(root, "--pn-pad");
       const gap = readVar(root, "--pn-gap");
       const need = (hasLogo ? height + gap : 0) + listWidth + pad * 2;
-      const next = need > available + 0.5;
-      if (introRef.current && next !== collapsed) pendingRef.current = next;
-      setCollapsed(next);
+      setCollapsed(need > available + 0.5);
     };
     evaluate();
     if (typeof ResizeObserver === "undefined") return undefined;
@@ -350,52 +335,7 @@ export function PillNav({
     if (root.parentElement) observer.observe(root.parentElement);
     observer.observe(measureEl);
     return () => observer.disconnect();
-  }, [collapse, collapsed, hasLogo, size]);
-
-  // Intro: the logo pops in and the bar unrolls.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root || !introRef.current) return;
-    if (pendingRef.current !== null && pendingRef.current !== collapsed) return;
-    pendingRef.current = null;
-    introRef.current = false;
-    if (reducedMotion() || typeof Element.prototype.animate !== "function") return;
-    const pop = (element: HTMLElement | null, delay: number) =>
-      element?.animate(
-        [
-          { opacity: 0, transform: "scale(0.6)" },
-          { opacity: 1, transform: "scale(1)" },
-        ],
-        { duration: 700, delay, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)", fill: "backwards" },
-      );
-    pop(logoRef.current, 0);
-    if (collapsed) {
-      pop(toggleRef.current, 120);
-      return;
-    }
-    slideRef.current = true;
-    const bar = barRef.current;
-    if (bar) {
-      const width = bar.offsetWidth;
-      const height = bar.offsetHeight;
-      bar.animate(
-        [
-          { clipPath: `inset(0px ${Math.max(0, width - height)}px 0px 0px round ${height / 2}px)` },
-          { clipPath: `inset(0px 0px 0px 0px round ${height / 2}px)` },
-        ],
-        { duration: 760, delay: 90, easing: EASE_OUT, fill: "backwards" },
-      );
-    }
-    slotRefs.current.forEach((slot, index) => {
-      slot?.animate(
-        [
-          { opacity: 0, transform: "translateX(-10px)" },
-          { opacity: 1, transform: "translateX(0)" },
-        ],
-        { duration: 560, delay: 200 + index * 50, easing: EASE_OUT, fill: "backwards" },
-      );
-    });
-  }, [collapsed]);
+  }, [collapse, hasLogo, size]);
 
   useEffect(() => {
     if (!collapsed && open) setOpen(false);
@@ -518,6 +458,8 @@ export function PillNav({
     <nav
       ref={rootRef}
       className={["pill-nav", className].filter(Boolean).join(" ")}
+      data-intro={intro ? "" : undefined}
+      data-unmeasured={collapsed === null ? "" : undefined}
       data-collapsed={collapsed ? "" : undefined}
       data-open={open ? "" : undefined}
       data-panel={panelShown ? "" : undefined}
@@ -525,7 +467,7 @@ export function PillNav({
       aria-label={ariaLabel}
     >
       {logo ? (
-        <span ref={logoRef} className="pill-nav__logo pill-nav__surface">
+        <span className="pill-nav__logo pill-nav__surface">
           <LinkComponent href={logoHref} className="pill-nav__logo-link" aria-label={logoAlt} onPointerEnter={spin}>
             <span ref={markRef} className="pill-nav__mark">
               {logo}
@@ -535,8 +477,8 @@ export function PillNav({
         </span>
       ) : null}
 
-      {!collapsed && (
-        <div ref={barRef} className="pill-nav__bar pill-nav__surface">
+      {collapsed !== true && (
+        <div className="pill-nav__bar pill-nav__surface">
           <div ref={trackRef} className="pill-nav__track" onPointerLeave={() => engineRef.current?.leave()}>
             <ul className="pill-nav__list">
               {items.map((item, index) => (
@@ -546,6 +488,7 @@ export function PillNav({
                     slotRefs.current[index] = element;
                   }}
                   className="pill-nav__slot"
+                  style={{ "--pn-i": index } as CSSProperties}
                   onPointerEnter={(event) => engineRef.current?.enter(index, event)}
                   onFocus={(event) => engineRef.current?.focus(index, event)}
                   onBlur={() => engineRef.current?.blur()}
@@ -575,7 +518,7 @@ export function PillNav({
         </div>
       )}
 
-      {collapsed && (
+      {collapsed !== false && (
         <button
           ref={toggleRef}
           type="button"
