@@ -195,16 +195,18 @@ _COMPLAINT_SPEC = _spec(
         },
         "id_value": {
             "type": "string",
-            "description": "El dato que lo identifica (el que pide el negocio), tal como lo dijo.",
+            "description": "El dato que lo identifica (el que pide el negocio), solo: «4», no "
+            "«apartamento 4». Si no lo dio, no registres el reclamo.",
         },
         "subject": {"type": "string", "description": "De qué se queja, en pocas palabras."},
         "detail": {
             "type": "string",
-            "description": "Qué pasó, con las fechas, montos y números que dio el cliente.",
+            "description": "Qué pasó, con sus palabras y con las fechas, los lugares, los nombres "
+            "y los números que dio. Nada que no haya dicho.",
         },
         "request": {
             "type": "string",
-            "description": "Qué pide el cliente (una devolución, un cambio…), si lo dijo.",
+            "description": "Qué solución pide, solo si dijo alguna. Si no, no lo pongas.",
         },
     },
     ["full_name", "id_value", "subject", "detail"],
@@ -761,8 +763,9 @@ async def _register_complaint(session: AsyncSession, run: ToolRun, args: dict[st
         "number": number,
         "already_registered": not new,
         "tell_customer": (
-            f"Su reclamo quedó registrado con el número {number}. Una persona del equipo lo "
-            "revisa y lo contacta. No prometas una solución ni digas si corresponde."
+            f"Decile en su idioma que su reclamo quedó registrado con el número {number} y que una "
+            "persona del equipo lo revisa y lo contacta. No prometas una solución ni digas si "
+            "corresponde."
         ),
     }
 

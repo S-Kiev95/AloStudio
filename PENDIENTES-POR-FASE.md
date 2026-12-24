@@ -2748,9 +2748,9 @@ pagina de reclamos en el CRM / chat y llamadas».
 
 - **Qué hace:** con Ajustes → Reclamos activado, la IA del chat y la de voz
   toman el reclamo con la herramienta `register_complaint` en vez de
-  derivarlo. Sin nombre completo (dos palabras) y el dato que elige el
-  negocio (cédula, número de socio…; por defecto «cédula o número de
-  cliente») no lo registra y le dice al cliente qué falta. Registrado, le da
+  derivarlo. Sin nombre completo y el dato que elige el negocio (documento,
+  número de socio, de reserva…; por defecto «documento de identidad o número
+  de cliente») no lo registra y le dice al cliente qué falta. Registrado, le da
   el número (`R-0001`, por cuenta, con lock `72_031`), no promete nada y
   avisa a los miembros de la bandeja y a los administradores (campana,
   correo, push, aviso flotante con el ícono del canal), después del commit.
@@ -2764,7 +2764,7 @@ pagina de reclamos en el CRM / chat y llamadas».
 - **Si corresponde:** en segundo plano (`app/workers/complaints.py`), el
   modelo de OpenAI lee las reglas del negocio, el reclamo y los pedazos de
   documentos que ese cliente puede leer, y dice «parece que sí», «parece
-  que no» o «dudoso» con el motivo. No ve quién es. Gasto `complaint_assessment`
+  que no» o «no está claro» con el motivo. No ve quién es. Gasto `complaint_assessment`
   con el tope de IA de la cuenta; 3 intentos; el tick de 5 minutos toma los
   pendientes de los últimos 7 días. Sin clave de OpenAI no evalúa y el
   resto funciona igual.
@@ -2829,8 +2829,31 @@ pagina de reclamos en el CRM / chat y llamadas».
 - 2026-12-23: en la llamada la IA no preguntó «la fecha en que pasó».
   Arreglo (`72584132`): lo que pide el negocio se pregunta antes de
   registrarlo, y si no lo sabe se anota. Probado: R-0003 por llamada trae
-  «el día de ayer». Las reglas de Demo Co siguen siendo de cobros y pedidos
-  rotos, no de comida: por eso lo evaluó «no parece que corresponda».
+  «el día de ayer». Lo evaluó «no parece que corresponda» y estaba mal: las
+  reglas de prueba no hablan de comida, así que no está claro (corregido el
+  2026-12-24).
+- **Para cualquier negocio (dueño, 2026-12-24, rama
+  `feat/reclamos-cualquier-negocio`):** «esto sera un saas y debe ser
+  indistinto el tipo de negocio». Demo Co es solo un ejemplo.
+  - El dato puede ser cualquiera, por corto que sea («4», «12 B», «Luna»), y
+    los nombres chinos, japoneses y coreanos valen sin espacio. No acepta una
+    no respuesta («no lo sabe», «n/a»).
+  - Una emergencia no espera los datos: le dice que llame a emergencias y lo
+    pasa a una persona. Al que no sabe o no quiere dar el dato, también.
+  - La evaluación copia primero la regla que habla del caso; si no hay
+    ninguna, dice «no está claro», y nunca «no corresponde». El motivo sale en
+    el idioma en que el negocio escribió sus reglas.
+  - Textos y ejemplos del panel sin nada de un rubro ni de un país, en los
+    siete idiomas. `default_id_label` ya no viaja en la API: lo traduce el
+    panel.
+  - Medido con el modelo de verdad: 23 negocios inventados (edificio, hotel,
+    taller, clínica, colegio, contador…). La evaluación acierta 143 de 144
+    con GPT-6 Luna y 107 de 110 con gpt-5.4-mini, que antes acertaba 90. En
+    15 charlas por modelo (con la rama `fix/ia-una-sola-respuesta`) tomó bien
+    el dato de todos los que lo dieron y pasó a una persona las dos
+    emergencias.
+  - En código del agente A: `ai_agent/tools.py` (qué va en cada campo de
+    `register_complaint` y el aviso al registrarlo, en el idioma del cliente).
 - **Falta:** llevarlo a CTC (con OK del dueño). Quien ya había guardado sus
   notificaciones tiene que tildar «Nuevo reclamo para revisar» para recibirlo
   por correo o push.
@@ -3667,8 +3690,10 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
 - **Tope de voz por bandeja:** «Minutos por día entre todos los visitantes»
   (`call_inbox_settings.daily_minutes`), para cualquier cuenta. Al llegar, el
   chat sigue por escrito.
-- **Falta:** decidir si se suma un
-  tope mensual por cuenta (hoy solo hay por visitante).
+- **Sin tope mensual por cuenta (dueño, 2026-12-24):** ni para las llamadas
+  ni para nada que use créditos de IA: «allí se pagan». Siguen los 3 minutos
+  por visitante y por día en la voz de la web y, si el negocio los pone, los
+  minutos por día de la bandeja.
 
 Los pasos 1 y 2 están en develop (`7661e8ff` y `82993920`) y staging desde
 el 2026-12-17 (respaldo `~/backups/alostudio-antes-chatweb-20261217-1814.dump`).

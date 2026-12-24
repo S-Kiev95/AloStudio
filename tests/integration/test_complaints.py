@@ -270,7 +270,7 @@ async def test_said_again_it_is_the_same_complaint_and_numbers_go_up(db_session,
     # No field for the datum: only the name is compared.
     assert first.identity_detail == {"name": "match"}
 
-    with pytest.raises(service.ComplaintError, match="cédula o número de cliente"):
+    with pytest.raises(service.ComplaintError, match="documento de identidad o número"):
         await service.register(
             db_session,
             conversation=conv,
@@ -281,6 +281,53 @@ async def test_said_again_it_is_the_same_complaint_and_numbers_go_up(db_session,
             subject="Otro",
             detail="Algo.",
         )
+
+
+async def test_a_building_knows_its_people_by_the_apartment(db_session, announced):
+    """The datum is each business's own, however short, and so is the field
+    of the card it is compared with."""
+    from app.domains.custom_attributes.models import (
+        CUSTOM_ATTR_MODEL_CONTACT,
+        CustomAttributeDefinition,
+    )
+
+    owner, _inbox_row, conv = await _ana(db_session, "cmp-building")
+    db_session.add(
+        CustomAttributeDefinition(
+            account_id=owner.account.id,
+            attribute_display_name="Apartamento",
+            attribute_key="apartamento",
+            attribute_model=CUSTOM_ATTR_MODEL_CONTACT,
+        )
+    )
+    ana = await db_session.get(Contact, conv.contact_id)
+    ana.custom_attributes = {"apartamento": "4"}
+    db_session.add(ana)
+    await db_session.flush()
+    await _taking(
+        db_session,
+        owner.account.id,
+        id_label="número de apartamento",
+        id_field="attr:apartamento",
+    )
+
+    async def register(said: str) -> Complaint:
+        complaint, _ = await service.register(
+            db_session,
+            conversation=conv,
+            via="chat",
+            proved_contact_id=conv.contact_id,
+            claimed_name="Ana Rodríguez",
+            claimed_id=said,
+            subject=f"Ascensor roto ({said})",
+            detail="Hace un mes que no anda.",
+        )
+        return complaint
+
+    assert (await register("4")).identity_detail == {"name": "match", "id": "match"}
+    assert (await register("5")).identity_detail == {"name": "match", "id": "mismatch"}
+    with pytest.raises(service.ComplaintError, match="Falta su número de apartamento"):
+        await register("no lo sabe")
 
 
 async def test_an_account_that_takes_no_complaints_refuses_them(db_session):
@@ -447,7 +494,15 @@ async def _one(db_session, suffix: str, monkeypatch) -> Complaint:
 
 async def test_the_ai_says_whether_it_falls_within_the_rules(db_session, monkeypatch, announced):
     complaint = await _one(db_session, "cmp-view", monkeypatch)
-    model = _Model(json.dumps({"verdict": "likely", "reason": "La regla de cobro doble lo cubre."}))
+    model = _Model(
+        json.dumps(
+            {
+                "basis": "Se devuelve un cobro doble dentro de los 30 días.",
+                "verdict": "likely",
+                "reason": "La regla de cobro doble lo cubre.",
+            }
+        )
+    )
     monkeypatch.setattr(llm, "chat_completion", model)
 
     assert await assessment.assess_pending(db_session) == 1
@@ -473,7 +528,9 @@ async def test_after_three_failures_the_view_is_given_up(db_session, monkeypatch
     assert len(model.calls) == 3
     assert (complaint.assessment, complaint.assessment_status) == (None, "failed")
     # A person asks for it again: it starts over.
-    model.answers = [json.dumps({"verdict": "unclear", "reason": "Falta la fecha del cobro."})]
+    model.answers = [
+        json.dumps({"basis": "", "verdict": "unclear", "reason": "Falta la fecha del cobro."})
+    ]
     assert await assessment.assess(db_session, complaint, again=True) is True
     assert (complaint.assessment, complaint.assessment_attempts) == ("unclear", 1)
 
@@ -561,11 +618,7 @@ async def test_the_settings_are_the_administrators(db_session, seeded, client, b
     agent = await _headers(db_session, seeded["agent"])
 
     shown = (await client.get(base, headers=agent)).json()
-    assert (shown["enabled"], shown["id_label"], shown["default_id_label"]) == (
-        False,
-        "",
-        "cédula o número de cliente",
-    )
+    assert (shown["enabled"], shown["id_label"]) == (False, "")
     assert (await client.put(base, json={"enabled": True}, headers=agent)).status_code in (401, 403)
     saved = await client.put(
         base,
@@ -601,7 +654,11 @@ async def test_asking_the_view_again_needs_openai(
     monkeypatch.setattr(
         llm,
         "chat_completion",
-        _Model(json.dumps({"verdict": "unlikely", "reason": "No lo cubre."})),
+        _Model(
+            json.dumps(
+                {"basis": "Solo certificados.", "verdict": "unlikely", "reason": "No lo cubre."}
+            )
+        ),
     )
     again = await client.post(url, headers=admin)
     assert again.status_code == 200, again.text

@@ -16,7 +16,6 @@ const server = setupServer(
     HttpResponse.json({
       enabled,
       id_label: "",
-      default_id_label: "cédula o número de cliente",
       id_field: null,
       ask_for: "",
       rules: "",
