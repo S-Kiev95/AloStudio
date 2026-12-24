@@ -1059,7 +1059,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   `docs/estudios/agentes-externos-implementacion.md`):**
   - **Revisada y en `develop` el 2026-11-29 (`ee25e8f`).** En la revisión:
     el registro automático acepta solo los retornos HTTPS exactos de Claude,
-    ChatGPT y VS Code (más loopback; CIMD solo a su propio host), la pantalla
+    ChatGPT, VS Code y, desde el 2026-12-24, Grok (más loopback; CIMD solo a
+    su propio host), la pantalla
     de permiso avisa «se registró sola», y la migración `a4c8e1f29b03` va
     después de `f3a5c7e9b1d2`. **Al mezclar `feat/voz-gemini`:** su unión
     `a7c9e1b3d5f6` y `b7d2f9e14c88` quedan como dos cabezas; hace falta otra
@@ -3611,6 +3612,19 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
 - **Diagrama de redes en la landing (2026-12-22):** `NetworkRelay`, al lado del
   título de Funciones: puntos que salen sin parar de la A de AloStudio hacia
   WhatsApp, Instagram y X (AgentRelay de React Bits, sin nada para elegir).
+- **«Traé tu agente» en la portada, y ChatGPT y Grok que no conectaban
+  (2026-12-24):** el diagrama suma del otro lado desde dónde se maneja: Claude,
+  Gemini, la web (una ventana con una persona), ChatGPT y Grok, con puntos que
+  entran a la A. En celulares va de arriba hacia abajo. Solo muestra asistentes
+  que aceptan un conector propio: por eso Grok y no DeepSeek. Al revisarlo
+  apareció que ChatGPT no podía conectarse (su ficha pide firmar y ofrece `none`
+  en la lista; mirábamos solo lo primero) y Grok tampoco (faltaba su dirección
+  de vuelta). Los dos arreglados, y Grok tiene su guía en «Conectá tu agente».
+  - **Falta:** conectarlos de verdad, con una cuenta de ChatGPT y otra de Grok.
+  - **Gemini:** en su app los conectores propios son solo para Estados Unidos y
+    en inglés, con direcciones de vuelta con comodín que no aceptamos. Se
+    conecta con Antigravity o Gemini CLI, y así lo dicen los textos.
+  - De paso, el menú de la portada ya no tapa el idioma en celulares angostos.
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo

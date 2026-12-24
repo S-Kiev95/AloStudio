@@ -247,6 +247,20 @@ function ConnectYourAgentPanel({ mcpUrl }: { mcpUrl: string }) {
             <CopyField label=".vscode/mcp.json" value={vscodeJson} /> {/* i18n-ignore */}
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">
+              {t("settingsOauth.clients.grokTitle")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-xs text-fg-muted">
+              {t("settingsOauth.clients.grokSteps")}
+            </p>
+            <CopyField label={t("settingsOauth.ep.mcp")} value={resolvedUrl} />
+          </CardContent>
+        </Card>
       </div>
     </div>
   );
