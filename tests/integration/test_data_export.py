@@ -541,8 +541,8 @@ async def test_the_notice_leads_to_the_export(db_session, world):
     )
     mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
     assert mail["Subject"] == "Tu exportación de datos está lista"
-    assert f"/accounts/{owner.account.id}/settings/data_export" in mail.get_content()
-    assert "alostudio-kb-2026-12-05.zip" in mail.get_content()
+    assert f"/accounts/{owner.account.id}/settings/data_export" in mail.get_body(("plain",)).get_content()
+    assert "alostudio-kb-2026-12-05.zip" in mail.get_body(("plain",)).get_content()
     push = json.loads(_push_payload(notification, None))
     assert (push["title"], push["body"]) == ("Exportación lista", "alostudio-kb-2026-12-05.zip")
     assert push["url"].endswith(f"/accounts/{owner.account.id}/settings/data_export")

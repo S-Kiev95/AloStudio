@@ -19,7 +19,9 @@ const BUILDER_ERRORS: Record<string, MessageKey> = {
 
 export function signupError(body: unknown): string {
   const t = clientT();
-  const b = (body ?? {}) as { detail?: unknown; message?: unknown };
+  let b = (body ?? {}) as { detail?: unknown; message?: unknown };
+  // FastAPI wraps the builder's answer: `{detail: {message}}`.
+  if (b.detail && typeof b.detail === "object" && !Array.isArray(b.detail)) b = b.detail;
   if (Array.isArray(b.detail)) {
     for (const item of b.detail) {
       const loc = (item as { loc?: unknown })?.loc;
@@ -28,5 +30,5 @@ export function signupError(body: unknown): string {
     }
   }
   if (typeof b.message === "string" && BUILDER_ERRORS[b.message]) return t(BUILDER_ERRORS[b.message]);
-  return messageFromBody(body, t("auth.signup.failed"));
+  return messageFromBody(b, t("auth.signup.failed"));
 }

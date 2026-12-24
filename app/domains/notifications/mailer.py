@@ -23,7 +23,8 @@ import aiosmtplib
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
-from app.core.i18n import CATALOGS, DEFAULT_LOCALE, mail_text, t, user_locale
+from app.core.i18n import CATALOGS, DEFAULT_LOCALE, t, user_locale
+from app.core.mail import action_mail
 from app.domains.conversations.models import Conversation
 from app.domains.notifications.models import (
     Notification,
@@ -45,7 +46,7 @@ def build_notification_email(
     user: User,
     conversation: Conversation | None,
 ) -> EmailMessage:
-    """Compose the plain-text notification email."""
+    """Compose the notification email."""
     settings = get_settings()
     type_str = notification_type_to_str(notification.notification_type)
     display_id = conversation.display_id if conversation is not None else 0
@@ -109,15 +110,18 @@ def build_notification_email(
         if notification.primary_actor_type == "Complaint"
         else f"{base}/conversations/{display_id}"
     )
-    greeting = user.name or user.email or ""
-    msg = EmailMessage()
-    msg["From"] = settings.mail_from
-    msg["To"] = user.email or ""
-    msg["Subject"] = subject
-    msg.set_content(
-        mail_text(locale, name=greeting, body=t(locale, "notif.body", lead=lead, link=link))
+    body = t(locale, "notif.body", lead=lead, link=link)
+    return action_mail(
+        locale,
+        to=user.email or "",
+        subject=subject,
+        name=user.name or user.email or "",
+        body=body,
+        link=link,
+        action=t(locale, "notif.action"),
+        # Its button already says «See it here:».
+        shown="\n\n".join((lead, link, body.rsplit("\n\n", 1)[1])),
     )
-    return msg
 
 
 _THOUSANDS = {"es": ".", "pt": ".", "de": ".", "fr": "\u202f"}

@@ -314,8 +314,8 @@ async def test_the_notice_says_what_changed_and_leads_to_the_number(db_session):
     where = f"/accounts/{owner.account.id}/whatsapp?inbox=77&tab=numero"
     mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
     assert mail["Subject"] == "Meta bajó tu límite diario de mensajes de WhatsApp"
-    assert "Nuevo límite: 250 contactos nuevos por día." in mail.get_content()
-    assert where in mail.get_content()
+    assert "Nuevo límite: 250 contactos nuevos por día." in mail.get_body(("plain",)).get_content()
+    assert where in mail.get_body(("plain",)).get_content()
     push = json.loads(_push_payload(notification, None))
     assert (push["title"], push["body"]) == ("Bajó el límite diario de WhatsApp", "Ventas")
     assert push["url"].endswith(where)
@@ -323,13 +323,13 @@ async def test_the_notice_says_what_changed_and_leads_to_the_number(db_session):
     notification.meta = {"title": "Ventas", "kind": "quality_down", "before": "GREEN", "after": "RED"}
     mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
     assert mail["Subject"] == "Bajó la calidad de tu número de WhatsApp Ventas"
-    assert "Ventas ahora es baja." in mail.get_content()
+    assert "Ventas ahora es baja." in mail.get_body(("plain",)).get_content()
 
     notification.meta = {"title": "Ventas", "kind": "limit_up", "before": "TIER_2K", "after": "TIER_10K"}
     owner.user.ui_settings = {"locale": "en"}
     mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
     assert mail["Subject"] == "Meta raised your daily WhatsApp messaging limit"
-    assert "New limit: 10,000 new contacts per day." in mail.get_content()
+    assert "New limit: 10,000 new contacts per day." in mail.get_body(("plain",)).get_content()
     push = json.loads(_push_payload(notification, None, "en"))
     assert push["title"] == "Daily WhatsApp limit raised"
 

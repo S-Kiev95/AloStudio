@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "{name} 님, 안녕하세요.",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "버튼이 작동하지 않으면 이 주소를 브라우저에 붙여넣으세요:",
     "confirm.subject": "AloStudio 이메일을 확인해 주세요",
+    "confirm.action": "이메일 확인하기",
     "confirm.body": (
         "이메일을 확인하고 AloStudio를 사용하려면 여기를 클릭하세요:\n\n"
         "    {link}\n\n"
         "계정을 만든 적이 없다면 이 이메일은 무시하셔도 됩니다."
     ),
     "reset.subject": "AloStudio 비밀번호를 설정하세요",
+    "reset.action": "비밀번호 설정하기",
     "reset.body": (
         "AloStudio 계정의 새 비밀번호 설정 요청을 받았습니다.\n"
         "여기를 클릭해 설정하세요:\n\n"
@@ -18,6 +21,7 @@ MESSAGES: dict[str, str] = {
         "비밀번호는 바뀌지 않습니다."
     ),
     "invite.subject": "AloStudio의 {account}에 초대되었습니다",
+    "invite.action": "초대 수락하기",
     "invite.body": (
         '{inviter} 님이 AloStudio의 "{account}" 계정에 초대했습니다.\n\n'
         "계정 설정을 마치고 비밀번호를 정하려면 여기를 클릭하세요:\n\n"
@@ -40,6 +44,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "담당 작업의 기한이 되었습니다: {title}.",
     "notif.lead.usage_limit": "월간 지출 한도에 도달했습니다: {title}. 100%가 되면 다음 달까지 또는 한도를 올릴 때까지 WhatsApp 템플릿이나 AI가 멈춥니다.",
     "notif.lead.default": "AloStudio에 새 알림이 있습니다.",
+    "notif.action": "AloStudio에서 보기",
     "notif.body": (
         "{lead}\n\n"
         "여기에서 보기:\n\n"

@@ -11,10 +11,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from email.message import EmailMessage
+from html import escape
 
 import aiosmtplib
 
 from app.core.config import get_settings
+from app.core.i18n import mail_text, t
 
 log = logging.getLogger(__name__)
 
@@ -91,4 +93,101 @@ def system_message(
     return msg
 
 
-__all__ = ["send_mail", "send_mail_later", "system_message", "wait_for_pending_mail"]
+FONT = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+
+
+def mail_page(locale: str, *, night: str, day: str) -> str:
+    """The page of AloStudio's mails: ``night`` over its night blue, and
+    ``day``, table rows, under it on white. Tables and inline styles: mail
+    programs drop the rest, and where the glow is dropped the flat color
+    stays."""
+    return f"""\
+<!doctype html>
+<html lang="{locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light">
+</head>
+<body style="margin:0;padding:0;background:#eef1f8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef1f8">
+<tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" \
+style="max-width:460px;border-radius:20px;overflow:hidden;{FONT}">
+<tr><td bgcolor="#0b1533" style="padding:26px 24px 30px;background-color:#0b1533;\
+background-image:radial-gradient(120% 90% at 85% 0%,#2446b8 0%,#142460 42%,#0b1533 78%);">
+{night}
+</td></tr>
+{day}
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+"""
+
+
+def action_mail(
+    locale: str,
+    *,
+    to: str,
+    subject: str,
+    name: str,
+    body: str,
+    link: str,
+    action: str,
+    shown: str | None = None,
+) -> EmailMessage:
+    """A mail that asks for one click. ``body`` has the ``link`` in a
+    paragraph of its own: the plain version keeps it, and the designed one
+    puts a button there that says ``action``. ``shown``: another body for the
+    designed one."""
+    paragraphs = [p.strip() for p in (shown or body).split("\n\n")]
+    at = paragraphs.index(link)
+    icon = f"{get_settings().app_base_url.rstrip('/')}/brand/alostudio-icon-192.png"
+    before = "".join(
+        f'<div style="padding:10px 0 0;color:#d5ddf7;font-size:15px;line-height:1.55;">{escape(p)}</div>'
+        for p in (t(locale, "mail.greeting", name=name), *paragraphs[:at])
+    )
+    night = f"""\
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td width="40" height="40" bgcolor="#070b1c" style="width:40px;height:40px;border-radius:12px;">\
+<img src="{escape(icon)}" width="40" height="40" alt="" style="display:block;border:0;border-radius:12px;"></td>
+<td style="padding-left:12px;color:#ffffff;font-size:17px;line-height:1.3;font-weight:600;">AloStudio</td>
+</tr></table>
+<div style="padding:26px 0 4px;color:#ffffff;font-size:22px;line-height:1.3;font-weight:700;">\
+{escape(subject)}</div>
+{before}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:22px;"><tr>
+<td align="center" bgcolor="#2f5bf0" style="border:1px solid #7d9dff;border-radius:12px;\
+box-shadow:0 0 18px rgba(61,107,255,.6);">
+<a href="{escape(link)}" style="display:inline-block;padding:14px 26px;color:#ffffff;\
+font-size:16px;line-height:1.2;font-weight:700;text-decoration:none;{FONT}">{escape(action)}</a></td>
+</tr></table>"""
+    after = "".join(
+        f'<div style="padding-bottom:14px;color:#5f6987;font-size:14px;line-height:1.55;">{escape(p)}</div>'
+        for p in paragraphs[at + 1 :]
+    )
+    day = f"""\
+<tr><td style="padding:24px 24px 26px;">{after}
+<div style="color:#5f6987;font-size:12px;line-height:1.5;">{escape(t(locale, "mail.copy_link"))}<br>
+<a href="{escape(link)}" style="color:#2f5bf0;word-break:break-all;">{escape(link)}</a></div>
+</td></tr>"""
+    return system_message(
+        to=to,
+        subject=subject,
+        body=mail_text(locale, name=name, body=body),
+        html=mail_page(locale, night=night, day=day),
+    )
+
+
+__all__ = [
+    "FONT",
+    "action_mail",
+    "mail_page",
+    "send_mail",
+    "send_mail_later",
+    "system_message",
+    "wait_for_pending_mail",
+]

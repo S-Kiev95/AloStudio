@@ -34,8 +34,8 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
-from app.core.i18n import has_locale, mail_text, t, user_locale
-from app.core.mail import send_mail
+from app.core.i18n import has_locale, t, user_locale
+from app.core.mail import action_mail, send_mail
 from app.core.security import hash_password
 from app.core.tokens import base58_token
 from app.domains.accounts.models import Account
@@ -201,27 +201,24 @@ def _build_invitation_email(
     reset_url = (
         f"{settings.app_base_url.rstrip('/')}/reset-password?token={raw_token}"
     )
-    msg = EmailMessage()
-    msg["From"] = settings.mail_from
-    msg["To"] = invitee.email or ""
     # Someone just invited has not chosen a language yet: write in the
     # inviter's, the one the team works in.
     locale = user_locale(invitee) if has_locale(invitee) else user_locale(inviter)
-    msg["Subject"] = t(locale, "invite.subject", account=account.name)
-    msg.set_content(
-        mail_text(
+    return action_mail(
+        locale,
+        to=invitee.email or "",
+        subject=t(locale, "invite.subject", account=account.name),
+        name=invitee.name or invitee.email or "",
+        body=t(
             locale,
-            name=invitee.name or invitee.email or "",
-            body=t(
-                locale,
-                "invite.body",
-                inviter=inviter.name,
-                account=account.name,
-                link=reset_url,
-            ),
-        )
+            "invite.body",
+            inviter=inviter.name,
+            account=account.name,
+            link=reset_url,
+        ),
+        link=reset_url,
+        action=t(locale, "invite.action"),
     )
-    return msg
 
 
 async def _send_invitation_email(

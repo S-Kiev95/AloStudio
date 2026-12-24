@@ -802,8 +802,8 @@ async def test_usage_limit_mail_and_push_point_to_new_costs_route(db_session):
     assert notif is not None
 
     mail = build_notification_email(notification=notif, user=owner.user, conversation=None)
-    assert f"/accounts/{owner.account.id}/costs" in mail.get_content()
-    assert "/publications/analytics/costs" not in mail.get_content()
+    assert f"/accounts/{owner.account.id}/costs" in mail.get_body(("plain",)).get_content()
+    assert "/publications/analytics/costs" not in mail.get_body(("plain",)).get_content()
 
     push = json.loads(_push_payload(notification=notif, conversation=None))
     assert push["url"].endswith(f"/accounts/{owner.account.id}/costs")
