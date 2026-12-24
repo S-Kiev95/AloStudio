@@ -129,8 +129,8 @@ function PlanHighlights({
 
 /**
  * Shared 3-column plan grid used by both the landing summary and `/precios`.
- * Each plan sits on a chrome-blue ReflectiveCard (brushed metal that catches
- * the cursor); the highlighted plan adds a cobalt rim and Lit Text, prices use
+ * Each plan sits on a ReflectiveCard (brushed metal by day, a dark plate at
+ * night); the highlighted plan adds a cobalt rim and Lit Text, prices use
  * tabular numerals, and the lit tube stays only on primary CTAs.
  */
 export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridProps) {
@@ -168,7 +168,7 @@ export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridPro
                     {plan.name}
                   </h3>
                   {plan.highlighted ? (
-                    <span className="rounded-sm border border-neon/40 bg-focused-glass px-2.5 py-0.5 text-xs font-medium text-lit">
+                    <span className="rounded-pill bg-primary-active px-2.5 py-0.5 text-xs font-medium text-white">
                       {text.plans.popular}
                     </span>
                   ) : null}

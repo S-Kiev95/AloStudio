@@ -15,10 +15,10 @@ import { useLightPage } from "./use-light-page";
 
 const THEMES = {
   dark: {
-    "--rc-base": "#141826",
+    "--rc-base": "#0f1629",
     "--rc-shadow": "0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)",
-    "--rc-rim": "rgba(160, 186, 255, 0.16)",
-    "--rc-rim-highlight": "rgba(220, 230, 255, 0.22)",
+    "--rc-rim": "rgba(255, 255, 255, 0.08)",
+    "--rc-rim-highlight": "rgba(255, 255, 255, 0.06)",
   },
   light: {
     "--rc-base": "#dfe6f6",
