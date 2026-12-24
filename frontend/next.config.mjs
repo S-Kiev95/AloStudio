@@ -10,6 +10,8 @@ const nextConfig = {
   // The dashboard talks to the FastAPI backend through the same-origin
   // BFF proxy at /api/backend/* (see app/api/backend) so httpOnly auth
   // cookies are attached server-side and never exposed to the browser.
+  // ops/frontend-deploy.sh builds aside, so the running panel keeps its files.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   async rewrites() {
     const backend = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
     return [
