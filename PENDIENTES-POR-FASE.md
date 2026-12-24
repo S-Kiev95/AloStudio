@@ -3624,7 +3624,13 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   - **Gemini:** en su app los conectores propios son solo para Estados Unidos y
     en inglés, con direcciones de vuelta con comodín que no aceptamos. Se
     conecta con Antigravity o Gemini CLI, y así lo dicen los textos.
-  - De paso, el menú de la portada ya no tapa el idioma en celulares angostos.
+  - En staging desde el mismo día (`0427f3ee`), con las dos conexiones probadas
+    contra la base real sin dejar nada.
+  - De paso, el menú de la portada ya no tapa el idioma en celulares de 344 px
+    para arriba (en los de 320 px se pisan 10 px).
+  - **Falta en el encabezado:** al abrir la portada en un celular, el menú de
+    computadora se ve encimado unos 2 segundos: `PillNav` se pliega recién
+    cuando carga el JavaScript. Viene de antes.
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo
