@@ -14,6 +14,8 @@ SERVICE="${FRONTEND_SERVICE:-alostudio-frontend}"
 LOG="${FRONTEND_LOG:-$HOME/logs/frontend-build.log}"
 
 rm -rf .next-build
+# What did not change is not compiled again.
+if [ -d .next/cache ]; then mkdir .next-build && cp -a .next/cache .next-build/cache; fi
 # Next adds the folder's types to tsconfig.json: that is not a change to keep.
 trap 'git checkout -q -- tsconfig.json' EXIT
 if ! NEXT_DIST_DIR=.next-build npm run build > "$LOG" 2>&1; then
@@ -23,7 +25,7 @@ if ! NEXT_DIST_DIR=.next-build npm run build > "$LOG" 2>&1; then
 fi
 
 if [ -d .next/static ]; then
-  (cd .next/static && find . -type f -mtime -2 -print0 | cpio -0pdm --quiet ../../.next-build/static) || true
+  (cd .next/static && find . -type f -mtime -2 -print0 | cpio -0pdm --quiet ../../.next-build/static) 2>/dev/null || true
 fi
 rm -rf .next-prev
 [ -d .next ] && mv .next .next-prev

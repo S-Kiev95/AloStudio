@@ -682,6 +682,10 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   verla con otra tarjeta de prueba. Las páginas de Polar se piden en el idioma
   del panel: «Localized Checkout» (Polar, Settings → Preview Features) quedó
   activado en sandbox; falta activarlo en producción.
+- **Panel sin cortes al actualizar (2026-12-24):** compilar sobre el `.next` en
+  uso dejaba páginas en 404 durante minutos. Se actualiza con
+  `ops/frontend-deploy.sh` después del `git pull`, nunca con `npm run build`
+  directo. En staging; en CTC, la próxima vez que se actualice.
 - **Correos del sistema con diseño (2026-12-23):** confirmar el correo, elegir
   contraseña, invitación y avisos usan `action_mail` (`app/core/mail.py`), con
   la misma página que el código del chat web y su versión en texto.
