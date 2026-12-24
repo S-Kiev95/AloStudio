@@ -14,6 +14,7 @@ export default async function ConfirmPage({
   const sp = await searchParams;
   const raw = sp.confirmation_token ?? sp.token;
   const token = Array.isArray(raw) ? raw[0] : raw;
+  const plan = typeof sp.plan === "string" ? sp.plan : null;
   const t = await getT();
 
   return (
@@ -21,7 +22,7 @@ export default async function ConfirmPage({
       <div className="neon-sign">
         <h1 className="text-[28px] leading-[1.2]">{t("auth.confirm.title")}</h1>
       </div>
-      <ConfirmClient token={token ?? null} />
+      <ConfirmClient token={token ?? null} plan={plan} />
     </div>
   );
 }

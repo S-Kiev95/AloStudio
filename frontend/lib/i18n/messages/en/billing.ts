@@ -32,6 +32,7 @@ export const billing: Strings<typeof es> = {
   // F19: an account without a plan can still take its data.
   exportData: "Download the account's data",
   choose: {
+    going: "Taking you to the payment page…",
     title: "Choose a plan",
     subtitle: "To keep using AloStudio, choose a plan. Your conversations and data are kept.",
     notAdmin: "This account has no active plan. Ask an administrator to choose one in Settings → Billing.",

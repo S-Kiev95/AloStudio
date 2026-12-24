@@ -138,6 +138,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "Ir para entrar",
     },
     signup: {
+      changePlan: "Trocar",
+      planNext: "Depois de confirmar seu e-mail, você vai para o pagamento deste plano.",
       title: "Criar conta",
       subtitle: "Crie sua conta do AloStudio.",
       closed: "O cadastro não está aberto nesta instalação.",

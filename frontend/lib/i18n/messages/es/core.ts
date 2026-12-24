@@ -135,6 +135,8 @@ export const core = {
       goToLogin: "Ir a iniciar sesión",
     },
     signup: {
+      changePlan: "Cambiar",
+      planNext: "Después de confirmar tu correo pasás al pago de este plan.",
       title: "Crear cuenta",
       subtitle: "Creá tu cuenta de AloStudio.",
       closed: "El registro no está abierto en esta instalación.",

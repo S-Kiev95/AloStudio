@@ -143,6 +143,8 @@ async def list_plans() -> list[dict[str, Any]]:
     plans = [
         {
             "id": p.get("id"),
+            # Which of the public plans it is (``basic``…).
+            "plan": (p.get("metadata") or {}).get("plan"),
             "name": p.get("name"),
             "description": p.get("description"),
             "trial_days": _trial_days(p),

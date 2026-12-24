@@ -6,6 +6,7 @@ import { DashboardShell } from "./dashboard-shell";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/accounts/1/conversations",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 

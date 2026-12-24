@@ -299,7 +299,7 @@ export const en: LandingText = {
     perMonth: "/ month",
     trial: "{days}-day free trial with {count} AI credits",
     noTrial: "No free trial",
-    choose: "You pick the {plan} plan when you enter the panel.",
+    choose: "Choose {plan}",
   },
   pricingPage: {
     meta: {

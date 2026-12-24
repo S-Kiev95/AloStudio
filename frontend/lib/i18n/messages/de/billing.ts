@@ -32,6 +32,7 @@ export const billing: Strings<typeof es> = {
   // F19: an account without a plan can still take its data.
   exportData: "Daten des Kontos herunterladen",
   choose: {
+    going: "Wir leiten dich zur Zahlungsseite weiter…",
     title: "Wähle einen Tarif",
     subtitle: "Um AloStudio weiter zu nutzen, wähle einen Tarif. Deine Unterhaltungen und Daten bleiben erhalten.",
     notAdmin: "Dieses Konto hat keinen aktiven Tarif. Bitte einen Administrator, unter Einstellungen → Abrechnung einen zu wählen.",

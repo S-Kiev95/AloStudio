@@ -35,6 +35,7 @@ from app.core.config import get_settings
 from app.core.i18n import t, user_locale
 from app.core.logging import get_logger
 from app.core.mail import action_mail, send_mail_later
+from app.domains.billing.schemas import PlanSlug
 from app.domains.users.models import User
 
 
@@ -66,7 +67,9 @@ def _new_confirmation_token() -> str:
     return secrets.token_urlsafe(20)
 
 
-async def _dispatch_confirmation_email(user: User, raw_token: str) -> None:
+async def _dispatch_confirmation_email(
+    user: User, raw_token: str, *, plan: PlanSlug | None = None
+) -> None:
     """Devise's ``confirmation_instructions`` mail: a link to the
     dashboard's confirm page, sent in the background."""
     if user.email:
@@ -74,6 +77,8 @@ async def _dispatch_confirmation_email(user: User, raw_token: str) -> None:
             f"{get_settings().app_base_url.rstrip('/')}/confirm"
             f"?confirmation_token={raw_token}"
         )
+        if plan:
+            link += f"&plan={plan}"
         locale = user_locale(user)
         send_mail_later(
             action_mail(
@@ -96,7 +101,7 @@ async def _dispatch_confirmation_email(user: User, raw_token: str) -> None:
 
 
 async def issue_confirmation_token(
-    session: AsyncSession, user: User
+    session: AsyncSession, user: User, *, plan: PlanSlug | None = None
 ) -> ConfirmationIssued:
     """Stamp a fresh ``confirmation_token`` + ``confirmation_sent_at`` and
     return the raw token for the mailer.
@@ -110,7 +115,7 @@ async def issue_confirmation_token(
     user.confirmation_sent_at = datetime.now(UTC).replace(tzinfo=None)
     session.add(user)
     await session.flush()
-    await _dispatch_confirmation_email(user, raw)
+    await _dispatch_confirmation_email(user, raw, plan=plan)
     return ConfirmationIssued(user=user, raw_token=raw)
 
 
@@ -146,7 +151,9 @@ async def consume_confirmation_token(
     return user
 
 
-async def request_confirmation_resend(session: AsyncSession, email: str) -> None:
+async def request_confirmation_resend(
+    session: AsyncSession, email: str, *, plan: PlanSlug | None = None
+) -> None:
     """Resend the confirmation email to an unconfirmed user.
 
     Ports ``Auth::ResendConfirmationsController#create``. Returns
@@ -163,4 +170,4 @@ async def request_confirmation_resend(session: AsyncSession, email: str) -> None
     if user is None or user.confirmed_at is not None:
         return
 
-    await issue_confirmation_token(session, user)
+    await issue_confirmation_token(session, user, plan=plan)

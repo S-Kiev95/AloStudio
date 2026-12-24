@@ -9,7 +9,14 @@ import { useT } from "@/lib/i18n/provider";
 
 type Status = "working" | "error" | "missing";
 
-export function ConfirmClient({ token }: { token: string | null }) {
+/** `plan`: the one picked on the landing page, to go on to its payment. */
+export function ConfirmClient({
+  token,
+  plan = null,
+}: {
+  token: string | null;
+  plan?: string | null;
+}) {
   const router = useRouter();
   const t = useT();
   const [status, setStatus] = useState<Status>(token ? "working" : "missing");
@@ -27,8 +34,9 @@ export function ConfirmClient({ token }: { token: string | null }) {
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
+        const pay = plan ? `?plan=${encodeURIComponent(plan)}` : "";
         router.push(
-          body.accountId ? `/accounts/${body.accountId}` : "/accounts",
+          body.accountId ? `/accounts/${body.accountId}${pay}` : "/accounts",
         );
         router.refresh();
         return;
@@ -36,7 +44,7 @@ export function ConfirmClient({ token }: { token: string | null }) {
       setStatus("error");
       setMessage(body?.message ?? t("auth.confirm.failed"));
     })();
-  }, [token, router, t]);
+  }, [token, plan, router, t]);
 
   if (status === "working") {
     return (

@@ -31,9 +31,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 const PLANS = [
-  { id: "p_basic", name: "Basic", description: "Redes de Meta", amount: 10,
+  { id: "p_basic", plan: "basic", name: "Basic", description: "Redes de Meta", amount: 10,
     currency: "USD", interval: "month", trial_days: 30 },
-  { id: "p_max", name: "Max", description: null, amount: 50,
+  { id: "p_max", plan: "max", name: "Max", description: null, amount: 50,
     currency: "USD", interval: "month", trial_days: null },
 ];
 
@@ -112,6 +112,33 @@ describe("SubscriptionGate", () => {
       "href",
       "/accounts/1/settings/data_export",
     );
+  });
+
+  it("con el plan elegido en la landing va directo a su pago, una sola vez", async () => {
+    const asked: unknown[] = [];
+    server.use(
+      ...handlers(),
+      http.post("*/api/v1/accounts/1/billing/checkout", async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json({ message: "Polar no contesta" }, { status: 422 });
+      }),
+    );
+    searchParams = new URLSearchParams("plan=max");
+    window.history.replaceState(null, "", "/accounts/1?plan=max");
+    renderGate();
+    // It could not open: the plans stay, to try again.
+    expect(await screen.findByRole("alert")).toHaveTextContent("Polar no contesta");
+    expect(asked).toEqual([{ product_id: "p_max" }]);
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("button", { name: "Elegir Max" })).toBeEnabled();
+  });
+
+  it("al volver del pago espera la confirmación sin ofrecer los planes", async () => {
+    server.use(...handlers());
+    searchParams = new URLSearchParams("checkout_id=co_1");
+    renderGate();
+    expect(await screen.findByRole("status")).toHaveTextContent("Recibimos el pago");
+    expect(screen.queryByRole("button", { name: "Elegir Max" })).toBeNull();
   });
 
   it("a un agente le dice que le pida el plan al admin", async () => {

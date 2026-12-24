@@ -196,11 +196,13 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getByText(/^12\.000 créditos de IA por mes/)).toBeInTheDocument();
     expect(screen.getAllByText(/30 días de prueba gratis con 2\.000 créditos de IA/)).toHaveLength(2);
 
-    // Botones por plan apuntan a /registro sin inventar parámetros
-    const signupLinks = screen
-      .getAllByRole("link", { name: /crear cuenta/i })
-      .filter((a) => a.getAttribute("href") === "/registro");
-    expect(signupLinks.length).toBeGreaterThanOrEqual(3);
+    // Cada plan lleva el suyo al registro.
+    for (const [name, slug] of [["Basic", "basic"], ["Pro", "pro"], ["Max", "max"]]) {
+      expect(screen.getByRole("link", { name: `Elegir ${name}` })).toHaveAttribute(
+        "href",
+        `/registro?plan=${slug}`,
+      );
+    }
   });
 
   it("muestra el precio del usuario extra cuando viene configurado desde el backend", async () => {

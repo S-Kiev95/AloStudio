@@ -296,7 +296,7 @@ export const ja: LandingText = {
     perMonth: "/ 月",
     trial: "{days}日間無料(AIクレジット{count}付き)",
     noTrial: "無料トライアルなし",
-    choose: "{plan}プランは、ログイン後の画面で選べます。",
+    choose: "{plan}を選択",
   },
   pricingPage: {
     meta: {
