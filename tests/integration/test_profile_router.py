@@ -92,6 +92,8 @@ async def test_show_profile_returns_current_user(client, authed):
     assert data["id"] == user.id
     assert data["role"] == 1  # administrator
     assert len(data["accounts"]) == 1
+    # Someone new: the panel shows them around, once.
+    assert data["ui_settings"] == {"tour": "pending"}
 
 
 async def test_show_profile_rejects_bad_token(client, authed):

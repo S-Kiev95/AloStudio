@@ -23,6 +23,8 @@ export type Profile = {
   accounts: ProfileAccount[];
   /** Interface language saved in the profile (F13), if the user chose one. */
   locale: string | null;
+  /** Someone new, who hasn't seen the tour of the app yet. */
+  tourPending: boolean;
 };
 
 /** Fetch the signed-in user's profile from the backend (server-side). */
@@ -51,6 +53,7 @@ export async function getProfile(): Promise<Profile | null> {
         typeof data.ui_settings?.locale === "string"
           ? data.ui_settings.locale
           : null,
+      tourPending: data.ui_settings?.tour === "pending",
       accounts: (data.accounts ?? []).map(
         (a: { id: number; name: string; role?: number | string; availability?: string }) => ({
           id: a.id,

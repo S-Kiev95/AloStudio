@@ -678,8 +678,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   de ahí se abre su pago; al volver, Inicio espera el aviso de Polar. Primero se
   confirma el correo y después se paga. Recorrido entero por el dueño en
   staging con Pro; Polar cobró los USD 60 sin prueba gratis porque reconoce
-  una tarjeta que ya tuvo una («Prevent trial abuse»): la prueba gratis falta
-  verla con otra tarjeta de prueba. Las páginas de Polar se piden en el idioma
+  una tarjeta que ya tuvo una («Prevent trial abuse»). Con otra tarjeta, el
+  2026-12-24, la prueba gratis salió bien: Pro, USD 0 cobrados, hasta el
+  2027-01-23. Las páginas de Polar se piden en el idioma
   del panel: «Localized Checkout» (Polar, Settings → Preview Features) quedó
   activado en sandbox; falta activarlo en producción.
 - **Panel sin cortes al actualizar (2026-12-24):** compilar sobre el `.next` en
@@ -689,6 +690,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Correos del sistema con diseño (2026-12-23):** confirmar el correo, elegir
   contraseña, invitación y avisos usan `action_mail` (`app/core/mail.py`), con
   la misma página que el código del chat web y su versión en texto.
+- **Recorrido de bienvenida (dueño, 2026-12-24):** la primera vez en el Inicio,
+  ya con un plan, una bienvenida y siete paradas por lo principal; el final
+  lleva a conectar un canal. Se repite con «Ver el recorrido», en el menú de
+  usuario. Aparece solo a usuarios nuevos: `ui_settings.tour` nace en `pending`
+  y pasa a `done` al terminarlo o saltarlo (`components/shell/app-tour.tsx`).
 - **GPT-6 Luna en el chat (dueño, 2026-12-23):** en staging, con el ajuste
   «Modelo del agente»; el valor por defecto sigue siendo gpt-5.4-mini. Con el
   agente real cuesta unas 4,5 veces menos y tarda unos 2 s más. El dueño lo confirmó

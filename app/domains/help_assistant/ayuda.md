@@ -6,7 +6,7 @@ el modelo lo lee entero y cada palabra cuesta tiempo.
 
 ## Moverse por AloStudio
 pantallas: inicio
-El menú de la izquierda lleva a cada parte: Inicio, Calendario, Agente, Estadísticas, Medios, Bandeja, CRM, Instagram, WhatsApp, Help Center, Campañas, Reportes y Ajustes. En la barra de arriba están la luna (tema claro u oscuro), la campanita de notificaciones, el selector de cuenta y tu menú de usuario.
+El botón con el ícono de AloStudio, arriba a la izquierda, abre el menú, que lleva a cada parte: Inicio, Calendario, Agente, Estadísticas, Medios, Bandeja, CRM, Instagram, WhatsApp, Help Center, Campañas, Reportes y Ajustes. En la barra de arriba están la luna (tema claro u oscuro), la campanita de notificaciones, el selector de cuenta y tu menú de usuario. La primera vez que alguien entra, un recorrido le muestra lo principal; se repite con "Ver el recorrido", en el menú de usuario.
 
 ## Lista de conversaciones
 pantallas: bandeja

@@ -111,21 +111,44 @@ export function useChangePassword() {
   });
 }
 
+type UiSettings = Record<string, unknown>;
+
+// One change at a time: the backend replaces ui_settings whole, so each one
+// starts from what the last one left.
+let uiSettings: Promise<void> = Promise.resolve();
+
+/** Change the profile's `ui_settings`, keeping what else is there. `change`
+ *  returns null when there is nothing to do. */
+function saveUiSettings(change: (ui: UiSettings) => UiSettings | null): Promise<void> {
+  uiSettings = uiSettings.then(async () => {
+    try {
+      const res = await apiFetch<ProfileResponse>("/api/v1/profile");
+      const ui = res.data.ui_settings ?? {};
+      const changed = change(ui);
+      if (!changed) return;
+      await apiFetch<ProfileResponse>("/api/v1/profile", {
+        method: "PUT",
+        body: JSON.stringify({ profile: { ui_settings: { ...ui, ...changed } } }),
+      });
+    } catch {
+      // Best effort: see each caller for what is lost.
+    }
+  });
+  return uiSettings;
+}
+
 /**
- * Save `locale` in the profile's `ui_settings` unless it already has one.
- * Best effort: a failure only means mail keeps coming in Spanish.
+ * Save `locale` in the profile unless it already has one. A failure only
+ * means mail keeps coming in Spanish: the app itself is already in their
+ * language.
  */
-export async function saveLocaleIfMissing(locale: string): Promise<void> {
-  try {
-    const res = await apiFetch<ProfileResponse>("/api/v1/profile");
-    const ui = res.data.ui_settings ?? {};
-    if (typeof ui.locale === "string" && ui.locale) return;
-    // The backend replaces ui_settings whole: keep what else is there.
-    await apiFetch<ProfileResponse>("/api/v1/profile", {
-      method: "PUT",
-      body: JSON.stringify({ profile: { ui_settings: { ...ui, locale } } }),
-    });
-  } catch {
-    // Nothing to tell the user: the app itself is already in their language.
-  }
+export function saveLocaleIfMissing(locale: string): Promise<void> {
+  return saveUiSettings((ui) => (typeof ui.locale === "string" && ui.locale ? null : { locale }));
+}
+
+/** The tour was seen, or put off. A failure only means it shows once more. */
+export function useSaveTourSeen() {
+  const qc = useQueryClient();
+  // Mi perfil saves over the settings it has loaded: have it load these.
+  return () => void saveUiSettings(() => ({ tour: "done" })).then(() => invalidate(qc));
 }
