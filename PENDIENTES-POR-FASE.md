@@ -668,6 +668,14 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   Polar producción, crear los productos con el catálogo nuevo.
 - **Precios nuevos (dueño, 2026-12-23):** Basic USD 30, Pro USD 60 y Max
   USD 120 por mes. La prueba, los créditos y lo demás de cada plan no cambian.
+- **Compra de prueba con los precios nuevos (2026-12-23):** hecha por el dueño
+  en staging, del registro al pago: orden de USD 120 pagada, cuenta «ejemplo»
+  (27) en Max con 30.000 créditos y los cuatro avisos de Polar sin errores. El
+  registro se abrió solo para eso (`ENABLE_ACCOUNT_SIGNUP`): abrirlo al lanzar,
+  porque «Crear cuenta» de la portada lleva ahí. Falta la renovación.
+- **Correos del sistema con diseño (2026-12-23):** confirmar el correo, elegir
+  contraseña, invitación y avisos usan `action_mail` (`app/core/mail.py`), con
+  la misma página que el código del chat web y su versión en texto.
 - **GPT-6 Luna en el chat (dueño, 2026-12-23):** en staging, con el ajuste
   «Modelo del agente»; el valor por defecto sigue siendo gpt-5.4-mini. Con el
   agente real cuesta unas 4,5 veces menos y tarda unos 2 s más. El dueño lo confirmó

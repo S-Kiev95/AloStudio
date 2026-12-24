@@ -30,7 +30,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.i18n import DEFAULT_LOCALE, t
-from app.core.mail import send_mail_later, system_message
+from app.core.mail import FONT, mail_page, send_mail_later, system_message
 from app.core.throttle import CODE_SECONDS, allow_widget_code_try
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.contacts.service import (
@@ -73,34 +73,16 @@ def _code_html(
 ) -> str:
     """The mail: AloStudio's night blue, with the business's name and color
     so they recognize it, and the code in slots like the ones of the chat.
-    Copied, the numbers come with spaces between them; the chat drops those.
-    Tables and inline styles: mail programs drop the rest, and where the glow
-    is dropped the flat color stays."""
-    font = "font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;"
+    Copied, the numbers come with spaces between them; the chat drops those."""
     slot = (
         "height:58px;border:1px solid #3a58b8;border-radius:12px;color:#ffffff;"
-        f"font-size:28px;line-height:58px;font-weight:700;{font}"
+        f"font-size:28px;line-height:58px;font-weight:700;{FONT}"
     )
     slots = '<td width="6" style="font-size:0;line-height:0;">&nbsp;</td>'.join(
         f'<td width="16%" align="center" bgcolor="#16255a" style="{slot}">{number}</td>'
         for number in code
     )
-    return f"""\
-<!doctype html>
-<html lang="{locale}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<meta name="format-detection" content="telephone=no">
-<meta name="color-scheme" content="light">
-</head>
-<body style="margin:0;padding:0;background:#eef1f8;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef1f8">
-<tr><td align="center" style="padding:32px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" \
-style="max-width:460px;border-radius:20px;overflow:hidden;{font}">
-<tr><td bgcolor="#0b1533" style="padding:26px 24px 30px;background-color:#0b1533;\
-background-image:radial-gradient(120% 90% at 85% 0%,#2446b8 0%,#142460 42%,#0b1533 78%);">
+    night = f"""\
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td width="36" height="36" align="center" bgcolor="{color}" style="width:36px;height:36px;\
 border-radius:11px;color:{_ink_on(color)};font-size:18px;line-height:36px;font-weight:700;">\
@@ -111,18 +93,13 @@ border-radius:11px;color:{_ink_on(color)};font-size:18px;line-height:36px;font-w
 <div style="padding:26px 0 18px;color:#ffffff;font-size:22px;line-height:1.3;font-weight:700;">\
 {escape(title)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="ltr" \
-style="table-layout:fixed;border-collapse:separate;"><tr>{slots}</tr></table>
-</td></tr>
+style="table-layout:fixed;border-collapse:separate;"><tr>{slots}</tr></table>"""
+    day = f"""\
 <tr><td style="padding:24px 24px 0;color:#0c1124;font-size:16px;line-height:1.5;font-weight:600;">\
 {escape(where)}</td></tr>
 <tr><td style="padding:6px 24px 28px;color:#5f6987;font-size:14px;line-height:1.55;">\
-{escape(note)}</td></tr>
-</table>
-</td></tr>
-</table>
-</body>
-</html>
-"""
+{escape(note)}</td></tr>"""
+    return mail_page(locale, night=night, day=day)
 
 
 async def send_code(

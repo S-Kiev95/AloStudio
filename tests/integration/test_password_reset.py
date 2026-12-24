@@ -338,7 +338,7 @@ async def test_reset_request_emails_the_link(client, seeded_user, sent_mail):
     msg = call.args[0]
     assert msg["To"] == "forgetful@rocket.example.com"
     base = get_settings().app_base_url.rstrip("/")
-    assert f"{base}/reset-password?token=" in msg.get_content()
+    assert f"{base}/reset-password?token=" in msg.get_body(("plain",)).get_content()
 
     # An unknown email answers the same and sends nothing.
     r = await client.post("/auth/password", json={"email": "nobody@rocket.example.com"})

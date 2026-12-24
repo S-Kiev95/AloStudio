@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "Olá, {name},",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "Se o botão não funcionar, copie este endereço no navegador:",
     "confirm.subject": "Confirme seu email no AloStudio",
+    "confirm.action": "Confirmar meu email",
     "confirm.body": (
         "Para confirmar seu email e começar a usar o AloStudio, clique aqui:\n\n"
         "    {link}\n\n"
         "Se você não criou uma conta, pode ignorar este email."
     ),
     "reset.subject": "Escolha sua senha do AloStudio",
+    "reset.action": "Escolher senha",
     "reset.body": (
         "Recebemos um pedido para escolher uma nova senha para sua conta do AloStudio.\n"
         "Clique aqui para escolhê-la:\n\n"
@@ -18,6 +21,7 @@ MESSAGES: dict[str, str] = {
         "sua senha não muda."
     ),
     "invite.subject": "Você foi convidado para {account} no AloStudio",
+    "invite.action": "Aceitar o convite",
     "invite.body": (
         '{inviter} convidou você para entrar na conta "{account}" no AloStudio.\n\n'
         "Para terminar de configurar sua conta e escolher uma senha, clique aqui:\n\n"
@@ -44,6 +48,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "Venceu uma tarefa sob sua responsabilidade: {title}.",
     "notif.lead.usage_limit": "Um limite de gasto mensal foi atingido: {title}. Em 100 %, os modelos do WhatsApp ou a IA param até o próximo mês ou até você aumentar o limite.",
     "notif.lead.default": "Você tem uma nova notificação no AloStudio.",
+    "notif.action": "Ver no AloStudio",
     "notif.body": (
         "{lead}\n\n"
         "Veja aqui:\n\n"

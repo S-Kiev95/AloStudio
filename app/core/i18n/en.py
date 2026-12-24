@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "Hi {name},",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "If the button doesn't work, copy this address into your browser:",
     "confirm.subject": "Confirm your email on AloStudio",
+    "confirm.action": "Confirm my email",
     "confirm.body": (
         "To confirm your email and start using AloStudio, click here:\n\n"
         "    {link}\n\n"
         "If you didn't create an account, you can ignore this email."
     ),
     "reset.subject": "Choose your AloStudio password",
+    "reset.action": "Choose a password",
     "reset.body": (
         "We got a request to choose a new password for your AloStudio account.\n"
         "Click here to choose it:\n\n"
@@ -18,6 +21,7 @@ MESSAGES: dict[str, str] = {
         "your password doesn't change."
     ),
     "invite.subject": "You were invited to {account} on AloStudio",
+    "invite.action": "Accept the invitation",
     "invite.body": (
         '{inviter} invited you to join the "{account}" account on AloStudio.\n\n'
         "To finish setting up your account and choose a password, click here:\n\n"
@@ -42,6 +46,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "A task you own is due: {title}.",
     "notif.lead.usage_limit": "A monthly spend cap was reached: {title}. At 100 %, WhatsApp templates or the AI stop until next month or until you raise the cap.",
     "notif.lead.default": "You have a new notification on AloStudio.",
+    "notif.action": "See it on AloStudio",
     "notif.body": (
         "{lead}\n\n"
         "See it here:\n\n"

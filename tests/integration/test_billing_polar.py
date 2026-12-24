@@ -635,7 +635,7 @@ async def test_the_plan_cap_tells_the_admins_at_80_and_100(multitenant, client, 
     assert note is not None and note.meta["level"] == 100
     # The mail says credit keeps the AI going, and leads to Facturación.
     mail = build_notification_email(notification=note, user=owner.user, conversation=None)
-    body = mail.get_content()
+    body = mail.get_body(("plain",)).get_content()
     assert "/settings/billing" in body
     assert "credit" in body.lower() or "crédito" in body.lower()
     assert await notify_limits(db_session) == []

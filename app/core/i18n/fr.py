@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "Bonjour {name},",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur :",
     "confirm.subject": "Confirmez votre e-mail sur AloStudio",
+    "confirm.action": "Confirmer mon e-mail",
     "confirm.body": (
         "Pour confirmer votre e-mail et commencer à utiliser AloStudio, cliquez ici :\n\n"
         "    {link}\n\n"
         "Si vous n’avez pas créé de compte, vous pouvez ignorer cet e-mail."
     ),
     "reset.subject": "Choisissez votre mot de passe AloStudio",
+    "reset.action": "Choisir un mot de passe",
     "reset.body": (
         "Nous avons reçu une demande pour choisir un nouveau mot de passe pour votre compte AloStudio.\n"
         "Cliquez ici pour le choisir :\n\n"
@@ -18,6 +21,7 @@ MESSAGES: dict[str, str] = {
         "votre mot de passe ne change pas."
     ),
     "invite.subject": "Vous êtes invité à {account} sur AloStudio",
+    "invite.action": "Accepter l’invitation",
     "invite.body": (
         "{inviter} vous a invité à rejoindre le compte « {account} » sur AloStudio.\n\n"
         "Pour finir de configurer votre compte et choisir un mot de passe, cliquez ici :\n\n"
@@ -48,6 +52,7 @@ MESSAGES: dict[str, str] = {
         "ce que vous augmentiez le plafond."
     ),
     "notif.lead.default": "Vous avez une nouvelle notification sur AloStudio.",
+    "notif.action": "Voir sur AloStudio",
     "notif.body": (
         "{lead}\n\n"
         "La voir ici :\n\n"

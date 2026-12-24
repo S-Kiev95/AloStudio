@@ -93,4 +93,4 @@ def test_a_crm_task_notification_points_to_the_task_list() -> None:
         conversation=None,
     )
     assert mail["Subject"] == 'La tarea "Mandar presupuesto" venció'
-    assert "/accounts/7/tasks" in mail.get_content()
+    assert "/accounts/7/tasks" in mail.get_body(("plain",)).get_content()

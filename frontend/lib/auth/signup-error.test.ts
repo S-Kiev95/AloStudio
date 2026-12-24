@@ -13,6 +13,10 @@ describe("signupError", () => {
     expect(signupError({ message: "User already exists with the given email" })).toMatch(
       /Ya hay una cuenta con ese correo/,
     );
+    // As it really comes from the server.
+    expect(
+      signupError({ detail: { message: "User already exists with the given email", email: "a@b.co" } }),
+    ).toMatch(/Ya hay una cuenta con ese correo/);
     expect(signupError({ message: "Email is invalid" })).toMatch(/correo no es válido/);
   });
 

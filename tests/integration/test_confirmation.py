@@ -260,5 +260,5 @@ async def test_issuing_a_confirmation_emails_the_link(db_session, unconfirmed_us
     (call,) = sent_mail.await_args_list
     msg = call.args[0]
     assert msg["To"] == unconfirmed_user.user.email
-    assert f"/confirm?confirmation_token={issued.raw_token}" in msg.get_content()
+    assert f"/confirm?confirmation_token={issued.raw_token}" in msg.get_body(("plain",)).get_content()
 

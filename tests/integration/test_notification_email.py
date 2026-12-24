@@ -183,6 +183,6 @@ async def test_email_goes_in_the_recipients_language(db_session, monkeypatch):
     assert await send_notification_email(db_session, notification_id=notif.id) is True
     msg = captured["msg"]
     assert msg["Subject"] == f"Conversation #{conv.display_id} was assigned to you"
-    body = msg.get_content()
+    body = msg.get_body(("plain",)).get_content()
     assert body.startswith("Hi Ana Agente,")
     assert "Settings → Notifications" in body
