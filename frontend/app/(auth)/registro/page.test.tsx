@@ -135,6 +135,31 @@ describe("RegistroPage", () => {
     );
   });
 
+  it("muestra el plan elegido en la landing y lo manda con el registro", async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    server.use(
+      http.get("*/api/v1/billing/plans/public", () =>
+        HttpResponse.json({
+          plans: [{ slug: "pro", name: "Pro", price_usd_cents: 6000, trial_days: 30 }],
+        }),
+      ),
+      http.post("*/api/auth/signup", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ email: "ana@tiendasur.test" });
+      }),
+      http.post("*/api/auth/resend-confirmation", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    window.history.replaceState(null, "", "/registro?plan=pro");
+    renderRegistro();
+    expect(await screen.findByText(/USD 60 por mes/)).toHaveTextContent("30 días de prueba gratis");
+    fillAndSubmit();
+    fireEvent.click(await screen.findByRole("button", { name: "Reenviar correo" }));
+    await waitFor(() => expect(sent.map((s) => s.plan)).toEqual(["pro", "pro"]));
+  });
+
   it("avisa cuando el registro está cerrado en la instalación", async () => {
     server.use(
       http.get("*/api/v1/installation/public", () =>

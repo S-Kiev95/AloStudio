@@ -300,7 +300,7 @@ export const de: LandingText = {
     perMonth: "/ Monat",
     trial: "{days} Tage kostenlos testen mit {count} KI-Credits",
     noTrial: "Ohne kostenlose Testphase",
-    choose: "Den Tarif {plan} wählst du beim ersten Öffnen der Oberfläche.",
+    choose: "{plan} wählen",
   },
   pricingPage: {
     meta: {

@@ -135,7 +135,7 @@ async def create_account(
     if confirm_by_email:
         # No session yet: Chatwoot's web signup answers with the email only,
         # and the sign-in refuses the user until the link is followed.
-        await issue_confirmation_token(session, result.user)
+        await issue_confirmation_token(session, result.user, plan=payload.plan)
         return {"email": result.user.email}
 
     # send_auth_headers: mint new devise-token-auth session for this user.

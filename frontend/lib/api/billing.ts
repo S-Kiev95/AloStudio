@@ -1,5 +1,7 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
+import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
+
 import { apiFetch } from "./fetcher";
 import { usePublicInstallation } from "./installation";
 
@@ -45,6 +47,8 @@ export type BillingStatus = {
 
 export type BillingPlan = {
   id: string;
+  /** Which of the public plans it is (`basic`…). */
+  plan?: string | null;
   name: string;
   description: string | null;
   amount: number | null;
@@ -116,6 +120,18 @@ export function useBillingPlans(accountId: string, enabled = true) {
     enabled,
     staleTime: 5 * 60_000,
     retry: false,
+  });
+}
+
+/** The plan picked on the landing page (`?plan=`), for who has no account yet. */
+export function usePublicPlan(slug: string | null) {
+  return useQuery({
+    queryKey: ["public-plans"],
+    queryFn: () => apiFetch<PublicPlansCatalog>("/api/v1/billing/plans/public"),
+    enabled: slug !== null,
+    staleTime: 5 * 60_000,
+    retry: false,
+    select: (catalog) => catalog.plans.find((p) => p.slug === slug) ?? null,
   });
 }
 

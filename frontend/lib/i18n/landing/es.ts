@@ -308,7 +308,7 @@ export const es = {
     perMonth: "/ mes",
     trial: "{days} días de prueba gratis con {count} créditos de IA",
     noTrial: "Sin prueba gratis",
-    choose: "Elegís el plan {plan} al ingresar al panel.",
+    choose: "Elegir {plan}",
   },
   pricingPage: {
     meta: {

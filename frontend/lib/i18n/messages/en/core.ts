@@ -139,6 +139,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "Go to sign in",
     },
     signup: {
+      changePlan: "Change",
+      planNext: "After confirming your email you go on to pay for this plan.",
       title: "Create account",
       subtitle: "Create your AloStudio account.",
       closed: "Sign-up isn't open on this installation.",

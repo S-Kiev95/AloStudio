@@ -32,6 +32,7 @@ export const billing: Strings<typeof es> = {
   // F19: an account without a plan can still take its data.
   exportData: "계정 데이터 다운로드",
   choose: {
+    going: "결제 페이지로 이동하는 중입니다…",
     title: "요금제 선택",
     subtitle: "AloStudio를 계속 사용하려면 요금제를 선택하세요. 대화와 데이터는 그대로 보관됩니다.",
     notAdmin: "이 계정에는 활성 요금제가 없습니다. 관리자에게 설정 → 결제에서 요금제를 선택해 달라고 요청하세요.",

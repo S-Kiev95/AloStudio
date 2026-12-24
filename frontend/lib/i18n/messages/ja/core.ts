@@ -137,6 +137,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "ログインへ",
     },
     signup: {
+      changePlan: "変更",
+      planNext: "メールアドレスの確認後、このプランのお支払いに進みます。",
       title: "アカウント作成",
       subtitle: "AloStudio のアカウントを作成します。",
       closed: "このインストールでは登録を受け付けていません。",

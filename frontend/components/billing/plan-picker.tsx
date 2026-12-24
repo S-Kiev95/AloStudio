@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatMoney } from "@/components/crm/money";
 import { Button } from "@/components/ui/button";
@@ -12,25 +12,54 @@ import { INTL_TAGS } from "@/lib/i18n/config";
 import { useLocale, useT } from "@/lib/i18n/provider";
 
 /** Polar's recurring products, cheapest first; choosing one opens Polar's
- *  payment page (the free trial, if the plan has one, starts there). */
-export function PlanPicker({ accountId }: { accountId: string }) {
+ *  payment page (the free trial, if the plan has one, starts there).
+ *  `wanted`: already picked on the landing page, so its payment opens at
+ *  once, and only once: whoever comes back from it sees the plans. */
+export function PlanPicker({
+  accountId,
+  wanted = null,
+}: {
+  accountId: string;
+  wanted?: string | null;
+}) {
   const t = useT();
   const plans = useBillingPlans(accountId);
   const [starting, setStarting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function choose(plan: BillingPlan) {
-    setError(null);
-    setStarting(plan.id);
-    try {
-      await startCheckout(accountId, plan.id);
-    } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : t("billing.plans.checkoutFailed"),
-      );
-      setStarting(null);
-    }
-  }
+  const choose = useCallback(
+    async (plan: BillingPlan) => {
+      setError(null);
+      setStarting(plan.id);
+      try {
+        await startCheckout(accountId, plan.id);
+      } catch (err) {
+        setError(
+          err instanceof ApiError ? err.message : t("billing.plans.checkoutFailed"),
+        );
+        setStarting(null);
+      }
+    },
+    [accountId, t],
+  );
+
+  const went = useRef(false);
+  const chosen = wanted ? plans.data?.find((p) => p.plan === wanted) : undefined;
+  useEffect(() => {
+    if (!chosen || went.current) return;
+    went.current = true;
+    window.history.replaceState(null, "", window.location.pathname);
+    void choose(chosen);
+  }, [chosen, choose]);
+
+  // Back from the payment page the browser may show this one as it was left.
+  useEffect(() => {
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) setStarting(null);
+    };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
 
   if (plans.isLoading) {
     return <p className="text-sm text-fg-muted">{t("common.loading")}</p>;
@@ -56,6 +85,11 @@ export function PlanPicker({ accountId }: { accountId: string }) {
           className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
         >
           {error}
+        </p>
+      ) : null}
+      {starting ? (
+        <p role="status" className="text-sm text-fg">
+          {t("billing.choose.going")}
         </p>
       ) : null}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

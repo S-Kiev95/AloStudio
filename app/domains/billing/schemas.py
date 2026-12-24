@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+PlanSlug = Literal["basic", "pro", "max"]
+
 
 class KnowledgeLimitsDTO(BaseModel):
     """F19 knowledge base caps included in a plan."""
@@ -18,7 +20,7 @@ class KnowledgeLimitsDTO(BaseModel):
 class PlanCatalogItemDTO(BaseModel):
     """One subscription tier shown on the public landing/pricing pages."""
 
-    slug: Literal["basic", "pro", "max"]
+    slug: PlanSlug
     name: str
     tagline: str
     description: str

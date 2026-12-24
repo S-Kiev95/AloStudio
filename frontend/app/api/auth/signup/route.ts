@@ -19,11 +19,12 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return NextResponse.json({ message: "Datos inválidos." }, { status: 400 });
   }
-  const { account_name, user_full_name, email, password } = (payload ?? {}) as {
+  const { account_name, user_full_name, email, password, plan } = (payload ?? {}) as {
     account_name?: string;
     user_full_name?: string;
     email?: string;
     password?: string;
+    plan?: string;
   };
   if (!account_name || !user_full_name || !email || !password) {
     return NextResponse.json(
@@ -45,6 +46,7 @@ export async function POST(req: Request): Promise<Response> {
         user_full_name,
         email,
         password,
+        plan,
       }),
     });
   } catch {

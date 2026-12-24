@@ -296,7 +296,7 @@ export const ko: LandingText = {
     perMonth: "/ 월",
     trial: "{days}일 무료 체험(AI 크레딧 {count} 포함)",
     noTrial: "무료 체험 없음",
-    choose: "{plan} 요금제는 로그인 후 화면에서 선택합니다.",
+    choose: "{plan} 선택",
   },
   pricingPage: {
     meta: {

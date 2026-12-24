@@ -182,7 +182,7 @@ async def billing_checkout(
         account_id=ctx.account.id,
         product_id=body.product_id,
         customer_email=ctx.user.email,
-        success_url=f"{base}/accounts/{ctx.account.id}/settings/billing?checkout_id={{CHECKOUT_ID}}",
+        success_url=f"{base}/accounts/{ctx.account.id}?checkout_id={{CHECKOUT_ID}}",
         allow_trial=not await trial_used(session, ctx.account.id),
     )
     return {"url": url}

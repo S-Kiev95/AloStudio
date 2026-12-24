@@ -49,6 +49,7 @@ from app.domains.auth.password_reset import (
     consume_password_reset,
     request_password_reset,
 )
+from app.domains.billing.schemas import PlanSlug
 from app.domains.users.models import AccessToken, AccountUser, User
 from app.domains.users.presenters import present_auth_response
 
@@ -314,6 +315,8 @@ class ResendConfirmationRequest(BaseModel):
     """Body of ``POST /resend_confirmation`` — request a new confirmation email."""
 
     email: EmailStr
+    # The one picked on the landing page, for the new link to carry it too.
+    plan: PlanSlug | None = None
 
 
 @router.post("/confirmation", status_code=status.HTTP_200_OK)
@@ -406,7 +409,7 @@ async def resend_confirmation_endpoint(
     captcha wiring to a later phase and keep the same 204-regardless
     contract so clients don't have to branch.
     """
-    await request_confirmation_resend(session, payload.email)
+    await request_confirmation_resend(session, payload.email, plan=payload.plan)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

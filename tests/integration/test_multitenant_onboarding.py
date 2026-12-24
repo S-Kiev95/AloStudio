@@ -377,8 +377,8 @@ async def test_signup_confirms_the_email_before_signing_in(client, db_session, m
     get_settings.cache_clear()
     sent: list[str] = []
 
-    async def _capture(user, raw_token):
-        sent.append(user.email)
+    async def _capture(user, raw_token, *, plan):
+        sent.append((user.email, plan))
 
     monkeypatch.setattr("app.domains.auth.confirmation._dispatch_confirmation_email", _capture)
     resp = await client.post(
@@ -386,6 +386,7 @@ async def test_signup_confirms_the_email_before_signing_in(client, db_session, m
         json={
             "account_name": "Tienda Nueva",
             "user_full_name": "Dueña",
+            "plan": "max",
             "email": "duena@tienda-nueva.example.com",
             "password": "Password123!",
         },
@@ -394,7 +395,7 @@ async def test_signup_confirms_the_email_before_signing_in(client, db_session, m
     assert resp.json() == {"email": "duena@tienda-nueva.example.com"}
     # No session until the link is followed.
     assert "access-token" not in {k.lower() for k in resp.headers}
-    assert sent == ["duena@tienda-nueva.example.com"]
+    assert sent == [("duena@tienda-nueva.example.com", "max")]
     user = (
         await db_session.exec(select(User).where(User.email == "duena@tienda-nueva.example.com"))
     ).first()

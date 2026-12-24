@@ -262,3 +262,19 @@ async def test_issuing_a_confirmation_emails_the_link(db_session, unconfirmed_us
     assert msg["To"] == unconfirmed_user.user.email
     assert f"/confirm?confirmation_token={issued.raw_token}" in msg.get_body(("plain",)).get_content()
 
+
+async def test_the_link_carries_the_plan_picked_on_the_landing_page(
+    client, db_session, unconfirmed_user, sent_mail
+):
+    resend = {"email": unconfirmed_user.user.email, "plan": "pro"}
+    assert (await client.post("/resend_confirmation", json=resend)).status_code == 204
+    await wait_for_pending_mail()
+    (call,) = sent_mail.await_args_list
+    await db_session.refresh(unconfirmed_user.user)
+    token = unconfirmed_user.user.confirmation_token
+    body = call.args[0].get_body(("plain",)).get_content()
+    assert f"/confirm?confirmation_token={token}&plan=pro\n" in body
+
+    # Nothing else fits in the link.
+    odd = {**resend, "plan": "pro&next=//evil.example"}
+    assert (await client.post("/resend_confirmation", json=odd)).status_code == 422

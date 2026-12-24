@@ -206,7 +206,7 @@ export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridPro
 
             <div className="mt-6 pt-4">
               <Link
-                href="/registro"
+                href={`/registro?plan=${plan.slug}`}
                 className={cn(
                   buttonVariants({
                     variant: plan.highlighted ? "primary" : "secondary",
@@ -215,11 +215,8 @@ export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridPro
                   "w-full",
                 )}
               >
-                {text.chrome.signup}
-              </Link>
-              <p className="mt-2 text-center text-xs text-fg-muted">
                 {fill(text.plans.choose, { plan: plan.name })}
-              </p>
+              </Link>
             </div>
           </article>
         </ReflectiveCard>
