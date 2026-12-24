@@ -14,13 +14,16 @@ import { useLocale, useT } from "@/lib/i18n/provider";
 /** Polar's recurring products, cheapest first; choosing one opens Polar's
  *  payment page (the free trial, if the plan has one, starts there).
  *  `wanted`: already picked on the landing page, so its payment opens at
- *  once, and only once: whoever comes back from it sees the plans. */
+ *  once, and only once, with nothing shown here meanwhile. `onStay`: it
+ *  didn't, or they came back from it, so the plans are to be seen. */
 export function PlanPicker({
   accountId,
   wanted = null,
+  onStay,
 }: {
   accountId: string;
   wanted?: string | null;
+  onStay?: () => void;
 }) {
   const t = useT();
   const plans = useBillingPlans(accountId);
@@ -38,28 +41,35 @@ export function PlanPicker({
           err instanceof ApiError ? err.message : t("billing.plans.checkoutFailed"),
         );
         setStarting(null);
+        onStay?.();
       }
     },
-    [accountId, t],
+    [accountId, t, onStay],
   );
 
   const went = useRef(false);
   const chosen = wanted ? plans.data?.find((p) => p.plan === wanted) : undefined;
+  const missing = Boolean(wanted) && !plans.isLoading && !chosen;
   useEffect(() => {
+    if (missing) onStay?.();
     if (!chosen || went.current) return;
     went.current = true;
     window.history.replaceState(null, "", window.location.pathname);
     void choose(chosen);
-  }, [chosen, choose]);
+  }, [chosen, missing, choose, onStay]);
 
   // Back from the payment page the browser may show this one as it was left.
   useEffect(() => {
     const back = (event: PageTransitionEvent) => {
-      if (event.persisted) setStarting(null);
+      if (!event.persisted) return;
+      setStarting(null);
+      onStay?.();
     };
     window.addEventListener("pageshow", back);
     return () => window.removeEventListener("pageshow", back);
-  }, []);
+  }, [onStay]);
+
+  if (wanted) return null;
 
   if (plans.isLoading) {
     return <p className="text-sm text-fg-muted">{t("common.loading")}</p>;

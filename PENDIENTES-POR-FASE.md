@@ -676,8 +676,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Del plan de la portada al pago (dueño, 2026-12-23):** «Elegir Pro» lleva a
   `/registro?plan=pro`, el enlace del correo de confirmación conserva el plan y
   de ahí se abre su pago; al volver, Inicio espera el aviso de Polar. Primero se
-  confirma el correo y después se paga. Falta recorrerlo entero en staging con
-  el registro abierto.
+  confirma el correo y después se paga. Recorrido entero por el dueño en
+  staging con Pro; Polar cobró los USD 60 sin prueba gratis porque reconoce
+  una tarjeta que ya tuvo una («Prevent trial abuse»): la prueba gratis falta
+  verla con otra tarjeta de prueba. Las páginas de Polar se piden en el idioma
+  del panel; hay que activar «Localized Checkout» en Polar (Settings → Preview
+  Features), también en producción.
 - **Correos del sistema con diseño (2026-12-23):** confirmar el correo, elegir
   contraseña, invitación y avisos usan `action_mail` (`app/core/mail.py`), con
   la misma página que el código del chat web y su versión en texto.

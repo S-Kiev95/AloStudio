@@ -31,12 +31,18 @@ const S = {
   passwordMin: "auth.signup.passwordMin",
 } as const satisfies Record<string, MessageKey>;
 
-export const signupSchema = z.object({
-  account_name: z.string().trim().min(1, S.accountNameRequired),
-  user_full_name: z.string().trim().min(1, S.fullNameRequired),
-  email: z.string().email(V.emailInvalid),
-  password: z.string().min(8, S.passwordMin).max(72, S.passwordMin),
-});
+export const signupSchema = z
+  .object({
+    account_name: z.string().trim().min(1, S.accountNameRequired),
+    user_full_name: z.string().trim().min(1, S.fullNameRequired),
+    email: z.string().email(V.emailInvalid),
+    password: z.string().min(8, S.passwordMin).max(72, S.passwordMin),
+    passwordConfirmation: z.string().min(1, V.confirmPassword),
+  })
+  .refine((v) => v.password === v.passwordConfirmation, {
+    message: V.passwordsDontMatch,
+    path: ["passwordConfirmation"],
+  });
 
 export type SignupInput = z.infer<typeof signupSchema>;
 

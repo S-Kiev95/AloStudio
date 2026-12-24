@@ -1,4 +1,4 @@
-import { LOCALE_COOKIE, resolveLocale } from "./config";
+import { type Locale, LOCALE_COOKIE, resolveLocale } from "./config";
 import { createTranslate, type Translate } from "./translate";
 
 /**
@@ -9,6 +9,11 @@ import { createTranslate, type Translate } from "./translate";
  * these texts always match the rest of the screen.
  */
 export function clientT(): Translate {
+  return createTranslate(clientLocale());
+}
+
+/** The language `clientT()` speaks. */
+export function clientLocale(): Locale {
   let saved: string | undefined;
   if (typeof document !== "undefined") {
     saved = document.cookie
@@ -16,5 +21,5 @@ export function clientT(): Translate {
       .find((c) => c.startsWith(`${LOCALE_COOKIE}=`))
       ?.slice(LOCALE_COOKIE.length + 1);
   }
-  return createTranslate(resolveLocale(saved, null));
+  return resolveLocale(saved, null);
 }

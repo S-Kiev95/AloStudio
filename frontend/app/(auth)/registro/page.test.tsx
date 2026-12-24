@@ -48,7 +48,7 @@ function renderRegistro() {
   );
 }
 
-function fillAndSubmit() {
+function fillAndSubmit(repeated = "secreto123") {
   fireEvent.change(screen.getByLabelText(/Nombre de la empresa/i), {
     target: { value: "Tienda Sur" },
   });
@@ -58,8 +58,11 @@ function fillAndSubmit() {
   fireEvent.change(screen.getByLabelText(/Email/i), {
     target: { value: "ana@tiendasur.test" },
   });
-  fireEvent.change(screen.getByLabelText(/Contraseña/i, { selector: "input" }), {
+  fireEvent.change(screen.getByLabelText(/^Contraseña/, { selector: "input" }), {
     target: { value: "secreto123" },
+  });
+  fireEvent.change(screen.getByLabelText(/^Repetir contraseña/, { selector: "input" }), {
+    target: { value: repeated },
   });
   fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
 }
@@ -135,6 +138,15 @@ describe("RegistroPage", () => {
     );
   });
 
+  it("no crea la cuenta si las dos contraseñas no coinciden", async () => {
+    const asked = vi.fn();
+    server.use(http.post("*/api/auth/signup", () => (asked(), HttpResponse.json({}))));
+    renderRegistro();
+    fillAndSubmit("secreto124");
+    expect(await screen.findByText("Las contraseñas no coinciden")).toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it("muestra el plan elegido en la landing y lo manda con el registro", async () => {
     const sent: Array<Record<string, unknown>> = [];
     server.use(
@@ -158,6 +170,7 @@ describe("RegistroPage", () => {
     fillAndSubmit();
     fireEvent.click(await screen.findByRole("button", { name: "Reenviar correo" }));
     await waitFor(() => expect(sent.map((s) => s.plan)).toEqual(["pro", "pro"]));
+    expect(sent[0]).not.toHaveProperty("passwordConfirmation");
   });
 
   it("avisa cuando el registro está cerrado en la instalación", async () => {

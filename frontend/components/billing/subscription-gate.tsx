@@ -147,18 +147,27 @@ function PastDueBlocked({ accountId }: { accountId: string }) {
 function ChoosePlan({ accountId }: { accountId: string }) {
   const t = useT();
   const isAdmin = useIsAccountAdmin(accountId);
-  const wanted = useSearchParams()?.get("plan") ?? null;
+  const params = useSearchParams();
+  // Until its payment opens, or can't: then the plans, to choose here.
+  const [wanted, setWanted] = useState(() => params?.get("plan") ?? null);
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <div className="space-y-1">
+      {wanted ? (
+        <p role="status" className="text-fg">
+          {t("billing.choose.going")}
+        </p>
+      ) : null}
+      <div className={wanted ? "hidden" : "space-y-1"}>
         <h2 className="text-xl font-medium text-fg">{t("billing.choose.title")}</h2>
         <p className="text-sm text-fg-muted">
           {isAdmin ? t("billing.choose.subtitle") : t("billing.choose.notAdmin")}
         </p>
       </div>
-      {isAdmin ? <PlanPicker accountId={accountId} wanted={wanted} /> : null}
-      {isAdmin ? <ExportDataLink accountId={accountId} /> : null}
+      {isAdmin ? (
+        <PlanPicker accountId={accountId} wanted={wanted} onStay={() => setWanted(null)} />
+      ) : null}
+      {isAdmin && !wanted ? <ExportDataLink accountId={accountId} /> : null}
     </div>
   );
 }

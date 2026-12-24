@@ -48,7 +48,11 @@ export default function RegistroPage() {
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...values, plan: plan?.slug }),
+      body: JSON.stringify({
+        ...values,
+        passwordConfirmation: undefined, // Only for this form.
+        plan: plan?.slug,
+      }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -273,6 +277,30 @@ export default function RegistroPage() {
           {errors.password ? (
             <p id="password-error" role="alert" className="text-sm text-danger">
               {t(errorKey(errors.password.message))}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="passwordConfirmation" required>
+            {t("auth.reset.repeatPassword")}
+          </Label>
+          <PasswordInput
+            id="passwordConfirmation"
+            autoComplete="new-password"
+            aria-invalid={Boolean(errors.passwordConfirmation)}
+            aria-describedby={
+              errors.passwordConfirmation ? "passwordConfirmation-error" : undefined
+            }
+            {...register("passwordConfirmation")}
+          />
+          {errors.passwordConfirmation ? (
+            <p
+              id="passwordConfirmation-error"
+              role="alert"
+              className="text-sm text-danger"
+            >
+              {t(errorKey(errors.passwordConfirmation.message))}
             </p>
           ) : null}
         </div>
