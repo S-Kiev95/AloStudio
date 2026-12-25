@@ -722,6 +722,10 @@
       0 0 6px var(--neon-core),
       0 0 18px var(--neon-core),
       0 0 40px var(--neon-halo);
+    /* Paints nothing. While a letter animates, iPhone Safari cuts whatever
+       falls outside its box, strokes included; this widens what it draws to
+       the reach of the widest glow (neon-letter-peak, 84px). */
+    box-shadow: 0 0 0 84px transparent;
     transition:
       opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
       text-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -936,6 +940,11 @@
   }
   .vt-topbar {
     view-transition-name: dashboard-topbar;
+  }
+  /* That name also keeps a blur inside the bar from reaching the page, so its
+     menus go solid: through glass, the text behind would cross theirs. */
+  .vt-topbar .glass-dialog {
+    background-color: var(--surface);
   }
   .vt-page {
     view-transition-name: account-page;
@@ -3732,6 +3741,9 @@
     color: var(--pn-strong);
     cursor: pointer;
     outline: none;
+    /* On the header's glass already (see PublicHeader for the iPhone). */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .pill-nav__burger {

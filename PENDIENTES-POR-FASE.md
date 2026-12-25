@@ -3694,7 +3694,20 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     portada, el cartel y los textos se cruzaban con sus enlaces. El encabezado
     tenía su propio desenfoque, y el de un elemento que está adentro de otro
     desenfocado no llega a la página. Ahora el vidrio del encabezado es una capa
-    aparte (`before:` en `public-chrome.tsx`). Sin probar en un iPhone real.
+    aparte (`before:` en `public-chrome.tsx`).
+  - **En el iPhone (2026-12-25):** probado en iPhone simulados con iOS 18.6, 26.2
+    y 27.2, no en uno real. Las letras del cartel se cortaban al animarse: cada
+    una lleva ahora una sombra transparente que agranda lo que Safari dibuja, y
+    las cinco animaciones quedaron iguales. La franja de la hora y la batería no
+    seguía a la página: hasta iOS 18 salía azul por el `theme_color` del
+    manifiesto (se sacó; la app instalada ya no tiene la barra azul), y desde
+    iOS 26 se quedaba con el primer tema. Para que lo siga, el color va en el
+    propio encabezado y el botón que cae en el medio (idioma o menú) no lleva
+    desenfoque.
+  - **Los menús de la barra del panel tapan lo de atrás (2026-12-25):** en la
+    campana, el usuario, las cuentas y la ayuda se cruzaban los textos de la
+    página. El `view-transition-name` de la barra frena el desenfoque de lo que
+    tiene adentro, así que esos menús van con fondo sólido.
   - **Falta:** repetir en staging la medición de la apertura con la placa de
     video libre. Con otro programa usándola hubo pausas de hasta 2,7 segundos, y
     dos visitas lentas quedaron sin causa confirmada.

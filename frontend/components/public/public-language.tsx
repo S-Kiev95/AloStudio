@@ -27,6 +27,8 @@ export function PublicLanguage({ locale, path }: { locale: Locale; path: PublicP
       onChange={(next) => window.location.assign(publicHref(next, path) + window.location.hash)}
       options={OPTIONS}
       variant="compact"
+      // On the header's glass already (see PublicHeader for the iPhone).
+      className="backdrop-filter-none"
       align="end"
       aria-label={`${t("auth.language")}: ${LOCALE_NAMES[locale]}`}
       triggerLabel={locale.toUpperCase()}
