@@ -3684,9 +3684,15 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     y la armaba de nuevo (error 418), con el cartel encendiéndose dos veces. Es
     un defecto de React 19.2 y ya pasaba antes. `PublicPage` espera a que llegue
     entera. El React de Next 16 lo corrige: al pasar, `PublicPage` sobra.
-  - **Falta:** en el tema claro, al abrir Precios las tarjetas de Basic y Max se
-    ven oscuras un instante (el servidor manda los colores del tema oscuro), y
-    las tres aparecen, se borran y vuelven a entrar. Ya pasaba antes.
+  - **Las tarjetas de los planes entran una sola vez (2026-12-25):** al abrir
+    Precios aparecían, se borraban y volvían a entrar, y en el tema claro Basic
+    y Max se veían oscuras un instante. Sus colores están ahora en el CSS de
+    cada tema (`.reflective-card`) y no en el HTML del servidor. Las que se ven
+    al abrir entran con la página; las de más abajo esperan apagadas y entran
+    al llegar a ellas (antes se apagaban ya a la vista).
+  - **Falta:** repetir en staging la medición de la apertura con la placa de
+    video libre. Con otro programa usándola hubo pausas de hasta 2,7 segundos, y
+    dos visitas lentas quedaron sin causa confirmada.
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo
