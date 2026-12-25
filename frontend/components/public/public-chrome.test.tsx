@@ -47,4 +47,13 @@ describe("PublicHeader", () => {
       .map(([name]) => name);
     expect(components).toEqual([]);
   });
+
+  it("keeps its blur on a layer of its own", () => {
+    // On the header itself, the open menu could only blur the header: the
+    // sign and the text behind it would cross its links.
+    const header = PublicHeader({ locale: "es", urlLocale: null, text: LANDING.es.chrome });
+    const classes = String((header as AnyElement).props.className).split(" ");
+    expect(classes.filter((name) => name.startsWith("backdrop-"))).toEqual([]);
+    expect(classes).toContain("before:backdrop-blur-md");
+  });
 });
