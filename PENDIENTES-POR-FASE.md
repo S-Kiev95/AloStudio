@@ -3690,6 +3690,11 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     cada tema (`.reflective-card`) y no en el HTML del servidor. Las que se ven
     al abrir entran con la página; las de más abajo esperan apagadas y entran
     al llegar a ellas (antes se apagaban ya a la vista).
+  - **El menú del celular tapa lo de atrás (2026-12-25):** abierto sobre la
+    portada, el cartel y los textos se cruzaban con sus enlaces. El encabezado
+    tenía su propio desenfoque, y el de un elemento que está adentro de otro
+    desenfocado no llega a la página. Ahora el vidrio del encabezado es una capa
+    aparte (`before:` en `public-chrome.tsx`). Sin probar en un iPhone real.
   - **Falta:** repetir en staging la medición de la apertura con la placa de
     video libre. Con otro programa usándola hubo pausas de hasta 2,7 segundos, y
     dos visitas lentas quedaron sin causa confirmada.

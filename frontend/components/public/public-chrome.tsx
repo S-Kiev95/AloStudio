@@ -46,7 +46,9 @@ export function PublicHeader({
   text,
 }: PublicChromeProps & { active?: "home" | "pricing" }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-glass bg-bg/80 backdrop-blur-md">
+    // The glass is a layer behind the content: a blur on the header itself
+    // keeps the open menu's from reaching the page, and the sign shows through.
+    <header className="sticky top-0 z-30 pb-px before:absolute before:inset-0 before:-z-10 before:border-b before:border-glass before:bg-bg/80 before:backdrop-blur-md before:content-['']">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 max-[359px]:px-3 sm:gap-4 sm:px-6">
         <div className="min-w-0 flex-1">
           {/* Data only: the menu brings its own Link (see `linkComponent`). */}
