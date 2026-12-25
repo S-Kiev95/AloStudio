@@ -3670,6 +3670,17 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     computadora el menú quedó alineado con los botones (estaba 3 px arriba).
     El logo redondo se enciende como el cartel, con el parpadeo de sus letras
     (solo en el tema oscuro; en el claro entra con el salto de siempre).
+  - **La portada ya no se congela al abrir (2026-12-24):** en la primera visita
+    la página quedaba quieta entre 2 y 5 segundos en una PC, con el cartel a
+    medio encender: todas las animaciones le pedían trabajo a la placa de video
+    mientras todavía pintaba la página. Ahora esperan su turno
+    (`lib/hooks/use-start-turn.ts`): de a una, después del cartel, primero lo
+    que está a la vista y sin molestar mientras se baja. Se ven igual, y la
+    portada abre con 180 kB menos de código. Una animación nueva con WebGL pide
+    turno igual y compila con `lib/webgl.ts`.
+  - **Falta:** en el tema claro, al abrir Precios las tarjetas de Basic y Max se
+    ven oscuras un instante (el servidor manda los colores del tema oscuro), y
+    las tres aparecen, se borran y vuelven a entrar. Ya pasaba antes.
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo

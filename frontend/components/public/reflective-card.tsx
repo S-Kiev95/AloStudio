@@ -1,6 +1,8 @@
 "use client";
 
+import { startTurn } from "@/lib/hooks/use-start-turn";
 import { prefersReducedMotion } from "@/lib/motion/neon-motion";
+import { linkProgram } from "@/lib/webgl";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useLightPage } from "./use-light-page";
@@ -233,7 +235,7 @@ type Plate = {
   settings: Settings;
 };
 
-const createRenderer = (canvas: HTMLCanvasElement) => {
+const createRenderer = async (canvas: HTMLCanvasElement) => {
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     premultipliedAlpha: true,
@@ -247,9 +249,7 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     if (!shader) return null;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
-    gl.deleteShader(shader);
-    return null;
+    return shader;
   };
   const vertex = compile(gl.VERTEX_SHADER, VERTEX);
   const fragment = compile(gl.FRAGMENT_SHADER, PLATE);
@@ -262,10 +262,10 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.bindAttribLocation(program, 0, "aPosition");
-  gl.linkProgram(program);
+  const linked = await linkProgram(gl, program);
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (!linked) {
     gl.deleteProgram(program);
     return null;
   }
@@ -400,7 +400,16 @@ export function ReflectiveCard({
     if (!root || !body || !canvas) return;
 
     const reduced = prefersReducedMotion();
-    const renderer = createRenderer(canvas);
+    let alive = true;
+    let renderer: Awaited<ReturnType<typeof createRenderer>> = null;
+    // The card doesn't wait for its plate, which is only a hint of metal.
+    void startTurn(root)
+      .then(() => (alive ? createRenderer(canvas) : null))
+      .then((created) => {
+        if (!alive) return created?.dispose();
+        renderer = created;
+        wake();
+      });
     const x = { p: 0, v: 0, target: 0 };
     const y = { p: 0, v: 0, target: 0 };
     const glow = { p: 0, target: 0 };
@@ -591,6 +600,7 @@ export function ReflectiveCard({
     write();
 
     return () => {
+      alive = false;
       cancelAnimationFrame(raf);
       wakeRef.current = null;
       resizeObserver?.disconnect();

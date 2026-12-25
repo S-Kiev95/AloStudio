@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 
 import { AnimatedContent } from "@/components/public/animated-content";
-import { Lanyard } from "@/components/public/lanyard";
+import { useStartTurn } from "@/lib/hooks/use-start-turn";
 import type { LandingText } from "@/lib/i18n/landing/es";
+
+// It brings three.js along, which the page can open without.
+const Lanyard = dynamic(() => import("@/components/public/lanyard").then((module) => module.Lanyard), {
+  ssr: false,
+});
 
 /**
  * «Sobre nosotros»: the team, each person as an ID card hanging from a cobalt
@@ -92,9 +98,12 @@ export function AboutSection({
   titleClassName: string;
 }) {
   const strapPrint = useStrapPrint();
+  const sectionRef = useRef<HTMLElement>(null);
+  const started = useStartTurn(sectionRef);
 
   return (
     <section
+      ref={sectionRef}
       id="nosotros"
       aria-labelledby="nosotros-title"
       className="scroll-mt-24 overflow-x-clip border-t border-glass py-20 sm:py-24"
@@ -121,19 +130,21 @@ export function AboutSection({
               aria-label={text.card.replace("{n}", String(i + 1))}
               className="h-[440px] sm:h-[520px]"
             >
-              <Lanyard
-                frontImage={member.front}
-                backImage={member.back}
-                imageFit="contain"
-                cardColor="#0b1024"
-                strapColor="#2f5bf0"
-                strapImage={strapPrint}
-                strapWidth={0.9}
-                finish="glossy"
-                size={0.62}
-                strapLength={0.45}
-                bleed={CARD_BLEED}
-              />
+              {started ? (
+                <Lanyard
+                  frontImage={member.front}
+                  backImage={member.back}
+                  imageFit="contain"
+                  cardColor="#0b1024"
+                  strapColor="#2f5bf0"
+                  strapImage={strapPrint}
+                  strapWidth={0.9}
+                  finish="glossy"
+                  size={0.62}
+                  strapLength={0.45}
+                  bleed={CARD_BLEED}
+                />
+              ) : null}
             </div>
           ))}
         </AnimatedContent>
