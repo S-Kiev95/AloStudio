@@ -5,7 +5,9 @@
 
 import { type CSSProperties, useEffect, useRef } from "react";
 
+import { useStartTurn } from "@/lib/hooks/use-start-turn";
 import { cn } from "@/lib/utils";
+import { linkProgram } from "@/lib/webgl";
 
 const MAX_COLORS = 8;
 const ROLES = 7;
@@ -345,7 +347,7 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
   return shader;
 };
 
-const createProgram = (gl: WebGL2RenderingContext) => {
+const createProgram = async (gl: WebGL2RenderingContext) => {
   const program = gl.createProgram();
   const vertex = compile(gl, gl.VERTEX_SHADER, VERT);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAG);
@@ -353,9 +355,7 @@ const createProgram = (gl: WebGL2RenderingContext) => {
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.bindAttribLocation(program, 0, "position");
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-  return program;
+  return (await linkProgram(gl, program)) ? program : null;
 };
 
 export type StrandsProps = {
@@ -426,6 +426,7 @@ export function Strands({
   style,
 }: StrandsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const started = useStartTurn(containerRef);
   const propsRef = useRef<Settings | null>(null);
   propsRef.current = {
     colors,
@@ -459,7 +460,7 @@ export function Strands({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    if (!container || !started) return;
     const canvas = document.createElement("canvas");
     canvas.style.display = "block";
     canvas.style.width = "100%";
@@ -473,9 +474,10 @@ export function Strands({
     let buffer: WebGLBuffer | null = null;
     let loc = {} as Record<UniformName, WebGLUniformLocation | null>;
 
-    const setup = () => {
-      const next = createProgram(gl);
-      if (!next) return false;
+    const setup = async () => {
+      program = null;
+      const next = await createProgram(gl);
+      if (!next) return;
       program = next;
       buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -489,12 +491,8 @@ export function Strands({
       >;
       gl.disable(gl.BLEND);
       gl.clearColor(0, 0, 0, 0);
-      return true;
+      wake();
     };
-    if (!setup()) {
-      canvas.remove();
-      return;
-    }
 
     const query = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     const st = {
@@ -635,7 +633,7 @@ export function Strands({
     };
 
     const wake = () => {
-      if (!st.raf && st.visible && !st.lost) {
+      if (!st.raf && st.visible && !st.lost && program) {
         st.last = 0;
         st.raf = requestAnimationFrame(frame);
       }
@@ -677,7 +675,7 @@ export function Strands({
 
     const onRestored = () => {
       st.lost = false;
-      if (setup()) wake();
+      void setup();
     };
 
     canvas.addEventListener("webglcontextlost", onLost);
@@ -705,7 +703,7 @@ export function Strands({
       if (!document.hidden) wake();
     };
     document.addEventListener("visibilitychange", onVisibility);
-    wake();
+    void setup();
 
     return () => {
       if (st.raf) cancelAnimationFrame(st.raf);
@@ -722,7 +720,7 @@ export function Strands({
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       canvas.remove();
     };
-  }, []);
+  }, [started]);
 
   return (
     <div

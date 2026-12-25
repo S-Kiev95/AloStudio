@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
+import { linkProgram } from "@/lib/webgl";
+
 /**
  * GhostFibers — ribbons of glowing dots that twist and flow in 3D, with a
  * camera blur and bloom (React Bits «GhostFibers», WebGL2). Without WebGL2 it
@@ -412,22 +414,25 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
   if (!shader) return null;
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
-  gl.deleteShader(shader);
-  return null;
+  return shader;
 };
 
-const link = (gl: WebGL2RenderingContext, vertexSource: string, fragmentSource: string, names: string[]): Program | null => {
+const link = async (
+  gl: WebGL2RenderingContext,
+  vertexSource: string,
+  fragmentSource: string,
+  names: string[],
+): Promise<Program | null> => {
   const vertex = compile(gl, gl.VERTEX_SHADER, vertexSource);
   const fragment = compile(gl, gl.FRAGMENT_SHADER, fragmentSource);
   const program = gl.createProgram();
   if (!vertex || !fragment || !program) return null;
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
-  gl.linkProgram(program);
+  const linked = await linkProgram(gl, program);
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (!linked) {
     gl.deleteProgram(program);
     return null;
   }
@@ -629,13 +634,20 @@ export function GhostFibers({
     const g = gl;
 
     const floatTargets = !!g.getExtension("EXT_color_buffer_float");
-    const dots = link(g, DOT_VERTEX, DOT_FRAGMENT, DOT_UNIFORMS);
-    const dust = link(g, DUST_VERTEX, DOT_FRAGMENT, DUST_UNIFORMS);
-    const bright = link(g, FULLSCREEN, BRIGHT_FRAGMENT, PASS_UNIFORMS);
-    const down = link(g, FULLSCREEN, DOWN_FRAGMENT, PASS_UNIFORMS);
-    const up = link(g, FULLSCREEN, UP_FRAGMENT, PASS_UNIFORMS);
-    const composite = link(g, FULLSCREEN, COMPOSITE_FRAGMENT, COMPOSITE_UNIFORMS);
-    if (!dots || !dust || !bright || !down || !up || !composite) return undefined;
+    let programs: Record<"dots" | "dust" | "bright" | "down" | "up" | "composite", Program> | null = null;
+    void Promise.all([
+      link(g, DOT_VERTEX, DOT_FRAGMENT, DOT_UNIFORMS),
+      link(g, DUST_VERTEX, DOT_FRAGMENT, DUST_UNIFORMS),
+      link(g, FULLSCREEN, BRIGHT_FRAGMENT, PASS_UNIFORMS),
+      link(g, FULLSCREEN, DOWN_FRAGMENT, PASS_UNIFORMS),
+      link(g, FULLSCREEN, UP_FRAGMENT, PASS_UNIFORMS),
+      link(g, FULLSCREEN, COMPOSITE_FRAGMENT, COMPOSITE_UNIFORMS),
+    ]).then(([dots, dust, bright, down, up, composite]) => {
+      if (!alive || !dots || !dust || !bright || !down || !up || !composite) return;
+      programs = { dots, dust, bright, down, up, composite };
+      render();
+      wake();
+    });
 
     const format = floatTargets ? g.RGBA16F : g.RGBA8;
     const makeTarget = (): Target => ({ texture: null, framebuffer: g.createFramebuffer(), width: 0, height: 0 });
@@ -768,6 +780,8 @@ export function GhostFibers({
     };
 
     const render = () => {
+      if (!programs) return;
+      const { dots, dust, bright, down, up, composite } = programs;
       const s = settingsRef.current;
       resolveColors(s);
       const camera = cameraFor(s);
@@ -992,7 +1006,7 @@ export function GhostFibers({
     };
 
     const wake = () => {
-      if (!raf && alive && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      if (!raf && alive && programs && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -1081,7 +1095,7 @@ export function GhostFibers({
         if (target.texture) g.deleteTexture(target.texture);
         g.deleteFramebuffer(target.framebuffer);
       });
-      [dots, dust, bright, down, up, composite].forEach((entry) => g.deleteProgram(entry.program));
+      if (programs) Object.values(programs).forEach((entry) => g.deleteProgram(entry.program));
       canvas.removeEventListener("webglcontextlost", onLost);
     };
   }, []);

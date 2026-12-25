@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { GhostFibers } from "@/components/ui/ghost-fibers";
+import { useStartTurn } from "@/lib/hooks/use-start-turn";
 import { PHONE_SCREEN } from "@/lib/phone";
 
 type Look = { dark: boolean; core: string };
@@ -21,6 +22,7 @@ function readLook(): Look {
  */
 export function FiberBackdrop() {
   const [look, setLook] = useState<Look | null>(null);
+  const started = useStartTurn();
 
   useEffect(() => {
     const phone = window.matchMedia(PHONE_SCREEN);
@@ -35,7 +37,7 @@ export function FiberBackdrop() {
     };
   }, []);
 
-  if (!look) return null;
+  if (!look || !started) return null;
   return (
     <div aria-hidden className="fiber-backdrop">
       <GhostFibers
