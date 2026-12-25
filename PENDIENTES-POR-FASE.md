@@ -3678,6 +3678,12 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     que está a la vista y sin molestar mientras se baja. Se ven igual, y la
     portada abre con 180 kB menos de código. Una animación nueva con WebGL pide
     turno igual y compila con `lib/webgl.ts`.
+  - **La portada y Precios ya no se rehacen solas (2026-12-24):** en cerca de 1
+    de cada 10 visitas repetidas, con el código ya guardado en el navegador,
+    React empezaba antes de que terminara de llegar la página, perdía el lugar
+    y la armaba de nuevo (error 418), con el cartel encendiéndose dos veces. Es
+    un defecto de React 19.2 y ya pasaba antes. `PublicPage` espera a que llegue
+    entera. El React de Next 16 lo corrige: al pasar, `PublicPage` sobra.
   - **Falta:** en el tema claro, al abrir Precios las tarjetas de Basic y Max se
     ven oscuras un instante (el servidor manda los colores del tema oscuro), y
     las tres aparecen, se borran y vuelven a entrar. Ya pasaba antes.

@@ -30,6 +30,7 @@ import { FeatureIndex } from "@/components/public/feature-index";
 import { NetworkRelay } from "@/components/public/network-relay";
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
+import { PublicPage } from "@/components/public/public-page";
 import { VoiceAgentSection } from "@/components/public/voice-agent-section";
 import { buttonVariants } from "@/components/ui/button";
 import { getAuthTokens } from "@/lib/auth/session";
@@ -123,7 +124,7 @@ export default async function Home() {
   }));
 
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <PublicPage>
       <PublicHeader
         active="home"
         locale={locale}
@@ -613,6 +614,6 @@ export default async function Home() {
       </main>
 
       <PublicFooter locale={locale} urlLocale={urlLocale} text={text.chrome} />
-    </div>
+    </PublicPage>
   );
 }
