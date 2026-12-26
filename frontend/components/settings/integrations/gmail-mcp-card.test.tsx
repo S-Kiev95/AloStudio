@@ -8,7 +8,7 @@ import { GmailMcpCard } from "./gmail-mcp-card";
 
 const GOOGLE = "https://accounts.google.com/o/oauth2/v2/auth?x=1";
 const NEW = { available: true, connected: false, email: null, access: null, problem: null };
-const CONNECTED = { ...NEW, connected: true, email: "info@instituto.uy", access: "read" };
+const CONNECTED = { ...NEW, connected: true, email: "info@instituto.example.com", access: "read" };
 
 let status: Record<string, unknown> = {};
 let asked: string | null = null;
@@ -85,7 +85,7 @@ describe("GmailMcpCard", () => {
   it("connected, offers Google again only to change what it can do", async () => {
     status = CONNECTED;
     renderCard();
-    expect(await screen.findByText("Conectado a info@instituto.uy")).toBeInTheDocument();
+    expect(await screen.findByText("Conectado a info@instituto.example.com")).toBeInTheDocument();
     const again = "Aceptar y conectar de nuevo";
     expect(screen.queryByRole("button", { name: again })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: /^Buscar, leer y escribir/ }));

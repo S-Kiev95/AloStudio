@@ -586,7 +586,7 @@ async def test_a_mail_is_checked_before_it_is_proposed(client, db_session, googl
     await _connect(client, google, account_id, h)
     wrong = [
         ({"to": [], "subject": "x", "body": "x"}, "Falta a quién va"),
-        ({"to": ["Marta <m@x.com>"], "subject": "x", "body": "x"}, "No es una dirección"),
+        ({"to": ["Marta <m@example.com>"], "subject": "x", "body": "x"}, "No es una dirección"),
         ({"to": [MARTA], "cc": "sin arroba", "subject": "x", "body": "x"}, "(cc): sin arroba"),
         ({"to": [MARTA], "body": "x"}, "Falta el asunto"),
         ({"to": [MARTA], "subject": "x", "body": "  "}, "Falta el texto"),

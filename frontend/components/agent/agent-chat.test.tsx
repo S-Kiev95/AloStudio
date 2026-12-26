@@ -698,13 +698,13 @@ describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
       confirm_label: "Mandar",
       publication: null,
       details: [
-        { label: "Para", value: "marta@toldos.uy" },
+        { label: "Para", value: "marta@toldos.example.com" },
         { label: "Texto", value: "Hola Marta" },
       ],
     };
     const approval = {
       message:
-        "**Para:** marta@toldos.uy  \nVer [el correo](https://malo.example) ![foto](https://malo.example/x.png)",
+        "**Para:** marta@toldos.example.com  \nVer [el correo](https://malo.example) ![foto](https://malo.example/x.png)",
       question: "¿Permitir que AloStudio use send_message?",
       options: [
         { value: "ALLOW_ONCE", label: "Permitir una vez" },
