@@ -771,6 +771,7 @@ class WorkerSettings:
             FORECASTS_JOB_TIMEOUT_SECONDS,
             compute_forecasts_task,
         )
+        from app.workers.gmail_mcp import check_gmail_links_task
         from app.workers.guardian import guardian_report_task, guardian_telegram_task
         from app.workers.help_assistant import warm_help_assistant_task
         from app.workers.instagram_tokens import refresh_instagram_tokens_task
@@ -885,6 +886,9 @@ class WorkerSettings:
             cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120),
             # Instagram Login tokens last 60 days; renew the ones close to expiring.
             cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
+            # The Agent's Gmail connections (F24), once a day, early UTC: who
+            # took the access away in Google, and what to forget for it.
+            cron(check_gmail_links_task, hour={6}, minute={33}, timeout=300),
         ]
 
 
