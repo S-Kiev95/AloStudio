@@ -562,6 +562,27 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         description="jev-latest para Jev, o el nombre del modelo de Laya.",
         group=AI_GROUP,
     ),
+    ConfigSpec(
+        name="GMAIL_MCP_CLIENT_ID",
+        setting="gmail_mcp_client_id",
+        title="Gmail para el agente: Client ID",
+        description=(
+            "Deja que el agente busque y lea en el Gmail de cada empresa que lo "
+            "conecte (plan Max). Es otro ID de cliente OAuth, no el del ingreso con "
+            "Google: al crearlo hay que marcar «Use this client for an AI-powered "
+            "agent». URL de redirección autorizada: https://<dominio>/gmail/callback."
+        ),
+        group=AI_GROUP,
+    ),
+    ConfigSpec(
+        name="GMAIL_MCP_CLIENT_SECRET",
+        setting="gmail_mcp_client_secret",
+        title="Gmail para el agente: Client secret",
+        description="El secret del mismo ID de cliente. Google lo muestra una sola vez.",
+        group=AI_GROUP,
+        kind="password",
+        secret=True,
+    ),
     # --- Calls -----------------------------------------------------------
     ConfigSpec(
         name="CALL_RECORDING_ALLOWED",
