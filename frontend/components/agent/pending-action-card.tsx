@@ -46,9 +46,11 @@ export function PendingActionCard({
   const isCancel = action.tool === "cancel_publication";
 
   return (
+    // The halo's box, no wider than the chat's margin: past it, the messages
+    // scrolled sideways. The light itself is narrower and looks the same.
     <div
       data-testid="agent-pending-action-card"
-      className="glass-card space-y-3 rounded-md p-4"
+      className="glass-card space-y-3 rounded-md p-4 [--bg-pad:16px]"
     >
       <h3 className="text-sm font-semibold text-fg">{action.title}</h3>
 
@@ -57,7 +59,7 @@ export function PendingActionCard({
           {action.details.map((d, i) => (
             <div key={`${i}-${d.label}`} className="flex flex-wrap gap-x-2">
               <dt className="text-fg-muted">{d.label}</dt>
-              <dd className="whitespace-pre-wrap break-words text-fg">{d.value}</dd>
+              <dd className="min-w-0 whitespace-pre-wrap break-words text-fg">{d.value}</dd>
             </div>
           ))}
         </dl>

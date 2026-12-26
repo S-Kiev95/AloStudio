@@ -190,6 +190,29 @@ function renderAgentScreen(threadId: number | null, qc = makeQueryClient()) {
   };
 }
 
+/** jsdom has no layout: gives the list its sizes, and returns how to resize it. */
+function stubListSize() {
+  const observers: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(onResize: () => void) {
+        observers.push(onResize);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+  return () => observers.forEach((resized) => resized());
+}
+
+function scrollList(list: HTMLElement, top: number) {
+  list.scrollTop = top;
+  fireEvent.scroll(list);
+}
+
 describe("Agente — lista de chats y navegación sin recarga", () => {
   it("muestra los chats, la etiqueta 'Por confirmar', no recarga la lista al cambiar de chat y permite borrar con confirmación", async () => {
     let threadsFetches = 0;
@@ -688,6 +711,58 @@ describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
     ).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Confirmar" })).toBeInTheDocument();
     expect(within(card).queryByText("Sale en los próximos minutos")).toBeNull();
+  });
+});
+
+describe("Agente — el chat sigue lo último", () => {
+  it("si la lista se achica o escriben sigue abajo, salvo que hayan subido a leer", async () => {
+    const resizeList = stubListSize();
+    renderAgentScreen(5);
+    const list = (await screen.findByText(/Tuviste 12 publicaciones/)).closest(
+      ".overflow-y-auto",
+    ) as HTMLElement;
+    expect(list.scrollTop).toBe(900);
+    const write = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Mensaje para el agente"), {
+        target: { value },
+      });
+
+    scrollList(list, 600);
+    resizeList();
+    expect(list.scrollTop).toBe(900);
+    // Measuring the text pulls the list up without resizing it.
+    list.scrollTop = 500;
+    write("Una línea\nOtra");
+    expect(list.scrollTop).toBe(900);
+
+    scrollList(list, 200);
+    resizeList();
+    write("Una línea\nOtra\nOtra más");
+    expect(list.scrollTop).toBe(200);
+
+    // Back at the bottom.
+    scrollList(list, 590);
+    resizeList();
+    expect(list.scrollTop).toBe(900);
+  });
+
+  it("el saludo de un chat nuevo se lee desde arriba", async () => {
+    const resizeList = stubListSize();
+    renderAgentScreen(null);
+    const list = (await screen.findByText(/Hola, soy el agente/)).closest(
+      ".overflow-y-auto",
+    ) as HTMLElement;
+    resizeList();
+    expect(list.scrollTop).toBe(0);
+    scrollList(list, 590);
+    resizeList();
+    expect(list.scrollTop).toBe(590);
+  });
+
+  it("también en el celular el alto es fijo: se desplazan los mensajes, no la página", () => {
+    renderAgentScreen(5);
+    const frame = screen.getByTestId("agent-threads-column").parentElement;
+    expect(frame?.className).toMatch(/(^| )h-\[calc\(100dvh/);
   });
 });
 
