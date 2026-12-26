@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-import pytest
+import json
 
+import httpx
+import pytest
+import respx
+
+from app.core.config import get_settings
 from app.domains.decisions import local
 from app.domains.decisions.anonymize import anonymize
-from app.domains.decisions.client import parse
+from app.domains.decisions.client import DecisionsError, parse
 from app.domains.decisions.questions import (
     as_service_questions,
     clean,
@@ -119,6 +124,42 @@ def test_the_local_model_reads_the_urgency_from_the_most_urgent():
     # Those that set no priority after them, in their order.
     assert listed == ["urgente", "alta", "media", "baja", "otra", "nada"]
     assert [k for k, _ in local._listed("intent", criteria)] == list(criteria)
+
+
+async def test_a_hosted_model_is_told_the_names_of_its_fields(monkeypatch):
+    """It has no grammar: without them it answers "Urgencia" for ``urgency``."""
+    s = get_settings()
+    monkeypatch.setattr(s, "local_llm_url", "https://api.groq.com/openai")
+    monkeypatch.setattr(s, "local_llm_api_key", "gsk-test")
+    monkeypatch.setattr(s, "local_llm_model", "openai/gpt-oss-20b")
+    monkeypatch.setattr(s, "local_llm_fallback_url", "")
+    questions = as_service_questions(clean(defaults()))
+
+    def says(**fields: str) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(fields)}}]})
+
+    async def ask():
+        return await local.ask("Cliente: ¿Cuánto sale?", questions, context="", today="hoy")
+
+    with respx.mock() as mock:
+        route = mock.post("https://api.groq.com/openai/v1/chat/completions").mock(
+            side_effect=[
+                says(Motivo="Pregunta el precio", intent="precios", sentiment="neutral", urgency="media"),
+                says(Motivo="Pregunta el precio", Intento="precios", Urgencia="media"),
+            ]
+        )
+        decided = await ask()
+        # An answer with none of the questions is a failure, not "nothing to say".
+        with pytest.raises(DecisionsError) as raised:
+            await ask()
+    asked = json.loads(route.calls[0].request.content)["messages"][0]["content"]
+    assert '"Motivo", "intent", "sentiment", "urgency"' in asked
+    assert {key: answer.choice for key, answer in decided.answers.items()} == {
+        "intent": "precios",
+        "sentiment": "neutral",
+        "urgency": "media",
+    }
+    assert raised.value.code == "refused"
 
 
 def test_the_local_reason_ends_at_a_whole_word():
