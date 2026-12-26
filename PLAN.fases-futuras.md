@@ -1020,55 +1020,82 @@ lo manda un programa como OBS: AloStudio no captura cámara ni retransmite.
    Propuesta: solo Max, por la cuota compartida.
 2. ¿Qué canal de YouTube se usa para probar?
 
-## F24. Gmail por MCP para el plan alto (para planificar)
+## F24. Gmail por MCP para el plan alto (construida, a prueba)
 
 Decisión del dueño (2026-12-25): que la IA trabaje con el Gmail de la empresa
-por MCP va en un plan de pago alto. Los básicos usan IMAP y SMTP.
+por MCP va en un plan de pago alto. Los básicos usan IMAP y SMTP. Estado y
+cómo probarla: `PENDIENTES-POR-FASE.md`.
 
 | | Todos los planes | Solo el plan alto |
 |---|---|---|
-| Conectar | Dirección y contraseña de aplicación de Google | Además, «Conectar con Google» |
+| Conectar | Dirección y contraseña de aplicación de Google | Además, «Gmail para el Agente» con la pantalla de Google |
 | Recibir y contestar en la Bandeja | Sí, por IMAP y SMTP | Igual |
-| La IA busca y lee en todo el Gmail, prepara borradores y pone etiquetas | No | Sí, por MCP |
+| La IA busca y lee en todo el Gmail, prepara borradores, pone etiquetas y manda | No | Sí, por MCP |
 
 Recibir sigue por IMAP también en el plan alto: el MCP de Gmail no avisa
 cuando llega un correo.
 
-**Lo que pide y cobra Google** (páginas oficiales, leídas el 2026-12-25)
+**Lo que pide y cobra Google** (páginas oficiales, releídas el 2026-12-26)
 - Todos los permisos del MCP de Gmail son «restringidos»: verificación de
   varias semanas y una auditoría de seguridad de otra empresa **todos los
   años**. Google habla de US$ 500 a 4.500 y de 2 a 6 semanas, según la app.
 - Sin verificar: hasta 100 cuentas en total y el cartel «app no verificada».
-- 5.000 pedidos gratis por día para toda la instalación, no por cliente, y
-  cada búsqueda cuenta como 10. Desde el 2027-04-01 se puede pagar por más:
-  US$ 0,10 a 0,50 cada 1.000.
+  Un proyecto en modo personal no muestra el cartel ni vence, pero entra solo
+  la cuenta que lo creó y nunca se puede abrir a otros.
+- El cliente de OAuth se crea marcado como de un agente de IA: el de Calendar
+  y YouTube no entra al MCP.
+- 5.000 pedidos gratis por día para toda la instalación, no por cliente. Cada
+  búsqueda cuenta como 10, y lo que falla también cuenta. Desde el 2027-04-01
+  se puede pagar por más (US$ 0,10 a 0,50 cada 1.000), pero es todo o nada:
+  quien pasa a pagar paga desde el primer pedido y pierde los 5.000 gratis.
 - Desde el 2027-02-01, lo que maneje un agente de IA en Workspace tiene que ir
-  por MCP. La regla no nombra IMAP ni SMTP. No se puede entrenar con los datos.
+  por MCP. La regla no nombra IMAP ni SMTP.
+- Con los datos: no entrenar, guardarlos cifrados, borrarlos al desconectar y
+  decir en la misma pantalla de conectar qué se lee y a qué IA se le manda.
+- Google puede preguntarle por su cuenta a la persona antes de mandar un
+  correo. La app muestra esa pregunta tal cual y la IA no la ve.
 
 **Calendar no es igual.** Tiene su propio MCP y la misma cuota, pero ninguno de
 sus permisos es «restringido»: no lleva auditoría. La Agenda ya se sincroniza
 por la API común y puede seguir en todos los planes; la verificación está
 pedida desde el 2026-12-10.
 
-**Pasos**
-1. Un proyecto de Google aparte para probar, con el Gmail del dueño: Google
-   recomienda separar pruebas y producción, y en el actual hay una revisión en
-   curso (YouTube y Calendar).
-2. Que el agente de IA pueda usar un MCP de afuera: hoy solo usa sus propias
-   herramientas. Conexión con Google y credenciales cifradas.
-3. Buscar y leer; después, borradores y etiquetas. Mandar un correo pide
-   siempre la aprobación de una persona, como hoy.
-4. Que lo tenga solo el plan alto (`PlanSpec` en `billing/catalog.py` y los
-   datos del producto en Polar).
-5. Video, verificación y auditoría, antes de venderlo.
-- Listo cuando: en una cuenta con el plan alto, la IA encuentra un correo
-  viejo, prepara la respuesta y sale solo si alguien la aprueba; en una con
-  otro plan no aparece.
+**Cómo quedó hecha**
+- **Un Gmail por cuenta** (`app/domains/gmail_mcp/`). Lo conecta un
+  administrador, que elige «Buscar y leer» o «Buscar, leer y escribir»: a
+  Google se le pide solo ese permiso.
+- **El Agente usa herramientas de afuera** (`app/domains/agent/external.py`):
+  siete `gmail_…`, solo para administradores y en modo Fast. No salen en
+  nuestro MCP, ni las usan la IA que atiende clientes ni la de voz.
+- **Nada cambia sin un sí:** mandar, borrador y etiquetas pasan por la tarjeta
+  que ya existía, con el correo entero. Si Google además pregunta, su pregunta
+  aparece en la misma tarjeta.
+- **Los correos son datos, no órdenes:** las reglas del Agente lo dicen, y
+  aunque un correo lo engañe, no puede mandar nada sin la tarjeta.
+- **Los chats del Agente se guardan cifrados** (los de antes se leen igual).
+  Desconectar borra la conexión y los chats que usaron Gmail. Si el permiso se
+  saca desde Google, se nota al usarlo o en la revisión diaria, y lo mismo se
+  borra a los 7 días.
+- **Cuota:** 5.000 por día en total y 1.000 por cuenta, unas 100 búsquedas.
+- **Afuera por ahora:** mandar un borrador que ya existe y los adjuntos (se ve
+  el nombre, no se abren).
+
+**Antes de venderlo**
+1. Otro proyecto de Google, «externo»: el de prueba no se puede abrir.
+2. Video, verificación y auditoría.
+3. En `/privacidad`, qué se hace con los datos de Google («uso limitado»).
+4. Los respaldos: lo que se borra al desconectar sigue, cifrado, en las copias;
+   las mensuales duran un año (`ops/respaldo/respaldar.sh`). Ver si Google lo
+   acepta o hay que acortarlo.
+5. Decidir si se prende Model Armor, el filtro de Google contra instrucciones
+   escondidas en los correos.
+6. Mostrarlo en `/precios`.
 
 **Para decidir con el dueño**
-1. ¿Solo Max? Propuesta: sí, por la cuota compartida y la auditoría.
-2. ¿Cuándo se paga la auditoría? Propuesta: armarlo antes en modo de prueba y
-   pagarla cuando haya clientes que lo quieran, porque se repite cada año.
+1. ¿Solo Max? Está hecho así, por la cuota compartida y la auditoría.
+2. ¿Solo administradores? Está hecho así: es el correo entero de la empresa.
+3. ¿Cuándo se paga la auditoría? Propuesta: cuando haya clientes que lo
+   quieran, porque se repite cada año.
 
 ## Descartado
 
