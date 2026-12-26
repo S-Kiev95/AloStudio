@@ -723,9 +723,17 @@
       0 0 18px var(--neon-core),
       0 0 40px var(--neon-halo);
     /* Paints nothing. While a letter animates, iPhone Safari cuts whatever
-       falls outside its box, strokes included; this widens what it draws to
-       the reach of the widest glow (neon-letter-peak, 84px). */
-    box-shadow: 0 0 0 84px transparent;
+       falls outside its box: strokes and glow up to iOS 18, only the strokes
+       of an unlit tube since iOS 26. These two widen what it draws to the
+       reach of the glow, and no further, because it redraws all of that on
+       every frame. Strokes stick out 0.16em at most, and only sideways;
+       above and below, the box has 0.22em to spare. */
+    --glow-reach: 40px;
+    box-shadow:
+      calc(var(--glow-reach) + 0.16em) calc(var(--glow-reach) - 0.22em)
+        transparent,
+      calc(-1 * var(--glow-reach) - 0.16em) calc(0.22em - var(--glow-reach))
+        transparent;
     transition:
       opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
       text-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -747,6 +755,7 @@
      200-400 ms (audit of 2026-11-26, H6). The light-up keeps no backwards
      fill, so the dim holds until each letter's turn. */
   .dark .neon-wordmark-letter[data-tube="beat"] {
+    --glow-reach: 84px; /* neon-letter-peak */
     animation:
       neon-tube-dim 300ms ease-out 0ms 1 forwards,
       neon-tube-light 180ms cubic-bezier(0.16, 1, 0.3, 1) var(--tube-on, 0ms) 1
