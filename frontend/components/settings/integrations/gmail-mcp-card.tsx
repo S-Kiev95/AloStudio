@@ -112,7 +112,12 @@ export function GmailMcpCard({ accountId }: { accountId: string }) {
           </fieldset>
         ) : null}
 
-        {canConnect ? <p className="text-xs text-fg-muted">{t("gmailMcp.disclosure")}</p> : null}
+        {canConnect ? (
+          <>
+            <p className="text-xs text-fg-muted">{t("gmailMcp.disclosure")}</p>
+            <p>{t("gmailMcp.tickBox")}</p>
+          </>
+        ) : null}
         <div className="flex flex-wrap gap-2">
           {canConnect ? (
             <Button type="button" size="sm" onClick={connect} loading={going}>

@@ -14,6 +14,7 @@ export const gmailMcp = {
     write: "También borradores, etiquetas y mandar correos. Cada cambio te lo muestra antes, y se hace solo si alguien lo confirma.",
   },
   disclosure: "Al conectarlo, AloStudio puede leer los correos de esa cuenta cada vez que un administrador le pide algo de Gmail al Agente. Lo que lee se le manda a OpenAI, la IA del Agente, solo para contestar. La conexión y los chats se guardan cifrados. Si lo desconectás, se borran la conexión y los chats que usaron Gmail.",
+  tickBox: "En la pantalla de Google, marcá la casilla del permiso de Gmail: viene sin marcar.",
   connect: "Aceptar y conectar Gmail",
   reconnect: "Aceptar y conectar de nuevo",
   disconnect: "Desconectar",

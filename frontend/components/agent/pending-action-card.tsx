@@ -12,7 +12,8 @@ import { formatPendingSchedule } from "./agent-time";
 import { useLocale, useT } from "@/lib/i18n/provider";
 
 // Only for what a service asks, which is rare: not in every page's bundle.
-const Markdown = dynamic(() => import("react-markdown"));
+// Without its own ``loading``, the whole chat goes blank until it arrives.
+const Markdown = dynamic(() => import("react-markdown"), { loading: () => null });
 
 const MAX_COLLAPSED_LINES = 8;
 const MAX_COLLAPSED_CHARS = 480;

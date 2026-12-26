@@ -343,6 +343,20 @@ export function AgentChatView({
     el.scrollTop = el.scrollHeight;
   }, [scrollTrigger]);
 
+  // A service's question grows the card in place, and again once its text
+  // loads: follow it, so its buttons stay in view.
+  const isAsked = Boolean(visiblePendingAction?.approval);
+  useEffect(() => {
+    const el = scrollRef.current;
+    const content = el?.firstElementChild;
+    if (!isAsked || !el || !content) return;
+    const observer = new ResizeObserver(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [isAsked]);
+
   async function sendContent(rawText: string) {
     const text = rawText.trim();
     const charLen = Array.from(rawText).length;

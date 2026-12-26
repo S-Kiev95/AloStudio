@@ -17,6 +17,7 @@ export const gmailMcp: Strings<typeof es> = {
     write: "Auch Entwürfe, Labels und E-Mails senden. Er zeigt dir jede Änderung vorher und macht sie nur, wenn jemand sie bestätigt.",
   },
   disclosure: "Nach dem Verbinden kann AloStudio die E-Mails dieses Kontos lesen, sobald ein Administrator den Agent nach etwas aus Gmail fragt. Was er liest, geht an OpenAI, die KI des Agents, nur um zu antworten. Die Verbindung und die Chats werden verschlüsselt gespeichert. Wenn du es trennst, werden die Verbindung und die Chats, die Gmail genutzt haben, gelöscht.",
+  tickBox: "Kreuze auf dem Google-Bildschirm das Kästchen für die Gmail-Berechtigung an: Es ist nicht vorausgewählt.",
   connect: "Akzeptieren und Gmail verbinden",
   reconnect: "Akzeptieren und neu verbinden",
   disconnect: "Trennen",

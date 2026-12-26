@@ -280,7 +280,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
-| F24 Gmail por MCP (plan alto) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Solo plan Max y administradores. Probada con un Google simulado. Falta que el dueño cree el proyecto de Google de prueba, cargue las dos claves y la pruebe con su Gmail. Venderla pide una verificación y una auditoría por año. Los demás planes conectan Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
+| F24 Gmail por MCP (plan alto) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Solo plan Max y administradores. **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba están en `feat/gmail-mcp`, sin unir: falta el OK del dueño. Venderla pide una verificación y una auditoría por año. Los demás planes conectan Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -3906,8 +3906,8 @@ Lo que pide Google, cómo quedó hecha y lo que falta para venderla:
 **En develop y staging desde el 2026-12-26** (merge `dc41a9e6`, migración
 `ce7aa026807c`, respaldo
 `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`). No está en CTC ni en
-main. Hasta que se carguen las claves de Google, la tarjeta no aparece en
-ninguna cuenta.
+main. Los arreglos que salieron de la prueba con un Gmail real están en la rama
+`feat/gmail-mcp`, sin unir: falta el OK del dueño.
 
 - **Qué hace:** en Ajustes → Integraciones, «Gmail para el Agente» conecta el
   Gmail de la empresa. Después se le pide al Agente, en modo Fast, que busque o
@@ -3919,36 +3919,51 @@ ninguna cuenta.
   respuesta y no sale nada hasta confirmar, primero en nuestra tarjeta y
   después, si Google pregunta, en la suya. También decir que no, bajar de plan
   con un correo esperando, la cuota agotada, el permiso sacado desde Google y
-  desconectar. Pasan las 3.349 pruebas del servidor y las 1.139 del panel. Las
+  desconectar. Pasaron las 3.349 pruebas del servidor y las 1.139 del panel; con
+  los arreglos, las 1.140 del panel y las 55 del Agente, Gmail y la ayuda. Las
   dos que fallan en esta PC fallan igual en develop: la de pronósticos entre
   las 0 y las 3, y una de voz que pide una versión más nueva de `pipecat`
   (por lo mismo, otros tres archivos de voz no arrancan).
-- **Contra el Google real, sin cuenta (2026-12-26):** su servidor acepta la
-  forma de las llamadas, y lo que leemos de sus respuestas se llama igual.
-- **Sin probar:** con un Gmail de verdad.
+- **Probado con el Gmail del dueño (2026-12-26, en staging):** encontró un
+  correo de 2024, lo leyó y armó la respuesta, y no salió hasta tocar «Mandar».
+  Al escribirle a otra dirección, Google preguntó además en la misma tarjeta; a
+  la propia no pregunta. En «Demo Co» la tarjeta no aparece, y a quien no es
+  administrador el Agente no le ofrece Gmail. Los chats quedaron cifrados,
+  menos el título, que es lo primero que escribió la persona.
+- **Lo que gastó esa prueba:** cinco pedidos al Agente, menos de un centavo de
+  dólar en OpenAI y 36 de los 5.000 pedidos de Google del día.
+- **Sin probar con un Gmail real:** guardar un borrador, las etiquetas, sacar el
+  permiso desde Google y desconectar.
 
-**Para probarla en staging**
-1. ~~Desplegarla y sumar `gmail_mcp` a los productos del Polar de prueba~~
-   (hecho el 2026-12-26: sí en Max, no en Pro ni en Basic). Una suscripción que
-   ya existe lo toma recién con su próximo evento de Polar; cancelarla y
-   reactivarla en el portal genera uno.
+**Arreglos que salieron de esa prueba** (en `feat/gmail-mcp`, sin unir)
+- La primera vez que Google preguntaba, el chat entero desaparecía un momento.
+  En el celular, además, volvía al principio, y la pregunta quedaba fuera de la
+  vista. Ahora el chat no se mueve y sigue a la tarjeta hasta sus botones.
+- «Prepará una respuesta» guardaba un borrador; ahora abre la tarjeta para
+  mandar. El borrador queda para cuando lo piden con esa palabra.
+- A veces buscaba una frase solo en el asunto y se le escapaban correos. Ahora
+  mira también el texto.
+- La tarjeta de conectar y la ayuda avisan que en la pantalla de Google la
+  casilla del permiso viene sin marcar. Sin marcarla, la conexión falla.
+
+**Cómo quedó armada en staging**
+1. `gmail_mcp` está en el producto Max del Polar de prueba, no en Pro ni en
+   Basic. Una suscripción que ya existe lo toma recién con su próximo evento de
+   Polar; cancelarla y reactivarla en el portal genera uno.
 2. Se prueba en la cuenta «AloStudio» (26, la de la demo de la landing): es la
    única con Max, y el dueño es su único administrador. Su plan es una copia
    que hizo `scripts/landing_demo.py` y no recibe eventos de Polar, así que
    `gmail_mcp` se le agregó a mano.
-3. El dueño crea el proyecto de Google de prueba, con el Gmail que va a
-   conectar, en
-   [modo personal](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true):
-   proyecto nuevo, «Web application», la vuelta
-   `https://alostudio.sideradev.com/gmail/callback` y la casilla «Use this
-   client for an AI-powered agent» marcada. El secreto se ve una sola vez.
-   Carga los dos datos en Ajustes → Instalación («Gmail para el agente»).
-4. En el chat del Agente de esa cuenta, marcar «Permitir el modo Fast» (hoy está
-   sin permitir). Conectar el Gmail, pedir un correo viejo y contestarlo a otra
-   persona: a la propia dirección Google no pregunta.
-5. Mirar que en una cuenta sin Max no aparezca, por ejemplo la 1 o la 3.
+3. El proyecto de Google de prueba está en modo personal: entra solo el Gmail
+   del dueño, y nunca se puede abrir a otros. Las dos claves están cargadas en
+   Ajustes → Instalación. El secreto se ve una sola vez: si se pierde, se crea
+   otro en el mismo cliente de ese proyecto.
+4. Esa cuenta tiene permitido el modo Fast.
 
 **Para tener en cuenta**
+- Lo que la IA lee sobre cada herramienta (`app/domains/gmail_mcp/tools.py`) se
+  midió con `gpt-6-luna`. Si se cambia, hay que medir de nuevo: con otra frase
+  parecida, «prepará un correo» terminaba siempre en un borrador.
 - Si después de desplegar se vuelve al código anterior, los chats nuevos del
   Agente no se pueden abrir, porque ahora se guardan cifrados. No se pierden:
   se leen otra vez con el código nuevo.
