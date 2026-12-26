@@ -159,6 +159,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 afterAll(() => server.close());
@@ -754,6 +755,47 @@ describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
       expect(screen.queryByTestId("agent-pending-action-card")).not.toBeInTheDocument(),
     );
     expect(posted).toEqual(["", JSON.stringify({ choice: "DENY_ONCE" })]);
+  });
+
+  it("mientras la pregunta de Gmail crece, el chat baja hasta sus botones", async () => {
+    const grow: (() => void)[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(onResize: () => void) {
+          grow.push(onResize);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    server.use(
+      http.get("*/api/v1/accounts/1/agent/threads/7", () =>
+        HttpResponse.json({
+          ...THREAD_7_PENDING,
+          pending_action: {
+            id: "call_mail_1",
+            tool: "gmail_send",
+            title: "Gmail pide tu permiso",
+            confirm_label: "Mandar",
+            publication: null,
+            details: [],
+            approval: {
+              message: "Para: marta@toldos.example.com",
+              question: "¿Permitir que AloStudio use send_message?",
+              options: [{ value: "DENY_ONCE", label: "No permitir" }],
+            },
+          },
+        }),
+      ),
+    );
+
+    renderAgentScreen(7);
+    const card = await screen.findByTestId("agent-pending-action-card");
+    const body = card.closest(".overflow-y-auto") as HTMLElement;
+    Object.defineProperty(body, "scrollHeight", { value: 900 });
+    grow.forEach((resized) => resized());
+    expect(body.scrollTop).toBe(900);
   });
 });
 
