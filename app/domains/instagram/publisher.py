@@ -50,6 +50,31 @@ def is_throttle_error(error_code: str | None) -> bool:
     return error_code in THROTTLE_ERROR_CODES
 
 
+# Failures that usually go away on their own, so the same post is worth
+# another try in a while (Meta's table:
+# docs/instagram-platform/instagram-graph-api/reference/error-codes):
+#   -1, 1, 2 — Meta's own error ("try again")
+#   -2       — Meta ran out of time downloading the file, or the container expired
+#   24       — the container is not there yet, or no longer
+#   9004     — Meta could not download the file (it says so too of files our
+#              server was handing out fine at that very minute)
+#   9007     — the container was not ready to publish
+# The 22070xx are those same ones, told by the container's status instead of
+# the call (a video is downloaded after its container is created).
+MOMENTARY_ERROR_CODES: frozenset[str] = THROTTLE_ERROR_CODES | {
+    "-1", "1", "2", "-2", "24", "9004", "9007",
+    "2207001", "2207003", "2207020", "2207032", "2207052", "2207053", "2207076",
+    # Meta answered without an error of its own, or did not answer.
+    "429", "500", "502", "503", "504",
+    "transport_error", "timeout", "publish_unconfirmed",
+}
+
+
+def is_momentary_error(error_code: str | None) -> bool:
+    """True when trying the same post again later may work."""
+    return error_code in MOMENTARY_ERROR_CODES
+
+
 # ---------------------------------------------------------------------------
 # Result objects
 # ---------------------------------------------------------------------------
@@ -539,6 +564,7 @@ async def fetch_permalink(
 
 
 __all__ = [
+    "MOMENTARY_ERROR_CODES",
     "THROTTLE_ERROR_CODES",
     "ContainerResult",
     "DeleteResult",
@@ -551,6 +577,7 @@ __all__ = [
     "delete_media",
     "fetch_permalink",
     "fetch_publishing_limit",
+    "is_momentary_error",
     "is_throttle_error",
     "publish_container",
 ]

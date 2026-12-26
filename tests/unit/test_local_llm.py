@@ -79,6 +79,40 @@ async def test_the_backup_answers_when_the_main_one_cannot(hosted, failure):
     assert backup.calls[0].request.headers["Authorization"] == "Bearer nvapi-test"
 
 
+async def test_a_model_that_thinks_gets_room_for_it(hosted):
+    """Its thinking counts toward the limit: with room for the answer alone,
+    Groq refused nearly every classification (2026-12-25, at CTC)."""
+    with respx.mock() as mock:
+        main = mock.post(GROQ).mock(return_value=httpx.Response(503))
+        backup = mock.post(NVIDIA).mock(return_value=_reply("ok"))
+        await local_llm.chat([{"role": "user", "content": "hola"}], max_tokens=200)
+    thinks = json.loads(main.calls[0].request.content)
+    assert thinks["max_tokens"] >= 1000
+    assert thinks["reasoning_effort"] == "low"
+    # The others may refuse a parameter they don't know.
+    plain = json.loads(backup.calls[0].request.content)
+    assert plain["max_tokens"] == 200
+    assert "reasoning_effort" not in plain
+
+
+async def test_the_log_says_why_it_was_refused_and_nothing_else(hosted, caplog):
+    """Groq's error quotes what the model was writing, which is about a customer."""
+    refused = {
+        "error": {
+            "message": "Failed to validate JSON.",
+            "type": "invalid_request_error",
+            "code": "json_validate_failed",
+            "failed_generation": "Ana Pérez pide el precio",
+        }
+    }
+    with respx.mock() as mock, caplog.at_level("WARNING"):
+        mock.post(GROQ).mock(return_value=httpx.Response(400, json=refused))
+        mock.post(NVIDIA).mock(return_value=_reply("ok"))
+        await local_llm.chat([{"role": "user", "content": "hola"}], max_tokens=5)
+    assert "json_validate_failed" in caplog.text
+    assert "Ana" not in caplog.text
+
+
 async def test_when_both_refuse_the_limit_is_said(hosted):
     with respx.mock() as mock:
         mock.post(GROQ).mock(return_value=httpx.Response(429))
