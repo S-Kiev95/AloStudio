@@ -193,6 +193,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         forecasts=True,
         ai_usage_cap_usd_cents=600,
         knowledge=KnowledgeLimitsSpec(documents=300, mb=1024, minutes=300),
+        gmail_mcp=True,
         highlighted=True,
     ),
     PlanSpec(

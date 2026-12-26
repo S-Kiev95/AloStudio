@@ -1020,19 +1020,19 @@ lo manda un programa como OBS: AloStudio no captura cámara ni retransmite.
    Propuesta: solo Max, por la cuota compartida.
 2. ¿Qué canal de YouTube se usa para probar?
 
-## F24. Gmail por MCP para el plan alto (construida, a prueba)
+## F24. Gmail por MCP para Pro y Max (construida, a prueba)
 
-Decisión del dueño (2026-12-25): que la IA trabaje con el Gmail de la empresa
-por MCP va en un plan de pago alto. Los básicos usan IMAP y SMTP. Estado y
-cómo probarla: `PENDIENTES-POR-FASE.md`.
+Decisión del dueño (2026-12-26): que la IA trabaje con el Gmail de la empresa
+por MCP va en Pro y en Max. Basic usa IMAP y SMTP. Estado y cómo probarla:
+`PENDIENTES-POR-FASE.md`.
 
-| | Todos los planes | Solo el plan alto |
+| | Todos los planes | Solo Pro y Max |
 |---|---|---|
 | Conectar | Dirección y contraseña de aplicación de Google | Además, «Gmail para el Agente» con la pantalla de Google |
 | Recibir y contestar en la Bandeja | Sí, por IMAP y SMTP | Igual |
 | La IA busca y lee en todo el Gmail, prepara borradores, pone etiquetas y manda | No | Sí, por MCP |
 
-Recibir sigue por IMAP también en el plan alto: el MCP de Gmail no avisa
+Recibir sigue por IMAP también en Pro y en Max: el MCP de Gmail no avisa
 cuando llega un correo.
 
 **Lo que pide y cobra Google** (páginas oficiales, releídas el 2026-12-26)
@@ -1091,10 +1091,17 @@ pedida desde el 2026-12-10.
    escondidas en los correos.
 6. Mostrarlo en `/precios` y poner al día la guía del chat de la landing
    (`scripts/landing_demo.py`).
+7. Prenderlo en Pro en Polar (`gmail_mcp: true` en el producto;
+   `ops/polar/sync_polar_products.py` lo copia del catálogo). Antes no: hasta
+   que Google verifique la app entra solo el Gmail del dueño, y a los demás les
+   aparecería una tarjeta que no les sirve.
+8. Revisar el tope por cuenta, hoy 1.000 pedidos por día. Con Pro van a ser más
+   cuentas, y cinco a tope ya gastan los 5.000 que Google da para todas.
 
 **Para decidir con el dueño**
-1. ¿Solo Max? Está hecho así, por la cuota compartida y la auditoría.
-2. ¿Solo administradores? Está hecho así: es el correo entero de la empresa.
+1. ¿Solo administradores? Está hecho así: es el correo entero de la empresa.
+2. ¿También en los 30 días de prueba gratis de Pro? Está hecho así: la prueba
+   trae todo lo del plan.
 3. ¿Cuándo se paga la auditoría? Propuesta: cuando haya clientes que lo
    quieran, porque se repite cada año.
 
