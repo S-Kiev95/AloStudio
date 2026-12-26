@@ -194,6 +194,7 @@ NOT_EXPORTED: dict[str, str] = {
     "channel_web_widgets": CREDENTIALS,
     "channel_whatsapp": CREDENTIALS,
     "conversion_datasets": CREDENTIALS,
+    "gmail_mcp_links": CREDENTIALS,
     "google_calendar_links": CREDENTIALS,
     "integrations_hooks": CREDENTIALS,
     "mcp_tokens": CREDENTIALS,

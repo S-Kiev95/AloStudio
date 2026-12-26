@@ -74,6 +74,7 @@ from app.domains.facebook.connect_router import router as facebook_connect_route
 from app.domains.facebook.router import router as facebook_webhook_router
 from app.domains.forecasts.router import router as forecasts_router
 from app.domains.forms.router import router as forms_router
+from app.domains.gmail_mcp.router import router as gmail_mcp_router
 from app.domains.google_calendar.router import router as google_calendar_router
 from app.domains.guardian.router import router as guardian_router
 from app.domains.handoff.router import router as handoff_router
@@ -414,6 +415,8 @@ def create_app() -> FastAPI:
     app.include_router(complaints_router)
     # Each agent's Agenda in their Google Calendar (F17).
     app.include_router(google_calendar_router)
+    # The company's Gmail for the Agent, through Google's MCP (F24).
+    app.include_router(gmail_mcp_router)
     # F12, the data graph: how contacts, products, campaigns… are related.
     app.include_router(data_graph_router)
     # The Ayuda button: a local model that guides through AloStudio.

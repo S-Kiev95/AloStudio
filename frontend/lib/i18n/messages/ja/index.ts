@@ -24,6 +24,7 @@ import { billing } from "./billing";
 import { helpAssistant } from "./helpAssistant";
 import { tour } from "./tour";
 import { dataGraph } from "./dataGraph";
+import { gmailMcp } from "./gmailMcp";
 import { googleCalendar } from "./googleCalendar";
 import { writingAssist } from "./writingAssist";
 import { opportunities } from "./opportunities";
@@ -106,6 +107,7 @@ export const ja: Messages = {
   helpAssistant,
   tour,
   dataGraph,
+  gmailMcp,
   googleCalendar,
   writingAssist,
 

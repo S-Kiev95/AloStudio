@@ -29,6 +29,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert basic.channels_scope == "meta"
     assert basic.whatsapp_calls is False
     assert basic.forecasts is False
+    assert basic.gmail_mcp is False
     assert basic.ai_usage_cap_usd_cents == 200
     assert (basic.knowledge.documents, basic.knowledge.mb, basic.knowledge.minutes) == (50, 200, 60)
 
@@ -39,6 +40,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert pro.channels_scope == "all"
     assert pro.whatsapp_calls is False
     assert pro.forecasts is True
+    assert pro.gmail_mcp is False
     assert pro.ai_usage_cap_usd_cents == 600
     assert (pro.knowledge.documents, pro.knowledge.mb, pro.knowledge.minutes) == (300, 1024, 300)
 
@@ -49,6 +51,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert max_plan.channels_scope == "all"
     assert max_plan.whatsapp_calls is True
     assert max_plan.forecasts is True
+    assert max_plan.gmail_mcp is True
     assert max_plan.ai_usage_cap_usd_cents == 1500
     assert (max_plan.knowledge.documents, max_plan.knowledge.mb, max_plan.knowledge.minutes) == (
         1000,
@@ -65,6 +68,7 @@ def test_polar_metadata_contains_every_key_read_by_billing_service() -> None:
         assert meta["channels"] == plan.channels_scope
         assert meta["whatsapp_calls"] is plan.whatsapp_calls
         assert meta["forecasts"] is plan.forecasts
+        assert meta["gmail_mcp"] is plan.gmail_mcp
         assert meta["usage_cap_usd_cents"] == plan.ai_usage_cap_usd_cents
         assert meta["included_users"] == plan.included_users
         for key in KNOWLEDGE_LIMIT_KEYS:

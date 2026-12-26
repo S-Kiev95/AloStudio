@@ -405,7 +405,7 @@ export function AgentChatView({
     }
   }
 
-  async function handleConfirm(action: AgentPendingAction) {
+  async function handleConfirm(action: AgentPendingAction, choice?: string) {
     if (effectiveThreadId === null || isBusy || agentDisabled) return;
     setActionError(null);
     setComposerError(null);
@@ -414,6 +414,7 @@ export function AgentChatView({
         threadId: effectiveThreadId,
         actionId: action.id,
         publicationId: action.publication?.id ?? null,
+        choice,
       });
     } catch (err) {
       setActionError(getAgentErrorMessage(err));
@@ -655,7 +656,7 @@ export function AgentChatView({
                   isConfirming={confirmAction.isPending}
                   isRejecting={rejectAction.isPending}
                   error={actionError}
-                  onConfirm={() => void handleConfirm(visiblePendingAction)}
+                  onConfirm={(choice) => void handleConfirm(visiblePendingAction, choice)}
                   onReject={() => void handleReject(visiblePendingAction)}
                 />
               </AnimatedMessageSlot>

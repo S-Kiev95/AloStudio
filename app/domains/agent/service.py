@@ -14,7 +14,8 @@ checks), run in-process as the chatting user, in their account, seeing what
 their role sees in the panel (``MCPContext.user_scoped``): an administrator
 the whole account, an agent the conversations of their inboxes. Tools the
 panel keeps to administrators (``requires(..., panel_admin=True)``) are not
-offered to agents.
+offered to agents. Next to them go the ones of other MCP servers the account
+connected (``external``: Gmail).
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ from app.core.deps import AccountContext
 from app.core.errors import ChatwootHTTPException
 from app.core.i18n import t, user_locale
 from app.domains.accounts.models import Account
+from app.domains.agent.external import ExternalTool, NeedsApproval, external_tools
 from app.domains.agent.models import (
     AGENT_ROLE_ASSISTANT,
     AGENT_ROLE_TOOL,
@@ -531,10 +533,16 @@ def screen_token(key: str) -> str:
 
 
 async def confirm_action(
-    session: AsyncSession, ctx: AccountContext, thread: AgentThread, action_id: str
+    session: AsyncSession,
+    ctx: AccountContext,
+    thread: AgentThread,
+    action_id: str,
+    *,
+    choice: str | None = None,
 ) -> None:
     """Run the proposal the user confirmed, then let the agent follow up
-    (only Fast proposes anything)."""
+    (only Fast proposes anything). ``choice``: the option they picked when the
+    service behind the tool asked them something of its own."""
     if not agent_enabled():
         raise _unavailable()
     if not fast_allowed(ctx.account):
@@ -544,11 +552,22 @@ async def confirm_action(
         row = await pending_row(session, thread.id)  # type: ignore[arg-type]
         if row is None or row.tool_call_id != action_id:
             raise _not_pending()
-        ok, result = await _run_tool(
-            session, ctx, row.tool_name or "", row.tool_arguments or {}, keep=True
-        )
+        name, arguments = row.tool_name or "", row.tool_arguments or {}
+        tool = (await external_tools(session, ctx)).tools.get(name)
+        if tool is None:
+            ok, result = await _run_tool(session, ctx, name, arguments, keep=True)
+        else:
+            try:
+                ok, result = await _run_external(tool, arguments, _approval_answer(row, choice))
+            except NeedsApproval as asked:
+                # Still waiting: the card now shows the service's question.
+                row.approval = asked.approval
+                session.add(row)
+                await session.commit()
+                return
         row.status = TOOL_STATUS_DONE if ok else TOOL_STATUS_ERROR
         row.content = _dump(result)
+        row.approval = None
         session.add(row)
         await session.commit()
         await _run_model(session, ctx, thread)
@@ -575,6 +594,17 @@ async def reject_action(
 def _resolve_rejected(row: AgentMessage, note: str) -> None:
     row.status = TOOL_STATUS_REJECTED
     row.content = _dump({"rejected": True, "message": note})
+    row.approval = None
+
+
+def _approval_answer(row: AgentMessage, choice: str | None) -> dict[str, str] | None:
+    """What goes back to the service that asked the person: one of its own
+    options, never one the client made up."""
+    if row.approval is None:
+        return None
+    if choice not in {option["value"] for option in row.approval["options"]}:
+        raise _unprocessable("Elegí una de las opciones de la tarjeta.")
+    return {"state": row.approval["state"], "choice": choice}
 
 
 async def _claim(session: AsyncSession, thread: AgentThread) -> None:
@@ -616,10 +646,13 @@ async def _run_model(
 ) -> None:
     """Call the model until it answers in text or proposes a write."""
     names = await allowed_tools(ctx)
+    outside, rules = await external_tools(session, ctx)
+    prompt = "\n".join([_system_prompt(ctx, thread, page), *rules])
     for step in range(MAX_MODEL_CALLS):
         rows = await _history(session, thread.id)  # type: ignore[arg-type]
-        tools = await _tool_specs(_offered_tools(names, rows), names)
-        messages = [{"role": "system", "content": _system_prompt(ctx, thread, page)}]
+        offered = _offered_tools(names, rows, len(outside))
+        tools = await _tool_specs(offered, names) + [tool.spec() for tool in outside.values()]
+        messages = [{"role": "system", "content": prompt}]
         messages += [m for m in (_as_openai(r) for r in rows) if m is not None]
         try:
             with ai_usage(session, ctx.account.id, "agent"):
@@ -645,7 +678,7 @@ async def _run_model(
         )
         proposed = False
         for call in calls:
-            proposed = await _handle_call(session, ctx, thread, call, names, proposed)
+            proposed = await _handle_call(session, ctx, thread, call, names, outside, proposed)
         await session.commit()
         if not calls or proposed:
             return
@@ -657,6 +690,7 @@ async def _handle_call(
     thread: AgentThread,
     call: dict[str, Any],
     names: tuple[str, ...],
+    outside: dict[str, ExternalTool],
     proposed: bool,
 ) -> bool:
     """Answer one tool call with a tool row. True once a write is waiting
@@ -685,6 +719,8 @@ async def _handle_call(
         row.status = TOOL_STATUS_DONE
         row.content = _dump(await _find_tools(arguments, names))
         return proposed
+    if name in outside:
+        return await _handle_external(row, outside[name], arguments, proposed)
     if name not in names:
         row.status = TOOL_STATUS_ERROR
         row.content = _dump({"error": f"La herramienta {name} no está disponible."})
@@ -706,6 +742,53 @@ async def _handle_call(
             return proposed
     row.status = TOOL_STATUS_PENDING
     return True
+
+
+async def _handle_external(
+    row: AgentMessage, tool: ExternalTool, arguments: dict[str, Any], proposed: bool
+) -> bool:
+    """:func:`_handle_call` for a tool of another MCP server. It waits for
+    the user when it writes, and when the service itself asks them first
+    (that can be a read too)."""
+    if tool.prepare is None:
+        try:
+            ok, result = await _run_external(tool, arguments, None)
+        except NeedsApproval as asked:
+            if not proposed:
+                row.approval = asked.approval
+                row.status = TOOL_STATUS_PENDING
+                return True
+        else:
+            row.status = TOOL_STATUS_DONE if ok else TOOL_STATUS_ERROR
+            row.content = _dump(result)
+            return proposed
+    if proposed:
+        row.status = TOOL_STATUS_ERROR
+        row.content = _dump({"error": "Proponé una sola acción por vez."})
+        return proposed
+    assert tool.prepare is not None
+    try:
+        row.tool_arguments = await tool.prepare(arguments)
+    except Exception as exc:  # noqa: BLE001 — the model reads it and adjusts
+        row.status = TOOL_STATUS_INVALID
+        row.content = _dump({"error": _error_text(exc)})
+        return proposed
+    row.status = TOOL_STATUS_PENDING
+    return True
+
+
+async def _run_external(
+    tool: ExternalTool, arguments: dict[str, Any], answer: dict[str, str] | None
+) -> tuple[bool, dict[str, Any]]:
+    """:func:`_run_tool` for a tool of another MCP server. Lets
+    ``NeedsApproval`` through: that one is for the person, not the model."""
+    try:
+        return True, await tool.run(arguments, answer)
+    except NeedsApproval:
+        raise
+    except Exception as exc:  # noqa: BLE001 — the model reads it and adjusts
+        log.info("agent: tool %s failed: %s", tool.name, type(exc).__name__)
+        return False, {"error": _error_text(exc)}
 
 
 def _localize_dates(arguments: dict[str, Any], zone_name: str | None) -> dict[str, Any]:
@@ -742,16 +825,19 @@ async def _with_offset(
     return {**arguments, "utc_offset_hours": hours}
 
 
-def _offered_tools(allowed: tuple[str, ...], rows: list[AgentMessage]) -> tuple[str, ...]:
+def _offered_tools(
+    allowed: tuple[str, ...], rows: list[AgentMessage], taken: int = 0
+) -> tuple[str, ...]:
     """The tools sent to the model: every one the user may use while they
-    fit in one OpenAI request. Past that, the core ones and find_tools
-    (sorted, always the same: the start of the request OpenAI caches), then
-    the ones this chat already used or added with find_tools, in that order
-    (the newest when they don't all fit)."""
-    if len(allowed) <= OPENAI_MAX_TOOLS:
+    fit in one OpenAI request, next to the ``taken`` external ones. Past
+    that, the core ones and find_tools (sorted, always the same: the start of
+    the request OpenAI caches), then the ones this chat already used or added
+    with find_tools, in that order (the newest when they don't all fit)."""
+    limit = OPENAI_MAX_TOOLS - taken
+    if len(allowed) <= limit:
         return allowed
-    core = [name for name in allowed if name in CORE_TOOLS][: OPENAI_MAX_TOOLS - 1]
-    room = OPENAI_MAX_TOOLS - 1 - len(core)
+    core = [name for name in allowed if name in CORE_TOOLS][: limit - 1]
+    room = limit - 1 - len(core)
     added = [name for name in _added_tools(rows) if name in allowed and name not in CORE_TOOLS]
     kept = added[len(added) - room :] if room else []
     return (*sorted((*core, FIND_TOOLS)), *kept)

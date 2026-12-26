@@ -329,6 +329,13 @@ async def plan_allows_forecasts(session: AsyncSession, account_id: int) -> bool:
     return features is None or _text(features.get("forecasts")) in {"true", "1"}
 
 
+async def plan_allows_gmail_mcp(session: AsyncSession, account_id: int) -> bool:
+    """Gmail for the Agent (F24): only Max (``gmail_mcp: true`` in the Polar
+    product's metadata). Everything on a single-tenant install."""
+    features = await _plan_features(session, account_id)
+    return features is None or _text(features.get("gmail_mcp")) in {"true", "1"}
+
+
 async def plan_allows(session: AsyncSession, account_id: int) -> dict[str, Any]:
     """What the plan includes, for the panel to dim the rest (the API still
     refuses it): the inbox channels and publishing networks it allows (None:

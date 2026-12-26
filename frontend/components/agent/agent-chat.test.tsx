@@ -689,6 +689,72 @@ describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
     expect(within(card).getByRole("button", { name: "Confirmar" })).toBeInTheDocument();
     expect(within(card).queryByText("Sale en los próximos minutos")).toBeNull();
   });
+
+  it("lo que pregunta Gmail antes de mandar se contesta con sus propias opciones", async () => {
+    const mail = {
+      id: "call_mail_1",
+      tool: "gmail_send",
+      title: "Mandar este correo",
+      confirm_label: "Mandar",
+      publication: null,
+      details: [
+        { label: "Para", value: "marta@toldos.example.com" },
+        { label: "Texto", value: "Hola Marta" },
+      ],
+    };
+    const approval = {
+      message:
+        "**Para:** marta@toldos.example.com  \nVer [el correo](https://malo.example) ![foto](https://malo.example/x.png)",
+      question: "¿Permitir que AloStudio use send_message?",
+      options: [
+        { value: "ALLOW_ONCE", label: "Permitir una vez" },
+        { value: "ALLOW_AUDIENCE_ALWAYS", label: "Permitir siempre a esta persona" },
+        { value: "DENY_ONCE", label: "No permitir" },
+      ],
+    };
+    const posted: string[] = [];
+    server.use(
+      http.get("*/api/v1/accounts/1/agent/threads/7", () =>
+        HttpResponse.json({ ...THREAD_7_PENDING, pending_action: mail }),
+      ),
+      http.post(
+        "*/api/v1/accounts/1/agent/threads/7/actions/call_mail_1/confirm",
+        async ({ request }) => {
+          posted.push(await request.text());
+          return HttpResponse.json({
+            ...THREAD_7_PENDING,
+            pending_action:
+              posted.length === 1
+                ? { ...mail, title: "Gmail pide tu permiso", details: [], approval }
+                : null,
+          });
+        },
+      ),
+    );
+
+    renderAgentScreen(7);
+    fireEvent.click(await screen.findByRole("button", { name: "Mandar" }));
+
+    expect(await screen.findByText("Gmail pide tu permiso")).toBeInTheDocument();
+    const card = screen.getByTestId("agent-pending-action-card");
+    expect(within(card).getByText(approval.question)).toBeInTheDocument();
+    // Its Markdown, without what a mail could sneak in.
+    expect(await within(card).findByText("Para:")).toHaveProperty("tagName", "STRONG");
+    expect(card).toHaveTextContent("Ver el correo");
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(within(card).queryByRole("img")).toBeNull();
+    // Only its buttons, and the one they press is what goes back.
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Permitir una vez",
+      "Permitir siempre a esta persona",
+      "No permitir",
+    ]);
+    fireEvent.click(within(card).getByRole("button", { name: "No permitir" }));
+    await waitFor(() =>
+      expect(screen.queryByTestId("agent-pending-action-card")).not.toBeInTheDocument(),
+    );
+    expect(posted).toEqual(["", JSON.stringify({ choice: "DENY_ONCE" })]);
+  });
 });
 
 describe("Agente — errores del backend (503, 502, 409, 422) y sugerencias", () => {

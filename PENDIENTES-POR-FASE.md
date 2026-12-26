@@ -280,7 +280,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
-| F24 Gmail por MCP (plan alto) | — | Planificada (dueño, 2026-12-26): solo para el plan alto, por la auditoría anual que pide Google. Los demás planes conectan Gmail por IMAP y SMTP con una contraseña de aplicación, ya en develop y staging. Calendar no necesita esa auditoría y queda como está. Detalle en `PLAN.fases-futuras.md` |
+| F24 Gmail por MCP (plan alto) | — | **Construida en la rama `feat/gmail-mcp` (2026-12-26), sin unir a develop ni desplegar:** el Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Solo plan Max y administradores. Probada con un Google simulado. Falta el OK del dueño para pasarla a develop y staging, y probarla con su Gmail en un proyecto de Google de prueba. Venderla pide una verificación y una auditoría por año. Los demás planes conectan Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -3897,6 +3897,55 @@ laborales, que salía sin estilo.
 
 De paso, el panel del contacto se actualiza solo cuando la IA guarda el
 nombre o el correo: antes había que recargar.
+
+## F24. Gmail por MCP para el plan alto (a prueba)
+
+Lo que pide Google, cómo quedó hecha y lo que falta para venderla:
+`PLAN.fases-futuras.md`, sección F24.
+
+**En la rama `feat/gmail-mcp` (2026-12-26), sin unir a develop ni desplegar.**
+Migración `ce7aa026807c`. No está en CTC ni en main.
+
+- **Qué hace:** en Ajustes → Integraciones, «Gmail para el Agente» conecta el
+  Gmail de la empresa. Después se le pide al Agente, en modo Fast, que busque o
+  conteste un correo, también los viejos que nunca pasaron por la Bandeja.
+- **Quién lo tiene:** cuentas con el plan Max (`gmail_mcp: true` en el producto
+  de Polar) y, dentro de ellas, los administradores. En los demás planes la
+  tarjeta no aparece y la API lo rechaza.
+- **Probado con un Google simulado:** encuentra un correo de 2023, arma la
+  respuesta y no sale nada hasta confirmar, primero en nuestra tarjeta y
+  después, si Google pregunta, en la suya. También decir que no, bajar de plan
+  con un correo esperando, la cuota agotada, el permiso sacado desde Google y
+  desconectar. Pasan las 3.349 pruebas del servidor y las 1.139 del panel. Las
+  dos que fallan en esta PC fallan igual en develop: la de pronósticos entre
+  las 0 y las 3, y una de voz que pide una versión más nueva de `pipecat`
+  (por lo mismo, otros tres archivos de voz no arrancan).
+- **Contra el Google real, sin cuenta (2026-12-26):** su servidor acepta la
+  forma de las llamadas, y lo que leemos de sus respuestas se llama igual.
+- **Sin probar:** con un Gmail de verdad.
+
+**Para probarla en staging, con el OK del dueño**
+1. Respaldo, unir a develop y desplegar con la migración (API, worker y panel).
+2. `ops/polar/sync_polar_products.py --server sandbox` suma `gmail_mcp` a los
+   productos. Una suscripción que ya existe lo toma recién con su próximo
+   evento de Polar; cancelarla y reactivarla en el portal genera uno.
+3. El dueño crea el proyecto de Google de prueba, con el Gmail que va a
+   conectar, en
+   [modo personal](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true):
+   proyecto nuevo, «Web application», la vuelta
+   `https://alostudio.sideradev.com/gmail/callback` y la casilla «Use this
+   client for an AI-powered agent» marcada. El secreto se ve una sola vez.
+   Carga los dos datos en Ajustes → Instalación («Gmail para el agente»).
+4. Conectar el Gmail, pedir un correo viejo y contestarlo a otra persona: a la
+   propia dirección Google no pregunta.
+5. Mirar que en una cuenta Basic o Pro no aparezca.
+
+**Para tener en cuenta**
+- Si después de desplegar se vuelve al código anterior, los chats nuevos del
+  Agente no se pueden abrir, porque ahora se guardan cifrados. No se pierden:
+  se leen otra vez con el código nuevo.
+- La cuota de Google es una sola para toda la instalación: 5.000 por día, con
+  un tope nuestro de 1.000 por cuenta (`app/core/throttle.py`).
 
 ## Pendientes sueltos (no son de una fase)
 

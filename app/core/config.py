@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_allowed_domain: str = ""
+    # Gmail for the Agent (F24): the Google OAuth client, marked as one for
+    # an AI agent, that reaches Google's Gmail MCP server. Apart from the one
+    # above, which Google doesn't let in there.
+    gmail_mcp_client_id: str = ""
+    gmail_mcp_client_secret: str = ""
 
     # --- mail
     smtp_host: str = "localhost"
