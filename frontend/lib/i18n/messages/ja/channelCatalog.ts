@@ -37,6 +37,13 @@ export const channelCatalog: Strings<typeof es> = {
     smtpPassword: "SMTP パスワード",
     smtpStarttls: "安全な SMTP 接続 (STARTTLS)",
   },
+  gmail: {
+    blurb: "アプリ パスワードで Gmail アカウントを接続。サーバーやポートの設定は不要です。",
+    address: "Gmail アドレス",
+    appPassword: "アプリ パスワード",
+    appPasswordHelp: "Gmail のパスワードではなく、Google が発行する 16 文字です。2 段階認証プロセスを有効にする必要があります。会社のアカウント (Google Workspace) の場合は、管理者の許可が必要です。",
+    appPasswordLink: "Google でアプリ パスワードを作成",
+  },
   web: {
     label: "サイト用チャット",
     blurb: "サイトに置くチャットボタン。色も文言も自由に決められます。",

@@ -109,6 +109,62 @@ describe("ChannelForm, creating an email inbox", () => {
   });
 });
 
+describe("ChannelForm, Gmail con contraseña de aplicación", () => {
+  it("pide sólo la dirección y la contraseña, y completa los servidores de Google", async () => {
+    renderForm("gmail");
+    // Nothing about IMAP, SMTP or ports: that is the point of this entry.
+    expect(screen.queryByLabelText(/Servidor IMAP/)).toBeNull();
+    expect(screen.getByRole("link", { name: /Crear una contraseña de aplicación/ })).toHaveAttribute(
+      "href",
+      "https://myaccount.google.com/apppasswords",
+    );
+
+    fireEvent.change(screen.getByLabelText(/Nombre de la bandeja/), {
+      target: { value: "Ventas" },
+    });
+    fireEvent.change(screen.getByLabelText(/Tu dirección de Gmail/), {
+      target: { value: "ventas@gmail.com" },
+    });
+    // Pasted the way Google shows it: four groups of four.
+    fireEvent.change(screen.getByLabelText(/Contraseña de aplicación/), {
+      target: { value: "abcd efgh ijkl mnop" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Crear canal/ }));
+
+    await waitFor(() => expect(posted).not.toBeNull());
+    expect(posted!.channel).toMatchObject({
+      type: "email",
+      email: "ventas@gmail.com",
+      imap_enabled: true,
+      imap_address: "imap.gmail.com",
+      imap_port: 993,
+      imap_enable_ssl: true,
+      imap_login: "ventas@gmail.com",
+      imap_password: "abcdefghijklmnop",
+      smtp_enabled: true,
+      smtp_address: "smtp.gmail.com",
+      smtp_port: 587,
+      smtp_enable_starttls_auto: true,
+      smtp_login: "ventas@gmail.com",
+      smtp_password: "abcdefghijklmnop",
+      verify_connection: true,
+    });
+  });
+
+  it("no deja crearla sin la contraseña", async () => {
+    renderForm("gmail");
+    fireEvent.change(screen.getByLabelText(/Nombre de la bandeja/), {
+      target: { value: "Ventas" },
+    });
+    fireEvent.change(screen.getByLabelText(/Tu dirección de Gmail/), {
+      target: { value: "ventas@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Crear canal/ }));
+    expect(await screen.findByText(/Contraseña de aplicación/, { selector: "p" })).toBeInTheDocument();
+    expect(posted).toBeNull();
+  });
+});
+
 describe("ChannelForm en multitenant", () => {
   it("oculta los formularios manuales de WhatsApp, Facebook e Instagram y deja solo los botones de Meta", async () => {
     server.use(

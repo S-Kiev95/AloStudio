@@ -1020,6 +1020,56 @@ lo manda un programa como OBS: AloStudio no captura cámara ni retransmite.
    Propuesta: solo Max, por la cuota compartida.
 2. ¿Qué canal de YouTube se usa para probar?
 
+## F24. Gmail por MCP para el plan alto (para planificar)
+
+Decisión del dueño (2026-12-25): que la IA trabaje con el Gmail de la empresa
+por MCP va en un plan de pago alto. Los básicos usan IMAP y SMTP.
+
+| | Todos los planes | Solo el plan alto |
+|---|---|---|
+| Conectar | Dirección y contraseña de aplicación de Google | Además, «Conectar con Google» |
+| Recibir y contestar en la Bandeja | Sí, por IMAP y SMTP | Igual |
+| La IA busca y lee en todo el Gmail, prepara borradores y pone etiquetas | No | Sí, por MCP |
+
+Recibir sigue por IMAP también en el plan alto: el MCP de Gmail no avisa
+cuando llega un correo.
+
+**Lo que pide y cobra Google** (páginas oficiales, leídas el 2026-12-25)
+- Todos los permisos del MCP de Gmail son «restringidos»: verificación de
+  varias semanas y una auditoría de seguridad de otra empresa **todos los
+  años**. Google habla de US$ 500 a 4.500 y de 2 a 6 semanas, según la app.
+- Sin verificar: hasta 100 cuentas en total y el cartel «app no verificada».
+- 5.000 pedidos gratis por día para toda la instalación, no por cliente, y
+  cada búsqueda cuenta como 10. Desde el 2027-04-01 se puede pagar por más:
+  US$ 0,10 a 0,50 cada 1.000.
+- Desde el 2027-02-01, lo que maneje un agente de IA en Workspace tiene que ir
+  por MCP. La regla no nombra IMAP ni SMTP. No se puede entrenar con los datos.
+
+**Calendar no es igual.** Tiene su propio MCP y la misma cuota, pero ninguno de
+sus permisos es «restringido»: no lleva auditoría. La Agenda ya se sincroniza
+por la API común y puede seguir en todos los planes; la verificación está
+pedida desde el 2026-12-10.
+
+**Pasos**
+1. Un proyecto de Google aparte para probar, con el Gmail del dueño: Google
+   recomienda separar pruebas y producción, y en el actual hay una revisión en
+   curso (YouTube y Calendar).
+2. Que el agente de IA pueda usar un MCP de afuera: hoy solo usa sus propias
+   herramientas. Conexión con Google y credenciales cifradas.
+3. Buscar y leer; después, borradores y etiquetas. Mandar un correo pide
+   siempre la aprobación de una persona, como hoy.
+4. Que lo tenga solo el plan alto (`PlanSpec` en `billing/catalog.py` y los
+   datos del producto en Polar).
+5. Video, verificación y auditoría, antes de venderlo.
+- Listo cuando: en una cuenta con el plan alto, la IA encuentra un correo
+  viejo, prepara la respuesta y sale solo si alguien la aprueba; en una con
+  otro plan no aparece.
+
+**Para decidir con el dueño**
+1. ¿Solo Max? Propuesta: sí, por la cuota compartida y la auditoría.
+2. ¿Cuándo se paga la auditoría? Propuesta: armarlo antes en modo de prueba y
+   pagarla cuando haya clientes que lo quieran, porque se repite cada año.
+
 ## Descartado
 
 - **Consultas de Telegram respondidas por el bot de Meta** (2026-11-09): se
