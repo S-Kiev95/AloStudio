@@ -107,3 +107,8 @@ class AgentMessage(TimestampMixin, table=True):
         default=None, sa_column=Column(EncryptedAnyJSON(_CHAT), nullable=True)
     )
     status: str | None = Field(default=None, sa_column=Column(String, nullable=True))
+    # A pending call the service behind the tool asks the person about before
+    # running it (``external.NeedsApproval``): its question and its options.
+    approval: dict[str, Any] | None = Field(
+        default=None, sa_column=Column(EncryptedAnyJSON(_CHAT), nullable=True)
+    )

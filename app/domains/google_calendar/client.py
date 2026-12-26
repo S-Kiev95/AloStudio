@@ -41,16 +41,25 @@ def _detail(resp: httpx.Response) -> str:
     return str(err or body)[:200]
 
 
-async def exchange_code(code: str, redirect_uri: str) -> dict[str, Any]:
-    """The tokens for an authorization code, plus the address in its ID token."""
+def _as_client(credentials: tuple[str, str] | None) -> dict[str, str]:
+    """Which OAuth client asks: the installation's, unless told another
+    (Gmail for the Agent has its own)."""
     settings = get_settings()
+    client_id, secret = credentials or (settings.google_client_id, settings.google_client_secret)
+    return {"client_id": client_id, "client_secret": secret}
+
+
+async def exchange_code(
+    code: str, redirect_uri: str, *, credentials: tuple[str, str] | None = None
+) -> dict[str, Any]:
+    """The tokens for an authorization code, plus the address in its ID token
+    and the scopes the person granted."""
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
         resp = await client.post(
             TOKEN_URL,
             data={
                 "code": code,
-                "client_id": settings.google_client_id,
-                "client_secret": settings.google_client_secret,
+                **_as_client(credentials),
                 "redirect_uri": redirect_uri,
                 "grant_type": "authorization_code",
             },
@@ -67,18 +76,20 @@ async def exchange_code(code: str, redirect_uri: str) -> dict[str, Any]:
             email = claims.get("email")
         except ValueError:
             email = None
-    return {"refresh_token": tokens.get("refresh_token"), "email": email}
+    return {
+        "refresh_token": tokens.get("refresh_token"),
+        "email": email,
+        "scope": str(tokens.get("scope") or ""),
+    }
 
 
-async def access_token(refresh_token: str) -> str:
-    settings = get_settings()
+async def access_token(refresh_token: str, *, credentials: tuple[str, str] | None = None) -> str:
     async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
         resp = await client.post(
             TOKEN_URL,
             data={
                 "refresh_token": refresh_token,
-                "client_id": settings.google_client_id,
-                "client_secret": settings.google_client_secret,
+                **_as_client(credentials),
                 "grant_type": "refresh_token",
             },
         )

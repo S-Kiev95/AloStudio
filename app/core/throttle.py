@@ -39,7 +39,9 @@ import asyncio
 import hashlib
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from ipaddress import ip_address, ip_network
+from zoneinfo import ZoneInfo
 
 from redis import asyncio as redis_asyncio
 from redis.exceptions import RedisError
@@ -181,13 +183,18 @@ CODE_SECONDS = 600
 CODES_PER_EMAIL = 5
 CODE_TRIES = 5
 
+# Google's Gmail MCP server (F24): the free units a day, for the whole
+# installation, and how many of them one account may take.
+GMAIL_MCP_DAILY = 5000
+GMAIL_MCP_DAILY_PER_ACCOUNT = 1000
 
-async def _allow(key: str, limit: int, window_seconds: int) -> bool:
-    """Count one more on ``key`` and say whether it fits; fails open."""
+
+async def _allow(key: str, limit: int, window_seconds: int, units: int = 1) -> bool:
+    """Count ``units`` more on ``key`` and say whether they fit; fails open."""
     try:
         r = _redis()
-        count = await r.incr(key)
-        if count == 1:
+        count = await r.incrby(key, units)
+        if count == units:
             await r.expire(key, window_seconds)
         return int(count) <= limit
     except (RedisError, OSError) as exc:
@@ -232,6 +239,16 @@ async def allow_widget_code_try(challenge: str) -> bool:
     return await _allow(f"throttle:widget:code:try:{challenge}", CODE_TRIES, CODE_SECONDS)
 
 
+async def allow_gmail_mcp(account_id: int, units: int) -> bool:
+    """Whether the account may spend ``units`` more of Google's quota today
+    (its day ends at midnight in California); fails open."""
+    key = f"throttle:gmail_mcp:{datetime.now(ZoneInfo('America/Los_Angeles')):%Y%m%d}"
+    two_days = 2 * 24 * 3600
+    if not await _allow(f"{key}:{account_id}", GMAIL_MCP_DAILY_PER_ACCOUNT, two_days, units):
+        return False
+    return await _allow(key, GMAIL_MCP_DAILY, two_days, units)
+
+
 async def allow_mcp_call(
     account_id: int, token_key: str, *, is_write: bool
 ) -> Verdict:
@@ -264,6 +281,8 @@ async def record_success(email: str) -> None:
 __all__ = [
     "CODE_SECONDS",
     "EMAIL_LIMIT",
+    "GMAIL_MCP_DAILY",
+    "GMAIL_MCP_DAILY_PER_ACCOUNT",
     "IP_LIMIT",
     "MCP_READ_LIMIT",
     "MCP_WINDOW_SECONDS",
@@ -275,6 +294,7 @@ __all__ = [
     "WIDGET_LIMITS",
     "WINDOW_SECONDS",
     "Verdict",
+    "allow_gmail_mcp",
     "allow_mcp_call",
     "allow_oauth_register",
     "allow_signup",

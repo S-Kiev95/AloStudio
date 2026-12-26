@@ -108,6 +108,8 @@ class PlanSpec:
     forecasts: bool
     ai_usage_cap_usd_cents: int
     knowledge: KnowledgeLimitsSpec
+    # Gmail for the Agent (F24). On trial: the plans page doesn't say it yet.
+    gmail_mcp: bool = False
     highlighted: bool = False
 
     def to_polar_metadata(self) -> dict[str, str | int | bool]:
@@ -118,6 +120,7 @@ class PlanSpec:
             "channels": self.channels_scope,
             "whatsapp_calls": self.whatsapp_calls,
             "forecasts": self.forecasts,
+            "gmail_mcp": self.gmail_mcp,
             "usage_cap_usd_cents": self.ai_usage_cap_usd_cents,
             "included_users": self.included_users,
             "knowledge_documents": self.knowledge.documents,
@@ -209,6 +212,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         forecasts=True,
         ai_usage_cap_usd_cents=1500,
         knowledge=KnowledgeLimitsSpec(documents=1000, mb=3072, minutes=600),
+        gmail_mcp=True,
     ),
 )
 

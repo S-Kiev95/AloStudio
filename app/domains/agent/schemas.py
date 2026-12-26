@@ -24,3 +24,12 @@ class AgentMessageIn(BaseModel):
     # as text before the agent answers (``app.core.media_ai``).
     image: str | None = None
     audio: str | None = None
+
+
+class AgentConfirmIn(BaseModel):
+    """What the person picked when the service behind a proposal asked them
+    something of its own (Google before a mail leaves): one of its options."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    choice: str | None = None

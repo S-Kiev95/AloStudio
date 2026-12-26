@@ -28,6 +28,7 @@ from app.domains.agent.service import load_json as _load
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import Conversation
 from app.domains.conversations.permission import can_view_conversation, can_view_inbox
+from app.domains.gmail_mcp.tools import SYSTEM_LABELS
 from app.domains.inboxes.models import Inbox
 from app.domains.macros.models import Macro
 from app.domains.media_library import service as media_svc
@@ -47,8 +48,22 @@ _LABELLED_TOOLS: frozenset[str] = frozenset(
         "cancel_publication",
         # The agent adding tools to the chat (service.FIND_TOOLS).
         "find_tools",
+        "gmail_search",
+        "gmail_read",
+        "gmail_list_labels",
+        "gmail_send",
+        "gmail_draft",
+        "gmail_label",
+        "gmail_create_label",
     }
 )
+# The writes in Gmail (F24): a title and a button of their own
+# (``agent.pending.<name>``), and these arguments, in this order; the rest
+# are ids Google needs.
+_GMAIL_WRITES: frozenset[str] = frozenset(
+    {"gmail_send", "gmail_draft", "gmail_label", "gmail_create_label"}
+)
+_GMAIL_KEYS = ("to", "cc", "bcc", "reply_to", "subject", "body", "thread", "add", "remove", "name")
 # The publications have their own card; any other write shows its
 # arguments, with these names (``agent.args.<key>``) and ids as names.
 _ARGUMENT_KEYS: frozenset[str] = frozenset(
@@ -85,6 +100,7 @@ _ARGUMENT_KEYS: frozenset[str] = frozenset(
         "stage_id",
         "active",
         "enabled",
+        *_GMAIL_KEYS,
     }
 )
 _USER_KEYS: frozenset[str] = frozenset({"assignee_id", "agent_id", "owner_id"})
@@ -325,23 +341,38 @@ async def _present_generic_pending(
     session: AsyncSession, ctx: AccountContext, row: AgentMessage
 ) -> dict[str, Any]:
     """Any other write: its arguments, named and with ids shown as names,
-    exactly as they run on confirm."""
+    exactly as they run on confirm. And the question of the service behind
+    the tool, when it asks the person before running it."""
     locale = user_locale(ctx.user)
+    arguments = row.tool_arguments or {}
+    words = "agent.pending"
+    if row.tool_name in _GMAIL_WRITES:
+        arguments = {key: arguments.get(key) for key in _GMAIL_KEYS}
+        words = f"agent.pending.{row.tool_name}"
+    approval = row.approval
     details = [
         {
             "label": t(locale, f"agent.args.{key}") if key in _ARGUMENT_KEYS else key,
             "value": await _argument_value(session, ctx, key, value, locale),
         }
-        for key, value in (row.tool_arguments or {}).items()
+        for key, value in arguments.items()
         if value is not None
     ]
     return {
         "id": row.tool_call_id,
         "tool": row.tool_name,
-        "title": t(locale, "agent.pending.title"),
-        "confirm_label": t(locale, "agent.pending.confirm"),
+        "title": t(locale, "agent.pending.approval.title" if approval else f"{words}.title"),
+        "confirm_label": t(locale, f"{words}.confirm"),
         "publication": None,
-        "details": details,
+        # The service's own message already says what it is about.
+        "details": [] if approval else details,
+        "approval": {
+            "message": approval["message"],
+            "question": approval["question"],
+            "options": approval["options"],
+        }
+        if approval
+        else None,
     }
 
 
@@ -361,6 +392,13 @@ async def _argument_value(
             for v in value
         ]
         return ", ".join(names)[:_VALUE_LIMIT]
+    if key in ("add", "remove") and isinstance(value, list):
+        return ", ".join(
+            t(locale, f"agent.gmail.label.{name}") if name in SYSTEM_LABELS else str(name)
+            for name in value
+        )
+    if key == "body":
+        return str(value)  # a mail that leaves is read whole before it does
     if isinstance(value, list):
         return ", ".join(str(v) for v in value)[:_VALUE_LIMIT]
     if isinstance(value, dict):
