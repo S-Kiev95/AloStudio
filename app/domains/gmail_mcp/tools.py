@@ -107,13 +107,17 @@ def _texts(description: str) -> dict[str, Any]:
 
 
 _MAIL = _object(
-    ("to", "body"),
+    # Asked for every time: when the model could leave it out, 17 of 40
+    # answers went as a new mail, outside the thread.
+    ("to", "body", "reply_to_message_id"),
     to=_texts("Email addresses, only the address of each one."),
     cc=_texts("Same, in copy."),
     bcc=_texts("Same, in blind copy."),
     subject=_text("Subject. Leave it out to answer a mail with its own subject."),
     body=_text("The whole mail in plain text, no Markdown, signature included."),
-    reply_to_message_id=_text("The mail it answers: a message_id from gmail_read."),
+    reply_to_message_id=_text(
+        "The mail it answers: its message_id, from gmail_read. Empty when it answers none."
+    ),
 )
 
 

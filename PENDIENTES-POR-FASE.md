@@ -3954,6 +3954,13 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 - La tarjeta de conectar y la ayuda avisan que en la pantalla de Google la
   casilla del permiso viene sin marcar. Sin marcarla, la conexión falla.
 
+**En `feat/gmail-mcp`, sin unir** (sin migración; hay que compilar el panel)
+- La usa todo el equipo, no solo los administradores. El aviso que se acepta al
+  conectar y la ayuda ahora lo dicen, en los 7 idiomas.
+- Al pedir primero que busque y después «prepará una respuesta», a veces la IA
+  armaba un correo nuevo, fuera del hilo: 17 de 40 veces con datos inventados.
+  Ahora tiene que decir siempre a cuál contesta, y en 40 de 40 fue al hilo.
+
 **Cómo quedó armada en staging**
 1. En el Polar de prueba, `gmail_mcp` está prendido solo en Max. En Pro
    todavía no, a propósito: hasta que Google verifique la app entra solo el
@@ -3974,7 +3981,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 **Para tener en cuenta**
 - Lo que la IA lee sobre cada herramienta (`app/domains/gmail_mcp/tools.py`) se
   midió con `gpt-6-luna`. Si se cambia, hay que medir de nuevo: con otra frase
-  parecida, «prepará un correo» terminaba siempre en un borrador.
+  parecida, «prepará un correo» terminaba siempre en un borrador. A qué correo
+  contesta es obligatorio a propósito: pedírselo con palabras no alcanzó.
 - Si después de desplegar se vuelve al código anterior, los chats nuevos del
   Agente no se pueden abrir, porque ahora se guardan cifrados. No se pierden:
   se leen otra vez con el código nuevo.

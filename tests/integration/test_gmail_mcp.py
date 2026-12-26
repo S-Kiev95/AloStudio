@@ -402,11 +402,14 @@ async def test_an_agent_uses_it_but_doesnt_connect_it(client, db_session, google
     mail = {"to": [MARTA], "subject": "Toldo", "body": "Lo confirmamos."}
     openai.queue(
         call("gmail_search", {"query": "toldo"}, "c1"),
-        call("gmail_send", mail, "c2"),
+        call("gmail_send", {**mail, "reply_to_message_id": ""}, "c2"),
         say("Salió."),
     )
     chat = await _ask(client, account_id, agent_h, "Buscá el toldo en Gmail y confirmale a Marta")
-    assert GMAIL_TOOLS.issubset(_tool_names(openai.requests[0]))
+    offered = {t["function"]["name"]: t["function"] for t in openai.requests[0]["tools"]}
+    assert offered.keys() >= GMAIL_TOOLS
+    # Optional, the model forgot it and the answer left as a new mail.
+    assert "reply_to_message_id" in offered["gmail_send"]["parameters"]["required"]
     assert _told(openai)["threads"][0]["thread_id"] == "t-toldo"
     # It waits for whoever asked: the chat is theirs, not the administrator's.
     assert chat["pending_action"]["tool"] == "gmail_send" and google.sent == []
