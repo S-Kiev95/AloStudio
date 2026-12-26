@@ -1064,9 +1064,13 @@ pedida desde el 2026-12-10.
 - **Un Gmail por cuenta** (`app/domains/gmail_mcp/`). Lo conecta un
   administrador, que elige «Buscar y leer» o «Buscar, leer y escribir»: a
   Google se le pide solo ese permiso.
+- **Lo usa todo el equipo**, también los operadores (decisión del dueño,
+  2026-12-26). Google prohíbe que otras personas lean los correos sin el
+  consentimiento explícito de quien conecta la cuenta: por eso el aviso que se
+  acepta antes de conectar lo dice.
 - **El Agente usa herramientas de afuera** (`app/domains/agent/external.py`):
-  siete `gmail_…`, solo para administradores y en modo Fast. No salen en
-  nuestro MCP, ni las usan la IA que atiende clientes ni la de voz.
+  siete `gmail_…`, en modo Fast. No salen en nuestro MCP, ni las usan la IA
+  que atiende clientes ni la de voz.
 - **Nada cambia sin un sí:** mandar, borrador y etiquetas pasan por la tarjeta
   que ya existía, con el correo entero. Si Google además pregunta, su pregunta
   aparece en la misma tarjeta.
@@ -1082,7 +1086,8 @@ pedida desde el 2026-12-10.
 
 **Antes de venderlo**
 1. Otro proyecto de Google, «externo»: el de prueba no se puede abrir.
-2. Video, verificación y auditoría.
+2. Video, verificación y auditoría. En el pedido hay que explicar que los
+   correos los ve todo el equipo, y mostrar el aviso que lo dice.
 3. En `/privacidad`, qué se hace con los datos de Google («uso limitado»).
 4. Los respaldos: lo que se borra al desconectar sigue, cifrado, en las copias;
    las mensuales duran un año (`ops/respaldo/respaldar.sh`). Ver si Google lo
@@ -1095,14 +1100,14 @@ pedida desde el 2026-12-10.
    `ops/polar/sync_polar_products.py` lo copia del catálogo). Antes no: hasta
    que Google verifique la app entra solo el Gmail del dueño, y a los demás les
    aparecería una tarjeta que no les sirve.
-8. Revisar el tope por cuenta, hoy 1.000 pedidos por día. Con Pro van a ser más
-   cuentas, y cinco a tope ya gastan los 5.000 que Google da para todas.
+8. Revisar el tope por cuenta, hoy 1.000 pedidos por día, unas 100 búsquedas
+   entre todo el equipo. Con Pro van a ser más cuentas, y cinco a tope ya
+   gastan los 5.000 que Google da para todas.
 
 **Para decidir con el dueño**
-1. ¿Solo administradores? Está hecho así: es el correo entero de la empresa.
-2. ¿También en los 30 días de prueba gratis de Pro? Está hecho así: la prueba
+1. ¿También en los 30 días de prueba gratis de Pro? Está hecho así: la prueba
    trae todo lo del plan.
-3. ¿Cuándo se paga la auditoría? Propuesta: cuando haya clientes que lo
+2. ¿Cuándo se paga la auditoría? Propuesta: cuando haya clientes que lo
    quieran, porque se repite cada año.
 
 ## Descartado

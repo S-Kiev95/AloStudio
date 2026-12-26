@@ -2,9 +2,10 @@
 
 An administrator connects it in Ajustes → Integraciones, choosing whether
 the Agent only searches and reads or also drafts, labels and sends. From
-then on the Agent has the ``gmail_…`` tools (``tools``), which go to Google's
-own MCP server (``client``). Receiving mail in the Bandeja is something else
-and stays on IMAP: Google's MCP doesn't say when a mail arrives.
+then on the Agent has the ``gmail_…`` tools (``tools``), for everybody in the
+account; they go to Google's own MCP server (``client``). Receiving mail in
+the Bandeja is something else and stays on IMAP: Google's MCP doesn't say
+when a mail arrives.
 
 Only on the plan that includes it (``plan_allows_gmail_mcp``), and with a
 Google OAuth client of its own (``GMAIL_MCP_CLIENT_ID`` and ``_SECRET``,

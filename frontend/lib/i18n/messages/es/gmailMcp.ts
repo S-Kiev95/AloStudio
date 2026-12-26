@@ -1,6 +1,6 @@
 export const gmailMcp = {
   title: "Gmail para el Agente",
-  intro: "El Agente busca y lee en el Gmail de la empresa, también los correos viejos que nunca pasaron por AloStudio. Lo usan los administradores en el chat del Agente, en modo Fast. No trae correos a la Bandeja: para eso está el canal Gmail.",
+  intro: "El Agente busca y lee en el Gmail de la empresa, también los correos viejos que nunca pasaron por AloStudio. Lo usa todo el equipo en el chat del Agente, en modo Fast. No trae correos a la Bandeja: para eso está el canal Gmail.",
   connectedAs: "Conectado a {email}",
   revoked: "Google ya no acepta esta conexión. Si en 7 días no la conectás de nuevo, se olvida, con los chats que la usaron.",
   notInPlan: "Esta cuenta ya no tiene esta función: el Agente no usa la conexión. Podés desconectarla.",
@@ -11,15 +11,15 @@ export const gmailMcp = {
   },
   accessHint: {
     read: "No puede cambiar nada en Gmail.",
-    write: "También borradores, etiquetas y mandar correos. Cada cambio te lo muestra antes, y se hace solo si alguien lo confirma.",
+    write: "También borradores, etiquetas y mandar correos. Cada cambio se muestra antes, y se hace solo si lo confirma quien lo pidió.",
   },
-  disclosure: "Al conectarlo, AloStudio puede leer los correos de esa cuenta cada vez que un administrador le pide algo de Gmail al Agente. Lo que lee se le manda a OpenAI, la IA del Agente, solo para contestar. La conexión y los chats se guardan cifrados. Si lo desconectás, se borran la conexión y los chats que usaron Gmail.",
+  disclosure: "Al conectarlo, todo el equipo, también los operadores, puede ver cualquier correo de esa cuenta a través del Agente. AloStudio lee los correos cada vez que alguien le pide algo de Gmail. Lo que lee se le manda a OpenAI, la IA del Agente, solo para contestar. La conexión y los chats se guardan cifrados. Si lo desconectás, se borran la conexión y los chats que usaron Gmail.",
   tickBox: "En la pantalla de Google, marcá la casilla del permiso de Gmail: viene sin marcar.",
   connect: "Aceptar y conectar Gmail",
   reconnect: "Aceptar y conectar de nuevo",
   disconnect: "Desconectar",
   disconnectTitle: "¿Desconectar Gmail?",
-  disconnectConfirm: "El Agente deja de ver el correo y se borran los chats del Agente que lo usaron. En Gmail no cambia nada.",
+  disconnectConfirm: "El Agente deja de ver el correo y se borran los chats del Agente que lo usaron, los de todo el equipo. En Gmail no cambia nada.",
   connecting: "Conectando Gmail…",
   back: "Volver a AloStudio",
   problems: {

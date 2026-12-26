@@ -3,7 +3,7 @@ import type { Strings } from "../types";
 
 export const gmailMcp: Strings<typeof es> = {
   title: "Gmail pour l’Agent",
-  intro: "L’Agent cherche et lit dans le Gmail de l’entreprise, y compris les anciens e-mails jamais passés par AloStudio. Les administrateurs l’utilisent dans le chat de l’Agent, en mode Fast. Il n’apporte pas d’e-mails dans la Boîte de réception : le canal Gmail sert à cela.",
+  intro: "L’Agent cherche et lit dans le Gmail de l’entreprise, y compris les anciens e-mails jamais passés par AloStudio. Toute l’équipe l’utilise dans le chat de l’Agent, en mode Fast. Il n’apporte pas d’e-mails dans la Boîte de réception : le canal Gmail sert à cela.",
   connectedAs: "Connecté à {email}",
   revoked: "Google n’accepte plus cette connexion. Si vous ne la refaites pas sous 7 jours, elle est oubliée, avec les chats qui l’ont utilisée.",
   notInPlan: "Ce compte n’a plus cette fonction : l’Agent n’utilise pas la connexion. Vous pouvez la déconnecter.",
@@ -14,15 +14,15 @@ export const gmailMcp: Strings<typeof es> = {
   },
   accessHint: {
     read: "Il ne peut rien changer dans Gmail.",
-    write: "Aussi les brouillons, les libellés et l’envoi d’e-mails. Il montre chaque changement d’abord et ne le fait que si quelqu’un le confirme.",
+    write: "Aussi les brouillons, les libellés et l’envoi d’e-mails. Il montre chaque changement d’abord et ne le fait que si la personne qui l’a demandé le confirme.",
   },
-  disclosure: "Une fois connecté, AloStudio peut lire les e-mails de ce compte chaque fois qu’un administrateur demande à l’Agent quelque chose dans Gmail. Ce qu’il lit est envoyé à OpenAI, l’IA de l’Agent, uniquement pour répondre. La connexion et les chats sont enregistrés chiffrés. Si vous le déconnectez, la connexion et les chats qui ont utilisé Gmail sont supprimés.",
+  disclosure: "Une fois Gmail connecté, toute l’équipe, opérateurs compris, peut voir n’importe quel e-mail de ce compte par l’intermédiaire de l’Agent. AloStudio lit les e-mails chaque fois que quelqu’un demande à l’Agent quelque chose dans Gmail. Ce qu’il lit est envoyé à OpenAI, l’IA de l’Agent, uniquement pour répondre. La connexion et les chats sont enregistrés chiffrés. Si vous le déconnectez, la connexion et les chats qui ont utilisé Gmail sont supprimés.",
   tickBox: "Sur l’écran de Google, cochez la case de l’autorisation Gmail : elle n’est pas cochée d’avance.",
   connect: "Accepter et connecter Gmail",
   reconnect: "Accepter et reconnecter",
   disconnect: "Déconnecter",
   disconnectTitle: "Déconnecter Gmail ?",
-  disconnectConfirm: "L’Agent ne voit plus les e-mails, et ses chats qui les ont utilisés sont supprimés. Rien ne change dans Gmail.",
+  disconnectConfirm: "L’Agent ne voit plus les e-mails, et ses chats qui les ont utilisés sont supprimés, ceux de toute l’équipe. Rien ne change dans Gmail.",
   connecting: "Connexion de Gmail…",
   back: "Revenir à AloStudio",
   problems: {

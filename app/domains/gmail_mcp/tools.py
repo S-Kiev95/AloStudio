@@ -6,7 +6,9 @@ text than a model needs. Reads run right away. A write is proposed with
 everything it will do in the arguments, so the card shows exactly what
 leaves; Google may then ask the person something of its own on top.
 
-For administrators only: it is the company's whole mailbox.
+The whole team has them, agents too, though it is the company's whole
+mailbox: what an administrator accepts to connect it says so, and Google
+asks for that before other people read somebody's mail.
 """
 
 from __future__ import annotations
@@ -47,7 +49,7 @@ async def gmail_tools(session: AsyncSession, ctx: AccountContext) -> ExternalToo
     """The ones this person has now: none unless the account's plan has it
     and an administrator connected the mailbox."""
     assert ctx.account.id is not None
-    if not ctx.is_administrator or not await service.allowed(session, ctx.account.id):
+    if not await service.allowed(session, ctx.account.id):
         return NONE
     link = await session.get(GmailMcpLink, ctx.account.id)
     if link is None:
@@ -58,7 +60,8 @@ async def gmail_tools(session: AsyncSession, ctx: AccountContext) -> ExternalToo
             {},
             [
                 f"- Gmail ({link.google_email}): Google ya no acepta la conexión. Si piden algo "
-                f"de sus correos, deciles que lo vuelvan a conectar en {where}."
+                "de sus correos, deciles que un administrador tiene que volver a conectarlo en "
+                f"{where}."
             ],
         )
     writes = link.access == ACCESS_WRITE
