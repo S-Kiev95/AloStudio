@@ -17,6 +17,7 @@ export const gmailMcp: Strings<typeof es> = {
     write: "초안, 라벨, 메일 보내기도 할 수 있습니다. 변경할 때마다 먼저 보여 주고, 누군가 확인해야만 실행합니다.",
   },
   disclosure: "연결하면 관리자가 에이전트에게 Gmail 관련 요청을 할 때마다 AloStudio가 해당 계정의 메일을 읽을 수 있습니다. 읽은 내용은 답변을 위해서만 에이전트의 AI인 OpenAI로 전송됩니다. 연결과 채팅은 암호화되어 저장됩니다. 연결을 해제하면 연결과 Gmail을 사용한 채팅이 삭제됩니다.",
+  tickBox: "Google 화면에서 Gmail 권한의 체크박스를 선택하세요. 처음에는 선택되어 있지 않습니다.",
   connect: "동의하고 Gmail 연결",
   reconnect: "동의하고 다시 연결",
   disconnect: "연결 해제",

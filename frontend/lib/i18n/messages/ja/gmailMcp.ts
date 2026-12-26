@@ -17,6 +17,7 @@ export const gmailMcp: Strings<typeof es> = {
     write: "下書き、ラベル、メールの送信もできます。変更は必ず先に表示し、誰かが確認した場合だけ実行します。",
   },
   disclosure: "接続すると、管理者がエージェントに Gmail のことを頼んだときに、AloStudio がそのアカウントのメールを読みます。読んだ内容は、回答のためだけにエージェントの AI である OpenAI に送られます。接続とチャットは暗号化して保存します。接続を解除すると、接続と Gmail を使ったチャットは削除されます。",
+  tickBox: "Google の画面で、Gmail の権限のチェックボックスにチェックを入れてください。最初はチェックが入っていません。",
   connect: "同意して Gmail を接続",
   reconnect: "同意して再接続",
   disconnect: "接続を解除",

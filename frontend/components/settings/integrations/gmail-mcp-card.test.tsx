@@ -66,6 +66,7 @@ describe("GmailMcpCard", () => {
     const assign = watchLeaving();
     renderCard();
     expect(await screen.findByText(/se le manda a OpenAI/)).toBeInTheDocument();
+    expect(screen.getByText(/marcá la casilla del permiso de Gmail/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /^Buscar y leer/ })).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Aceptar y conectar Gmail" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(GOOGLE));
