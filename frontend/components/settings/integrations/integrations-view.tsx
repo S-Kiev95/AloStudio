@@ -8,6 +8,8 @@ import { type IntegrationApp, useIntegrationApps } from "@/lib/api/integrations"
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n/provider";
 
+import { GmailMcpCard } from "./gmail-mcp-card";
+
 export function IntegrationsView({ accountId }: { accountId: string }) {
   const t = useT();
   const { data, isLoading, isError } = useIntegrationApps(accountId);
@@ -15,6 +17,8 @@ export function IntegrationsView({ accountId }: { accountId: string }) {
   return (
     <div className="max-w-3xl space-y-4">
       <h2 className="text-xl font-medium text-fg">{t("settings.items.integrations")}</h2>
+
+      <GmailMcpCard accountId={accountId} />
 
       <div className="glass-card overflow-hidden rounded-md">
         {isLoading ? (

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { NetworkIcon, networkLabel } from "@/components/publications/network-icon";
@@ -9,6 +10,9 @@ import { cn } from "@/lib/utils";
 
 import { formatPendingSchedule } from "./agent-time";
 import { useLocale, useT } from "@/lib/i18n/provider";
+
+// Only for what a service asks, which is rare: not in every page's bundle.
+const Markdown = dynamic(() => import("react-markdown"));
 
 const MAX_COLLAPSED_LINES = 8;
 const MAX_COLLAPSED_CHARS = 480;
@@ -29,12 +33,14 @@ export function PendingActionCard({
   isConfirming: boolean;
   isRejecting: boolean;
   error: string | null;
-  onConfirm: () => void;
+  /** ``choice``: the option of the service's question they picked. */
+  onConfirm: (choice?: string) => void;
   onReject: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
   const [expanded, setExpanded] = useState(false);
+  const [chosen, setChosen] = useState("");
 
   const publication = action.publication;
   const content = publication?.content ?? "";
@@ -44,6 +50,7 @@ export function PendingActionCard({
     Array.from(content).length > MAX_COLLAPSED_CHARS;
 
   const isCancel = action.tool === "cancel_publication";
+  const approval = action.approval;
 
   return (
     <div
@@ -61,6 +68,16 @@ export function PendingActionCard({
             </div>
           ))}
         </dl>
+      ) : null}
+
+      {approval ? (
+        <div className="space-y-2 break-words text-sm text-fg">
+          {/* It quotes the mail: no pictures to load, no links to follow. */}
+          <Markdown disallowedElements={["a", "img"]} unwrapDisallowed>
+            {approval.message}
+          </Markdown>
+          <p className="font-medium">{approval.question}</p>
+        </div>
       ) : null}
 
       {publication && publication.channels.length > 0 ? (
@@ -139,30 +156,54 @@ export function PendingActionCard({
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 pt-0.5">
-        {canWrite ? (
+      {approval ? (
+        // Its options and no others: one of them is always the «no».
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          {approval.options.map((option, i) => (
+            <Button
+              key={option.value}
+              type="button"
+              size="sm"
+              // Its labels can take two lines on a phone.
+              className="h-auto min-h-9 py-1.5"
+              variant={i === 0 ? "primary" : "secondary"}
+              loading={isConfirming && chosen === option.value}
+              disabled={isConfirming || disabled || !canWrite}
+              onClick={() => {
+                setChosen(option.value);
+                onConfirm(option.value);
+              }}
+            >
+              {option.label}
+            </Button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          {canWrite ? (
+            <Button
+              type="button"
+              size="sm"
+              variant={isCancel ? "destructive" : "primary"}
+              loading={isConfirming}
+              disabled={isRejecting || disabled}
+              onClick={() => onConfirm()}
+            >
+              {action.confirm_label}
+            </Button>
+          ) : null}
           <Button
             type="button"
             size="sm"
-            variant={isCancel ? "destructive" : "primary"}
-            loading={isConfirming}
-            disabled={isRejecting || disabled}
-            onClick={onConfirm}
+            variant="secondary"
+            loading={isRejecting}
+            disabled={isConfirming || disabled}
+            onClick={onReject}
           >
-            {action.confirm_label}
+            {t("actions.cancel")}
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          loading={isRejecting}
-          disabled={isConfirming || disabled}
-          onClick={onReject}
-        >
-          {t("actions.cancel")}
-        </Button>
-      </div>
+        </div>
+      )}
 
       <p className="text-xs text-fg-muted">
         {t("agent.pending.changeHint")}
