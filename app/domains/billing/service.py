@@ -330,8 +330,8 @@ async def plan_allows_forecasts(session: AsyncSession, account_id: int) -> bool:
 
 
 async def plan_allows_gmail_mcp(session: AsyncSession, account_id: int) -> bool:
-    """Gmail for the Agent (F24): only Max (``gmail_mcp: true`` in the Polar
-    product's metadata). Everything on a single-tenant install."""
+    """Gmail for the Agent (F24): a Pro/Max feature (``gmail_mcp: true`` in the
+    Polar product's metadata). Everything on a single-tenant install."""
     features = await _plan_features(session, account_id)
     return features is None or _text(features.get("gmail_mcp")) in {"true", "1"}
 

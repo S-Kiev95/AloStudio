@@ -406,12 +406,12 @@ async def test_only_administrators_with_the_plan_have_it(
     assert MAILBOX not in openai.requests[0]["messages"][0]["content"]
     assert "no está disponible" in _told(openai)["error"]
 
-    # On the installation that sells plans, only the one that includes it.
+    # On the installation that sells plans, only the ones that include it.
     monkeypatch.setattr(get_settings(), "multitenant", True)
     for features, included in (
-        ({"plan": "basic"}, False),
-        ({"plan": "pro", "gmail_mcp": False}, False),
-        ({"plan": "max", "gmail_mcp": True}, True),
+        ({"plan": "pro"}, False),  # subscribed before Pro had it
+        ({"plan": "basic", "gmail_mcp": False}, False),
+        ({"plan": "pro", "gmail_mcp": True}, True),
         ({"plan": "max", "gmail_mcp": "true"}, True),
     ):
         await _with_plan(db_session, account_id, features)
@@ -430,7 +430,7 @@ async def test_only_administrators_with_the_plan_have_it(
     openai.queue(call("gmail_send", mail, "c2"), say("Ya no puedo mandarlo."))
     chat = await _ask(client, account_id, h, "Mandale un hola a Marta")
     assert chat["pending_action"]["tool"] == "gmail_send"
-    await _with_plan(db_session, account_id, {"plan": "pro"})
+    await _with_plan(db_session, account_id, {"plan": "basic"})
     chat = await _decide(client, account_id, h, chat, "confirm")
     assert chat["pending_action"] is None
     assert "no está disponible" in _told(openai)["error"]

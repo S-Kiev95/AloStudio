@@ -280,7 +280,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
-| F24 Gmail por MCP (plan alto) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Solo plan Max y administradores. **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Falta que confirme que sea solo para Max y administradores. Venderla pide una verificación y una auditoría por año. Los demás planes conectan Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
+| F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max (decisión del dueño, 2026-12-26), solo administradores. **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro está en `feat/gmail-mcp`, sin unir: falta su OK. Falta también que confirme que sea solo para administradores. Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -3898,7 +3898,7 @@ laborales, que salía sin estilo.
 De paso, el panel del contacto se actualiza solo cuando la IA guarda el
 nombre o el correo: antes había que recargar.
 
-## F24. Gmail por MCP para el plan alto (a prueba)
+## F24. Gmail por MCP para Pro y Max (a prueba)
 
 Lo que pide Google, cómo quedó hecha y lo que falta para venderla:
 `PLAN.fases-futuras.md`, sección F24.
@@ -3913,9 +3913,10 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 - **Qué hace:** en Ajustes → Integraciones, «Gmail para el Agente» conecta el
   Gmail de la empresa. Después se le pide al Agente, en modo Fast, que busque o
   conteste un correo, también los viejos que nunca pasaron por la Bandeja.
-- **Quién lo tiene:** cuentas con el plan Max (`gmail_mcp: true` en el producto
-  de Polar) y, dentro de ellas, los administradores. En los demás planes la
-  tarjeta no aparece y la API lo rechaza.
+- **Quién lo tiene:** cuentas con Pro o Max (`gmail_mcp: true` en el producto
+  de Polar) y, dentro de ellas, los administradores. En Basic la tarjeta no
+  aparece y la API lo rechaza. Empezó siendo solo Max; que también esté en Pro
+  lo decidió el dueño el 2026-12-26 y está en `feat/gmail-mcp`, sin unir.
 - **Probado con un Google simulado:** encuentra un correo de 2023, arma la
   respuesta y no sale nada hasta confirmar, primero en nuestra tarjeta y
   después, si Google pregunta, en la suya. También decir que no, bajar de plan
@@ -3951,9 +3952,12 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   casilla del permiso viene sin marcar. Sin marcarla, la conexión falla.
 
 **Cómo quedó armada en staging**
-1. `gmail_mcp` está en el producto Max del Polar de prueba, no en Pro ni en
-   Basic. Una suscripción que ya existe lo toma recién con su próximo evento de
-   Polar; cancelarla y reactivarla en el portal genera uno.
+1. En el Polar de prueba, `gmail_mcp` está prendido solo en Max. En Pro
+   todavía no, a propósito: hasta que Google verifique la app entra solo el
+   Gmail del dueño, y a otra cuenta le aparecería una tarjeta que no le sirve.
+   Ojo: `ops/polar/sync_polar_products.py` lo prende en Pro, porque copia el
+   catálogo. Una suscripción que ya existe lo toma recién con su próximo evento
+   de Polar; cancelarla y reactivarla en el portal genera uno.
 2. Se prueba en la cuenta «AloStudio» (26, la de la demo de la landing): es la
    única con Max, y el dueño es su único administrador. Su plan es una copia
    que hizo `scripts/landing_demo.py` y no recibe eventos de Polar, así que

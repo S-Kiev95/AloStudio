@@ -40,7 +40,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert pro.channels_scope == "all"
     assert pro.whatsapp_calls is False
     assert pro.forecasts is True
-    assert pro.gmail_mcp is False
+    assert pro.gmail_mcp is True
     assert pro.ai_usage_cap_usd_cents == 600
     assert (pro.knowledge.documents, pro.knowledge.mb, pro.knowledge.minutes) == (300, 1024, 300)
 
