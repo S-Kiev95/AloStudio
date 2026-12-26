@@ -143,6 +143,7 @@ export function ChannelForm({
             label={tx(f.label)}
             required={f.required}
             help={f.help ? tx(f.help) : undefined}
+            link={f.link ? { href: f.link.href, label: tx(f.link.label) } : undefined}
           >
             {f.type === "checkbox" ? (
               <label className="flex items-center gap-2 text-sm text-fg">
@@ -284,11 +285,13 @@ function Field({
   label,
   required,
   help,
+  link,
   children,
 }: {
   label: string;
   required?: boolean;
   help?: string;
+  link?: { href: string; label: string };
   children: ReactNode;
 }) {
   return (
@@ -299,6 +302,16 @@ function Field({
       </span>
       {children}
       {help ? <span className="block text-xs text-fg-muted">{help}</span> : null}
+      {link ? (
+        <a
+          href={link.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block text-xs text-neon underline"
+        >
+          {link.label}
+        </a>
+      ) : null}
     </label>
   );
 }
@@ -322,19 +335,22 @@ function buildChannel(
     if ((val === undefined || val === "") && f.type === "select") {
       val = f.options?.[0]?.value;
     }
+    if (val !== undefined && f.stripSpaces) val = val.replace(/\s+/g, "");
     if (val === undefined || val === "") continue;
     // A checkbox has to arrive as a real boolean. Sent as a string, every
     // non-empty value is truthy on the server — so "false" would switch
     // the side on, which is the opposite of what the box says.
     const value: string | boolean = f.type === "checkbox" ? val === "true" : val;
-    const parts = f.name.split(".");
-    let cur = channel;
-    for (let i = 0; i < parts.length - 1; i++) {
-      const key = parts[i];
-      if (typeof cur[key] !== "object" || cur[key] === null) cur[key] = {};
-      cur = cur[key] as Record<string, unknown>;
+    for (const path of [f.name, ...(f.alsoAs ?? [])]) {
+      const parts = path.split(".");
+      let cur = channel;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const key = parts[i];
+        if (typeof cur[key] !== "object" || cur[key] === null) cur[key] = {};
+        cur = cur[key] as Record<string, unknown>;
+      }
+      cur[parts[parts.length - 1]] = value;
     }
-    cur[parts[parts.length - 1]] = value;
   }
   return channel as ChannelPayload;
 }

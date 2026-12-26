@@ -24,9 +24,21 @@ export type ChannelField = {
   placeholder?: string;
   help?: string;
   options?: { value: string; label: string }[];
+  /** Also sent at these paths — one value the user types once, that the
+   *  backend needs twice (the Gmail address is both IMAP and SMTP login). */
+  alsoAs?: string[];
+  /** Drop every space before sending: Google shows app passwords in
+   *  groups of four, and people paste them that way. */
+  stripSpaces?: boolean;
+  /** A link under the help text, to where the value is obtained. */
+  link?: { href: string; label: string };
 };
 
 export type ChannelDef = {
+  /** What identifies it in the URL and the picker, when two entries create
+   *  the same channel type (Gmail is an `email` channel). Defaults to
+   *  `type`. */
+  key?: string;
   type: ChannelType;
   label: string;
   blurb: string;
@@ -246,6 +258,51 @@ export const CHANNEL_CATALOG: ChannelDef[] = [
     ],
   },
   {
+    // The same email channel with Google's servers already filled in, and
+    // an app password instead of the account's own: what nobody knows how
+    // to look up is exactly IMAP, SMTP and their ports. A real "connect
+    // with Google" button needs a restricted Gmail scope, Google's
+    // verification and a paid yearly security audit; this needs none.
+    key: "gmail",
+    type: "email",
+    label: "Gmail",
+    blurb: "channelCatalog.gmail.blurb",
+    fixed: {
+      imap_enabled: true,
+      imap_address: "imap.gmail.com",
+      imap_port: 993,
+      imap_enable_ssl: true,
+      smtp_enabled: true,
+      smtp_address: "smtp.gmail.com",
+      smtp_port: 587,
+      smtp_enable_starttls_auto: true,
+    },
+    fields: [
+      {
+        name: "email",
+        label: "channelCatalog.gmail.address",
+        type: "text",
+        required: true,
+        placeholder: "tunegocio@gmail.com",
+        alsoAs: ["imap_login", "smtp_login"],
+      },
+      {
+        name: "imap_password",
+        label: "channelCatalog.gmail.appPassword",
+        type: "password",
+        required: true,
+        placeholder: "abcd efgh ijkl mnop",
+        help: "channelCatalog.gmail.appPasswordHelp",
+        alsoAs: ["smtp_password"],
+        stripSpaces: true,
+        link: {
+          href: "https://myaccount.google.com/apppasswords",
+          label: "channelCatalog.gmail.appPasswordLink",
+        },
+      },
+    ],
+  },
+  {
     type: "web_widget",
     label: "channelCatalog.web.label",
     blurb: "channelCatalog.web.blurb",
@@ -330,6 +387,11 @@ export const CHANNEL_CATALOG: ChannelDef[] = [
 ];
 // i18n-ignore-end
 
-export function channelDef(type: string): ChannelDef | undefined {
-  return CHANNEL_CATALOG.find((c) => c.type === type);
+/** What the URL and the picker call a channel entry. */
+export function channelKey(def: ChannelDef): string {
+  return def.key ?? def.type;
+}
+
+export function channelDef(key: string): ChannelDef | undefined {
+  return CHANNEL_CATALOG.find((c) => channelKey(c) === key);
 }

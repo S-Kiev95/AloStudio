@@ -37,6 +37,13 @@ export const channelCatalog: Strings<typeof es> = {
     smtpPassword: "Mot de passe SMTP",
     smtpStarttls: "Connexion SMTP sécurisée (STARTTLS)",
   },
+  gmail: {
+    blurb: "Votre compte Gmail avec un mot de passe d'application. Sans serveurs ni ports.",
+    address: "Votre adresse Gmail",
+    appPassword: "Mot de passe d'application",
+    appPasswordHelp: "Ce n'est pas votre mot de passe Gmail : 16 lettres fournies par Google. La validation en deux étapes doit être activée. Pour un compte d'entreprise (Google Workspace), l'administrateur doit l'autoriser.",
+    appPasswordLink: "Créer un mot de passe d'application chez Google",
+  },
   web: {
     label: "Chat pour votre site",
     blurb: "Un bouton de chat sur votre site, à votre couleur et avec vos textes.",

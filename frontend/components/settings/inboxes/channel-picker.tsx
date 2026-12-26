@@ -18,7 +18,7 @@ import {
   WhatsApp,
 } from "@/components/ui/brand-icons";
 import { usePlanAllows } from "@/lib/api/billing";
-import { CHANNEL_CATALOG } from "@/lib/inboxes/channel-catalog";
+import { CHANNEL_CATALOG, channelKey } from "@/lib/inboxes/channel-catalog";
 import { useT } from "@/lib/i18n/provider";
 import type { MessageKey } from "@/lib/i18n/translate";
 
@@ -55,12 +55,12 @@ export function ChannelPicker({ accountId }: { accountId: string }) {
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {CHANNEL_CATALOG.map((c) => {
-          const Icon = ICON[c.type] ?? Webhook;
+          const Icon = ICON[channelKey(c)] ?? ICON[c.type] ?? Webhook;
           if (!plan.channel(c.type)) {
             // Not in the plan (F2): shown dimmed, with where to get it.
             return (
               <div
-                key={c.type}
+                key={channelKey(c)}
                 aria-disabled="true"
                 className="flex flex-col gap-2 rounded-md border border-glass bg-surface p-4 opacity-60"
               >
@@ -79,8 +79,8 @@ export function ChannelPicker({ accountId }: { accountId: string }) {
           }
           return (
             <Link
-              key={c.type}
-              href={`/accounts/${accountId}/settings/inboxes/new/${c.type}`}
+              key={channelKey(c)}
+              href={`/accounts/${accountId}/settings/inboxes/new/${channelKey(c)}`}
               className="glass-card glass-card-interactive flex flex-col gap-2 rounded-md p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon"
             >
               <span className="grid h-10 w-10 place-items-center rounded-md bg-focused text-lit">
