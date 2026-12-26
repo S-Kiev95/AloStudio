@@ -2218,10 +2218,10 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
     completas, en 0,4 a 1,3 segundos. La ayuda contesta en 1 segundo.
   - **Límite:** el plan gratis de Groq da para cerca de una pregunta a la ayuda
     por minuto, y lo comparte con la clasificación. Si se pasa, va a NVIDIA.
-  - **Falta (con el OK del dueño), cambiar el modelo de respaldo en la
-    Instalación de CTC:** `minimaxai/minimax-m3.1-flash` no contestó ninguna de
-    6 veces esa noche (se corta a los 45 s); `poolside/laguna-xs-2.1` contesta en
-    1 segundo con el código como está.
+  - **El modelo de respaldo de CTC queda como está (dueño, 2026-12-26):**
+    `minimaxai/minimax-m3.1-flash` no contestó ninguna de 6 veces esa noche (se
+    corta a los 45 s). Si algún día hace falta, `poolside/laguna-xs-2.1` contesta
+    en 1 segundo con el código como está.
 - **En CTC desde el 2026-11-15** (panel compilado a las 22:05): falta
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la
