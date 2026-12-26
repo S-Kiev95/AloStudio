@@ -1,6 +1,6 @@
 """Container status polling.
 
-``GET /{container-id}?fields=status_code`` — drives a container from
+``GET /{container-id}?fields=status_code,status`` — drives a container from
 ``IN_PROGRESS`` to a terminal state. Meta's published guidance is to
 **poll once per minute for no more than 5 minutes**; we honour that
 exactly via the cadence constants.
@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -44,10 +45,20 @@ class StatusResult:
 
     ``status_code`` is Meta's value when the call succeeded; ``None``
     + ``error`` set when the HTTP call itself failed (which we treat
-    as a soft failure — keep polling until attempts run out)."""
+    as a soft failure — keep polling until attempts run out).
+
+    ``detail`` is Meta's text of an ``ERROR``: "Error: Media upload has
+    failed with error code 2207076"."""
 
     status_code: str | None
     error: str | None = None
+    detail: str | None = None
+
+    @property
+    def meta_code(self) -> str | None:
+        """Meta's number for the error, when its text gives one."""
+        match = re.search(r"\b22\d{5}\b", self.detail or "")
+        return match.group() if match else None
 
 
 def _status_url(container_id: str) -> str:
@@ -60,7 +71,7 @@ def _status_url(container_id: str) -> str:
 async def fetch_status(
     channel: InstagramChannel, *, container_id: str
 ) -> StatusResult:
-    """One ``GET /{container}?fields=status_code`` call.
+    """One ``GET /{container}?fields=status_code,status`` call.
 
     Never raises — transport / API errors come back as
     ``StatusResult(status_code=None, error=...)`` so the loop can
@@ -72,7 +83,7 @@ async def fetch_status(
             resp = await client.get(
                 _status_url(container_id),
                 params={
-                    "fields": "status_code",
+                    "fields": "status_code,status",
                     "access_token": channel.access_token,
                 },
             )
@@ -92,7 +103,8 @@ async def fetch_status(
     )
     if not code:
         return StatusResult(status_code=None, error="no_status_code")
-    return StatusResult(status_code=str(code))
+    detail = str(payload.get("status") or "")[:300] if code == "ERROR" else None
+    return StatusResult(status_code=str(code), detail=detail)
 
 
 async def poll_until_terminal(
