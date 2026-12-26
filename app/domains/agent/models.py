@@ -6,6 +6,9 @@ shared). Its :class:`AgentMessage` rows are the model's chat history as
 OpenAI takes it: ``user`` and ``assistant`` messages, and one ``tool`` row
 per tool call with its result. A tool call that writes (create or cancel a
 publication) stays ``pending`` until the user confirms or rejects it.
+
+What is said and done in a chat is encrypted in the database: it can quote
+the company's mail (F24), and Google asks for it.
 """
 
 from __future__ import annotations
@@ -13,11 +16,11 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, String, Text
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Index, String
 from sqlmodel import Field
 
 from app.core.base_model import TimestampMixin
+from app.core.encrypted import EncryptedAnyJSON, EncryptedText
 
 AGENT_ROLE_USER = "user"
 AGENT_ROLE_ASSISTANT = "assistant"
@@ -30,6 +33,9 @@ TOOL_STATUS_ERROR = "error"
 # the user never saw it as a proposal.
 TOOL_STATUS_INVALID = "invalid"
 TOOL_STATUS_REJECTED = "rejected"
+
+
+_CHAT = "agent-chat"
 
 
 class AgentThread(TimestampMixin, table=True):
@@ -89,15 +95,15 @@ class AgentMessage(TimestampMixin, table=True):
     )
     role: str = Field(sa_column=Column(String, nullable=False))
     # user / assistant text, or a tool row's JSON result.
-    content: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    content: str | None = Field(default=None, sa_column=Column(EncryptedText(_CHAT), nullable=True))
     # assistant rows: the tool calls exactly as the model returned them.
     tool_calls: list[dict[str, Any]] | None = Field(
-        default=None, sa_column=Column(JSONB, nullable=True)
+        default=None, sa_column=Column(EncryptedAnyJSON(_CHAT), nullable=True)
     )
     # tool rows: which call this answers, and what it ran with.
     tool_call_id: str | None = Field(default=None, sa_column=Column(String, nullable=True))
     tool_name: str | None = Field(default=None, sa_column=Column(String, nullable=True))
     tool_arguments: dict[str, Any] | None = Field(
-        default=None, sa_column=Column(JSONB, nullable=True)
+        default=None, sa_column=Column(EncryptedAnyJSON(_CHAT), nullable=True)
     )
     status: str | None = Field(default=None, sa_column=Column(String, nullable=True))
