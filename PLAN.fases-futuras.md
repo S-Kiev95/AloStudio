@@ -1089,7 +1089,8 @@ pedida desde el 2026-12-10.
    acepta o hay que acortarlo.
 5. Decidir si se prende Model Armor, el filtro de Google contra instrucciones
    escondidas en los correos.
-6. Mostrarlo en `/precios`.
+6. Mostrarlo en `/precios` y poner al día la guía del chat de la landing
+   (`scripts/landing_demo.py`).
 
 **Para decidir con el dueño**
 1. ¿Solo Max? Está hecho así, por la cuota compartida y la auditoría.
