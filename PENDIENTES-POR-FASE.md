@@ -280,7 +280,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
-| F24 Gmail por MCP (plan alto) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Solo plan Max y administradores. **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba están en `feat/gmail-mcp`, sin unir: falta el OK del dueño. Venderla pide una verificación y una auditoría por año. Los demás planes conectan Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
+| F24 Gmail por MCP (plan alto) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Solo plan Max y administradores. **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Falta que confirme que sea solo para Max y administradores. Venderla pide una verificación y una auditoría por año. Los demás planes conectan Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -3906,8 +3906,9 @@ Lo que pide Google, cómo quedó hecha y lo que falta para venderla:
 **En develop y staging desde el 2026-12-26** (merge `dc41a9e6`, migración
 `ce7aa026807c`, respaldo
 `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`). No está en CTC ni en
-main. Los arreglos que salieron de la prueba con un Gmail real están en la rama
-`feat/gmail-mcp`, sin unir: falta el OK del dueño.
+main. Los arreglos que salieron de la prueba con un Gmail real se sumaron el
+mismo día (merge `02ee4f52`, sin migración, respaldo
+`~/backups/alostudio-antes-gmail-arreglos-20261226-1830.dump`).
 
 - **Qué hace:** en Ajustes → Integraciones, «Gmail para el Agente» conecta el
   Gmail de la empresa. Después se le pide al Agente, en modo Fast, que busque o
@@ -3935,10 +3936,13 @@ main. Los arreglos que salieron de la prueba con un Gmail real están en la rama
 - **Sin probar con un Gmail real:** guardar un borrador, las etiquetas, sacar el
   permiso desde Google y desconectar.
 
-**Arreglos que salieron de esa prueba** (en `feat/gmail-mcp`, sin unir)
+**Arreglos que salieron de esa prueba** (merge `02ee4f52`)
 - La primera vez que Google preguntaba, el chat entero desaparecía un momento.
   En el celular, además, volvía al principio, y la pregunta quedaba fuera de la
   vista. Ahora el chat no se mueve y sigue a la tarjeta hasta sus botones.
+  Medido en el panel compilado de staging, con datos simulados: en la PC se
+  veían 0 de los 4 botones y ahora los 4; en el celular la página se queda en
+  la pregunta.
 - «Prepará una respuesta» guardaba un borrador; ahora abre la tarjeta para
   mandar. El borrador queda para cuando lo piden con esa palabra.
 - A veces buscaba una frase solo en el asunto y se le escapaban correos. Ahora
