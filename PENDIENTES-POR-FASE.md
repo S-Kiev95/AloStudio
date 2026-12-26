@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-16.
+Última actualización: 2026-12-26.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -84,6 +84,11 @@ el estado y lo que queda.
 > `~/backups/alostudio-antes-varias-bases-20261218-2216.dump`; CTC no tenía
 > documentos, así que todavía no hay bases. Panel compilado en
 > `~/build-completo`; el anterior quedó en `frontend/.next-previa`.
+> **2026-12-26 (con el OK del dueño):** en CTC, las publicaciones de
+> Instagram se reintentan solas si la falla es pasajera, y la clasificación
+> vuelve a andar con Groq (`1179d57b` y `812ef90a` en `release/ctc-completo`;
+> develop `44b32193` y `a99b9898`). Solo servidor, sin migraciones; no va en
+> `main`. Respaldos `~/backups/alostudio-antes-reintento-instagram-20261226-*`.
 
 ## Reparto entre los dos agentes
 
@@ -275,6 +280,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
+| F24 Gmail por MCP (plan alto) | — | Planificada (dueño, 2026-12-26): solo para el plan alto, por la auditoría anual que pide Google. Los demás planes conectan Gmail por IMAP y SMTP con una contraseña de aplicación, ya en develop y staging. Calendar no necesita esa auditoría y queda como está. Detalle en `PLAN.fases-futuras.md` |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -845,8 +851,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      El dueño pegó sus claves en Ajustes → Instalación de staging y conectó su
      cuenta de TikTok. La primera vez TikTok rechazó la conexión: el backend
      corre con dos procesos y solo uno tenía la clave nueva; desde `b32ab0c1`
-     cada proceso vuelve a leer la configuración cada 20 s. Falta: publicar
-     un video de prueba (saldrá privado). **Auditoría de Direct Post pedida
+     cada proceso vuelve a leer la configuración cada 20 s. Video de prueba
+     publicado ese día (sale privado). **Auditoría de Direct Post pedida
      el 2026-12-23** (organización «Sidera Dev», menos de 100 cuentas por
      día, con `tiktok-demo.mp4`); TikTok responde en 2 a 4 semanas y el
      estado se ve en Manage apps. Hasta entonces, todo sale privado.
@@ -961,8 +967,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
     términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
     el mismo día (la pantalla de Google ya dice «AloStudio»).
-    **Falta:** la revisión del acceso a datos (Centro de verificación →
-    Preparar para la verificación). Pide justificación de cada permiso sensible
+    **Enviada el 2026-12-10, sin respuesta al 2026-12-25:** la revisión del
+    acceso a datos (Centro de verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
     `yt-analytics.readonly` y `calendar.events`) y un video de demostración en
     YouTube que muestre la pantalla de permisos de Google y el uso de cada uno.
@@ -1273,9 +1279,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   `frontend/components/whatsapp/template-header-fields.tsx`. Sin
   migraciones (respaldo previo en staging
   `~/backups/alostudio-antes-plantillas-archivo-20261208-1704.dump`).
-  Falta probar con Meta real en staging: crear una plantilla
-  con imagen y que la aprueben, mandarla desde la Bandeja y en un envío
-  masivo, y editar una plantilla con archivo sin cambiar el ejemplo (se
+  Con Meta real en staging (diciembre): tres plantillas aprobadas, con
+  imagen, video y documento, y tres mensajes entregados. Falta un envío
+  masivo con archivo y editar una plantilla sin cambiar el ejemplo (se
   reenvía como `header_handle` la URL del ejemplo que da Meta al
   sincronizar: si Meta no la acepta, se ve su mensaje y hay que elegir el
   ejemplo de nuevo).
@@ -2196,6 +2202,26 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
   Ahora dice «Modelo gratis (<modelo que usa>)», tarda «unos segundos», y
   el aviso de falta de configuración nombra la clave de Groq. Solo textos
   (7 idiomas); el valor `local` y el backend no cambian.
+- **Groq rechazaba casi todo en CTC (2026-12-26, `44b32193` y `a99b9898`; en
+  develop, staging y CTC):** desde el 2026-11-21 contestó 13 veces y rechazó 496; el
+  resto salía por NVIDIA, que se demora y falla cerca de la mitad de las veces.
+  No era Jev ni la cuenta: `gpt-oss-20b` piensa antes de contestar y le dábamos
+  200 tokens en total. Ahora los modelos `gpt-oss` tienen 1.000 más y piensan
+  poco (`reasoning_effort: low`); vale también para la ayuda de la app. El
+  registro del worker dice el motivo de cada rechazo, sin citar la
+  conversación.
+  - **Los nombres de los campos:** a un modelo alojado solo se le pedía «un
+    JSON», y los traducía («Urgencia» por `urgency`): la respuesta se descartaba
+    sin aviso. Ahora el pedido los dice, y una respuesta sin ninguna de las
+    preguntas cuenta como falla.
+  - **Comprobado en CTC** con el código instalado y conversaciones inventadas:
+    completas, en 0,4 a 1,3 segundos. La ayuda contesta en 1 segundo.
+  - **Límite:** el plan gratis de Groq da para cerca de una pregunta a la ayuda
+    por minuto, y lo comparte con la clasificación. Si se pasa, va a NVIDIA.
+  - **Falta (con el OK del dueño), cambiar el modelo de respaldo en la
+    Instalación de CTC:** `minimaxai/minimax-m3.1-flash` no contestó ninguna de
+    6 veces esa noche (se corta a los 45 s); `poolside/laguna-xs-2.1` contesta en
+    1 segundo con el código como está.
 - **En CTC desde el 2026-11-15** (panel compilado a las 22:05): falta
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la
@@ -2729,7 +2755,7 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   subida) **y en CTC** (`9b0da90b` en `release/ctc-completo`, con todo; ver
   la nota de CTC al principio). CTC no tenía documentos: la primera base
   («General») se crea con el primer documento, o antes con «Nueva base».
-- **Falta:** el arreglo de la primera subida en main.
+- El arreglo de la primera subida también está en main (`2e07c23f`).
 - **Las bases de la IA de voz (2026-12-20, rama `feat/voz-bases`, en código
   del agente A: `app/domains/calls/voice.py`, `router.py` y `models.py`):**
   cada bandeja de WhatsApp elige, en Llamadas → Base de conocimiento, si la
@@ -2865,7 +2891,7 @@ pagina de reclamos en el CRM / chat y llamadas».
     emergencias.
   - En código del agente A: `ai_agent/tools.py` (qué va en cada campo de
     `register_complaint` y el aviso al registrarlo, en el idioma del cliente).
-- **Falta:** llevarlo a CTC (con OK del dueño). Quien ya había guardado sus
+- **En CTC desde el 2026-12-20** (`0dcf71a4`). Quien ya había guardado sus
   notificaciones tiene que tildar «Nuevo reclamo para revisar» para recibirlo
   por correo o push.
 
@@ -3677,7 +3703,8 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     (`lib/hooks/use-start-turn.ts`): de a una, después del cartel, primero lo
     que está a la vista y sin molestar mientras se baja. Se ven igual, y la
     portada abre con 180 kB menos de código. Una animación nueva con WebGL pide
-    turno igual y compila con `lib/webgl.ts`.
+    turno igual y compila con `lib/webgl.ts`. Medido en staging el 2026-12-25 con
+    la placa real: el peor tirón es de 0,25 s.
   - **La portada y Precios ya no se rehacen solas (2026-12-24):** en cerca de 1
     de cada 10 visitas repetidas, con el código ya guardado en el navegador,
     React empezaba antes de que terminara de llegar la página, perdía el lugar
@@ -3841,7 +3868,7 @@ laborales, que salía sin estilo.
   verificar de nuevo.
 - **El correo con el código** lleva el nombre y el color del chat, sin enlaces
   ni imágenes (`_code_html` en `verification.py`), en develop (`17a02d79`) y
-  staging desde el 2026-12-17. Falta verlo en Gmail y Outlook.
+  staging desde el 2026-12-17. Falta verlo en Outlook.
 - **Qué ve el equipo:** una línea en la conversación cuando verifica y, en el
   panel del contacto, «Verificado con un código» o «Sin verificar» debajo del
   correo.
@@ -3865,14 +3892,40 @@ laborales, que salía sin estilo.
 - **Probado** en la web de prueba, compilado: pedir el código, equivocarse,
   acertar, seguir en otro dispositivo en vivo, recargar y salir; en
   computadora y celular, claro y oscuro, en cinco idiomas.
-- **Falta:** un correo real desde staging (que no caiga en spam), con
-  «Verificado con un código» en la ficha.
+- **Con correos reales en staging** (2026-12-17 a 22): el código llega y el
+  visitante queda verificado.
 
 De paso, el panel del contacto se actualiza solo cuando la IA guarda el
 nombre o el correo: antes había que recargar.
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Instagram se reintenta sola si la falla es pasajera (2026-12-26,
+  `44b32193`; en develop, staging y CTC):** de 24 publicaciones de diciembre en
+  CTC fallaron 2, las dos por algo momentáneo de Instagram, y ninguna se
+  reintentó porque solo lo hacía por exceso de pedidos. Ahora también, con los
+  mismos 2 intentos más, cada 15 minutos (`MOMENTARY_ERROR_CODES` en
+  `instagram/publisher.py`).
+  - **No la repite:** antes de reintentar le pregunta a Instagram por el
+    intento anterior. Si salió, la da por publicada; si quedó lista, publica
+    esa misma; si no contesta, no manda nada.
+  - **De paso:** cualquier segundo intento de una publicación que ya había
+    llegado a Instagram fallaba con «Error inesperado al publicar», también con
+    el botón «Reintentar».
+  - **Probado:** 74 pruebas y, en staging con Meta real, cuatro publicaciones
+    tratadas como si no hubiera respuesta: reconoció las cuatro y no mandó nada.
+    Las historias quedan sin el enlace, porque Instagram no las lista.
+  - **En CTC quedaron dos fallidas:** la del 23/12 sale con «Reintentar»; la del
+    14/12 puede haber salido, y «Reintentar» se fija primero.
+- **Gmail con contraseña de aplicación (2026-12-26, rama `feat/gmail-basicos`,
+  en develop y staging):** es la forma de conectarlo en los planes básicos
+  (decisión del dueño). En «Agregar canal» hay una tarjeta «Gmail» que pide solo
+  la dirección y esa contraseña; los servidores de Google van completos. Antes
+  de crear la bandeja se prueba la conexión, y si falla dice por qué
+  (`verify_connection` en `POST /inboxes`). Probado en staging contra Google:
+  con una clave inventada dice por qué y no crea nada, y la misma comprobación
+  pasa con la casilla de Gmail que ya estaba. Falta dar de alta una desde el
+  formulario. No está en CTC.
 - **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`)
   y en CTC con la IA apagada (`ce1084aa`), sin llamada real todavía.** El
   director eligió Muse Realtime Voice en vez de Gemini.
@@ -3912,6 +3965,8 @@ nombre o el correo: antes había que recargar.
     `~/backups/alostudio-antes-voz-meta-20261221-1752.dump`; el panel
     anterior quedó en `frontend/.next-antes-voz-meta`. El modelo no está
     guardado en la base: al elegirlo en Instalación queda ahí y manda ese.
+  - **En pausa (dueño, 2026-12-25):** el director no contestó por la clave;
+    no se cuenta como pendiente hasta que lo pida.
   - **Para prenderla en CTC:** la clave, elegir `muse-realtime-voice-1.0`,
     zona horaria y horario, la IA prendida en Llamadas, el texto de llamada
     perdida y, con OK, el enrutamiento de «Llamadas con clientes» y `calls`
@@ -4036,8 +4091,11 @@ nombre o el correo: antes había que recargar.
 - **Agentes en las bandejas de CTC:** resuelto el 2026-11-11. Sofía Costa es
   administradora (chats y publicaciones) y Yamila Gonzalez agente (solo
   chats); las dos están en las 4 bandejas.
-- **Revisiones de Meta de CTC y de Skiev:** los borradores están listos; los
-  envía el dueño. Después, borrar el contenido de prueba en Meta.
+- **Revisiones de Meta de CTC y de Skiev:** al 2026-12-26, la de Skiev está
+  aprobada (2026-11-24) y su Human Agent, en revisión desde el 2026-12-17. La
+  de CTC se rechazó el 2026-11-24: falta el video de cada permiso, y sin eso no
+  le entran mensajes de Instagram ni de Messenger. Después, borrar el contenido
+  de prueba en Meta.
   **CTC (2026-12-04):** la revisión anterior se rechazó entera (faltaba el
   video en cada permiso). El 2026-12-03 se reconectó Instagram por Facebook
   Login con la app de CTC (token renovado) y se empezó a grabar el video,
