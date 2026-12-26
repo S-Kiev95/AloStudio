@@ -276,6 +276,7 @@ export const CHANNEL_CATALOG: ChannelDef[] = [
       smtp_address: "smtp.gmail.com",
       smtp_port: 587,
       smtp_enable_starttls_auto: true,
+      verify_connection: true,
     },
     fields: [
       {

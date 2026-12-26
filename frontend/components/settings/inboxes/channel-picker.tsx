@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 
 import {
+  Gmail,
   type IconComponent,
   Instagram,
   Messenger,
@@ -28,6 +29,7 @@ const ICON: Record<string, IconComponent> = {
   sms: MessageSquare,
   twilio_sms: Phone,
   email: Mail,
+  gmail: Gmail,
   web_widget: Globe,
   api: Webhook,
   facebook: Messenger,

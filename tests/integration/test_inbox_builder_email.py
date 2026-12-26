@@ -250,6 +250,60 @@ async def test_a_mailbox_can_be_created_with_its_credentials(db_session):
     assert channel.smtp_port == 587
 
 
+@pytest.mark.parametrize("asked", [True, False])
+async def test_a_mailbox_that_cannot_connect_is_not_created_when_asked_to_check(
+    db_session, monkeypatch, asked
+):
+    """The Gmail form asks for the check: a mistyped password is told right
+    there, not on a mailbox that never receives anything."""
+    from sqlmodel import select
+
+    from app.domains.email import probe
+
+    tried: list[str] = []
+
+    async def wrong_password(channel):
+        tried.append(channel.imap_login)
+        return probe.ProbeResult(
+            imap=probe.SideResult(configured=True, error="Contraseña incorrecta."),
+            smtp=probe.SideResult(configured=True, ok=True),
+        )
+
+    monkeypatch.setattr(probe, "probe_email_channel", wrong_password)
+    owner = await _make_account(db_session, suffix=f"-check-{asked}".lower())
+    create = InboxBuilder(
+        db_session,
+        InboxBuilderParams(
+            account=owner.account,
+            name="Gmail",
+            channel_type="email",
+            channel_params={
+                "email": "ventas@check.example.com",
+                "imap_enabled": True,
+                "imap_address": "imap.gmail.com",
+                "imap_port": 993,
+                "imap_login": "ventas@check.example.com",
+                "imap_password": "nope",
+                "verify_connection": asked,
+            },
+        ),
+    ).perform
+    stored = select(EmailChannel).where(
+        EmailChannel.email == "ventas@check.example.com"
+    )
+    if asked:
+        with pytest.raises(ChatwootHTTPException) as refused:
+            await create()
+        assert refused.value.status_code == 422
+        assert refused.value.detail["message"] == "Contraseña incorrecta."
+        assert (await db_session.exec(stored)).first() is None
+        assert tried == ["ventas@check.example.com"]
+    else:
+        await create()
+        assert (await db_session.exec(stored)).first() is not None
+        assert tried == []
+
+
 async def test_a_send_only_mailbox_is_a_valid_configuration(db_session):
     owner = await AccountBuilder(
         db_session,

@@ -307,7 +307,7 @@ function Field({
           href={link.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="block text-xs text-neon underline"
+          className="block text-xs text-lit underline underline-offset-2"
         >
           {link.label}
         </a>

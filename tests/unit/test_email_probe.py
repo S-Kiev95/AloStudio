@@ -112,13 +112,21 @@ class TestHints:
         assert "STARTTLS" in out
         assert "no sea un servidor de envío" not in out
 
-    def test_bad_credentials_mention_the_app_password(self):
-        # The commonest real cause, and the one nobody guesses.
-        out = probe_mod._hint(
+    @pytest.mark.parametrize(
+        "raw",
+        [
             "[AUTHENTICATIONFAILED] Invalid credentials (Failure)",
-            host="imap.gmail.com",
-            expected_prefix="imap.",
-        )
+            "[ALERT] Application-specific password required: "
+            "https://support.google.com/accounts/answer/185833 (Failure)",
+            "SMTPAuthenticationError: (534, '5.7.9 Application-specific "
+            "password required.')",
+            "SMTPAuthenticationError: (535, '5.7.8 Username and Password not "
+            "accepted.')",
+        ],
+    )
+    def test_bad_credentials_mention_the_app_password(self, raw):
+        # The commonest real cause, and the one nobody guesses.
+        out = probe_mod._hint(raw, host="imap.gmail.com", expected_prefix="imap.")
         assert "contraseña de aplicación" in out
 
     def test_a_timeout_points_at_the_host_and_port(self):

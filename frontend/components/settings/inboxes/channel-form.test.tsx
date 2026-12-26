@@ -147,6 +147,7 @@ describe("ChannelForm, Gmail con contraseña de aplicación", () => {
       smtp_enable_starttls_auto: true,
       smtp_login: "ventas@gmail.com",
       smtp_password: "abcdefghijklmnop",
+      verify_connection: true,
     });
   });
 
