@@ -3697,8 +3697,9 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     aparte (`before:` en `public-chrome.tsx`).
   - **En el iPhone (2026-12-25):** probado en iPhone simulados con iOS 18.6, 26.2
     y 27.2, no en uno real. Las letras del cartel se cortaban al animarse: cada
-    una lleva ahora una sombra transparente que agranda lo que Safari dibuja, y
-    las cinco animaciones quedaron iguales. La franja de la hora y la batería no
+    una lleva ahora una sombra transparente que agranda lo que Safari dibuja,
+    solo hasta donde llega el brillo para no darle trabajo de más, y las cinco
+    animaciones quedaron iguales. La franja de la hora y la batería no
     seguía a la página: hasta iOS 18 salía azul por el `theme_color` del
     manifiesto (se sacó; la app instalada ya no tiene la barra azul), y desde
     iOS 26 se quedaba con el primer tema. Para que lo siga, el color va en el
