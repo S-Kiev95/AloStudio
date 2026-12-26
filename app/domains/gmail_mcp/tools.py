@@ -74,10 +74,9 @@ async def gmail_tools(session: AsyncSession, ctx: AccountContext) -> ExternalToo
     ]
     if writes:
         rules.append(
-            "- Contestar un correo: si está en la Bandeja como conversación, con send_message; si "
-            "no, con gmail_send y reply_to_message_id. Usá gmail_draft solo si piden un borrador: "
-            "mandar ya pide confirmación. Si el usuario o Google dicen que no, pará: no lo "
-            "repitas ni lo intentes con otra herramienta."
+            "- Contestar un correo: con send_message si es de una conversación de la Bandeja; si "
+            "no, con gmail_send y reply_to_message_id. Si el usuario o Google dicen que no, pará: "
+            "no lo repitas ni lo intentes con otra herramienta."
         )
     else:
         rules.append(
@@ -128,8 +127,10 @@ class _Gmail:
                     "Search every mail of the company's Gmail, old ones too. Takes Gmail's own "
                     "search syntax: from:, to:, subject:, after:2026/01/31, before:, "
                     "newer_than:30d, has:attachment, filename:pdf, label:name, in:sent, "
-                    '"exact phrase", OR, -word. A few distinctive words find more than a whole '
-                    f"sentence. Returns up to {SEARCH_PAGE} threads, each with its latest mail; "
+                    '"exact phrase", OR, -word. Search a phrase on its own, in quotes: that looks '
+                    "in the subject and the text. subject: skips the text, so only for a subject "
+                    "they gave you. A few distinctive words find more than a whole sentence. "
+                    f"Returns up to {SEARCH_PAGE} threads, each with its latest mail; "
                     "gmail_read opens one. If nothing comes up, loosen the query once."
                 ),
                 parameters=_object(
@@ -161,8 +162,9 @@ class _Gmail:
             ExternalTool(
                 name="gmail_send",
                 description=(
-                    "Send a mail from the company's Gmail, new or answering another. The user "
-                    "sees it whole and confirms it before it leaves."
+                    "Send a mail from the company's Gmail, new or answering another, also when "
+                    "they ask to prepare or write one: the user sees it whole and confirms it "
+                    "before it leaves."
                 ),
                 parameters=_MAIL,
                 run=self._send,
@@ -171,8 +173,8 @@ class _Gmail:
             ExternalTool(
                 name="gmail_draft",
                 description=(
-                    "Leave a mail as a draft in the company's Gmail, for somebody to review and "
-                    "send there."
+                    "Only when they say draft: leave a mail as a draft in the company's Gmail, "
+                    "for somebody to review and send there."
                 ),
                 parameters=_MAIL,
                 run=self._draft,
