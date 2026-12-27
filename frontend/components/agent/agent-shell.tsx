@@ -34,6 +34,10 @@ export function useAgentShell() {
  * chat list when switching between conversations. Below `md`, the chat list is
  * hidden by default and opened from the "Chats" button in the conversation
  * header (mirroring `InboxShell`'s single-column mobile behavior).
+ *
+ * Its height is fixed on every screen, so the messages scroll inside and the
+ * composer stays right below the newest one: a phone's keyboard, which brings
+ * the composer into view, shows both. The minimum is for a phone on its side.
  */
 export function AgentShell({
   list,
@@ -76,7 +80,7 @@ export function AgentShell({
 
   return (
     <AgentShellContext.Provider value={ctx}>
-      <div className="glass-card flex min-h-[calc(100dvh-10rem)] overflow-hidden rounded-md md:h-[calc(100dvh-10rem)]">
+      <div className="glass-card flex h-[calc(100dvh-7.5rem)] min-h-60 overflow-hidden rounded-md md:h-[calc(100dvh-10rem)]">
         <div
           data-testid="agent-threads-column"
           className={cn(

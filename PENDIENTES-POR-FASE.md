@@ -3983,6 +3983,29 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 
 ## Pendientes sueltos (no son de una fase)
 
+- **El chat del Agente en el celular y la barra de la PC (2026-12-26, rama
+  `fix/agente-chat-celular`, sin unir a develop ni desplegar):** aparecieron en
+  la prueba de F24, pero eran de antes.
+  - **En el celular** un chat con historia abría por el principio, con la
+    tarjeta por confirmar y el cuadro para escribir abajo de todo, porque se
+    desplazaba la página y no la lista. Ahora el marco del Agente tiene alto
+    fijo también ahí (`agent-shell.tsx`): el cuadro queda siempre debajo de lo
+    último, y el teclado, que lo trae a la vista, muestra los dos.
+  - **El chat sigue lo último**, como en la Bandeja: si la lista se achica
+    (avisos, teclado, girar el teléfono, un texto de varios renglones) queda
+    abajo, salvo que hayan subido a leer. El saludo de un chat nuevo se lee
+    desde arriba.
+  - **En la PC** la barra horizontal salía del halo de la tarjeta, que ocupaba
+    28 px a cada lado cuando el margen del chat es de 16. Ahora ocupa 16 y se ve
+    igual, porque la luz es más angosta. Un enlace o un código largo dentro de
+    la tarjeta también la hacía aparecer: ahora siguen en el renglón de abajo.
+  - **Comprobado** con datos simulados, en Chromium y en el motor de Safari:
+    celular, tableta, PC y el panel del «?». Pasan las 22 pruebas del Agente.
+    Falta un celular de verdad, con su teclado.
+  - **La Bandeja tiene los dos defectos del desplazamiento, sin arreglar:** en
+    el celular y la tableta abre por el principio (su marco tiene alto fijo
+    recién desde 1024 px), y en la PC, al escribir 6 renglones, quedan tapados
+    hasta 86 px del último mensaje.
 - **Instagram se reintenta sola si la falla es pasajera (2026-12-26,
   `44b32193`; en develop, staging y CTC):** de 24 publicaciones de diciembre en
   CTC fallaron 2, las dos por algo momentáneo de Instagram, y ninguna se

@@ -337,25 +337,40 @@ export function AgentChatView({
     }
   }, [items]);
 
+  // The chat follows the newest message, unless they scrolled up to read, as
+  // in the inbox. A new chat's greeting is read from the top.
+  const isGreeting = effectiveThreadId === null && optimisticUserMessage === null;
+  // A service's question takes the place of its card, which keeps its id.
+  const isAsked = Boolean(visiblePendingAction?.approval);
+  const followNewest = useRef(true);
+  const lastScrollTop = useRef(0);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    el.scrollTop = el.scrollHeight;
-  }, [scrollTrigger]);
+    followNewest.current = !isGreeting;
+    el.scrollTop = isGreeting ? 0 : el.scrollHeight;
+  }, [scrollTrigger, isGreeting, isAsked]);
 
-  // A service's question grows the card in place, and again once its text
-  // loads: follow it, so its buttons stay in view.
-  const isAsked = Boolean(visiblePendingAction?.approval);
+  // The list also shrinks in place: the bars above it load after it, the
+  // composer grows as they write, a phone turns or opens its keyboard. And the
+  // question grows once its text loads.
   useEffect(() => {
     const el = scrollRef.current;
-    const content = el?.firstElementChild;
-    if (!isAsked || !el || !content) return;
+    if (!el) return;
     const observer = new ResizeObserver(() => {
-      el.scrollTop = el.scrollHeight;
+      if (followNewest.current) el.scrollTop = el.scrollHeight;
     });
-    observer.observe(content);
+    observer.observe(el);
+    if (isAsked && el.firstElementChild) observer.observe(el.firstElementChild);
     return () => observer.disconnect();
   }, [isAsked]);
+
+  // The composer shrinks for an instant to measure its text: the list slides
+  // up, and has its size back before the observer can tell.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el && followNewest.current) el.scrollTop = el.scrollHeight;
+  }, [draft]);
 
   async function sendContent(rawText: string) {
     const text = rawText.trim();
@@ -541,9 +556,20 @@ export function AgentChatView({
       {/* Conversation body */}
       <div
         ref={scrollRef}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          // Only moving up stops following: the list shrinking also leaves it
+          // away from the bottom.
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) {
+            followNewest.current = !isGreeting;
+          } else if (el.scrollTop < lastScrollTop.current) {
+            followNewest.current = false;
+          }
+          lastScrollTop.current = el.scrollTop;
+        }}
         className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-4"
       >
-        {effectiveThreadId === null && optimisticUserMessage === null ? (
+        {isGreeting ? (
           statusQuery.isLoading ? (
             <div className="flex flex-1 items-center justify-center p-6">
               <p className="text-sm text-fg-muted">{t("common.loading")}</p>
