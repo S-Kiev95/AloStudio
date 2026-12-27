@@ -280,7 +280,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
-| F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores está en `feat/gmail-mcp`, sin unir: falta su OK. Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
+| F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores también está en develop y staging, desde el 2026-12-27 (merge `70fa8a26`). Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -3918,9 +3918,9 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   solo Max; que también esté en Pro lo decidió el dueño el 2026-12-26 (merge
   `1d01a553`).
 - **Quién lo usa:** todo el equipo, también los operadores; lo decidió el dueño
-  el 2026-12-26 y está en `feat/gmail-mcp`, sin unir. Conectarlo y
-  desconectarlo sigue siendo de los administradores. Cada uno confirma lo que
-  pidió, y sus chats con el Agente los ve solo esa persona.
+  el 2026-12-26 (merge `70fa8a26`). Conectarlo y desconectarlo sigue siendo de
+  los administradores. Cada uno confirma lo que pidió, y sus chats con el
+  Agente los ve solo esa persona.
 - **Probado con un Google simulado:** encuentra un correo de 2023, arma la
   respuesta y no sale nada hasta confirmar, primero en nuestra tarjeta y
   después, si Google pregunta, en la suya. También decir que no, bajar de plan
@@ -3954,7 +3954,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 - La tarjeta de conectar y la ayuda avisan que en la pantalla de Google la
   casilla del permiso viene sin marcar. Sin marcarla, la conexión falla.
 
-**En `feat/gmail-mcp`, sin unir** (sin migración; hay que compilar el panel)
+**Sumado el 2026-12-27** (merge `70fa8a26`, sin migración, respaldo
+`~/backups/alostudio-antes-gmail-equipo-20261228-0041.dump`)
 - La usa todo el equipo, no solo los administradores. El aviso que se acepta al
   conectar y la ayuda ahora lo dicen, en los 7 idiomas.
 - Al pedir primero que busque y después «prepará una respuesta», a veces la IA
@@ -3994,9 +3995,9 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 
 ## Pendientes sueltos (no son de una fase)
 
-- **El chat del Agente en el celular y la barra de la PC (2026-12-26, rama
-  `fix/agente-chat-celular`, sin unir a develop ni desplegar):** aparecieron en
-  la prueba de F24, pero eran de antes.
+- **El chat del Agente en el celular y la barra de la PC (en develop y staging
+  desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
+  pero eran de antes.
   - **En el celular** un chat con historia abría por el principio, con la
     tarjeta por confirmar y el cuadro para escribir abajo de todo, porque se
     desplazaba la página y no la lista. Ahora el marco del Agente tiene alto
@@ -4012,7 +4013,10 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     la tarjeta también la hacía aparecer: ahora siguen en el renglón de abajo.
   - **Comprobado** con datos simulados, en Chromium y en el motor de Safari:
     celular, tableta, PC y el panel del «?». Pasan las 22 pruebas del Agente.
-    Falta un celular de verdad, con su teclado.
+    En el panel compilado de staging, junto con lo de F24, el chat abre en lo
+    último y se ven todos los botones, también los de la pregunta de Google, en
+    PC (1366 × 640) y en celular (375 × 667). Falta un celular de verdad, con su
+    teclado.
   - **La Bandeja tiene los dos defectos del desplazamiento, sin arreglar:** en
     el celular y la tableta abre por el principio (su marco tiene alto fijo
     recién desde 1024 px), y en la PC, al escribir 6 renglones, quedan tapados
