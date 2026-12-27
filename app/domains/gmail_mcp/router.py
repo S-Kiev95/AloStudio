@@ -1,4 +1,4 @@
-"""The company's Gmail for the Agent (F24), for administrators.
+"""Connecting the company's Gmail to the Agent (F24), for administrators.
 
 Route map, under ``/api/v1/accounts/{account_id}/gmail_mcp``:
   * ``GET``                 — available, connected, the address, its access

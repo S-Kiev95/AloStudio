@@ -280,7 +280,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
-| F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max (decisión del dueño, 2026-12-26), solo administradores. **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Falta que confirme que sea solo para administradores. Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
+| F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores está en `feat/gmail-mcp`, sin unir: falta su OK. Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -3914,9 +3914,13 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   Gmail de la empresa. Después se le pide al Agente, en modo Fast, que busque o
   conteste un correo, también los viejos que nunca pasaron por la Bandeja.
 - **Quién lo tiene:** cuentas con Pro o Max (`gmail_mcp: true` en el producto
-  de Polar) y, dentro de ellas, los administradores. En Basic la tarjeta no
-  aparece y la API lo rechaza. Empezó siendo solo Max; que también esté en Pro
-  lo decidió el dueño el 2026-12-26 (merge `1d01a553`).
+  de Polar). En Basic la tarjeta no aparece y la API lo rechaza. Empezó siendo
+  solo Max; que también esté en Pro lo decidió el dueño el 2026-12-26 (merge
+  `1d01a553`).
+- **Quién lo usa:** todo el equipo, también los operadores; lo decidió el dueño
+  el 2026-12-26 y está en `feat/gmail-mcp`, sin unir. Conectarlo y
+  desconectarlo sigue siendo de los administradores. Cada uno confirma lo que
+  pidió, y sus chats con el Agente los ve solo esa persona.
 - **Probado con un Google simulado:** encuentra un correo de 2023, arma la
   respuesta y no sale nada hasta confirmar, primero en nuestra tarjeta y
   después, si Google pregunta, en la suya. También decir que no, bajar de plan
@@ -3929,9 +3933,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 - **Probado con el Gmail del dueño (2026-12-26, en staging):** encontró un
   correo de 2024, lo leyó y armó la respuesta, y no salió hasta tocar «Mandar».
   Al escribirle a otra dirección, Google preguntó además en la misma tarjeta; a
-  la propia no pregunta. En «Demo Co» la tarjeta no aparece, y a quien no es
-  administrador el Agente no le ofrece Gmail. Los chats quedaron cifrados,
-  menos el título, que es lo primero que escribió la persona.
+  la propia no pregunta. En «Demo Co» la tarjeta no aparece. Los chats quedaron
+  cifrados, menos el título, que es lo primero que escribió la persona.
 - **Lo que gastó esa prueba:** cinco pedidos al Agente, menos de un centavo de
   dólar en OpenAI y 36 de los 5.000 pedidos de Google del día.
 - **Sin probar con un Gmail real:** guardar un borrador, las etiquetas, sacar el
@@ -3950,6 +3953,13 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   mira también el texto.
 - La tarjeta de conectar y la ayuda avisan que en la pantalla de Google la
   casilla del permiso viene sin marcar. Sin marcarla, la conexión falla.
+
+**En `feat/gmail-mcp`, sin unir** (sin migración; hay que compilar el panel)
+- La usa todo el equipo, no solo los administradores. El aviso que se acepta al
+  conectar y la ayuda ahora lo dicen, en los 7 idiomas.
+- Al pedir primero que busque y después «prepará una respuesta», a veces la IA
+  armaba un correo nuevo, fuera del hilo: 17 de 40 veces con datos inventados.
+  Ahora tiene que decir siempre a cuál contesta, y en 40 de 40 fue al hilo.
 
 **Cómo quedó armada en staging**
 1. En el Polar de prueba, `gmail_mcp` está prendido solo en Max. En Pro
@@ -3971,7 +3981,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 **Para tener en cuenta**
 - Lo que la IA lee sobre cada herramienta (`app/domains/gmail_mcp/tools.py`) se
   midió con `gpt-6-luna`. Si se cambia, hay que medir de nuevo: con otra frase
-  parecida, «prepará un correo» terminaba siempre en un borrador.
+  parecida, «prepará un correo» terminaba siempre en un borrador. A qué correo
+  contesta es obligatorio a propósito: pedírselo con palabras no alcanzó.
 - Si después de desplegar se vuelve al código anterior, los chats nuevos del
   Agente no se pueden abrir, porque ahora se guardan cifrados. No se pierden:
   se leen otra vez con el código nuevo.

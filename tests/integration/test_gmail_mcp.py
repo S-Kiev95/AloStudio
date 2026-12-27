@@ -385,28 +385,47 @@ async def test_what_keeps_it_from_connecting(client, db_session, google):
     assert (await client.get(_url(account_id), headers=h)).json()["email"] == MAILBOX
 
 
-async def test_only_administrators_with_the_plan_have_it(
+async def test_an_agent_uses_it_but_doesnt_connect_it(client, db_session, google, openai):
+    owner, h = await _seed(db_session, "-gm-agent")
+    account_id = owner.account.id
+    agent_h = await _seed_agent(db_session, account_id, "-gm-agent")
+    assert (await _connect(client, google, account_id, h)).status_code == 200
+    for r in (
+        await client.get(_url(account_id), headers=agent_h),
+        await client.get(f"{_url(account_id)}/authorize_url", headers=agent_h),
+        await client.post(_url(account_id), json={"code": "x", "state": "x"}, headers=agent_h),
+        await client.delete(_url(account_id), headers=agent_h),
+    ):
+        assert r.status_code == 401
+
+    google.asks = set()
+    mail = {"to": [MARTA], "subject": "Toldo", "body": "Lo confirmamos."}
+    openai.queue(
+        call("gmail_search", {"query": "toldo"}, "c1"),
+        call("gmail_send", {**mail, "reply_to_message_id": ""}, "c2"),
+        say("Salió."),
+    )
+    chat = await _ask(client, account_id, agent_h, "Buscá el toldo en Gmail y confirmale a Marta")
+    offered = {t["function"]["name"]: t["function"] for t in openai.requests[0]["tools"]}
+    assert offered.keys() >= GMAIL_TOOLS
+    # Optional, the model forgot it and the answer left as a new mail.
+    assert "reply_to_message_id" in offered["gmail_send"]["parameters"]["required"]
+    assert _told(openai)["threads"][0]["thread_id"] == "t-toldo"
+    # It waits for whoever asked: the chat is theirs, not the administrator's.
+    assert chat["pending_action"]["tool"] == "gmail_send" and google.sent == []
+    action = f"{chat['id']}/actions/{chat['pending_action']['id']}/confirm"
+    r = await client.post(f"/api/v1/accounts/{account_id}/agent/threads/{action}", headers=h)
+    assert r.status_code == 404 and google.sent == []
+    await _decide(client, account_id, agent_h, chat, "confirm")
+    assert google.sent == [mail]
+
+
+async def test_only_the_plans_that_include_it_have_it(
     client, db_session, google, openai, monkeypatch
 ):
     owner, h = await _seed(db_session, "-gm-plan")
     account_id = owner.account.id
-    agent_h = await _seed_agent(db_session, account_id, "-gm-plan")
     assert (await _connect(client, google, account_id, h)).status_code == 200
-
-    # An agent of the account: neither the screen nor the tools.
-    for r in (
-        await client.get(_url(account_id), headers=agent_h),
-        await client.get(f"{_url(account_id)}/authorize_url", headers=agent_h),
-        await client.delete(_url(account_id), headers=agent_h),
-    ):
-        assert r.status_code == 401
-    openai.queue(call("gmail_search", {"query": "toldo"}, "c1"), say("No puedo ver el correo."))
-    await _ask(client, account_id, agent_h, "Buscá el toldo en Gmail")
-    assert not GMAIL_TOOLS & set(_tool_names(openai.requests[0]))
-    assert MAILBOX not in openai.requests[0]["messages"][0]["content"]
-    assert "no está disponible" in _told(openai)["error"]
-
-    # On the installation that sells plans, only the ones that include it.
     monkeypatch.setattr(get_settings(), "multitenant", True)
     for features, included in (
         ({"plan": "pro"}, False),  # subscribed before Pro had it
@@ -820,7 +839,7 @@ async def test_access_taken_away_in_google(client, db_session, google, openai):
     openai.queue(say("Hay que volver a conectarlo."))
     await _ask(client, account_id, h, "¿Y ahora?")
     assert not GMAIL_TOOLS & set(_tool_names(openai.requests[-1]))
-    assert "vuelvan a conectar" in openai.requests[-1]["messages"][0]["content"]
+    assert "tiene que volver a conectarlo" in openai.requests[-1]["messages"][0]["content"]
 
     # Connecting it again finds the chats where they were.
     google.revoked_grant = False
