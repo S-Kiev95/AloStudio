@@ -25,7 +25,9 @@ from app.domains.calls.models import (
     CallInboxSettings,
 )
 from app.domains.conversations.models import MESSAGE_TYPE_OUTGOING, Conversation, Message
+from app.domains.installation.registry import SPECS_BY_NAME
 from app.domains.usage.ai import ai_provider
+from app.domains.usage.limits import ai_month_spend
 from app.domains.usage.models import UsageRecord
 from tests.integration import test_whatsapp_calls as calls_tests
 from tests.integration.test_whatsapp_calls import (
@@ -600,7 +602,33 @@ def test_gemini_4_live_costs_the_same_as_3_8():
         "output_audio_tokens": 800,
     }
     assert voice.cost_of("models/gemini-4-live", usage) == voice.cost_of("gemini-3.8-live", usage)
-    assert voice.cost_of("gemini-4-live", usage) is not None
+
+
+def test_the_models_on_offer_have_a_price():
+    """What Ajustes → Instalación says of any other it is given."""
+    for model in SPECS_BY_NAME["VOICE_AI_MODEL"].options:
+        assert voice.provider_of(model) == voice.META or model in voice._PRICES
+
+
+@pytest.mark.parametrize("model", ["gemini-9-live", "models/gemini-4-live-translate"])
+async def test_a_model_without_a_price_spends_at_the_highest(
+    db_session, seeded, voice_ready, queued, caplog, model
+):
+    """One set in the environment: its calls were free, and without a limit."""
+    await _answered(db_session, seeded)
+    usage = {
+        "input_tokens": 2_000_000,
+        "output_tokens": 2_000_000,
+        "input_audio_tokens": 1_000_000,
+        "output_audio_tokens": 1_000_000,
+    }
+    await voice.ai_call_over(
+        db_session, provider_call_id="wacid.ABC", model=model, usage=usage, segments=[]
+    )
+    spent = await ai_month_spend(db_session, seeded["account"].id)
+    assert spent == max(voice.cost_of(known, usage) for known in voice._PRICES) > 0
+    # Once a call, not once each time the call asks what it costs.
+    assert caplog.text.count("calls.voice.no_price") == 1
 
 
 async def test_the_product_list_says_the_documents_have_more(

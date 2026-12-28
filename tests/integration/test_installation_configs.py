@@ -169,6 +169,29 @@ async def test_the_voice_model_is_picked_from_a_list(client, db_session):
     assert settings.meta_ai_api_key == "LLM|1|clave"
 
 
+async def test_a_model_without_a_price_is_refused(client, db_session):
+    """Its use would take no credits. The message says which ones work."""
+    _owner, headers = await _seed(db_session, "-model", super_admin=True)
+    url = f"{CONFIGS}/OPENAI_AGENT_MODEL"
+    resp = await client.put(url, headers=headers, json={"value": "gpt-5.5"})
+    assert resp.status_code == 200, resp.text
+    offered = resp.json()["options"]
+    assert {"gpt-6-luna", "gpt-5.5", "gpt-5.4-mini"} <= set(offered)
+
+    # The last one has a price, but it doesn't chat.
+    for model in ("gpt-9", "gpt-5.5-pro", "", "text-embedding-3-small"):
+        resp = await client.put(url, headers=headers, json={"value": model})
+        assert resp.status_code == 422, model
+        message = resp.json()["message"]
+        assert f"«{model}»" in message and ", ".join(offered) in message
+    assert get_settings().openai_agent_model == "gpt-5.5"
+
+    resp = await client.put(
+        f"{CONFIGS}/VOICE_AI_MODEL", headers=headers, json={"value": "gemini-9-live"}
+    )
+    assert resp.status_code == 422
+
+
 async def test_a_port_is_stored_as_a_number(client, db_session):
     _owner, headers = await _seed(db_session, "-port", super_admin=True)
     resp = await client.put(f"{CONFIGS}/SMTP_PORT", headers=headers, json={"value": " 465 "})

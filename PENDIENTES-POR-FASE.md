@@ -678,6 +678,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   créditos (CTC sigue en dólares, sin planes) y una llamada con la IA se corta
   antes de pasarse del saldo. Detalle en `PLAN.multitenant.md`. Al pasar a
   Polar producción, crear los productos con el catálogo nuevo.
+- **Un modelo de IA sin precio ya no sale gratis (2026-12-28, rama
+  `fix/modelos-sin-precio`):** con uno que no estaba en nuestra lista, la cuenta
+  no gastaba créditos y no llegaba nunca a su límite. Detalle en F6.
 - **Precios nuevos (dueño, 2026-12-23):** Basic USD 30, Pro USD 60 y Max
   USD 120 por mes. La prueba, los créditos y lo demás de cada plan no cambian.
 - **Compra de prueba con los precios nuevos (2026-12-23):** hecha por el dueño
@@ -1356,6 +1359,40 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
 
 ## F6. Gastos por uso
 
+- **Un modelo de IA sin precio ya no sale gratis (2026-12-28, rama
+  `fix/modelos-sin-precio`, sin migración):** el que no estaba en la lista de
+  precios quedaba sin costo: no gastaba créditos, no llegaba al tope y una llamada
+  de voz no se cortaba nunca por saldo. Pasaba con gpt-5.5, que Instalación
+  sugería. Los gratuitos y el local siguen en 0.
+  - **Chat** (`usage/ai.py`, código del agente A): gpt-5.5 ya tiene precio (USD 5
+    de entrada, 0,50 en caché y 30 de salida por millón). «Modelo del agente», en
+    Instalación, ahora es una lista con los modelos que tienen precio; la API
+    rechaza los demás y dice cuáles sirven. Para ofrecer otro alcanza con sumar
+    su precio a `PRICES_USD_PER_MILLION`.
+  - **Voz** (`calls/voice.py` y `voice/bot.py`, código del agente B): un modelo de
+    Gemini sin precio también se cobra, y el control de saldo sigue andando.
+  - **Si igual llega uno sin precio** (puesto en el `.env`), se cobra al más alto
+    de la lista y queda un aviso: `usage.ai.no_price`, que sale en el informe del
+    Guardián, o `calls.voice.no_price`, solo en `voice.log`. Ese precio puede
+    quedar corto: gpt-5.5-pro cuesta seis veces el más alto de la lista.
+  - **El nombre tiene que ser el de la lista.** En el chat también vale con fecha
+    (`gpt-4o-2024-08-06`), que es como contesta OpenAI. Uno parecido es otro
+    modelo, con otro precio.
+  - **Comprobado** en el panel local, con un OpenAI de mentira: con un modelo sin
+    precio, el Agente gastó créditos y, al pasar los 4.000 del plan Basic, la IA
+    se frenó. Sin probar: gpt-5.5 con la API real y una llamada real con un Gemini
+    sin precio.
+  - **Antes de elegir gpt-5.5, probarlo con el agente real.** Cuesta 50 veces la
+    entrada y 60 veces la salida de gpt-6-luna, y la web promete «menos de 1
+    crédito» por respuesta. Además razona antes de contestar, que se paga como
+    salida: `core/llm.py` solo lo apaga en los gpt-6.
+  - **Falta:** Luna cobra 1,25 veces la entrada que escribe en su caché
+    (`cache_write_tokens`) y la contamos a precio normal.
+  - **Falta:** sin créditos, el Agente del panel dice «El agente no respondió.
+    Probá de nuevo en un momento», como si fuera una falla pasajera (`_run_model`,
+    en `agent/service.py`; es de antes). La Ayuda, el redactor y el diseño de
+    correos sí avisan que se llegó al tope.
+
 - **Para el agente A (2026-12-01, Carbon + Claude, rama `feat/gastos-sidebar`):**
   Gastos pasó a la barra lateral (`/accounts/{id}/costs`, ícono de moneda) con
   desglose por plantilla, tipo de cobro, uso, proveedor/modelo, día y mes
@@ -1379,7 +1416,8 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     que Meta reportó en el mes para esa categoría (estimado).
   - **IA:** cada llamada a OpenAI con sus tokens y costo estimado con los
     precios públicos (tabla en `app/domains/usage/ai.py`, revisada el
-    2026-11-14: gpt-5.4-mini, gpt-4o, text-embedding-3-small). Se registra
+    2026-12-24: gpt-6-luna, gpt-5.5, gpt-5.4-mini, gpt-4o y
+    text-embedding-3-small). Se registra
     lo que pasa por `app/core/llm.py` dentro de `ai_usage(...)`: agente,
     respuestas automáticas de Instagram y Help Center. Gemma es local (no
     cuesta).
@@ -4012,13 +4050,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 
 ## Pendientes sueltos (no son de una fase)
 
-- **Dos arreglos a medias (2026-12-24):** las sesiones que los hacían se
-  cortaron por el límite de uso. Las dos fallas siguen en develop (visto el
-  2026-12-28).
-  - **Un modelo de OpenAI sin precio no gasta créditos.** Pasa con gpt-5.5, que
-    Instalación sugiere en «Modelo del agente». El arreglo está en la rama
-    `fix/modelos-sin-precio` (`3b648825`, solo en la PC del dueño); falta
-    terminar de comprobarlo y unirlo.
+- **Un arreglo a medias (2026-12-24):** la sesión que lo hacía se cortó por el
+  límite de uso. La falla sigue en develop (visto el 2026-12-28).
   - **Una respuesta por correo puede quedar fuera del hilo.** Con un
     `Message-ID` largo, Python codifica `In-Reply-To` y `References`
     (`EmailMessage` en `email/mailer.py`). Todavía sin código.

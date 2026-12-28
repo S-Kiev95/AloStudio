@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from app.domains.usage.ai import CHAT_MODELS
+
 
 @dataclass(frozen=True, slots=True)
 class ConfigSpec:
@@ -36,7 +38,8 @@ class ConfigSpec:
     """The publishing network it belongs to (``tiktok``…): the dashboard
     shows one network's settings at a time."""
     options: tuple[str, ...] = ()
-    """The values the dashboard offers in a list instead of a text box."""
+    """The only values it takes, which the dashboard offers in a list instead
+    of a text box: the AI models whose price we know."""
 
 
 META_GROUP = "Meta (Facebook e Instagram)"
@@ -456,6 +459,7 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
             "gpt-6-luna (el más barato), gpt-5.4-mini o gpt-5.5 (más capaz)."
         ),
         group=AI_GROUP,
+        options=CHAT_MODELS,
     ),
     ConfigSpec(
         name="LOCAL_LLM_URL",

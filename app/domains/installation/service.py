@@ -154,6 +154,16 @@ async def set_value(
         )
 
     coerced = _coerce(spec, value)
+    if spec.options and coerced not in spec.options:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    f"«{coerced}» no está entre los modelos con precio cargado, así que "
+                    f"no se guardó. Elegí uno de estos: {', '.join(spec.options)}."
+                )
+            },
+        )
     if row is None:
         row = InstallationConfig(
             name=name, serialized_value={"value": coerced}, locked=False

@@ -15,6 +15,7 @@ from sqlmodel import select
 
 from app.core import llm
 from app.core.auth.devise_token_auth import create_new_auth_token
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.campaigns.models import CAMPAIGN_TYPE_ONE_OFF, Campaign
@@ -25,7 +26,7 @@ from app.domains.conversations.service import ConversationBuilderParams, create_
 from app.domains.inboxes.models import WHATSAPP_PROVIDER_CLOUD, WhatsappChannel
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
-from app.domains.usage.ai import ai_usage, cost_of
+from app.domains.usage.ai import PRICES_USD_PER_MILLION, ai_usage, cost_of
 from app.domains.usage.models import KIND_AI, KIND_WHATSAPP, UsageRecord
 from app.domains.whatsapp.incoming_cloud import process_cloud_webhook
 from app.main import app
@@ -86,7 +87,7 @@ async def _seed(db_session, suffix: str):
     return owner, result.inbox, channel, headers.as_response_headers()
 
 
-def test_ai_cost_from_tokens():
+def test_ai_cost_from_tokens(caplog):
     # 800 fresh + 200 cached input, 500 output on gpt-5.4-mini.
     assert cost_of("gpt-5.4-mini", input_tokens=1000, cached_tokens=200, output_tokens=500) == (
         Decimal("0.002865")
@@ -94,7 +95,20 @@ def test_ai_cost_from_tokens():
     assert cost_of("gpt-4o-2024-08-06", input_tokens=1_000_000, cached_tokens=0, output_tokens=0) == (
         Decimal("2.500000")
     )
-    assert cost_of("modelo-raro", input_tokens=10, cached_tokens=0, output_tokens=10) is None
+    # A million fresh, a million cached and a million written.
+    assert cost_of(
+        "gpt-5.5-2026-04-23", input_tokens=2_000_000, cached_tokens=1_000_000, output_tokens=1_000_000
+    ) == Decimal("35.5")
+    assert not caplog.records
+
+
+@pytest.mark.parametrize("model", ["modelo-raro", "gpt-5.5-pro", "gpt-4o-mini", ""])
+def test_a_model_without_a_price_costs_the_highest(caplog, model):
+    """Not free, nor at the price of the one its name starts with."""
+    usage = {"input_tokens": 2_000_000, "cached_tokens": 1_000_000, "output_tokens": 1_000_000}
+    cost = cost_of(model, **usage)
+    assert "usage.ai.no_price" in caplog.text and f"model={model} " in caplog.text
+    assert cost >= max(cost_of(known, **usage) for known in PRICES_USD_PER_MILLION)
 
 
 async def test_ai_calls_are_recorded_inside_a_scope_only(db_session):
@@ -126,6 +140,77 @@ async def test_ai_calls_are_recorded_inside_a_scope_only(db_session):
     assert len(rows) == 1
     assert rows[0].category == "agent"
     assert rows[0].cost == Decimal("0.002865")
+
+
+# A million fresh, a million cached and a million written, as each API says it.
+# The agent almost always has tools, and with them it goes by the second one.
+@pytest.mark.parametrize(
+    ("path", "tools", "answer"),
+    [
+        (
+            "chat/completions",
+            None,
+            {
+                "choices": [{"message": {"role": "assistant", "content": "hola"}}],
+                "usage": {
+                    "prompt_tokens": 2_000_000,
+                    "prompt_tokens_details": {"cached_tokens": 1_000_000},
+                    "completion_tokens": 1_000_000,
+                },
+            },
+        ),
+        (
+            "responses",
+            [{"type": "function", "function": {"name": "x", "parameters": {"type": "object"}}}],
+            {
+                "output": [
+                    {"type": "message", "content": [{"type": "output_text", "text": "hola"}]}
+                ],
+                "usage": {
+                    "input_tokens": 2_000_000,
+                    "input_tokens_details": {"cached_tokens": 1_000_000},
+                    "output_tokens": 1_000_000,
+                },
+            },
+        ),
+    ],
+    ids=["plain", "tools"],
+)
+@pytest.mark.parametrize(
+    ("configured", "reported", "recorded", "cost"),
+    [
+        # Neither has a price: the highest one, instead of a use for free.
+        ("gpt-9", "gpt-9-2027-01-01", "gpt-9", "36.25"),
+        # OpenAI answers with a name we don't know: what we asked for has a price.
+        ("gpt-6-luna", "gpt-6-luna-next", "gpt-6-luna", "0.61"),
+    ],
+)
+async def test_every_model_spends_and_stops_at_the_cap(
+    db_session, monkeypatch, configured, reported, recorded, cost, path, tools, answer
+):
+    from app.domains.usage.limits import ai_month_spend, set_limit
+
+    owner, _, _, _ = await _seed(db_session, "-noprice")
+    monkeypatch.setattr(get_settings(), "openai_agent_model", configured)
+    ask = {"messages": [{"role": "user", "content": "x"}], "tools": tools}
+    with (
+        respx.mock(assert_all_called=False) as mock,
+        ai_usage(db_session, owner.account.id, "agent"),
+    ):
+        route = mock.post(f"https://api.openai.com/v1/{path}").mock(
+            return_value=httpx.Response(200, json={"model": reported, **answer})
+        )
+        await llm.chat_completion(**ask)
+        await db_session.flush()
+        assert await ai_month_spend(db_session, owner.account.id) == Decimal(cost)
+        await set_limit(db_session, owner.account.id, "ai", 0.1)
+        with pytest.raises(llm.LlmError, match="cap reached"):
+            await llm.chat_completion(**ask)
+    assert route.call_count == 1
+    row = (
+        await db_session.exec(select(UsageRecord).where(UsageRecord.account_id == owner.account.id))
+    ).one()
+    assert (row.model, row.pricing_type) == (recorded, "openai")
 
 
 async def test_status_pricing_is_kept_once_per_message(db_session):

@@ -278,11 +278,12 @@ async def _check_budget() -> None:
 def _record(model: str, data: Any) -> None:
     """Spend tracking (F6): the response's ``usage`` goes to the account
     scope the caller opened, if any. The model OpenAI reports wins over the
-    configured alias."""
-    from app.domains.usage.ai import record_ai_call
+    configured alias, unless only the alias has a price."""
+    from app.domains.usage.ai import price_of, record_ai_call
 
     if isinstance(data, dict):
-        record_ai_call(str(data.get("model") or model), data.get("usage"))
+        reported = str(data.get("model") or model)
+        record_ai_call(reported if price_of(reported) else model, data.get("usage"))
 
 
 def _error_message(resp: httpx.Response) -> str:

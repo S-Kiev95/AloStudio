@@ -25,8 +25,11 @@ from google.genai.types import (
     LiveServerContent,
     LiveServerMessage,
     LiveServerSessionResumptionUpdate,
+    MediaModality,
+    ModalityTokenCount,
     Part,
     Transcription,
+    UsageMetadata,
 )
 from websockets.exceptions import ConnectionClosedError
 
@@ -46,16 +49,20 @@ class Gemini:
         self._out: asyncio.Queue[LiveServerMessage | Exception] = asyncio.Queue()
         self._dropped = False
 
-    async def _put(self, **content: Any) -> None:
-        await self._out.put(LiveServerMessage(server_content=LiveServerContent(**content)))
+    async def _put(self, usage: UsageMetadata | None = None, **content: Any) -> None:
+        await self._out.put(
+            LiveServerMessage(server_content=LiveServerContent(**content), usage_metadata=usage)
+        )
 
-    async def says(self, text: str, *, finish: bool = True) -> None:
+    async def says(self, text: str, *, finish: bool = True, audio_tokens: int = 0) -> None:
         tone = np.sin(2 * np.pi * 500 * np.arange(12000) / 24000) * 8000
         audio = Blob(data=tone.astype(np.int16).tobytes(), mime_type="audio/pcm;rate=24000")
         await self._put(model_turn=Content(role="model", parts=[Part(inline_data=audio)]))
         await self._put(output_transcription=Transcription(text=text))
         if finish:
-            await self._put(turn_complete=True)
+            heard = [ModalityTokenCount(modality=MediaModality.AUDIO, token_count=audio_tokens)]
+            usage = UsageMetadata(response_token_count=audio_tokens, response_tokens_details=heard)
+            await self._put(usage, turn_complete=True)
         await asyncio.sleep(1.1)
 
     async def resumable(self, handle: str) -> None:
@@ -98,7 +105,13 @@ class Line:
         self.over = asyncio.Event()
         self.failure: BaseException | None = None
 
-    async def ring(self, monkeypatch: pytest.MonkeyPatch, *scripts: Script, **spec: Any) -> None:
+    async def ring(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        *scripts: Script,
+        model: str = "gemini-4-live",
+        **spec: Any,
+    ) -> None:
         line = self
         todo = list(scripts)
 
@@ -141,7 +154,7 @@ class Line:
             instructions="Sos el asistente.",
             opening="Hola, soy el asistente.",
             voice="Kore",
-            model="gemini-4-live",
+            model=model,
             on_done=self.over.set,
             web=True,
             **spec,
@@ -230,6 +243,19 @@ async def test_a_web_call_the_ai_cannot_take_stays_with_the_ai(line: Line, monke
     # In writing the same AI still answers: nobody has to take the chat.
     assert "ai_handoff" not in names
     assert time.monotonic() - began < 15
+
+
+async def test_a_model_without_a_price_ends_with_the_accounts_ai_money(line: Line, monkeypatch):
+    monkeypatch.setattr(bot, "WRAP_UP_SECONDS", 1.0)
+
+    async def first(gemini: Gemini) -> None:
+        await asyncio.sleep(1.5)
+        # USD 0.12, with 0.13 left.
+        await gemini.says("Hola, soy el asistente.", audio_tokens=10_000)
+
+    # Nothing else hangs up this call.
+    await line.ring(monkeypatch, first, model="gemini-9-live", max_usd=0.13)
+    assert "ai_hangup" in line.backend.names()
 
 
 async def test_a_forgotten_request_reaches_the_team_and_the_crm(line: Line, monkeypatch):
