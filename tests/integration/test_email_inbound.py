@@ -626,3 +626,25 @@ async def test_a_reply_reaches_the_panel_like_a_new_mail_does(db_session, poll):
     # What the live notice is titled with.
     assert data["sender"]["name"] == "Ana"
     assert data["conversation"]["unread_count"] == 2
+
+
+async def test_mails_whose_identifiers_start_alike_all_arrive(db_session, poll):
+    """Both read ``<aviso``: the second was taken for a repeat of the first
+    and never saved."""
+    await _seed_email_inbox(db_session, suffix="-alike")
+    await _arrives("Subject: Aviso 1", "Message-ID: <aviso:1:x@example.org>", body="Uno")
+    await _arrives("Subject: Aviso 2", "Message-ID: <aviso:2:y@example.org>", body="Dos")
+    messages = [data for event, data in await poll() if event == "message.created"]
+    assert [m["source_id"] for m in messages] == [
+        "aviso:1:x@example.org",
+        "aviso:2:y@example.org",
+    ]
+
+    await _arrives(
+        "Subject: Re: Aviso 2",
+        "Message-ID: <sigue@example.org>",
+        "References: <aviso:2:y@example.org>",
+        body="Sigue",
+    )
+    ((_, follow_up),) = await poll()
+    assert follow_up["conversation_id"] == messages[1]["conversation_id"]

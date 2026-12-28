@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from email.message import EmailMessage
 
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -58,6 +59,24 @@ def extract_message_ids(header_value: str | None) -> list[str]:
         if "@" in mid and mid not in out:
             out.append(mid)
     return out
+
+
+def own_message_id(mail: EmailMessage) -> str | None:
+    """The mail's own identifier, whole, as a later ``References`` names it.
+
+    Taken from the raw header and read the way ``References`` is.
+    ``mail["Message-ID"]`` won't do: Python takes that header apart and stops
+    at a «:», a second «@» or a line break. Two notices, ``<aviso:1:x@…>``
+    and ``<aviso:2:y@…>``, both read ``<aviso``, and the second was dropped
+    as a repeat of the first.
+    """
+    raw = next((v for name, v in mail.raw_items() if name.lower() == "message-id"), None)
+    if raw is None:
+        return None
+    value = mail.policy.header_fetch_parse("References", raw)
+    ids = extract_message_ids(value)
+    # Without an «@» no reply can be matched to it, but it still tells a repeat.
+    return ids[0] if ids else "".join(value.split()).strip("<>") or None
 
 
 @dataclass(slots=True)
@@ -127,4 +146,5 @@ __all__ = [
     "ThreadingHeaders",
     "extract_message_ids",
     "find_conversation_by_thread",
+    "own_message_id",
 ]

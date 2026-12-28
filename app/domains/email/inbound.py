@@ -57,6 +57,7 @@ from app.domains.email.threading import (
     ThreadingHeaders,
     extract_message_ids,
     find_conversation_by_thread,
+    own_message_id,
 )
 from app.domains.inboxes.models import EmailChannel, Inbox
 
@@ -233,8 +234,7 @@ async def process_inbound_email(
     # Idempotency: if we've already ingested this Message-ID skip it.
     # Chatwoot relies on the same check via
     # ``Message.find_by(source_id: ...)``.
-    raw_mid = mail.get("Message-ID")
-    bare_mid = _strip_brackets(raw_mid)
+    bare_mid = own_message_id(mail)
     if bare_mid:
         already = (
             await session.exec(
@@ -265,7 +265,7 @@ async def process_inbound_email(
     headers = ThreadingHeaders(
         in_reply_to=mail.get("In-Reply-To"),
         references=mail.get("References"),
-        message_id=raw_mid,
+        message_id=bare_mid,
     )
     conversation = await find_conversation_by_thread(
         session, account_id=channel.account_id, headers=headers
