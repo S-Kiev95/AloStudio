@@ -41,7 +41,9 @@ PRICES_USD_PER_MILLION: dict[str, tuple[Decimal, Decimal, Decimal]] = {
 }
 PRICES_CHECKED_ON = "2026-12-24"
 # The highest of each column, for a model that isn't in the table.
-_HIGHEST = tuple(max(column) for column in zip(*PRICES_USD_PER_MILLION.values(), strict=True))
+_HIGHEST: tuple[Decimal, ...] = tuple(
+    max(column) for column in zip(*PRICES_USD_PER_MILLION.values(), strict=True)
+)
 # The ones that chat: an embedding writes nothing, so its output has no price.
 CHAT_MODELS = tuple(name for name, (_, _, out) in PRICES_USD_PER_MILLION.items() if out)
 # A dated snapshot (``gpt-4o-2024-08-06``) bills like its family. Any other

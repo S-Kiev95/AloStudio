@@ -131,7 +131,7 @@ _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
 # The highest of each column, for a Gemini model that isn't in the table. Not
 # the price of the one its name starts with: ``gemini-4-live-translate`` costs
 # almost twice ``gemini-4-live``.
-_HIGHEST = tuple(max(column) for column in zip(*_PRICES.values(), strict=True))
+_HIGHEST: tuple[Decimal, ...] = tuple(max(column) for column in zip(*_PRICES.values(), strict=True))
 # Muse's list prices, read on 2026-12-21 at https://dev.meta.ai/docs: USD per
 # minute connected, silence included, and per 1M tokens (in, out) of the
 # model that runs its tools. Ember is the fast and cheap one; Spark
@@ -1487,8 +1487,8 @@ async def ai_call_over(
                 audio_secs = max(1, round(audio_tokens / 25))
         name = model.removeprefix("models/")
         if provider_of(name) == GEMINI and name not in _PRICES:
-            # ``error=`` is what the Guardian's daily report looks for.
-            log.warning("calls.voice.no_price model=%s error=charged at the highest price", name)
+            # Said here and not in ``cost_of``, which a call asks every second.
+            log.warning("calls.voice.no_price model=%s charged at the highest price", name)
         session.add(
             UsageRecord(
                 account_id=call.account_id,
