@@ -39,6 +39,7 @@ a day.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import tempfile
 from collections.abc import AsyncIterator
@@ -50,7 +51,9 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.outbound import guarded_client
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     ChannelConnectionError,
     CommentsResult,
     ConnectedAccount,
@@ -96,6 +99,8 @@ PRIVACY_STATUSES = ("public", "unlisted", "private")
 VIDEO_MAX_BYTES = 2 * 1024**3
 CHUNK = 1024 * 1024
 ACCESS_MARGIN = timedelta(minutes=5)
+# Seconds before each question about an upload that was cut.
+UPLOAD_CHECKS = (2.0, 10.0, 30.0)
 
 _RECONNECT_MESSAGE = "El acceso a YouTube venció o se revocó. Volvé a conectar el canal."
 _MISSING_CHANNEL = "El canal de YouTube no está conectado."
@@ -443,7 +448,8 @@ class YouTubeAdapter(PublishingAdapter):
         try:
             token = await self._access_token(session, channel)
             headers = {"Authorization": f"Bearer {token}"}
-            async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, write=600.0)) as client:
+            # Guarded: the video's link can be one somebody typed.
+            async with guarded_client(timeout=httpx.Timeout(60.0, write=600.0)) as client:
                 with tempfile.TemporaryFile() as file:
                     size, mime = await self._download(client, str(video.get("url") or ""), file)
                     resp = await client.post(
@@ -463,11 +469,17 @@ class YouTubeAdapter(PublishingAdapter):
                     if not location:
                         raise _YouTubeError("YouTube no devolvió dónde subir el video.")
                     file.seek(0)
-                    resp = await client.put(
-                        location,
-                        headers={**headers, "Content-Length": str(size), "Content-Type": mime},
-                        content=_chunks(file),
-                    )
+                    try:
+                        resp = await client.put(
+                            location,
+                            headers={**headers, "Content-Length": str(size), "Content-Type": mime},
+                            content=_chunks(file),
+                        )
+                        cut = resp.status_code >= 500
+                    except MAYBE_SENT:
+                        cut = True
+                    if cut:
+                        resp = await self._after_a_cut(client, location, headers, size)
                     error = _error_of(resp)
                     if error is not None:
                         raise error
@@ -498,6 +510,35 @@ class YouTubeAdapter(PublishingAdapter):
             external_id=str(video_id),
             permalink=f"https://www.youtube.com/watch?v={video_id}",
             extra={"warnings": warnings} if warnings else {},
+        )
+
+    @staticmethod
+    async def _after_a_cut(
+        client: httpx.AsyncClient, location: str, headers: dict[str, str], size: int
+    ) -> httpx.Response:
+        """Ask the upload what YouTube got of the video: sending it again
+        without knowing could publish it twice. Returns the answer with the
+        video when it is up."""
+        for wait in UPLOAD_CHECKS:
+            await asyncio.sleep(wait)
+            try:
+                resp = await client.put(
+                    location,
+                    headers={**headers, "Content-Length": "0", "Content-Range": f"bytes */{size}"},
+                )
+            except httpx.TransportError:
+                continue
+            if resp.is_success:
+                return resp
+            if resp.status_code == 308 and resp.headers.get("range") != f"bytes=0-{size - 1}":
+                raise _YouTubeError(
+                    "Se cortó la subida del video a YouTube; se reintenta más tarde.",
+                    code="upload_cut",
+                    retryable=True,
+                )
+        raise _YouTubeError(
+            "YouTube no confirmó el video; revisá el canal antes de reintentar.",
+            code="publish_timeout",
         )
 
     async def _finish_video(

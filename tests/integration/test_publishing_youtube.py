@@ -23,6 +23,7 @@ from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.conversations import models as _conversations  # noqa: F401
 from app.domains.publishing import connections
 from app.domains.publishing import service as svc
+from app.domains.publishing.adapters import youtube
 from app.domains.publishing.adapters.youtube import YouTubeAdapter
 from app.domains.publishing.models import PublishingChannel
 from app.domains.teams import models as _teams  # noqa: F401
@@ -234,6 +235,32 @@ async def test_uploads_the_video_with_the_choices(db_session):
     assert body["snippet"]["description"] == "Descripción"
     assert body["status"] == {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False}
     assert put.calls[0].request.content == CLIP
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("name", "answer", "ok", "retryable"),
+    [
+        ("up", httpx.Response(200, json={"id": "VID1"}), True, False),
+        ("part", httpx.Response(308, headers={"range": "bytes=0-99"}), False, True),
+        ("unknown", httpx.Response(404), False, False),
+    ],
+)
+async def test_a_cut_upload_asks_what_arrived(
+    db_session, monkeypatch, name, answer, ok, retryable
+):
+    monkeypatch.setattr(youtube, "UPLOAD_CHECKS", (0.0,))
+    owner = await _seed(db_session, f"-cut-{name}")
+    channel = await _channel(db_session, owner.account)
+    publication, target = await _target(db_session, owner.account, channel)
+    start, put = _mock_upload()
+    put.mock(side_effect=[httpx.ReadError("cut"), answer])
+
+    result = await YouTubeAdapter().publish(db_session, publication, target)
+
+    assert (result.ok, result.retryable) == (ok, retryable), result.error_message
+    assert start.call_count == 1
+    assert put.calls.last.request.headers["Content-Range"] == f"bytes */{len(CLIP)}"
 
 
 @respx.mock

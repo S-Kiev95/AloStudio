@@ -96,6 +96,7 @@ from app.domains.inboxes.service import (
     InboxBuilderParams,
     add_members,
     list_member_ids,
+    meta_ids_not_typed,
     remove_members,
     reset_api_channel_secret,
     update_inbox,
@@ -162,18 +163,7 @@ async def create_inbox(
     Chatwoot returns 200 (not 201) on create — we match exactly.
     """
     if get_settings().multitenant and payload.channel.type in _META_CHANNEL_TYPES:
-        # Ids typed into a form prove nothing: another business's number or
-        # Instagram would route its customers' messages here. Embedded
-        # Signup and the OAuth flows take them from Meta instead.
-        raise ChatwootHTTPException(
-            status_code=422,
-            detail={
-                "message": (
-                    "En esta instalación WhatsApp, Instagram y Facebook se "
-                    "conectan con el botón de Meta, no cargando los datos a mano."
-                )
-            },
-        )
+        raise meta_ids_not_typed()
     assert ctx.account.id is not None
     if not await plan_allows_inbox_channel(session, ctx.account.id, payload.channel.type):
         raise plan_upgrade_required()

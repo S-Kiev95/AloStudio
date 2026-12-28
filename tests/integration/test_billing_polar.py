@@ -354,6 +354,49 @@ async def test_basic_connects_only_metas_networks(multitenant, client, db_sessio
     assert await plan_allows_network(db_session, owner.account.id, "tiktok")
 
 
+async def test_a_network_outside_the_plan_stops_publishing(multitenant, client, db_session):
+    from datetime import UTC, datetime
+
+    from app.domains.publishing import autopost
+    from app.domains.publishing import service as publishing
+    from app.domains.publishing.models import PublishingAutopost, PublishingChannel
+
+    owner, headers = await _owner(db_session, "-down")
+    account_id = owner.account.id
+    await _with_plan(db_session, account_id, MAX)
+    channel = PublishingChannel(
+        account_id=account_id, network="x", name="X", external_id="1", credentials={"access_token": "t"}
+    )
+    db_session.add(channel)
+    await db_session.flush()
+    body = {"content": "Hola", "targets": [{"channel_id": channel.id}]}
+    publication = await publishing.create_publication(
+        db_session,
+        account_id=account_id,
+        payload={**body, "scheduled_for": datetime.now(UTC) + timedelta(seconds=1)},
+    )
+    await _with_plan(db_session, account_id, BASIC)
+
+    new = await client.post(f"/api/v1/accounts/{account_id}/publications", headers=headers, json=body)
+    assert new.status_code == 403
+    assert new.json()["code"] == "plan_upgrade_required"
+
+    publication.scheduled_for = datetime.now(UTC) - timedelta(minutes=1)
+    db_session.add(publication)
+    await db_session.flush()
+    assert await publishing.start_publishing(db_session, publication_id=publication.id)
+    await db_session.refresh(publication)
+    await publishing.publish_pending_targets(db_session, publication_id=publication.id)
+    (target,) = (
+        await publishing.targets_by_publication(db_session, publication_ids=[publication.id])
+    )[publication.id]
+    assert (target.state, target.error_code) == ("failed", "plan_upgrade_required")
+
+    row = PublishingAutopost(account_id=account_id, name="Blog", feed_url="https://blog.example.com")
+    entry = autopost.FeedItem(key="a", title="Hola", link=None, image_url=None, published_at=None)
+    assert await autopost._targets_for(db_session, row, entry) == []
+
+
 async def test_whatsapp_calls_need_a_plan_with_them(multitenant, client, db_session):
     owner, headers = await _owner(db_session, "-calls")
     await _with_plan(db_session, owner.account.id, BASIC)

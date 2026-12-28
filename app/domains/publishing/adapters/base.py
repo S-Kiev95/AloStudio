@@ -9,10 +9,12 @@ limits, API calls, error wording — lives in its adapter.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, ClassVar
 
+import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.inboxes.models import Inbox
@@ -21,6 +23,17 @@ from app.domains.publishing.models import (
     Publication,
     PublicationTarget,
     PublishingChannel,
+)
+
+#: The request may have reached the network before the connection failed, so
+#: sending it again could post twice. One that never opened is safe to repeat.
+MAYBE_SENT = (
+    httpx.ReadTimeout,
+    httpx.WriteTimeout,
+    httpx.ReadError,
+    httpx.WriteError,
+    httpx.CloseError,
+    httpx.RemoteProtocolError,
 )
 
 
@@ -307,6 +320,36 @@ async def channel_inbox(session: AsyncSession, channel_id: int) -> Inbox | None:
     return await session.get(Inbox, channel.inbox_id)
 
 
+async def renew_access(
+    adapter: PublishingAdapter,
+    session: AsyncSession,
+    channel: PublishingChannel,
+    *,
+    expired: Callable[[dict[str, Any]], bool],
+) -> bool:
+    """Renew the channel's access when it is over; ``False`` when the network
+    can't right now. Raises :class:`ChannelConnectionError`.
+
+    One at a time and saved on its own: the networks that use this replace
+    the refresh token on each renewal, so two posts due together must not
+    both spend the same one, nor a post that fails later undo the new one."""
+    async with AsyncSession(session.bind, expire_on_commit=False, autoflush=False) as own:
+        # ``key_share``: posts for this channel can still be written meanwhile.
+        stored = await own.get(
+            PublishingChannel, channel.id, with_for_update={"key_share": True}
+        )
+        if stored is not None and expired(stored.credentials or {}):
+            fresh = await adapter.refresh_credentials(stored)
+            if fresh is None:
+                return False
+            stored.credentials = fresh.credentials
+            stored.token_expires_at = fresh.token_expires_at
+            own.add(stored)
+            await own.commit()
+    await session.refresh(channel)
+    return True
+
+
 async def mark_reconnect(session: AsyncSession, channel_id: int, message: str) -> None:
     """Flag a channel whose credentials the network stopped accepting: it
     can't be chosen to publish until the owner connects it again."""
@@ -327,6 +370,7 @@ def target_text(publication: Publication, target: PublicationTarget) -> str:
 
 
 __all__ = [
+    "MAYBE_SENT",
     "ChannelConnectionError",
     "CommentsResult",
     "ConnectedAccount",
@@ -339,5 +383,6 @@ __all__ = [
     "RecentPost",
     "channel_inbox",
     "mark_reconnect",
+    "renew_access",
     "target_text",
 ]

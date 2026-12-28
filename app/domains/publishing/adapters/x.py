@@ -34,13 +34,16 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.outbound import guarded_client
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     ChannelConnectionError,
     ConnectedAccount,
     Credentials,
     PublishingAdapter,
     PublishResult,
     mark_reconnect,
+    renew_access,
     target_text,
 )
 from app.domains.publishing.models import (
@@ -290,26 +293,19 @@ class XAdapter(PublishingAdapter):
         return _credentials_of(tokens, previous=credentials)
 
     async def _access_token(self, session: AsyncSession, channel: PublishingChannel) -> str:
-        """A usable access token, renewed first when its 2 hours are over. The
-        renewal is saved right away: X has already replaced the refresh token."""
-        credentials = channel.credentials or {}
-        token = credentials.get("access_token")
-        if isinstance(token, str) and token and not _access_expired(credentials):
-            return token
-        try:
-            fresh = await self.refresh_credentials(channel)
-        except ChannelConnectionError as exc:
-            raise _XError(str(exc), code="refresh_failed", reconnect=True) from exc
-        if fresh is None:
-            raise _XError(
-                "No se pudo renovar el acceso a X por ahora; se reintenta más tarde.",
-                code="refresh_unavailable",
-                retryable=True,
-            )
-        channel.credentials = fresh.credentials
-        session.add(channel)
-        await session.flush()
-        return str(fresh.credentials["access_token"])
+        """A usable access token, renewed first when its 2 hours are over."""
+        if _access_expired(channel.credentials or {}):
+            try:
+                renewed = await renew_access(self, session, channel, expired=_access_expired)
+            except ChannelConnectionError as exc:
+                raise _XError(str(exc), code="refresh_failed", reconnect=True) from exc
+            if not renewed:
+                raise _XError(
+                    "No se pudo renovar el acceso a X por ahora; se reintenta más tarde.",
+                    code="refresh_unavailable",
+                    retryable=True,
+                )
+        return str((channel.credentials or {})["access_token"])
 
     # -- Publishing ---------------------------------------------------------
     def text_length(self, text: str) -> int:
@@ -352,7 +348,8 @@ class XAdapter(PublishingAdapter):
             body["text"] = text
         try:
             token = await self._access_token(session, channel)
-            async with httpx.AsyncClient(timeout=120.0) as client:
+            # Guarded: a file's link can be one somebody typed.
+            async with guarded_client(timeout=120.0) as client:
                 media_ids = [
                     await self._upload(client, token, m) for m in publication.media or []
                 ]
@@ -364,7 +361,7 @@ class XAdapter(PublishingAdapter):
                         headers={"Authorization": f"Bearer {token}"},
                         json=body,
                     )
-                except httpx.TimeoutException:
+                except MAYBE_SENT:
                     # It may have gone out: retrying could post it twice.
                     return PublishResult(
                         ok=False,

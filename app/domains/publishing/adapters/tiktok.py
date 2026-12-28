@@ -29,6 +29,7 @@ are not covered yet.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -39,12 +40,14 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     ChannelConnectionError,
     ConnectedAccount,
     Credentials,
     PublishingAdapter,
     PublishResult,
     mark_reconnect,
+    renew_access,
     target_text,
 )
 from app.domains.publishing.models import (
@@ -79,6 +82,9 @@ ACCESS_MARGIN = timedelta(minutes=5)
 
 _RECONNECT_MESSAGE = "El acceso a TikTok venció o se revocó. Volvé a conectar la cuenta."
 _MISSING_CHANNEL = "La cuenta de TikTok no está conectada."
+_UNCONFIRMED_MESSAGE = (
+    "TikTok no confirmó la publicación; revisá la cuenta antes de reintentar."
+)
 
 # ``error.code`` of the Content Posting API → message in Spanish.
 _ERROR_MESSAGES = {
@@ -346,28 +352,19 @@ class TikTokAdapter(PublishingAdapter):
         return _credentials_of(resp.json(), previous=credentials)
 
     async def _access_token(self, session: AsyncSession, channel: PublishingChannel) -> str:
-        """A usable access token, renewed first when its 2 hours are over.
-        The renewal is saved right away: TikTok has already replaced the
-        refresh token, so the old one no longer works."""
-        credentials = channel.credentials or {}
-        token = credentials.get("access_token")
-        if isinstance(token, str) and token and not _access_expired(credentials):
-            return token
-        try:
-            fresh = await self.refresh_credentials(channel)
-        except ChannelConnectionError as exc:
-            raise _TikTokError(str(exc), code="refresh_failed", reconnect=True) from exc
-        if fresh is None:
-            raise _TikTokError(
-                "No se pudo renovar el acceso a TikTok por ahora; se reintenta más tarde.",
-                code="refresh_unavailable",
-                retryable=True,
-            )
-        channel.credentials = fresh.credentials
-        channel.token_expires_at = fresh.token_expires_at
-        session.add(channel)
-        await session.flush()
-        return str(fresh.credentials["access_token"])
+        """A usable access token, renewed first when its 2 hours are over."""
+        if _access_expired(channel.credentials or {}):
+            try:
+                renewed = await renew_access(self, session, channel, expired=_access_expired)
+            except ChannelConnectionError as exc:
+                raise _TikTokError(str(exc), code="refresh_failed", reconnect=True) from exc
+            if not renewed:
+                raise _TikTokError(
+                    "No se pudo renovar el acceso a TikTok por ahora; se reintenta más tarde.",
+                    code="refresh_unavailable",
+                    retryable=True,
+                )
+        return str((channel.credentials or {})["access_token"])
 
     @staticmethod
     async def _creator_info(client: httpx.AsyncClient, token: str) -> dict[str, Any]:
@@ -500,7 +497,10 @@ class TikTokAdapter(PublishingAdapter):
                         "post_mode": "DIRECT_POST",
                         "media_type": "PHOTO",
                     }
-                resp = await client.post(url, headers=headers, json=body)
+                try:
+                    resp = await client.post(url, headers=headers, json=body)
+                except MAYBE_SENT as exc:
+                    raise _TikTokError(_UNCONFIRMED_MESSAGE, code="publish_timeout") from exc
                 error = _error_of(resp)
                 if error is not None:
                     raise error
@@ -548,15 +548,19 @@ class TikTokAdapter(PublishingAdapter):
         retry, asking to check the profile first."""
         waited = 0.0
         while True:
-            resp = await client.post(
-                f"{API_BASE}/post/publish/status/fetch/",
-                headers=headers,
-                json={"publish_id": publish_id},
-            )
-            error = _error_of(resp)
-            if error is not None and not error.retryable:
-                raise error
-            data = (resp.json().get("data") or {}) if error is None else {}
+            data: dict[str, Any] = {}
+            # A cut or a busy TikTok while asking changes nothing: ask again.
+            with contextlib.suppress(httpx.TransportError):
+                resp = await client.post(
+                    f"{API_BASE}/post/publish/status/fetch/",
+                    headers=headers,
+                    json={"publish_id": publish_id},
+                )
+                error = _error_of(resp)
+                if error is None:
+                    data = resp.json().get("data") or {}
+                elif not error.retryable:
+                    raise error
             status = data.get("status")
             if status == "PUBLISH_COMPLETE":
                 ids = data.get("publicaly_available_post_id") or []

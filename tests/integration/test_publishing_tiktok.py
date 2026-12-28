@@ -307,6 +307,27 @@ async def test_failures_come_back_in_spanish(db_session):
     assert channel.status == "reconnect"
 
 
+@respx.mock
+async def test_a_cut_never_sends_the_video_twice(db_session):
+    owner = await _seed(db_session, "-cut")
+    channel = await _channel(db_session, owner.account)
+    publication, target = await _target(db_session, owner.account, channel, media=[VIDEO])
+    respx.post(f"{API}/post/publish/creator_info/query/").mock(return_value=_ok(CREATOR))
+    init = respx.post(f"{API}/post/publish/video/init/").mock(side_effect=httpx.ReadError("cut"))
+
+    result = await TikTokAdapter().publish(db_session, publication, target)
+    assert not result.ok and not result.retryable
+    assert "revisá la cuenta" in result.error_message
+
+    # Once TikTok has it, a cut while asking how it goes only means asking again.
+    init.mock(side_effect=None, return_value=_ok({"publish_id": "PUB5"}))
+    respx.post(f"{API}/post/publish/status/fetch/").mock(
+        side_effect=[httpx.ReadError("cut"), _ok({"status": "PUBLISH_COMPLETE"})]
+    )
+    result = await TikTokAdapter().publish(db_session, publication, target)
+    assert result.ok, result.error_message
+
+
 async def test_validation_follows_tiktoks_rules(db_session):
     owner = await _seed(db_session, "-val")
     channel = await _channel(db_session, owner.account)

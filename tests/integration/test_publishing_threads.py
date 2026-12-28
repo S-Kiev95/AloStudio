@@ -366,6 +366,11 @@ async def test_publishes_text(db_session):
     }
     assert _form(published.calls[0])["creation_id"] == ["C1"]
 
+    # It is already out: failing to read its link must not send it again.
+    respx.get(url__regex=rf"{API}/M1\?").mock(side_effect=httpx.ReadError("cut"))
+    result = await ThreadsAdapter().publish(db_session, publication, target)
+    assert (result.ok, result.permalink) == (True, None)
+
 
 @respx.mock
 async def test_publishes_a_video_after_it_is_processed(db_session):
