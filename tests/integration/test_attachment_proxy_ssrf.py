@@ -158,6 +158,25 @@ async def test_only_files_of_its_own_account_are_served(client, db_session):
     assert (resp.status_code, resp.content) == (200, b"%PDF-1.4")
 
 
+@respx.mock
+async def test_a_player_can_ask_for_a_part(client, db_session):
+    """To move along an audio or a video; Safari plays neither without it."""
+    url = "https://archivos.test/nota.ogg"
+    store = respx.get(url).mock(
+        return_value=httpx.Response(206, content=b"bcd", headers={"content-range": "bytes 1-3/10"})
+    )
+    owner, att, headers = await _attachment_pointing_at(db_session, url)
+    public = public_attachment_url(att.id).split("/public/", 1)[1]
+    for path, session in (
+        (f"/api/v1/accounts/{owner.account.id}/attachments/{att.id}", headers),
+        (f"/public/{public}", {}),
+    ):
+        resp = await client.get(path, headers={**session, "range": "bytes=1-3"})
+        assert (resp.status_code, resp.content) == (206, b"bcd")
+        assert resp.headers["content-range"] == "bytes 1-3/10"
+        assert store.calls.last.request.headers["range"] == "bytes=1-3"
+
+
 # ---------------------------------------------------------------------------
 # What the browser may run
 # ---------------------------------------------------------------------------

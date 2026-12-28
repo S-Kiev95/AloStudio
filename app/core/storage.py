@@ -20,19 +20,22 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from urllib.parse import quote, urlparse
 
 import httpx
+from fastapi.responses import Response, StreamingResponse
 
 from app.core.config import get_settings
-from app.core.outbound import BlockedDestination
+from app.core.outbound import BlockedDestination, guarded_client
 
 _SERVICE = "s3"
 _ALGORITHM = "AWS4-HMAC-SHA256"
 # Pre-signed uploads carry no signed body — S3 accepts UNSIGNED-PAYLOAD for
 # the query-string auth variant.
 _UNSIGNED_PAYLOAD = "UNSIGNED-PAYLOAD"
+_READ_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 
 def _hmac(key: bytes, msg: str) -> bytes:
@@ -211,10 +214,62 @@ def serving_headers(
     return headers
 
 
+async def serve_file(
+    url: str,
+    *,
+    part: str | None,
+    content_type: str | None = None,
+    filename: str | None = None,
+    cache: str = "private, max-age=3600",
+) -> Response:
+    """Hand out the file at ``url`` from our own origin, as it arrives.
+
+    ``part`` is the request's ``Range``: a player asks for one to move along
+    an audio or a video, and Safari plays neither without it. Raises
+    ``httpx.HTTPError`` when the file can't be read.
+    """
+    # Guarded: the URL can come from a widget visitor or an unverified
+    # webhook, and whoever asks gets the body. As it is ("identity"), so its
+    # length is the one announced.
+    client = guarded_client(timeout=_READ_TIMEOUT)
+    asked = {"Accept-Encoding": "identity", **({"Range": part} if part else {})}
+    try:
+        resp = await client.send(client.build_request("GET", url, headers=asked), stream=True)
+        if resp.status_code != 416:
+            resp.raise_for_status()
+    except httpx.HTTPError:
+        await client.aclose()
+        raise
+
+    if resp.status_code == 416:  # a part past the end
+        await resp.aclose()
+        await client.aclose()
+        return Response(status_code=416)
+
+    async def body() -> AsyncIterator[bytes]:
+        try:
+            async for chunk in resp.aiter_bytes():
+                yield chunk
+        finally:
+            await resp.aclose()
+            await client.aclose()
+
+    content_type = content_type or resp.headers.get("content-type") or "application/octet-stream"
+    headers = serving_headers(content_type, filename=filename, cache=cache)
+    if "content-encoding" not in resp.headers:
+        for name in ("Accept-Ranges", "Content-Length", "Content-Range"):
+            if name in resp.headers:
+                headers[name] = resp.headers[name]
+    return StreamingResponse(
+        body(), status_code=resp.status_code, media_type=content_type, headers=headers
+    )
+
+
 __all__ = [
     "belongs_to",
     "object_url",
     "presigned_put_url",
+    "serve_file",
     "serving_headers",
     "signed_read_url",
     "stored_key",
