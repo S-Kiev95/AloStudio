@@ -40,8 +40,3 @@ class UserErrors(AccountSignupError):
 class InvalidParams(AccountSignupError):
     status_code = 422
     default_message = "Invalid params"
-
-
-class SignupFailed(AccountSignupError):
-    status_code = 422
-    default_message = "Signup failed"

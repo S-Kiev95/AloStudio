@@ -84,12 +84,11 @@ async def facebook_receive(
     """
     raw = await request.body()
 
-    # Per-POST signature gate (CH-1). Opt-in via
-    # ``meta_verify_webhook_signature`` (default OFF for backward-compat,
-    # ON in .env.example). The GET hub.verify_token handshake only gates
-    # subscription setup — it does NOT authenticate each POST, so with
-    # this ON we reject forged Messenger payloads. Fails closed when the
-    # secret is unset. Same primitive as the Instagram receiver.
+    # Per-POST signature gate (CH-1), unless
+    # ``meta_verify_webhook_signature`` is off. The GET hub.verify_token
+    # handshake only gates subscription setup — it does NOT authenticate
+    # each POST, so this rejects forged Messenger payloads. Fails closed
+    # when the secret is unset. Same primitive as the Instagram receiver.
     settings = get_settings()
     if settings.meta_verify_webhook_signature and not verify_sha256_signature(
         raw,

@@ -3,7 +3,8 @@
 Schema mirrors Chatwoot's so a future data migration is a straight copy:
 ``name`` unique, the value wrapped in a ``serialized_value`` JSONB object
 under a ``value`` key, and a ``locked`` flag for configs the dashboard
-must not expose.
+must not expose. Unlike Chatwoot's, that object is encrypted at rest
+(``app.core.encrypted``): it holds the installation's API keys.
 """
 
 from __future__ import annotations
@@ -11,10 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import Boolean, Column, String
-from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 from app.core.base_model import TimestampMixin
+from app.core.encrypted import EncryptedJSON
+
+CONFIGS_PURPOSE = "installation-configs"
 
 
 class InstallationConfig(TimestampMixin, SQLModel, table=True):
@@ -34,7 +37,7 @@ class InstallationConfig(TimestampMixin, SQLModel, table=True):
     )
     serialized_value: dict[str, Any] = Field(
         default_factory=dict,
-        sa_column=Column(JSONB, nullable=False, server_default="{}"),
+        sa_column=Column(EncryptedJSON(CONFIGS_PURPOSE), nullable=False, server_default="{}"),
     )
     # Locked configs are readable by the code but never editable from the
     # dashboard — Chatwoot's default, and the safe one.

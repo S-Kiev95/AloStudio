@@ -62,20 +62,6 @@ def _value_column(business_hours: bool):
     )
 
 
-def _empty_row(entity_id: int, *, name: str | None = None) -> dict[str, Any]:
-    row: dict[str, Any] = {
-        "id": entity_id,
-        "conversations_count": 0,
-        "resolved_conversations_count": 0,
-        "avg_resolution_time": 0,
-        "avg_first_response_time": 0,
-        "avg_reply_time": 0,
-    }
-    if name is not None:
-        row["name"] = name
-    return row
-
-
 # ---------------------------------------------------------------------------
 # Shared aggregation helpers
 # ---------------------------------------------------------------------------

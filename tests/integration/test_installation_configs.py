@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlmodel import select
 
 from app.core.auth.devise_token_auth import create_new_auth_token
@@ -197,6 +198,46 @@ async def test_a_secret_is_never_echoed_back(client, db_session):
     assert shown["value"].startswith("abc")
     assert shown["value"].endswith("89")
     assert "•" in shown["value"]
+
+
+async def test_a_value_is_encrypted_in_the_database(client, db_session):
+    _owner, headers = await _seed(db_session, "-sealed", super_admin=True)
+    secret = "abc123def456ghi789"
+    await client.put(
+        f"{CONFIGS}/META_APP_SECRET", headers=headers, json={"value": secret}
+    )
+
+    stored = (
+        await db_session.exec(
+            text(
+                "SELECT serialized_value FROM installation_configs"
+                " WHERE name = 'META_APP_SECRET'"
+            )
+        )
+    ).scalar_one()
+    assert set(stored) == {"_enc"}
+    assert secret not in stored["_enc"]
+    assert (await service.load_overlay(db_session))["meta_app_secret"] == secret
+
+
+async def test_a_value_that_no_longer_decrypts_leaves_the_environment(
+    client, db_session
+):
+    """``secret_key`` changed: the installation keeps working with what its
+    environment says, instead of with empty keys."""
+    _owner, headers = await _seed(db_session, "-lost", super_admin=True)
+    await client.put(
+        f"{CONFIGS}/META_APP_SECRET", headers=headers, json={"value": "abc123"}
+    )
+    await db_session.exec(
+        text(
+            "UPDATE installation_configs SET serialized_value = '{\"_enc\": \"x\"}'"
+            " WHERE name = 'META_APP_SECRET'"
+        )
+    )
+    db_session.expire_all()
+
+    assert "meta_app_secret" not in await service.load_overlay(db_session)
 
 
 async def test_an_unset_secret_reads_as_empty_not_as_dots(client, db_session):

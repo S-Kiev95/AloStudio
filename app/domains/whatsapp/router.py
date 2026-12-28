@@ -145,10 +145,10 @@ async def whatsapp_receive(
     """
     raw = await request.body()
 
-    # Per-POST signature gate (CH-1). Opt-in via
-    # ``meta_verify_webhook_signature`` (default OFF for backward-compat,
-    # ON in .env.example). The GET hub.verify_token handshake only gates
-    # subscription setup; this rejects forged inbound WhatsApp payloads.
+    # Per-POST signature gate (CH-1), unless
+    # ``meta_verify_webhook_signature`` is off. The GET hub.verify_token
+    # handshake only gates subscription setup; this rejects forged inbound
+    # WhatsApp payloads.
     # Fails closed when the secret is unset. WhatsApp Cloud signs with
     # the Meta app secret, same as Instagram/Messenger.
     if not _signature_ok(raw, request):

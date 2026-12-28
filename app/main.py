@@ -221,6 +221,8 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version="0.0.1",
         lifespan=combine_lifespans(lifespan, mcp_http_app.lifespan),
+        # The API's own docs are for developing; /docs and /redoc go with it.
+        openapi_url="/openapi.json" if settings.app_env in ("local", "test") else None,
     )
     # Controllers raise ChatwootHTTPException for error envelopes that
     # must match the Ruby ``render json: {...}`` body byte-for-byte —
