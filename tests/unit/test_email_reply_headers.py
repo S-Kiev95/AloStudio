@@ -23,7 +23,9 @@ def test_identifiers_leave_whole_and_fold_only_between_them(header, lengths):
     mail[header] = " ".join(ids)
 
     # The policy aiosmtplib writes every message with.
-    lines = mail.as_bytes(policy=email.policy.SMTP).decode("ascii").split("\r\n\r\n")[0].split("\r\n")
+    lines = (
+        mail.as_bytes(policy=email.policy.SMTP).decode("ascii").split("\r\n\r\n")[0].split("\r\n")
+    )
 
     assert " ".join(lines).split() == [f"{header}:", *ids]
     assert all(line.startswith(" ") for line in lines[1:])
