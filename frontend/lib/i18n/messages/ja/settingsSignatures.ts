@@ -17,6 +17,7 @@ export const settingsSignatures: Strings<typeof es> = {
   setAuto: "自動にする",
   edit: "署名を編集",
   delete: "署名を削除",
+  deleteConfirm: "この署名を削除しますか？",
   text: "署名の文面",
   textPlaceholder: "例: DM またはウェブサイトからお問い合わせください。",
   autoQuestion: "新しい投稿ごとに自動で付けますか？",

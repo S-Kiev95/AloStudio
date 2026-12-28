@@ -19,6 +19,7 @@ export const settingsPlugs = {
   noneInChannel: "No hay acciones automáticas configuradas en este canal.",
   edit: "Editar plug",
   delete: "Borrar plug",
+  deleteConfirm: "¿Borrar este plug?",
   lastRuns: "Últimas corridas",
   runOk: "Bien",
   runFailed: "Falló",

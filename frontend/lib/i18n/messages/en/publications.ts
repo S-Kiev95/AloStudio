@@ -221,6 +221,7 @@ export const publications: Strings<typeof es> = {
     setNamePlaceholder: "E.g. Weekly launch",
     saveSet: "Save set",
     noActiveChannels: "No active channels available. Connect or reconnect a channel in the calendar.",
+    charCount: "{count} characters",
     text: "Text",
     signature: "Signature",
     availableSignatures: "Available signatures",

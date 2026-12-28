@@ -28,6 +28,7 @@ export const settingsAutoposts: Strings<typeof es> = {
   pause: "一時停止",
   edit: "自動投稿を編集",
   delete: "自動投稿を削除",
+  deleteConfirm: "自動投稿「{name}」を削除しますか？",
   namePlaceholder: "例: ニュースブログ",
   feedUrl: "フィードの URL",
   feedEmpty: "フィードに公開済みのエントリーはありません。",

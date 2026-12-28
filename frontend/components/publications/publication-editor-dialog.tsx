@@ -1014,7 +1014,7 @@ export function PublicationEditorDialog({
               >
                 {sharedLimit !== null
                   ? `${sharedLength} / ${sharedLimit.limit}`
-                  : `${sharedLength} caracteres`}
+                  : t("publications.editor.charCount", { count: sharedLength })}
               </span>
             </div>
           </div>

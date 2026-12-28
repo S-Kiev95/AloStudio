@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { useMediaAssets } from "@/lib/api/media";
+import { useInfiniteMediaAssets } from "@/lib/api/media";
 import {
   type Channel,
   type TargetSettings,
@@ -77,8 +77,8 @@ function ThumbnailPicker({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const images = useMediaAssets(accountId, { kind: "image" });
-  const assets = images.data ?? [];
+  const images = useInfiniteMediaAssets(accountId, { kind: "image" });
+  const assets = images.data?.pages.flat() ?? [];
   const chosen = assets.find((a) => a.id === value) ?? null;
 
   return (
@@ -132,6 +132,17 @@ function ThumbnailPicker({
             ))}
           </ul>
         )
+      ) : null}
+      {open && images.hasNextPage ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          loading={images.isFetchingNextPage}
+          onClick={() => images.fetchNextPage()}
+        >
+          {t("publications.media.loadMore")}
+        </Button>
       ) : null}
       <p className="text-[11px] text-fg-muted">{t("publications.youtube.thumbnailHelp")}</p>
     </div>

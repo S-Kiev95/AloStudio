@@ -221,6 +221,7 @@ export const publications: Strings<typeof es> = {
     setNamePlaceholder: "例: 毎週のリリース",
     saveSet: "セットを保存",
     noActiveChannels: "使用できるチャネルがありません。カレンダーでチャネルを接続または再接続してください。",
+    charCount: "{count} 文字",
     text: "テキスト",
     signature: "署名",
     availableSignatures: "使用できる署名",
