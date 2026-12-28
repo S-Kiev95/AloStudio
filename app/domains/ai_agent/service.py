@@ -59,6 +59,7 @@ from app.domains.ai_agent.tools import (
     run_tool,
     specs_for,
 )
+from app.domains.contacts.models import Contact
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import (
     CONTENT_TYPE_VOICE_CALL,
@@ -112,7 +113,7 @@ async def on_message_created(session: AsyncSession, message: Message) -> None:
         if conversation is None:
             return
         bot = await inbox_ai_bot(session, conversation.inbox_id)
-        if bot is None or not await _should_run(conversation, bot):
+        if bot is None or not await _should_run(session, conversation, bot):
             return
         from app.workers.ai_agent import enqueue_after_commit
 
@@ -136,11 +137,14 @@ def _is_web_call(message: Message) -> bool:
     )
 
 
-async def _should_run(conversation: Conversation, bot: AgentBot) -> bool:
+async def _should_run(session: AsyncSession, conversation: Conversation, bot: AgentBot) -> bool:
     if conversation.ai_mode:
         # An external AI agent claimed it over the MCP (``set_ai_mode``).
         return False
     if _meta_holds(conversation):
+        return False
+    blocked = select(Contact.blocked).where(Contact.id == conversation.contact_id)
+    if (await session.exec(blocked)).first():
         return False
     if parse_config(bot.bot_config).mode == MODE_LIVE:
         return held_by_ai(conversation, bot) and conversation.status == CONVERSATION_STATUS_PENDING
@@ -367,7 +371,7 @@ async def answer(session: AsyncSession, *, conversation_id: int, message_id: int
     if conversation is None:
         return None
     bot = await inbox_ai_bot(session, conversation.inbox_id)
-    if bot is None or not await _should_run(conversation, bot):
+    if bot is None or not await _should_run(session, conversation, bot):
         return None
     if await _last_incoming_id(session, conversation_id) != message_id:
         return None
@@ -464,7 +468,7 @@ async def _stale(
     """While the model thought (seconds), the customer wrote again, a
     person answered or the AI lost the conversation."""
     await session.refresh(conversation)
-    if not await _should_run(conversation, bot):
+    if not await _should_run(session, conversation, bot):
         return True
     if await _last_incoming_id(session, conversation.id) != message_id:  # type: ignore[arg-type]
         return True

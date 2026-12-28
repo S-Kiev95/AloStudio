@@ -27,7 +27,9 @@ from app.domains.conversations.models import (
 )
 from app.domains.conversations.service import (
     ConversationBuilderParams,
+    MessageBuilderParams,
     create_conversation,
+    create_message,
 )
 from app.domains.inboxes.models import InboxMember
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
@@ -137,6 +139,37 @@ async def _make_conversation(db_session, owner, inbox, *, assignee_id=None):
 # ---------------------------------------------------------------------------
 # Listener — creates rows on the right events
 # ---------------------------------------------------------------------------
+async def test_a_blocked_contact_notifies_nobody(client, db_session):
+    owner, _ = await _seed_user(db_session, "-bl-o")
+    member, _ = await _seed_user(db_session, "-bl-m")
+    await _add_member(db_session, owner.account, member.user)
+    inbox = await _make_inbox_with_member(db_session, owner, member.user)
+    contact = Contact(account_id=owner.account.id, name="Test contact", blocked=True)
+    db_session.add(contact)
+    await db_session.flush()
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id="src-blocked"
+    ).perform()
+    conv = await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams()
+    )
+    conv.assignee_id = member.user.id
+    db_session.add(conv)
+    await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(content="Hola", message_type="incoming"),
+        user_id=None,
+    )
+
+    rows = (
+        await db_session.exec(
+            select(Notification).where(Notification.account_id == owner.account.id)
+        )
+    ).all()
+    assert rows == []
+
+
 async def test_conversation_created_notifies_every_inbox_member(
     client, db_session
 ):

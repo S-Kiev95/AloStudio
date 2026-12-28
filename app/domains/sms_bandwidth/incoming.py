@@ -41,7 +41,11 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.contacts.models import Contact, ContactInbox
-from app.domains.contacts.service import ContactInboxBuilder, dispatch_contact_created
+from app.domains.contacts.service import (
+    ContactInboxBuilder,
+    dispatch_contact_created,
+    find_contact,
+)
 from app.domains.conversations.models import (
     Conversation,
     Message,
@@ -98,14 +102,15 @@ async def _find_or_create_contact(
     account_id: int,
     phone_number: str,
 ) -> Contact:
-    existing = (
-        await session.exec(
-            select(Contact).where(
-                Contact.account_id == account_id,
-                Contact.phone_number == phone_number,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact).where(
+            Contact.account_id == account_id,
+            Contact.phone_number == phone_number,
+        ),
+        account_id=account_id,
+        key=phone_number,
+    )
     if existing is not None:
         return existing
     contact = Contact(

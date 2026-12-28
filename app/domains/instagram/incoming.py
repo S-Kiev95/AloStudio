@@ -69,7 +69,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import get_settings
 from app.domains.contacts.avatar import enqueue_first_fetch
 from app.domains.contacts.models import Contact, ContactInbox
-from app.domains.contacts.service import ContactInboxBuilder, dispatch_contact_created
+from app.domains.contacts.service import (
+    ContactInboxBuilder,
+    dispatch_contact_created,
+    find_contact,
+)
 from app.domains.conversations.ad_referral import (
     parse_messenger_referral,
     stamp_conversation,
@@ -349,16 +353,17 @@ async def find_or_create_ig_contact(
     Public because an outbound private reply resolves the same person the
     same way — the IGSID Meta returns for a comment reply is the one a
     later DM arrives under, so both paths must land on one contact."""
-    existing = (
-        await session.exec(
-            select(Contact)
-            .join(ContactInbox, ContactInbox.contact_id == Contact.id)
-            .where(
-                Contact.account_id == account_id,
-                ContactInbox.source_id == igsid,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact)
+        .join(ContactInbox, ContactInbox.contact_id == Contact.id)
+        .where(
+            Contact.account_id == account_id,
+            ContactInbox.source_id == igsid,
+        ),
+        account_id=account_id,
+        key=igsid,
+    )
     if existing is not None:
         return existing
 

@@ -1385,3 +1385,47 @@ async def test_a_product_said_loosely_is_found_and_a_miss_names_the_products(db_
         await ai_tools._product_named(db_session, account_id, "Curso")
     assert "Taller de Marketing" in str(missed.value)
     assert "Curso de Excel," not in str(missed.value)  # the other account's
+
+
+# ---------------------------------------------------------------------------
+# A blocked contact
+# ---------------------------------------------------------------------------
+async def test_what_a_blocked_contact_writes_is_kept_and_reaches_nobody(db_session, queued):
+    owner, _ = await _seed_user(db_session, "blocked")
+    inbox = await _inbox(db_session, owner)
+    await _member(db_session, owner, inbox, "blocked-m")
+    await _ai_bot(db_session, owner, inbox)
+    answering = await _conversation(db_session, owner, inbox)
+    closed = await _conversation(db_session, owner, inbox)
+    closed.status = CONVERSATION_STATUS_RESOLVED
+    answering.contact.blocked = closed.contact.blocked = True
+    db_session.add_all([closed, answering.contact, closed.contact])
+    await db_session.flush()
+
+    await _incoming(db_session, answering, "¿Seguís ahí?")
+    await _incoming(db_session, closed, "Hola de nuevo")
+
+    assert queued == []
+    assert closed.status == CONVERSATION_STATUS_RESOLVED
+    assert await _contents(db_session, closed.id) == ["Hola de nuevo"]
+
+
+async def test_a_blocked_contacts_new_conversation_starts_closed(db_session, queued):
+    owner, _ = await _seed_user(db_session, "blocked-new")
+    inbox = await _inbox(db_session, owner)
+    await _member(db_session, owner, inbox, "blocked-new-m")
+    await _ai_bot(db_session, owner, inbox)
+    contact = Contact(account_id=owner.account.id, name="Ana", blocked=True)
+    db_session.add(contact)
+    await db_session.flush()
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id="api-blocked"
+    ).perform()
+
+    conv = await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
+
+    assert (conv.status, conv.assignee_agent_bot_id, conv.assignee_id) == (
+        CONVERSATION_STATUS_RESOLVED,
+        None,
+        None,
+    )
