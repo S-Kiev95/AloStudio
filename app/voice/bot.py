@@ -817,8 +817,6 @@ async def start_call(
         while not (call.done or call.hanging_up or call.passing_on):
             seconds = round(time.monotonic() - (notes.connected_at or time.monotonic()))
             cost = calls_voice.cost_of(model, {**notes.usage, "audio_seconds": seconds})
-            if cost is None:
-                return
             if float(cost) >= usd - WRAP_UP_USD:
                 log.info("voice.money_limit provider_call_id=%s", provider_call_id)
                 await end_in(WRAP_UP_SECONDS)

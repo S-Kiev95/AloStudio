@@ -117,8 +117,7 @@ VOICE_TOOLS = frozenset(
     }
 )
 # Gemini Live list prices, USD per 1M tokens (text in, audio in, text out,
-# audio out), read on 2026-11-25 at https://aistudio.google.com/docs/pricing
-# (gemini-4-live checked on 2026-12-03: same prices as 3.8).
+# audio out), read on 2026-12-28 at https://aistudio.google.com/docs/pricing.
 _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
     "gemini-4-live": (Decimal("0.75"), Decimal("3.00"), Decimal("4.50"), Decimal("12.00")),
     "gemini-3.8-live": (Decimal("0.75"), Decimal("3.00"), Decimal("4.50"), Decimal("12.00")),
@@ -129,6 +128,10 @@ _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
         Decimal("12.00"),
     ),
 }
+# The highest of each column, for a Gemini model that isn't in the table. Not
+# the price of the one its name starts with: ``gemini-4-live-translate`` costs
+# almost twice ``gemini-4-live``.
+_HIGHEST = tuple(max(column) for column in zip(*_PRICES.values(), strict=True))
 # Muse's list prices, read on 2026-12-21 at https://dev.meta.ai/docs: USD per
 # minute connected, silence included, and per 1M tokens (in, out) of the
 # model that runs its tools. Ember is the fast and cheap one; Spark
@@ -1169,7 +1172,9 @@ async def ai_hangup(session: AsyncSession, *, provider_call_id: str) -> bool:
     return True
 
 
-def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
+def cost_of(model: str, usage: dict[str, int]) -> Decimal:
+    """What a call cost, in USD. Never None: the account pays it with credits,
+    and the voice process asks every second whether there are any left."""
     name = model.removeprefix("models/")
     if provider_of(name) == META:
         token_in, token_out = _META_HELPER_PRICES
@@ -1178,15 +1183,7 @@ def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
         ) / Decimal(1_000_000)
         spoken = Decimal(usage.get("audio_seconds", 0)) / 60 * _META_MINUTE
         return (spoken + helper).quantize(Decimal("0.000001"))
-    prices = _PRICES.get(name)
-    if prices is None:
-        prices = next(
-            (p for key, p in _PRICES.items() if name.startswith(f"{key}-")),
-            None,
-        )
-    if prices is None:
-        return None
-    text_in, audio_in, text_out, audio_out = prices
+    text_in, audio_in, text_out, audio_out = _PRICES.get(name, _HIGHEST)
     a_in = usage.get("input_audio_tokens", 0)
     a_out = usage.get("output_audio_tokens", 0)
     t_in = max(usage.get("input_tokens", 0) - a_in, 0)
@@ -1488,6 +1485,10 @@ async def ai_call_over(
             )
             if audio_tokens > 0:
                 audio_secs = max(1, round(audio_tokens / 25))
+        name = model.removeprefix("models/")
+        if provider_of(name) == GEMINI and name not in _PRICES:
+            # ``error=`` is what the Guardian's daily report looks for.
+            log.warning("calls.voice.no_price model=%s error=charged at the highest price", name)
         session.add(
             UsageRecord(
                 account_id=call.account_id,
@@ -1495,8 +1496,8 @@ async def ai_call_over(
                 occurred_at=_now(),
                 inbox_id=call.inbox_id,
                 category=USAGE_PURPOSE,
-                pricing_type=provider_of(model),
-                model=model.removeprefix("models/"),
+                pricing_type=provider_of(name),
+                model=name,
                 input_tokens=int(usage.get("input_tokens", 0)),
                 cached_tokens=int(usage.get("cached_tokens", 0)),
                 output_tokens=int(usage.get("output_tokens", 0)),
