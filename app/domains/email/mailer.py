@@ -41,7 +41,7 @@ from __future__ import annotations
 import logging
 import re
 from datetime import UTC, datetime
-from email.headerregistry import BaseHeader, HeaderRegistry, UniqueUnstructuredHeader
+from email.headerregistry import BaseHeader, HeaderRegistry, UnstructuredHeader
 from email.message import EmailMessage
 from email.policy import EmailPolicy, Policy
 from email.utils import format_datetime, formataddr
@@ -75,7 +75,7 @@ EmailReplyOutcome = Literal["sent", "skipped", "failed"]
 # ---------------------------------------------------------------------------
 # Header / Message-ID construction
 # ---------------------------------------------------------------------------
-class _MessageIdsHeader(UniqueUnstructuredHeader, BaseHeader):
+class _MessageIdsHeader(UnstructuredHeader, BaseHeader):
     """``In-Reply-To`` and ``References``: every identifier whole, and a new
     line only between one and the next.
 
