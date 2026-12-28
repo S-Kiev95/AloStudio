@@ -41,7 +41,9 @@ from __future__ import annotations
 import logging
 import re
 from datetime import UTC, datetime
+from email.headerregistry import BaseHeader, HeaderRegistry, UniqueUnstructuredHeader
 from email.message import EmailMessage
+from email.policy import EmailPolicy, Policy
 from email.utils import format_datetime, formataddr
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -73,6 +75,36 @@ EmailReplyOutcome = Literal["sent", "skipped", "failed"]
 # ---------------------------------------------------------------------------
 # Header / Message-ID construction
 # ---------------------------------------------------------------------------
+class _MessageIdsHeader(UniqueUnstructuredHeader, BaseHeader):
+    """``In-Reply-To`` and ``References``: every identifier whole, and a new
+    line only between one and the next.
+
+    Python 3.12 takes both for plain text and RFC 2047-encodes a word that
+    doesn't fit on a line. An identifier of 78 characters or more (ours with
+    a long domain, most of Microsoft 365's) left as
+    ``=?utf-8?q?=3Caccount…?=``, which no mail client can match, and the
+    reply lost its thread. Fixed in Python 3.13.12 and 3.14.3 (gh-79986).
+    """
+
+    def fold(self, *, policy: Policy) -> str:
+        lines = [f"{self.name}:"]
+        for message_id in self.split():
+            if len(lines[-1]) + 1 + len(message_id) > (policy.max_line_length or 998):
+                lines.append("")
+            lines[-1] += f" {message_id}"
+        return policy.linesep.join(lines) + policy.linesep
+
+
+_HEADERS = HeaderRegistry()
+_HEADERS.map_to_type("In-Reply-To", _MessageIdsHeader)
+_HEADERS.map_to_type("References", _MessageIdsHeader)
+_MAIL_POLICY = EmailPolicy(header_factory=_HEADERS)
+
+# An identifier that can go out as it came: printable ASCII that fits, with
+# the space before it, in the 998 characters a line may have (RFC 5322 §2.1.1).
+_WRITABLE_ID = re.compile(r"<[!-;=?-~]{1,995}>")
+
+
 def _email_domain(channel: EmailChannel) -> str:
     """Mirror ``channel_email_domain`` — the domain side of the
     channel's email address. Falls back to ``inbound.local`` when the
@@ -101,16 +133,18 @@ def build_in_reply_to(
 ) -> str:
     """Mirror ``in_reply_to_email`` — points at the inbound Message-ID
     we want to thread under, or a synthetic per-conversation root when
-    no inbound exists yet (e.g. an agent-initiated outbound)."""
+    no inbound exists yet (e.g. an agent-initiated outbound) or its
+    Message-ID can't go in a header (an accent, a line break)."""
     if last_incoming is not None:
         # Chatwoot stores inbound message-ids under
         # content_attributes.email.message_id. We do the same in 5b.4.
         ca = last_incoming.content_attributes or {}
         email_meta = ca.get("email") if isinstance(ca, dict) else None
         if isinstance(email_meta, dict):
-            mid = email_meta.get("message_id")
-            if mid:
-                return f"<{mid}>" if not mid.startswith("<") else mid
+            mid = email_meta.get("message_id") or ""
+            writable = _WRITABLE_ID.search(mid if mid.startswith("<") else f"<{mid}>")
+            if writable:
+                return writable[0]
     domain = _email_domain(channel)
     return f"<account/{conversation.account_id}/conversation/{conversation.uuid}@{domain}>"
 
@@ -301,7 +335,7 @@ async def send_email_reply(
     )
     subject = build_subject(conversation=conversation, chat_message_count=chat_message_count)
 
-    mail = EmailMessage()
+    mail = EmailMessage(policy=_MAIL_POLICY)
     mail["From"] = _from_address(channel, sender_name=sender_name)
     mail["To"] = formataddr((contact.name or "", contact.email or ""))
     mail["Subject"] = subject
