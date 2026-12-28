@@ -26,7 +26,7 @@ from fastapi.responses import PlainTextResponse, Response, StreamingResponse
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
 from app.core.signed_links import expiry_from_now, is_valid, sign
-from app.core.storage import object_url, signed_read_url
+from app.core.storage import presigned_put_url, serving_headers
 
 router = APIRouter(prefix="/public/media", tags=["uploads"])
 
@@ -80,7 +80,7 @@ async def serve_public_media(
     client = httpx.AsyncClient(timeout=_TIMEOUT)
     try:
         resp = await client.send(
-            client.build_request("GET", signed_read_url(object_url(key))),
+            client.build_request("GET", presigned_put_url(key, method="GET")),
             stream=True,
         )
         resp.raise_for_status()
@@ -101,7 +101,7 @@ async def serve_public_media(
         or resp.headers.get("content-type")
         or "application/octet-stream"
     )
-    headers = {"Cache-Control": "public, max-age=3600"}
+    headers = serving_headers(content_type, cache="public, max-age=3600")
     if resp.headers.get("content-length"):
         headers["Content-Length"] = resp.headers["content-length"]
     return StreamingResponse(_body(), media_type=content_type, headers=headers)

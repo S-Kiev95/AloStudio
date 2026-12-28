@@ -23,7 +23,10 @@ import hmac
 from datetime import UTC, datetime
 from urllib.parse import quote, urlparse
 
+import httpx
+
 from app.core.config import get_settings
+from app.core.outbound import BlockedDestination
 
 _SERVICE = "s3"
 _ALGORITHM = "AWS4-HMAC-SHA256"
@@ -151,18 +154,68 @@ def stored_key(stored_url: str) -> str | None:
     return unquote(stored_url[len(marker) :])
 
 
-def signed_read_url(stored_url: str, *, expires: int = 3600) -> str:
+def belongs_to(key: str, account_id: int) -> bool:
+    """Whether ``key`` is a file of the account: all of them are kept under
+    ``accounts/{account_id}/``."""
+    return key.startswith(f"accounts/{account_id}/") and ".." not in key.split("/")
+
+
+def signed_read_url(stored_url: str, *, account_id: int, expires: int = 3600) -> str:
     """Pre-sign a GET for a stored object URL so a *private* bucket's
     attachment still renders in the browser.
 
     URLs that don't point at our own bucket (external embeds, legacy direct
     links, or a non-configured store) pass through unchanged — so existing
     non-store ``external_url`` values are unaffected.
+
+    The URL may be one that somebody typed, so a file that isn't the
+    account's is refused: a :class:`BlockedDestination`, which callers take
+    as a failed request.
     """
     key = stored_key(stored_url)
     if key is None:
         return stored_url
+    if not belongs_to(key, account_id):
+        raise BlockedDestination(
+            "the file is not the account's", request=httpx.Request("GET", stored_url)
+        )
     return presigned_put_url(key, method="GET", expires=expires)
 
 
-__all__ = ["object_url", "presigned_put_url", "signed_read_url", "stored_key"]
+# What the browser shows as it is: images, audio, video and its PDF viewer.
+# Anything else (an HTML or SVG file a customer sent, say) is only a
+# download, sandboxed: served from our own origin, it must never run as one
+# of our pages.
+_INLINE_PREFIXES = ("image/", "audio/", "video/")
+_INLINE_TYPES = frozenset({"application/pdf", "text/plain"})
+
+
+def serving_headers(
+    content_type: str, *, filename: str | None = None, cache: str = "private, max-age=3600"
+) -> dict[str, str]:
+    """Headers for handing out a stored file from our own origin."""
+    base = content_type.split(";")[0].strip().lower()
+    inline = base != "image/svg+xml" and (
+        base.startswith(_INLINE_PREFIXES) or base in _INLINE_TYPES
+    )
+    disposition = "inline" if inline else "attachment"
+    if filename:
+        disposition += f"; filename*=UTF-8''{quote(filename, safe='')}"
+    headers = {
+        "Content-Disposition": disposition,
+        "Cache-Control": cache,
+        "X-Content-Type-Options": "nosniff",
+    }
+    if not inline:
+        headers["Content-Security-Policy"] = "sandbox"
+    return headers
+
+
+__all__ = [
+    "belongs_to",
+    "object_url",
+    "presigned_put_url",
+    "serving_headers",
+    "signed_read_url",
+    "stored_key",
+]

@@ -29,7 +29,7 @@ from fastapi.responses import Response
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
 from app.core.signed_links import is_valid_permanent, sign_permanent
-from app.core.storage import object_url, signed_read_url
+from app.core.storage import presigned_put_url, serving_headers
 
 router = APIRouter(prefix="/public/email_asset", tags=["uploads"])
 
@@ -71,7 +71,7 @@ async def serve_email_asset(
         raise not_found
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            resp = await client.get(signed_read_url(object_url(key)))
+            resp = await client.get(presigned_put_url(key, method="GET"))
             resp.raise_for_status()
     except httpx.HTTPError as exc:
         raise not_found from exc
@@ -86,7 +86,7 @@ async def serve_email_asset(
         media_type=content_type,
         # A day, not an hour: mail clients and their image proxies refetch
         # far more often than a letterhead ever changes.
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers=serving_headers(content_type, cache="public, max-age=86400"),
     )
 
 

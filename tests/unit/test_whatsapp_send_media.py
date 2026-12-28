@@ -30,7 +30,7 @@ class _FakeSession:
 
 def _channel() -> SimpleNamespace:
     return SimpleNamespace(
-        id=1, provider_config={"api_key": "tok", "phone_number_id": "PID"}
+        id=1, account_id=1, provider_config={"api_key": "tok", "phone_number_id": "PID"}
     )
 
 

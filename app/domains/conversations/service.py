@@ -56,6 +56,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.current import current_user_ctx
 from app.core.errors import ChatwootHTTPException
+from app.core.storage import belongs_to, stored_key
 from app.domains.ai_agent.gate import taker_for
 from app.domains.conversations.activities import (
     assignee_change_activity_content,
@@ -980,6 +981,11 @@ async def _apply_attachments(
             detail={"message": "attachments: exceeded maximum allowed"},
         )
     for spec in specs:
+        key = stored_key(spec.external_url or "")
+        if key is not None and not belongs_to(key, message.account_id):
+            raise ChatwootHTTPException(
+                status_code=422, detail={"message": "attachments: invalid file"}
+            )
         att = Attachment(
             account_id=message.account_id,
             message_id=message.id,
