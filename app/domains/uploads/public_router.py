@@ -16,21 +16,18 @@ from __future__ import annotations
 
 import mimetypes
 import re
-from collections.abc import AsyncIterator
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Query
-from fastapi.responses import PlainTextResponse, Response, StreamingResponse
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import PlainTextResponse, Response
 
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
 from app.core.signed_links import expiry_from_now, is_valid, sign
-from app.core.storage import presigned_put_url, serving_headers
+from app.core.storage import presigned_put_url, serve_file
 
 router = APIRouter(prefix="/public/media", tags=["uploads"])
-
-_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 # Long enough to cover a scheduled post (see module docstring).
 PUBLIC_MEDIA_TTL_SECONDS = 30 * 24 * 3600
@@ -62,6 +59,7 @@ async def serve_public_media(
     key: Annotated[str, Query()],
     exp: Annotated[int, Query()],
     sig: Annotated[str, Query()],
+    request: Request,
 ) -> Response:
     """Stream an object-store blob to an unauthenticated caller holding a
     valid signature.
@@ -75,36 +73,15 @@ async def serve_public_media(
     )
     if not is_valid(_payload(key), exp, sig):
         raise not_found
-    # Streamed, not buffered: a reel can be hundreds of MB and Meta may
-    # fetch it more than once.
-    client = httpx.AsyncClient(timeout=_TIMEOUT)
     try:
-        resp = await client.send(
-            client.build_request("GET", presigned_put_url(key, method="GET")),
-            stream=True,
+        return await serve_file(
+            presigned_put_url(key, method="GET"),
+            part=request.headers.get("range"),
+            content_type=mimetypes.guess_type(key)[0],
+            cache="public, max-age=3600",
         )
-        resp.raise_for_status()
     except httpx.HTTPError as exc:
-        await client.aclose()
         raise not_found from exc
-
-    async def _body() -> AsyncIterator[bytes]:
-        try:
-            async for chunk in resp.aiter_bytes():
-                yield chunk
-        finally:
-            await resp.aclose()
-            await client.aclose()
-
-    content_type = (
-        mimetypes.guess_type(key)[0]
-        or resp.headers.get("content-type")
-        or "application/octet-stream"
-    )
-    headers = serving_headers(content_type, cache="public, max-age=3600")
-    if resp.headers.get("content-length"):
-        headers["Content-Length"] = resp.headers["content-length"]
-    return StreamingResponse(_body(), media_type=content_type, headers=headers)
 
 
 __all__ = ["PUBLIC_MEDIA_TTL_SECONDS", "public_media_url", "router"]

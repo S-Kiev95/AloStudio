@@ -22,7 +22,7 @@ import mimetypes
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import Response
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -30,9 +30,8 @@ from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
 from app.core.errors import ChatwootHTTPException
-from app.core.outbound import guarded_client
 from app.core.signed_links import expiry_from_now, is_valid, sign
-from app.core.storage import serving_headers, signed_read_url
+from app.core.storage import serve_file, signed_read_url
 from app.domains.conversations.models import Attachment
 
 router = APIRouter(
@@ -41,8 +40,6 @@ router = APIRouter(
 )
 
 public_router = APIRouter(prefix="/public/attachments", tags=["attachments"])
-
-_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 # A public link only has to survive Meta's fetch, which happens within
 # seconds of the send.
@@ -55,36 +52,27 @@ def _not_found() -> ChatwootHTTPException:
     )
 
 
-async def _stream_attachment(att: Attachment) -> Response:
+async def _stream_attachment(
+    session: AsyncSession, request: Request, att: Attachment
+) -> Response:
     """Fetch the object server-side (the store is reachable from here even
     when it isn't from the caller) and hand the bytes back."""
     try:
-        # Guarded: ``external_url`` can come from a widget visitor or an
-        # unverified webhook, and this endpoint returns the body it gets.
-        async with guarded_client(timeout=_TIMEOUT) as client:
-            resp = await client.get(
-                signed_read_url(att.external_url or "", account_id=att.account_id)
-            )
-            resp.raise_for_status()
+        response = await serve_file(
+            signed_read_url(att.external_url or "", account_id=att.account_id),
+            part=request.headers.get("range"),
+            content_type=mimetypes.guess_type(f"file.{att.extension}")[0]
+            if att.extension
+            else None,
+            filename=att.fallback_title,
+        )
     except httpx.HTTPError as exc:
         raise ChatwootHTTPException(
             status_code=502, detail={"error": "attachment fetch failed"}
         ) from exc
-
-    content_type = (
-        (
-            mimetypes.guess_type(f"file.{att.extension}")[0]
-            if att.extension
-            else None
-        )
-        or resp.headers.get("content-type")
-        or "application/octet-stream"
-    )
-    return Response(
-        content=resp.content,
-        media_type=content_type,
-        headers=serving_headers(content_type, filename=att.fallback_title),
-    )
+    # The connection goes back to the pool: the file can take minutes.
+    await session.commit()
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +111,7 @@ async def serve_public_attachment(
     attachment_id: Annotated[int, Path()],
     exp: Annotated[int, Query()],
     sig: Annotated[str, Query()],
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
     """Stream an attachment to an unauthenticated caller holding a valid
@@ -136,12 +125,13 @@ async def serve_public_attachment(
     att = await session.get(Attachment, attachment_id)
     if att is None or not att.external_url:
         raise _not_found()
-    return await _stream_attachment(att)
+    return await _stream_attachment(session, request, att)
 
 
 @router.get("/{attachment_id}")
 async def serve_attachment(
     attachment_id: Annotated[int, Path()],
+    request: Request,
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
@@ -149,7 +139,7 @@ async def serve_attachment(
     att = await session.get(Attachment, attachment_id)
     if att is None or att.account_id != ctx.account.id or not att.external_url:
         raise _not_found()
-    return await _stream_attachment(att)
+    return await _stream_attachment(session, request, att)
 
 
 __all__ = ["public_attachment_url", "public_router", "router"]
