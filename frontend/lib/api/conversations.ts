@@ -231,25 +231,6 @@ export type ConversationsSearch = {
   payload: Conversation[];
 };
 
-/** Free-text search across message content (`GET /conversations/search`). */
-export function useSearchConversations(
-  accountId: string,
-  q: string,
-  page = 1,
-) {
-  const trimmed = q.trim();
-  return useQuery({
-    queryKey: ["conversations-search", accountId, trimmed, page],
-    queryFn: () => {
-      const sp = new URLSearchParams();
-      sp.set("q", trimmed);
-      sp.set("page", String(page));
-      return apiFetch<ConversationsSearch>(`${base(accountId)}/search?${sp}`);
-    },
-    enabled: trimmed.length > 0,
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Advanced filter DSL (`POST /conversations/filter`)
 // ---------------------------------------------------------------------------

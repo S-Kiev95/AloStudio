@@ -61,14 +61,6 @@ def campaign_type_to_str(v: int | None) -> str:
     return "one_off" if v == CAMPAIGN_TYPE_ONE_OFF else "ongoing"
 
 
-def campaign_status_from_str(s: str | None) -> int:
-    if s is None or s == "active":
-        return CAMPAIGN_STATUS_ACTIVE
-    if s == "completed":
-        return CAMPAIGN_STATUS_COMPLETED
-    raise ValueError(f"unknown campaign_status: {s!r}")
-
-
 def campaign_status_to_str(v: int | None) -> str:
     return "completed" if v == CAMPAIGN_STATUS_COMPLETED else "active"
 
@@ -166,7 +158,6 @@ __all__ = [
     "CAMPAIGN_TYPE_ONE_OFF",
     "CAMPAIGN_TYPE_ONGOING",
     "Campaign",
-    "campaign_status_from_str",
     "campaign_status_to_str",
     "campaign_type_from_str",
     "campaign_type_to_str",

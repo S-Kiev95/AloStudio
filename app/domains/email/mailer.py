@@ -40,7 +40,6 @@ from __future__ import annotations
 
 import logging
 import re
-import secrets
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime, formataddr
@@ -482,13 +481,6 @@ async def send_email_reply_task(ctx: dict[str, Any], message_id: int) -> dict[st
     return {"message_id": message_id, "outcome": outcome}
 
 
-def fresh_message_id_token() -> str:
-    """A short random token suitable for the local-part of a synthetic
-    Message-ID. Used by tests that need a stable Message-ID without
-    actually persisting a Message row."""
-    return secrets.token_hex(8)
-
-
 __all__ = [
     "EMAIL_REPLY_MAX_TRIES",
     "EmailReplyOutcome",
@@ -497,7 +489,6 @@ __all__ = [
     "build_references",
     "build_subject",
     "enqueue_email_reply",
-    "fresh_message_id_token",
     "send_email_reply",
     "send_email_reply_after_commit",
     "send_email_reply_task",

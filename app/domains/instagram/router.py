@@ -78,11 +78,10 @@ async def instagram_receive(
     Once the gate passes, the call always 200s — Rails queues the
     events job without a channel-existence check.
 
-    Signature check (I.8 own-extension): gated behind the explicit
-    ``settings.meta_verify_webhook_signature`` flag (default OFF) so the
-    Phase 5e DM mirror keeps its original unsigned behaviour. When the
-    flag is ON, the ``X-Hub-Signature-256`` HMAC must validate or we 401
-    (fail closed when no secret is configured).
+    Signature check (I.8 own-extension): unless
+    ``settings.meta_verify_webhook_signature`` is off, the
+    ``X-Hub-Signature-256`` HMAC must validate or we 401 (fail closed
+    when no secret is configured).
 
     **Two secrets, not one.** This endpoint receives events from both
     Meta apps: an account connected through Instagram Login is
