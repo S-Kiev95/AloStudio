@@ -366,6 +366,13 @@ async def test_meta_channels_can_not_be_typed_in_by_hand(client, db_session):
         resp = await client.post(url, headers=headers, json={"name": "Manual", "channel": channel})
         assert resp.status_code == 422, channel["type"]
         assert "botón de Meta" in resp.json()["message"]
+    resp = await client.post(
+        f"/api/v1/accounts/{a.account.id}/instagram_channels/connect_manual",
+        headers=headers,
+        json={"name": "Manual", "instagram_id": "17841400000000000", "access_token": "t"},
+    )
+    assert resp.status_code == 422
+    assert "botón de Meta" in resp.json()["message"]
 
     # Channels that are not Meta's still work.
     resp = await client.post(url, headers=headers, json={"name": "API", "channel": {"type": "api"}})

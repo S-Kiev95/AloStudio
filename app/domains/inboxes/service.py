@@ -65,6 +65,22 @@ from app.domains.inboxes.models import (
     twilio_medium_from_str,
 )
 
+
+def meta_ids_not_typed() -> ChatwootHTTPException:
+    """Ids typed into a form prove nothing: another business's number or
+    Instagram would route its customers' messages here. Embedded Signup and
+    the OAuth flows take them from Meta instead."""
+    return ChatwootHTTPException(
+        status_code=422,
+        detail={
+            "message": (
+                "En esta instalación WhatsApp, Instagram y Facebook se "
+                "conectan con el botón de Meta, no cargando los datos a mano."
+            )
+        },
+    )
+
+
 # ---------------------------------------------------------------------------
 # Channel registry
 # ---------------------------------------------------------------------------

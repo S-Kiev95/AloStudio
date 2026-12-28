@@ -26,6 +26,7 @@ from app.core.errors import ChatwootHTTPException
 from app.domains.crm import meta_catalog as crm_catalog
 from app.domains.crm import meta_catalog_connect as catalog_connect
 from app.domains.facebook import connect_service as facebook_connect
+from app.domains.inboxes.service import meta_ids_not_typed
 from app.domains.instagram import connect_service
 from app.domains.instagram import history as instagram_history
 from app.domains.instagram.schemas import InstagramManualConnect
@@ -50,6 +51,8 @@ async def connect_manual_endpoint(
 ) -> dict[str, Any]:
     """Create an Instagram inbox+channel from a pasted token and record
     its ``login_type`` (capabilities)."""
+    if get_settings().multitenant:
+        raise meta_ids_not_typed()
     return await connect_service.connect_manual(
         session,
         account=ctx.account,

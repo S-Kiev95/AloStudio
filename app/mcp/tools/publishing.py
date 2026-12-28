@@ -266,7 +266,8 @@ def register(mcp: FastMCP) -> None:
         if scheduled_for is not None:
             payload["scheduled_for"] = _parse_datetime(scheduled_for, "scheduled_for")
         if channel_ids is not None:
-            payload["targets"] = [{"channel_id": cid, "settings": {}} for cid in channel_ids]
+            # Without settings: the channels that stay keep theirs.
+            payload["targets"] = [{"channel_id": cid} for cid in channel_ids]
         if not payload:
             raise ValueError("nothing to update")
         updated = await svc.update_publication(

@@ -105,6 +105,8 @@ export function PostComposer({
           ? t("instagram.composer.carouselMin")
           : t("instagram.composer.urlRequired"),
       );
+    if (scheduleLater && !scheduledFor)
+      return setError(t("publications.editor.invalidSchedule"));
 
     const input: CreatePostInput = {
       inbox_id: Number(inboxId),
@@ -113,7 +115,7 @@ export function PostComposer({
       ...(caption.trim() ? { caption: caption.trim() } : {}),
       ...(productIds.length ? { product_ids: productIds } : {}),
     };
-    if (scheduleLater && scheduledFor) {
+    if (scheduleLater) {
       input.scheduled_for = new Date(scheduledFor).toISOString();
     }
 

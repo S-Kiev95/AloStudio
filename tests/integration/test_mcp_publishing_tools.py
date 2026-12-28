@@ -155,6 +155,32 @@ async def test_mcp_schedule_list_and_cancel(mcp_session):
         assert deleted == {"deleted": created["id"]}
 
 
+async def test_mcp_changing_channels_keeps_their_options(mcp_session):
+    _owner, inbox = await _seed(mcp_session, suffix="-keep")
+    channel_id = await channel_id_of(mcp_session, inbox)
+    await mcp_session.commit()
+
+    async with Client(build_server()) as client:
+        created = _body(
+            await client.call_tool(
+                "create_publication",
+                {
+                    "channel_ids": [channel_id],
+                    "content": "Promo",
+                    "scheduled_for": (datetime.now(UTC) + timedelta(days=2)).isoformat(),
+                    "settings": {str(channel_id): {"post_type": "reels"}},
+                },
+            )
+        )
+        updated = _body(
+            await client.call_tool(
+                "update_publication",
+                {"publication_id": created["id"], "channel_ids": [channel_id]},
+            )
+        )
+    assert updated["targets"][0]["settings"] == {"post_type": "reels"}
+
+
 async def test_mcp_lists_the_media_library(mcp_session):
     owner, _inbox = await _seed(mcp_session, suffix="-media")
     asset = MediaAsset(

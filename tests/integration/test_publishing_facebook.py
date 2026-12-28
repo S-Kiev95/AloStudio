@@ -15,7 +15,7 @@ from app.core.models_registry import import_all_models
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.publishing import service as svc
-from app.domains.publishing.adapters.facebook_page import FacebookPageAdapter
+from app.domains.publishing.adapters.facebook_page import _URL_RE, FacebookPageAdapter
 from tests.integration._publishing import channel_id_of
 
 import_all_models()
@@ -79,6 +79,18 @@ async def _target(db_session, suffix: str, *, content: str, media: list):
         await svc.targets_by_publication(db_session, publication_ids=[publication.id])
     )[publication.id]
     return publication, target
+
+
+@pytest.mark.parametrize(
+    ("text", "link"),
+    [
+        ("Mirá https://ctc.example.com/curso.", "https://ctc.example.com/curso"),
+        ("(más en https://ctc.example.com/a?b=1)", "https://ctc.example.com/a?b=1"),
+        ("https://es.example.org/wiki/Salto_(ciudad), acá", "https://es.example.org/wiki/Salto_(ciudad)"),
+    ],
+)
+def test_the_punctuation_after_a_link_is_not_part_of_it(text, link):
+    assert _URL_RE.search(text).group(0) == link
 
 
 @respx.mock
