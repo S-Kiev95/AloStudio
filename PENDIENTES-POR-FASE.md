@@ -89,6 +89,12 @@ el estado y lo que queda.
 > vuelve a andar con Groq (`1179d57b` y `812ef90a` en `release/ctc-completo`;
 > develop `44b32193` y `a99b9898`). Solo servidor, sin migraciones; no va en
 > `main`. Respaldos `~/backups/alostudio-antes-reintento-instagram-20261226-*`.
+> **2026-12-28 (con el OK del dueño):** CTC corre `47ebc691` en
+> `release/ctc-completo`: la revisión de cuentas, archivos y mensajes, y las
+> librerías al día (el detalle, en «Pendientes sueltos»). Sigue sin la landing,
+> los sorteos, los planes ni Gmail por MCP. Base en `c5e8a1d3f7b9`; respaldo
+> `~/backups/alostudio-antes-cuentas-20261228-1339.dump`; el panel anterior,
+> con sus librerías, en `frontend/.next-prev`.
 
 ## Reparto entre los dos agentes
 
@@ -3996,13 +4002,14 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 ## Pendientes sueltos (no son de una fase)
 
 - **Las pruebas corren solas en GitHub (2026-12-28,
-  `.github/workflows/pruebas.yml`):** con cada subida a develop que cambie algo
-  más que documentos, y en cada pull request. En unos 5 minutos corren el estilo
+  `.github/workflows/pruebas.yml`):** con cada subida a develop o a
+  `release/ctc-completo` que cambie algo más que documentos, y en cada pull
+  request. En unos 5 minutos corren el estilo
   y las unitarias, las que usan la base (en 8 partes), el panel entero con su
   compilación y el control de librerías con fallas conocidas. Si algo falla,
   GitHub avisa por correo. Una prueba nueva entra sola.
-- **Revisión de cuentas, archivos y mensajes (2026-12-27 y 28; en develop y
-  staging).** Respaldos
+- **Revisión de cuentas, archivos y mensajes (2026-12-27 y 28; en develop,
+  staging y CTC).** Respaldos en staging
   `~/backups/alostudio-antes-{librerias,seguridad,envios,instalacion}-202612*`.
   - **El mensaje se guarda antes de salir por el canal.** La base no espera a que
     conteste Meta, y si algo se corta el mensaje queda a la vista. Un texto que
@@ -4032,6 +4039,13 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     aviso; por WhatsApp real, un texto fuera de las 24 h queda como fallido con el
     motivo de Meta y una plantilla llega; el chat de la web contesta con la IA; y
     los 46 ajustes de Instalación quedaron cifrados y se leen.
+  - **Comprobado en CTC**, sin escribir nada ni mandar mensajes: se abren los 154
+    archivos guardados, se leen las 269 conversaciones con sus mensajes y los 21
+    ajustes de Instalación, y los avisos de Meta entran firmados.
+  - **En CTC, las subidas se cortan en 100 MB** (`max_size` en su `Caddyfile`, de
+    antes), y Publicaciones dice que un video puede pesar 200.
+  - **El panel se actualiza con `ops/frontend-deploy.sh`, también en CTC.** Guarda
+    los archivos de la versión que estaba en uso, para quien lo tenga abierto.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
   desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
   pero eran de antes.
