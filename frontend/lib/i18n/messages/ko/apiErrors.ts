@@ -3,6 +3,7 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "이 작업을 할 권한이 없습니다.",
+  lastAdministrator: "계정에는 관리자가 한 명 이상 필요합니다. 먼저 다른 사람에게 관리자 역할을 주세요.",
   tooManyAttempts: "실패한 시도가 너무 많습니다. 몇 분 뒤 다시 시도하세요.",
   mediaUnsupported: "지원하지 않는 형식입니다. 이미지나 동영상을 올리세요.",
   imageTooBig: "이미지가 30MB 제한을 넘었습니다.",

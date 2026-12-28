@@ -3,6 +3,7 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "Dazu hast du keine Berechtigung.",
+  lastAdministrator: "Das Konto braucht mindestens eine Person mit Administratorrolle. Gib diese Rolle zuerst jemand anderem.",
   tooManyAttempts: "Zu viele fehlgeschlagene Versuche. Warte ein paar Minuten und versuch es erneut.",
   mediaUnsupported: "Format nicht unterstützt. Lade ein Bild oder ein Video hoch.",
   imageTooBig: "Das Bild überschreitet das Limit von 30 MB.",

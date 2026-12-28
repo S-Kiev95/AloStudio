@@ -3,6 +3,7 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "Você não tem permissão para fazer isso.",
+  lastAdministrator: "A conta precisa de pelo menos uma pessoa administradora. Dê essa função a outra pessoa primeiro.",
   tooManyAttempts: "Muitas tentativas falhas. Espere alguns minutos e tente de novo.",
   mediaUnsupported: "Formato não suportado. Envie uma imagem ou um vídeo.",
   imageTooBig: "A imagem passa do limite de 30 MB.",

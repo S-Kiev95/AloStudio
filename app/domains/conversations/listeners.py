@@ -326,6 +326,11 @@ class ActionCableListener:
         stmt = (
             select(User.pubsub_token)
             .join(InboxMember, InboxMember.user_id == User.id)  # type: ignore[arg-type]
+            .join(Inbox, Inbox.id == InboxMember.inbox_id)  # type: ignore[arg-type]
+            .join(
+                AccountUser,
+                (AccountUser.user_id == User.id) & (AccountUser.account_id == Inbox.account_id),  # type: ignore[arg-type]
+            )
             .where(InboxMember.inbox_id == inbox_id)
         )
         rows = (await self._session.exec(stmt)).all()

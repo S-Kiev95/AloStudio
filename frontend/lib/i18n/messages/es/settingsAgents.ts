@@ -13,7 +13,8 @@ export const settingsAgents = {
   empty: "No hay operadores en esta cuenta todavía.",
   roleFailed: "No se pudo cambiar el rol.",
   removeFromAccount: "Quitar de la cuenta",
-  removeConfirm: "¿Quitar a {name} de la cuenta?",
+  removeConfirm:
+    "¿Quitar a {name} de la cuenta? Sus conversaciones quedan sin asignar y las claves de API que creó dejan de funcionar.",
   removeNamed: "Quitar a {name}",
   invited: "Le mandamos una invitación a {email}. El enlace caduca cuando establezca su contraseña.",
 };

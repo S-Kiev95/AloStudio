@@ -3,6 +3,7 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "この操作を行う権限がありません。",
+  lastAdministrator: "アカウントには管理者が少なくとも 1 人必要です。先に別の人を管理者にしてください。",
   tooManyAttempts: "失敗した試行が多すぎます。数分待ってから再度お試しください。",
   mediaUnsupported: "対応していない形式です。画像か動画をアップロードしてください。",
   imageTooBig: "画像が上限の 30 MB を超えています。",

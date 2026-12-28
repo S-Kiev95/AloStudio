@@ -1,5 +1,6 @@
 export const apiErrors = {
   notAuthorized: "No tenés permiso para hacer esto.",
+  lastAdministrator: "La cuenta necesita al menos una persona administradora. Dale ese rol a alguien más primero.",
   tooManyAttempts: "Demasiados intentos fallidos. Esperá unos minutos y probá de nuevo.",
   mediaUnsupported: "Formato no soportado. Subí una imagen o un video.",
   imageTooBig: "La imagen supera el límite de 30 MB.",
