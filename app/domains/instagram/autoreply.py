@@ -17,6 +17,7 @@ most-specific first: keyword, then semantic, then catch-all.
 from __future__ import annotations
 
 import logging
+import re
 import unicodedata
 from dataclasses import dataclass
 
@@ -79,13 +80,20 @@ def _fold(text: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
+def _says(word: str, text: str) -> bool:
+    """The word itself or its plural (both folded), not another that has it
+    inside: "precio" is in "precios?" and not in "preciosa". What isn't
+    written in our letters, spaces between words included (an emoji,
+    Japanese), counts anywhere."""
+    start = r"(?<![a-z0-9])" if re.match("[a-z0-9]", word[0]) else ""
+    end = r"(?:e?s)?(?![a-z0-9])" if re.match("[a-z0-9]", word[-1]) else ""
+    return re.search(start + re.escape(word) + end, text) is not None
+
+
 def _keyword_hit(rule: InstagramPostAutoreply, comment_text: str) -> bool:
     folded = _fold(comment_text)
-    for raw in (rule.keywords or "").split(","):
-        word = _fold(raw.strip())
-        if word and word in folded:
-            return True
-    return False
+    words = (_fold(raw.strip()) for raw in (rule.keywords or "").split(","))
+    return any(word and _says(word, folded) for word in words)
 
 
 def _model_enabled(model: str) -> bool:

@@ -98,9 +98,21 @@ HANGUP_DELAY_SECONDS = 1.5
 # The AI said goodbye but didn't use terminar_llamada (test call 25,
 # 2026-12-04): hang up once the customer stayed quiet this long after it.
 GOODBYE_SILENCE_SECONDS = 4.0
+# Only what nobody says halfway through: «hace falta que tengas la cédula» goes on.
 _GOODBYE = re.compile(
-    r"(que tengas|que est[eé]s|buen d[ií]a|buenas tardes|buenas noches|hasta luego|"
-    r"hasta pronto|chau|adi[oó]s|un placer)",
+    r"\bcha[ou]\b|\badi[oó]s\b"
+    r"|\bhasta (?:luego|pronto|la pr[oó]xima)(?=[.,;!]|\s*$)"
+    r"|\bque (?:teng|pas)[ae]s? (?:una? )?(?:muy )?"
+    r"(?:buena?|lind[oa]|hermos[oa]|excelente|gran|feliz) "
+    r"(?:d[ií]a|tarde|noche|semana|fin de semana|finde|jornada|resto)\b"
+    r"|\bque (?:est[eé]s?|andes?|(?:te|le) vaya) (?:muy )?bien(?=[.,;!]|\s*$)"
+    r"|\b(?:fue|ha sido) un placer\b",
+    re.IGNORECASE,
+)
+# Said on arriving too: a goodbye only closing the turn, and with no «hola».
+_GOOD_DAY = re.compile(
+    r"(?:^|[.,;!¡]\s*|\by )(?:muy )?"
+    r"(?:buen d[ií]a|buenas (?:tardes|noches)|buen fin de semana)\W*$",
     re.IGNORECASE,
 )
 # Before passing the call on: how long the AI may take to say it does.
@@ -183,8 +195,10 @@ async def goodbye_said(notes: Any, asked_at: float, *, step: float = 0.1) -> Non
 
 def said_goodbye(turn: str) -> bool:
     """Whether the AI's turn ends in a goodbye, not in a question."""
-    tail = turn.strip()[-160:]
-    return bool(tail) and "?" not in tail and bool(_GOODBYE.search(tail))
+    ending = turn.strip()[-160:].rpartition("?")[2]
+    if _GOODBYE.search(ending):
+        return True
+    return "hola" not in ending.lower() and bool(_GOOD_DAY.search(ending))
 
 
 def business_tools(specs: list[dict[str, Any]]) -> list[FunctionSchema]:
@@ -609,14 +623,7 @@ async def start_call(
 ) -> VoiceCall:
     """Answer Meta's offer (or a visitor's browser's, ``web``) and start
     talking once the audio connects."""
-    connection = SmallWebRTCConnection(ICE_SERVERS)
-    await connection.initialize(sdp=sdp_offer, type="offer")
-    answer = connection.get_answer() or {}
-    sdp_answer = whatsapp_sdp(str(answer.get("sdp") or ""))
-
-    transport = SmallWebRTCTransport(
-        connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True)
-    )
+    # Before opening the connection, which nobody would close if this fails.
     extra = business_tools(tools or [])
     muse = calls_voice.provider_of(model) == calls_voice.META
     llm, context = _build_ai(
@@ -626,6 +633,14 @@ async def start_call(
         helper=helper,
         opening=opening,
         tools=[*([HANDOFF] if can_hand_off else []), *([] if muse else [HANGUP]), *extra],
+    )
+    connection = SmallWebRTCConnection(ICE_SERVERS)
+    await connection.initialize(sdp=sdp_offer, type="offer")
+    answer = connection.get_answer() or {}
+    sdp_answer = whatsapp_sdp(str(answer.get("sdp") or ""))
+
+    transport = SmallWebRTCTransport(
+        connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True)
     )
     # The AI hears the customer itself. Without this Pipecat would listen too,
     # and cut the AI off at any noise.
@@ -735,16 +750,19 @@ async def start_call(
             await call.stop()
             return
         log.info("voice.transfer.ringing provider_call_id=%s", provider_call_id)
-        await asyncio.sleep(calls_voice.TRANSFER_WAIT_SECONDS)
         bridge = call.bridge
-        if bridge is not None and not bridge.live and bridge.answered:
-            # Somebody took it: give their browser a moment to connect.
-            await asyncio.sleep(calls_voice.TRANSFER_CONNECT_SECONDS)
-        if call.done or (bridge is not None and bridge.live):
-            return
-        log.info("voice.transfer.unanswered provider_call_id=%s", provider_call_id)
-        await _in_session(calls_voice.transfer_unanswered, provider_call_id=provider_call_id)
-        await call.stop()
+        while bridge is not None and not (call.done or bridge.live):
+            # Whoever takes it and can't connect starts the wait over: it
+            # rings again for the rest.
+            rung = time.monotonic() - bridge.ringing_since
+            if rung >= calls_voice.TRANSFER_WAIT_SECONDS and not bridge.answering:
+                log.info("voice.transfer.unanswered provider_call_id=%s", provider_call_id)
+                await _in_session(
+                    calls_voice.transfer_unanswered, provider_call_id=provider_call_id
+                )
+                await call.stop()
+                return
+            await asyncio.sleep(0.25)
 
     async def give_up(why: str) -> None:
         """The AI stopped answering: the call goes to the team, live if it is
@@ -825,7 +843,7 @@ async def start_call(
 
     async def end_in(seconds: float) -> None:
         """Tell the AI to say goodbye, and hang up at ``seconds``."""
-        if call.ending:
+        if call.ending or call.passing_on:
             return
         call.ending = True
         ends_at = time.monotonic() + seconds

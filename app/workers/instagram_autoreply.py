@@ -13,12 +13,34 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
+
 if TYPE_CHECKING:
     from app.domains.inboxes.models import InstagramChannel
     from app.domains.instagram.models import InstagramComment
     from app.domains.instagram.sender import PrivateReplyResult
 
 log = logging.getLogger(__name__)
+
+
+def enqueue_after_commit(
+    session: AsyncSession, *, comment_id: int, text: str, delivery: str = "public"
+) -> None:
+    """Queue the reply when this session's transaction commits: a worker
+    that starts before that doesn't find the comment."""
+    _replies.add(session, {"comment_id": comment_id, "text": text, "delivery": delivery})
+
+
+async def _enqueue_all(replies: list[dict[str, Any]]) -> None:
+    for reply in replies:
+        try:
+            await enqueue_autoreply(**reply)
+        except Exception:
+            log.exception("instagram.autoreply.enqueue_failed comment_id=%s", reply["comment_id"])
+
+
+_replies = AfterCommit("instagram_autoreplies", _enqueue_all)
+wait_for_pending_replies = _replies.wait
 
 
 async def enqueue_autoreply(
@@ -46,9 +68,12 @@ async def enqueue_autoreply(
         )
         await send_comment_autoreply_task({}, comment_id, text, delivery)
         return
-    await pool.enqueue_job(
-        "send_comment_autoreply_task", comment_id, text, delivery
-    )
+    try:
+        await pool.enqueue_job(
+            "send_comment_autoreply_task", comment_id, text, delivery
+        )
+    finally:
+        await pool.aclose()
 
 
 async def send_comment_autoreply_task(
@@ -188,4 +213,9 @@ async def _record(
     return conversation.id if conversation is not None else None
 
 
-__all__ = ["enqueue_autoreply", "send_comment_autoreply_task"]
+__all__ = [
+    "enqueue_after_commit",
+    "enqueue_autoreply",
+    "send_comment_autoreply_task",
+    "wait_for_pending_replies",
+]

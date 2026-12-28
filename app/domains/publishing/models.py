@@ -535,8 +535,12 @@ class PublishingAutopost(TimestampMixin, table=True):
         default=False,
         sa_column=Column(Boolean, nullable=False, server_default="false"),
     )
-    # The newest entry seen (its guid, id or link): entries above it are new.
-    last_item_key: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+    # The entries already seen (their guid, id or link), newest first; empty
+    # until the first read.
+    seen_keys: list[str] = Field(
+        default_factory=list,
+        sa_column=Column(JSONB, nullable=False, server_default="[]"),
+    )
     last_checked_at: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime(timezone=True), nullable=True),

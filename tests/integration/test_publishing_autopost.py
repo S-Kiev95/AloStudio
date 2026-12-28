@@ -3,8 +3,10 @@ respx."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime
 
 import httpx
 import pytest
@@ -29,10 +31,11 @@ pytestmark = pytest.mark.integration
 FEED = "https://blog.example.com/feed.xml"
 
 
-def _rss(*items: tuple[str, str, str | None]) -> str:
+def _rss(*items: tuple[str, str, str | None], days_old: int | None = None) -> str:
     """``(guid, title, image_url)`` entries, newest first."""
+    date = "" if days_old is None else format_datetime(datetime.now(UTC) - timedelta(days=days_old))
     body = "".join(
-        f"""<item><guid>{guid}</guid><title>{title}</title>
+        f"""<item><guid>{guid}</guid><title>{title}</title><pubDate>{date}</pubDate>
         <link>https://blog.example.com/{guid}</link>
         {f'<media:content url="{image}" medium="image"/>' if image else ""}
         </item>"""
@@ -210,7 +213,7 @@ async def test_new_entries_become_publications_on_the_channels_that_take_them(db
     # First read: remembers where the feed is, publishes nothing.
     route.mock(return_value=httpx.Response(200, text=_rss(("a", "Viejo", None))))
     assert await autopost.sync_autopost(db_session, row) == 0
-    assert row.last_item_key == "a"
+    assert row.seen_keys == ["a"]
 
     route.mock(
         return_value=httpx.Response(
@@ -219,7 +222,7 @@ async def test_new_entries_become_publications_on_the_channels_that_take_them(db
         )
     )
     assert await autopost.sync_autopost(db_session, row) == 2
-    assert row.last_item_key == "c"
+    assert row.seen_keys == ["c", "b", "a"]
 
     first, second = await _publications(db_session, owner.account.id)
     assert first.content == "Sin foto\n\nhttps://blog.example.com/b" and first.media == []
@@ -251,8 +254,78 @@ async def test_drafts_first_entry_cap_and_errors(db_session):
     burst = [(f"n{i}", f"Entrada {i}", None) for i in range(10, 0, -1)] + [("z", "Ultima", None)]
     route.mock(return_value=httpx.Response(200, text=_rss(*burst)))
     assert await autopost.sync_autopost(db_session, row) == autopost.MAX_PER_RUN
-    assert row.last_item_key == "n10"
+    assert await autopost.sync_autopost(db_session, row) == 0
 
     route.mock(return_value=httpx.Response(500))
     assert await autopost.sync_autopost(db_session, row) == 0
     assert "error" in row.last_error and row.last_checked_at is not None
+
+
+@respx.mock
+async def test_an_entry_already_seen_never_goes_out_again(db_session):
+    owner, _h = await _seed(db_session, "-seen")
+    await _channels(db_session, owner.account, "seen")
+    row = await _autopost(db_session, owner.account)
+    route = respx.get(FEED)
+
+    async def read(*keys: str, days_old: int | None = None) -> list[str]:
+        """The feed shows ``keys``, newest first; what went out because of it."""
+        before = len(await _publications(db_session, owner.account.id))
+        route.mock(
+            return_value=httpx.Response(
+                200, text=_rss(*[(k, f"T-{k}", None) for k in keys], days_old=days_old)
+            )
+        )
+        await autopost.sync_autopost(db_session, row)
+        sent = (await _publications(db_session, owner.account.id))[before:]
+        return [p.content.split("\n")[0].removeprefix("T-") for p in sent]
+
+    assert await read("c", "b", "a") == []
+    assert await read("d", "c", "b", "a") == ["d"]
+    # Deleted from the blog, and back; an older one shows up at the bottom.
+    assert await read("c", "b", "a", "z") == []
+    assert await read("d", "c", "b", "a") == []
+    # The date of one changed: the really new one is no longer on top.
+    assert await read("a", "e", "d", "c", "b") == ["e"]
+    # None of the ones seen is left.
+    assert await read("g", "f") == ["g"]
+    # What came out while it was paused is old by now.
+    assert await read("j", "i", "g", days_old=20) == []
+    assert await read("k", "j", "g", days_old=1) == ["k"]
+
+
+@respx.mock
+async def test_an_entry_that_fails_is_told_and_the_rest_go_out(db_session):
+    owner, _h = await _seed(db_session, "-fail")
+    await _channels(db_session, owner.account, "fail")
+    row = await _autopost(db_session, owner.account)
+    route = respx.get(FEED)
+    old = ("a", "Vieja", None)
+    route.mock(return_value=httpx.Response(200, text=_rss(old)))
+    await autopost.sync_autopost(db_session, row)
+
+    broken = ("b", "Foto rota", "/sin-dominio.jpg")
+    route.mock(return_value=httpx.Response(200, text=_rss(("c", "Buena", None), broken, old)))
+    assert await autopost.sync_autopost(db_session, row) == 1
+    (sent,) = await _publications(db_session, owner.account.id)
+    assert sent.content.startswith("Buena")
+    assert row.last_error.startswith("«Foto rota» no se publicó: ")
+
+    # Still on show in the next reads, until another entry goes out.
+    assert await autopost.sync_autopost(db_session, row) == 0
+    assert row.last_error.startswith("«Foto rota»")
+    route.mock(return_value=httpx.Response(200, text=_rss(("d", "Otra", None), broken, old)))
+    assert await autopost.sync_autopost(db_session, row) == 1
+    assert row.last_error is None
+
+
+@respx.mock
+async def test_a_slow_feed_is_given_up(monkeypatch):
+    async def _slow(_request):
+        await asyncio.sleep(5)
+        return httpx.Response(200, text=_rss())
+
+    monkeypatch.setattr(autopost, "FEED_SECONDS", 0.05)
+    respx.get(FEED).mock(side_effect=_slow)
+    with pytest.raises(autopost.FeedError, match="tardó"):
+        await autopost.fetch_feed(FEED)

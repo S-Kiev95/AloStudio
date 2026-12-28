@@ -25,6 +25,7 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     ChannelConnectionError,
     ConnectedAccount,
     ConnectionField,
@@ -161,7 +162,7 @@ class DiscordAdapter(PublishingAdapter):
         try:
             async with httpx.AsyncClient(timeout=60.0) as client:
                 resp = await client.post(url, params={"wait": "true"}, json=body)
-        except httpx.TimeoutException:
+        except MAYBE_SENT:
             # It may have gone out: retrying could post it twice.
             return PublishResult(
                 ok=False,

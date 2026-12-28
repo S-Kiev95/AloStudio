@@ -41,7 +41,11 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.contacts.models import Contact, ContactInbox
-from app.domains.contacts.service import ContactInboxBuilder, dispatch_contact_created
+from app.domains.contacts.service import (
+    ContactInboxBuilder,
+    dispatch_contact_created,
+    find_contact,
+)
 from app.domains.conversations.models import (
     Message,
 )
@@ -176,14 +180,15 @@ async def _find_or_create_contact(
     by email first, then create. Identifier lookups via custom_attribute
     or phone_number aren't relevant for inbound mail.
     """
-    existing = (
-        await session.exec(
-            select(Contact).where(
-                Contact.account_id == account_id,
-                Contact.email == email,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact).where(
+            Contact.account_id == account_id,
+            Contact.email == email,
+        ),
+        account_id=account_id,
+        key=email,
+    )
     if existing is not None:
         return existing
 

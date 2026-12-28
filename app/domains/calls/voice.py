@@ -13,7 +13,7 @@ How a call reaches the AI:
 1. Meta's ``connect`` webhook records the call (:func:`on_ringing`). With
    ``always`` / ``after_hours`` the AI takes it right there, so it never
    rings in the panel; with ``no_answer`` it rings as usual.
-2. A worker task (:func:`voice_answer_call_task`, deferred a second, or
+2. A worker task (:func:`voice_answer_call_task`, at once, or after
    ``AI_NO_ANSWER_SECONDS``) hands Meta's WebRTC offer and the AI's
    instructions to the voice process (``python -m app.voice``, Pipecat with
    Gemini Live or Meta's Muse, by the name of the installation's model). It
@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.core.config import get_settings
 from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.calls import service as calls
@@ -83,8 +84,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 TASK_NAME = "voice_answer_call_task"
-# Long enough for the webhook that recorded the call to commit.
-_IMMEDIATE_DELAY = timedelta(seconds=1)
 _SERVICE_TIMEOUT = 15.0
 # Who speaks on the calls, by the name of the installation's model.
 GEMINI = "gemini"
@@ -101,6 +100,9 @@ USAGE_PURPOSE = "voice_call"
 NOTICE_WAIT_SECONDS = 8
 # A person who wrote to the customer this recently is on the conversation.
 HUMAN_REPLY_WINDOW = timedelta(hours=24)
+# The longest call the AI holds: by then it says goodbye. One it passed to a
+# person goes on.
+MAX_CALL_SECONDS = 15 * 60
 # The chat AI's tools the voice AI can use (``app.domains.ai_agent.tools``),
 # each one only when the inbox allows it.
 VOICE_TOOLS = frozenset(
@@ -290,11 +292,9 @@ async def on_ringing(session: AsyncSession, call: Call) -> None:
         if plan == _NOW:
             if not await calls.claim_for_ai(session, call=call):
                 return
-            await enqueue_answer(call_id=int(call.id or 0), delay=_IMMEDIATE_DELAY)
+            _answers.add(session, (call.id, timedelta(0)))
         elif plan == _AFTER_WAIT:
-            await enqueue_answer(
-                call_id=int(call.id or 0), delay=timedelta(seconds=AI_NO_ANSWER_SECONDS)
-            )
+            _answers.add(session, (call.id, timedelta(seconds=AI_NO_ANSWER_SECONDS)))
     except Exception:
         log.exception("calls.voice.on_ringing_failed call_id=%s", call.id)
 
@@ -335,6 +335,18 @@ async def enqueue_answer(*, call_id: int, delay: timedelta) -> None:
         await pool.enqueue_job(TASK_NAME, call_id, _defer_by=delay)
     finally:
         await pool.aclose()
+
+
+async def _enqueue_answers(answers: list[tuple[int, timedelta]]) -> None:
+    for call_id, delay in answers:
+        try:
+            await enqueue_answer(call_id=call_id, delay=delay)
+        except Exception:
+            log.exception("calls.voice.enqueue_failed call_id=%s", call_id)
+
+
+# A worker that starts before the call is saved doesn't find it.
+_answers = AfterCommit("calls_voice_answers", _enqueue_answers)
 
 
 async def voice_answer_call_task(ctx: dict[str, Any], call_id: int) -> dict[str, Any]:
@@ -386,7 +398,7 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
     if row is None or not offer or not ready():
         await calls.release(session, call=call)
         return "not_ready"
-    spec = await call_spec(session, call, row, offer=offer)
+    spec = await call_spec(session, call, row, offer=offer, max_seconds=MAX_CALL_SECONDS)
     try:
         sdp = await start_ai_call(spec)
     except VoiceError as exc:
@@ -508,6 +520,15 @@ def _meta_announces(row: CallInboxSettings) -> bool:
 
 class VoiceError(Exception):
     pass
+
+
+class AgentNotConnected(VoiceError):
+    """The browser of the agent who took the call never reached the voice
+    process. ``offer`` is the one for whoever takes it next."""
+
+    def __init__(self, offer: str) -> None:
+        super().__init__("agent not connected")
+        self.offer = offer
 
 
 async def _service(method: str, path: str, *, json: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -1068,8 +1089,6 @@ async def ai_handoff(
 # ends as one nobody answered: the customer gets the "we call you back"
 # message and the conversation is labelled for it.
 TRANSFER_WAIT_SECONDS = 45
-# Extra time once an agent took it, for their browser to connect.
-TRANSFER_CONNECT_SECONDS = 20
 
 
 async def answered(session: AsyncSession, *, provider_call_id: str) -> bool:
@@ -1115,7 +1134,9 @@ async def transfer_waiting(session: AsyncSession, *, provider_call_id: str, offe
 async def connect_agent(call: Call, sdp: str) -> None:
     """The agent's browser answer goes to the voice process, which joins it
     to the customer. Raises :class:`VoiceError`."""
-    await _service("POST", f"/calls/{call.provider_call_id}/agent", json={"sdp": sdp})
+    answer = await _service("POST", f"/calls/{call.provider_call_id}/agent", json={"sdp": sdp})
+    if answer.get("sdp_offer"):
+        raise AgentNotConnected(str(answer["sdp_offer"]))
 
 
 async def transfer_unanswered(session: AsyncSession, *, provider_call_id: str) -> None:

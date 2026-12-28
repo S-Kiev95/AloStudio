@@ -70,6 +70,7 @@ from app.domains.contacts.service import (
     contact_snapshot,
     dispatch_contact_created,
     dispatch_contact_updated,
+    find_contact,
 )
 from app.domains.conversations.ad_referral import (
     parse_whatsapp_referral,
@@ -319,14 +320,15 @@ async def _find_or_create_contact(
     name: str | None,
 ) -> Contact:
     """Resolve a contact by phone — create one if the number is new."""
-    existing = (
-        await session.exec(
-            select(Contact).where(
-                Contact.account_id == account_id,
-                Contact.phone_number == phone_number,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact).where(
+            Contact.account_id == account_id,
+            Contact.phone_number == phone_number,
+        ),
+        account_id=account_id,
+        key=phone_number,
+    )
     if existing is not None:
         # If we have a fresher profile name and the contact's name was
         # the placeholder phone, upgrade it. Mirrors Chatwoot's

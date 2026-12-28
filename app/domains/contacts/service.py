@@ -579,6 +579,21 @@ def contact_snapshot(contact: Contact) -> dict[str, Any]:
     return {key: copy.deepcopy(getattr(contact, key)) for key in _EVENT_ATTRIBUTES}
 
 
+async def find_contact(
+    session: AsyncSession, stmt: Any, *, account_id: int, key: str
+) -> Contact | None:
+    """The contact ``stmt`` finds, for a channel that creates it when missing.
+    Somebody new often writes several messages at once and each arrives on
+    its own: the first one creates them, and the others wait here for its
+    commit instead of creating them again."""
+    found = (await session.exec(stmt)).first()
+    if found is None:
+        lock = func.pg_advisory_xact_lock(func.hashtext(f"contact:{account_id}:{key}"))
+        await session.exec(select(lock))
+        found = (await session.exec(stmt)).first()
+    return found
+
+
 async def dispatch_contact_created(session: AsyncSession, contact: Contact) -> None:
     """Mirror Rails' ``after_create_commit :dispatch_create_event``. Every
     path that creates a contact (REST, inbound channels, widget) calls this
@@ -734,6 +749,7 @@ __all__ = [
     "assert_valid_contact_identity",
     "company_name_expr",
     "create_contact",
+    "find_contact",
     "list_companies",
     "normalize_contact_write",
     "update_contact",

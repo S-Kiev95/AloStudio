@@ -70,7 +70,7 @@ export const instagram = {
   rules: {
     match: {
       keyword: "Palabra clave",
-      keywordHelp: "“Comentá INFO y te lo paso”. Solo responde si el comentario incluye alguna de las palabras.",
+      keywordHelp: "“Comentá INFO y te lo paso”. Solo responde si el comentario incluye alguna de las palabras, enteras o en plural: “info” no responde a “información”.",
       semantic: "Por similitud",
       semanticHelp: "Busca en tus respuestas preparadas la más parecida. Si ninguna se acerca, no responde.",
       all: "Todos",

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Bookmark,
@@ -162,6 +163,16 @@ export function PublicationEditorDialog({
     [channels],
   );
 
+  // The ones an edited post or set already has stay in view when they need
+  // reconnecting: leaving them out would drop them on save without a word.
+  const offeredChannels = useMemo(() => {
+    const kept = new Set([
+      ...(initial?.targets.map((target) => target.channel.id) ?? []),
+      ...(initialSet?.targets.map((target) => target.channel_id) ?? []),
+    ]);
+    return channels.filter((c) => c.status === "active" || kept.has(c.id));
+  }, [channels, initial, initialSet]);
+
   const channelById = useMemo(
     () => new Map(channels.map((c) => [c.id, c])),
     [channels],
@@ -267,7 +278,7 @@ export function PublicationEditorDialog({
         const cfgs: Record<number, PerChannelConfig> = {};
         for (const t of initialSet.targets) {
           const ch = t.channel ?? channelById.get(t.channel_id);
-          if (!ch || ch.status !== "active") continue;
+          if (!ch) continue;
           if (!validIds.includes(ch.id)) {
             validIds.push(ch.id);
           }
@@ -301,9 +312,7 @@ export function PublicationEditorDialog({
       const validIds: number[] = [];
       const cfgs: Record<number, PerChannelConfig> = {};
       for (const t of initial.targets) {
-        if (t.channel.status === "active") {
-          validIds.push(t.channel.id);
-        }
+        validIds.push(t.channel.id);
         cfgs[t.channel.id] = {
           postType: normalizePostType(t.settings?.post_type),
           tiktok: normalizeTikTokSettings(t.settings),
@@ -365,9 +374,9 @@ export function PublicationEditorDialog({
   const selectedChannels = useMemo(
     () =>
       selectedChannelIds
-        .map((id) => channelById.get(id))
-        .filter((c): c is Channel => Boolean(c && c.status === "active")),
-    [selectedChannelIds, channelById],
+        .map((id) => offeredChannels.find((c) => c.id === id))
+        .filter((c): c is Channel => Boolean(c)),
+    [selectedChannelIds, offeredChannels],
   );
 
   function configFor(channelId: number): PerChannelConfig {
@@ -904,13 +913,13 @@ export function PublicationEditorDialog({
         {/* Canales */}
         <div className="space-y-2">
           <Label required>{t("conversations.tabs.channels")}</Label>
-          {activeChannels.length === 0 ? (
+          {offeredChannels.length === 0 ? (
             <p className="rounded-md border border-glass bg-field px-3 py-2.5 text-xs text-fg-muted">
               {t("publications.editor.noActiveChannels")}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {activeChannels.map((ch) => {
+              {offeredChannels.map((ch) => {
                 const selected = selectedChannelIds.includes(ch.id);
                 const name = channelDisplayName(ch);
                 return (
@@ -929,6 +938,12 @@ export function PublicationEditorDialog({
                   >
                     <ChannelAvatar channel={ch} size="sm" />
                     <span>{name}</span>
+                    {ch.status === "reconnect" ? (
+                      <span className="inline-flex items-center gap-1 text-xs text-warning">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                        {t("publications.channels.needsReconnect")}
+                      </span>
+                    ) : null}
                     {selected ? (
                       <Check className="h-3.5 w-3.5 text-neon" aria-hidden />
                     ) : null}
@@ -999,7 +1014,7 @@ export function PublicationEditorDialog({
               >
                 {sharedLimit !== null
                   ? `${sharedLength} / ${sharedLimit.limit}`
-                  : `${sharedLength} caracteres`}
+                  : t("publications.editor.charCount", { count: sharedLength })}
               </span>
             </div>
           </div>

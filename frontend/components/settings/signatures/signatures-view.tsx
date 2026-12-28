@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,6 +34,7 @@ function formatSignatureDate(iso: string | null, intlTag: string): string | null
 export function SignaturesView({ accountId }: { accountId: string }) {
   const intlTag = useIntlTag();
   const t = useT();
+  const confirm = useConfirm();
   const isAdmin = useIsAccountAdmin(accountId);
   const signaturesQuery = usePublicationSignatures(accountId);
   const createMutation = useCreatePublicationSignature(accountId);
@@ -159,6 +161,7 @@ export function SignaturesView({ accountId }: { accountId: string }) {
   }
 
   async function handleDelete(sig: Signature) {
+    if (!(await confirm(t("settingsSignatures.deleteConfirm")))) return;
     setPageError(null);
     try {
       await deleteMutation.mutateAsync(sig.id);

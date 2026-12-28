@@ -28,6 +28,7 @@ export const settingsAutoposts: Strings<typeof es> = {
   pause: "Pausar",
   edit: "Editar auto post",
   delete: "Excluir auto post",
+  deleteConfirm: "Excluir o auto post \"{name}\"?",
   namePlaceholder: "Ex.: Blog de novidades",
   feedUrl: "URL do feed",
   feedEmpty: "O feed não tem entradas publicadas.",

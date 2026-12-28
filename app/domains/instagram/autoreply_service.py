@@ -84,9 +84,10 @@ async def maybe_enqueue_autoreply(
     session.add(comment)
     await session.flush()
 
-    from app.workers.instagram_autoreply import enqueue_autoreply
+    from app.workers.instagram_autoreply import enqueue_after_commit
 
-    await enqueue_autoreply(
+    enqueue_after_commit(
+        session,
         comment_id=comment.id,  # type: ignore[arg-type]
         text=decision.text or "",
         delivery=decision.delivery,

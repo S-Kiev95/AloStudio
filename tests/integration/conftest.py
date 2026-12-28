@@ -16,12 +16,14 @@ Why an engine per test:
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from urllib.parse import quote
 
 import pytest
 from sqlalchemy import NullPool
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 
 
@@ -113,6 +115,22 @@ async def db_session() -> AsyncIterator[AsyncSession]:
                 await trans.rollback()
     finally:
         await engine.dispose()
+
+
+@pytest.fixture
+def signed_in(db_session: AsyncSession):
+    """``await signed_in(client, user)``: from then on the client is the
+    browser where that person has the panel open, with its cookies."""
+
+    async def sign_in(client, user) -> None:
+        headers, user.tokens = create_new_auth_token(user_tokens=user.tokens, uid=user.uid)
+        db_session.add(user)
+        await db_session.flush()
+        client.cookies.set("alo_access_token", quote(headers.access_token, safe=""))
+        client.cookies.set("alo_client", quote(headers.client, safe=""))
+        client.cookies.set("alo_uid", quote(headers.uid, safe=""))
+
+    return sign_in
 
 
 @pytest.fixture

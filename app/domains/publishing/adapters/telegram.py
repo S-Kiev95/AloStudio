@@ -29,6 +29,7 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     ChannelConnectionError,
     ConnectedAccount,
     ConnectionField,
@@ -257,7 +258,7 @@ class TelegramAdapter(PublishingAdapter):
                         {"chat_id": chat_id, "media": json.dumps(album)},
                     )
                     sent = messages[0] if isinstance(messages, list) and messages else {}
-        except httpx.TimeoutException:
+        except MAYBE_SENT:
             # It may have gone out: retrying could post it twice.
             return PublishResult(
                 ok=False,

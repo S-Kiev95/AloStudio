@@ -21,10 +21,19 @@ _BEARER_RE = re.compile(r"\b(Bearer\s+)[\w.\-]+", re.IGNORECASE)
 # A bare Meta token, for the routes the two patterns above do not cover
 # (an exception message, a dict repr, a token logged on its own).
 _META_TOKEN_RE = re.compile(r"\bEAA[A-Za-z0-9]{20,}")
+# Keys that travel in the path: a Telegram bot's, in its calls and in its
+# webhook, and the address of a Slack or Discord webhook, which is the key.
+_TELEGRAM_KEY_RE = re.compile(r"\d{6,}(?::|%3A)[\w\-]{30,}", re.IGNORECASE)
+_WEBHOOK_URL_RE = re.compile(
+    r"(hooks\.slack\.com/services/|discord(?:app)?\.com/api/(?:v\d+/)?webhooks/)[^\s\"'<>?]+",
+    re.IGNORECASE,
+)
 
 # Cheap gate so the common record — which holds no credential — pays a
-# substring scan instead of three regex passes.
-_HINTS = ("token", "secret", "bearer", "api_key", "signature", "eaa")
+# substring scan instead of the regex passes.
+_HINTS = (
+    "token", "secret", "bearer", "api_key", "signature", "eaa", "/bot", "telegram", "hooks.slack", "discord"
+)
 
 
 def _needs_scrub(text: str) -> bool:
@@ -38,6 +47,8 @@ def scrub_secrets(text: str) -> str:
         return text
     text = _SECRET_QS_RE.sub(lambda m: f"{m.group(1)}={REDACTED}", text)
     text = _BEARER_RE.sub(lambda m: f"{m.group(1)}{REDACTED}", text)
+    text = _TELEGRAM_KEY_RE.sub(REDACTED, text)
+    text = _WEBHOOK_URL_RE.sub(lambda m: f"{m.group(1)}{REDACTED}", text)
     return _META_TOKEN_RE.sub(REDACTED, text)
 
 
@@ -85,10 +96,11 @@ def install_secret_redaction() -> None:
     Attached to the HTTP loggers themselves as well as to the root handlers:
     a filter on the originating logger travels with the record no matter
     which handler ends up emitting it, which is what covers the arq worker —
-    it never calls :func:`configure_logging`.
+    it never calls :func:`configure_logging`. uvicorn's access log has the
+    path of every request, a Telegram webhook's included.
     """
     redactor = SecretRedactingFilter()
-    for name in ("httpx", "httpcore", "urllib3"):
+    for name in ("httpx", "httpcore", "urllib3", "uvicorn.access"):
         _add_filter_once(logging.getLogger(name), redactor)
     for handler in logging.getLogger().handlers:
         _add_filter_once(handler, redactor)

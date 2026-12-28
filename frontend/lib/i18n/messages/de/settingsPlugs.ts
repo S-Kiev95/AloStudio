@@ -22,6 +22,7 @@ export const settingsPlugs: Strings<typeof es> = {
   noneInChannel: "Auf diesem Kanal sind keine automatischen Aktionen eingerichtet.",
   edit: "Plug bearbeiten",
   delete: "Plug löschen",
+  deleteConfirm: "Diesen Plug löschen?",
   lastRuns: "Letzte Ausführungen",
   runOk: "OK",
   runFailed: "Fehlgeschlagen",

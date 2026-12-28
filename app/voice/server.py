@@ -132,14 +132,17 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
 
 
 @app.post("/calls/{provider_call_id}/agent", dependencies=[Depends(_auth)])
-async def agent_answer(provider_call_id: str, body: AgentAnswer) -> dict[str, bool]:
+async def agent_answer(provider_call_id: str, body: AgentAnswer) -> dict[str, Any]:
     call = _calls.get(provider_call_id)
     if call is None or call.bridge is None:
         raise HTTPException(status_code=404)
     try:
-        await call.bridge.answer(body.sdp)
+        next_offer = await call.bridge.answer(body.sdp)
     except RuntimeError as exc:
         raise HTTPException(status_code=409) from exc
+    if next_offer is not None:
+        log.info("voice.transfer.agent_not_connected provider_call_id=%s", provider_call_id)
+        return {"ok": False, "sdp_offer": next_offer}
     log.info("voice.transfer.agent_answered provider_call_id=%s", provider_call_id)
     return {"ok": True}
 

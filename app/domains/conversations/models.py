@@ -605,6 +605,11 @@ class Conversation(TimestampMixin, table=True):
     def priority_str(self) -> str | None:
         return conversation_priority_to_str(self.priority)
 
+    @property
+    def muted(self) -> bool:
+        """Rails' ``muted?``: the team blocked this contact."""
+        return self.contact is not None and bool(self.contact.blocked)
+
     def can_reply(self) -> bool:
         """Placeholder for ``Conversations::MessageWindowService#can_reply?``.
 

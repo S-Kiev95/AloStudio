@@ -73,7 +73,7 @@ export const instagram: Strings<typeof es> = {
   rules: {
     match: {
       keyword: "キーワード",
-      keywordHelp: "「INFO とコメントしてくれたら送ります」。コメントにいずれかの単語が含まれる場合のみ返信します。",
+      keywordHelp: "「INFO とコメントしてくれたら送ります」。コメントにいずれかの単語が含まれる場合のみ返信します。英字は単語単位で判定するため、「info」は「information」には返信しません。",
       semantic: "類似度",
       semanticHelp: "用意した返信から最も近いものを探します。近いものがなければ返信しません。",
       all: "すべて",

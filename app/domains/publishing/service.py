@@ -17,6 +17,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
+from app.domains.billing.service import plan_allows_network, plan_upgrade_required
 from app.domains.conversations.events import PUBLICATION_COMPLETED, dispatcher
 from app.domains.inboxes.models import Inbox
 from app.domains.media_library import service as media_library
@@ -207,7 +208,11 @@ async def _build_targets(
     *,
     account_id: int,
     raw_targets: Any,
+    current: list[PublicationTarget] | None = None,
 ) -> tuple[list[PublicationTarget], dict[int, PublishingChannel]]:
+    """``current``: the targets of the publication being edited. A channel it
+    already had can stay while it waits to be reconnected, and keeps the
+    settings and text that aren't sent."""
     if not isinstance(raw_targets, list) or not raw_targets:
         raise _unprocessable("Elegí al menos un canal")
     channel_ids = [t.get("channel_id") for t in raw_targets if isinstance(t, dict)]
@@ -220,6 +225,7 @@ async def _build_targets(
 
     found = await channels_by_id(session, channel_ids=channel_ids)  # type: ignore[arg-type]
     channels = {cid: c for cid, c in found.items() if c.account_id == account_id}
+    previous = {t.channel_id: t for t in current or []}
     targets: list[PublicationTarget] = []
     for raw in raw_targets:
         channel = channels.get(raw["channel_id"])
@@ -229,11 +235,15 @@ async def _build_targets(
             )
         if adapter_for_network(channel.network) is None:
             raise _unprocessable(f"El canal {channel.name} no puede publicar")
-        if channel.status != CHANNEL_STATUS_ACTIVE:
-            raise _unprocessable(
-                f"Hay que volver a conectar el canal {channel.name} antes de publicar en él"
-            )
-        settings = raw.get("settings") or {}
+        before = previous.get(raw["channel_id"])
+        if before is None:
+            if channel.status != CHANNEL_STATUS_ACTIVE:
+                raise _unprocessable(
+                    f"Hay que volver a conectar el canal {channel.name} antes de publicar en él"
+                )
+            if not await plan_allows_network(session, account_id, channel.network):
+                raise plan_upgrade_required()
+        settings = raw.get("settings", before.settings if before else None) or {}
         if not isinstance(settings, dict):
             raise _unprocessable(f"settings de {channel.name} es inválido")
         targets.append(
@@ -242,7 +252,9 @@ async def _build_targets(
                 channel_id=channel.id,  # type: ignore[arg-type]
                 network=channel.network,
                 settings=settings,
-                content_override=raw.get("content_override"),
+                content_override=raw.get(
+                    "content_override", before.content_override if before else None
+                ),
             )
         )
     return targets, channels
@@ -443,11 +455,15 @@ async def update_publication(
             draft=draft, scheduled_for=scheduled_for
         )
 
+    current = (
+        await targets_by_publication(session, publication_ids=[publication.id])  # type: ignore[list-item]
+    )[publication.id]  # type: ignore[index]
     if payload.get("targets") is not None:
         targets, channels = await _build_targets(
             session,
             account_id=publication.account_id,
             raw_targets=payload["targets"],
+            current=current,
         )
         _validate_targets(publication, targets, channels)
         await session.exec(  # type: ignore[call-overload]
@@ -459,11 +475,6 @@ async def update_publication(
             target.publication_id = publication.id  # type: ignore[assignment]
             session.add(target)
     else:
-        current = (
-            await targets_by_publication(
-                session, publication_ids=[publication.id]  # type: ignore[list-item]
-            )
-        )[publication.id]  # type: ignore[index]
         channels = await channels_by_id(
             session, channel_ids=[t.channel_id for t in current]
         )
@@ -747,6 +758,12 @@ async def publish_pending_targets(
                 ok=False,
                 error_code="unknown_network",
                 error_message="Esta red ya no se puede publicar.",
+            )
+        elif not await plan_allows_network(session, publication.account_id, target.network):
+            result = PublishResult(
+                ok=False,
+                error_code="plan_upgrade_required",
+                error_message="El plan de la cuenta no incluye publicar en esta red.",
             )
         else:
             try:

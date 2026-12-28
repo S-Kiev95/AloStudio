@@ -2,7 +2,6 @@ import { clientT } from "@/lib/i18n/client-t";
 import {
   useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 
@@ -79,19 +78,6 @@ export async function fetchMediaPage(
   if (params.page && params.page > 1) sp.set("page", String(params.page));
   const qs = sp.toString();
   return apiFetch<MediaAsset[]>(`${base(accountId)}${qs ? `?${qs}` : ""}`);
-}
-
-export function useMediaAssets(
-  accountId: string,
-  params: { kind?: MediaKind; page?: number } = {},
-) {
-  const { kind, page } = params;
-  return useQuery({
-    queryKey: ["media", accountId, "page", kind ?? "all", page ?? 1],
-    queryFn: () => fetchMediaPage(accountId, { kind, page }),
-    staleTime: MEDIA_STALE_TIME,
-    refetchOnWindowFocus: true,
-  });
 }
 
 export function useInfiniteMediaAssets(

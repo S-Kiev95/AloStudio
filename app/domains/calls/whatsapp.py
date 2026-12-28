@@ -231,6 +231,21 @@ def _profile_name(phone: str, contacts_block: list[Any]) -> str | None:
     return None
 
 
+async def _reject(channel: WhatsappChannel, call_id: str, *, reason: str) -> None:
+    log.info(
+        "calls.whatsapp.rejected reason=%s account_id=%s call_id=%s", reason, channel.account_id, call_id
+    )
+    try:
+        await _graph(
+            channel,
+            "POST",
+            "calls",
+            json={"messaging_product": "whatsapp", "call_id": call_id, "action": "reject"},
+        )
+    except CallError:
+        log.warning("calls.whatsapp.reject_failed call_id=%s", call_id)
+
+
 async def _on_connect(
     session: AsyncSession,
     *,
@@ -255,16 +270,7 @@ async def _on_connect(
         # F2 multitenant: the plan went down from Max with calling still on
         # at Meta. Agents can't answer (403), so the customer would hear it
         # ring for nothing: turn it down now.
-        log.info("calls.whatsapp.rejected reason=plan account_id=%s call_id=%s", channel.account_id, call_id)
-        try:
-            await _graph(
-                channel,
-                "POST",
-                "calls",
-                json={"messaging_product": "whatsapp", "call_id": str(call_id), "action": "reject"},
-            )
-        except CallError:
-            log.warning("calls.whatsapp.reject_failed call_id=%s", call_id)
+        await _reject(channel, str(call_id), reason="plan")
         return
     # The same contact and conversation a message from this number lands in.
     from app.domains.whatsapp.incoming_cloud import (
@@ -278,6 +284,9 @@ async def _on_connect(
         phone_number=phone,
         name=_profile_name(phone, contacts_block),
     )
+    if contact.blocked:
+        await _reject(channel, str(call_id), reason="blocked")
+        return
     contact_inbox = await ContactInboxBuilder(
         session=session, contact=contact, inbox=inbox, source_id=phone
     ).perform()

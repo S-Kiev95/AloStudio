@@ -50,7 +50,7 @@ from fastapi import APIRouter, Depends, Path
 from pydantic import BaseModel, Field
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.core.db import get_session
+from app.core.db import get_session, release_connection
 from app.core.deps import AccountContext, account_context, require_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.ai_agent.gate import KNOWLEDGE_BASES_MAX, SLOT_MINUTES
@@ -582,10 +582,13 @@ async def pre_accept_call(
     if call.transferred_at is not None:
         # The voice AI is passing it on: the customer is on hold in the
         # voice process, which joins this browser to them. Meta stays out.
+        await release_connection(session)
         try:
             await voice.connect_agent(call, body.sdp)
         except voice.VoiceError as exc:
-            await calls.release(session, call=call)
+            # The offer this browser answered is spent.
+            await calls.release(session, call=call, sdp_offer=getattr(exc, "offer", None))
+            await session.commit()
             raise _fail(502, "voice_unavailable") from exc
         return await calls.present_call(session, call)
     try:
