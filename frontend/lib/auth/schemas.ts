@@ -7,7 +7,6 @@ import type { MessageKey } from "@/lib/i18n/translate";
 const V = {
   emailInvalid: "validation.emailInvalid",
   passwordRequired: "validation.passwordRequired",
-  passwordMin: "validation.passwordMin",
   confirmPassword: "validation.confirmPassword",
   passwordsDontMatch: "validation.passwordsDontMatch",
 } as const satisfies Record<string, MessageKey>;
@@ -24,18 +23,25 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
-// The backend takes 8 to 72 characters (bcrypt): the form says so first.
 const S = {
   accountNameRequired: "auth.signup.accountNameRequired",
   fullNameRequired: "auth.signup.fullNameRequired",
   passwordMin: "auth.signup.passwordMin",
 } as const satisfies Record<string, MessageKey>;
 
+/** Whether the backend takes it as a new password: 8 characters at least,
+ *  and 72 bytes at most (bcrypt), where one with an accent is two. */
+export function fitsPassword(value: string): boolean {
+  return [...value].length >= 8 && new TextEncoder().encode(value).length <= 72;
+}
+
+const newPassword = z.string().refine(fitsPassword, S.passwordMin);
+
 export const signupSchema = z.object({
   account_name: z.string().trim().min(1, S.accountNameRequired),
   user_full_name: z.string().trim().min(1, S.fullNameRequired),
   email: z.string().email(V.emailInvalid),
-  password: z.string().min(8, S.passwordMin).max(72, S.passwordMin),
+  password: newPassword,
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;
@@ -48,7 +54,7 @@ export type ForgotInput = z.infer<typeof forgotSchema>;
 
 export const resetSchema = z
   .object({
-    password: z.string().min(6, V.passwordMin),
+    password: newPassword,
     passwordConfirmation: z.string().min(1, V.confirmPassword),
   })
   .refine((v) => v.password === v.passwordConfirmation, {

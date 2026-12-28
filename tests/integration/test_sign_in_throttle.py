@@ -10,6 +10,7 @@ lock *everyone* out.
 
 from __future__ import annotations
 
+import os
 from collections.abc import AsyncIterator
 
 import pytest
@@ -26,7 +27,7 @@ from app.main import app
 pytestmark = pytest.mark.integration
 
 PASSWORD = "Password123!"
-TEST_REDIS = "redis://127.0.0.1:6380/15"
+TEST_REDIS = os.environ["REDIS_URL"].replace("localhost", "127.0.0.1")
 
 
 @pytest.fixture(autouse=True)

@@ -16,6 +16,7 @@ from sqlmodel import select
 
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
+from app.core.security import verify_password
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
@@ -194,6 +195,40 @@ async def test_an_invited_user_can_sign_in_and_get_live_updates(
         )
     ).first()
     assert token is not None and token.token
+
+
+async def test_inviting_an_address_nobody_proved(client, db_session, stub_invitation_mail):
+    """Whoever signed up with it doesn't come into this account: only the
+    link of the invitation opens it."""
+    owner, headers = await _seed_admin(db_session)
+    guest = (
+        await AccountBuilder(
+            db_session,
+            AccountBuilderParams(
+                email="guest@agents.example.com",
+                account_name="Theirs",
+                user_full_name="Guest",
+                user_password="Password123!",
+                confirmed=False,
+            ),
+        ).perform()
+    ).user
+    before, guest.tokens = create_new_auth_token(guest.tokens, uid=guest.uid)
+    guest.confirmation_token = "of-the-link-mailed-at-signup"
+    db_session.add(guest)
+    await db_session.flush()
+
+    res = await client.post(
+        f"/api/v1/accounts/{owner.account.id}/agents",
+        headers=headers,
+        json={"agent": {"email": "guest@agents.example.com", "name": "Guest", "role": "agent"}},
+    )
+    assert res.status_code == 200, res.text
+
+    assert not verify_password("Password123!", guest.encrypted_password)
+    assert guest.confirmation_token is None and guest.reset_password_token
+    res = await client.get("/api/v1/profile", headers=before.as_response_headers())
+    assert res.status_code == 401
 
 
 async def test_invite_administrator_role(client, db_session, stub_invitation_mail):

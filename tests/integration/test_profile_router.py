@@ -6,24 +6,29 @@ Parity anchors:
     on password presence requiring ``current_password`` match.
   * Missing / bad devise-token-auth headers → 401 with devise-token-auth
     envelope.
+
+Ours: a new email needs the code sent to it (``/api/v1/profile/email``).
 """
 
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlmodel import select
 
+from app.core import throttle
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
+from app.core.mail import wait_for_pending_mail
 from app.core.security import verify_password
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.users.models import User
 from app.main import app
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("fresh_counts")]
 
 
 @pytest.fixture
@@ -150,7 +155,7 @@ async def test_update_profile_password_requires_current_password(client, authed)
         },
     )
     assert resp.status_code == 422
-    assert resp.json()["detail"]["message"] == "Invalid current password"
+    assert resp.json() == {"message": "Invalid current password", "code": "wrong_password"}
 
 
 async def test_update_profile_rotates_password(client, authed, db_session):
@@ -171,6 +176,182 @@ async def test_update_profile_rotates_password(client, authed, db_session):
     await db_session.refresh(user)
     assert verify_password("NewPassword456!", user.encrypted_password)
     assert not verify_password("Password123!", user.encrypted_password)
+
+
+async def _another_session(db_session, user) -> dict[str, str]:
+    headers, user.tokens = create_new_auth_token(user.tokens, uid=user.uid)
+    db_session.add(user)
+    await db_session.flush()
+    return headers.as_response_headers()
+
+
+async def _gets_in(client, headers) -> bool:
+    return (await client.get("/api/v1/profile", headers=headers)).status_code == 200
+
+
+async def test_a_new_password_ends_what_the_old_one_opened(client, authed, db_session):
+    user, headers = authed
+    elsewhere = await _another_session(db_session, user)
+    live = user.pubsub_token
+    user.reset_password_token = "of-a-link-already-mailed"
+    db_session.add(user)
+    await db_session.flush()
+
+    resp = await client.put(
+        "/api/v1/profile",
+        headers=headers,
+        json={
+            "profile": {"password": "NewPassword456!", "current_password": "Password123!"}
+        },
+    )
+    assert resp.status_code == 200, resp.text
+
+    # Whoever changed it stays in.
+    assert await _gets_in(client, headers)
+    assert not await _gets_in(client, elsewhere)
+    assert user.pubsub_token != live
+    assert user.reset_password_token is None
+
+
+# ---------------------------------------------------------------------------
+# A new email
+# ---------------------------------------------------------------------------
+NEW_EMAIL = "new@rocket.example.com"
+
+
+@pytest.fixture
+def mailed():
+    with patch("app.core.mail.aiosmtplib.send", new_callable=AsyncMock) as send:
+        yield send
+
+
+async def _ask(client, headers, email: str = NEW_EMAIL, password: str = "Password123!"):
+    return await client.post(
+        "/api/v1/profile/email",
+        headers=headers,
+        json={"email": email, "current_password": password},
+    )
+
+
+async def _answer(client, headers, challenge: str, code: str):
+    return await client.put(
+        "/api/v1/profile/email", headers=headers, json={"challenge": challenge, "code": code}
+    )
+
+
+async def _asked(client, headers, mailed) -> tuple[str, str]:
+    """``(challenge, code)`` of the change they asked for."""
+    resp = await _ask(client, headers)
+    assert resp.status_code == 200, resp.text
+    await wait_for_pending_mail()
+    mail = mailed.call_args.args[0]
+    assert mail["To"] == NEW_EMAIL
+    return resp.json()["challenge"], mail["Subject"].split()[0]
+
+
+async def test_the_email_changes_with_the_code_sent_to_it(client, authed, db_session, mailed):
+    user, headers = authed
+    elsewhere = await _another_session(db_session, user)
+    challenge, code = await _asked(client, headers, mailed)
+
+    wrong = f"{(int(code) + 1) % 1_000_000:06d}"
+    resp = await _answer(client, headers, challenge, wrong)
+    assert (resp.status_code, resp.json()["code"]) == (422, "wrong_code")
+    assert (user.email, user.uid) == ("me@rocket.example.com",) * 2
+
+    resp = await _answer(client, headers, challenge, code)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["email"] == NEW_EMAIL
+    assert (user.email, user.uid) == (NEW_EMAIL, NEW_EMAIL)
+
+    # The answer brings the session that goes on. The ones before are over,
+    # with either name.
+    assert await _gets_in(client, {n: resp.headers[n] for n in ("access-token", "client", "uid")})
+    for before in (headers, elsewhere):
+        assert not await _gets_in(client, before)
+        assert not await _gets_in(client, {**before, "uid": NEW_EMAIL})
+
+    # Whoever reads the address it had finds out.
+    await wait_for_pending_mail()
+    notice = mailed.call_args.args[0]
+    assert notice["To"] == "me@rocket.example.com"
+    assert NEW_EMAIL in notice.get_body(("plain",)).get_content()
+
+
+async def test_an_email_that_cannot_be_theirs(client, authed, db_session, mailed):
+    user, headers = authed
+    resp = await _ask(client, headers, password="adivinanza")
+    assert (resp.status_code, resp.json()["code"]) == (422, "wrong_password")
+
+    await _somebody_else(db_session)
+    resp = await _ask(client, headers, email="Other@rocket.example.com")
+    assert (resp.status_code, resp.json()["code"]) == (422, "email_taken")
+
+    # Nor with the rest of the profile, where it goes unproved.
+    resp = await client.put(
+        "/api/v1/profile", headers=headers, json={"profile": {"email": NEW_EMAIL}}
+    )
+    assert (resp.status_code, resp.json()["code"]) == (422, "email_unconfirmed")
+    resp = await client.put(
+        "/api/v1/profile",
+        headers=headers,
+        json={"profile": {"name": "Same email", "email": "Me@rocket.example.com"}},
+    )
+    assert resp.status_code == 200, resp.text
+
+    assert user.email == "me@rocket.example.com"
+    await wait_for_pending_mail()
+    mailed.assert_not_called()
+
+
+async def _somebody_else(db_session, email: str = "other@rocket.example.com") -> User:
+    built = await AccountBuilder(
+        db_session,
+        AccountBuilderParams(
+            email=email,
+            account_name="Other",
+            user_full_name="Somebody Else",
+            user_password="Password123!",
+            confirmed=True,
+        ),
+    ).perform()
+    return built.user
+
+
+async def test_a_code_is_only_for_who_asked_for_it(client, authed, db_session, mailed):
+    _, headers = authed
+    other = await _somebody_else(db_session)
+    theirs = await _another_session(db_session, other)
+    challenge, code = await _asked(client, headers, mailed)
+
+    resp = await _answer(client, theirs, challenge, code)
+    assert (resp.status_code, resp.json()["code"]) == (422, "wrong_code")
+    assert other.email == "other@rocket.example.com"
+    assert (await _answer(client, headers, challenge, code)).status_code == 200
+
+
+async def test_somebody_signs_up_with_it_meanwhile(client, authed, db_session, mailed):
+    user, headers = authed
+    challenge, code = await _asked(client, headers, mailed)
+    await _somebody_else(db_session, NEW_EMAIL)
+
+    resp = await _answer(client, headers, challenge, code)
+    assert (resp.status_code, resp.json()["code"]) == (422, "email_taken")
+    assert user.email == "me@rocket.example.com"
+
+
+async def test_guessing_the_password_counts_with_the_sign_ins(client, authed, mailed):
+    _, headers = authed
+    for _ in range(throttle.EMAIL_LIMIT):
+        assert (await _ask(client, headers, password="adivinanza")).status_code == 422
+
+    resp = await _ask(client, headers)
+    assert (resp.status_code, resp.json()["code"]) == (429, "too_many_attempts")
+    resp = await client.post(
+        "/auth/sign_in", json={"email": "me@rocket.example.com", "password": "Password123!"}
+    )
+    assert resp.status_code == 429
+    mailed.assert_not_called()
 
 
 async def test_update_profile_merges_custom_attributes(client, authed, db_session):

@@ -11,6 +11,8 @@ Parity anchors:
   * Expired tokens (> 6h) are rejected.
   * An unconfirmed user becomes confirmed as a side effect of a
     successful reset (Devise Recoverable quirk).
+
+Ours: few of these mails per address and per source.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import aiosmtplib
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.core import throttle
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
@@ -36,7 +39,7 @@ from app.domains.auth.password_reset import (
 )
 from app.main import app
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("fresh_counts")]
 
 
 def _mail():
@@ -182,6 +185,7 @@ async def test_apply_reset_invalidates_existing_sessions(client, db_session, see
         "/api/v1/profile", headers=old_headers.as_response_headers()
     )
     assert ok.status_code == 200
+    live = seeded_user.pubsub_token
 
     issued = await request_password_reset(db_session, "forgetful@rocket.example.com")
     assert issued is not None
@@ -200,6 +204,26 @@ async def test_apply_reset_invalidates_existing_sessions(client, db_session, see
         "/api/v1/profile", headers=old_headers.as_response_headers()
     )
     assert gone.status_code == 401
+    # Nor does it go on hearing the live updates.
+    assert seeded_user.pubsub_token != live
+
+
+@pytest.mark.parametrize("password", ["Short1!", "ñ" * 37])
+async def test_a_new_password_has_to_fit(client, db_session, seeded_user, password):
+    """Eight letters at least, and bcrypt takes 72 bytes: ``ñ`` is two."""
+    issued = await request_password_reset(db_session, "forgetful@rocket.example.com")
+    assert issued is not None
+
+    async def choose(password: str) -> int:
+        resp = await client.put(
+            "/auth/password",
+            json={"reset_password_token": issued.raw_token, "password": password},
+        )
+        return resp.status_code
+
+    assert await choose(password) == 422
+    # The link is still good for another one.
+    assert await choose("BrandNewPass2@") == 200
 
 
 async def test_apply_reset_rejects_expired_token(client, db_session, seeded_user):
@@ -345,6 +369,38 @@ async def test_reset_request_emails_the_link(client, seeded_user, sent_mail):
     await wait_for_pending_mail()
     assert r.status_code == 200
     assert sent_mail.await_count == 1
+
+
+@pytest.mark.parametrize(
+    "email", ["forgetful@rocket.example.com", "nobody@rocket.example.com"]
+)
+async def test_one_mailbox_gets_few_of_these(client, seeded_user, sent_mail, email):
+    for _ in range(throttle.MAILS_PER_EMAIL):
+        assert (await client.post("/auth/password", json={"email": email})).status_code == 200
+
+    # With and without an account, so the answer doesn't tell.
+    resp = await client.post("/auth/password", json={"email": email.title()})
+    assert (resp.status_code, resp.json()["code"]) == (429, "too_many_requests")
+    # The other mails, and the other addresses, have their own count.
+    resp = await client.post("/resend_confirmation", json={"email": email})
+    assert resp.status_code == 204
+    resp = await client.post("/auth/password", json={"email": "third@rocket.example.com"})
+    assert resp.status_code == 200
+
+
+async def test_one_source_mails_few_addresses(client, monkeypatch):
+    monkeypatch.setattr(throttle, "MAILS_PER_ADDRESS", 2)
+
+    async def ask(name: str, source: str) -> int:
+        resp = await client.post(
+            "/auth/password",
+            json={"email": f"{name}@rocket.example.com"},
+            headers={"X-Forwarded-For": source},
+        )
+        return resp.status_code
+
+    assert [await ask(name, "203.0.113.7") for name in "abc"] == [200, 200, 429]
+    assert await ask("c", "198.51.100.9") == 200
 
 
 async def test_a_mail_server_failure_does_not_fail_the_request(

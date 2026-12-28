@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 
+import { forwardedFor } from "@/lib/auth/forwarded-for";
+
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
 
-/** Request a password-reset email. Backend never enumerates (always 200). */
+/** Request a password-reset email. The backend answers the same with or
+ *  without an account: 200, or 429 after too many. */
 export async function POST(req: Request): Promise<Response> {
   const { email } = (await req.json().catch(() => ({}))) as {
     email?: string;
@@ -16,7 +19,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     const res = await fetch(`${BACKEND}/auth/password`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...forwardedFor(req) },
       body: JSON.stringify({ email }),
     });
     const body = await res.json().catch(() => ({}));

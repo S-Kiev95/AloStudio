@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { AUTH_COOKIES, AUTH_HEADERS } from "@/lib/auth/cookies";
+import { persistSessionFromResponse } from "@/lib/auth/session";
 
 /**
  * BFF proxy: browser → this same-origin route → FastAPI backend.
@@ -83,8 +84,12 @@ async function handle(req: NextRequest, path: string[]): Promise<Response> {
   }
 
   const upstream = await fetch(target, init);
+  // A new session for who is signed in (their email changed) goes to their
+  // cookies, and never to the page.
+  if (accessToken) await persistSessionFromResponse(upstream, null);
   // Pass the body + status straight back (strip hop-by-hop on the way out).
   const respHeaders = new Headers(upstream.headers);
+  for (const name of Object.values(AUTH_HEADERS)) respHeaders.delete(name);
   respHeaders.delete("transfer-encoding");
   respHeaders.delete("content-encoding");
   return new NextResponse(upstream.body, {

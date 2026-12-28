@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { forwardedFor } from "@/lib/auth/forwarded-for";
 import { persistSessionFromResponse } from "@/lib/auth/session";
 
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
@@ -84,9 +85,4 @@ export async function POST(req: Request): Promise<Response> {
     { message: "El servidor no devolvió credenciales de sesión." },
     { status: 502 },
   );
-}
-
-function forwardedFor(req: Request): Record<string, string> {
-  const xff = req.headers.get("x-forwarded-for");
-  return xff ? { "X-Forwarded-For": xff } : {};
 }

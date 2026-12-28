@@ -88,6 +88,16 @@ describe("RegistroPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reenviar correo" }));
     await waitFor(() => expect(resentTo).toBe("ana@tiendasur.test"));
+    expect(await screen.findByText(/Te volvimos a mandar el correo/)).toBeInTheDocument();
+
+    server.use(
+      http.post("*/api/auth/resend-confirmation", () =>
+        HttpResponse.json({ code: "too_many_requests" }, { status: 429 }),
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar correo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Se pidió demasiadas veces");
+    expect(screen.queryByText(/Te volvimos a mandar el correo/)).toBeNull();
   });
 
   it("redirige a la cuenta cuando el backend devuelve sesión (instalación dedicada)", async () => {

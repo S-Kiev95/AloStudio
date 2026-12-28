@@ -3,6 +3,7 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "{name} 様",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "ボタンが機能しない場合は、次のアドレスをブラウザに貼り付けてください:",
     "confirm.subject": "AloStudio のメールアドレスを確認してください",
     "confirm.body": (
         "メールアドレスを確認して AloStudio を使い始めるには、こちらをクリックしてください:\n\n"
@@ -16,6 +17,17 @@ MESSAGES: dict[str, str] = {
         "    {link}\n\n"
         "リンクの有効期限は 6 時間です。心当たりがない場合はこのメールを無視してください。\n"
         "パスワードは変わりません。"
+    ),
+    "email_change.subject": "AloStudio のメールアドレス変更の確認コード: {code}",
+    "email_change.title": "新しいメールアドレスの確認コード",
+    "email_change.where": "変更を申し込んだ「プロフィール」の画面に入力してください。",
+    "email_change.note": "有効期限は {minutes} 分です。心当たりがない場合はこのメールを無視してください。何も変わりません。",
+    "email_changed.subject": "AloStudio アカウントのメールアドレスが変更されました",
+    "email_changed.action": "AloStudio を開く",
+    "email_changed.body": (
+        "今後は {email} でログインします。このメールアドレスではログインできなくなりました。\n\n"
+        "    {link}\n\n"
+        "心当たりがない場合は、会社のアカウントの管理者に連絡してください。"
     ),
     "invite.subject": "AloStudio の {account} に招待されました",
     "invite.body": (

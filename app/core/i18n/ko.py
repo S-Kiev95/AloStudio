@@ -3,6 +3,7 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "{name} 님, 안녕하세요.",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "버튼이 작동하지 않으면 이 주소를 브라우저에 붙여넣으세요:",
     "confirm.subject": "AloStudio 이메일을 확인해 주세요",
     "confirm.body": (
         "이메일을 확인하고 AloStudio를 사용하려면 여기를 클릭하세요:\n\n"
@@ -16,6 +17,17 @@ MESSAGES: dict[str, str] = {
         "    {link}\n\n"
         "링크는 6시간 뒤 만료됩니다. 요청하지 않았다면 이 이메일은 무시하셔도 됩니다.\n"
         "비밀번호는 바뀌지 않습니다."
+    ),
+    "email_change.subject": "AloStudio 이메일 변경 인증 코드: {code}",
+    "email_change.title": "새 이메일 인증 코드",
+    "email_change.where": "변경을 요청한 내 프로필 화면에 입력하세요.",
+    "email_change.note": "{minutes}분 뒤 만료됩니다. 요청하지 않았다면 이 이메일은 무시하셔도 됩니다. 아무것도 바뀌지 않습니다.",
+    "email_changed.subject": "AloStudio 계정의 이메일이 변경되었습니다",
+    "email_changed.action": "AloStudio로 이동",
+    "email_changed.body": (
+        "이제 {email}(으)로 로그인합니다. 이 주소로는 더 이상 로그인할 수 없습니다.\n\n"
+        "    {link}\n\n"
+        "본인이 변경하지 않았다면 회사 계정 관리자에게 알려 주세요."
     ),
     "invite.subject": "AloStudio의 {account}에 초대되었습니다",
     "invite.body": (

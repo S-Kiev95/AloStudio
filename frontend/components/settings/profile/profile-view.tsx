@@ -14,6 +14,7 @@ import { useProfile, useUpdateProfile } from "@/lib/api/profile";
 import { uploadAttachment } from "@/lib/api/uploads";
 import { useT } from "@/lib/i18n/provider";
 
+import { EmailCard } from "./email-card";
 import { GoogleCalendarCard } from "./google-calendar-card";
 import { LanguageCard } from "./language-card";
 
@@ -25,7 +26,6 @@ export function ProfileView() {
   const [name, setName] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [jobTitle, setJobTitle] = useState("");
-  const [email, setEmail] = useState("");
   const [signature, setSignature] = useState("");
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +44,6 @@ export function ProfileView() {
     setName(profile.data.name ?? "");
     setDisplayName(profile.data.display_name ?? "");
     setJobTitle(profile.data.job_title ?? "");
-    setEmail(profile.data.email ?? "");
     setAvatarUrl(profile.data.avatar_url ?? null);
     setSignature(profile.data.message_signature ?? "");
     const phoneAttr = profile.data.custom_attributes?.phone_number;
@@ -94,7 +93,6 @@ export function ProfileView() {
     try {
       await update.mutateAsync({
         name: name.trim(),
-        email: email.trim() || undefined,
         display_name: displayName.trim() || null,
         job_title: jobTitle.trim() || null,
         message_signature: signature.trim() || null,
@@ -204,19 +202,6 @@ export function ProfileView() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="p-email">{t("common.email")}</Label>
-                <Input
-                  id="p-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-                <p className="text-xs text-fg-muted">
-                  {t("profile.emailChangeNote")}
-                </p>
-              </div>
-
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="p-job">{t("profile.jobTitle")}</Label>
@@ -271,6 +256,7 @@ export function ProfileView() {
         </CardContent>
       </Card>
 
+      <EmailCard />
       <LanguageCard />
       <GoogleCalendarCard />
     </div>

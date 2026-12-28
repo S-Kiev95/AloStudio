@@ -94,7 +94,6 @@ export const core = {
   validation: {
     emailInvalid: "Email inválido",
     passwordRequired: "La contraseña es obligatoria",
-    passwordMin: "Mínimo 6 caracteres",
     confirmPassword: "Confirmá la contraseña",
     passwordsDontMatch: "Las contraseñas no coinciden",
   },
@@ -227,7 +226,15 @@ export const core = {
     name: "Nombre",
     nameRequired: "El nombre es obligatorio.",
     displayName: "Nombre visible",
-    emailChangeNote: "Al cambiar el email vas a tener que confirmar el nuevo.",
+    changeEmail: "Cambiar email",
+    newEmail: "Email nuevo",
+    emailChangeNote: "Mandamos un código a esa dirección para comprobar que es tuya.",
+    sendCode: "Enviar código",
+    emailCode: "Código de 6 números",
+    emailCodeSent:
+      "Escribí el código que mandamos a {email}. Vence en 10 minutos. Si no aparece, puede estar en correo no deseado.",
+    emailChanged:
+      "Listo: ahora entrás con este email. En otros dispositivos hay que volver a entrar.",
     phone: "Teléfono",
     jobTitle: "Cargo",
     jobTitlePlaceholder: "Ej. Atención al cliente",
