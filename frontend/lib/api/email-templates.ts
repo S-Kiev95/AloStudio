@@ -39,11 +39,6 @@ export type GeneratedEmailDesign = {
   seen: string | null;
 };
 
-export type EmailAiStatus = {
-  enabled: boolean;
-  media: boolean;
-};
-
 const key = (accountId: string, scope: TemplateScope = "organization") =>
   scope === "personal"
     ? ["email-templates", accountId, "personal"]
@@ -194,18 +189,6 @@ export function useUpdateEmailSignature(
       }),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: sigKey(accountId, scope) }),
-  });
-}
-
-export function useEmailAiStatus(accountId: string) {
-  return useQuery({
-    queryKey: ["email-templates-ai-status", accountId],
-    queryFn: () =>
-      apiFetch<EmailAiStatus>(
-        `/api/v1/accounts/${accountId}/email_templates/ai_status`,
-      ),
-    staleTime: 60_000,
-    retry: false,
   });
 }
 

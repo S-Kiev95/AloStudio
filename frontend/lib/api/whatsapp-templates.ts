@@ -223,8 +223,6 @@ export function useEditWhatsappTemplate(
   });
 }
 
-export const useUpdateWhatsappTemplate = useEditWhatsappTemplate;
-
 /** Delete a template on Meta (admin only). */
 export function useDeleteWhatsappTemplate(
   accountId: string,

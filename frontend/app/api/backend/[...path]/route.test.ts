@@ -43,7 +43,9 @@ afterEach(() => {
 
 describe("the body", () => {
   it("goes to the backend as it arrives, with its length", async () => {
-    const send = vi.fn(async (_url: URL, _init: RequestInit) => new Response("{}"));
+    const send = vi.fn<(url: URL, init: RequestInit) => Promise<Response>>(
+      async () => new Response("{}"),
+    );
     vi.stubGlobal("fetch", send);
     const req = new NextRequest("http://x/api/backend/uploads", {
       method: "PUT",
