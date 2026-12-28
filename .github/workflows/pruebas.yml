@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A checkout that stalls (seen twice on the first day) starts over: by
+# itself, git waits for as long as it takes.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 20
+
 concurrency:
   group: pruebas-${{ github.ref }}
   cancel-in-progress: true
