@@ -92,7 +92,9 @@ async def fetch_attachments(
                 # A location attachment has coordinates, not a file.
                 continue
             try:
-                resp = await client.get(signed_read_url(stored))
+                resp = await client.get(
+                    signed_read_url(stored, account_id=attachment.account_id)
+                )
                 resp.raise_for_status()
             except (httpx.HTTPError, OSError) as exc:
                 log.warning(

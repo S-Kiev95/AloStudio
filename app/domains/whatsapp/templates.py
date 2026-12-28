@@ -45,7 +45,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
-from app.core.storage import stored_key
+from app.core.storage import belongs_to, stored_key
 from app.domains.conversations.models import MESSAGE_STATUS_FAILED, Message
 from app.domains.inboxes.models import (
     WHATSAPP_PROVIDER_360DIALOG,
@@ -251,6 +251,9 @@ async def _send_template_360dialog(
         if key is not None:
             from app.domains.uploads.public_router import public_media_url
 
+            if not belongs_to(key, channel.account_id):
+                log.warning("whatsapp.send_template.360d.invalid_file channel_id=%s", channel.id)
+                return False
             media["link"] = public_media_url(key, ttl_seconds=3600)
     url = f"{_d360_api_base(channel)}/messages"
     return await _post_and_stamp(

@@ -9,6 +9,7 @@ authenticated dashboard (``account_context``) and the public widget
 
 from __future__ import annotations
 
+import mimetypes
 import re
 from typing import Any
 from uuid import uuid4
@@ -28,6 +29,20 @@ def safe_filename(name: str | None) -> str:
     base = (name or "file").strip().rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
     cleaned = _UNSAFE.sub("-", base).strip("-.") or "file"
     return cleaned[:120]
+
+
+VIDEO_EXTENSIONS = (".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv")
+
+
+def video_filename(name: str | None) -> str:
+    """The name to keep a video under. The public route infers the type from
+    the extension (Meta is picky about it), so it always has a video one."""
+    safe = safe_filename(name or "video.mp4")
+    if safe.lower().endswith(VIDEO_EXTENSIONS):
+        return safe
+    if (mimetypes.guess_type(safe)[0] or "").startswith("video/"):
+        return safe
+    return f"{safe}.mp4"
 
 
 def presign_upload(account_id: int, filename: str | None) -> dict[str, Any]:
@@ -75,7 +90,9 @@ async def store_upload_blob(
 
 __all__ = [
     "UPLOAD_TTL_SECONDS",
+    "VIDEO_EXTENSIONS",
     "presign_upload",
     "safe_filename",
     "store_upload_blob",
+    "video_filename",
 ]

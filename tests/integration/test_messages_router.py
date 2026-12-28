@@ -21,6 +21,7 @@ from sqlmodel import select
 
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
+from app.core.storage import object_url
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
@@ -300,6 +301,34 @@ async def test_create_message_attaches_external_url(client, seeded, db_session):
     # Not in Chatwoot's shape (it names files off the blob): additive, so a
     # client can label the download.
     assert att["fallback_title"] == "a.png"
+
+
+async def test_create_message_rejects_a_file_of_another_account(client, seeded, db_session):
+    owner, _, _, _, _, conv, admin_h = seeded
+    account_id = owner.account.id
+    url = f"/api/v1/accounts/{account_id}/conversations/{conv.display_id}/messages"
+
+    def payload(key: str) -> dict:
+        return {
+            "content": "see file",
+            "message_type": "outgoing",
+            "attachments": [{"file_type": "file", "external_url": object_url(key)}],
+        }
+
+    for key in (
+        f"accounts/{account_id + 1}/uploads/1/a.pdf",
+        f"accounts/{account_id}/../{account_id + 1}/uploads/1/a.pdf",
+        "a.pdf",
+    ):
+        resp = await client.post(url, json=payload(key), headers=admin_h)
+        assert resp.status_code == 422, key
+        assert resp.json()["message"] == "attachments: invalid file"
+    assert (await db_session.exec(select(Attachment))).all() == []
+
+    own = await client.post(
+        url, json=payload(f"accounts/{account_id}/uploads/1/a.pdf"), headers=admin_h
+    )
+    assert own.status_code == 200, own.text
 
 
 async def test_create_message_rejects_missing_conversation(client, seeded):

@@ -26,7 +26,12 @@ from app.domains.uploads.images import (
     to_instagram_jpeg,
 )
 from app.domains.uploads.public_router import public_media_url
-from app.domains.uploads.service import presign_upload, store_upload_blob
+from app.domains.uploads.service import (
+    VIDEO_EXTENSIONS,
+    presign_upload,
+    store_upload_blob,
+    video_filename,
+)
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/uploads",
@@ -102,8 +107,7 @@ def _looks_like_video(file: UploadFile) -> bool:
     type empty for some containers (notably .mov on Windows)."""
     if (file.content_type or "").lower().startswith("video/"):
         return True
-    name = (file.filename or "").lower()
-    return name.endswith((".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv"))
+    return (file.filename or "").lower().endswith(VIDEO_EXTENSIONS)
 
 
 @router.post("/instagram_media")
@@ -132,9 +136,7 @@ async def upload_instagram_media(
     if _looks_like_video(file):
         stored = await store_upload_blob(
             ctx.account.id,
-            # Keep the real extension: the public route infers the
-            # content-type from the key, and Meta is picky about it.
-            filename=file.filename or "video.mp4",
+            filename=video_filename(file.filename),
             content_type=file.content_type or "video/mp4",
             data=data,
         )

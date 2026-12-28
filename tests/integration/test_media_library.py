@@ -323,9 +323,38 @@ async def test_public_link_streams_the_stored_file(client):
     assert r.status_code == 200
     assert r.content == b"video-bytes"
     assert r.headers["content-type"] == "video/mp4"
+    assert r.headers["content-disposition"] == "inline"
+    assert r.headers["cache-control"] == "public, max-age=3600"
+    assert r.headers["x-content-type-options"] == "nosniff"
 
     r = await client.get(f"/public/media{link[:-4]}xxxx")
     assert r.status_code == 404
+
+
+@respx.mock
+async def test_public_link_to_a_page_only_downloads_sandboxed(client):
+    respx.get(url__startswith=get_settings().s3_endpoint_url.rstrip("/")).mock(
+        return_value=httpx.Response(200, content=b"<script></script>")
+    )
+    link = public_media_url("accounts/1/uploads/k3/pagina.html").split("/public/media", 1)[1]
+
+    r = await client.get(f"/public/media{link}")
+
+    assert r.status_code == 200
+    assert r.headers["content-disposition"] == "attachment"
+    assert r.headers["content-security-policy"] == "sandbox"
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
+async def test_a_video_is_kept_with_a_video_extension(db_session, store):
+    owner, _ = await _seed_admin(db_session, "-ext")
+    names = []
+    for name in ("pagina.html", "clip.MOV", "clip"):
+        asset = await media_svc.upload_asset(
+            db_session, account_id=owner.account.id, filename=name, content_type="video/mp4", data=b"x"
+        )
+        names.append(asset.key.rsplit("/", 1)[-1])
+    assert names == ["pagina.html.mp4", "clip.MOV", "clip.mp4"]
 
 
 @respx.mock

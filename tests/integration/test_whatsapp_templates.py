@@ -26,10 +26,10 @@ import pytest
 import respx
 from sqlmodel import select
 
+from app.core.storage import object_url
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
-from app.core.storage import object_url
 from app.domains.conversations.models import (
     MESSAGE_STATUS_FAILED,
     MESSAGE_TYPE_OUTGOING,
@@ -336,7 +336,7 @@ async def _outgoing(db_session, channel, inbox, conv, user) -> Message:
 async def test_send_template_cloud_uploads_a_stored_header_file_once(db_session):
     templates_mod._header_media_ids.clear()
     channel, inbox, conv, user = await _seed_cloud(db_session, suffix="-h1")
-    link = object_url("accounts/1/uploads/flyer.jpg")
+    link = object_url(f"accounts/{channel.account_id}/uploads/flyer.jpg")
     store = respx.get(url__startswith=link).mock(
         return_value=httpx.Response(200, content=b"jpg", headers={"content-type": "image/jpeg"})
     )
@@ -393,7 +393,7 @@ async def test_send_template_cloud_leaves_an_outside_link_for_meta(db_session):
 async def test_a_header_file_meta_refuses_fails_the_message(db_session):
     templates_mod._header_media_ids.clear()
     channel, inbox, conv, user = await _seed_cloud(db_session, suffix="-h3")
-    link = object_url("accounts/1/uploads/huge.jpg")
+    link = object_url(f"accounts/{channel.account_id}/uploads/huge.jpg")
     respx.get(url__startswith=link).mock(
         return_value=httpx.Response(200, content=b"jpg", headers={"content-type": "image/jpeg"})
     )
@@ -459,12 +459,41 @@ async def test_send_template_360dialog_takes_the_header_file_by_public_link(db_s
         channel=channel,
         message=msg,
         to_phone="5557654321",
-        template_info=_flyer_template(object_url("accounts/1/uploads/flyer.jpg")),
+        template_info=_flyer_template(
+            object_url(f"accounts/{channel.account_id}/uploads/flyer.jpg")
+        ),
     )
     image = json.loads(route.calls.last.request.content)["template"]["components"][0][
         "parameters"
     ][0]["image"]
     assert image["link"].startswith("http://localhost:3000/public/media?key=")
+
+
+@respx.mock
+async def test_a_header_file_of_another_account_is_not_sent(db_session):
+    templates_mod._header_media_ids.clear()
+    store = respx.get(url__startswith=object_url("")).mock(
+        return_value=httpx.Response(200, content=b"jpg", headers={"content-type": "image/jpeg"})
+    )
+    respx.post(f"{_CLOUD}/media").mock(return_value=httpx.Response(200, json={"id": "MEDIA-1"}))
+    sends = [
+        respx.post(url).mock(return_value=httpx.Response(200, json={"messages": [{"id": "x"}]}))
+        for url in (f"{_CLOUD}/messages", "https://waba-sandbox.360dialog.io/v1/messages")
+    ]
+    for seed, suffix in ((_seed_cloud, "-h7"), (_seed_360dialog, "-h8")):
+        channel, inbox, conv, user = await seed(db_session, suffix=suffix)
+        msg = await _outgoing(db_session, channel, inbox, conv, user)
+        link = object_url(f"accounts/{channel.account_id + 1}/uploads/flyer.jpg")
+        ok = await send_template_message(
+            db_session,
+            channel=channel,
+            message=msg,
+            to_phone="5551234567",
+            template_info=_flyer_template(link),
+        )
+        assert ok is False
+    assert not store.called
+    assert not any(send.called for send in sends)
 
 
 async def test_a_template_message_shows_its_header_file(db_session):
@@ -483,7 +512,7 @@ async def test_a_template_message_shows_its_header_file(db_session):
     ]
     db_session.add(channel)
     await db_session.flush()
-    link = object_url("accounts/1/uploads/menu.pdf")
+    link = object_url(f"accounts/{channel.account_id}/uploads/menu.pdf")
     with respx.mock(assert_all_called=False) as mock:
         mock.get(url__startswith=link).mock(
             return_value=httpx.Response(200, content=b"%PDF", headers={"content-type": "application/pdf"})

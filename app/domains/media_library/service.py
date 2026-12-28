@@ -32,7 +32,12 @@ from app.domains.publishing.models import (
 )
 from app.domains.uploads.images import ImageConversionError, to_instagram_jpeg
 from app.domains.uploads.public_router import public_media_url
-from app.domains.uploads.service import safe_filename, store_upload_blob
+from app.domains.uploads.service import (
+    VIDEO_EXTENSIONS,
+    safe_filename,
+    store_upload_blob,
+    video_filename,
+)
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +47,6 @@ MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 MAX_IMAGE_BYTES = 30 * 1024 * 1024
 # Previews only; publications re-sign their own links when they go out.
 PREVIEW_LINK_TTL_SECONDS = 3600
-_VIDEO_EXTENSIONS = (".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv")
 _DELETE_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 
 
@@ -67,7 +71,7 @@ def _is_video(filename: str | None, content_type: str | None) -> bool:
     type empty for some containers (notably .mov on Windows)."""
     if (content_type or "").lower().startswith("video/"):
         return True
-    return (filename or "").lower().endswith(_VIDEO_EXTENSIONS)
+    return (filename or "").lower().endswith(VIDEO_EXTENSIONS)
 
 
 def _jpeg_name(filename: str | None) -> str:
@@ -92,8 +96,7 @@ async def upload_asset(
 
     if _is_video(filename, content_type):
         kind = MEDIA_KIND_VIDEO
-        # Keep the real extension: the public route infers the type from it.
-        name = safe_filename(filename or "video.mp4")
+        name = video_filename(filename)
         stored_type = (
             content_type
             if (content_type or "").startswith("video/")

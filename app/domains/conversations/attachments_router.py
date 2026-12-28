@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import mimetypes
 from typing import Annotated
-from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, Depends, Path, Query
@@ -33,7 +32,7 @@ from app.core.deps import AccountContext, account_context
 from app.core.errors import ChatwootHTTPException
 from app.core.outbound import guarded_client
 from app.core.signed_links import expiry_from_now, is_valid, sign
-from app.core.storage import signed_read_url
+from app.core.storage import serving_headers, signed_read_url
 from app.domains.conversations.models import Attachment
 
 router = APIRouter(
@@ -59,12 +58,13 @@ def _not_found() -> ChatwootHTTPException:
 async def _stream_attachment(att: Attachment) -> Response:
     """Fetch the object server-side (the store is reachable from here even
     when it isn't from the caller) and hand the bytes back."""
-    read_url = signed_read_url(att.external_url or "")
     try:
         # Guarded: ``external_url`` can come from a widget visitor or an
         # unverified webhook, and this endpoint returns the body it gets.
         async with guarded_client(timeout=_TIMEOUT) as client:
-            resp = await client.get(read_url)
+            resp = await client.get(
+                signed_read_url(att.external_url or "", account_id=att.account_id)
+            )
             resp.raise_for_status()
     except httpx.HTTPError as exc:
         raise ChatwootHTTPException(
@@ -83,34 +83,8 @@ async def _stream_attachment(att: Attachment) -> Response:
     return Response(
         content=resp.content,
         media_type=content_type,
-        headers=_serving_headers(content_type, att.fallback_title),
+        headers=serving_headers(content_type, filename=att.fallback_title),
     )
-
-
-# What the panel shows as it is: images, audio, video and the browser's PDF
-# viewer. Anything else (an HTML or SVG file a customer sent, say) is only a
-# download, sandboxed: served from our own origin, it must never run as one
-# of our pages.
-_INLINE_PREFIXES = ("image/", "audio/", "video/")
-_INLINE_TYPES = frozenset({"application/pdf", "text/plain"})
-
-
-def _serving_headers(content_type: str, filename: str | None) -> dict[str, str]:
-    base = content_type.split(";")[0].strip().lower()
-    inline = base != "image/svg+xml" and (
-        base.startswith(_INLINE_PREFIXES) or base in _INLINE_TYPES
-    )
-    disposition = "inline" if inline else "attachment"
-    if filename:
-        disposition += f"; filename*=UTF-8''{quote(filename, safe='')}"
-    headers = {
-        "Content-Disposition": disposition,
-        "Cache-Control": "private, max-age=3600",
-        "X-Content-Type-Options": "nosniff",
-    }
-    if not inline:
-        headers["Content-Security-Policy"] = "sandbox"
-    return headers
 
 
 # ---------------------------------------------------------------------------

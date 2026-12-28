@@ -165,7 +165,7 @@ class _Model:
 def fake_whisper(monkeypatch):
     model = _Model()
 
-    async def _download(url: str) -> bytes:
+    async def _download(url: str, *, account_id: int) -> bytes:
         return b"ogg"
 
     monkeypatch.setattr(worker, "_load_model", lambda: (model, "large-v3-turbo"))
@@ -304,7 +304,7 @@ async def test_a_file_that_fails_is_retried_then_given_up(
 ):
     msg = await world["message"](None, FILE_TYPE_AUDIO)
 
-    async def _broken(url: str) -> bytes:
+    async def _broken(url: str, *, account_id: int) -> bytes:
         raise ValueError("too_big")
 
     monkeypatch.setattr(worker, "download", _broken)
@@ -403,7 +403,7 @@ def fake_ocr(monkeypatch):
     """Reads :data:`READ` in any image."""
     calls: list[bytes] = []
 
-    async def _download(url: str) -> bytes:
+    async def _download(url: str, *, account_id: int) -> bytes:
         return b"png"
 
     def _read(data: bytes) -> str:
