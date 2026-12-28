@@ -533,6 +533,30 @@ async def test_an_ingested_email_keeps_the_headers_a_reader_needs(db_session):
     assert meta["message_id"] == "hdrs-1@client.example.com"
 
 
+async def test_encoded_line_breaks_come_in_as_spaces(db_session):
+    """In a name, Python refused the whole ``From`` or ``To`` and the mail
+    never came in. In the subject it was saved as it was, and the replies to
+    it never left."""
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-breaks")
+    mail = _parse_email_bytes(
+        b"From: =?utf-8?q?L=C3=B3pez=2C=0D=0AAna?= <Ana@external.example.com>\r\n"
+        b"To: =?utf-8?q?Soporte=0A?= <support@example.com>, jefe@example.com\r\n"
+        b"Subject: =?utf-8?q?Hola=0D=0Achau?=\r\n"
+        b"Message-ID: <breaks@external.example.com>\r\n\r\nCuerpo"
+    )
+    msg = await process_inbound_email(
+        db_session, channel=channel, inbox=inbox, mail=mail
+    )
+    assert msg is not None
+    meta = msg.content_attributes["email"]
+    assert meta["subject"] == "Hola chau"
+    assert (meta["from_name"], meta["from"]) == ("López, Ana", "ana@external.example.com")
+    assert meta["to"] == ["support@example.com", "jefe@example.com"]
+    conv = await db_session.get(Conversation, msg.conversation_id)
+    assert conv.additional_attributes["mail_subject"] == "Hola chau"
+    assert conv.contact.name == "López, Ana"
+
+
 async def test_an_email_without_a_subject_says_so_rather_than_lying(db_session):
     inbox, channel = await _seed_email_inbox(db_session, suffix="-nosubj")
     mail = _build_mail(

@@ -81,6 +81,20 @@ def _strip_brackets(value: str | None) -> str | None:
     return v or None
 
 
+def _address_header(mail: EmailMessage, header: str) -> str:
+    """One address header, as text to split into names and addresses.
+
+    Raw when Python can't read it: it refuses the whole header over one name
+    with an encoded line break (``=?utf-8?q?Ana=0D=0A…?=``), and that mail
+    never came in. Its names are still encoded then.
+    """
+    try:
+        return str(mail.get(header) or "")
+    except Exception:  # noqa: BLE001 — a header that can't be read mustn't lose the mail
+        raw: str = next(v for name, v in mail.raw_items() if name.lower() == header.lower())
+        return raw.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
 def _from_address(mail: EmailMessage) -> tuple[str | None, str | None]:
     """Return ``(display_name, email)`` from the ``From:`` header.
 
@@ -89,14 +103,12 @@ def _from_address(mail: EmailMessage) -> tuple[str | None, str | None]:
     ``alice@example.com (Alice)``. Returns ``(None, None)`` when the
     header is absent / unparseable.
     """
-    raw = mail.get("From")
-    if not raw:
+    name, addr = parseaddr(_address_header(mail, "From"))
+    if "@" not in addr:
         return None, None
-    name, addr = parseaddr(raw)
-    if not addr or "@" not in addr:
-        return None, None
-    return (name.strip() or None), addr.lower()
-
+    # A raw header's name is still encoded; one already decoded stays as it is.
+    name = " ".join(mail.policy.header_fetch_parse("Subject", name).split())
+    return (name or None), addr.lower()
 
 
 def _header_addresses(mail: EmailMessage, header: str) -> list[str]:
@@ -106,13 +118,8 @@ def _header_addresses(mail: EmailMessage, header: str) -> list[str]:
     that has to re-parse RFC-2822 to show them will get it wrong on the
     first name containing a comma.
     """
-    raw = mail.get(header)
-    if not raw:
-        return []
     return [
-        addr
-        for _name, addr in getaddresses([str(raw)])
-        if addr and "@" in addr
+        addr for _name, addr in getaddresses([_address_header(mail, header)]) if "@" in addr
     ]
 
 
@@ -276,15 +283,16 @@ async def process_inbound_email(
         session, account_id=channel.account_id, headers=headers
     )
 
+    # On one line: an encoded subject can bring breaks of its own.
+    subject = " ".join((mail.get("Subject") or "").split())
+
     # 3. New conversation if no thread match.
     if conversation is None:
         conversation = await create_conversation(
             session,
             contact_inbox=contact_inbox,
             params=ConversationBuilderParams(
-                additional_attributes={
-                    "mail_subject": (mail.get("Subject") or "").strip(),
-                },
+                additional_attributes={"mail_subject": subject},
             ),
         )
 
@@ -296,7 +304,7 @@ async def process_inbound_email(
     # thread and not enough to display.
     content_attrs: dict[str, Any] = {
         "email": {
-            "subject": (mail.get("Subject") or "").strip() or None,
+            "subject": subject or None,
             "from": sender_email,
             "from_name": sender_name or None,
             "to": _header_addresses(mail, "To"),
