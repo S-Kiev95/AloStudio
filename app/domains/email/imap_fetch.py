@@ -12,9 +12,9 @@ Connection model:
   * Login with the channel's ``imap_login`` + ``imap_password``.
   * SELECT INBOX, then SEARCH for UNSEEN to grab new mails.
   * FETCH each by UID, parse to ``EmailMessage``, hand off.
-  * After successful processing, mark each fetched UID ``\\Seen`` so
-    the next poll skips them. Failure mid-fetch leaves the flag clear
-    so a retry picks them up.
+  * Save each mail on its own, and only then mark its UID ``\\Seen`` so
+    the next poll skips it. One that fails, or a round cut halfway,
+    leaves the flag clear so a retry picks the mail up.
 
 We DON'T port Chatwoot's V2 ``\\Flagged`` workflow yet — that's an
 optimization for accounts using IMAP IDLE notifications. Phase 5b
@@ -35,6 +35,7 @@ from datetime import datetime
 from email.message import EmailMessage
 
 import aioimaplib
+from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.email.inbound import process_inbound_email
@@ -205,7 +206,16 @@ async def fetch_inbox_once(
             if mail is None:
                 continue
             try:
-                msg = await process_inbound_email(session, channel=channel, inbox=inbox, mail=mail)
+                # Each mail on its own: one the database refuses takes no other
+                # with it.
+                async with session.begin_nested():
+                    msg = await process_inbound_email(
+                        session, channel=channel, inbox=inbox, mail=mail
+                    )
+                    # Fails when a listener swallowed a database error: the
+                    # commit would then save nothing, and say nothing.
+                    await session.exec(text("SELECT 1"))  # type: ignore[call-overload]
+                await session.commit()
             except Exception:
                 log.exception(
                     "email.imap.process_failed channel_id=%s uid=%s",
@@ -215,9 +225,9 @@ async def fetch_inbox_once(
                 continue
             if msg is not None:
                 ingested += 1
-                # Mark seen so the next poll skips this UID. We do this
-                # AFTER successful processing — a crash mid-fetch leaves
-                # the flag clear so the retry picks the message up.
+                # Mark seen so the next poll skips this UID. Only once it is
+                # saved: a crash before this leaves the flag clear, and the
+                # retry picks the message up or finds it already here.
                 try:
                     await imap.store(uid.decode("ascii"), "+FLAGS", "(\\Seen)")
                 except Exception:

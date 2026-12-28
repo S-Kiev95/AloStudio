@@ -21,6 +21,7 @@ _by_thread`` entry point takes a session and runs the lookup.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass
 from email.message import EmailMessage
@@ -35,6 +36,19 @@ from app.domains.conversations.models import Conversation, Message
 # data has both. A space inside the brackets is what is left of a line break
 # that cut a long identifier in two.
 _MID_RE = re.compile(r"<([^<>]+)>|([^\s,;<>]+@[^\s,;<>]+)")
+
+
+# ``messages.source_id`` is indexed, and an index entry can't pass 2704 bytes.
+_MAX_ID_BYTES = 2000
+
+
+def _storable_id(mid: str) -> str:
+    """The identifier, or its hash when the index can't hold it: a repeat of
+    the mail, or an answer that names it, still comes to the same one."""
+    raw = mid.encode("utf-8", "surrogatepass")
+    if len(raw) <= _MAX_ID_BYTES:
+        return mid
+    return f"{hashlib.sha256(raw).hexdigest()}@sha256.invalid"
 
 
 def extract_message_ids(header_value: str | None) -> list[str]:
@@ -54,9 +68,10 @@ def extract_message_ids(header_value: str | None) -> list[str]:
     if not header_value:
         return []
     out: list[str] = []
-    for match in _MID_RE.finditer(header_value):
+    # Postgres refuses a null character, also in a search.
+    for match in _MID_RE.finditer(header_value.replace("\x00", "")):
         mid = "".join((match.group(1) or match.group(2)).split())
-        if "@" in mid and mid not in out:
+        if "@" in mid and (mid := _storable_id(mid)) not in out:
             out.append(mid)
     return out
 
@@ -73,10 +88,10 @@ def own_message_id(mail: EmailMessage) -> str | None:
     raw = next((v for name, v in mail.raw_items() if name.lower() == "message-id"), None)
     if raw is None:
         return None
-    value = mail.policy.header_fetch_parse("References", raw)
+    value = mail.policy.header_fetch_parse("References", raw).replace("\x00", "")
     ids = extract_message_ids(value)
     # Without an «@» no reply can be matched to it, but it still tells a repeat.
-    return ids[0] if ids else "".join(value.split()).strip("<>") or None
+    return ids[0] if ids else _storable_id("".join(value.split()).strip("<>")) or None
 
 
 @dataclass(slots=True)
