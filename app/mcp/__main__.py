@@ -26,6 +26,7 @@ import argparse
 import logging
 import sys
 
+from app.core.logging import install_secret_redaction
 from app.mcp.server import build_server
 
 
@@ -63,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO,
         format="%(asctime)s %(name)s %(levelname)s %(message)s",
     )
+    install_secret_redaction()
     args = _build_parser().parse_args(argv)
     server = build_server()
 

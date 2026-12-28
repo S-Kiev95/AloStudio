@@ -24,10 +24,12 @@ from app.domains.contacts import models as _contacts  # noqa: F401  (mapper)
 from app.domains.conversations import models as _conversations  # noqa: F401
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.instagram import publishing_service as svc
-from app.domains.instagram.models import InstagramComment
+from app.domains.instagram.models import InstagramComment, InstagramPost
+from app.domains.instagram.post_autoreply_models import InstagramPostAutoreply
 from app.domains.instagram.webhook_changes import process_instagram_changes
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.main import app
+from app.workers.instagram_autoreply import wait_for_pending_replies
 
 pytestmark = pytest.mark.integration
 
@@ -126,6 +128,61 @@ async def test_comment_change_creates_row(db_session):
     assert row.from_username == "fan"
     assert row.text == "love it"
     assert row.parent_comment_id is None
+
+
+async def test_the_reply_to_a_comment_waits_until_the_comment_is_saved(db_session, monkeypatch):
+    """A worker that started before the commit would not find it."""
+    queued = []
+
+    async def queue(**reply):
+        queued.append(reply)
+
+    monkeypatch.setattr("app.workers.instagram_autoreply.enqueue_autoreply", queue)
+    owner, inbox, channel = await _seed(db_session, "-rule", ig_id="IGW9")
+    post = InstagramPost(
+        account_id=owner.account.id,
+        inbox_id=inbox.id,
+        channel_instagram_id=channel.id,
+        media_type="IMAGE",
+        source={"image_url": "https://cdn.example.com/a.jpg"},
+        state="published",
+        ig_media_id="MED9",
+    )
+    db_session.add(post)
+    await db_session.flush()
+    db_session.add(
+        InstagramPostAutoreply(
+            account_id=owner.account.id,
+            post_id=post.id,
+            match_type="keyword",
+            keywords="info",
+            reply_text="Acá va el link",
+            delivery="public",
+            enabled=True,
+        )
+    )
+    await db_session.flush()
+    value = {"id": "CMT9", "text": "Info!", "from": {"id": "u9"}, "media": {"id": "MED9"}}
+
+    await process_instagram_changes(
+        db_session,
+        payload={
+            "object": "instagram",
+            "entry": [{"id": "IGW9", "changes": [{"field": "comments", "value": value}]}],
+        },
+    )
+    assert queued == []
+    await db_session.commit()
+    await wait_for_pending_replies(db_session)
+
+    comment = (
+        await db_session.exec(
+            select(InstagramComment).where(InstagramComment.ig_comment_id == "CMT9")
+        )
+    ).one()
+    assert queued == [
+        {"comment_id": comment.id, "text": "Acá va el link", "delivery": "public"}
+    ]
 
 
 async def test_comment_reply_change_sets_parent(db_session):

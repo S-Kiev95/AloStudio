@@ -78,6 +78,20 @@ def test_keyword_matching_accepts_several_words():
     assert not _keyword_hit(rule, "qué lindo post")
 
 
+def test_a_keyword_inside_another_word_does_not_count():
+    rule = _rule(keywords="precio, curso")
+    for written in ("Precio?", "los precios", "info/precio", "¿hay cursos?"):
+        assert _keyword_hit(rule, written), written
+    for written in ("qué preciosa foto", "gran concurso", "cursor"):
+        assert not _keyword_hit(rule, written), written
+
+
+def test_keywords_without_letters_or_spaces_count_anywhere():
+    rule = _rule(keywords="🔥, 価格")
+    for written in ("dale🔥🔥", "価格を教えてください"):
+        assert _keyword_hit(rule, written), written
+
+
 def test_keyword_matching_ignores_blank_entries():
     """A trailing comma must not turn into a rule that matches everything."""
     rule = _rule(keywords="info,,  ,")

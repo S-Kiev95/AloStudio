@@ -29,7 +29,10 @@ async def enqueue_draw(raffle_id: int, started_at: datetime) -> None:
         log.warning("raffles.no_pool raffle=%s err=%s — running inline", raffle_id, exc)
         await draw_raffle_task({}, raffle_id, started_at)
         return
-    await pool.enqueue_job("draw_raffle_task", raffle_id, started_at)
+    try:
+        await pool.enqueue_job("draw_raffle_task", raffle_id, started_at)
+    finally:
+        await pool.aclose()
 
 
 async def draw_raffle_task(

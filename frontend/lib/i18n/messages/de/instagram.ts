@@ -73,7 +73,7 @@ export const instagram: Strings<typeof es> = {
   rules: {
     match: {
       keyword: "Stichwort",
-      keywordHelp: "„Kommentiere INFO und ich schicke es dir“. Antwortet nur, wenn der Kommentar eines der Wörter enthält.",
+      keywordHelp: "„Kommentiere INFO und ich schicke es dir“. Antwortet nur, wenn der Kommentar eines der Wörter als ganzes Wort enthält: „Info“ antwortet nicht auf „Information“.",
       semantic: "Nach Ähnlichkeit",
       semanticHelp: "Sucht die ähnlichste deiner vorbereiteten Antworten. Ist keine nah genug, wird nicht geantwortet.",
       all: "Alle",
