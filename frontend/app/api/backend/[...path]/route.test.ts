@@ -41,6 +41,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("the body", () => {
+  it("goes to the backend as it arrives, with its length", async () => {
+    const send = vi.fn(async (_url: URL, _init: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", send);
+    const req = new NextRequest("http://x/api/backend/uploads", {
+      method: "PUT",
+      body: "hola",
+      headers: { "content-length": "4" },
+    });
+    const body = req.body;
+    await PUT(req, { params: Promise.resolve({ path: ["uploads"] }) });
+    const [, init] = send.mock.calls[0];
+    expect(init.body).toBeInstanceOf(ReadableStream);
+    expect(init.body).toBe(body);
+    expect(new Headers(init.headers).get("content-length")).toBe("4");
+    // Without both, fetch keeps a copy of the whole body.
+    expect(init).toMatchObject({ redirect: "error", window: null });
+  });
+});
+
 describe("a session in the backend's answer", () => {
   it("replaces the one in the cookies, and never reaches the page", async () => {
     jar.set(AUTH_COOKIES.accessToken, "old");

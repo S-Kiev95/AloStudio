@@ -12,6 +12,7 @@ import pytest
 from PIL import Image
 
 from app.core.signed_links import expiry_from_now, is_valid, sign
+from app.domains.uploads import images
 from app.domains.uploads.images import (
     MAX_BYTES,
     MAX_EDGE,
@@ -70,6 +71,21 @@ def test_oversized_image_is_downscaled():
     assert len(out) <= MAX_BYTES
 
 
+def test_a_big_photo_is_read_reduced_and_other_big_images_are_refused(monkeypatch):
+    """What an image takes in memory is up to its pixels, not to its file."""
+    monkeypatch.setattr(images, "MAX_EDGE", 50)
+    monkeypatch.setattr(images, "MAX_PIXELS", 400 * 300 - 1)
+    with Image.open(io.BytesIO(to_instagram_jpeg(_jpeg((400, 300))))) as im:
+        assert max(im.size) == 50
+    with pytest.raises(ImageConversionError):
+        to_instagram_jpeg(_png((400, 300)))
+
+
+def test_a_very_long_photo_is_converted():
+    with Image.open(io.BytesIO(to_instagram_jpeg(_jpeg((5000, 1))))) as im:
+        assert im.width == MAX_EDGE
+
+
 def test_non_image_is_rejected():
     with pytest.raises(ImageConversionError):
         to_instagram_jpeg(b"this is not an image at all")
@@ -113,21 +129,21 @@ def test_video_detection_prefers_content_type_then_extension():
     run through the JPEG converter and rejected."""
     from types import SimpleNamespace
 
-    from app.domains.uploads.router import _looks_like_video
+    from app.domains.uploads.service import looks_like_video
 
-    assert _looks_like_video(
+    assert looks_like_video(
         SimpleNamespace(content_type="video/mp4", filename="clip.bin")
     )
-    assert _looks_like_video(
+    assert looks_like_video(
         SimpleNamespace(content_type="", filename="clip.MOV")
     )
-    assert _looks_like_video(
+    assert looks_like_video(
         SimpleNamespace(content_type=None, filename="a.mp4")
     )
-    assert not _looks_like_video(
+    assert not looks_like_video(
         SimpleNamespace(content_type="image/png", filename="shot.png")
     )
-    assert not _looks_like_video(
+    assert not looks_like_video(
         SimpleNamespace(content_type=None, filename="shot.jpg")
     )
 

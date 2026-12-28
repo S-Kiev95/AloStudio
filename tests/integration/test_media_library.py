@@ -14,8 +14,10 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 import respx
+from fastapi import UploadFile
 from httpx import ASGITransport, AsyncClient
 from PIL import Image
+from starlette.datastructures import Headers
 
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
@@ -61,7 +63,7 @@ def store(monkeypatch) -> dict[str, bytes]:
 
     async def _store(account_id, *, filename, content_type, data):
         key = f"accounts/{account_id}/uploads/k{next(counter)}/{filename}"
-        objects[key] = data
+        objects[key] = data if isinstance(data, bytes) else await data.read()
         return {"key": key, "file_url": f"http://minio/{key}"}
 
     async def _delete(key):
@@ -133,6 +135,11 @@ def _png() -> bytes:
     return buf.getvalue()
 
 
+def _file(name: str, data: bytes, content_type: str) -> UploadFile:
+    headers = Headers({"content-type": content_type})
+    return UploadFile(io.BytesIO(data), size=len(data), filename=name, headers=headers)
+
+
 async def _upload(client, account_id, h, *, name="foto.png", data=None, ctype="image/png"):
     return await client.post(
         f"/api/v1/accounts/{account_id}/media",
@@ -186,7 +193,7 @@ async def test_unreadable_file_is_rejected(client, db_session, store):
 
 async def test_oversized_image_is_refused_before_storing(client, db_session, store, monkeypatch):
     owner, h = await _seed_admin(db_session, "-big")
-    monkeypatch.setattr(media_svc, "MAX_IMAGE_BYTES", 100)
+    monkeypatch.setattr("app.domains.uploads.service.MAX_IMAGE_BYTES", 100)
 
     r = await _upload(client, owner.account.id, h)
 
@@ -327,6 +334,9 @@ async def test_public_link_streams_the_stored_file(client):
     assert r.headers["cache-control"] == "public, max-age=3600"
     assert r.headers["x-content-type-options"] == "nosniff"
 
+    await client.get(f"/public/media{link}", headers={"range": "bytes=0-4"})
+    assert respx.calls.last.request.headers["range"] == "bytes=0-4"
+
     r = await client.get(f"/public/media{link[:-4]}xxxx")
     assert r.status_code == 404
 
@@ -351,7 +361,7 @@ async def test_a_video_is_kept_with_a_video_extension(db_session, store):
     names = []
     for name in ("pagina.html", "clip.MOV", "clip"):
         asset = await media_svc.upload_asset(
-            db_session, account_id=owner.account.id, filename=name, content_type="video/mp4", data=b"x"
+            db_session, account_id=owner.account.id, file=_file(name, b"x", "video/mp4")
         )
         names.append(asset.key.rsplit("/", 1)[-1])
     assert names == ["pagina.html.mp4", "clip.MOV", "clip.mp4"]
@@ -373,8 +383,7 @@ async def test_links_are_signed_again_when_publishing(db_session, store, monkeyp
     owner, _ = await _seed_admin(db_session, "-fresh")
     page = await _page(db_session, owner.account, "fresh")
     asset = await media_svc.upload_asset(
-        db_session, account_id=owner.account.id, filename="a.png",
-        content_type="image/png", data=_png(),
+        db_session, account_id=owner.account.id, file=_file("a.png", _png(), "image/png")
     )
     publication = await pub_svc.create_publication(
         db_session,
@@ -409,8 +418,7 @@ async def test_deleted_media_fails_the_publication(db_session, store, monkeypatc
     owner, _ = await _seed_admin(db_session, "-gone")
     page = await _page(db_session, owner.account, "gone")
     asset = await media_svc.upload_asset(
-        db_session, account_id=owner.account.id, filename="a.png",
-        content_type="image/png", data=_png(),
+        db_session, account_id=owner.account.id, file=_file("a.png", _png(), "image/png")
     )
     publication = await pub_svc.create_publication(
         db_session,

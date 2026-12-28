@@ -46,6 +46,7 @@ from app.domains.knowledge.models import (
     KnowledgeChunk,
     KnowledgeDocument,
 )
+from app.domains.uploads.service import check_upload_size
 
 router = APIRouter(prefix="/api/v1/accounts/{account_id}/knowledge", tags=["knowledge"])
 
@@ -251,12 +252,7 @@ async def upload(
     team_ids: Annotated[str | None, Form()] = None,
 ) -> dict[str, Any]:
     assert ctx.account.id is not None
-    limit = svc.max_bytes(file.filename)
-    if file.size is not None and file.size > limit:
-        raise ChatwootHTTPException(
-            status_code=422,
-            detail={"message": f"El archivo supera los {limit // (1024 * 1024)} MB."},
-        )
+    check_upload_size(file, limit=svc.max_bytes(file.filename))
     document = await svc.create_document(
         session,
         account_id=ctx.account.id,

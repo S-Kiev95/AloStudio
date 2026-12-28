@@ -9,6 +9,7 @@ export const apiErrors: Strings<typeof es> = {
   mediaUnsupported: "Format nicht unterstützt. Lade ein Bild oder ein Video hoch.",
   imageTooBig: "Das Bild überschreitet das Limit von 30 MB.",
   videoTooBig: "Das Video überschreitet das Limit von 200 MB.",
+  fileTooBig: "Die Datei ist größer als {mb} MB.",
   uploadFailed: "Die Datei konnte nicht hochgeladen werden ({status}).",
   pushDenied: "Berechtigung für Benachrichtigungen verweigert.",
   agentFailed: "Bei der Kommunikation mit dem Agenten ist ein Fehler aufgetreten.",

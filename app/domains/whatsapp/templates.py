@@ -659,10 +659,11 @@ async def resumable_upload(
 
 
 # What Meta takes as the sample of a header file: types and size.
+HEADER_SAMPLE_MAX_BYTES = 100 * 1024 * 1024
 HEADER_SAMPLE_FORMATS: dict[str, tuple[tuple[str, ...], int, str]] = {
     "IMAGE": (("image/jpeg", "image/png"), 5 * 1024 * 1024, "una imagen JPG o PNG"),
     "VIDEO": (("video/mp4",), 16 * 1024 * 1024, "un video MP4"),
-    "DOCUMENT": (("application/pdf",), 100 * 1024 * 1024, "un PDF"),
+    "DOCUMENT": (("application/pdf",), HEADER_SAMPLE_MAX_BYTES, "un PDF"),
 }
 
 

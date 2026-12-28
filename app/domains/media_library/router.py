@@ -49,18 +49,8 @@ async def upload_media(
     file: Annotated[UploadFile, File()],
 ) -> dict[str, Any]:
     assert ctx.account.id is not None
-    # Starlette spooled the upload to disk; refuse it before pulling it
-    # into memory.
-    svc.check_upload_size(
-        file.size, filename=file.filename, content_type=file.content_type
-    )
     asset = await svc.upload_asset(
-        session,
-        account_id=ctx.account.id,
-        filename=file.filename,
-        content_type=file.content_type,
-        data=await file.read(),
-        uploaded_by_id=ctx.user.id,
+        session, account_id=ctx.account.id, file=file, uploaded_by_id=ctx.user.id
     )
     return present_asset(asset)
 

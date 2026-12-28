@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { GOOGLE_CHAT_NONCE_COOKIE } from "@/lib/auth/cookies";
+import { readJson } from "@/lib/auth/read-json";
 
 const API = `${process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000"}/api/v1/widget/google`;
 
@@ -44,7 +45,7 @@ export async function GET(req: Request): Promise<Response> {
 
 /** What Google answered, for the proof the chat's window shows. */
 export async function POST(req: Request): Promise<Response> {
-  const { code, state } = (await req.json().catch(() => ({}))) as {
+  const { code, state } = (await readJson(req).catch(() => ({}))) as {
     code?: string;
     state?: string;
   };

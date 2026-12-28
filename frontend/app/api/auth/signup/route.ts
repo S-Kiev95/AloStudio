@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { forwardedFor } from "@/lib/auth/forwarded-for";
+import { readJson } from "@/lib/auth/read-json";
 import { persistSessionFromResponse } from "@/lib/auth/session";
 
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
@@ -16,7 +17,7 @@ const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
 export async function POST(req: Request): Promise<Response> {
   let payload: unknown;
   try {
-    payload = await req.json();
+    payload = await readJson(req);
   } catch {
     return NextResponse.json({ message: "Datos inválidos." }, { status: 400 });
   }

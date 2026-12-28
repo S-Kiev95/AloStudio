@@ -74,13 +74,20 @@ async function handle(req: NextRequest, path: string[]): Promise<Response> {
     if (expiry) headers.set(AUTH_HEADERS.expiry, expiry);
   }
 
-  const init: RequestInit = {
+  const init: RequestInit & { duplex?: "half" } = {
     method: req.method,
     headers,
     redirect: "manual",
   };
-  if (req.method !== "GET" && req.method !== "HEAD") {
-    init.body = await req.arrayBuffer();
+  if (req.body && req.method !== "GET" && req.method !== "HEAD") {
+    // As it arrives: a video never sits whole in this process. Without the
+    // last two, fetch keeps a copy of all it sends, to be able to resend it.
+    init.body = req.body;
+    init.duplex = "half";
+    init.redirect = "error";
+    init.window = null;
+    const length = req.headers.get("content-length");
+    if (length) headers.set("content-length", length);
   }
 
   const upstream = await fetch(target, init);

@@ -235,8 +235,9 @@ def create_app() -> FastAPI:
     # and binds it onto the structured-log context so every log entry
     # carries the correlation id. Mirrors Rails'
     # ``ActionDispatch::RequestId``.
-    from app.core.middleware import RequestIdMiddleware
+    from app.core.middleware import BodyLimitMiddleware, RequestIdMiddleware
 
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(RequestIdMiddleware)
     if settings.app_env != "test":
         # Ajustes → Instalación saved in another uvicorn worker (tests
