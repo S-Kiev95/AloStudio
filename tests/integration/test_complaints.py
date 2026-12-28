@@ -62,7 +62,7 @@ def announced(monkeypatch) -> list[dict[str, Any]]:
     async def record(batch: list[dict[str, Any]]) -> None:
         items.extend(batch)
 
-    monkeypatch.setattr(service, "_announce", record)
+    monkeypatch.setattr(service._announcements, "_run", record)
     return items
 
 
