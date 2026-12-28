@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlmodel import select
+from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -27,14 +27,18 @@ from app.domains.billing.models import (
 
 log = logging.getLogger(__name__)
 
+# pg_advisory_xact_lock(key, account_id) while applying a notice.
+_NOTICE_LOCK = 72_041
+
 
 def _parse_dt(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _account_id(data: dict[str, Any]) -> int | None:
@@ -55,13 +59,31 @@ async def subscription_for(session: AsyncSession, account_id: int) -> AccountSub
     ).first()
 
 
-async def _apply_subscription(session: AsyncSession, data: dict[str, Any]) -> None:
+def _is_late(sub: AccountSubscription, data: dict[str, Any], written_at: datetime | None) -> bool:
+    """Whether a notice no longer says how the account stands. Polar sends
+    again the ones that failed, so an old one can come after a newer one; and
+    the end of a former subscription must not close the one that replaced it."""
+    if written_at and sub.noticed_at and written_at < sub.noticed_at:
+        return True
+    another = str(data.get("id") or "") != (sub.external_subscription_id or "")
+    return another and _has_access(sub) and data.get("status") not in ACTIVE_STATUSES
+
+
+async def _apply_subscription(
+    session: AsyncSession, data: dict[str, Any], written_at: datetime | None
+) -> bool:
+    """Returns whether the notice was applied (a late one isn't)."""
     account_id = _account_id(data)
     if account_id is None:
         raise ValueError("subscription without account (metadata.account_id / customer.external_id)")
+    # One at a time per account: Polar sends several together.
+    await session.exec(select(func.pg_advisory_xact_lock(_NOTICE_LOCK, account_id)))
     sub = await subscription_for(session, account_id)
     if sub is None:
         sub = AccountSubscription(account_id=account_id)
+    elif _is_late(sub, data, written_at):
+        return False
+    sub.noticed_at = written_at or sub.noticed_at
     product = data.get("product") if isinstance(data.get("product"), dict) else {}
     customer = data.get("customer") if isinstance(data.get("customer"), dict) else {}
     sub.provider = "polar"
@@ -85,6 +107,7 @@ async def _apply_subscription(session: AsyncSession, data: dict[str, Any]) -> No
     session.add(sub)
     await session.flush()
     _forget_limit_checks(account_id)
+    return True
 
 
 def _forget_limit_checks(account_id: int) -> None:
@@ -209,16 +232,15 @@ async def handle_webhook(
     session.add(event)
     await session.flush()
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-    outcome = "ignored"
+    applied = False
     try:
         async with session.begin_nested():
             if event_type.startswith("subscription."):
-                await _apply_subscription(session, data)
-                outcome = "applied"
-            elif event_type.startswith("order.") and await _apply_credit_order(
-                session, event_type, data
-            ):
-                outcome = "applied"
+                written_at = _parse_dt(payload.get("timestamp"))
+                applied = await _apply_subscription(session, data, written_at)
+            elif event_type.startswith("order."):
+                applied = await _apply_credit_order(session, event_type, data)
+        outcome = "applied" if applied else "ignored"
         event.processed_at = datetime.now(UTC)
         event.error = None
     except Exception as exc:
