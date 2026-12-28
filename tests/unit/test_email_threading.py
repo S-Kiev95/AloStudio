@@ -66,6 +66,13 @@ def test_skips_garbage_between_mids() -> None:
     ]
 
 
+def test_joins_an_identifier_a_line_break_cut_in_two() -> None:
+    assert extract_message_ids("<a.very.long@mail.\r\n example.com> <b@example.com>") == [
+        "a.very.long@mail.example.com",
+        "b@example.com",
+    ]
+
+
 def test_skips_strings_without_at_sign() -> None:
     assert extract_message_ids("<no-at-symbol>") == []
     assert extract_message_ids("just-text") == []
