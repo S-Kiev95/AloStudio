@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-26.
+Última actualización: 2026-12-28.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -3995,6 +3995,43 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Las pruebas corren solas en GitHub (2026-12-28,
+  `.github/workflows/pruebas.yml`):** con cada subida a develop que cambie algo
+  más que documentos, y en cada pull request. En unos 5 minutos corren el estilo
+  y las unitarias, las que usan la base (en 8 partes), el panel entero con su
+  compilación y el control de librerías con fallas conocidas. Si algo falla,
+  GitHub avisa por correo. Una prueba nueva entra sola.
+- **Revisión de cuentas, archivos y mensajes (2026-12-27 y 28; en develop y
+  staging).** Respaldos
+  `~/backups/alostudio-antes-{librerias,seguridad,envios,instalacion}-202612*`.
+  - **El mensaje se guarda antes de salir por el canal.** La base no espera a que
+    conteste Meta, y si algo se corta el mensaje queda a la vista. Un texto que
+    WhatsApp rechaza queda como fallido, con el motivo. Lo que va después de
+    guardar pasa por `AfterCommit` (`app/core/after_commit.py`); en las pruebas,
+    un envío se espera con `wait_for_pending_sends`.
+  - **Equipo:** al quitar a alguien se van con él sus canales, equipos, claves de
+    API y apps autorizadas, y sus conversaciones quedan sin asignar. Siempre queda
+    al menos una persona que administra.
+  - **Mi perfil:** cambiar el email pide un código que llega al nuevo. Cambiar el
+    email o la contraseña cierra las demás sesiones. Las contraseñas nuevas van de
+    8 a 72 caracteres. Los emails de la cuenta (contraseña nueva, confirmación,
+    cambio de email) tienen un máximo de 5 por hora para cada dirección, y la
+    pantalla lo dice.
+  - **Archivos:** las subidas pasan de a partes y tienen un tope (200 MB un archivo
+    o un video, 30 MB una imagen). Los audios y videos se pueden adelantar.
+  - **Avisos de Polar:** se aplican en orden; uno viejo no pisa al último.
+  - **Ajustes → Instalación** se guarda cifrado (migración `c5e8a1d3f7b9`). Esa
+    migración va **después** de reiniciar con el código nuevo, porque el anterior
+    no lee lo cifrado. Para volver atrás, primero
+    `alembic downgrade b41c7d92e6f0`.
+  - **Librerías al día.** `cryptography` queda en la 50: con la 51, las llamadas
+    no conectan si `aiortc` es anterior a la 1.17.1.
+  - **Voz con Muse:** el pase a una persona espera a que el cliente escuche la
+    frase; las palabras llegan un poco antes que la voz.
+  - **Comprobado en staging:** un audio se adelanta y 33 MB se rechazan con su
+    aviso; por WhatsApp real, un texto fuera de las 24 h queda como fallido con el
+    motivo de Meta y una plantilla llega; el chat de la web contesta con la IA; y
+    los 46 ajustes de Instalación quedaron cifrados y se leen.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
   desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
   pero eran de antes.

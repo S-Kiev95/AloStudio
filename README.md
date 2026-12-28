@@ -124,6 +124,8 @@ npm run dev                   # http://localhost:3000
 # frontend
 cd frontend && npm test && npm run build
 ```
+GitHub Actions runs all of it, database included, on every push to `develop`
+and on every pull request (`.github/workflows/pruebas.yml`).
 
 ---
 
