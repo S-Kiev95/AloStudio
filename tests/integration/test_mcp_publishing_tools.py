@@ -6,6 +6,7 @@ import os
 import secrets
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastmcp import Client
@@ -179,6 +180,31 @@ async def test_mcp_changing_channels_keeps_their_options(mcp_session):
             )
         )
     assert updated["targets"][0]["settings"] == {"post_type": "reels"}
+
+
+async def test_mcp_dates_without_an_offset_are_the_accounts_local_time(mcp_session):
+    owner, inbox = await _seed(mcp_session, suffix="-zone")
+    owner.account.custom_attributes = {"timezone": "America/Montevideo"}
+    mcp_session.add(owner.account)
+    channel_id = await channel_id_of(mcp_session, inbox)
+    await mcp_session.commit()
+    typed = (datetime.now(UTC) + timedelta(days=2)).replace(microsecond=0, tzinfo=None)
+
+    async with Client(build_server()) as client:
+        created = _body(
+            await client.call_tool(
+                "create_publication",
+                {
+                    "channel_ids": [channel_id],
+                    "content": "Promo",
+                    "scheduled_for": typed.isoformat(),
+                },
+            )
+        )
+
+    assert datetime.fromisoformat(created["scheduled_for"]) == typed.replace(
+        tzinfo=ZoneInfo("America/Montevideo")
+    )
 
 
 async def test_mcp_lists_the_media_library(mcp_session):

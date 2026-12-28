@@ -25,6 +25,8 @@ from app.core.logging import (
 pytestmark = pytest.mark.unit
 
 FAKE_TOKEN = "EAARvf4mPcjUBRZC9ZCn05KsoOjZBVOBaYTNRSWZCudANbSRhK5Hnw"
+FAKE_KEY = "AAEnotARealKey_0123456789-abcdefghi"
+FAKE_BOT = f"1234567890:{FAKE_KEY}"
 
 
 def _record(msg: str, *args: object) -> logging.LogRecord:
@@ -85,6 +87,22 @@ class TestScrubbing:
         """A token reaching a log by some route the URL pattern misses."""
         out = scrub_secrets(f"token refresh failed for {FAKE_TOKEN}")
         assert FAKE_TOKEN not in out
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            f"https://api.telegram.org/bot{FAKE_BOT}/sendMessage",
+            f"https://api.telegram.org/bot{FAKE_BOT.replace(':', '%3A')}/sendMessage",
+            f"/webhooks/telegram/{FAKE_BOT}",
+            f"https://hooks.slack.com/services/T0/B0/{FAKE_KEY}",
+            f"https://discord.com/api/webhooks/42/{FAKE_KEY}?wait=true",
+        ],
+    )
+    def test_removes_a_key_that_travels_in_the_path(self, url: str):
+        out = scrub_secrets(f"POST {url} 200")
+        assert FAKE_KEY not in out
+        assert REDACTED in out
+        assert out.endswith(" 200")
 
     def test_leaves_ordinary_text_alone(self):
         line = "instagram.autoreply.queued comment=18466 reason=keyword"
@@ -156,6 +174,17 @@ class TestInstall:
         assert any(
             isinstance(f, SecretRedactingFilter)
             for f in logging.getLogger("httpx").filters
+        )
+
+    def test_the_access_log_keeps_its_shape(self):
+        """uvicorn's formatter unpacks the five arguments of the record."""
+        record = _record(
+            '%s - "%s %s HTTP/%s" %d', "127.0.0.1:1", "POST", f"/webhooks/telegram/{FAKE_BOT}", "1.1", 200
+        )
+        install_secret_redaction()
+        assert logging.getLogger("uvicorn.access").filter(record)
+        assert record.getMessage() == (
+            f'127.0.0.1:1 - "POST /webhooks/telegram/{REDACTED} HTTP/1.1" 200'
         )
 
     def test_is_idempotent(self):

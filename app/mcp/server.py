@@ -31,9 +31,12 @@ from fastmcp import FastMCP
 from fastmcp.server.middleware import Middleware, MiddlewareContext
 
 from app.core.throttle import allow_mcp_call
+from app.domains.forecasts.series import account_timezone
 from app.mcp.audit import record_mcp_audit
 from app.mcp.context import (
+    DATE_ARGUMENTS,
     bind_mcp_context,
+    localize_dates,
     open_mcp_session,
     reset_mcp_context,
 )
@@ -65,6 +68,8 @@ Guidelines for external assistants:
    or merging contacts. Note that WhatsApp only allows free-form replies within
    24 hours of the customer's last message; outside that window use an approved
    template (``send_whatsapp_template``).
+4. A date without an offset (``2027-01-05T18:00:00``) is read in the account's
+   own time zone.
 """
 
 
@@ -141,6 +146,13 @@ class AuthMiddleware(Middleware):
 
             cv_token = bind_mcp_context(ctx)
             try:
+                arguments = context.message.arguments or {}
+                if not DATE_ARGUMENTS.isdisjoint(arguments):
+                    zone = await account_timezone(session, ctx.account)
+                    message = context.message.model_copy(
+                        update={"arguments": localize_dates(arguments, zone)}
+                    )
+                    context = context.copy(message=message)
                 result = await call_next(context)
             except MCPPermissionError as exc:
                 await record_mcp_audit(

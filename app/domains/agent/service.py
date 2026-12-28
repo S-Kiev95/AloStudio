@@ -52,7 +52,7 @@ from app.domains.agent.models import (
 )
 from app.domains.conversations.service import finish_sends
 from app.domains.usage.ai import ai_usage
-from app.mcp.context import MCPContext, bind_mcp_context, reset_mcp_context
+from app.mcp.context import MCPContext, bind_mcp_context, localize_dates, reset_mcp_context
 from app.mcp.permissions import permissions_of
 from app.mcp.tools.code_graph import is_code_graph_tool
 
@@ -113,17 +113,6 @@ CORE_TOOLS: frozenset[str] = frozenset(
 )
 # How many tools one find_tools call adds at most.
 FIND_LIMIT = 12
-# Date arguments of the tools (see :func:`_localize_dates`).
-_DATE_ARGUMENTS: tuple[str, ...] = (
-    "scheduled_for",
-    "scheduled_at",
-    "from",
-    "to",
-    "starts_at",
-    "ends_at",
-    "due_at",
-)
-
 _WEEKDAYS = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
 # The language the user has the dashboard in, named for the prompt.
@@ -679,7 +668,7 @@ async def _handle_call(
         row.status = TOOL_STATUS_ERROR
         row.content = _dump({"error": "Los argumentos no son un objeto JSON válido."})
         return proposed
-    arguments = _localize_dates(arguments, thread.timezone)
+    arguments = localize_dates(arguments, thread.timezone)
     arguments = await _with_offset(name, arguments, thread.timezone)
     row.tool_arguments = arguments
     if name == FIND_TOOLS:
@@ -707,24 +696,6 @@ async def _handle_call(
             return proposed
     row.status = TOOL_STATUS_PENDING
     return True
-
-
-def _localize_dates(arguments: dict[str, Any], zone_name: str | None) -> dict[str, Any]:
-    """A date argument without an offset means the user's local time; the
-    service would read it as UTC and post hours off."""
-    zone = ZoneInfo(zone_name or "UTC")
-    localized = dict(arguments)
-    for key in _DATE_ARGUMENTS:
-        raw = localized.get(key)
-        if not isinstance(raw, str):
-            continue
-        try:
-            parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
-        except ValueError:
-            continue
-        if parsed.tzinfo is None:
-            localized[key] = parsed.replace(tzinfo=zone).isoformat()
-    return localized
 
 
 async def _with_offset(
