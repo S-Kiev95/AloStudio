@@ -180,6 +180,13 @@ def build_references(
 # ---------------------------------------------------------------------------
 # Subject
 # ---------------------------------------------------------------------------
+def _one_line(text: Any) -> str:
+    """Text from outside, for a header. Python refuses one with a line break
+    in it and the reply never left: the customer's subject brought it
+    encoded (``=?utf-8?q?Hola=0D=0Achau?=``), and a name can have it too."""
+    return " ".join(str(text or "").split())
+
+
 def build_subject(*, conversation: Conversation, chat_message_count: int) -> str:
     """Mirror ``ConversationReplyMailer#mail_subject``.
 
@@ -192,12 +199,12 @@ def build_subject(*, conversation: Conversation, chat_message_count: int) -> str
         the subject verbatim (no Re: prefix).
     """
     attrs = conversation.additional_attributes or {}
-    subj = attrs.get("mail_subject") if isinstance(attrs, dict) else None
+    subj = _one_line(attrs.get("mail_subject")) if isinstance(attrs, dict) else ""
     if not subj:
         return f"[#{conversation.display_id}] New messages on this conversation"
     if chat_message_count > 1:
         return f"Re: {subj}"
-    return str(subj)
+    return subj
 
 
 # ---------------------------------------------------------------------------
@@ -219,7 +226,7 @@ def _from_address(channel: EmailChannel, *, sender_name: str | None) -> str:
     column lives on the Inbox not the Channel — porting the friendly
     branch first means agents see their own name on outbound.
     """
-    name = sender_name or "Support"
+    name = _one_line(sender_name) or "Support"
     return formataddr((name, channel.email))
 
 
@@ -337,7 +344,7 @@ async def send_email_reply(
 
     mail = EmailMessage(policy=_MAIL_POLICY)
     mail["From"] = _from_address(channel, sender_name=sender_name)
-    mail["To"] = formataddr((contact.name or "", contact.email or ""))
+    mail["To"] = formataddr((_one_line(contact.name), contact.email or ""))
     mail["Subject"] = subject
     mail["Date"] = format_datetime(datetime.now(UTC))
     mail["Message-ID"] = msg_id_header
