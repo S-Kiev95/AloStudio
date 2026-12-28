@@ -58,6 +58,7 @@ export const calls: Strings<typeof es> = {
     no_hours: "この受信箱には営業時間が設定されていません。",
     missed_text: "メッセージは1,024文字までです。",
     ai_unavailable: "このインストールでは音声エージェントが設定されていません。",
+    voice_unavailable: "このブラウザーに音声を接続できませんでした。通話はもう一度チーム全員に着信します。",
     ai_mode: "通話に応答する担当を選んでください。",
     ai_greeting: "あいさつは500文字までです。",
     ai_instructions: "指示は4,000文字までです。",

@@ -19,7 +19,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import func, update
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -252,7 +252,7 @@ async def _ring_again(session: AsyncSession, call: Call) -> None:
                 Call.id != call.id,
                 Call.status == CALL_RINGING,
                 Call.direction == DIRECTION_INBOUND,
-                Call.created_at > _now() - RINGING_TIMEOUT,
+                func.coalesce(Call.transferred_at, Call.created_at) > _now() - RINGING_TIMEOUT,
             )
         )
     ).all()
@@ -325,10 +325,11 @@ async def active_calls(session: AsyncSession, *, account_id: int, user_id: int) 
 
 def _stale(call: Call, now: datetime) -> bool:
     """Over, though its end never reached us. A ringing call ages from when
-    it started; one somebody took, from when they took it (answering can
-    run past the ringing time, and must not vanish from their screen)."""
+    it started, or the AI passed it on; one somebody took, from when they
+    took it (answering can run past the ringing time, and must not vanish
+    from their screen)."""
     if call.status == CALL_RINGING:
-        return call.created_at < now - RINGING_TIMEOUT
+        return (call.transferred_at or call.created_at) < now - RINGING_TIMEOUT
     if call.status == CALL_CONNECTING:
         return call.updated_at < now - RINGING_TIMEOUT
     if call.status == CALL_IN_PROGRESS:
@@ -574,14 +575,18 @@ async def claim_for_ai(session: AsyncSession, *, call: Call) -> bool:
     return won
 
 
-async def release(session: AsyncSession, *, call: Call) -> None:
+async def release(session: AsyncSession, *, call: Call, sdp_offer: str | None = None) -> None:
     """Give a call back to the others when taking it failed before Meta
-    heard of it (an agent's browser, or the voice AI)."""
+    heard of it (an agent's browser, or the voice AI). ``sdp_offer``: the
+    new one to answer, on a call the AI is passing on."""
     await _lock(session, call)
     if call.status != CALL_CONNECTING:
         return
     call.status = CALL_RINGING
     call.answered_by_id = None
+    if sdp_offer is not None:
+        call.sdp_offer = sdp_offer
+        call.transferred_at = _now()
     # A call the AI is passing on stays the AI's until a person has it.
     if call.transferred_at is None:
         call.ai_answered = False

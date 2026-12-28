@@ -9,7 +9,8 @@ connection, relaying the audio both ways:
   seconds) and returns the offer the agent's browser answers — the same way
   it answers Meta's offer for an ordinary call;
 * :meth:`Bridge.answer` takes the browser's answer; once that connection is
-  up the two sides hear each other;
+  up the two sides hear each other. One that doesn't come up leaves the
+  customer on hold, with a new offer for the next agent;
 * either side leaving ends it (``on_end``).
 
 Plain aiortc tracks: the connection with Meta is the one Pipecat opened,
@@ -50,6 +51,8 @@ ICE_SERVERS = [
     if url.strip()
 ]
 
+# How long the browser of the agent who answers has to connect.
+CONNECT_SECONDS = 8.0
 RATE = 48000
 FRAME_SAMPLES = 960  # 20 ms, what Opus carries
 TIME_BASE = fractions.Fraction(1, RATE)
@@ -114,8 +117,10 @@ class OutTrack(MediaStreamTrack):
         return np.zeros(FRAME_SAMPLES, dtype=np.int16)
 
 
-async def pump(source: MediaStreamTrack, sink: OutTrack, forward: Callable[[], bool]) -> None:
-    """Read ``source`` for as long as it lives; pass its audio to ``sink``
+async def pump(
+    source: MediaStreamTrack, sink: Callable[[], OutTrack], forward: Callable[[], bool]
+) -> None:
+    """Read ``source`` for as long as it lives; pass its audio to ``sink()``
     only while ``forward()``. Reading anyway keeps what was said while
     nobody listened from piling up and arriving late."""
     while True:
@@ -124,7 +129,7 @@ async def pump(source: MediaStreamTrack, sink: OutTrack, forward: Callable[[], b
         except MediaStreamError:
             return
         if forward():
-            sink.feed(frame)
+            sink().feed(frame)
 
 
 class Bridge:
@@ -145,8 +150,12 @@ class Bridge:
         self.to_agent = OutTrack(hold=False)
         self.pc: RTCPeerConnection | None = None
         self.live = False
-        # An agent's browser answered (it may still be connecting).
-        self.answered = False
+        # An agent took it: their browser is connecting.
+        self.answering = False
+        # Since when it rings for the agents.
+        self.ringing_since = 0.0
+        # That browser connected, or it never will.
+        self._settled = asyncio.Event()
         self._ended = False
         self._tasks: set[asyncio.Task[Any]] = set()
 
@@ -160,53 +169,87 @@ class Bridge:
         self._replace_track(self.to_customer)
         transceivers = self._meta_pc.getTransceivers()
         if transceivers and transceivers[0].receiver and transceivers[0].receiver.track:
-            self._spawn(pump(transceivers[0].receiver.track, self.to_agent, lambda: self.live))
+            self._spawn(
+                pump(transceivers[0].receiver.track, lambda: self.to_agent, lambda: self.live)
+            )
 
         @self._meta_pc.on("connectionstatechange")
         async def _customer_state() -> None:
             if self._meta_pc.connectionState in ("failed", "closed"):
                 await self._end("customer_left")
 
+        return await self._new_offer()
+
+    async def _new_offer(self) -> str:
+        """A connection for the next agent: each one takes a single answer,
+        and closing it stops the track it was sending."""
+        previous = self.pc
         pc = RTCPeerConnection(RTCConfiguration(iceServers=ICE_SERVERS))
         self.pc = pc
+        if previous is not None:
+            self.to_agent = OutTrack(hold=False)
+        self._settled.clear()
         pc.addTrack(self.to_agent)
 
         @pc.on("track")
         def _agent_track(track: MediaStreamTrack) -> None:
             if track.kind == "audio":
-                self._spawn(pump(track, self.to_customer, lambda: self.live))
+                self._spawn(
+                    pump(track, lambda: self.to_customer, lambda: self.live and self.pc is pc)
+                )
 
         @pc.on("connectionstatechange")
         async def _agent_state() -> None:
+            if self.pc is not pc:
+                return
             if pc.connectionState == "connected" and not self.live:
                 self.live = True
                 self.to_customer.stop_hold()
                 log.info("voice.bridge.live")
+                self._settled.set()
             elif pc.connectionState in ("failed", "closed"):
-                await self._end("agent_left")
+                self._settled.set()
+                if self.live:
+                    await self._end("agent_left")
 
+        if previous is not None:
+            with contextlib.suppress(Exception):
+                await previous.close()
         await pc.setLocalDescription(await pc.createOffer())
+        self.answering = False
+        self.ringing_since = time.monotonic()
         return pc.localDescription.sdp
 
-    async def answer(self, sdp: str) -> None:
-        """The agent's browser answered the offer."""
+    async def answer(self, sdp: str) -> str | None:
+        """An agent's browser answered the offer. ``None`` once the two sides
+        hear each other; if it couldn't connect, the offer for the next one."""
         if self.pc is None:
             raise RuntimeError("no offer yet")
-        if self.answered:
+        if self.answering:
             raise RuntimeError("already answered")
-        self.answered = True
-        await self.pc.setRemoteDescription(RTCSessionDescription(sdp=sdp, type="answer"))
+        self.answering = True
+        try:
+            async with asyncio.timeout(CONNECT_SECONDS):
+                await self.pc.setRemoteDescription(RTCSessionDescription(sdp=sdp, type="answer"))
+                await self._settled.wait()
+        except Exception as exc:  # noqa: BLE001 — too slow, or an answer that can't be read
+            log.info("voice.bridge.not_connected error=%s", type(exc).__name__)
+        if self._ended:
+            raise RuntimeError("over")
+        return None if self.live else await self._new_offer()
 
     async def _end(self, why: str) -> None:
         if self._ended:
             return
         self._ended = True
+        self._settled.set()
         log.info("voice.bridge.over why=%s live=%s", why, self.live)
         await self._on_end(why)
 
     async def close(self) -> None:
         """Both connections down. Idempotent."""
         self._ended = True
+        self._settled.set()
         for task in list(self._tasks):
             task.cancel()
         self.to_customer.stop()

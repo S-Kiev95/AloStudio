@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import func
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -106,16 +107,23 @@ async def summarize_pending(session: AsyncSession) -> int:
     """Run by the 5-minute tick: transcribed calls without a summary yet."""
     if not enabled():
         return 0
-    since = datetime.now(UTC) - LOOKBACK
+    pending = (
+        func.json_array_length(Call.transcript) > 0,
+        col(Call.summary).is_(None),
+        Call.summary_attempts < MAX_ATTEMPTS,
+        col(Call.created_at) >= datetime.now(UTC) - LOOKBACK,
+    )
+    # Those of an account at its AI cap wait without taking the others' turn.
+    can_pay = []
+    accounts = await session.exec(select(Call.account_id).where(*pending).distinct())
+    for account_id in accounts.all():
+        with ai_usage(session, account_id, PURPOSE):
+            if not await ai_budget_reached():
+                can_pay.append(account_id)
     calls = (
         await session.exec(
             select(Call)
-            .where(
-                col(Call.transcript).is_not(None),
-                col(Call.summary).is_(None),
-                Call.summary_attempts < MAX_ATTEMPTS,
-                col(Call.created_at) >= since,
-            )
+            .where(*pending, col(Call.account_id).in_(can_pay))
             .order_by(col(Call.id))
             .limit(PER_TICK)
         )

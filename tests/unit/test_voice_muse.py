@@ -366,6 +366,31 @@ async def test_it_passes_the_call_once_it_said_so_not_after_the_filler(phone: Ph
     }
 
 
+async def test_an_agent_who_cannot_connect_starts_the_wait_over(
+    phone: Phone, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(calls_voice, "TRANSFER_WAIT_SECONDS", 1.0)
+
+    async def script(muse: Muse) -> None:
+        await muse.says("Hola, CTC Salto.")
+        await muse.customer_talks()
+        await muse.heard("Quiero hablar con una persona.")
+        await muse.helper_uses("derivar_a_persona", {"motivo": "x", "resumen": "y"})
+        await muse.says("Te paso ahora con una persona del equipo.")
+
+    async def takes_it() -> float:
+        while "transfer_waiting" not in phone.backend.names():
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(0.7)
+        assert phone.call is not None and phone.call.bridge is not None
+        assert "m=audio" in (await phone.call.bridge.answer("this is not an answer") or "")
+        return time.monotonic()
+
+    agent = asyncio.create_task(takes_it())
+    await phone.ring(script)
+    assert phone.backend.at["transfer_unanswered"] - await agent >= 0.9
+
+
 async def test_a_refused_key_gives_the_call_to_the_team(phone: Phone):
     # Meta can still be confirming our answer when Muse refuses the key.
     phone.backend.answers["answered"] = [False, True]
@@ -520,6 +545,19 @@ async def test_without_tools_it_has_no_helper(phone: Phone):
     assert "delegation" not in {
         key for key, value in phone.sessions[0].handshake["session"].items() if value
     }
+
+
+async def test_what_sounds_like_a_goodbye_halfway_does_not_cut_the_call(phone: Phone):
+    async def script(muse: Muse) -> None:
+        await muse.says("Para anotarte hace falta que tengas la cédula.")
+        await asyncio.sleep(1.2)
+        await muse.customer_talks()
+        await muse.heard("Bueno, gracias.")
+        await muse.says("¡Chau, que estés bien!")
+
+    await phone.ring(script)
+    said = [line["text"] for line in phone.backend.got("ai_call_over")["segments"]]
+    assert said[-1] == "¡Chau, que estés bien!"
 
 
 async def test_a_call_with_a_time_limit_says_goodbye_and_ends(

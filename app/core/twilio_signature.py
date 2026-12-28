@@ -53,4 +53,5 @@ def verify_twilio_signature(
     if not auth_token or not header:
         return False
     expected = compute_twilio_signature(auth_token, url, params)
-    return hmac.compare_digest(expected, header)
+    # In bytes: compare_digest raises on a header that isn't ASCII.
+    return hmac.compare_digest(expected.encode(), header.encode())

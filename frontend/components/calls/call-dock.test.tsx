@@ -194,6 +194,36 @@ describe("CallDock", () => {
     expect(steps.map((s) => s.step)).toEqual(["pre_accept"]);
   });
 
+  it("says the call rings again when my audio could not connect, unless I hung up", async () => {
+    let connecting = true;
+    server.use(
+      http.post("*/calls/7/pre_accept", async () => {
+        steps.push({ step: "pre_accept", body: null });
+        while (connecting) await new Promise((resolve) => setTimeout(resolve, 5));
+        return HttpResponse.json(
+          { message: "calls.voice_unavailable", code: "calls.voice_unavailable" },
+          { status: 502 },
+        );
+      }),
+    );
+    renderDock();
+    fireEvent.click(await screen.findByRole("button", { name: "Atender" }));
+    await waitFor(() => expect(steps.map((s) => s.step)).toEqual(["pre_accept"]));
+    connecting = false;
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "El audio no llegó a conectarse con este navegador. La llamada vuelve a sonar para el equipo.",
+    );
+
+    connecting = true;
+    fireEvent.click(await screen.findByRole("button", { name: "Atender" }));
+    await waitFor(() => expect(steps.map((s) => s.step)).toEqual(["pre_accept", "pre_accept"]));
+    fireEvent.click(screen.getByRole("button", { name: /Colgar/ }));
+    connecting = false;
+    await waitFor(() => expect(steps.map((s) => s.step)).toContain("hangup"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("rings only for the people the call rings for", async () => {
     const other: Call = {
       ...ringing,

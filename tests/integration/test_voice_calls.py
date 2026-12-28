@@ -286,6 +286,7 @@ async def test_the_voice_process_answers_and_meta_gets_its_sdp(
     disclaimer = t(DEFAULT_LOCALE, "calls.ai.disclaimer")
     assert sent["opening"] == f"Hola, CTC Salto. {disclaimer}"
     assert sent["opening_delay"] == 0
+    assert sent["max_seconds"] == voice.MAX_CALL_SECONDS
     instructions = sent["instructions"]
     # Always says it is an AI and that it is not binding, after the greeting.
     assert f"«Hola, CTC Salto. {t(DEFAULT_LOCALE, 'calls.ai.disclaimer')}»" in instructions
