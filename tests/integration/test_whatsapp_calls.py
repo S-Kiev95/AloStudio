@@ -1384,8 +1384,8 @@ def _summary_reply(content: str) -> httpx.Response:
     )
 
 
-async def _transcribed(db_session, seeded) -> Call:
-    call = await _ring(db_session, seeded)
+async def _transcribed(db_session, seeded, call_id: str = "wacid.ABC") -> Call:
+    call = await _ring(db_session, seeded, call_id)
     await calls_service.save_transcript(
         db_session,
         call=call,
@@ -1472,3 +1472,38 @@ async def test_the_spend_cap_stops_the_summary(db_session, seeded, monkeypatch):
         assert not route.called
     await db_session.refresh(call)
     assert call.summary_attempts == 0, "waiting for the cap does not use up tries"
+
+
+async def test_calls_that_cannot_be_summarized_do_not_hold_the_rest(
+    db_session, seeded, monkeypatch
+):
+    from app.core.config import get_settings
+    from app.domains.calls import summary
+    from app.domains.usage.limits import set_limit
+    from app.domains.usage.models import KIND_AI
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", "sk-test")
+    monkeypatch.setattr(settings, "ai_call_summary_enabled", True)
+    monkeypatch.setattr(summary, "PER_TICK", 1)
+    # The oldest is of another company, at its AI cap; in the next nobody spoke.
+    capped = await _transcribed(db_session, seeded)
+    capped.account_id = (
+        await db_session.exec(
+            select(AccountUser.account_id).where(
+                AccountUser.user_id == seeded["agent"].id,
+                AccountUser.account_id != seeded["account"].id,
+            )
+        )
+    ).one()
+    await set_limit(db_session, capped.account_id, KIND_AI, 0)
+    silent = await _ring(db_session, seeded, "wacid.TWO")
+    silent.transcript = []
+    db_session.add_all([capped, silent])
+    call = await _transcribed(db_session, seeded, "wacid.THREE")
+
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(_OPENAI).mock(return_value=_summary_reply("- Quiere inglés."))
+        assert await summary.summarize_pending(db_session) == 1
+    await db_session.refresh(call)
+    assert call.summary == "- Quiere inglés."

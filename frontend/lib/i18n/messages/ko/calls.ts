@@ -58,6 +58,7 @@ export const calls: Strings<typeof es> = {
     no_hours: "이 받은편지함에는 운영 시간이 없습니다.",
     missed_text: "메시지는 최대 1,024자까지 쓸 수 있어요.",
     ai_unavailable: "이 설치에는 음성 에이전트가 설정되어 있지 않습니다.",
+    voice_unavailable: "이 브라우저에 오디오를 연결하지 못했습니다. 통화가 팀에 다시 울립니다.",
     ai_mode: "통화를 받을 대상을 선택하세요.",
     ai_greeting: "인사말은 500자까지 입력할 수 있습니다.",
     ai_instructions: "안내는 4,000자까지 입력할 수 있습니다.",

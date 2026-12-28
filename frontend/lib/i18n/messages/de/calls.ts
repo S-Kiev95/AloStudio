@@ -58,6 +58,7 @@ export const calls: Strings<typeof es> = {
     no_hours: "Für den Posteingang sind keine Geschäftszeiten eingetragen.",
     missed_text: "Die Nachricht darf bis zu 1.024 Zeichen lang sein.",
     ai_unavailable: "Der Sprachagent ist in dieser Installation nicht eingerichtet.",
+    voice_unavailable: "Der Ton konnte sich nicht mit diesem Browser verbinden. Der Anruf klingelt wieder beim Team.",
     ai_mode: "Wählen Sie, wer die Anrufe annimmt.",
     ai_greeting: "Die Begrüßung darf bis zu 500 Zeichen lang sein.",
     ai_instructions: "Die Hinweise dürfen bis zu 4.000 Zeichen lang sein.",

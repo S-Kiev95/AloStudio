@@ -101,6 +101,9 @@ USAGE_PURPOSE = "voice_call"
 NOTICE_WAIT_SECONDS = 8
 # A person who wrote to the customer this recently is on the conversation.
 HUMAN_REPLY_WINDOW = timedelta(hours=24)
+# The longest call the AI holds: by then it says goodbye. One it passed to a
+# person goes on.
+MAX_CALL_SECONDS = 15 * 60
 # The chat AI's tools the voice AI can use (``app.domains.ai_agent.tools``),
 # each one only when the inbox allows it.
 VOICE_TOOLS = frozenset(
@@ -386,7 +389,7 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
     if row is None or not offer or not ready():
         await calls.release(session, call=call)
         return "not_ready"
-    spec = await call_spec(session, call, row, offer=offer)
+    spec = await call_spec(session, call, row, offer=offer, max_seconds=MAX_CALL_SECONDS)
     try:
         sdp = await start_ai_call(spec)
     except VoiceError as exc:
@@ -508,6 +511,15 @@ def _meta_announces(row: CallInboxSettings) -> bool:
 
 class VoiceError(Exception):
     pass
+
+
+class AgentNotConnected(VoiceError):
+    """The browser of the agent who took the call never reached the voice
+    process. ``offer`` is the one for whoever takes it next."""
+
+    def __init__(self, offer: str) -> None:
+        super().__init__("agent not connected")
+        self.offer = offer
 
 
 async def _service(method: str, path: str, *, json: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -1068,8 +1080,6 @@ async def ai_handoff(
 # ends as one nobody answered: the customer gets the "we call you back"
 # message and the conversation is labelled for it.
 TRANSFER_WAIT_SECONDS = 45
-# Extra time once an agent took it, for their browser to connect.
-TRANSFER_CONNECT_SECONDS = 20
 
 
 async def answered(session: AsyncSession, *, provider_call_id: str) -> bool:
@@ -1115,7 +1125,9 @@ async def transfer_waiting(session: AsyncSession, *, provider_call_id: str, offe
 async def connect_agent(call: Call, sdp: str) -> None:
     """The agent's browser answer goes to the voice process, which joins it
     to the customer. Raises :class:`VoiceError`."""
-    await _service("POST", f"/calls/{call.provider_call_id}/agent", json={"sdp": sdp})
+    answer = await _service("POST", f"/calls/{call.provider_call_id}/agent", json={"sdp": sdp})
+    if answer.get("sdp_offer"):
+        raise AgentNotConnected(str(answer["sdp_offer"]))
 
 
 async def transfer_unanswered(session: AsyncSession, *, provider_call_id: str) -> None:

@@ -232,12 +232,19 @@ export function CallDock({ accountId }: { accountId: string }) {
     } as const;
     update({ ...base, audio: null, phase: "connecting" });
     let audio: CallAudio | null = null;
+    // Hung up while it connected: nothing else to do, nor to say.
+    const gone = () => sessionRef.current?.callId !== call.id;
     try {
       const detail = await api.current.get(call.id);
+      if (gone()) return;
       if (!detail.sdp_offer || detail.status !== "ringing") {
         throw { body: { code: "calls.over" } };
       }
       audio = await answerOffer(detail.sdp_offer, speaker.current);
+      if (gone()) {
+        audio.close();
+        return;
+      }
       update({ ...base, call: detail, audio, phase: "connecting" });
       audio.onLost(() => {
         const current = sessionRef.current;
@@ -247,13 +254,17 @@ export function CallDock({ accountId }: { accountId: string }) {
         }
       });
       await api.current.preAccept(call.id, audio.answerSdp);
+      if (gone()) return;
       await audio.waitConnected(CONNECT_WAIT_MS);
+      if (gone()) return;
       const live = await api.current.accept(call.id, audio.answerSdp);
+      if (gone()) return;
       audio.startSending();
       qc.setQueryData(callKey(accountId, call.id), live);
       update({ ...base, call: live, audio, phase: "live", startedAt: Date.now() });
     } catch (err) {
       audio?.close();
+      if (gone()) return;
       update(null);
       setProblem(problemKey(err));
     }

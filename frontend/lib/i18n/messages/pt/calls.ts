@@ -58,6 +58,7 @@ export const calls: Strings<typeof es> = {
     no_hours: "A caixa de entrada não tem horário de atendimento.",
     missed_text: "A mensagem pode ter até 1.024 caracteres.",
     ai_unavailable: "O agente de voz não está configurado nesta instalação.",
+    voice_unavailable: "O áudio não conseguiu se conectar a este navegador. A chamada volta a tocar para a equipe.",
     ai_mode: "Escolha quem atende as ligações.",
     ai_greeting: "A saudação pode ter até 500 caracteres.",
     ai_instructions: "As instruções podem ter até 4.000 caracteres.",
