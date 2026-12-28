@@ -81,18 +81,19 @@ def _strip_brackets(value: str | None) -> str | None:
     return v or None
 
 
-def _address_header(mail: EmailMessage, header: str) -> str:
-    """One address header, as text to split into names and addresses.
+def _header_text(mail: EmailMessage, header: str) -> str:
+    """One header as text, without the null characters Postgres refuses.
 
     Raw when Python can't read it: it refuses the whole header over one name
     with an encoded line break (``=?utf-8?q?Ana=0D=0A…?=``), and that mail
     never came in. Its names are still encoded then.
     """
     try:
-        return str(mail.get(header) or "")
+        text = str(mail.get(header) or "")
     except Exception:  # noqa: BLE001 — a header that can't be read mustn't lose the mail
         raw: str = next(v for name, v in mail.raw_items() if name.lower() == header.lower())
-        return raw.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+        text = raw.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+    return text.replace("\x00", "")
 
 
 def _from_address(mail: EmailMessage) -> tuple[str | None, str | None]:
@@ -103,11 +104,12 @@ def _from_address(mail: EmailMessage) -> tuple[str | None, str | None]:
     ``alice@example.com (Alice)``. Returns ``(None, None)`` when the
     header is absent / unparseable.
     """
-    name, addr = parseaddr(_address_header(mail, "From"))
+    name, addr = parseaddr(_header_text(mail, "From"))
     if "@" not in addr:
         return None, None
     # A raw header's name is still encoded; one already decoded stays as it is.
-    name = " ".join(mail.policy.header_fetch_parse("Subject", name).split())
+    name = mail.policy.header_fetch_parse("Subject", name).replace("\x00", "")
+    name = " ".join(name.split())
     return (name or None), addr.lower()
 
 
@@ -119,7 +121,7 @@ def _header_addresses(mail: EmailMessage, header: str) -> list[str]:
     first name containing a comma.
     """
     return [
-        addr for _name, addr in getaddresses([_address_header(mail, header)]) if "@" in addr
+        addr for _name, addr in getaddresses([_header_text(mail, header)]) if "@" in addr
     ]
 
 
@@ -275,8 +277,8 @@ async def process_inbound_email(
 
     # 2. Threading lookup.
     headers = ThreadingHeaders(
-        in_reply_to=mail.get("In-Reply-To"),
-        references=mail.get("References"),
+        in_reply_to=_header_text(mail, "In-Reply-To"),
+        references=_header_text(mail, "References"),
         message_id=bare_mid,
     )
     conversation = await find_conversation_by_thread(
@@ -284,7 +286,7 @@ async def process_inbound_email(
     )
 
     # On one line: an encoded subject can bring breaks of its own.
-    subject = " ".join((mail.get("Subject") or "").split())
+    subject = " ".join(_header_text(mail, "Subject").split())
 
     # 3. New conversation if no thread match.
     if conversation is None:
@@ -297,7 +299,7 @@ async def process_inbound_email(
         )
 
     # 4. Create the incoming message + stash threading metadata.
-    body = _extract_body(mail)
+    body = _extract_body(mail).replace("\x00", "")
     # The headers a reader needs to see this as an email rather than a
     # chat line: who it was addressed to, who else got it, and what it
     # was about. Only the message-id was kept before, which is enough to
@@ -309,20 +311,18 @@ async def process_inbound_email(
             "from_name": sender_name or None,
             "to": _header_addresses(mail, "To"),
             "cc": _header_addresses(mail, "Cc"),
-            "date": (mail.get("Date") or "").strip() or None,
+            "date": _header_text(mail, "Date").strip() or None,
         }
     }
     if bare_mid:
         content_attrs["email"]["message_id"] = bare_mid
         # Persist the chain too — useful for audit + future outbounds
         # that want to extend the References header.
-        ref_ids = extract_message_ids(mail.get("References"))
+        ref_ids = extract_message_ids(headers.references)
         if ref_ids:
             content_attrs["email"]["references"] = ref_ids
-        if mail.get("In-Reply-To"):
-            content_attrs["email"]["in_reply_to"] = _strip_brackets(
-                mail.get("In-Reply-To")
-            )
+        if headers.in_reply_to:
+            content_attrs["email"]["in_reply_to"] = _strip_brackets(headers.in_reply_to)
 
     message = await create_message(
         session,
