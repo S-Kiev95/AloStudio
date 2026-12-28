@@ -67,21 +67,23 @@ class Muse:
     async def send(self, kind: str, **message: Any) -> None:
         await self.ws.send(json.dumps({"type": kind, "event_id": "e1", "message": message}))
 
-    async def says(self, text: str, *, seconds: float = 0.4) -> None:
-        """A reply, with its transcript cut anywhere, and the time it plays."""
+    async def says(self, text: str, *, seconds: float = 0.4, late: float = 0) -> None:
+        """A reply, with its transcript cut anywhere, and the time it plays.
+        ``late``: how long after its words the voice starts."""
         self._replies += 1
         rid = f"r{self._replies}"
         await self.send("response.created", response={"id": rid, "status": "in_progress"})
+        for i in range(0, len(text), 5):
+            await self.send(
+                "response.output_audio_transcript.delta", response_id=rid, delta=text[i : i + 5]
+            )
+        await asyncio.sleep(late)
         tone = np.sin(2 * np.pi * 500 * np.arange(int(24000 * seconds)) / 24000) * 8000
         await self.send(
             "response.output_audio.delta",
             response_id=rid,
             delta=base64.b64encode(tone.astype(np.int16).tobytes()).decode(),
         )
-        for i in range(0, len(text), 5):
-            await self.send(
-                "response.output_audio_transcript.delta", response_id=rid, delta=text[i : i + 5]
-            )
         await self.send(
             "response.done",
             response={
@@ -345,7 +347,7 @@ async def test_it_passes_the_call_once_it_said_so_not_after_the_filler(phone: Ph
         assert told["pase_en_vivo"] is True
         await muse.says("Un segundito.")
         announced_at = time.monotonic()
-        await muse.says("Te paso ahora con una persona del equipo.", seconds=1.0)
+        await muse.says("Te paso ahora con una persona del equipo.", seconds=1.0, late=0.3)
 
     await phone.ring(script)
 
@@ -356,7 +358,7 @@ async def test_it_passes_the_call_once_it_said_so_not_after_the_filler(phone: Ph
     assert names[4:] == ["transfer_unanswered"]
     assert "m=audio" in phone.backend.got("transfer_waiting")["offer"]
     # It heard the whole sentence before going on hold.
-    assert phone.backend.at["transfer_waiting"] - announced_at >= 1.0
+    assert phone.backend.at["transfer_waiting"] - announced_at >= 1.3
     said = phone.backend.got("ai_call_over")["segments"][-1]
     assert said == {
         "speaker": "business",
