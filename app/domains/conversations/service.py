@@ -41,6 +41,7 @@ Deferred explicitly:
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -54,6 +55,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.core.current import current_user_ctx
 from app.core.errors import ChatwootHTTPException
 from app.core.storage import belongs_to, stored_key
@@ -77,6 +79,7 @@ from app.domains.conversations.events import (
     CONVERSATION_UPDATED,
     FIRST_REPLY_CREATED,
     MESSAGE_CREATED,
+    MESSAGE_UPDATED,
     REPLY_CREATED,
     TEAM_CHANGED,
     dispatcher,
@@ -87,6 +90,7 @@ from app.domains.conversations.models import (
     CONVERSATION_STATUS_PENDING,
     CONVERSATION_STATUS_RESOLVED,
     CONVERSATION_STATUS_SNOOZED,
+    MESSAGE_STATUS_FAILED,
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
     SENDER_TYPE_AGENT_BOT,
@@ -116,6 +120,8 @@ from app.domains.inboxes.models import (
     Inbox,
 )
 from app.domains.users.models import AccountUser
+
+log = logging.getLogger(__name__)
 
 # Rails' ``Limits.conversation_message_per_minute_limit`` — Chatwoot sets
 # this via ``config/initializers/limits.rb`` (default 20). Mirrored here
@@ -1360,7 +1366,7 @@ async def _apply_message_post_create(
 
     # 4. Outbound to the channel --------------------------------------
     # Email goes to the worker after commit, like Rails'
-    # ``ConversationReplyEmailWorker``; the other channels still send here.
+    # ``ConversationReplyEmailWorker``; the other channels send from here.
     # ``external_echo``: another responder on the number already sent it.
     if (
         message.message_type == MESSAGE_TYPE_OUTGOING
@@ -1370,24 +1376,94 @@ async def _apply_message_post_create(
         await _maybe_send_outbound_email(
             session, message=message, conversation=conversation
         )
-        await _maybe_send_outbound_whatsapp(
-            session, message=message, conversation=conversation
+        await _send_to_channel(session, message=message, conversation=conversation)
+
+
+_SENT_FROM_HERE = (
+    CHANNEL_TYPE_FACEBOOK,
+    CHANNEL_TYPE_INSTAGRAM,
+    CHANNEL_TYPE_SMS,
+    CHANNEL_TYPE_TELEGRAM,
+    CHANNEL_TYPE_TWILIO_SMS,
+    CHANNEL_TYPE_WHATSAPP,
+)
+
+
+async def _send_to_channel(
+    session: AsyncSession, *, message: Message, conversation: Conversation
+) -> None:
+    """Send the message once it is saved, so the customer never gets one the
+    panel doesn't show, and save right away what the channel answered: the
+    notice of its delivery can be on its way. Written inside a savepoint (an
+    automation, a campaign, the Agent) it goes out when the caller commits."""
+    inbox = conversation.inbox
+    if inbox is None or inbox.channel_type not in _SENT_FROM_HERE:
+        return
+    if session.in_nested_transaction():
+        _sends.add(session, (session.bind, message.id))
+        return
+    await session.commit()
+    await _maybe_send_outbound_whatsapp(
+        session, message=message, conversation=conversation
+    )
+    await _maybe_send_outbound_facebook(
+        session, message=message, conversation=conversation
+    )
+    await _maybe_send_outbound_instagram(
+        session, message=message, conversation=conversation
+    )
+    await _maybe_send_outbound_twilio(
+        session, message=message, conversation=conversation
+    )
+    await _maybe_send_outbound_bandwidth(
+        session, message=message, conversation=conversation
+    )
+    await _maybe_send_outbound_telegram(
+        session, message=message, conversation=conversation
+    )
+    if message.status == MESSAGE_STATUS_FAILED:
+        # The delivery of an earlier file of it must not hide the failure.
+        message.source_id = None
+        await session.flush()
+        # Whoever has the conversation open saw it before it failed.
+        await dispatcher.dispatch(session, MESSAGE_UPDATED, message=message)
+    await session.commit()
+
+
+async def _send_saved(items: list[tuple[Any, int]]) -> None:
+    """The messages of one commit, in order, each in a session of its own."""
+    for bind, message_id in items:
+        try:
+            async with AsyncSession(bind, expire_on_commit=False, autoflush=False) as session:
+                message = await session.get(Message, message_id)
+                if message is not None:
+                    await _send_to_channel(
+                        session, message=message, conversation=message.conversation
+                    )
+        except Exception:
+            log.exception("messages.send_failed message_id=%s", message_id)
+
+
+_sends = AfterCommit("channel_sends", _send_saved)
+wait_for_pending_sends = _sends.wait
+
+
+async def finish_sends(session: AsyncSession) -> list[str]:
+    """For a caller that writes inside a savepoint and needs to know how it
+    went: commits, waits for its messages to go out and returns why each one
+    that failed did. Without messages to send it does nothing."""
+    ids = [message_id for _, message_id in _sends.pending(session)]
+    if not ids:
+        return []
+    await session.commit()
+    await wait_for_pending_sends(session)
+    rows = await session.exec(
+        select(Message.content_attributes).where(
+            Message.id.in_(ids),  # type: ignore[union-attr]
+            Message.status == MESSAGE_STATUS_FAILED,
         )
-        await _maybe_send_outbound_facebook(
-            session, message=message, conversation=conversation
-        )
-        await _maybe_send_outbound_instagram(
-            session, message=message, conversation=conversation
-        )
-        await _maybe_send_outbound_twilio(
-            session, message=message, conversation=conversation
-        )
-        await _maybe_send_outbound_bandwidth(
-            session, message=message, conversation=conversation
-        )
-        await _maybe_send_outbound_telegram(
-            session, message=message, conversation=conversation
-        )
+    )
+    return [(attrs or {}).get("external_error") or "" for attrs in rows.all()]
 
 
 async def _maybe_send_outbound_email(
@@ -1591,8 +1667,6 @@ async def _maybe_send_outbound_whatsapp(
             if await limit_reached(session, message.account_id, "whatsapp"):
                 # Over the month's WhatsApp spend cap (F6): the template
                 # isn't sent; the message shows why.
-                from app.domains.conversations.models import MESSAGE_STATUS_FAILED
-
                 attrs = dict(message.content_attributes or {})
                 attrs["external_error"] = (
                     "Se llegó al tope mensual de gasto de WhatsApp (Gastos)."
@@ -1641,14 +1715,17 @@ async def _maybe_send_outbound_whatsapp(
                     send_media_message_cloud,
                 )
 
+                # A failure stops there: the delivery of a later one would
+                # hide it.
                 for att in attachments:
-                    await send_media_message_cloud(
+                    if not await send_media_message_cloud(
                         session,
                         channel=channel,
                         message=message,
                         to_phone=to_phone,
                         attachment=att,
-                    )
+                    ):
+                        return
                 return
 
         if channel.provider == WHATSAPP_PROVIDER_CLOUD:
@@ -1759,12 +1836,9 @@ async def _maybe_send_outbound_facebook(
         return
 
     try:
-        # One per send, then the text, as on Instagram. A failure stops there:
-        # the delivery of a later send would hide it.
+        # One per send, then the text. A failure stops there: the delivery of
+        # a later send would hide it.
         files = await _files_of(session, message)
-        if files:
-            # Meta downloads each link right away, from another session.
-            await session.commit()
         for att in files:
             if not await send_attachment_message_facebook(
                 session,
@@ -1773,10 +1847,6 @@ async def _maybe_send_outbound_facebook(
                 to_psid=str(ci.source_id),
                 attachment=att,
             ):
-                # An earlier file's delivery must not hide the failure.
-                message.source_id = None
-                session.add(message)
-                await session.flush()
                 return
         if files and not (message.content or "").strip():
             return
@@ -1842,7 +1912,8 @@ async def _maybe_send_outbound_instagram(
     try:
         # Rails' ``perform_reply``: attachments first — Meta takes one per
         # message, so each becomes its own send — then the text if there is
-        # any. Load them explicitly; a lazy-load here would MissingGreenlet.
+        # any. A failure stops there, as on Messenger. Load them explicitly;
+        # a lazy-load here would MissingGreenlet.
         from app.domains.conversations.models import Attachment
 
         attachments = list(
@@ -1854,22 +1925,15 @@ async def _maybe_send_outbound_instagram(
                 )
             ).all()
         )
-        if attachments:
-            # Meta pulls ``payload.url`` from its own side within
-            # milliseconds of the send, so the Attachment row has to be
-            # durable *before* we hand the link over — this cascade still
-            # runs inside the create-message transaction, and the public
-            # endpoint (a separate session) would 404 on an uncommitted row.
-            # Rails gets this for free: its send is an after-commit job.
-            await session.commit()
         for att in attachments:
-            await send_attachment_message_instagram(
+            if not await send_attachment_message_instagram(
                 session,
                 channel=channel,
                 message=message,
                 to_igsid=str(ci.source_id),
                 attachment=att,
-            )
+            ):
+                return
         # F21: catalogue products go as Meta's product template; the
         # content is only the inbox's summary of them.
         if (message.content_attributes or {}).get("instagram_products"):
@@ -2199,7 +2263,6 @@ async def update_message_status(
 
     from app.domains.conversations.models import (
         MESSAGE_STATUS_DELIVERED,
-        MESSAGE_STATUS_FAILED,
         MESSAGE_STATUS_READ,
     )
 

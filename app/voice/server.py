@@ -20,6 +20,7 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from app.core.after_commit import drain
 from app.core.config import get_settings
 from app.core.models_registry import import_all_models
 from app.domains.calls import voice as calls_voice
@@ -55,6 +56,7 @@ async def _installation_settings(*, force: bool) -> None:
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await _installation_settings(force=True)
     yield
+    await drain()
 
 
 app = FastAPI(

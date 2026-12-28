@@ -179,7 +179,14 @@ export function ConversationView({
     const rest = sp.toString();
     router.replace(rest ? `${pathname}?${rest}` : pathname);
   }
-  const pending = usePendingMessages(accountId, displayId);
+  // A message is stored before it goes out, so for a while it comes both ways:
+  // only its "sending" bubble shows. One whose answer got lost but is stored
+  // says there how it went, and isn't offered to be sent again.
+  const stored = new Set(messages.data?.payload.map((m) => m.content_attributes?.echo_id));
+  const pending = usePendingMessages(accountId, displayId).filter(
+    (p) => !(p.failed && stored.has(p.echoId)),
+  );
+  const sending = new Set<unknown>(pending.map((p) => p.echoId));
   const toggle = useToggleStatus(accountId, displayId);
   // Closing notes (F17): when the account asks why, resolving opens the dialog.
   const closing = useClosingSettings(accountId);
@@ -541,7 +548,7 @@ export function ConversationView({
                   // collapses the rest for the same reason.
                   defaultOpen={i === all.length - 1}
                 />
-              ) : (
+              ) : sending.has(m.content_attributes?.echo_id) ? null : (
                 <div
                   key={m.id}
                   data-message-id={m.id}

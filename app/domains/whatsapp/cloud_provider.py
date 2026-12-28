@@ -36,7 +36,8 @@ from typing import Any
 import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.domains.conversations.models import Attachment, Message
+from app.core.db import release_connection
+from app.domains.conversations.models import MESSAGE_STATUS_FAILED, Attachment, Message
 from app.domains.inboxes.models import WhatsappChannel
 
 # Our attachment file_type → the WhatsApp message ``type`` (else document).
@@ -89,6 +90,33 @@ def _reply_context(message: Message) -> dict[str, Any] | None:
     if not reply_to:
         return None
     return {"message_id": str(reply_to)}
+
+
+NO_ANSWER = "No se pudo contactar a Meta."
+
+
+def graph_error(resp: httpx.Response) -> str:
+    """``code: reason`` of a Graph error, like the failed-status webhook."""
+    try:
+        error = resp.json().get("error")
+    except (ValueError, AttributeError):
+        error = None
+    if not isinstance(error, dict):
+        return f"HTTP {resp.status_code}"
+    data = error.get("error_data")
+    details = data.get("details") if isinstance(data, dict) else None
+    reason = details or error.get("message") or f"HTTP {resp.status_code}"
+    return f"{error['code']}: {reason}" if error.get("code") else str(reason)
+
+
+async def mark_failed(session: AsyncSession, message: Message | None, error: str) -> None:
+    """A message that didn't go out shows in the chat as failed, with why."""
+    if message is None:
+        return
+    message.content_attributes = {**(message.content_attributes or {}), "external_error": error}
+    message.status = MESSAGE_STATUS_FAILED
+    session.add(message)
+    await session.flush()
 
 
 # ---------------------------------------------------------------------------
@@ -170,6 +198,7 @@ async def _post_message(
     body: dict[str, Any],
 ) -> bool:
     url = f"{_phone_id_path(channel)}/messages"
+    await release_connection(session)
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(
@@ -181,6 +210,7 @@ async def _post_message(
             channel.id,
             exc,
         )
+        await mark_failed(session, message, NO_ANSWER)
         return False
 
     if resp.status_code >= 400:
@@ -190,6 +220,7 @@ async def _post_message(
             resp.status_code,
             resp.text[:500],
         )
+        await mark_failed(session, message, graph_error(resp))
         return False
 
     try:
@@ -303,12 +334,14 @@ async def send_media_message_cloud(
     if wa_type == "document" and attachment.extension and title.endswith(f".{attachment.extension}"):
         filename = title
 
+    await release_connection(session)
     try:
         async with httpx.AsyncClient(timeout=60.0) as client:
             media_id = await upload_media_cloud(
                 client, channel, stored_url=attachment.external_url, filename=filename
             )
             if not media_id:
+                await mark_failed(session, message, "Meta no aceptó el archivo.")
                 return False
 
             type_content: dict[str, Any] = {"id": media_id}
@@ -339,6 +372,7 @@ async def send_media_message_cloud(
             channel.id,
             exc,
         )
+        await mark_failed(session, message, NO_ANSWER)
         return False
 
     if resp.status_code >= 400:
@@ -348,6 +382,7 @@ async def send_media_message_cloud(
             resp.status_code,
             resp.text[:300],
         )
+        await mark_failed(session, message, graph_error(resp))
         return False
     try:
         payload = resp.json()

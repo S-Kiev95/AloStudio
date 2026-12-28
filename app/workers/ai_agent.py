@@ -1,8 +1,7 @@
 """ARQ task where AloStudio's AI answers a customer (PLAN.agente-ia.md, 2b).
 
 Queued by :mod:`app.domains.ai_agent.service` for each customer message once
-the transaction that saved it commits (dropped if it rolls back, like the
-webhook deliveries in :mod:`app.domains.webhooks.listener`), and run a few
+the transaction that saved it commits (dropped if it rolls back), and run a few
 seconds later so a burst of messages ends up with one answer: each run gives
 up unless its message is still the last one. The model call takes seconds,
 so it never runs inside the webhook.
@@ -13,64 +12,33 @@ AI held to the team, so no customer is left waiting on it.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.orm import Session
 from sqlmodel.ext.asyncio.session import AsyncSession
+
+from app.core.after_commit import AfterCommit
 
 log = logging.getLogger(__name__)
 
 # The customer often sends a thought in two or three messages.
 _REPLY_DELAY = timedelta(seconds=4)
 
-_PENDING_KEY = "ai_replies_after_commit"
-_in_flight: set[asyncio.Task[None]] = set()
-
 
 def enqueue_after_commit(session: AsyncSession, *, conversation_id: int, message_id: int) -> None:
     """Queue the run when this session's transaction commits."""
-    sync = session.sync_session
-    transaction = sync.get_nested_transaction() or sync.get_transaction()
-    sync.info.setdefault(_PENDING_KEY, []).append((transaction, (conversation_id, message_id)))
-
-
-def _within(transaction: Any, closed: Any) -> bool:
-    while transaction is not None:
-        if transaction is closed:
-            return True
-        transaction = transaction.parent
-    return False
-
-
-@event.listens_for(Session, "after_soft_rollback")
-def _drop_rolled_back(session: Session, previous_transaction: Any) -> None:
-    pending = session.info.get(_PENDING_KEY)
-    if pending:
-        session.info[_PENDING_KEY] = [
-            (tx, run) for tx, run in pending if not _within(tx, previous_transaction)
-        ]
-
-
-@event.listens_for(Session, "after_commit")
-def _enqueue_committed(session: Session) -> None:
-    pending = session.info.pop(_PENDING_KEY, None)
-    if not pending:
-        return
-    runs = list(dict.fromkeys(run for _, run in pending))
-    task = asyncio.get_running_loop().create_task(_enqueue_all(runs))
-    _in_flight.add(task)
-    task.add_done_callback(_in_flight.discard)
+    _runs.add(session, (conversation_id, message_id))
 
 
 async def _enqueue_all(runs: list[tuple[int, int]]) -> None:
-    for conversation_id, message_id in runs:
+    for conversation_id, message_id in dict.fromkeys(runs):
         if not await enqueue_ai_reply(conversation_id=conversation_id, message_id=message_id):
             await _rescue(None, conversation_id)
+
+
+_runs = AfterCommit("ai_replies", _enqueue_all)
 
 
 async def enqueue_ai_reply(*, conversation_id: int, message_id: int) -> bool:

@@ -44,9 +44,10 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.db import release_connection
 from app.core.errors import ChatwootHTTPException
 from app.core.storage import belongs_to, stored_key
-from app.domains.conversations.models import MESSAGE_STATUS_FAILED, Message
+from app.domains.conversations.models import Message
 from app.domains.inboxes.models import (
     WHATSAPP_PROVIDER_360DIALOG,
     WHATSAPP_PROVIDER_CLOUD,
@@ -54,6 +55,9 @@ from app.domains.inboxes.models import (
 )
 from app.domains.whatsapp.cloud_provider import (
     _PHONE_ID_API_VERSION,
+    NO_ANSWER,
+    graph_error,
+    mark_failed,
     upload_media_cloud,
 )
 from app.domains.whatsapp.cloud_provider import (
@@ -192,6 +196,7 @@ async def _send_template_cloud(
         "template": template_body_parameters(template_info),
     }
     if _header_media(body["template"]["components"]):
+        await release_connection(session)
         try:
             async with httpx.AsyncClient(timeout=60.0) as client:
                 uploaded = await _upload_header_media(
@@ -205,7 +210,7 @@ async def _send_template_cloud(
             )
             uploaded = False
         if not uploaded:
-            await _mark_failed(
+            await mark_failed(
                 session, message, "Meta no aceptó el archivo del encabezado de la plantilla."
             )
             return False
@@ -283,6 +288,7 @@ async def _post_and_stamp(
     the stamp lookup is identical. We swallow transport / 4xx / 5xx
     errors to keep the post-create cascade safe.
     """
+    await release_connection(session)
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(url, headers=headers, json=body)
@@ -293,6 +299,7 @@ async def _post_and_stamp(
             channel.id,
             exc,
         )
+        await mark_failed(session, message, NO_ANSWER)
         return False
     if resp.status_code >= 400:
         log.warning(
@@ -303,7 +310,7 @@ async def _post_and_stamp(
             resp.text[:500],
         )
         # Meta refused it outright: no status webhook will ever come.
-        await _mark_failed(session, message, _graph_error(resp))
+        await mark_failed(session, message, graph_error(resp))
         return False
     try:
         payload = resp.json()
@@ -327,32 +334,6 @@ async def _post_and_stamp(
         msg_id,
     )
     return True
-
-
-def _graph_error(resp: httpx.Response) -> str:
-    """``code: reason`` of a Graph error, like the failed-status webhook."""
-    try:
-        error = resp.json().get("error")
-    except (ValueError, AttributeError):
-        error = None
-    if not isinstance(error, dict):
-        return f"HTTP {resp.status_code}"
-    data = error.get("error_data")
-    details = data.get("details") if isinstance(data, dict) else None
-    reason = details or error.get("message") or f"HTTP {resp.status_code}"
-    return f"{error['code']}: {reason}" if error.get("code") else str(reason)
-
-
-async def _mark_failed(session: AsyncSession, message: Message | None, error: str) -> None:
-    """A template that didn't go out shows in the chat as failed, with why."""
-    if message is None:
-        return
-    attrs = dict(message.content_attributes or {})
-    attrs["external_error"] = error
-    message.content_attributes = attrs
-    message.status = MESSAGE_STATUS_FAILED
-    session.add(message)
-    await session.flush()
 
 
 # ---------------------------------------------------------------------------

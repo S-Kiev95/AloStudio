@@ -44,16 +44,14 @@ notification_*) land when their source-side callers are ported in
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from sqlalchemy import event
-from sqlalchemy.orm import Session
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.core.current import current_user_ctx
 from app.core.realtime import RealtimeBroadcaster, get_broadcaster
 from app.domains.contacts.models import ContactInbox
@@ -417,15 +415,8 @@ class ActionCableListener:
 # ---------------------------------------------------------------------------
 # Publishing after commit
 # ---------------------------------------------------------------------------
-# The same contract as the webhooks (``app.domains.webhooks.listener``): each
-# event waits for the outermost commit and is dropped when the transaction,
-# or the savepoint it was raised in, rolls back. Typing events go through
-# here too; they carry no data to wait for, but their request commits at
-# once anyway.
-_PENDING_KEY = "cable_after_commit"
-_in_flight: set[asyncio.Task[None]] = set()
-
-
+# Typing events go through here too; they carry no data to wait for, but
+# their request commits at once anyway.
 def _publish_after_commit(
     session: AsyncSession,
     broadcaster: RealtimeBroadcaster,
@@ -436,42 +427,10 @@ def _publish_after_commit(
     """Queue the event for the session's commit. False when there is no
     transaction to wait for (no session, or none begun)."""
     sync = getattr(session, "sync_session", None)
-    if sync is None:
+    if sync is None or sync.get_transaction() is None:
         return False
-    transaction = sync.get_nested_transaction() or sync.get_transaction()
-    if transaction is None:
-        return False
-    sync.info.setdefault(_PENDING_KEY, []).append(
-        (transaction, (broadcaster, tokens, event_name, payload))
-    )
+    _broadcasts.add(session, (broadcaster, tokens, event_name, payload))
     return True
-
-
-def _within(transaction: Any, closed: Any) -> bool:
-    while transaction is not None:
-        if transaction is closed:
-            return True
-        transaction = transaction.parent
-    return False
-
-
-@event.listens_for(Session, "after_soft_rollback")
-def _drop_rolled_back_broadcasts(session: Session, previous_transaction: Any) -> None:
-    pending = session.info.get(_PENDING_KEY)
-    if pending:
-        session.info[_PENDING_KEY] = [
-            (tx, item) for tx, item in pending if not _within(tx, previous_transaction)
-        ]
-
-
-@event.listens_for(Session, "after_commit")
-def _publish_committed(session: Session) -> None:
-    pending = session.info.pop(_PENDING_KEY, None)
-    if not pending:
-        return
-    task = asyncio.get_running_loop().create_task(_publish_all([item for _, item in pending]))
-    _in_flight.add(task)
-    task.add_done_callback(_in_flight.discard)
 
 
 async def _publish_all(items: list[tuple[RealtimeBroadcaster, list[str], str, dict[str, Any]]]) -> None:
@@ -482,10 +441,8 @@ async def _publish_all(items: list[tuple[RealtimeBroadcaster, list[str], str, di
             log.exception("action_cable_listener.publish_failed event=%s", event_name)
 
 
-async def wait_for_pending_broadcasts() -> None:
-    """Await the post-commit publishes still running (tests, shutdown)."""
-    if _in_flight:
-        await asyncio.gather(*list(_in_flight), return_exceptions=True)
+_broadcasts = AfterCommit("cable", _publish_all)
+wait_for_pending_broadcasts = _broadcasts.wait
 
 
 # Populated below the class so each handler is visible as a function.

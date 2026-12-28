@@ -118,6 +118,6 @@ describe("AI suggestion above the composer", () => {
     fireEvent.keyDown(box, { key: "Enter" });
 
     await waitFor(() => expect(sent).not.toBeNull());
-    expect(sent?.content_attributes).toBeUndefined();
+    expect(sent?.content_attributes).not.toHaveProperty("ai_reply_id");
   });
 });
