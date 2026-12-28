@@ -724,7 +724,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   devuelve lo mismo que antes, así que los agentes no cambian. OpenAI guarda por
   defecto lo que pasa por esa API: va con `store: false`.
   `ai_agent/service.py`: si pasa la conversación a una persona sin `reply`, el
-  cliente recibe lo que la IA escribió al lado.
+  cliente recibe lo que la IA escribió al lado. En develop y staging desde el
+  2026-12-24 (`f73a20a3`, sin migración); no en `main` ni CTC. El 2026-12-28, en
+  el chat web de prueba, los cinco mensajes tuvieron una sola respuesta.
 - **Sandbox primero, producción después (dueño, 2026-11-15):** todo F2 se
   termina y se prueba de punta a punta en Polar sandbox (alta, checkout,
   prueba gratis, renovación, falta de pago, portal). Recién con eso probado
@@ -2897,6 +2899,15 @@ pagina de reclamos en el CRM / chat y llamadas».
     emergencias.
   - En código del agente A: `ai_agent/tools.py` (qué va en cada campo de
     `register_complaint` y el aviso al registrarlo, en el idioma del cliente).
+  - **Desplegado:** en develop y staging desde el 2026-12-24 (`f73a20a3`, sin
+    migración; backend, worker, `alostudio-voice` y panel). `main` y CTC siguen
+    con la versión anterior.
+  - **Probado en staging el 2026-12-28:** en el chat web de prueba, un reclamo
+    recibe el pedido del nombre, la cédula y la fecha, también en inglés. Con lo
+    desplegado y el modelo de verdad, sin guardar nada: pizza fría, «no está
+    claro»; pedido roto con foto y cobro doble, «parece que corresponde»; a quien
+    no recuerda la cédula se lo dice y lo pasa a una persona. Falta una llamada
+    de verdad.
 - **En CTC desde el 2026-12-20** (`0dcf71a4`). Quien ya había guardado sus
   notificaciones tiene que tildar «Nuevo reclamo para revisar» para recibirlo
   por correo o push.
@@ -4001,6 +4012,16 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 
 ## Pendientes sueltos (no son de una fase)
 
+- **Dos arreglos a medias (2026-12-24):** las sesiones que los hacían se
+  cortaron por el límite de uso. Las dos fallas siguen en develop (visto el
+  2026-12-28).
+  - **Un modelo de OpenAI sin precio no gasta créditos.** Pasa con gpt-5.5, que
+    Instalación sugiere en «Modelo del agente». El arreglo está en la rama
+    `fix/modelos-sin-precio` (`3b648825`, solo en la PC del dueño); falta
+    terminar de comprobarlo y unirlo.
+  - **Una respuesta por correo puede quedar fuera del hilo.** Con un
+    `Message-ID` largo, Python codifica `In-Reply-To` y `References`
+    (`EmailMessage` en `email/mailer.py`). Todavía sin código.
 - **Las pruebas corren solas en GitHub (2026-12-28,
   `.github/workflows/pruebas.yml`):** con cada subida a develop o a
   `release/ctc-completo` que cambie algo más que documentos, y en cada pull
