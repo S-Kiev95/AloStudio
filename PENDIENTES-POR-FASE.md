@@ -1373,16 +1373,25 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     Gemini sin precio también se cobra, y el control de saldo sigue andando.
   - **Si igual llega uno sin precio** (puesto en el `.env`), se cobra al más alto
     de la lista y queda un aviso: `usage.ai.no_price`, que sale en el informe del
-    Guardián, o `calls.voice.no_price`, solo en `voice.log`.
+    Guardián, o `calls.voice.no_price`, solo en `voice.log`. Ese precio puede
+    quedar corto: gpt-5.5-pro cuesta seis veces el más alto de la lista.
   - **El nombre tiene que ser el de la lista.** En el chat también vale con fecha
-    (`gpt-4o-2024-08-06`), que es como contesta OpenAI. Un nombre parecido es otro
-    modelo: gpt-5.5-pro cuesta seis veces gpt-5.5.
+    (`gpt-4o-2024-08-06`), que es como contesta OpenAI. Uno parecido es otro
+    modelo, con otro precio.
+  - **Comprobado** en el panel local, con un OpenAI de mentira: con un modelo sin
+    precio, el Agente gastó créditos y, al pasar los 4.000 del plan Basic, la IA
+    se frenó. Sin probar: gpt-5.5 con la API real y una llamada real con un Gemini
+    sin precio.
   - **Antes de elegir gpt-5.5, probarlo con el agente real.** Cuesta 50 veces la
     entrada y 60 veces la salida de gpt-6-luna, y la web promete «menos de 1
     crédito» por respuesta. Además razona antes de contestar, que se paga como
     salida: `core/llm.py` solo lo apaga en los gpt-6.
   - **Falta:** Luna cobra 1,25 veces la entrada que escribe en su caché
     (`cache_write_tokens`) y la contamos a precio normal.
+  - **Falta:** sin créditos, el Agente del panel dice «El agente no respondió.
+    Probá de nuevo en un momento», como si fuera una falla pasajera (`_run_model`,
+    en `agent/service.py`; es de antes). La Ayuda, el redactor y el diseño de
+    correos sí avisan que se llegó al tope.
 
 - **Para el agente A (2026-12-01, Carbon + Claude, rama `feat/gastos-sidebar`):**
   Gastos pasó a la barra lateral (`/accounts/{id}/costs`, ícono de moneda) con
