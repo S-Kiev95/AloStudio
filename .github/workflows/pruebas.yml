@@ -3,7 +3,8 @@ name: Pruebas
 # The logs are public: nothing here may use a real key.
 on:
   push:
-    branches: [develop]
+    branches: [develop, release/ctc-completo]
+    paths-ignore: ["**.md"]
   pull_request:
 
 permissions:

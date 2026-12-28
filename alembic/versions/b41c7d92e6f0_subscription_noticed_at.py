@@ -2,7 +2,7 @@
 applied to it, so one that arrives late doesn't undo a newer one.
 
 Revision ID: b41c7d92e6f0
-Revises: ce7aa026807c
+Revises: 9fe047b97ce9
 Create Date: 2026-12-27
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "b41c7d92e6f0"
-down_revision = "ce7aa026807c"
+down_revision = "9fe047b97ce9"
 branch_labels = None
 depends_on = None
 
