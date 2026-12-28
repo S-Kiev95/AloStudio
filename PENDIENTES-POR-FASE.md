@@ -678,8 +678,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   créditos (CTC sigue en dólares, sin planes) y una llamada con la IA se corta
   antes de pasarse del saldo. Detalle en `PLAN.multitenant.md`. Al pasar a
   Polar producción, crear los productos con el catálogo nuevo.
-- **Un modelo de IA sin precio ya no sale gratis (2026-12-28, rama
-  `fix/modelos-sin-precio`):** con uno que no estaba en nuestra lista, la cuenta
+- **Un modelo de IA sin precio ya no sale gratis (en develop y staging desde el
+  2026-12-28):** con uno que no estaba en nuestra lista, la cuenta
   no gastaba créditos y no llegaba nunca a su límite. Detalle en F6.
 - **Precios nuevos (dueño, 2026-12-23):** Basic USD 30, Pro USD 60 y Max
   USD 120 por mes. La prueba, los créditos y lo demás de cada plan no cambian.
@@ -1359,8 +1359,8 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
 
 ## F6. Gastos por uso
 
-- **Un modelo de IA sin precio ya no sale gratis (2026-12-28, rama
-  `fix/modelos-sin-precio`, sin migración):** el que no estaba en la lista de
+- **Un modelo de IA sin precio ya no sale gratis (en develop y staging desde el
+  2026-12-28, `0f08a53d`, sin migración):** el que no estaba en la lista de
   precios quedaba sin costo: no gastaba créditos, no llegaba al tope y una llamada
   de voz no se cortaba nunca por saldo. Pasaba con gpt-5.5, que Instalación
   sugería. Los gratuitos y el local siguen en 0.
@@ -1380,8 +1380,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     modelo, con otro precio.
   - **Comprobado** en el panel local, con un OpenAI de mentira: con un modelo sin
     precio, el Agente gastó créditos y, al pasar los 4.000 del plan Basic, la IA
-    se frenó. Sin probar: gpt-5.5 con la API real y una llamada real con un Gemini
-    sin precio.
+    se frenó. Con la API real, los cuatro modelos de la lista contestan, con y sin
+    herramientas, y con un nombre que tiene precio. En staging, una charla del chat
+    web quedó cobrada. Sin probar: una llamada real con un Gemini sin precio.
   - **Antes de elegir gpt-5.5, probarlo con el agente real.** Cuesta 50 veces la
     entrada y 60 veces la salida de gpt-6-luna, y la web promete «menos de 1
     crédito» por respuesta. Además razona antes de contestar, que se paga como
@@ -4050,11 +4051,6 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 
 ## Pendientes sueltos (no son de una fase)
 
-- **Un arreglo a medias (2026-12-24):** la sesión que lo hacía se cortó por el
-  límite de uso. La falla sigue en develop (visto el 2026-12-28).
-  - **Una respuesta por correo puede quedar fuera del hilo.** Con un
-    `Message-ID` largo, Python codifica `In-Reply-To` y `References`
-    (`EmailMessage` en `email/mailer.py`). Todavía sin código.
 - **Las pruebas corren solas en GitHub (2026-12-28,
   `.github/workflows/pruebas.yml`):** con cada subida a develop o a
   `release/ctc-completo` que cambie algo más que documentos, y en cada pull
@@ -4159,11 +4155,11 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   con una clave inventada dice por qué y no crea nada, y la misma comprobación
   pasa con la casilla de Gmail que ya estaba. Falta dar de alta una desde el
   formulario. No está en CTC.
-- **Las respuestas por correo ya no salen del hilo (2026-12-28, rama
-  `fix/correo-hilos`):** con un identificador de 78 caracteres o más, Python
-  codificaba `In-Reply-To` y `References`, y el programa de correo del cliente
-  no podía unir la respuesta a la conversación. Les pasa a los de Microsoft 365
-  (unos 80) y a los nuestros si el dominio es largo.
+- **Las respuestas por correo ya no salen del hilo (en develop y staging desde el
+  2026-12-28, `be070b4b`, sin migración):** con un identificador de 78 caracteres
+  o más, Python codificaba `In-Reply-To` y `References`, y el programa de correo
+  del cliente no podía unir la respuesta a la conversación. Les pasa a los de
+  Microsoft 365 (unos 80) y a los nuestros si el dominio es largo.
   - **Al salir:** cada identificador va entero, y el renglón se corta solo entre
     uno y otro (`_MessageIdsHeader` en `email/mailer.py`). Python lo arregló
     recién en 3.13.12 y 3.14.3; al pasar a una de esas, la clase sobra. Si el
@@ -4173,7 +4169,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     encuentra su conversación (`extract_message_ids` en `email/threading.py`).
   - **Probado:** ida y vuelta con GreenMail, mirando el correo como sale. Pasan
     las 95 pruebas de integración del correo y las 190 unitarias. Falta verlo en
-    un Gmail y un Outlook reales.
+    un Outlook real, que es el que manda identificadores largos: hasta hoy, en
+    staging ningún cliente respondió un correo.
   - **Visto de paso, sin arreglar (también pasa en develop):**
     - Cuando un cliente responde un correo, el aviso en vivo falla: en el panel
       no sale el cartel y la respuesta tarda hasta 15 segundos en verse. La
