@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import pytest
 
+from app.domains.email.imap_fetch import _parse_email_bytes
 from app.domains.email.threading import (
     ThreadingHeaders,
     extract_message_ids,
+    own_message_id,
 )
 
 pytestmark = pytest.mark.unit
@@ -81,6 +83,41 @@ def test_skips_strings_without_at_sign() -> None:
 def test_handles_dots_and_hyphens_in_addr_spec() -> None:
     raw = "<20240429.123-thread@mail.example.co.uk>"
     assert extract_message_ids(raw) == ["20240429.123-thread@mail.example.co.uk"]
+
+
+# ---------------------------------------------------------------------------
+# own_message_id — on mails read from bytes, as they arrive: assigning the
+# header to an ``EmailMessage`` already cuts it.
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize(
+    ("header", "whole"),
+    [
+        ("<plain@example.org>", "plain@example.org"),
+        ("<aviso:1:x@example.org>", "aviso:1:x@example.org"),
+        ("<pedido@42@example.org>", "pedido@42@example.org"),
+        ("<a;b,(c)@example.org>", "a;b,(c)@example.org"),
+        ("<señal-1@example.org>", "señal-1@example.org"),
+        ("\r\n <next.line@example.org>", "next.line@example.org"),
+        ("<a.very.long@mail.\r\n example.org>", "a.very.long@mail.example.org"),
+        ("<ok@example.org> (added by postmaster@example.org)", "ok@example.org"),
+    ],
+    ids=["plain", "colon", "second at", "marks", "accent", "next line", "cut in two", "comment"],
+)
+def test_own_message_id_is_what_references_names_later(header: str, whole: str) -> None:
+    mail = _parse_email_bytes(f"Message-ID: {header}\r\n\r\n".encode())
+    assert own_message_id(mail) == whole
+
+    reply = _parse_email_bytes(f"References: <other@example.org>\r\n {header}\r\n\r\n".encode())
+    assert whole in extract_message_ids(reply["References"])
+
+
+def test_own_message_id_without_an_at_still_tells_a_repeat() -> None:
+    def own(headers: str) -> str | None:
+        return own_message_id(_parse_email_bytes(f"{headers}\r\n\r\n".encode()))
+
+    assert own("message-id: <20260101.abc>") == "20260101.abc"
+    assert own("Message-ID: <>") is None
+    assert own("Subject: none") is None
 
 
 # ---------------------------------------------------------------------------

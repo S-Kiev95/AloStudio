@@ -34,7 +34,12 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
-from app.domains.conversations.service import toggle_status
+from app.domains.conversations.service import (
+    MessageBuilderParams,
+    create_message,
+    toggle_status,
+    wait_for_pending_sends,
+)
 from app.domains.inboxes.models import WHATSAPP_PROVIDER_CLOUD, WhatsappChannel
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 
@@ -690,6 +695,58 @@ async def test_refused_take_before_reply_is_recorded(db_session):
         in a
         for a in await _activities(db_session, conversation)
     )
+
+
+@respx.mock
+async def test_the_panel_is_told_of_a_refused_take(db_session, monkeypatch):
+    """A reply written inside a savepoint (the Agent, an automation) goes out
+    after the commit, in a session that reaches the conversation through that
+    message. The line saying Meta refused was saved and no panel was told."""
+    from app.domains.conversations import listeners
+
+    told: list[tuple[str, dict[str, Any]]] = []
+
+    class _Recorder:
+        async def publish(self, _channels, event, data) -> int:
+            told.append((event, data))
+            return 1
+
+    async def _broadcaster():
+        return _Recorder()
+
+    monkeypatch.setattr(listeners, "get_broadcaster", _broadcaster)
+    respx.post(_THREAD_CONTROL).mock(
+        return_value=httpx.Response(
+            403, json={"error": {"message": "Thread control is off"}}
+        )
+    )
+    sent = respx.post(url__regex=r"https://graph\.facebook\.com/.*/messages").mock(
+        return_value=httpx.Response(200, json={"messages": [{"id": "wamid.out"}]})
+    )
+    owner, channel, inbox = await _seed(db_session)
+    await process_cloud_webhook(
+        db_session, channel=channel, inbox=inbox, payload=_message_payload()
+    )
+    conversation = await _only_conversation(db_session, inbox)
+    async with db_session.begin_nested():
+        await create_message(
+            db_session,
+            conversation=conversation,
+            params=MessageBuilderParams(content="Hola, Lucía", message_type="outgoing"),
+            user_id=owner.user.id,
+        )
+    await db_session.commit()
+    await wait_for_pending_sends(db_session)
+    await listeners.wait_for_pending_broadcasts()
+
+    assert sent.called
+    assert [
+        data["content"]
+        for event, data in told
+        if event == "message.created" and data["message_type"] == MESSAGE_TYPE_ACTIVITY
+    ] == [
+        "No se pudo tomar la conversación de Meta Business Agent: Thread control is off"
+    ]
 
 
 # ---------------------------------------------------------------------------

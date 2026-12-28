@@ -19,7 +19,7 @@ so messages from one test never leak into another.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from email import message_from_string
+from email import message_from_string, policy
 
 import aiosmtplib
 import pytest
@@ -289,6 +289,45 @@ async def test_subject_uses_re_prefix_on_reply(client, db_session):
     # The header may fold across lines per RFC-2822; assert on value only.
     assert "<external-original@client.example.com>" in raw
     assert "In-Reply-To:" in raw
+
+
+@pytest.mark.parametrize(
+    ("where", "header", "sent"),
+    [
+        ("subject", "Subject", "Hola chau"),
+        ("customer", "To", "Hola chau <alice@example.com>"),
+        ("agent", "From", "Hola chau <support@example.com>"),
+    ],
+)
+async def test_a_line_break_doesnt_keep_the_reply_from_leaving(
+    client, db_session, where, header, sent
+):
+    """The customer's subject brought it encoded (``=0D=0A``) and it was
+    saved so; a name can have it too. Python refuses such a header: the reply
+    stayed in the panel as sent and never left."""
+    broken = "Hola\r\nchau"
+    owner, _, _channel, contact, ci = await _seed_email_inbox(db_session)
+    if where == "customer":
+        contact.name = broken
+    if where == "agent":
+        owner.user.display_name = broken
+    conv = await create_conversation(
+        db_session,
+        contact_inbox=ci,
+        params=ConversationBuilderParams(
+            additional_attributes={"mail_subject": broken if where == "subject" else "Consulta"}
+        ),
+    )
+    reply = await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(content="Lo vemos", message_type="outgoing"),
+        user_id=owner.user.id,
+    )
+    assert await deliver_email_reply(db_session, message_id=reply.id) == "sent"
+
+    raw = _greenmail.messages_for(contact.email)[0]["mimeMessage"]
+    assert message_from_string(raw, policy=policy.default)[header] == sent
 
 
 # ---------------------------------------------------------------------------

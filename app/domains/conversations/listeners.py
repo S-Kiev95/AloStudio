@@ -48,6 +48,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from sqlalchemy import inspect as sa_inspect
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -107,9 +108,29 @@ class ActionCableListener:
         if handler is None:
             return
         try:
+            await self._load_for_presenter(**data)
             await handler(self, **data)
         except Exception:
             log.exception("action_cable_listener.error event=%s", event_name)
+
+    async def _load_for_presenter(
+        self,
+        *,
+        conversation: Conversation | None = None,
+        message: Message | None = None,
+        **_rest: Any,
+    ) -> None:
+        """Load whatever the event's conversation lacks: the presenters are
+        sync and cannot. One reached through its message comes without
+        ``messages``, because SQLAlchemy cuts the circular load, and a later
+        ``session.get`` hands back that same object: a customer's reply by
+        email was saved and no panel was told (2026-12-28). One just updated
+        lacks its ``updated_at``."""
+        if conversation is None and message is not None:
+            conversation = message.conversation
+        state = sa_inspect(conversation, raiseerr=False)
+        if state is not None and state.unloaded:
+            await self._session.refresh(conversation, state.unloaded)
 
     # ---------------------------------------------------------- event impls
     async def _conversation_created(self, *, conversation: Conversation) -> None:
@@ -199,10 +220,6 @@ class ActionCableListener:
         if conversation is None:
             return
         await self._session.refresh(message)
-        # Raised by the transcription worker, where nothing loaded the
-        # conversation's messages (the unread count) or its contact inbox;
-        # async code cannot load them later, inside the presenter.
-        await self._session.refresh(conversation, ["messages", "contact_inbox"])
         await self._broadcast(
             message.account_id,
             await self._user_tokens(conversation),
