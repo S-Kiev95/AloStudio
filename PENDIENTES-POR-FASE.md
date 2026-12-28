@@ -4093,6 +4093,49 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     archivo de 200 MB, que se guardó, se leyó entero y se borró.
   - **El panel se actualiza con `ops/frontend-deploy.sh`, también en CTC.** Guarda
     los archivos de la versión que estaba en uso, para quien lo tenga abierto.
+- **Revisión de voz y publicaciones (2026-12-28; en develop y staging, merge
+  `efb72599`, migración `d3f6b9a2c5e8`, que va antes de reiniciar).** Respaldo en
+  staging `~/backups/alostudio-antes-voz-publicaciones-20261228-1935.dump`.
+  - **La tarea de cada 5 minutos** corre cada parte por separado: si una falla,
+    queda `scheduler.step_failed` en el registro y las demás siguen. Las
+    publicaciones programadas van primero.
+  - **Publicaciones:** al editar una, la red que espera reconexión se queda, con
+    su texto y sus opciones. «Programar» pide la fecha. Un envío que se corta se
+    consulta antes de repetirlo (`MAYBE_SENT` en `publishing/adapters/base.py`).
+    El acceso de X y de TikTok se renueva de a uno y se guarda aparte
+    (`renew_access`). Un carrusel de Instagram con videos tiene el mismo tiempo
+    que las demás publicaciones. Salen solo las redes que incluye el plan.
+  - **Auto posts:** recuerdan las últimas 500 entradas vistas (`seen_keys`), no
+    publican las de más de 7 días y dicen por qué una no salió. Cada blog tiene 30
+    segundos para contestar.
+  - **Llamadas con la IA:** duran hasta 15 minutos (`MAX_CALL_SECONDS` en
+    `calls/voice.py`) y la IA corta sola solo después de una despedida clara. Al
+    pasar la llamada, los 45 segundos de espera cuentan desde el pase; si el
+    navegador de quien atiende no conecta en 8 segundos, vuelve a sonar para los
+    demás. Los resúmenes de una cuenta sin créditos esperan sin ocupar el turno
+    de las otras.
+  - **Contactos bloqueados:** lo que escriben queda guardado en una conversación
+    resuelta, sin IA ni avisos, y sus llamadas no suenan.
+  - **Contactos nuevos:** varios mensajes juntos de la misma persona crean uno
+    solo (`find_contact` en `contacts/service.py`).
+  - **Comentarios de Instagram:** la respuesta automática busca la palabra entera
+    o en plural. «info» no responde a «información»: se agrega como otra palabra.
+  - **Asistente externo (MCP):** una fecha sin zona se lee en la hora de la
+    cuenta, y cambiar las redes de una publicación conserva las opciones de las
+    que quedan.
+  - **Conectar una red** termina en el mismo navegador donde está abierto el
+    panel con una cuenta que administra (`signed_in_as_admin` en `core/deps.py`):
+    las direcciones de vuelta tienen que estar en el dominio del panel.
+  - **Panel:** firmas, sets, auto posts y plugs preguntan antes de borrarse; el
+    estado de una publicación se actualiza solo mientras sale; la lista de
+    Instagram tiene páginas; la portada de YouTube se elige entre todas las
+    imágenes de la biblioteca.
+  - **Comprobado:** pasan todas las pruebas en GitHub. En staging, la tarea de 5
+    minutos corre entera, una vuelta de red sin sesión no conecta nada, los avisos
+    de Meta entran firmados, un asistente externo lee las publicaciones, y una
+    llamada real por el chat de la web conecta, contesta y deja su resumen.
+    **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
+    llamada de WhatsApp que la IA pase a una persona.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
   desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
   pero eran de antes.
@@ -4167,8 +4210,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     las 95 pruebas de integración del correo y las 190 unitarias. Falta verlo en
     un Outlook real, que es el que manda identificadores largos: hasta hoy, en
     staging ningún cliente respondió un correo.
-- **Tres fallas del correo (en develop desde el 2026-12-28, sin migración; falta
-  staging):** se vieron al arreglar los hilos y venían de antes.
+- **Tres fallas del correo (en develop y staging desde el 2026-12-28, sin
+  migración):** se vieron al arreglar los hilos y venían de antes.
   - **El aviso en vivo:** la respuesta de un cliente a una conversación que ya
     existía se guardaba sin avisar: no salía el cartel y tardaba hasta 15
     segundos en verse. La conversación llegaba a medio cargar y el aviso fallaba
@@ -4185,7 +4228,7 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     estaba guardado. Con el salto en el nombre de quien escribe, el correo ni
     entraba; ahora entra.
   - **Probado:** con GreenMail y el proceso que lee las casillas. Pasan las 1669
-    pruebas que tocan ese código. Falta verlo en el panel y en staging.
+    pruebas que tocan ese código. Falta verlo en el panel.
   - **Visto de paso, sin arreglar (también pasa en develop):**
     - Un correo que la base rechaza traba la casilla entera: un carácter nulo en
       el asunto o en el cuerpo, o un `Message-ID` de miles de letras. Los que
