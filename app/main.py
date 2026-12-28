@@ -232,8 +232,9 @@ def create_app() -> FastAPI:
     # and binds it onto the structured-log context so every log entry
     # carries the correlation id. Mirrors Rails'
     # ``ActionDispatch::RequestId``.
-    from app.core.middleware import RequestIdMiddleware
+    from app.core.middleware import BodyLimitMiddleware, RequestIdMiddleware
 
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health_router)
     app.include_router(client_errors_router)

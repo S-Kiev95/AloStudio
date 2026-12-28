@@ -420,14 +420,14 @@ async def test_show_update_and_retry_publication(mcp_session, monkeypatch):
         assert "reintenta" in str(exc.value)
 
 
-async def test_upload_media_copies_a_public_image(mcp_session, monkeypatch):
+async def test_upload_media_copies_a_public_file(mcp_session, monkeypatch):
     owner = await _account(mcp_session, "-media")
     await _use_token(mcp_session, owner)
     stored: dict[str, bytes] = {}
 
     async def _store(account_id, *, filename, content_type, data):
         key = f"accounts/{account_id}/uploads/{filename}"
-        stored[key] = data
+        stored[key] = data if isinstance(data, bytes) else await data.read()
         return {"key": key, "file_url": f"http://minio/{key}"}
 
     async def _public(url):  # the test host is not resolvable from here
@@ -442,15 +442,26 @@ async def test_upload_media_copies_a_public_image(mcp_session, monkeypatch):
         mock.get("https://files.example.com/flyer.png").mock(
             return_value=httpx.Response(200, content=png.getvalue(), headers={"content-type": "image/png"})
         )
+        mock.get("https://files.example.com/clip.mp4").mock(
+            return_value=httpx.Response(200, content=b"video", headers={"content-type": "video/mp4"})
+        )
         async with Client(build_server()) as client:
             asset = _body(
                 await client.call_tool("upload_media", {"url": "https://files.example.com/flyer.png"})
             )
+            video = _body(
+                await client.call_tool("upload_media", {"url": "https://files.example.com/clip.mp4"})
+            )
             with pytest.raises(ToolError):
                 await client.call_tool("upload_media", {"url": "http://files.example.com/x.png"})
+            monkeypatch.setattr("app.mcp.tools.publishing.MAX_UPLOAD_BYTES", 4)
+            with pytest.raises(ToolError):
+                await client.call_tool("upload_media", {"url": "https://files.example.com/clip.mp4"})
 
     assert asset["kind"] == "image"
-    assert len(stored) == 1
+    assert (video["kind"], video["size_bytes"]) == ("video", 5)
+    assert len(stored) == 2
+    assert b"video" in stored.values()
 
 
 async def test_new_tools_do_not_reach_another_account(mcp_session):

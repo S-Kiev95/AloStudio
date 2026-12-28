@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 
 import { forwardedFor } from "@/lib/auth/forwarded-for";
+import { readJson } from "@/lib/auth/read-json";
 
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
 
 /** Resend the confirmation email. The backend answers the same with or
  *  without an account: 204, or 429 after too many. */
 export async function POST(req: Request): Promise<Response> {
-  const { email } = (await req.json().catch(() => ({}))) as {
+  const { email } = (await readJson(req).catch(() => ({}))) as {
     email?: string;
   };
   if (!email) {
