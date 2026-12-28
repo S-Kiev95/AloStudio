@@ -4,6 +4,7 @@ name: Pruebas
 on:
   push:
     branches: [develop]
+    paths-ignore: ["**.md"]
   pull_request:
 
 permissions:
