@@ -56,6 +56,7 @@ describe("Tarjetas de Instagram (F21)", () => {
     fireEvent.click(send);
     await waitFor(() => expect(sent).not.toBeNull());
     expect(sent!.content_attributes).toEqual({
+      echo_id: expect.any(String),
       instagram_cards: [
         { title: "Redes", image_url: "https://alo.test/public/media?key=a" },
         { title: "Diseño", subtitle: "1 año", buttons: [{ title: "Más info" }] },

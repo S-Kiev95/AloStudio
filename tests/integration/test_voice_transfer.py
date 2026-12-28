@@ -21,6 +21,7 @@ from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.calls import voice
 from app.domains.calls.models import AI_MODE_ALWAYS, Call
 from app.domains.conversations.models import Conversation
+from app.domains.conversations.service import wait_for_pending_sends
 from tests.integration import test_voice_calls as voice_tests
 from tests.integration.test_voice_calls import VOICE_URL, _answered, _mode
 from tests.integration.test_whatsapp_calls import (
@@ -196,6 +197,9 @@ async def test_nobody_picks_up_and_the_customer_hears_we_call_back(
         texted = _mock_meta_text()
         await voice.transfer_unanswered(db_session, provider_call_id="wacid.ABC")
         assert json.loads(meta.calls.last.request.content)["action"] == "terminate"
+        assert not texted.called  # once it is saved
+        await db_session.commit()
+        await wait_for_pending_sends(db_session)
         assert texted.called
     await db_session.refresh(call)
     assert (call.status, call.end_reason) == ("missed", "transfer_unanswered")
