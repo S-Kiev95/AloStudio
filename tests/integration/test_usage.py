@@ -142,34 +142,63 @@ async def test_ai_calls_are_recorded_inside_a_scope_only(db_session):
     assert rows[0].cost == Decimal("0.002865")
 
 
+# A million fresh, a million cached and a million written, as each API says it.
+# The agent almost always has tools, and with them it goes by the second one.
+@pytest.mark.parametrize(
+    ("path", "tools", "answer"),
+    [
+        (
+            "chat/completions",
+            None,
+            {
+                "choices": [{"message": {"role": "assistant", "content": "hola"}}],
+                "usage": {
+                    "prompt_tokens": 2_000_000,
+                    "prompt_tokens_details": {"cached_tokens": 1_000_000},
+                    "completion_tokens": 1_000_000,
+                },
+            },
+        ),
+        (
+            "responses",
+            [{"type": "function", "function": {"name": "x", "parameters": {"type": "object"}}}],
+            {
+                "output": [
+                    {"type": "message", "content": [{"type": "output_text", "text": "hola"}]}
+                ],
+                "usage": {
+                    "input_tokens": 2_000_000,
+                    "input_tokens_details": {"cached_tokens": 1_000_000},
+                    "output_tokens": 1_000_000,
+                },
+            },
+        ),
+    ],
+    ids=["plain", "tools"],
+)
 @pytest.mark.parametrize(
     ("configured", "reported", "recorded", "cost"),
     [
         # Neither has a price: the highest one, instead of a use for free.
-        ("gpt-9", "gpt-9-2027-01-01", "gpt-9", "5"),
+        ("gpt-9", "gpt-9-2027-01-01", "gpt-9", "36.25"),
         # OpenAI answers with a name we don't know: what we asked for has a price.
-        ("gpt-6-luna", "gpt-6-luna-next", "gpt-6-luna", "0.1"),
+        ("gpt-6-luna", "gpt-6-luna-next", "gpt-6-luna", "0.61"),
     ],
 )
 async def test_every_model_spends_and_stops_at_the_cap(
-    db_session, monkeypatch, configured, reported, recorded, cost
+    db_session, monkeypatch, configured, reported, recorded, cost, path, tools, answer
 ):
     from app.domains.usage.limits import ai_month_spend, set_limit
 
     owner, _, _, _ = await _seed(db_session, "-noprice")
     monkeypatch.setattr(get_settings(), "openai_agent_model", configured)
-    body = {
-        "model": reported,
-        "choices": [{"message": {"role": "assistant", "content": "hola"}}],
-        "usage": {"prompt_tokens": 1_000_000, "completion_tokens": 0},
-    }
-    ask = {"messages": [{"role": "user", "content": "x"}]}
+    ask = {"messages": [{"role": "user", "content": "x"}], "tools": tools}
     with (
         respx.mock(assert_all_called=False) as mock,
         ai_usage(db_session, owner.account.id, "agent"),
     ):
-        route = mock.post("https://api.openai.com/v1/chat/completions").mock(
-            return_value=httpx.Response(200, json=body)
+        route = mock.post(f"https://api.openai.com/v1/{path}").mock(
+            return_value=httpx.Response(200, json={"model": reported, **answer})
         )
         await llm.chat_completion(**ask)
         await db_session.flush()
