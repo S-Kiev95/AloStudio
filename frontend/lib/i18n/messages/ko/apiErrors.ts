@@ -3,10 +3,13 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "이 작업을 할 권한이 없습니다.",
+  lastAdministrator: "계정에는 관리자가 한 명 이상 필요합니다. 먼저 다른 사람에게 관리자 역할을 주세요.",
   tooManyAttempts: "실패한 시도가 너무 많습니다. 몇 분 뒤 다시 시도하세요.",
+  tooManyRequests: "요청 횟수가 너무 많습니다. 잠시 뒤 다시 시도하세요.",
   mediaUnsupported: "지원하지 않는 형식입니다. 이미지나 동영상을 올리세요.",
   imageTooBig: "이미지가 30MB 제한을 넘었습니다.",
   videoTooBig: "동영상이 200MB 제한을 넘었습니다.",
+  fileTooBig: "파일이 {mb}MB를 넘습니다.",
   uploadFailed: "파일을 업로드하지 못했습니다 ({status}).",
   pushDenied: "알림 권한이 거부되었습니다.",
   agentFailed: "에이전트와 통신하는 중 오류가 발생했습니다.",
@@ -25,6 +28,9 @@ export const apiErrors: Strings<typeof es> = {
   googleUnreachable: "Google에 연결하지 못했습니다. 다시 시도하세요.",
   scheduledInPast: "예약 날짜는 미래여야 합니다.",
   phoneTaken: "이미 사용 중인 전화번호입니다.",
+  emailTaken: "이미 사용 중인 이메일입니다.",
+  wrongPassword: "현재 비밀번호가 올바르지 않습니다.",
+  wrongCode: "코드가 올바르지 않거나 만료되었습니다.",
   blank: "입력 필요: {field}.",
   taken: "{field} 값이 같은 항목이 이미 있습니다.",
   invalidDomain: "‘{domain}’은(는) 웹사이트 주소가 아닙니다.",

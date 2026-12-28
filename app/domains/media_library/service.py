@@ -13,6 +13,7 @@ import logging
 import mimetypes
 
 import httpx
+from fastapi import UploadFile
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -32,42 +33,19 @@ from app.domains.publishing.models import (
 )
 from app.domains.uploads.images import ImageConversionError, to_instagram_jpeg
 from app.domains.uploads.public_router import public_media_url
-from app.domains.uploads.service import safe_filename, store_upload_blob
+from app.domains.uploads.service import (
+    check_upload_size,
+    looks_like_video,
+    safe_filename,
+    store_upload_blob,
+    video_filename,
+)
 
 log = logging.getLogger(__name__)
 
-# The file is held in memory while it's stored; a phone video for a reel
-# fits. Images are decoded too, so they get a much lower cap.
-MAX_UPLOAD_BYTES = 200 * 1024 * 1024
-MAX_IMAGE_BYTES = 30 * 1024 * 1024
 # Previews only; publications re-sign their own links when they go out.
 PREVIEW_LINK_TTL_SECONDS = 3600
-_VIDEO_EXTENSIONS = (".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv")
 _DELETE_TIMEOUT = httpx.Timeout(30.0, connect=10.0)
-
-
-def check_upload_size(size: int | None, *, filename: str | None, content_type: str | None) -> None:
-    """Reject an oversized upload before it is read into memory."""
-    if size is None:
-        return
-    limit = (
-        MAX_UPLOAD_BYTES if _is_video(filename, content_type) else MAX_IMAGE_BYTES
-    )
-    if size > limit:
-        raise ChatwootHTTPException(
-            status_code=422,
-            detail={
-                "message": f"El archivo supera los {limit // (1024 * 1024)} MB."
-            },
-        )
-
-
-def _is_video(filename: str | None, content_type: str | None) -> bool:
-    """Content-type first, extension as the fallback — browsers leave the
-    type empty for some containers (notably .mov on Windows)."""
-    if (content_type or "").lower().startswith("video/"):
-        return True
-    return (filename or "").lower().endswith(_VIDEO_EXTENSIONS)
 
 
 def _jpeg_name(filename: str | None) -> str:
@@ -79,31 +57,29 @@ async def upload_asset(
     session: AsyncSession,
     *,
     account_id: int,
-    filename: str | None,
-    content_type: str | None,
-    data: bytes,
+    file: UploadFile,
     uploaded_by_id: int | None = None,
 ) -> MediaAsset:
-    if not data:
+    if not file.size:
         raise ChatwootHTTPException(
             status_code=422, detail={"message": "El archivo está vacío."}
         )
-    check_upload_size(len(data), filename=filename, content_type=content_type)
+    check_upload_size(file)
 
-    if _is_video(filename, content_type):
+    payload: bytes | UploadFile
+    if looks_like_video(file):
         kind = MEDIA_KIND_VIDEO
-        # Keep the real extension: the public route infers the type from it.
-        name = safe_filename(filename or "video.mp4")
+        name = video_filename(file.filename)
         stored_type = (
-            content_type
-            if (content_type or "").startswith("video/")
+            file.content_type
+            if (file.content_type or "").startswith("video/")
             else mimetypes.guess_type(name)[0] or "video/mp4"
         )
-        payload = data
+        payload, size = file, file.size
     else:
         try:
             # Pillow work is CPU-bound: keep it off the event loop.
-            payload = await run_in_threadpool(to_instagram_jpeg, data)
+            payload = await run_in_threadpool(to_instagram_jpeg, await file.read())
         except ImageConversionError as exc:
             raise ChatwootHTTPException(
                 status_code=422,
@@ -115,8 +91,9 @@ async def upload_asset(
                 },
             ) from exc
         kind = MEDIA_KIND_IMAGE
-        name = _jpeg_name(filename)
+        name = _jpeg_name(file.filename)
         stored_type = "image/jpeg"
+        size = len(payload)
 
     stored = await store_upload_blob(
         account_id, filename=name, content_type=stored_type, data=payload
@@ -127,7 +104,7 @@ async def upload_asset(
         key=stored["key"],
         filename=name,
         content_type=stored_type,
-        size_bytes=len(payload),
+        size_bytes=size,
         uploaded_by_id=uploaded_by_id,
     )
     session.add(asset)
@@ -248,11 +225,8 @@ async def delete_asset(session: AsyncSession, *, asset: MediaAsset) -> str:
 
 
 __all__ = [
-    "MAX_IMAGE_BYTES",
-    "MAX_UPLOAD_BYTES",
     "asset_preview_url",
     "asset_public_url",
-    "check_upload_size",
     "delete_asset",
     "delete_object",
     "get_assets",

@@ -238,9 +238,13 @@ async def upload_media_cloud(
     return Meta's media id (``None`` when Meta refuses it, logged). Meta
     can't reach the store, so the bytes are fetched here first. Transport
     errors propagate to the caller's ``try``."""
+    from app.core.outbound import guarded_client
     from app.core.storage import signed_read_url
 
-    blob = await client.get(signed_read_url(stored_url))
+    # Guarded: the URL may be one that somebody typed, and what is read here
+    # is sent out.
+    async with guarded_client(timeout=60.0) as store:
+        blob = await store.get(signed_read_url(stored_url, account_id=channel.account_id))
     blob.raise_for_status()
     content_type = blob.headers.get("content-type") or "application/octet-stream"
     upload = await client.post(

@@ -1,5 +1,7 @@
 import { clientT } from "@/lib/i18n/client-t";
 
+import { MAX_VIDEO_BYTES, validateMediaFile } from "./media";
+
 /** The attachment ref sent with a message (`{file_type, external_url}`). */
 export type UploadedAttachment = { external_url: string; file_type: string };
 
@@ -24,6 +26,9 @@ export async function uploadAttachment(
   accountId: string,
   file: File,
 ): Promise<UploadedAttachment> {
+  if (file.size > MAX_VIDEO_BYTES) {
+    throw new Error(clientT()("apiErrors.fileTooBig", { mb: MAX_VIDEO_BYTES / (1024 * 1024) }));
+  }
   const form = new FormData();
   form.append("file", file, file.name);
   // No explicit Content-Type — the browser sets the multipart boundary. The
@@ -76,6 +81,8 @@ export async function uploadInstagramMedia(
   accountId: string,
   file: File,
 ): Promise<string> {
+  const problem = validateMediaFile(file);
+  if (problem) throw new Error(problem);
   const form = new FormData();
   form.append("file", file, file.name);
   const res = await fetch(

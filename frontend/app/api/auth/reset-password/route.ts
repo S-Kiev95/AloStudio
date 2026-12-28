@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { readJson } from "@/lib/auth/read-json";
 import { persistSessionFromResponse } from "@/lib/auth/session";
 
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
@@ -10,9 +11,9 @@ const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
  * straight in.
  */
 export async function POST(req: Request): Promise<Response> {
-  const { token, password, passwordConfirmation } = (await req
-    .json()
-    .catch(() => ({}))) as {
+  const { token, password, passwordConfirmation } = (await readJson(req).catch(
+    () => ({}),
+  )) as {
     token?: string;
     password?: string;
     passwordConfirmation?: string;

@@ -6,14 +6,28 @@ password hashes carry over unchanged.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 
 import bcrypt
 import jwt
+from pydantic import AfterValidator, Field
 
 from app.core.config import get_settings
 
 BCRYPT_COST = 12
+
+
+def _fits_bcrypt(password: str) -> str:
+    """bcrypt takes 72 bytes, and a letter with an accent is two."""
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("Password is too long")
+    return password
+
+
+# A password somebody chooses, in the body of a request.
+NewPassword = Annotated[
+    str, Field(min_length=8, max_length=72), AfterValidator(_fits_bcrypt)
+]
 
 
 def hash_password(plaintext: str) -> str:

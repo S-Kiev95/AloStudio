@@ -329,7 +329,8 @@ async def test_attachments_are_sent_before_the_text(db_session):
                 _AttachmentSpec(
                     file_type="image",
                     external_url=(
-                        "http://localhost:9100/alostudio/accounts/1/ig/a.jpg"
+                        "http://localhost:9100/alostudio/accounts/"
+                        f"{channel.account_id}/ig/a.jpg"
                     ),
                     extension="jpg",
                 )

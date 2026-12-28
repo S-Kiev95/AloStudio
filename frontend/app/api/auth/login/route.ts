@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { forwardedFor } from "@/lib/auth/forwarded-for";
+import { readJson } from "@/lib/auth/read-json";
 import { persistSessionFromResponse } from "@/lib/auth/session";
 
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
@@ -12,7 +14,7 @@ const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
 export async function POST(req: Request): Promise<Response> {
   let payload: unknown;
   try {
-    payload = await req.json();
+    payload = await readJson(req);
   } catch {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
@@ -33,9 +35,6 @@ export async function POST(req: Request): Promise<Response> {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        // The backend limits failed sign-ins per client address, and every
-        // request reaches it from this server — without the visitor's own
-        // address it can only limit per account.
         ...forwardedFor(req),
       },
       body: JSON.stringify({ email, password }),
@@ -62,9 +61,4 @@ export async function POST(req: Request): Promise<Response> {
   }
   const data = (body as { data?: Record<string, unknown> })?.data ?? {};
   return NextResponse.json({ ok: true, accountId, user: data });
-}
-
-function forwardedFor(req: Request): Record<string, string> {
-  const xff = req.headers.get("x-forwarded-for");
-  return xff ? { "X-Forwarded-For": xff } : {};
 }

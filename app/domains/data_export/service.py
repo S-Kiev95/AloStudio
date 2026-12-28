@@ -193,7 +193,10 @@ async def stream(export: DataExport) -> StreamingResponse:
     client = httpx.AsyncClient(timeout=_GET_TIMEOUT)
     try:
         resp = await client.send(
-            client.build_request("GET", signed_read_url(export.file_url or "")), stream=True
+            client.build_request(
+                "GET", signed_read_url(export.file_url or "", account_id=export.account_id)
+            ),
+            stream=True,
         )
         resp.raise_for_status()
     except httpx.HTTPError as exc:
@@ -525,7 +528,9 @@ async def _copy_files(
                 continue
             inside = f"{sheet.folder}/files/{_file_name(row[0], url, row[2] if len(row) > 2 else None)}"
             try:
-                async with client.stream("GET", signed_read_url(url)) as resp:
+                async with client.stream(
+                    "GET", signed_read_url(url, account_id=account_id)
+                ) as resp:
                     resp.raise_for_status()
                     with scratch.open("wb") as handle:
                         async for chunk in resp.aiter_bytes(CHUNK):

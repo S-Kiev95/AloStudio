@@ -124,6 +124,23 @@ async def test_presigned_put_roundtrip_live():
         assert put_resp.status_code == 200, put_resp.text
 
 
+async def test_a_file_over_the_limit_is_refused(client, db_session, monkeypatch):
+    owner, hdrs = await _seeded(db_session)
+    stored = AsyncMock()
+    monkeypatch.setattr("app.domains.uploads.router.store_upload_blob", stored)
+    monkeypatch.setattr("app.domains.uploads.router.MAX_UPLOAD_BYTES", 100)
+    monkeypatch.setattr("app.domains.uploads.service.MAX_IMAGE_BYTES", 100)
+    for kind in ("blob", "instagram_media", "email_asset"):
+        resp = await client.post(
+            f"/api/v1/accounts/{owner.account.id}/uploads/{kind}",
+            headers=hdrs,
+            files={"file": ("foto.png", b"x" * 101, "image/png")},
+        )
+        assert resp.status_code == 422, kind
+        assert "MB" in resp.json()["message"]
+    stored.assert_not_called()
+
+
 def _recording(container: str, codec: str, seconds: int = 2) -> bytes:
     """A tone, as a browser records it."""
     out = io.BytesIO()

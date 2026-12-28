@@ -26,7 +26,14 @@ from app.domains.uploads.images import (
     to_instagram_jpeg,
 )
 from app.domains.uploads.public_router import public_media_url
-from app.domains.uploads.service import presign_upload, store_upload_blob
+from app.domains.uploads.service import (
+    MAX_UPLOAD_BYTES,
+    check_upload_size,
+    looks_like_video,
+    presign_upload,
+    store_upload_blob,
+    video_filename,
+)
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/uploads",
@@ -61,12 +68,12 @@ async def upload_blob(
     we store it. Use this when the object store isn't reachable from the
     browser (internal MinIO); returns ``{key, file_url}``."""
     assert ctx.account.id is not None
-    data = await file.read()
+    check_upload_size(file, limit=MAX_UPLOAD_BYTES)
     return await store_upload_blob(
         ctx.account.id,
         filename=file.filename,
         content_type=file.content_type,
-        data=data,
+        data=file,
     )
 
 
@@ -97,15 +104,6 @@ async def upload_voice_note(
     )
 
 
-def _looks_like_video(file: UploadFile) -> bool:
-    """Content-type first, extension as the fallback — browsers leave the
-    type empty for some containers (notably .mov on Windows)."""
-    if (file.content_type or "").lower().startswith("video/"):
-        return True
-    name = (file.filename or "").lower()
-    return name.endswith((".mp4", ".mov", ".m4v", ".webm", ".avi", ".mkv"))
-
-
 @router.post("/instagram_media")
 async def upload_instagram_media(
     ctx: Annotated[AccountContext, Depends(account_context)],
@@ -127,16 +125,14 @@ async def upload_instagram_media(
     ``source.image_url`` / ``source.video_url``.
     """
     assert ctx.account.id is not None
-    data = await file.read()
+    check_upload_size(file)
 
-    if _looks_like_video(file):
+    if looks_like_video(file):
         stored = await store_upload_blob(
             ctx.account.id,
-            # Keep the real extension: the public route infers the
-            # content-type from the key, and Meta is picky about it.
-            filename=file.filename or "video.mp4",
+            filename=video_filename(file.filename),
             content_type=file.content_type or "video/mp4",
-            data=data,
+            data=file,
         )
         return {
             "url": public_media_url(stored["key"]),
@@ -145,7 +141,7 @@ async def upload_instagram_media(
         }
 
     try:
-        jpeg = to_instagram_jpeg(data)
+        jpeg = await asyncio.to_thread(to_instagram_jpeg, await file.read())
     except ImageConversionError as exc:
         raise ChatwootHTTPException(
             status_code=422,
@@ -192,7 +188,7 @@ async def upload_email_asset(
     ``src``.
     """
     assert ctx.account.id is not None
-    if _looks_like_video(file):
+    if looks_like_video(file):
         raise ChatwootHTTPException(
             status_code=422,
             detail={
@@ -203,12 +199,12 @@ async def upload_email_asset(
             },
         )
 
-    data = await file.read()
+    check_upload_size(file)
     try:
         # Normalised to JPEG for the same reason as the Instagram path:
         # what people upload is usually a PNG screenshot, and every mail
         # client renders JPEG.
-        jpeg = to_instagram_jpeg(data)
+        jpeg = await asyncio.to_thread(to_instagram_jpeg, await file.read())
     except ImageConversionError as exc:
         raise ChatwootHTTPException(
             status_code=422,

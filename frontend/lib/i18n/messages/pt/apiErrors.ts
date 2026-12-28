@@ -3,10 +3,13 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "Você não tem permissão para fazer isso.",
+  lastAdministrator: "A conta precisa de pelo menos uma pessoa administradora. Dê essa função a outra pessoa primeiro.",
   tooManyAttempts: "Muitas tentativas falhas. Espere alguns minutos e tente de novo.",
+  tooManyRequests: "Isso foi pedido muitas vezes. Espere um pouco e tente de novo.",
   mediaUnsupported: "Formato não suportado. Envie uma imagem ou um vídeo.",
   imageTooBig: "A imagem passa do limite de 30 MB.",
   videoTooBig: "O vídeo passa do limite de 200 MB.",
+  fileTooBig: "O arquivo passa de {mb} MB.",
   uploadFailed: "Não foi possível enviar o arquivo ({status}).",
   pushDenied: "Permissão de notificações negada.",
   agentFailed: "Ocorreu um erro ao falar com o agente.",
@@ -25,6 +28,9 @@ export const apiErrors: Strings<typeof es> = {
   googleUnreachable: "Não foi possível contatar o Google. Tente de novo.",
   scheduledInPast: "A data agendada precisa ser no futuro.",
   phoneTaken: "Esse número de telefone já está em uso.",
+  emailTaken: "Esse e-mail já está em uso.",
+  wrongPassword: "A senha atual não está correta.",
+  wrongCode: "O código não está correto ou já expirou.",
   blank: "Falta preencher: {field}.",
   taken: "Já existe outro com esse valor em {field}.",
   invalidDomain: "«{domain}» não é o endereço de um site.",

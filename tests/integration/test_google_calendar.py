@@ -26,6 +26,7 @@ from app.domains.crm.models import CrmActivity
 from app.domains.google_calendar import client as gclient
 from app.domains.google_calendar import service
 from app.domains.google_calendar.models import GoogleCalendarEvent, GoogleCalendarLink
+from app.domains.users.models import AccountUser
 from app.main import app
 
 pytestmark = pytest.mark.integration
@@ -257,6 +258,29 @@ async def test_the_agenda_goes_to_the_calendar_and_follows_changes(
     await db_session.flush()
     assert await service.sync_all(db_session) == 1
     assert len(google.events) == 1
+
+
+async def test_leaving_the_account_takes_its_events_off(client, db_session, seeded, google):
+    user, account = seeded["user"], seeded["account"]
+    await _connect(client, db_session, user)
+    db_session.add(
+        Appointment(
+            account_id=account.id,
+            contact_id=seeded["contact"].id,
+            title="Entrevista",
+            starts_at=datetime.now(UTC) + timedelta(days=1),
+            created_by_id=user.id,
+        )
+    )
+    await db_session.flush()
+    assert await service.sync_all(db_session) == 1
+    link = (
+        await db_session.exec(select(AccountUser).where(AccountUser.user_id == user.id))
+    ).one()
+    await db_session.delete(link)
+    await db_session.flush()
+    assert await service.sync_all(db_session) == 1
+    assert google.events == {}
 
 
 async def test_a_revoked_access_stops_trying(client, db_session, seeded, google):

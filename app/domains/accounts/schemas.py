@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, EmailStr, Field
 
+from app.core.security import NewPassword
 from app.domains.billing.schemas import PlanSlug
 
 
@@ -23,7 +24,7 @@ class AccountCreateRequest(BaseModel):
     account_name: str | None = Field(default=None, max_length=255)
     user_full_name: str | None = Field(default=None, max_length=255)
     email: EmailStr
-    password: str | None = Field(default=None, min_length=8, max_length=72)
+    password: NewPassword | None = None
     locale: str | None = None
     domain: str | None = None
     support_email: str | None = None

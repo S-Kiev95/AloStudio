@@ -3,10 +3,13 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "Vous n’avez pas l’autorisation de faire cela.",
+  lastAdministrator: "Le compte a besoin d’au moins une personne administratrice. Donnez d’abord ce rôle à quelqu’un d’autre.",
   tooManyAttempts: "Trop de tentatives échouées. Attendez quelques minutes et réessayez.",
+  tooManyRequests: "Cela a été demandé trop de fois. Attendez un moment et réessayez.",
   mediaUnsupported: "Format non pris en charge. Téléversez une image ou une vidéo.",
   imageTooBig: "L’image dépasse la limite de 30 Mo.",
   videoTooBig: "La vidéo dépasse la limite de 200 Mo.",
+  fileTooBig: "Le fichier dépasse {mb} Mo.",
   uploadFailed: "Impossible de téléverser le fichier ({status}).",
   pushDenied: "Autorisation des notifications refusée.",
   agentFailed: "Une erreur s’est produite en communiquant avec l’agent.",
@@ -25,6 +28,9 @@ export const apiErrors: Strings<typeof es> = {
   googleUnreachable: "Impossible de joindre Google. Réessayez.",
   scheduledInPast: "La date programmée doit être dans le futur.",
   phoneTaken: "Ce numéro de téléphone est déjà utilisé.",
+  emailTaken: "Cet e-mail est déjà utilisé.",
+  wrongPassword: "Le mot de passe actuel n’est pas correct.",
+  wrongCode: "Le code n’est pas correct ou a expiré.",
   blank: "À compléter : {field}.",
   taken: "Il en existe déjà un autre avec cette valeur pour {field}.",
   invalidDomain: "« {domain} » n’est pas l’adresse d’un site.",

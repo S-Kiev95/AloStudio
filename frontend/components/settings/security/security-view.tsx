@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -7,10 +8,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useChangePassword } from "@/lib/api/profile";
+import { fitsPassword } from "@/lib/auth/schemas";
 import { useT } from "@/lib/i18n/provider";
 
 export function SecurityView() {
   const t = useT();
+  const router = useRouter();
   const change = useChangePassword();
 
   const [current, setCurrent] = useState("");
@@ -25,8 +28,8 @@ export function SecurityView() {
     if (!current || !next || !confirm) {
       return setError(t("settingsSecurity.fillAll"));
     }
-    if (next.length < 8) {
-      return setError(t("settingsSecurity.min8"));
+    if (!fitsPassword(next)) {
+      return setError(t("auth.signup.passwordMin"));
     }
     if (next !== confirm) {
       return setError(t("settingsSecurity.mismatch"));
@@ -41,6 +44,8 @@ export function SecurityView() {
       setCurrent("");
       setNext("");
       setConfirm("");
+      // The live channel is another one now.
+      router.refresh();
     } catch (e) {
       setError(
         (e as { message?: string })?.message ?? t("settingsSecurity.changeFailed"),

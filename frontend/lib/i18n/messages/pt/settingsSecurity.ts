@@ -3,11 +3,10 @@ import type { Strings } from "../types";
 
 export const settingsSecurity: Strings<typeof es> = {
   fillAll: "Preencha os três campos.",
-  min8: "A nova senha precisa ter pelo menos 8 caracteres.",
   mismatch: "A confirmação não coincide com a nova senha.",
   changeFailed: "Não foi possível alterar a senha.",
   changePassword: "Alterar senha",
-  updated: "Sua senha foi atualizada.",
+  updated: "Sua senha foi atualizada. Nos outros dispositivos, é preciso entrar de novo.",
   current: "Senha atual",
   new: "Nova senha",
   min8Short: "Mínimo de 8 caracteres.",

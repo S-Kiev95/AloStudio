@@ -21,8 +21,8 @@ Written from Google's OpenID Connect documentation (web server flow):
 Only an existing user signs in: Google proves the address, the invitation
 gives the access. The address must be verified by Google and, when
 ``GOOGLE_ALLOWED_DOMAIN`` is set (a Google Workspace domain), belong to it.
-Signing in confirms a still-unconfirmed invitee, as Google already proved
-the address is theirs.
+Signing in confirms a user who hadn't, as Google already proved the address
+is theirs.
 
 The visitors of a website chat prove their email the same way and through the
 same callback (``app/domains/web_widget``), with :func:`consent_url` and
@@ -35,7 +35,6 @@ import base64
 import json
 import logging
 import time
-from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlencode
 
@@ -217,8 +216,6 @@ async def google_sign_in(
                 ]
             },
         )
-    if user.confirmed_at is None:
-        user.confirmed_at = datetime.now(UTC).replace(tzinfo=None)
     return await issue_session(
         session, response, user=user, active_account_id=membership.account_id
     )

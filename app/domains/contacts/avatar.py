@@ -259,8 +259,10 @@ async def read_avatar(contact: Contact) -> tuple[bytes, str] | None:
     if not contact.avatar_url:
         return None
     try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            resp = await client.get(signed_read_url(contact.avatar_url))
+        async with guarded_client(timeout=_TIMEOUT) as client:
+            resp = await client.get(
+                signed_read_url(contact.avatar_url, account_id=contact.account_id)
+            )
             resp.raise_for_status()
     except httpx.HTTPError:
         return None

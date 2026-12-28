@@ -37,7 +37,6 @@ export type ProfileResponse = {
 
 export type ProfileUpdateInput = {
   name?: string;
-  email?: string;
   display_name?: string | null;
   job_title?: string | null;
   avatar_url?: string | null;
@@ -107,6 +106,34 @@ export function useChangePassword() {
       });
       return res.data;
     },
+    onSuccess: () => invalidate(qc),
+  });
+}
+
+/** ``POST /api/v1/profile/email`` — mails a code to the email they want.
+ *  Returns the challenge to answer it with. */
+export function useAskNewEmail() {
+  return useMutation({
+    mutationFn: async (input: { email: string; current_password: string }) => {
+      const res = await apiFetch<{ challenge: string }>(
+        "/api/v1/profile/email",
+        { method: "POST", body: JSON.stringify(input) },
+      );
+      return res.challenge;
+    },
+  });
+}
+
+/** ``PUT /api/v1/profile/email`` — with the code, it is their email. Every
+ *  session ends but this one, which the proxy replaces. */
+export function useConfirmNewEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { challenge: string; code: string }) =>
+      apiFetch<ProfileResponse>("/api/v1/profile/email", {
+        method: "PUT",
+        body: JSON.stringify(input),
+      }),
     onSuccess: () => invalidate(qc),
   });
 }
