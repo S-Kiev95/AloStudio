@@ -159,6 +159,7 @@ beforeEach(() => {
 afterEach(() => {
   server.resetHandlers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 afterAll(() => server.close());
@@ -188,6 +189,29 @@ function renderAgentScreen(threadId: number | null, qc = makeQueryClient()) {
       </QueryClientProvider>,
     ),
   };
+}
+
+/** jsdom has no layout: gives the list its sizes, and returns how to resize it. */
+function stubListSize() {
+  const observers: (() => void)[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(onResize: () => void) {
+        observers.push(onResize);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+  return () => observers.forEach((resized) => resized());
+}
+
+function scrollList(list: HTMLElement, top: number) {
+  list.scrollTop = top;
+  fireEvent.scroll(list);
 }
 
 describe("Agente — lista de chats y navegación sin recarga", () => {
@@ -688,6 +712,178 @@ describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
     ).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Confirmar" })).toBeInTheDocument();
     expect(within(card).queryByText("Sale en los próximos minutos")).toBeNull();
+  });
+
+  it("lo que pregunta Gmail antes de mandar se contesta con sus propias opciones", async () => {
+    const mail = {
+      id: "call_mail_1",
+      tool: "gmail_send",
+      title: "Mandar este correo",
+      confirm_label: "Mandar",
+      publication: null,
+      details: [
+        { label: "Para", value: "marta@toldos.example.com" },
+        { label: "Texto", value: "Hola Marta" },
+      ],
+    };
+    const approval = {
+      message:
+        "**Para:** marta@toldos.example.com  \nVer [el correo](https://malo.example) ![foto](https://malo.example/x.png)",
+      question: "¿Permitir que AloStudio use send_message?",
+      options: [
+        { value: "ALLOW_ONCE", label: "Permitir una vez" },
+        { value: "ALLOW_AUDIENCE_ALWAYS", label: "Permitir siempre a esta persona" },
+        { value: "DENY_ONCE", label: "No permitir" },
+      ],
+    };
+    const posted: string[] = [];
+    server.use(
+      http.get("*/api/v1/accounts/1/agent/threads/7", () =>
+        HttpResponse.json({ ...THREAD_7_PENDING, pending_action: mail }),
+      ),
+      http.post(
+        "*/api/v1/accounts/1/agent/threads/7/actions/call_mail_1/confirm",
+        async ({ request }) => {
+          posted.push(await request.text());
+          return HttpResponse.json({
+            ...THREAD_7_PENDING,
+            pending_action:
+              posted.length === 1
+                ? { ...mail, title: "Gmail pide tu permiso", details: [], approval }
+                : null,
+          });
+        },
+      ),
+    );
+
+    renderAgentScreen(7);
+    fireEvent.click(await screen.findByRole("button", { name: "Mandar" }));
+
+    expect(await screen.findByText("Gmail pide tu permiso")).toBeInTheDocument();
+    const card = screen.getByTestId("agent-pending-action-card");
+    expect(within(card).getByText(approval.question)).toBeInTheDocument();
+    // Its Markdown, without what a mail could sneak in.
+    expect(await within(card).findByText("Para:")).toHaveProperty("tagName", "STRONG");
+    expect(card).toHaveTextContent("Ver el correo");
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(within(card).queryByRole("img")).toBeNull();
+    // Only its buttons, and the one they press is what goes back.
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Permitir una vez",
+      "Permitir siempre a esta persona",
+      "No permitir",
+    ]);
+    fireEvent.click(within(card).getByRole("button", { name: "No permitir" }));
+    await waitFor(() =>
+      expect(screen.queryByTestId("agent-pending-action-card")).not.toBeInTheDocument(),
+    );
+    expect(posted).toEqual(["", JSON.stringify({ choice: "DENY_ONCE" })]);
+  });
+
+  it("la pregunta de Gmail baja el chat hasta sus botones, y otra vez cuando crece", async () => {
+    const mail = {
+      id: "call_mail_1",
+      tool: "gmail_send",
+      title: "Mandar este correo",
+      confirm_label: "Mandar",
+      publication: null,
+      details: [],
+    };
+    let ask!: () => void;
+    server.use(
+      http.get("*/api/v1/accounts/1/agent/threads/7", () =>
+        HttpResponse.json({ ...THREAD_7_PENDING, pending_action: mail }),
+      ),
+      http.post(
+        "*/api/v1/accounts/1/agent/threads/7/actions/call_mail_1/confirm",
+        async () => {
+          await new Promise<void>((resolve) => {
+            ask = resolve;
+          });
+          return HttpResponse.json({
+            ...THREAD_7_PENDING,
+            pending_action: {
+              ...mail,
+              title: "Gmail pide tu permiso",
+              approval: {
+                message: "Para: marta@toldos.example.com",
+                question: "¿Permitir que AloStudio use send_message?",
+                options: [{ value: "DENY_ONCE", label: "No permitir" }],
+              },
+            },
+          });
+        },
+      ),
+    );
+    const resizeList = stubListSize();
+
+    renderAgentScreen(7);
+    const send = await screen.findByRole("button", { name: "Mandar" });
+    const list = send.closest(".overflow-y-auto") as HTMLElement;
+    fireEvent.click(send);
+    await waitFor(() => expect(ask).toBeDefined());
+    // They go up to read while it waits.
+    scrollList(list, 600);
+    scrollList(list, 100);
+    ask();
+    await screen.findByText("Gmail pide tu permiso");
+    expect(list.scrollTop).toBe(900);
+
+    list.scrollTop = 0;
+    resizeList();
+    expect(list.scrollTop).toBe(900);
+  });
+});
+
+describe("Agente — el chat sigue lo último", () => {
+  it("si la lista se achica o escriben sigue abajo, salvo que hayan subido a leer", async () => {
+    const resizeList = stubListSize();
+    renderAgentScreen(5);
+    const list = (await screen.findByText(/Tuviste 12 publicaciones/)).closest(
+      ".overflow-y-auto",
+    ) as HTMLElement;
+    expect(list.scrollTop).toBe(900);
+    const write = (value: string) =>
+      fireEvent.change(screen.getByLabelText("Mensaje para el agente"), {
+        target: { value },
+      });
+
+    scrollList(list, 600);
+    resizeList();
+    expect(list.scrollTop).toBe(900);
+    // Measuring the text pulls the list up without resizing it.
+    list.scrollTop = 500;
+    write("Una línea\nOtra");
+    expect(list.scrollTop).toBe(900);
+
+    scrollList(list, 200);
+    resizeList();
+    write("Una línea\nOtra\nOtra más");
+    expect(list.scrollTop).toBe(200);
+
+    // Back at the bottom.
+    scrollList(list, 590);
+    resizeList();
+    expect(list.scrollTop).toBe(900);
+  });
+
+  it("el saludo de un chat nuevo se lee desde arriba", async () => {
+    const resizeList = stubListSize();
+    renderAgentScreen(null);
+    const list = (await screen.findByText(/Hola, soy el agente/)).closest(
+      ".overflow-y-auto",
+    ) as HTMLElement;
+    resizeList();
+    expect(list.scrollTop).toBe(0);
+    scrollList(list, 590);
+    resizeList();
+    expect(list.scrollTop).toBe(590);
+  });
+
+  it("también en el celular el alto es fijo: se desplazan los mensajes, no la página", () => {
+    renderAgentScreen(5);
+    const frame = screen.getByTestId("agent-threads-column").parentElement;
+    expect(frame?.className).toMatch(/(^| )h-\[calc\(100dvh/);
   });
 });
 

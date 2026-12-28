@@ -17,8 +17,3 @@ _BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 def base58_token(length: int = 24) -> str:
     """Cryptographically strong Base58 token — Chatwoot-compatible."""
     return "".join(secrets.choice(_BASE58_ALPHABET) for _ in range(length))
-
-
-def hex_token(nbytes: int = 32) -> str:
-    """Hex token for devise-token-auth client/access headers."""
-    return secrets.token_hex(nbytes)

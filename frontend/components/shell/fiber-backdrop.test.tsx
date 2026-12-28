@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FiberBackdrop } from "./fiber-backdrop";
 
 vi.mock("@/components/ui/ghost-fibers", () => ({ GhostFibers: () => <canvas /> }));
+vi.mock("@/lib/hooks/use-start-turn", () => ({ useStartTurn: () => true }));
 
 function screenIs(phone: boolean) {
   const mql = Object.assign(new EventTarget(), { matches: phone });

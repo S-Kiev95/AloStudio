@@ -12,7 +12,6 @@ already exists, it just prints the credentials.
 from __future__ import annotations
 
 import asyncio
-import os
 import sys
 
 from sqlmodel import select

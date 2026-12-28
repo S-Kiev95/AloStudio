@@ -15,6 +15,7 @@ import httpx
 import pytest
 import respx
 
+from app.core.storage import object_url
 from app.domains.email.attachments import (
     MAX_ATTACHMENT_BYTES,
     fetch_attachments,
@@ -28,6 +29,7 @@ URL = "https://store.example.com/bucket/file.png"
 def _attachment(**over):
     base = {
         "id": 1,
+        "account_id": 1,
         "external_url": URL,
         "extension": "png",
         "fallback_title": None,
@@ -114,6 +116,15 @@ async def test_the_total_size_is_capped_too():
 async def test_an_attachment_with_no_file_is_skipped():
     """A location carries coordinates, not something to attach."""
     assert await fetch_attachments([_attachment(external_url=None)]) == []
+
+
+@respx.mock
+async def test_a_file_of_another_account_is_left_out():
+    store = respx.get(url__startswith=object_url("")).mock(return_value=_ok())
+    foreign = _attachment(id=2, external_url=object_url("accounts/2/uploads/1/a.png"))
+    own = _attachment(id=3, external_url=object_url("accounts/1/uploads/1/a.png"))
+    assert len(await fetch_attachments([foreign, own])) == 1
+    assert store.call_count == 1
 
 
 @respx.mock

@@ -3,10 +3,13 @@ import type { Strings } from "../types";
 
 export const apiErrors: Strings<typeof es> = {
   notAuthorized: "この操作を行う権限がありません。",
+  lastAdministrator: "アカウントには管理者が少なくとも 1 人必要です。先に別の人を管理者にしてください。",
   tooManyAttempts: "失敗した試行が多すぎます。数分待ってから再度お試しください。",
+  tooManyRequests: "リクエストの回数が多すぎます。しばらく待ってから再度お試しください。",
   mediaUnsupported: "対応していない形式です。画像か動画をアップロードしてください。",
   imageTooBig: "画像が上限の 30 MB を超えています。",
   videoTooBig: "動画が上限の 200 MB を超えています。",
+  fileTooBig: "ファイルが {mb} MB を超えています。",
   uploadFailed: "ファイルをアップロードできませんでした ({status})。",
   pushDenied: "通知の許可が拒否されました。",
   agentFailed: "エージェントとの通信中にエラーが発生しました。",
@@ -25,6 +28,9 @@ export const apiErrors: Strings<typeof es> = {
   googleUnreachable: "Google に接続できませんでした。もう一度お試しください。",
   scheduledInPast: "予約日時は未来の日時にしてください。",
   phoneTaken: "その電話番号はすでに使われています。",
+  emailTaken: "そのメールアドレスはすでに使われています。",
+  wrongPassword: "現在のパスワードが正しくありません。",
+  wrongCode: "コードが正しくないか、有効期限が切れています。",
   blank: "未入力: {field}。",
   taken: "{field} が同じものがすでにあります。",
   invalidDomain: "「{domain}」はサイトのアドレスではありません。",

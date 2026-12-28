@@ -256,24 +256,6 @@ export function useMergeContacts(accountId: string) {
   });
 }
 
-/** Drop one or more custom-attribute keys from the contact's blob. */
-export function useDestroyContactCustomAttributes(accountId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: { id: number; keys: string[] }) => {
-      const res = await apiFetch<{ payload: Contact }>(
-        `${base(accountId)}/${input.id}/destroy_custom_attributes`,
-        {
-          method: "POST",
-          body: JSON.stringify({ custom_attributes: input.keys }),
-        },
-      );
-      return res.payload;
-    },
-    onSuccess: () => invalidate(qc, accountId),
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Contactable inboxes
 // ---------------------------------------------------------------------------

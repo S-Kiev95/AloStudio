@@ -98,7 +98,6 @@ export const core: Strings<typeof es> = {
   validation: {
     emailInvalid: "Invalid email",
     passwordRequired: "Password is required",
-    passwordMin: "At least 6 characters",
     confirmPassword: "Confirm the password",
     passwordsDontMatch: "Passwords don't match",
   },
@@ -233,7 +232,15 @@ export const core: Strings<typeof es> = {
     name: "Name",
     nameRequired: "Name is required.",
     displayName: "Display name",
-    emailChangeNote: "If you change the email, you'll have to confirm the new one.",
+    changeEmail: "Change email",
+    newEmail: "New email",
+    emailChangeNote: "We'll send a code to that address to check that it's yours.",
+    sendCode: "Send code",
+    emailCode: "6-digit code",
+    emailCodeSent:
+      "Enter the code we sent to {email}. It expires in 10 minutes. If you can't find it, check your spam folder.",
+    emailChanged:
+      "Done: you now sign in with this email. On other devices, you'll have to sign in again.",
     phone: "Phone",
     jobTitle: "Job title",
     jobTitlePlaceholder: "e.g. Customer Support",

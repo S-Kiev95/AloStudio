@@ -511,6 +511,22 @@ async def test_live_handoff_leaves_a_summary_and_goes_to_the_responsible(db_sess
     assert conv.assignee_id == member.id
 
 
+async def test_what_it_wrote_next_to_the_handoff_reaches_the_customer(db_session, queued, model):
+    owner, _ = await _seed_user(db_session, "beside")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    message = await _incoming(db_session, conv, "Hay olor a gas en mi cocina")
+
+    handoff = _call("hand_off_to_person", {"summary": "Olor a gas en su cocina."})
+    model.replies = [{**handoff, "content": "Salí de ahí y llamá a emergencias."}]
+    reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+
+    assert reply is not None and reply.status == STATUS_HANDOFF
+    sent = [m.content for m in await _messages(db_session, conv) if not m.private]
+    assert sent[-1] == "Salí de ahí y llamá a emergencias."
+
+
 async def test_a_model_failure_hands_off_live(db_session, queued, model):
     owner, _ = await _seed_user(db_session, "fail")
     inbox = await _inbox(db_session, owner, auto_assign=False)

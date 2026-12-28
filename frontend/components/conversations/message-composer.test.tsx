@@ -330,6 +330,7 @@ describe("MessageComposer plantillas de WhatsApp", () => {
       await waitFor(() => expect(sent).toHaveLength(1));
       expect(sent[0]).toEqual({
         content: "Hola Ana, te esperamos el martes 10:00.",
+        content_attributes: { echo_id: expect.any(String) },
         message_type: "outgoing",
         private: false,
         template_params: {
@@ -632,6 +633,7 @@ describe("MessageComposer programar (F5)", () => {
       await waitFor(() => expect(sent).toHaveLength(1));
       expect(sent[0]).toEqual({
         content: "Mirá la promo de diciembre.",
+        content_attributes: { echo_id: expect.any(String) },
         message_type: "outgoing",
         private: false,
         template_params: {

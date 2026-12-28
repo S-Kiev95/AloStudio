@@ -93,6 +93,10 @@ class AccountSubscription(TimestampMixin, table=True):
     past_due_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
+    # When Polar wrote the last notice applied here (its ``timestamp``).
+    noticed_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
     # The account already had a free trial: no second one (F2).
     trial_used: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, server_default="false")

@@ -96,7 +96,6 @@ export const core: Strings<typeof es> = {
   validation: {
     emailInvalid: "올바르지 않은 이메일입니다",
     passwordRequired: "비밀번호를 입력하세요",
-    passwordMin: "6자 이상 입력하세요",
     confirmPassword: "비밀번호를 확인하세요",
     passwordsDontMatch: "비밀번호가 일치하지 않습니다",
   },
@@ -231,7 +230,15 @@ export const core: Strings<typeof es> = {
     name: "이름",
     nameRequired: "이름을 입력하세요.",
     displayName: "표시 이름",
-    emailChangeNote: "이메일을 변경하면 새 이메일을 확인해야 합니다.",
+    changeEmail: "이메일 변경",
+    newEmail: "새 이메일",
+    emailChangeNote: "본인의 주소인지 확인하기 위해 그 주소로 코드를 보냅니다.",
+    sendCode: "코드 보내기",
+    emailCode: "6자리 코드",
+    emailCodeSent:
+      "{email}(으)로 보낸 코드를 입력하세요. 10분 뒤 만료됩니다. 보이지 않으면 스팸함을 확인하세요.",
+    emailChanged:
+      "완료되었습니다. 이제 이 이메일로 로그인합니다. 다른 기기에서는 다시 로그인해야 합니다.",
     phone: "전화번호",
     jobTitle: "직책",
     jobTitlePlaceholder: "예: 고객 지원",

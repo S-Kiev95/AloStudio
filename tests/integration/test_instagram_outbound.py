@@ -329,7 +329,8 @@ async def test_attachments_are_sent_before_the_text(db_session):
                 _AttachmentSpec(
                     file_type="image",
                     external_url=(
-                        "http://localhost:9100/alostudio/accounts/1/ig/a.jpg"
+                        "http://localhost:9100/alostudio/accounts/"
+                        f"{channel.account_id}/ig/a.jpg"
                     ),
                     extension="jpg",
                 )
@@ -342,6 +343,36 @@ async def test_attachments_are_sent_before_the_text(db_session):
     second = json.loads(route.calls[1].request.content)
     assert "attachment" in first["message"]
     assert second["message"]["text"] == "mirá esto"
+
+
+@respx.mock
+async def test_a_refused_file_stops_there_and_shows_as_failed(db_session):
+    channel, _inbox, conv, user = await _seed(
+        db_session, suffix="-refused", igsid="IGSID-REFUSED"
+    )
+    route = respx.post(_expected_url(channel)).mock(
+        return_value=httpx.Response(400, json={"error": {"message": "too big", "code": 100}})
+    )
+    msg = await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(
+            content="mirá esto",
+            message_type="outgoing",
+            attachments=[
+                _AttachmentSpec(
+                    file_type="image",
+                    external_url=(
+                        "http://localhost:9100/alostudio/accounts/"
+                        f"{channel.account_id}/ig/a.jpg"
+                    ),
+                )
+            ],
+        ),
+        user_id=user.id,
+    )
+    assert route.call_count == 1
+    assert msg.status_str == "failed"
 
 
 # ---------------------------------------------------------------------------

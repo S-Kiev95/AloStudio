@@ -1,0 +1,134 @@
+name: Pruebas
+
+# The logs are public: nothing here may use a real key.
+on:
+  push:
+    branches: [develop]
+    paths-ignore: ["**.md"]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A checkout that stalls (seen twice on the first day) starts over: by
+# itself, git waits for as long as it takes.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 20
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  servidor:
+    name: Servidor, estilo y unitarias
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.11.28
+          enable-cache: true
+      - run: uv sync --frozen --all-groups
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync pytest tests/unit -q
+
+  con-base:
+    name: Servidor con base (${{ matrix.parte }} de 8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: alostudio
+          POSTGRES_PASSWORD: alostudio
+          POSTGRES_DB: alostudio_test
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U alostudio -d alostudio_test"
+          --health-interval 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports: ["6380:6379"]
+      greenmail:
+        image: greenmail/standalone:2.1.4
+        env:
+          GREENMAIL_OPTS: -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled
+        ports: ["3025:3025", "3143:3143", "8081:8080"]
+    env:
+      APP_ENV: test
+      SECRET_KEY: test-secret-key-please-override-in-prod
+      DATABASE_URL: postgresql+asyncpg://alostudio:alostudio@127.0.0.1:5433/alostudio_test
+      DATABASE_URL_SYNC: postgresql+psycopg://alostudio:alostudio@127.0.0.1:5433/alostudio_test
+      REDIS_URL: redis://127.0.0.1:6380/15
+      ARQ_REDIS_URL: redis://127.0.0.1:6380/14
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.11.28
+          enable-cache: true
+      - run: uv sync --frozen --group dev --group voice
+      - run: uv run --no-sync alembic upgrade head
+      # Every 8th file, so a new test file lands in one of them by itself.
+      - name: Pruebas con base
+        run: |
+          ls tests/integration/test_*.py | awk "NR % 8 == ${{ matrix.parte }} % 8" > parte.txt
+          uv run --no-sync pytest -q $(cat parte.txt)
+
+  panel:
+    name: Panel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # Next asks Google for the fonts at build time: made up ones here, so
+      # a bad minute over there doesn't fail the run.
+      - name: npm run build
+        run: |
+          echo "module.exports = new Proxy({}, { get: () => '@font-face { font-family: x; src: url(https://x.test/x.woff2); }' })" > "$RUNNER_TEMP/fonts.cjs"
+          NEXT_FONT_GOOGLE_MOCKED_RESPONSES="$RUNNER_TEMP/fonts.cjs" npm run build
+
+  librerias:
+    name: Librerías con fallas conocidas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.11.28
+      # Pillow's ImageMath, which nothing here uses, until they fix it.
+      - run: uv audit --frozen --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
+      - if: always()
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend

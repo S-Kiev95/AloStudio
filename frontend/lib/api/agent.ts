@@ -88,6 +88,14 @@ export type AgentActionTool = string;
 
 export type AgentPendingDetail = { label: string; value: string };
 
+/** What the service behind the tool (Gmail) asks the person before running
+ *  it, in its own words. ``message`` is Markdown. */
+export type AgentApproval = {
+  message: string;
+  question: string;
+  options: { value: string; label: string }[];
+};
+
 export type AgentPendingAction = {
   id: string;
   tool: AgentActionTool;
@@ -97,6 +105,8 @@ export type AgentPendingAction = {
   publication: AgentPendingPublication | null;
   /** The other writes: their arguments, named, ids shown as names. */
   details?: AgentPendingDetail[];
+  /** Set while the service asks: its options answer it, in place of ours. */
+  approval?: AgentApproval | null;
 };
 
 export type AgentThread = {
@@ -281,10 +291,15 @@ export function useConfirmAgentAction(accountId: string) {
       threadId: number;
       actionId: string;
       publicationId?: number | null;
+      /** The option they picked, when the service asked (``approval``). */
+      choice?: string;
     }) =>
       apiFetch<AgentThread>(
         `${base(accountId)}/threads/${input.threadId}/actions/${encodeURIComponent(input.actionId)}/confirm`,
-        { method: "POST" },
+        {
+          method: "POST",
+          body: input.choice ? JSON.stringify({ choice: input.choice }) : undefined,
+        },
       ),
     onSuccess: (thread, vars) => {
       qc.setQueryData(agentThreadQueryKey(accountId, thread.id), thread);

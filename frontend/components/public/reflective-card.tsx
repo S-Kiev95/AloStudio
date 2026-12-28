@@ -1,7 +1,9 @@
 "use client";
 
+import { startTurn } from "@/lib/hooks/use-start-turn";
 import { prefersReducedMotion } from "@/lib/motion/neon-motion";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { linkProgram } from "@/lib/webgl";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { useLightPage } from "./use-light-page";
 
@@ -12,21 +14,6 @@ import { useLightPage } from "./use-light-page";
  * glare follows the pointer. One WebGL2 canvas per card draws the plate; the
  * content sits on top. Without WebGL the card keeps its flat base colour.
  */
-
-const THEMES = {
-  dark: {
-    "--rc-base": "#0f1629",
-    "--rc-shadow": "0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5)",
-    "--rc-rim": "rgba(255, 255, 255, 0.08)",
-    "--rc-rim-highlight": "rgba(255, 255, 255, 0.06)",
-  },
-  light: {
-    "--rc-base": "#fbfcff",
-    "--rc-shadow": "0 22px 44px -22px rgba(24, 34, 80, 0.32), 0 6px 16px -10px rgba(24, 34, 80, 0.18)",
-    "--rc-rim": "rgba(24, 34, 80, 0.12)",
-    "--rc-rim-highlight": "rgba(255, 255, 255, 0.85)",
-  },
-} as const;
 
 const VIEW_DISTANCE = 900;
 const INTRO_MS = 1400;
@@ -233,7 +220,7 @@ type Plate = {
   settings: Settings;
 };
 
-const createRenderer = (canvas: HTMLCanvasElement) => {
+const createRenderer = async (canvas: HTMLCanvasElement) => {
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     premultipliedAlpha: true,
@@ -247,9 +234,7 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
     if (!shader) return null;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) return shader;
-    gl.deleteShader(shader);
-    return null;
+    return shader;
   };
   const vertex = compile(gl.VERTEX_SHADER, VERTEX);
   const fragment = compile(gl.FRAGMENT_SHADER, PLATE);
@@ -262,10 +247,10 @@ const createRenderer = (canvas: HTMLCanvasElement) => {
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.bindAttribLocation(program, 0, "aPosition");
-  gl.linkProgram(program);
+  const linked = await linkProgram(gl, program);
   gl.deleteShader(vertex);
   gl.deleteShader(fragment);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+  if (!linked) {
     gl.deleteProgram(program);
     return null;
   }
@@ -386,13 +371,6 @@ export function ReflectiveCard({
     wakeRef.current?.();
   });
 
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root || prefersReducedMotion()) return;
-    root.style.setProperty("--rc-presence", "0");
-    root.style.setProperty("--rc-lift", "14px");
-  }, []);
-
   useEffect(() => {
     const root = rootRef.current;
     const body = bodyRef.current;
@@ -400,21 +378,30 @@ export function ReflectiveCard({
     if (!root || !body || !canvas) return;
 
     const reduced = prefersReducedMotion();
-    const renderer = createRenderer(canvas);
+    let alive = true;
+    let renderer: Awaited<ReturnType<typeof createRenderer>> = null;
+    // The card doesn't wait for its plate, which is only a hint of metal.
+    void startTurn(root)
+      .then(() => (alive ? createRenderer(canvas) : null))
+      .then((created) => {
+        if (!alive) return created?.dispose();
+        renderer = created;
+        wake();
+      });
     const x = { p: 0, v: 0, target: 0 };
     const y = { p: 0, v: 0, target: 0 };
     const glow = { p: 0, target: 0 };
     const pointer = { x: 0, y: 0 };
     const size = { width: body.offsetWidth, height: body.offsetHeight };
     let presence = 1;
-    let presenceStart = 0;
+    let presenceStart = Infinity;
     let slowUntil = 0;
     let touchId: number | null = null;
     let raf = 0;
     let last = 0;
     let visible = true;
     let lost = false;
-    let started = false;
+    let seen = reduced || generation > 0;
 
     const write = () => {
       const angle = reduced ? 0 : settingsRef.current.tiltStrength;
@@ -565,32 +552,36 @@ export function ReflectiveCard({
     resizeObserver?.observe(body);
     resize();
 
-    // The light sweeps across once, the first time the card comes into view.
+    // The light sweeps across once, as the card comes into view.
     const intro = () => {
-      if (started) return;
-      started = true;
-      if (reduced || generation > 0) return;
       x.p = 0.62;
       y.p = -0.55;
       glow.p = 1;
       pointer.x = 0.62 * size.width * 0.5;
       pointer.y = -0.55 * size.height * 0.5;
-      presence = 0;
       presenceStart = performance.now();
-      slowUntil = performance.now() + INTRO_MS;
+      slowUntil = presenceStart + INTRO_MS;
     };
     const intersection =
       typeof IntersectionObserver === "undefined"
         ? null
         : new IntersectionObserver((entries) => {
             visible = entries.some((entry) => entry.isIntersecting);
-            if (visible) intro();
+            // On screen from the start, the CSS brings it in with the page.
+            // Further down it waits out of sight: hidden once in view, it
+            // would blink before coming in.
+            if (!seen && !visible) {
+              presence = 0;
+              write();
+            } else if (presence === 0) intro();
+            seen ||= visible;
             wake();
           });
     intersection?.observe(root);
     write();
 
     return () => {
+      alive = false;
       cancelAnimationFrame(raf);
       wakeRef.current = null;
       resizeObserver?.disconnect();
@@ -612,7 +603,6 @@ export function ReflectiveCard({
       ref={rootRef}
       className={`reflective-card ${className}`.trim()}
       style={{
-        ...THEMES[light ? "light" : "dark"],
         ["--rc-radius" as string]: `${Math.max(0, radius)}px`,
         ...style,
       }}

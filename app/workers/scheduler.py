@@ -160,6 +160,7 @@ async def _deliver_oneoff_campaign(
     """
     from app.domains.campaigns.builder import reached_contact_ids
     from app.domains.campaigns.service import resolve_audience_contact_ids
+    from app.domains.conversations.service import wait_for_pending_sends
     from app.domains.inboxes.models import Inbox
     from app.domains.whatsapp.number_health import daily_capacity, sends_blocked
 
@@ -200,6 +201,8 @@ async def _deliver_oneoff_campaign(
             async with session.begin_nested():
                 conv = await _send_campaign_to(session, campaign, inbox, contact_id)
             await session.commit()
+            # It goes out now that it is saved; the next one, after it.
+            await wait_for_pending_sends(session)
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "scheduler.campaign.contact_failed campaign_id=%s "
@@ -602,6 +605,9 @@ class WorkerSettings:
 
     @staticmethod
     async def on_shutdown(ctx: dict[str, Any]) -> None:
+        from app.core.after_commit import drain
+
+        await drain()
         engine = ctx.get("engine")
         if engine is not None:
             await engine.dispose()
@@ -771,6 +777,7 @@ class WorkerSettings:
             FORECASTS_JOB_TIMEOUT_SECONDS,
             compute_forecasts_task,
         )
+        from app.workers.gmail_mcp import check_gmail_links_task
         from app.workers.guardian import guardian_report_task, guardian_telegram_task
         from app.workers.help_assistant import warm_help_assistant_task
         from app.workers.instagram_tokens import refresh_instagram_tokens_task
@@ -885,6 +892,9 @@ class WorkerSettings:
             cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120),
             # Instagram Login tokens last 60 days; renew the ones close to expiring.
             cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
+            # The Agent's Gmail connections (F24), once a day, early UTC: who
+            # took the access away in Google, and what to forget for it.
+            cron(check_gmail_links_task, hour={6}, minute={33}, timeout=300),
         ]
 
 

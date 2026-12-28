@@ -34,7 +34,6 @@ import logging
 import time
 from typing import TYPE_CHECKING, Any, ClassVar
 
-import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -159,11 +158,12 @@ def _transcribe(model: Any, audio: np.ndarray) -> tuple[str, str | None]:
     return text, getattr(info, "language", None)
 
 
-async def download(stored_url: str) -> bytes:
+async def download(stored_url: str, *, account_id: int) -> bytes:
+    from app.core.outbound import guarded_client
     from app.core.storage import signed_read_url
 
-    async with httpx.AsyncClient(timeout=60) as client:
-        resp = await client.get(signed_read_url(stored_url))
+    async with guarded_client(timeout=60) as client:
+        resp = await client.get(signed_read_url(stored_url, account_id=account_id))
         resp.raise_for_status()
     if len(resp.content) > MAX_BYTES:
         raise ValueError("too_big")
@@ -187,7 +187,9 @@ async def transcribe_pending(session: AsyncSession, *, seconds: float = RUN_SECO
             assert attachment.id is not None
             tried.add(attachment.id)
             try:
-                data = await download(attachment.external_url or "")
+                data = await download(
+                    attachment.external_url or "", account_id=attachment.account_id
+                )
                 audio = await asyncio.to_thread(decode_audio, data)
             except Exception as exc:  # noqa: BLE001 - one bad file never stops the rest
                 await mark_failed(session, attachment, reason=str(exc) or type(exc).__name__)
@@ -262,7 +264,9 @@ async def read_pending_images(
             tried.add(attachment.id)
             started = time.monotonic()
             try:
-                data = await download(attachment.external_url or "")
+                data = await download(
+                    attachment.external_url or "", account_id=attachment.account_id
+                )
                 text = await asyncio.to_thread(extract.photo_text, data)
             except Exception as exc:  # noqa: BLE001 - one bad file never stops the rest
                 await mark_failed(session, attachment, reason=str(exc) or type(exc).__name__)

@@ -11,6 +11,7 @@ import Link from "next/link";
 
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
+import { PublicPage } from "@/components/public/public-page";
 import { buttonVariants } from "@/components/ui/button";
 import {
   type PublicPlansCatalog,
@@ -461,7 +462,7 @@ export default async function PreciosPage() {
   const page = text.pricingPage;
 
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <PublicPage>
       <PublicHeader
         active="pricing"
         locale={locale}
@@ -603,6 +604,6 @@ export default async function PreciosPage() {
       </main>
 
       <PublicFooter locale={locale} urlLocale={urlLocale} text={text.chrome} />
-    </div>
+    </PublicPage>
   );
 }

@@ -108,12 +108,6 @@ def notification_type_to_str(value: int | None) -> str:
     return _NOTIFICATION_TYPE_INT_TO_STR.get(value, "")
 
 
-def notification_type_from_str(value: str) -> int:
-    if value not in _NOTIFICATION_TYPE_STR_TO_INT:
-        raise ValueError(f"unknown notification_type: {value!r}")
-    return _NOTIFICATION_TYPE_STR_TO_INT[value]
-
-
 # --- Notification ------------------------------------------------------
 class Notification(TimestampMixin, table=True):
     __tablename__ = "notifications"
@@ -296,6 +290,5 @@ __all__ = [
     "Notification",
     "NotificationSetting",
     "NotificationSubscription",
-    "notification_type_from_str",
     "notification_type_to_str",
 ]

@@ -32,6 +32,7 @@ import { billing } from "./billing";
 import { helpAssistant } from "./helpAssistant";
 import { tour } from "./tour";
 import { dataGraph } from "./dataGraph";
+import { gmailMcp } from "./gmailMcp";
 import { googleCalendar } from "./googleCalendar";
 import { writingAssist } from "./writingAssist";
 import { opportunities } from "./opportunities";
@@ -71,7 +72,6 @@ import { helpCenter } from "./helpCenter";
 import { hc } from "./hc";
 import { authCallback } from "./authCallback";
 import { errors } from "./errors";
-import { placeholder } from "./placeholder";
 import { notificationsPage } from "./notificationsPage";
 import { oauth } from "./oauth";
 import { campaigns } from "./campaigns";
@@ -114,6 +114,7 @@ export const es = {
   helpAssistant,
   tour,
   dataGraph,
+  gmailMcp,
   googleCalendar,
   writingAssist,
 
@@ -155,7 +156,6 @@ export const es = {
   hc,
   authCallback,
   errors,
-  placeholder,
   notificationsPage,
   oauth,
   campaigns,

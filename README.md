@@ -103,7 +103,8 @@ cp .env.example .env          # base config
 # async worker (separate process; includes the 5-min scheduler):
 .venv/Scripts/python -m arq app.workers.entrypoint.WorkerSettings
 ```
-API docs at `http://localhost:8000/docs`, OpenAPI at `/openapi.json`.
+API docs at `http://localhost:8000/docs`, OpenAPI at `/openapi.json` (only
+with `APP_ENV=local`).
 
 ### 3. Frontend (on `feat/frontend-next`)
 ```bash
@@ -123,6 +124,8 @@ npm run dev                   # http://localhost:3000
 # frontend
 cd frontend && npm test && npm run build
 ```
+GitHub Actions runs all of it, database included, on every push to `develop`
+and on every pull request (`.github/workflows/pruebas.yml`).
 
 ---
 
@@ -143,7 +146,7 @@ defaults. See `.env.example` for the full list.
 | `META_INSTAGRAM_APP_ID` / `_SECRET` | Instagram Login OAuth (no FB Page) |
 | `META_OAUTH_REDIRECT_URI` | OAuth callback (matches the Meta app) |
 | `META_GRAPH_API_VERSION` | pinned `v23.0` |
-| `META_VERIFY_WEBHOOK_SIGNATURE` | enforce IG webhook HMAC (prod) |
+| `META_VERIFY_WEBHOOK_SIGNATURE` | enforce Meta webhook HMAC (default on) |
 | `META_CHECK_PUBLISHING_QUOTA` | pre-publish 24h quota check |
 
 Per-account Instagram Page tokens + IG ids live on the `channel_instagram`

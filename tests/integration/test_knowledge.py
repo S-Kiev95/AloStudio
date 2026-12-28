@@ -49,7 +49,7 @@ def store(monkeypatch) -> dict[str, bytes]:
         files[url] = data
         return {"key": url, "file_url": url}
 
-    async def fake_download(url: str) -> bytes:
+    async def fake_download(url: str, *, account_id: int) -> bytes:
         if url not in files:
             request = httpx.Request("GET", url)
             raise httpx.HTTPStatusError("missing", request=request, response=httpx.Response(404, request=request))

@@ -324,15 +324,15 @@ async def list_media(
 ) -> tuple[list[dict[str, Any]] | None, str | None]:
     """``(posts, error)``: the account's feed posts and reels published
     since ``since``, newest first, as ``{"id", "kind", "post_type",
-    "published_at"}``. ``GET /{ig-user-id}/media`` pages back until
-    ``since`` (at most ``_MEDIA_PAGES_MAX`` pages)."""
+    "published_at", "caption", "permalink"}``. ``GET /{ig-user-id}/media``
+    pages back until ``since`` (at most ``_MEDIA_PAGES_MAX`` pages)."""
     if not channel.access_token or not channel.instagram_id:
         return None, "La cuenta de Instagram no tiene token."
     posts: list[dict[str, Any]] = []
     with graph.graph_host(await _graph_host_for_channel(session, channel)):
         url: str | None = f"{graph.graph_base()}/{channel.instagram_id}/media"
         params: dict[str, Any] = {
-            "fields": "id,media_type,media_product_type,timestamp",
+            "fields": "id,media_type,media_product_type,timestamp,caption,permalink",
             "limit": _MEDIA_PAGE,
         }
         try:
@@ -361,6 +361,8 @@ async def list_media(
                                 "kind": kind[0],
                                 "post_type": kind[1],
                                 "published_at": published,
+                                "caption": str(item.get("caption") or "").strip(),
+                                "permalink": item.get("permalink"),
                             }
                         )
                     if reached_since:

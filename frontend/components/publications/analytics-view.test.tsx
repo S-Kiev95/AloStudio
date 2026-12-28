@@ -123,10 +123,10 @@ describe("PublicationsAnalyticsView", () => {
     expect(postsCard).toHaveTextContent("8");
 
     expect(screen.getByTestId("total-card-views")).toHaveTextContent(
-      (12500).toLocaleString(),
+      "12.500",
     );
     expect(screen.getByTestId("total-card-reach")).toHaveTextContent(
-      (9400).toLocaleString(),
+      "9.400",
     );
     // Explicit 0 stays "0"
     expect(screen.getByTestId("total-card-likes")).toHaveTextContent("0");
@@ -142,7 +142,7 @@ describe("PublicationsAnalyticsView", () => {
     ).toBeInTheDocument();
 
     // Channel followers + variation + daily bars + top post link
-    expect(screen.getByText((4200).toLocaleString())).toBeInTheDocument();
+    expect(screen.getByText("4.200")).toBeInTheDocument();
     expect(screen.getByText(/\+135/)).toBeInTheDocument();
     expect(
       screen.getByText("Lanzamiento de primavera en tienda"),

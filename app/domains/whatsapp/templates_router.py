@@ -37,6 +37,7 @@ from app.domains.inboxes.models import (
 )
 from app.domains.whatsapp.template_processor import header_format, quick_replies
 from app.domains.whatsapp.templates import (
+    HEADER_SAMPLE_MAX_BYTES,
     create_template,
     delete_template,
     edit_template,
@@ -207,7 +208,7 @@ async def upload_header_sample_endpoint(
     handle = await upload_header_sample(
         channel,
         header_format=header_format,
-        content=await file.read(),
+        content=await file.read(HEADER_SAMPLE_MAX_BYTES + 1),
         content_type=file.content_type or "",
         file_name=file.filename,
     )

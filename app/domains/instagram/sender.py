@@ -39,6 +39,7 @@ from sqlalchemy import func
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.db import release_connection
 from app.domains.conversations.models import (
     MESSAGE_TYPE_INCOMING,
     SENDER_TYPE_USER,
@@ -136,6 +137,7 @@ async def _post_send(
     """
     url = await _channel_api_url(session, channel)
     body = {**body, **await human_agent_tag(session, message)}
+    await release_connection(session)
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(url, json=body)

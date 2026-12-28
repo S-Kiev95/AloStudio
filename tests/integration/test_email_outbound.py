@@ -122,7 +122,7 @@ async def _seed_email_inbox(
 
 def _queued(db_session) -> list[int]:
     """Replies waiting for this session's commit to reach the worker."""
-    return [mid for _, mid in db_session.sync_session.info.get(mailer_mod._PENDING_KEY, [])]
+    return mailer_mod._replies.pending(db_session)
 
 
 async def _create_outbound(

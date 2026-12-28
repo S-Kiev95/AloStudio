@@ -25,6 +25,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.domains.whatsapp.business import (
+    PHOTO_MAX_BYTES,
     delete_qr_code,
     get_profile,
     list_qr_codes,
@@ -108,7 +109,7 @@ async def update_profile_photo_endpoint(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     channel = await _channel(session, ctx, inbox_id)
-    content = await file.read()
+    content = await file.read(PHOTO_MAX_BYTES + 1)
     return await update_profile_photo(
         channel, content=content, content_type=file.content_type or ""
     )

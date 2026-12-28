@@ -43,7 +43,8 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.db import get_session
-from app.core.errors import ChatwootHTTPException
+from app.core.email_code import email_proved
+from app.core.errors import ChatwootHTTPException, too_many_requests
 from app.core.i18n import normalize_locale
 from app.core.oauth_state import sign_oauth_state, verify_oauth_state
 from app.core.throttle import allow_widget, allow_widget_code, client_address
@@ -103,7 +104,6 @@ from app.domains.web_widget.service import (
 )
 from app.domains.web_widget.settings import chat_color, chat_title, visitor_settings
 from app.domains.web_widget.verification import (
-    email_proved,
     google_flow,
     google_proof,
     google_proved,
@@ -126,14 +126,7 @@ PAGE_SIZE = 20
 async def _count(request: Request, ctx: WidgetContext, action: str) -> None:
     """One more of ``action``; 429 when they are too many."""
     if not await allow_widget(action, inbox_id=ctx.inbox.id, address=client_address(request)):
-        raise _too_many()
-
-
-def _too_many() -> ChatwootHTTPException:
-    return ChatwootHTTPException(
-        status_code=429,
-        detail={"message": "Too many requests", "code": "too_many_requests"},
-    )
+        raise too_many_requests()
 
 
 def _refuse_blocked(ctx: WidgetContext) -> None:
@@ -302,7 +295,7 @@ async def widget_verification_start(
     email = (typed.ascii_email or typed.normalized).lower()
     await _count(request, ctx, "code")
     if not await allow_widget_code(email):
-        raise _too_many()
+        raise too_many_requests()
     assert ctx.inbox.id is not None
     account = await session.get(Account, ctx.inbox.account_id)
     challenge = await send_code(

@@ -62,6 +62,8 @@ class ChannelCreate(BaseModel):
     smtp_password: str | None = None
     smtp_enable_ssl_tls: bool | None = None
     smtp_enable_starttls_auto: bool | None = None
+    # Try the mailbox first, and don't create the inbox if it can't connect.
+    verify_connection: bool | None = None
 
 
 class InboxCreateRequest(BaseModel):

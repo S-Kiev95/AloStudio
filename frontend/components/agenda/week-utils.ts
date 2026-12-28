@@ -1,4 +1,3 @@
-import type { Appointment } from "@/lib/api/appointments";
 import { DEFAULT_LOCALE, INTL_TAGS, type Locale } from "@/lib/i18n/config";
 import { createTranslate } from "@/lib/i18n/translate";
 
@@ -69,59 +68,6 @@ export function formatLocalDateKey(date: Date): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
 
-export type DayBucket = {
-  date: Date;
-  key: string;
-  shortName: string;
-  longName: string;
-  dayNumber: number;
-  monthShort: string;
-  items: Appointment[];
-};
-
-/** Build 7 day buckets (Monday to Sunday) and place appointments by local date. */
-export function groupAppointmentsByDay(
-  weekStart: Date,
-  appointments: Appointment[],
-  locale: Locale = DEFAULT_LOCALE,
-): DayBucket[] {
-  const tag = INTL_TAGS[locale];
-  const monday = startOfWeekMonday(weekStart);
-  const buckets: DayBucket[] = [];
-  const byKey = new Map<string, DayBucket>();
-
-  for (let i = 0; i < 7; i++) {
-    const d = addDaysLocal(monday, i);
-    const key = formatLocalDateKey(d);
-    const bucket: DayBucket = {
-      date: d,
-      key,
-      shortName: weekdayName(d, "short", locale),
-      longName: weekdayName(d, "long", locale),
-      dayNumber: d.getDate(),
-      monthShort: d.toLocaleDateString(tag, { month: "short" }),
-      items: [],
-    };
-    buckets.push(bucket);
-    byKey.set(key, bucket);
-  }
-
-  const sorted = [...appointments].sort(
-    (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
-  );
-
-  for (const appt of sorted) {
-    const dt = new Date(appt.starts_at);
-    if (Number.isNaN(dt.getTime())) continue;
-    const bucket = byKey.get(formatLocalDateKey(dt));
-    if (bucket) {
-      bucket.items.push(appt);
-    }
-  }
-
-  return buckets;
-}
-
 export function formatWeekRangeLabel(
   weekStart: Date,
   locale: Locale = DEFAULT_LOCALE,
@@ -133,24 +79,6 @@ export function formatWeekRangeLabel(
     month: "short",
   });
   return `${fmtDayMonth.format(monday)} – ${fmtDayMonth.format(sunday)} ${sunday.getFullYear()}`;
-}
-
-export function formatTimeRange(
-  startsAt: string,
-  endsAt: string | null,
-  locale: Locale = DEFAULT_LOCALE,
-): string {
-  const start = new Date(startsAt);
-  if (Number.isNaN(start.getTime())) return "";
-  const fmt = new Intl.DateTimeFormat(INTL_TAGS[locale], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  if (!endsAt) return fmt.format(start);
-  const end = new Date(endsAt);
-  if (Number.isNaN(end.getTime())) return fmt.format(start);
-  return `${fmt.format(start)} – ${fmt.format(end)}`;
 }
 
 export function formatDateTimeLocal(

@@ -44,15 +44,13 @@ Deferred:
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import uuid
 from typing import Any
 
-from sqlalchemy import event
-from sqlalchemy.orm import Session
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.domains.accounts.models import Account
 from app.domains.agent_bots.listener import (
     _build_conversation_webhook_body,
@@ -135,53 +133,7 @@ async def fan_out_to_webhooks(
         # rollback is about to erase. Once committed it is enqueued (v2.9);
         # the ARQ task handles retries + dead-letter, and the inline
         # fallback (no ARQ pool) delivers once and records the dead letter.
-        _deliver_after_commit(session, delivery)
-
-
-# ---------------------------------------------------------------------------
-# Delivery after commit
-# ---------------------------------------------------------------------------
-# Every webhook waits for the outermost commit and is dropped when the
-# transaction — or the savepoint it was raised in — rolls back.
-_PENDING_KEY = "webhooks_after_commit"
-_in_flight: set[asyncio.Task[None]] = set()
-
-
-def _deliver_after_commit(session: AsyncSession, delivery: dict[str, Any]) -> None:
-    sync = session.sync_session
-    transaction = sync.get_nested_transaction() or sync.get_transaction()
-    sync.info.setdefault(_PENDING_KEY, []).append((transaction, delivery))
-
-
-def _within(transaction: Any, closed: Any) -> bool:
-    while transaction is not None:
-        if transaction is closed:
-            return True
-        transaction = transaction.parent
-    return False
-
-
-@event.listens_for(Session, "after_soft_rollback")
-def _drop_rolled_back(session: Session, previous_transaction: Any) -> None:
-    pending = session.info.get(_PENDING_KEY)
-    if pending:
-        session.info[_PENDING_KEY] = [
-            (tx, delivery)
-            for tx, delivery in pending
-            if not _within(tx, previous_transaction)
-        ]
-
-
-@event.listens_for(Session, "after_commit")
-def _send_committed(session: Session) -> None:
-    pending = session.info.pop(_PENDING_KEY, None)
-    if not pending:
-        return
-    task = asyncio.get_running_loop().create_task(
-        _enqueue_all([delivery for _, delivery in pending])
-    )
-    _in_flight.add(task)
-    task.add_done_callback(_in_flight.discard)
+        _deliveries.add(session, delivery)
 
 
 async def _enqueue_all(deliveries: list[dict[str, Any]]) -> None:
@@ -198,10 +150,8 @@ async def _enqueue_all(deliveries: list[dict[str, Any]]) -> None:
         log.exception("webhook_listener.after_commit_failed")
 
 
-async def wait_for_pending_deliveries() -> None:
-    """Await the post-commit enqueues still running (tests, shutdown)."""
-    if _in_flight:
-        await asyncio.gather(*list(_in_flight), return_exceptions=True)
+_deliveries = AfterCommit("webhooks", _enqueue_all)
+wait_for_pending_deliveries = _deliveries.wait
 
 
 # A builder closure here keeps the per-hook ``event_id`` injection clean

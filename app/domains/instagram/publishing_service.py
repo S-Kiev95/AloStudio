@@ -548,8 +548,8 @@ async def reset_for_retry(
     session: AsyncSession, *, post: InstagramPost
 ) -> InstagramPost:
     """Flip a ``failed`` post back to ``pending`` so the worker can
-    re-attempt it (used by the throttle backoff path). No-op on posts
-    that aren't ``failed``."""
+    re-attempt it; :func:`publish_post` goes on from what the last attempt
+    left at Meta. No-op on posts that aren't ``failed``."""
     if post.state != "failed":
         return post
     return await transition_post_state(
@@ -566,8 +566,9 @@ async def _poll_container_and_record(
     sleep_fn=None,
 ):
     """Poll one container to a terminal status_code and stamp the
-    matching ``instagram_post_containers`` row for audit. Returns the
-    poller's :class:`StatusResult`."""
+    matching ``instagram_post_containers`` row; without an answer it keeps
+    the last one, which is what a retry goes by. Returns the poller's
+    :class:`StatusResult`."""
     from app.domains.instagram import poller
 
     poll_kwargs: dict[str, Any] = {}
@@ -576,14 +577,130 @@ async def _poll_container_and_record(
     status = await poller.poll_until_terminal(
         channel, container_id=container_id, **poll_kwargs
     )
+    if status.status_code is None:
+        return status
     containers = await list_containers(session, post_id=post.id)
     for c in containers:
         if c.ig_container_id == container_id:
-            c.status_code = status.status_code or "ERROR"
+            c.status_code = status.status_code
             session.add(c)
             await session.flush()
             break
     return status
+
+
+def _status_failure(status: Any, message: str) -> dict[str, str]:
+    """The post's error when a container didn't get to FINISHED: Meta's
+    number and text when it gives them, else the terminal status_code
+    (ERROR / EXPIRED), else the poller's own label (timeout)."""
+    return {
+        "error_code": (
+            status.meta_code
+            or status.status_code
+            or status.error
+            or "poll_failed"
+        ),
+        "error_message": status.error or status.detail or message,
+    }
+
+
+async def _fail_unconfirmed(
+    session: AsyncSession, *, post: InstagramPost
+) -> InstagramPost:
+    """Meta was asked to publish and didn't say whether it did."""
+    return await transition_post_state(
+        session,
+        post=post,
+        new_state="failed",
+        error_code="publish_unconfirmed",
+        error_message="Instagram no respondió a tiempo y no se sabe si salió.",
+    )
+
+
+async def _settle_published(
+    session: AsyncSession,
+    *,
+    post: InstagramPost,
+    channel: Any,
+    container: InstagramPostContainer,
+) -> InstagramPost:
+    """The post went out though ``/media_publish`` never gave its id. Meta
+    has no way from a container to its post, so it is looked for among the
+    account's: same text, within the day a container lives. Stories are not
+    listed there; without the id the post only lacks its link and figures."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.domains.instagram import insights
+
+    listed, _ = await insights.list_media(
+        session, channel, since=container.created_at - timedelta(minutes=5)
+    )
+    caption = (post.caption or "").strip()
+    until = container.created_at + timedelta(days=1)
+    same = [
+        m
+        for m in listed or []
+        if m["caption"] == caption and m["published_at"] <= until
+    ]
+    found = same[0] if len(same) == 1 else {}
+    return await transition_post_state(
+        session,
+        post=post,
+        new_state="published",
+        ig_media_id=found.get("id"),
+        ig_permalink=found.get("permalink"),
+        published_at=found.get("published_at") or datetime.now(UTC),
+    )
+
+
+async def _resume_last_attempt(
+    session: AsyncSession, *, post: InstagramPost, channel: Any, sleep_fn=None
+) -> InstagramPost | None:
+    """What a retry does with what the last attempt left at Meta.
+
+    Meta may publish and fail to say so, so the container is asked about
+    before anything is sent again. If it went out, the post is settled; if
+    it is ready, that same container is published, never a second one; and
+    while Meta doesn't say, nothing is sent. ``None``: there is nothing to
+    go on with, start from scratch."""
+    containers = await list_containers(session, post_id=post.id)
+    last = next(
+        (
+            c
+            for c in containers
+            if c.position == 0 and c.status_code in ("IN_PROGRESS", "FINISHED")
+        ),
+        None,
+    )
+    if last is not None:
+        # FINISHED: the last attempt went on to ask Meta to publish it.
+        asked_to_publish = last.status_code == "FINISHED"
+        status = await _poll_container_and_record(
+            session,
+            post=post,
+            channel=channel,
+            container_id=last.ig_container_id,
+            sleep_fn=sleep_fn,
+        )
+        if status.status_code == "PUBLISHED":
+            return await _settle_published(
+                session, post=post, channel=channel, container=last
+            )
+        if status.status_code == "FINISHED":
+            return await _finalize_publish(
+                session,
+                post=post,
+                channel=channel,
+                creation_id=last.ig_container_id,
+            )
+        if status.status_code is None and asked_to_publish:
+            return await _fail_unconfirmed(session, post=post)
+
+    # One row per position: the new attempt writes its own.
+    for container in containers:
+        await session.delete(container)
+    await session.flush()
+    return None
 
 
 async def _finalize_publish(
@@ -604,6 +721,8 @@ async def _finalize_publish(
     publish_res = await publisher.publish_container(
         channel, creation_id=creation_id
     )
+    if publish_res.error_code in ("transport_error", "bad_json", "no_media_id"):
+        return await _fail_unconfirmed(session, post=post)
     if not publish_res.ok or publish_res.ig_media_id is None:
         return await transition_post_state(
             session,
@@ -728,10 +847,7 @@ async def _publish_carousel(
                 session,
                 post=post,
                 new_state="failed",
-                error_code=status.status_code or status.error or "poll_failed",
-                error_message=(
-                    status.error or f"carousel child {cid} not FINISHED"
-                ),
+                **_status_failure(status, f"carousel child {cid} not FINISHED"),
             )
 
     # 3) Create the parent container referencing the FINISHED children.
@@ -774,14 +890,7 @@ async def _publish_carousel(
             session,
             post=post,
             new_state="failed",
-            error_code=(
-                parent_status.status_code
-                or parent_status.error
-                or "poll_failed"
-            ),
-            error_message=(
-                parent_status.error or "carousel parent not FINISHED"
-            ),
+            **_status_failure(parent_status, "carousel parent not FINISHED"),
         )
 
     return await _finalize_publish(
@@ -809,6 +918,12 @@ async def _publish_dispatch(
     await transition_post_state(
         session, post=post, new_state="publishing"
     )
+
+    resumed = await _resume_last_attempt(
+        session, post=post, channel=channel, sleep_fn=sleep_fn
+    )
+    if resumed is not None:
+        return resumed
 
     # ---- Quota pre-check (I.9, opt-in) ----
     # Saves a doomed container create when the 24h cap is already hit.
@@ -935,11 +1050,7 @@ async def _publish_dispatch(
             session,
             post=post,
             new_state="failed",
-            # Prefer the terminal status_code (ERROR / EXPIRED); fall
-            # back to the soft error label (timeout) when the poll
-            # never got a status_code at all.
-            error_code=status.status_code or status.error or "poll_failed",
-            error_message=status.error or "container not FINISHED",
+            **_status_failure(status, "container not FINISHED"),
         )
 
     return await _finalize_publish(

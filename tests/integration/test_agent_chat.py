@@ -32,15 +32,15 @@ from app.main import app
 
 pytestmark = pytest.mark.integration
 
-OPENAI = "https://api.openai.com/v1/chat/completions"
+OPENAI = "https://api.openai.com/v1/responses"
 # The most tools OpenAI takes in one request.
 OPENAI_MAX_TOOLS = 128
 ZONE = "America/Montevideo"
 
 
 class FakeOpenAI:
-    """Answers each chat completion with the next scripted reply and keeps
-    what was asked."""
+    """Answers each step with the next scripted reply and keeps what was asked,
+    as the agent wrote it (``messages``, ``tools``)."""
 
     def __init__(self) -> None:
         self.replies: list[httpx.Response] = []
@@ -50,36 +50,36 @@ class FakeOpenAI:
         self.replies.extend(replies)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(json.loads(request.content))
+        self.requests.append(_as_asked(json.loads(request.content)))
         if not self.replies:
             return httpx.Response(500, json={"error": {"message": "no scripted reply"}})
         return self.replies.pop(0)
 
 
+def _as_asked(body: dict[str, Any]) -> dict[str, Any]:
+    messages: list[dict[str, Any]] = []
+    for item in body["input"]:
+        if item.get("type") == "function_call_output":
+            messages.append(
+                {"role": "tool", "tool_call_id": item["call_id"], "content": item["output"]}
+            )
+        elif item.get("type") != "function_call":
+            messages.append(item)
+    return {**body, "messages": messages, "tools": [{"function": t} for t in body["tools"]]}
+
+
 def say(content: str) -> httpx.Response:
-    return _completion({"role": "assistant", "content": content})
+    text = {"type": "output_text", "text": content}
+    return _output({"type": "message", "phase": "final_answer", "content": [text]})
 
 
 def call(name: str, arguments: dict[str, Any], call_id: str) -> httpx.Response:
-    return _completion(
-        {
-            "role": "assistant",
-            "content": None,
-            "tool_calls": [
-                {
-                    "id": call_id,
-                    "type": "function",
-                    "function": {"name": name, "arguments": json.dumps(arguments)},
-                }
-            ],
-        }
-    )
+    said = json.dumps(arguments)
+    return _output({"type": "function_call", "call_id": call_id, "name": name, "arguments": said})
 
 
-def _completion(message: dict[str, Any]) -> httpx.Response:
-    return httpx.Response(
-        200, json={"choices": [{"index": 0, "message": message, "finish_reason": "stop"}]}
-    )
+def _output(item: dict[str, Any]) -> httpx.Response:
+    return httpx.Response(200, json={"output": [item]})
 
 
 @pytest.fixture

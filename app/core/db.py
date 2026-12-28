@@ -52,6 +52,14 @@ async def get_session() -> AsyncIterator[AsyncSession]:
             raise
 
 
+async def release_connection(session: AsyncSession) -> None:
+    """Save what is pending and give the connection back, before waiting for
+    another service: one held while it answers is one less for everybody.
+    Inside a savepoint it does nothing, that commit is the caller's."""
+    if not session.in_nested_transaction():
+        await session.commit()
+
+
 async def dispose_engine() -> None:
     global _engine, _session_factory
     if _engine is not None:

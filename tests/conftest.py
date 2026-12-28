@@ -41,6 +41,10 @@ os.environ.setdefault("REDIS_URL", os.environ.get("REDIS_URL", "redis://localhos
 os.environ.setdefault(
     "ARQ_REDIS_URL", os.environ.get("ARQ_REDIS_URL", "redis://localhost:6380/14")
 )
+# The webhook tests replay unsigned payloads; the ones about signatures
+# turn the check on.
+os.environ.setdefault("META_VERIFY_WEBHOOK_SIGNATURE", "false")
+os.environ.setdefault("TWILIO_VERIFY_SIGNATURE", "false")
 
 # Every model, as the worker and Alembic load them. A test file that never
 # imports the app (``test_email_poll_task.py``, say) otherwise found the

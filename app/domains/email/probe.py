@@ -51,7 +51,17 @@ def _hint(raw: str, *, host: str, expected_prefix: str) -> str:
             f"El servidor {host} no es el correcto para esta parte: "
             f"suele empezar con {expected_prefix}"
         )
-    if "authenticationfailed" in lowered or "invalid credentials" in lowered:
+    if any(
+        said in lowered
+        for said in (
+            "authenticationfailed",
+            "invalid credentials",
+            # Google's, for the account's own password (IMAP and SMTP) and
+            # for a wrong one (SMTP).
+            "application-specific password",
+            "username and password not accepted",
+        )
+    ):
         return (
             "Usuario o contraseña incorrectos. En Gmail y Outlook con "
             "verificación en dos pasos hay que usar una contraseña de "

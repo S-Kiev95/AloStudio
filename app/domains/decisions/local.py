@@ -72,6 +72,14 @@ def _system(context: str, questions: dict[str, dict[str, Any]]) -> str:
     for key, question in questions.items():
         lines += ["", f"Pregunta {key}: {question['instructions']}"]
         lines += [f"- {option}: {text}" for option, text in _listed(key, question["criteria"])]
+    # A hosted model has no grammar holding it: unless told its fields' names
+    # it translates them ("Urgencia" for ``urgency``) and the answer is lost.
+    names = ", ".join(f'"{name}"' for name in (REASON_KEY, *questions))
+    lines += [
+        "",
+        f"Respondé solo con un objeto JSON con estos campos, escritos tal cual: {names}. "
+        "El valor de cada pregunta es una de sus opciones, escrita como en la lista.",
+    ]
     return "\n".join(lines)
 
 
@@ -152,13 +160,17 @@ async def ask(
     except local_llm.LocalLlmError as exc:
         code = "unreachable" if exc.code in ("unreachable", "timeout") else "refused"
         raise DecisionsError(code, str(exc)) from exc
+    answers = {
+        key: Answer(choice=reply[key], confidence=None, probabilities={})
+        for key, question in questions.items()
+        if isinstance(reply.get(key), str) and reply[key] in question["criteria"]
+    }
+    if not answers:
+        # Nothing to keep: the worker's log says so instead of passing for done.
+        raise DecisionsError("refused", "no answers")
     return Decisions(
         model=str(timings.get("model") or model_name()),
-        answers={
-            key: Answer(choice=reply[key], confidence=None, probabilities={})
-            for key, question in questions.items()
-            if isinstance(reply.get(key), str) and reply[key] in question["criteria"]
-        },
+        answers=answers,
         input_tokens=int(timings.get("prompt_n") or 0) + int(timings.get("cache_n") or 0),
         output_tokens=int(timings.get("predicted_n") or 0),
         reason=_reason(reply.get(REASON_KEY)),

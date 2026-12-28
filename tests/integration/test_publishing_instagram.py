@@ -180,6 +180,32 @@ async def test_throttle_is_retryable_and_retry_reuses_the_post(db_session, monke
     assert calls == [posts[0].id]
 
 
+@pytest.mark.parametrize(
+    "error_code", ["9004", "-1", "2207076", "503", "transport_error", "publish_unconfirmed"]
+)
+async def test_momentary_failures_are_retryable(db_session, monkeypatch, error_code):
+    publication, target, _ = await _target(db_session, f"-mom{error_code}", media=[IMG_A])
+    _fake_publish(monkeypatch, state="failed", error_code=error_code)
+
+    result = await InstagramAdapter().publish(db_session, publication, target)
+
+    assert not result.ok
+    assert result.retryable
+    unconfirmed = error_code == "publish_unconfirmed"
+    assert ("se fija primero" if unconfirmed else "momentáneo") in result.error_message
+
+
+async def test_a_post_without_its_id_is_not_said_to_be_deleted(db_session):
+    """It went out, but Instagram never said which one it is."""
+    _, target, _ = await _target(db_session, "-noid", media=[IMG_A])
+    target.extra = {"instagram_post_id": 1}
+
+    result = await InstagramAdapter().delete_post(db_session, target)
+
+    assert not result.ok
+    assert "No se encontró" in result.error_message
+
+
 async def test_other_failures_are_final(db_session, monkeypatch):
     publication, target, _ = await _target(db_session, "-fail", media=[IMG_A])
     _fake_publish(monkeypatch, state="failed", error_code="100")

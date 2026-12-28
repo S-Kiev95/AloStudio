@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-16.
+Última actualización: 2026-12-28.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -84,6 +84,17 @@ el estado y lo que queda.
 > `~/backups/alostudio-antes-varias-bases-20261218-2216.dump`; CTC no tenía
 > documentos, así que todavía no hay bases. Panel compilado en
 > `~/build-completo`; el anterior quedó en `frontend/.next-previa`.
+> **2026-12-26 (con el OK del dueño):** en CTC, las publicaciones de
+> Instagram se reintentan solas si la falla es pasajera, y la clasificación
+> vuelve a andar con Groq (`1179d57b` y `812ef90a` en `release/ctc-completo`;
+> develop `44b32193` y `a99b9898`). Solo servidor, sin migraciones; no va en
+> `main`. Respaldos `~/backups/alostudio-antes-reintento-instagram-20261226-*`.
+> **2026-12-28 (con el OK del dueño):** CTC corre `47ebc691` en
+> `release/ctc-completo`: la revisión de cuentas, archivos y mensajes, y las
+> librerías al día (el detalle, en «Pendientes sueltos»). Sigue sin la landing,
+> los sorteos, los planes ni Gmail por MCP. Base en `c5e8a1d3f7b9`; respaldo
+> `~/backups/alostudio-antes-cuentas-20261228-1339.dump`; el panel anterior,
+> con sus librerías, en `frontend/.next-prev`.
 
 ## Reparto entre los dos agentes
 
@@ -275,6 +286,7 @@ anota en esta sección y lo decide el dueño.
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
+| F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores también está en develop y staging, desde el 2026-12-27 (merge `70fa8a26`). Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -702,6 +714,19 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   Claude Haiku 5.5, comparado el mismo día con el agente real: responde
   bien y tarda 1 a 2 s menos, pero cuesta 1,6 a 1,9 veces más por respuesta y
   pide un mensaje más para agendar; no hay cliente de Anthropic en la app.
+- **Una sola respuesta de la IA (2026-12-24, rama `fix/ia-una-sola-respuesta`,
+  en código del agente A):** con herramientas, GPT-5.4 y GPT-6 escriben un
+  borrador antes de contestar, y Chat Completions los devuelve pegados: el
+  cliente leía dos veces casi lo mismo (21 de 36 mensajes de prueba con Luna, 7
+  de 36 con gpt-5.4-mini). A veces la pregunta quedaba en el borrador y no le
+  llegaba nada. `core/llm.py`: cuando hay herramientas, `chat_completion` usa
+  la API Responses, que los separa (0 de 62 en la misma prueba); recibe y
+  devuelve lo mismo que antes, así que los agentes no cambian. OpenAI guarda por
+  defecto lo que pasa por esa API: va con `store: false`.
+  `ai_agent/service.py`: si pasa la conversación a una persona sin `reply`, el
+  cliente recibe lo que la IA escribió al lado. En develop y staging desde el
+  2026-12-24 (`f73a20a3`, sin migración); no en `main` ni CTC. El 2026-12-28, en
+  el chat web de prueba, los cinco mensajes tuvieron una sola respuesta.
 - **Sandbox primero, producción después (dueño, 2026-11-15):** todo F2 se
   termina y se prueba de punta a punta en Polar sandbox (alta, checkout,
   prueba gratis, renovación, falta de pago, portal). Recién con eso probado
@@ -834,8 +859,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      El dueño pegó sus claves en Ajustes → Instalación de staging y conectó su
      cuenta de TikTok. La primera vez TikTok rechazó la conexión: el backend
      corre con dos procesos y solo uno tenía la clave nueva; desde `b32ab0c1`
-     cada proceso vuelve a leer la configuración cada 20 s. Falta: publicar
-     un video de prueba (saldrá privado). **Auditoría de Direct Post pedida
+     cada proceso vuelve a leer la configuración cada 20 s. Video de prueba
+     publicado ese día (sale privado). **Auditoría de Direct Post pedida
      el 2026-12-23** (organización «Sidera Dev», menos de 100 cuentas por
      día, con `tiktok-demo.mp4`); TikTok responde en 2 a 4 semanas y el
      estado se ve en Manage apps. Hasta entonces, todo sale privado.
@@ -950,8 +975,8 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
     términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
     el mismo día (la pantalla de Google ya dice «AloStudio»).
-    **Falta:** la revisión del acceso a datos (Centro de verificación →
-    Preparar para la verificación). Pide justificación de cada permiso sensible
+    **Enviada el 2026-12-10, sin respuesta al 2026-12-25:** la revisión del
+    acceso a datos (Centro de verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
     `yt-analytics.readonly` y `calendar.events`) y un video de demostración en
     YouTube que muestre la pantalla de permisos de Google y el uso de cada uno.
@@ -1262,9 +1287,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   `frontend/components/whatsapp/template-header-fields.tsx`. Sin
   migraciones (respaldo previo en staging
   `~/backups/alostudio-antes-plantillas-archivo-20261208-1704.dump`).
-  Falta probar con Meta real en staging: crear una plantilla
-  con imagen y que la aprueben, mandarla desde la Bandeja y en un envío
-  masivo, y editar una plantilla con archivo sin cambiar el ejemplo (se
+  Con Meta real en staging (diciembre): tres plantillas aprobadas, con
+  imagen, video y documento, y tres mensajes entregados. Falta un envío
+  masivo con archivo y editar una plantilla sin cambiar el ejemplo (se
   reenvía como `header_handle` la URL del ejemplo que da Meta al
   sincronizar: si Meta no la acepta, se ve su mensaje y hay que elegir el
   ejemplo de nuevo).
@@ -2185,6 +2210,26 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
   Ahora dice «Modelo gratis (<modelo que usa>)», tarda «unos segundos», y
   el aviso de falta de configuración nombra la clave de Groq. Solo textos
   (7 idiomas); el valor `local` y el backend no cambian.
+- **Groq rechazaba casi todo en CTC (2026-12-26, `44b32193` y `a99b9898`; en
+  develop, staging y CTC):** desde el 2026-11-21 contestó 13 veces y rechazó 496; el
+  resto salía por NVIDIA, que se demora y falla cerca de la mitad de las veces.
+  No era Jev ni la cuenta: `gpt-oss-20b` piensa antes de contestar y le dábamos
+  200 tokens en total. Ahora los modelos `gpt-oss` tienen 1.000 más y piensan
+  poco (`reasoning_effort: low`); vale también para la ayuda de la app. El
+  registro del worker dice el motivo de cada rechazo, sin citar la
+  conversación.
+  - **Los nombres de los campos:** a un modelo alojado solo se le pedía «un
+    JSON», y los traducía («Urgencia» por `urgency`): la respuesta se descartaba
+    sin aviso. Ahora el pedido los dice, y una respuesta sin ninguna de las
+    preguntas cuenta como falla.
+  - **Comprobado en CTC** con el código instalado y conversaciones inventadas:
+    completas, en 0,4 a 1,3 segundos. La ayuda contesta en 1 segundo.
+  - **Límite:** el plan gratis de Groq da para cerca de una pregunta a la ayuda
+    por minuto, y lo comparte con la clasificación. Si se pasa, va a NVIDIA.
+  - **El modelo de respaldo de CTC queda como está (dueño, 2026-12-26):**
+    `minimaxai/minimax-m3.1-flash` no contestó ninguna de 6 veces esa noche (se
+    corta a los 45 s). Si algún día hace falta, `poolside/laguna-xs-2.1` contesta
+    en 1 segundo con el código como está.
 - **En CTC desde el 2026-11-15** (panel compilado a las 22:05): falta
   cargar la clave de Jev en su Instalación y prender el modo sombra en
   Ajustes → Clasificación. La pregunta del equipo usa los equipos de la
@@ -2718,7 +2763,7 @@ El dueño eligió sumar las cuatro cosas (2026-11-13), en este orden:
   subida) **y en CTC** (`9b0da90b` en `release/ctc-completo`, con todo; ver
   la nota de CTC al principio). CTC no tenía documentos: la primera base
   («General») se crea con el primer documento, o antes con «Nueva base».
-- **Falta:** el arreglo de la primera subida en main.
+- El arreglo de la primera subida también está en main (`2e07c23f`).
 - **Las bases de la IA de voz (2026-12-20, rama `feat/voz-bases`, en código
   del agente A: `app/domains/calls/voice.py`, `router.py` y `models.py`):**
   cada bandeja de WhatsApp elige, en Llamadas → Base de conocimiento, si la
@@ -2748,9 +2793,9 @@ pagina de reclamos en el CRM / chat y llamadas».
 
 - **Qué hace:** con Ajustes → Reclamos activado, la IA del chat y la de voz
   toman el reclamo con la herramienta `register_complaint` en vez de
-  derivarlo. Sin nombre completo (dos palabras) y el dato que elige el
-  negocio (cédula, número de socio…; por defecto «cédula o número de
-  cliente») no lo registra y le dice al cliente qué falta. Registrado, le da
+  derivarlo. Sin nombre completo y el dato que elige el negocio (documento,
+  número de socio, de reserva…; por defecto «documento de identidad o número
+  de cliente») no lo registra y le dice al cliente qué falta. Registrado, le da
   el número (`R-0001`, por cuenta, con lock `72_031`), no promete nada y
   avisa a los miembros de la bandeja y a los administradores (campana,
   correo, push, aviso flotante con el ícono del canal), después del commit.
@@ -2764,7 +2809,7 @@ pagina de reclamos en el CRM / chat y llamadas».
 - **Si corresponde:** en segundo plano (`app/workers/complaints.py`), el
   modelo de OpenAI lee las reglas del negocio, el reclamo y los pedazos de
   documentos que ese cliente puede leer, y dice «parece que sí», «parece
-  que no» o «dudoso» con el motivo. No ve quién es. Gasto `complaint_assessment`
+  que no» o «no está claro» con el motivo. No ve quién es. Gasto `complaint_assessment`
   con el tope de IA de la cuenta; 3 intentos; el tick de 5 minutos toma los
   pendientes de los últimos 7 días. Sin clave de OpenAI no evalúa y el
   resto funciona igual.
@@ -2829,9 +2874,41 @@ pagina de reclamos en el CRM / chat y llamadas».
 - 2026-12-23: en la llamada la IA no preguntó «la fecha en que pasó».
   Arreglo (`72584132`): lo que pide el negocio se pregunta antes de
   registrarlo, y si no lo sabe se anota. Probado: R-0003 por llamada trae
-  «el día de ayer». Las reglas de Demo Co siguen siendo de cobros y pedidos
-  rotos, no de comida: por eso lo evaluó «no parece que corresponda».
-- **Falta:** llevarlo a CTC (con OK del dueño). Quien ya había guardado sus
+  «el día de ayer». Lo evaluó «no parece que corresponda» y estaba mal: las
+  reglas de prueba no hablan de comida, así que no está claro (corregido el
+  2026-12-24).
+- **Para cualquier negocio (dueño, 2026-12-24, rama
+  `feat/reclamos-cualquier-negocio`):** «esto sera un saas y debe ser
+  indistinto el tipo de negocio». Demo Co es solo un ejemplo.
+  - El dato puede ser cualquiera, por corto que sea («4», «12 B», «Luna»), y
+    los nombres chinos, japoneses y coreanos valen sin espacio. No acepta una
+    no respuesta («no lo sabe», «n/a»).
+  - Una emergencia no espera los datos: le dice que llame a emergencias y lo
+    pasa a una persona. Al que no sabe o no quiere dar el dato, también.
+  - La evaluación copia primero la regla que habla del caso; si no hay
+    ninguna, dice «no está claro», y nunca «no corresponde». El motivo sale en
+    el idioma en que el negocio escribió sus reglas.
+  - Textos y ejemplos del panel sin nada de un rubro ni de un país, en los
+    siete idiomas. `default_id_label` ya no viaja en la API: lo traduce el
+    panel.
+  - Medido con el modelo de verdad: 23 negocios inventados (edificio, hotel,
+    taller, clínica, colegio, contador…). La evaluación acierta 143 de 144
+    con GPT-6 Luna y 107 de 110 con gpt-5.4-mini, que antes acertaba 90. En
+    15 charlas por modelo (con la rama `fix/ia-una-sola-respuesta`) tomó bien
+    el dato de todos los que lo dieron y pasó a una persona las dos
+    emergencias.
+  - En código del agente A: `ai_agent/tools.py` (qué va en cada campo de
+    `register_complaint` y el aviso al registrarlo, en el idioma del cliente).
+  - **Desplegado:** en develop y staging desde el 2026-12-24 (`f73a20a3`, sin
+    migración; backend, worker, `alostudio-voice` y panel). `main` y CTC siguen
+    con la versión anterior.
+  - **Probado en staging el 2026-12-28:** en el chat web de prueba, un reclamo
+    recibe el pedido del nombre, la cédula y la fecha, también en inglés. Con lo
+    desplegado y el modelo de verdad, sin guardar nada: pizza fría, «no está
+    claro»; pedido roto con foto y cobro doble, «parece que corresponde»; a quien
+    no recuerda la cédula se lo dice y lo pasa a una persona. Falta una llamada
+    de verdad.
+- **En CTC desde el 2026-12-20** (`0dcf71a4`). Quien ya había guardado sus
   notificaciones tiene que tildar «Nuevo reclamo para revisar» para recibirlo
   por correo o push.
 
@@ -3634,6 +3711,51 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     CSS deja a la vista el que entra (`[data-unmeasured]`). La animación de
     entrada también es de CSS: antes el logo aparecía, se borraba y volvía. En
     computadora el menú quedó alineado con los botones (estaba 3 px arriba).
+    El logo redondo se enciende como el cartel, con el parpadeo de sus letras
+    (solo en el tema oscuro; en el claro entra con el salto de siempre).
+  - **La portada ya no se congela al abrir (2026-12-24):** en la primera visita
+    la página quedaba quieta entre 2 y 5 segundos en una PC, con el cartel a
+    medio encender: todas las animaciones le pedían trabajo a la placa de video
+    mientras todavía pintaba la página. Ahora esperan su turno
+    (`lib/hooks/use-start-turn.ts`): de a una, después del cartel, primero lo
+    que está a la vista y sin molestar mientras se baja. Se ven igual, y la
+    portada abre con 180 kB menos de código. Una animación nueva con WebGL pide
+    turno igual y compila con `lib/webgl.ts`. Medido en staging el 2026-12-25 con
+    la placa real: el peor tirón es de 0,25 s.
+  - **La portada y Precios ya no se rehacen solas (2026-12-24):** en cerca de 1
+    de cada 10 visitas repetidas, con el código ya guardado en el navegador,
+    React empezaba antes de que terminara de llegar la página, perdía el lugar
+    y la armaba de nuevo (error 418), con el cartel encendiéndose dos veces. Es
+    un defecto de React 19.2 y ya pasaba antes. `PublicPage` espera a que llegue
+    entera. El React de Next 16 lo corrige: al pasar, `PublicPage` sobra.
+  - **Las tarjetas de los planes entran una sola vez (2026-12-25):** al abrir
+    Precios aparecían, se borraban y volvían a entrar, y en el tema claro Basic
+    y Max se veían oscuras un instante. Sus colores están ahora en el CSS de
+    cada tema (`.reflective-card`) y no en el HTML del servidor. Las que se ven
+    al abrir entran con la página; las de más abajo esperan apagadas y entran
+    al llegar a ellas (antes se apagaban ya a la vista).
+  - **El menú del celular tapa lo de atrás (2026-12-25):** abierto sobre la
+    portada, el cartel y los textos se cruzaban con sus enlaces. El encabezado
+    tenía su propio desenfoque, y el de un elemento que está adentro de otro
+    desenfocado no llega a la página. Ahora el vidrio del encabezado es una capa
+    aparte (`before:` en `public-chrome.tsx`).
+  - **En el iPhone (2026-12-25):** probado en iPhone simulados con iOS 18.6, 26.2
+    y 27.2, no en uno real. Las letras del cartel se cortaban al animarse: cada
+    una lleva ahora una sombra transparente que agranda lo que Safari dibuja,
+    solo hasta donde llega el brillo para no darle trabajo de más, y las cinco
+    animaciones quedaron iguales. La franja de la hora y la batería no
+    seguía a la página: hasta iOS 18 salía azul por el `theme_color` del
+    manifiesto (se sacó; la app instalada ya no tiene la barra azul), y desde
+    iOS 26 se quedaba con el primer tema. Para que lo siga, el color va en el
+    propio encabezado y el botón que cae en el medio (idioma o menú) no lleva
+    desenfoque.
+  - **Los menús de la barra del panel tapan lo de atrás (2026-12-25):** en la
+    campana, el usuario, las cuentas y la ayuda se cruzaban los textos de la
+    página. El `view-transition-name` de la barra frena el desenfoque de lo que
+    tiene adentro, así que esos menús van con fondo sólido.
+  - **Falta:** repetir en staging la medición de la apertura con la placa de
+    video libre. Con otro programa usándola hubo pausas de hasta 2,7 segundos, y
+    dos visitas lentas quedaron sin causa confirmada.
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo
@@ -3667,8 +3789,10 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
 - **Tope de voz por bandeja:** «Minutos por día entre todos los visitantes»
   (`call_inbox_settings.daily_minutes`), para cualquier cuenta. Al llegar, el
   chat sigue por escrito.
-- **Falta:** decidir si se suma un
-  tope mensual por cuenta (hoy solo hay por visitante).
+- **Sin tope mensual por cuenta (dueño, 2026-12-24):** ni para las llamadas
+  ni para nada que use créditos de IA: «allí se pagan». Siguen los 3 minutos
+  por visitante y por día en la voz de la web y, si el negocio los pone, los
+  minutos por día de la bandeja.
 
 Los pasos 1 y 2 están en develop (`7661e8ff` y `82993920`) y staging desde
 el 2026-12-17 (respaldo `~/backups/alostudio-antes-chatweb-20261217-1814.dump`).
@@ -3761,7 +3885,7 @@ laborales, que salía sin estilo.
   verificar de nuevo.
 - **El correo con el código** lleva el nombre y el color del chat, sin enlaces
   ni imágenes (`_code_html` en `verification.py`), en develop (`17a02d79`) y
-  staging desde el 2026-12-17. Falta verlo en Gmail y Outlook.
+  staging desde el 2026-12-17. Falta verlo en Outlook.
 - **Qué ve el equipo:** una línea en la conversación cuando verifica y, en el
   panel del contacto, «Verificado con un código» o «Sin verificar» debajo del
   correo.
@@ -3785,14 +3909,223 @@ laborales, que salía sin estilo.
 - **Probado** en la web de prueba, compilado: pedir el código, equivocarse,
   acertar, seguir en otro dispositivo en vivo, recargar y salir; en
   computadora y celular, claro y oscuro, en cinco idiomas.
-- **Falta:** un correo real desde staging (que no caiga en spam), con
-  «Verificado con un código» en la ficha.
+- **Con correos reales en staging** (2026-12-17 a 22): el código llega y el
+  visitante queda verificado.
 
 De paso, el panel del contacto se actualiza solo cuando la IA guarda el
 nombre o el correo: antes había que recargar.
 
+## F24. Gmail por MCP para Pro y Max (a prueba)
+
+Lo que pide Google, cómo quedó hecha y lo que falta para venderla:
+`PLAN.fases-futuras.md`, sección F24.
+
+**En develop y staging desde el 2026-12-26** (merge `dc41a9e6`, migración
+`ce7aa026807c`, respaldo
+`~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`). No está en CTC ni en
+main. Los arreglos que salieron de la prueba con un Gmail real se sumaron el
+mismo día (merge `02ee4f52`, sin migración, respaldo
+`~/backups/alostudio-antes-gmail-arreglos-20261226-1830.dump`).
+
+- **Qué hace:** en Ajustes → Integraciones, «Gmail para el Agente» conecta el
+  Gmail de la empresa. Después se le pide al Agente, en modo Fast, que busque o
+  conteste un correo, también los viejos que nunca pasaron por la Bandeja.
+- **Quién lo tiene:** cuentas con Pro o Max (`gmail_mcp: true` en el producto
+  de Polar). En Basic la tarjeta no aparece y la API lo rechaza. Empezó siendo
+  solo Max; que también esté en Pro lo decidió el dueño el 2026-12-26 (merge
+  `1d01a553`).
+- **Quién lo usa:** todo el equipo, también los operadores; lo decidió el dueño
+  el 2026-12-26 (merge `70fa8a26`). Conectarlo y desconectarlo sigue siendo de
+  los administradores. Cada uno confirma lo que pidió, y sus chats con el
+  Agente los ve solo esa persona.
+- **Probado con un Google simulado:** encuentra un correo de 2023, arma la
+  respuesta y no sale nada hasta confirmar, primero en nuestra tarjeta y
+  después, si Google pregunta, en la suya. También decir que no, bajar de plan
+  con un correo esperando, la cuota agotada, el permiso sacado desde Google y
+  desconectar. Pasaron las 3.349 pruebas del servidor y las 1.139 del panel; con
+  los arreglos, las 1.140 del panel y las 55 del Agente, Gmail y la ayuda. Las
+  dos que fallan en esta PC fallan igual en develop: la de pronósticos entre
+  las 0 y las 3, y una de voz que pide una versión más nueva de `pipecat`
+  (por lo mismo, otros tres archivos de voz no arrancan).
+- **Probado con el Gmail del dueño (2026-12-26, en staging):** encontró un
+  correo de 2024, lo leyó y armó la respuesta, y no salió hasta tocar «Mandar».
+  Al escribirle a otra dirección, Google preguntó además en la misma tarjeta; a
+  la propia no pregunta. En «Demo Co» la tarjeta no aparece. Los chats quedaron
+  cifrados, menos el título, que es lo primero que escribió la persona.
+- **Lo que gastó esa prueba:** cinco pedidos al Agente, menos de un centavo de
+  dólar en OpenAI y 36 de los 5.000 pedidos de Google del día.
+- **Sin probar con un Gmail real:** guardar un borrador, las etiquetas, sacar el
+  permiso desde Google y desconectar.
+
+**Arreglos que salieron de esa prueba** (merge `02ee4f52`)
+- La primera vez que Google preguntaba, el chat entero desaparecía un momento.
+  En el celular, además, volvía al principio, y la pregunta quedaba fuera de la
+  vista. Ahora el chat no se mueve y sigue a la tarjeta hasta sus botones.
+  Medido en el panel compilado de staging, con datos simulados: en la PC se
+  veían 0 de los 4 botones y ahora los 4; en el celular la página se queda en
+  la pregunta.
+- «Prepará una respuesta» guardaba un borrador; ahora abre la tarjeta para
+  mandar. El borrador queda para cuando lo piden con esa palabra.
+- A veces buscaba una frase solo en el asunto y se le escapaban correos. Ahora
+  mira también el texto.
+- La tarjeta de conectar y la ayuda avisan que en la pantalla de Google la
+  casilla del permiso viene sin marcar. Sin marcarla, la conexión falla.
+
+**Sumado el 2026-12-27** (merge `70fa8a26`, sin migración, respaldo
+`~/backups/alostudio-antes-gmail-equipo-20261228-0041.dump`)
+- La usa todo el equipo, no solo los administradores. El aviso que se acepta al
+  conectar y la ayuda ahora lo dicen, en los 7 idiomas.
+- Al pedir primero que busque y después «prepará una respuesta», a veces la IA
+  armaba un correo nuevo, fuera del hilo: 17 de 40 veces con datos inventados.
+  Ahora tiene que decir siempre a cuál contesta, y en 40 de 40 fue al hilo.
+
+**Cómo quedó armada en staging**
+1. En el Polar de prueba, `gmail_mcp` está prendido solo en Max. En Pro
+   todavía no, a propósito: hasta que Google verifique la app entra solo el
+   Gmail del dueño, y a otra cuenta le aparecería una tarjeta que no le sirve.
+   Ojo: `ops/polar/sync_polar_products.py` lo prende en Pro, porque copia el
+   catálogo. Una suscripción que ya existe lo toma recién con su próximo evento
+   de Polar; cancelarla y reactivarla en el portal genera uno.
+2. Se prueba en la cuenta «AloStudio» (26, la de la demo de la landing): es la
+   única con Max, y el dueño es su único administrador. Su plan es una copia
+   que hizo `scripts/landing_demo.py` y no recibe eventos de Polar, así que
+   `gmail_mcp` se le agregó a mano.
+3. El proyecto de Google de prueba está en modo personal: entra solo el Gmail
+   del dueño, y nunca se puede abrir a otros. Las dos claves están cargadas en
+   Ajustes → Instalación. El secreto se ve una sola vez: si se pierde, se crea
+   otro en el mismo cliente de ese proyecto.
+4. Esa cuenta tiene permitido el modo Fast.
+
+**Para tener en cuenta**
+- Lo que la IA lee sobre cada herramienta (`app/domains/gmail_mcp/tools.py`) se
+  midió con `gpt-6-luna`. Si se cambia, hay que medir de nuevo: con otra frase
+  parecida, «prepará un correo» terminaba siempre en un borrador. A qué correo
+  contesta es obligatorio a propósito: pedírselo con palabras no alcanzó.
+- Si después de desplegar se vuelve al código anterior, los chats nuevos del
+  Agente no se pueden abrir, porque ahora se guardan cifrados. No se pierden:
+  se leen otra vez con el código nuevo.
+- La cuota de Google es una sola para toda la instalación: 5.000 por día, con
+  un tope nuestro de 1.000 por cuenta (`app/core/throttle.py`).
+- La guía de ayuda ya lo explica, pero el chat de la landing usa una copia que
+  solo cambia al correr `scripts/landing_demo.py`. No se corrió a propósito,
+  para que no ofrezca algo que todavía no se vende.
+
 ## Pendientes sueltos (no son de una fase)
 
+- **Dos arreglos a medias (2026-12-24):** las sesiones que los hacían se
+  cortaron por el límite de uso. Las dos fallas siguen en develop (visto el
+  2026-12-28).
+  - **Un modelo de OpenAI sin precio no gasta créditos.** Pasa con gpt-5.5, que
+    Instalación sugiere en «Modelo del agente». El arreglo está en la rama
+    `fix/modelos-sin-precio` (`3b648825`, solo en la PC del dueño); falta
+    terminar de comprobarlo y unirlo.
+  - **Una respuesta por correo puede quedar fuera del hilo.** Con un
+    `Message-ID` largo, Python codifica `In-Reply-To` y `References`
+    (`EmailMessage` en `email/mailer.py`). Todavía sin código.
+- **Las pruebas corren solas en GitHub (2026-12-28,
+  `.github/workflows/pruebas.yml`):** con cada subida a develop o a
+  `release/ctc-completo` que cambie algo más que documentos, y en cada pull
+  request. En unos 5 minutos corren el estilo
+  y las unitarias, las que usan la base (en 8 partes), el panel entero con su
+  compilación y el control de librerías con fallas conocidas. Si algo falla,
+  GitHub avisa por correo. Una prueba nueva entra sola.
+- **Revisión de cuentas, archivos y mensajes (2026-12-27 y 28; en develop,
+  staging y CTC).** Respaldos en staging
+  `~/backups/alostudio-antes-{librerias,seguridad,envios,instalacion}-202612*`.
+  - **El mensaje se guarda antes de salir por el canal.** La base no espera a que
+    conteste Meta, y si algo se corta el mensaje queda a la vista. Un texto que
+    WhatsApp rechaza queda como fallido, con el motivo. Lo que va después de
+    guardar pasa por `AfterCommit` (`app/core/after_commit.py`); en las pruebas,
+    un envío se espera con `wait_for_pending_sends`.
+  - **Equipo:** al quitar a alguien se van con él sus canales, equipos, claves de
+    API y apps autorizadas, y sus conversaciones quedan sin asignar. Siempre queda
+    al menos una persona que administra.
+  - **Mi perfil:** cambiar el email pide un código que llega al nuevo. Cambiar el
+    email o la contraseña cierra las demás sesiones. Las contraseñas nuevas van de
+    8 a 72 caracteres. Los emails de la cuenta (contraseña nueva, confirmación,
+    cambio de email) tienen un máximo de 5 por hora para cada dirección, y la
+    pantalla lo dice.
+  - **Archivos:** las subidas pasan de a partes y tienen un tope (200 MB un archivo
+    o un video, 30 MB una imagen). Los audios y videos se pueden adelantar.
+  - **Avisos de Polar:** se aplican en orden; uno viejo no pisa al último.
+  - **Ajustes → Instalación** se guarda cifrado (migración `c5e8a1d3f7b9`). Esa
+    migración va **después** de reiniciar con el código nuevo, porque el anterior
+    no lee lo cifrado. Para volver atrás, primero
+    `alembic downgrade b41c7d92e6f0`.
+  - **Librerías al día.** `cryptography` queda en la 50: con la 51, las llamadas
+    no conectan si `aiortc` es anterior a la 1.17.1.
+  - **Voz con Muse:** el pase a una persona espera a que el cliente escuche la
+    frase; las palabras llegan un poco antes que la voz.
+  - **Comprobado en staging:** un audio se adelanta y 33 MB se rechazan con su
+    aviso; por WhatsApp real, un texto fuera de las 24 h queda como fallido con el
+    motivo de Meta y una plantilla llega; el chat de la web contesta con la IA; y
+    los 46 ajustes de Instalación quedaron cifrados y se leen.
+  - **Comprobado en CTC**, sin escribir nada ni mandar mensajes: se abren los 154
+    archivos guardados, se leen las 269 conversaciones con sus mensajes y los 21
+    ajustes de Instalación, y los avisos de Meta entran firmados.
+  - **En CTC se suben videos de hasta 200 MB**, como dice Publicaciones: su
+    Caddy cortaba en 100 y ahora deja pasar 210 MiB (`max_size`). Probado con un
+    archivo de 200 MB, que se guardó, se leyó entero y se borró.
+  - **El panel se actualiza con `ops/frontend-deploy.sh`, también en CTC.** Guarda
+    los archivos de la versión que estaba en uso, para quien lo tenga abierto.
+- **El chat del Agente en el celular y la barra de la PC (en develop y staging
+  desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
+  pero eran de antes.
+  - **En el celular** un chat con historia abría por el principio, con la
+    tarjeta por confirmar y el cuadro para escribir abajo de todo, porque se
+    desplazaba la página y no la lista. Ahora el marco del Agente tiene alto
+    fijo también ahí (`agent-shell.tsx`): el cuadro queda siempre debajo de lo
+    último, y el teclado, que lo trae a la vista, muestra los dos.
+  - **El chat sigue lo último**, como en la Bandeja: si la lista se achica
+    (avisos, teclado, girar el teléfono, un texto de varios renglones) queda
+    abajo, salvo que hayan subido a leer. El saludo de un chat nuevo se lee
+    desde arriba.
+  - **En la PC** la barra horizontal salía del halo de la tarjeta, que ocupaba
+    28 px a cada lado cuando el margen del chat es de 16. Ahora ocupa 16 y se ve
+    igual, porque la luz es más angosta. Un enlace o un código largo dentro de
+    la tarjeta también la hacía aparecer: ahora siguen en el renglón de abajo.
+  - **Comprobado** con datos simulados, en Chromium y en el motor de Safari:
+    celular, tableta, PC y el panel del «?». Pasan las 22 pruebas del Agente.
+    En el panel compilado de staging, junto con lo de F24, el chat abre en lo
+    último y se ven todos los botones, también los de la pregunta de Google, en
+    PC (1366 × 640) y en celular (375 × 667).
+  - **Probado en un Android de verdad (2026-12-27)**, con Chrome 159 y el
+    teclado de Google, el panel compilado de staging y datos inventados: abre en
+    lo último; con el teclado abierto se ven la tarjeta, sus botones y el cuadro
+    para escribir, también con seis renglones; la respuesta queda a la vista; se
+    ven los cuatro botones de la pregunta de Google; si alguien subió a leer, el
+    teclado no lo mueve; y un chat nuevo se lee desde arriba. Sin probar: con el
+    teléfono girado y en un iPhone de verdad.
+  - **La Bandeja tiene los dos defectos del desplazamiento, sin arreglar:** en
+    el celular y la tableta abre por el principio (su marco tiene alto fijo
+    recién desde 1024 px), y en la PC, al escribir 6 renglones, quedan tapados
+    hasta 86 px del último mensaje.
+- **Instagram se reintenta sola si la falla es pasajera (2026-12-26,
+  `44b32193`; en develop, staging y CTC):** de 24 publicaciones de diciembre en
+  CTC fallaron 2, las dos por algo momentáneo de Instagram, y ninguna se
+  reintentó porque solo lo hacía por exceso de pedidos. Ahora también, con los
+  mismos 2 intentos más, cada 15 minutos (`MOMENTARY_ERROR_CODES` en
+  `instagram/publisher.py`).
+  - **No la repite:** antes de reintentar le pregunta a Instagram por el
+    intento anterior. Si salió, la da por publicada; si quedó lista, publica
+    esa misma; si no contesta, no manda nada.
+  - **De paso:** cualquier segundo intento de una publicación que ya había
+    llegado a Instagram fallaba con «Error inesperado al publicar», también con
+    el botón «Reintentar».
+  - **Probado:** 74 pruebas y, en staging con Meta real, cuatro publicaciones
+    tratadas como si no hubiera respuesta: reconoció las cuatro y no mandó nada.
+    Las historias quedan sin el enlace, porque Instagram no las lista.
+  - **En CTC quedaron dos fallidas:** la del 23/12 sale con «Reintentar»; la del
+    14/12 puede haber salido, y «Reintentar» se fija primero.
+- **Gmail con contraseña de aplicación (2026-12-26, rama `feat/gmail-basicos`,
+  en develop y staging):** es la forma de conectarlo en los planes básicos
+  (decisión del dueño). En «Agregar canal» hay una tarjeta «Gmail» que pide solo
+  la dirección y esa contraseña; los servidores de Google van completos. Antes
+  de crear la bandeja se prueba la conexión, y si falla dice por qué
+  (`verify_connection` en `POST /inboxes`). Probado en staging contra Google:
+  con una clave inventada dice por qué y no crea nada, y la misma comprobación
+  pasa con la casilla de Gmail que ya estaba. Falta dar de alta una desde el
+  formulario. No está en CTC.
 - **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`)
   y en CTC con la IA apagada (`ce1084aa`), sin llamada real todavía.** El
   director eligió Muse Realtime Voice en vez de Gemini.
@@ -3832,6 +4165,8 @@ nombre o el correo: antes había que recargar.
     `~/backups/alostudio-antes-voz-meta-20261221-1752.dump`; el panel
     anterior quedó en `frontend/.next-antes-voz-meta`. El modelo no está
     guardado en la base: al elegirlo en Instalación queda ahí y manda ese.
+  - **En pausa (dueño, 2026-12-25):** el director no contestó por la clave;
+    no se cuenta como pendiente hasta que lo pida.
   - **Para prenderla en CTC:** la clave, elegir `muse-realtime-voice-1.0`,
     zona horaria y horario, la IA prendida en Llamadas, el texto de llamada
     perdida y, con OK, el enrutamiento de «Llamadas con clientes» y `calls`
@@ -3956,8 +4291,11 @@ nombre o el correo: antes había que recargar.
 - **Agentes en las bandejas de CTC:** resuelto el 2026-11-11. Sofía Costa es
   administradora (chats y publicaciones) y Yamila Gonzalez agente (solo
   chats); las dos están en las 4 bandejas.
-- **Revisiones de Meta de CTC y de Skiev:** los borradores están listos; los
-  envía el dueño. Después, borrar el contenido de prueba en Meta.
+- **Revisiones de Meta de CTC y de Skiev:** al 2026-12-26, la de Skiev está
+  aprobada (2026-11-24) y su Human Agent, en revisión desde el 2026-12-17. La
+  de CTC se rechazó el 2026-11-24: falta el video de cada permiso, y sin eso no
+  le entran mensajes de Instagram ni de Messenger. Después, borrar el contenido
+  de prueba en Meta.
   **CTC (2026-12-04):** la revisión anterior se rechazó entera (faltaba el
   video en cada permiso). El 2026-12-03 se reconectó Instagram por Facebook
   Login con la app de CTC (token renovado) y se empezó a grabar el video,

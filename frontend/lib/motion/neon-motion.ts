@@ -9,7 +9,6 @@ import {
 } from "animejs";
 import {
   useEffect,
-  useState,
   type DependencyList,
   type RefObject,
 } from "react";
@@ -29,28 +28,6 @@ export function prefersReducedMotion(): boolean {
     return false;
   }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/**
- * Reactive hook tracking `(prefers-reduced-motion: reduce)`.
- */
-export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState<boolean>(() => prefersReducedMotion());
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-      return;
-    }
-    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mql.matches);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mql.addEventListener?.("change", onChange);
-    return () => {
-      mql.removeEventListener?.("change", onChange);
-    };
-  }, []);
-
-  return reduced;
 }
 
 /**

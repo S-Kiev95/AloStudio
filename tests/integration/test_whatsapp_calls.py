@@ -32,6 +32,7 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
+from app.domains.conversations.service import wait_for_pending_sends
 from app.domains.inboxes.models import WHATSAPP_PROVIDER_CLOUD, InboxMember
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.users.models import ACCOUNT_USER_ROLE_AGENT, AccountUser
@@ -1282,6 +1283,8 @@ async def test_a_missed_call_says_we_call_back_and_goes_to_the_owner(db_session,
     await process_cloud_webhook(
         db_session, channel=seeded["channel"], inbox=inbox, payload=_terminate("wacid.A")
     )
+    await db_session.commit()
+    await wait_for_pending_sends(db_session)
 
     replies = await _replies(db_session, conversation.id)
     assert [m.content for m in replies] == [t(DEFAULT_LOCALE, "calls.missed.reply")]

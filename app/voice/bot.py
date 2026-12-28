@@ -384,6 +384,8 @@ class _Notes(BaseObserver):
         self.speaking = False
         self.ever_spoke = False
         self.stopped_speaking_at = 0.0
+        # Muse's words come before its voice says them.
+        self.words_at = 0.0
         # The AI's last failure, until it speaks again.
         self.failed_at: float | None = None
         self.connected_at: float | None = None
@@ -411,6 +413,7 @@ class _Notes(BaseObserver):
             self.segments.append({"speaker": speaker, "text": text})
 
     def _add_piece(self, text: str) -> None:
+        self.words_at = time.monotonic()
         if self.segments and self.segments[-1]["speaker"] == "business":
             self.segments[-1]["text"] += text
         else:
@@ -707,7 +710,10 @@ async def start_call(
                 if (
                     not muse
                     or quiet >= FILLER_QUIET_SECONDS
-                    or calls_voice.promised_a_person(notes.lines()[-1:])
+                    or (
+                        notes.stopped_speaking_at >= notes.words_at
+                        and calls_voice.promised_a_person(notes.lines()[-1:])
+                    )
                 ):
                     break
             await asyncio.sleep(0.1)

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { usePublicPlan } from "@/lib/api/billing";
+import { messageFromBody } from "@/lib/api/errors";
 import { usePublicInstallation } from "@/lib/api/installation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { signupError } from "@/lib/auth/signup-error";
@@ -28,6 +29,7 @@ export default function RegistroPage() {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
   // Picked on the landing page. The confirmation link takes it along, and
   // from there straight to its payment.
   const [wanted, setWanted] = useState<string | null>(null);
@@ -97,13 +99,19 @@ export default function RegistroPage() {
     if (!pendingEmail) return;
     setResending(true);
     setResent(false);
+    setResendError(null);
     try {
-      await fetch("/api/auth/resend-confirmation", {
+      const res = await fetch("/api/auth/resend-confirmation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: pendingEmail, plan: plan?.slug }),
       });
-      setResent(true);
+      if (res.ok) {
+        setResent(true);
+      } else {
+        const body = await res.json().catch(() => ({}));
+        setResendError(messageFromBody(body, t("apiErrors.requestFailed")));
+      }
     } finally {
       setResending(false);
     }
@@ -150,6 +158,11 @@ export default function RegistroPage() {
         {resent ? (
           <p className="text-xs text-fg-muted">
             {t("auth.signup.resent")}
+          </p>
+        ) : null}
+        {resendError ? (
+          <p role="alert" className="text-xs text-danger">
+            {resendError}
           </p>
         ) : null}
         <Button

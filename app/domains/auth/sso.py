@@ -58,6 +58,7 @@ from app.domains.users.models import (
     role_name_to_int,
 )
 from app.domains.users.presenters import present_auth_response
+from app.domains.users.service import set_password
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -290,8 +291,14 @@ async def issue_session(
 
     ``mark`` may rewrite the user's sessions given the new one's client
     (the SSO super-admin flag)."""
-    # Devise `trackable` hook, mirroring sign_in.
     now = datetime.now(UTC).replace(tzinfo=None)
+    if user.confirmed_at is None:
+        # Only now is the address proved theirs: the password of whoever
+        # signed up with it doesn't stay.
+        set_password(user, secrets.token_urlsafe(32))
+        user.confirmed_at = now
+
+    # Devise `trackable` hook, mirroring sign_in.
     user.sign_in_count = (user.sign_in_count or 0) + 1
     user.last_sign_in_at = user.current_sign_in_at
     user.current_sign_in_at = now

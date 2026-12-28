@@ -74,10 +74,9 @@ async def twilio_receive(
         process_twilio_webhook,
     )
 
-    # Per-POST signature gate (CH-1). Opt-in via
-    # ``twilio_verify_signature`` (default OFF in code / ON in
-    # .env.example). Resolve the channel first for its ``auth_token``,
-    # then verify HMAC-SHA1 over the external URL + sorted params. Fails
+    # Per-POST signature gate (CH-1), unless ``twilio_verify_signature``
+    # is off. Resolve the channel first for its ``auth_token``, then
+    # verify HMAC-SHA1 over the external URL + sorted params. Fails
     # closed (403) when the channel can't be resolved or the signature
     # doesn't match.
     if get_settings().twilio_verify_signature:

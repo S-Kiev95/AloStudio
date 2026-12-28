@@ -42,6 +42,7 @@ from app.domains.google_calendar.models import (
     GoogleCalendarEvent,
     GoogleCalendarLink,
 )
+from app.domains.users.models import AccountUser
 
 log = logging.getLogger(__name__)
 
@@ -168,10 +169,12 @@ async def _wanted(session: AsyncSession, user_id: int) -> dict[tuple[str, int], 
     now = datetime.now(UTC)
     since, until = now - PAST, now + AHEAD
     base = get_settings().app_base_url.rstrip("/")
+    accounts = select(AccountUser.account_id).where(AccountUser.user_id == user_id)
     appointments = (
         await session.exec(
             select(Appointment).where(
                 Appointment.created_by_id == user_id,
+                col(Appointment.account_id).in_(accounts),
                 col(Appointment.status).not_in(
                     [APPOINTMENT_STATUS_CANCELLED, APPOINTMENT_STATUS_DONE]
                 ),
@@ -184,6 +187,7 @@ async def _wanted(session: AsyncSession, user_id: int) -> dict[tuple[str, int], 
         await session.exec(
             select(CrmActivity).where(
                 CrmActivity.owner_id == user_id,
+                col(CrmActivity.account_id).in_(accounts),
                 col(CrmActivity.done_at).is_(None),
                 col(CrmActivity.due_at).is_not(None),
                 col(CrmActivity.due_at) >= since,

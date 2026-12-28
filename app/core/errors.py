@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 
@@ -34,6 +34,14 @@ class ChatwootHTTPException(HTTPException):
     class lets us keep idiomatic ``raise`` flow in the controllers
     while matching Chatwoot byte-for-byte on the wire.
     """
+
+
+def too_many_requests() -> ChatwootHTTPException:
+    """429: over one of the limits of :mod:`app.core.throttle`."""
+    return ChatwootHTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail={"message": "Too many requests", "code": "too_many_requests"},
+    )
 
 
 # The English messages are the Chatwoot-compatible wording external clients

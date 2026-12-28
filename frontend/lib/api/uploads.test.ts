@@ -2,7 +2,8 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { mimeToFileType, uploadAttachment } from "./uploads";
+import { MAX_IMAGE_BYTES, MAX_VIDEO_BYTES } from "./media";
+import { mimeToFileType, uploadAttachment, uploadInstagramMedia } from "./uploads";
 
 const server = setupServer(
   http.post("*/uploads/blob", () =>
@@ -50,4 +51,15 @@ describe("uploadAttachment", () => {
     });
     await expect(uploadAttachment("1", file)).rejects.toThrow(/No se pudo subir/);
   });
+});
+
+it("says a file is too big before sending it", async () => {
+  const file = (type: string, size: number) =>
+    Object.defineProperty(new File([], "a", { type }), "size", { value: size });
+  await expect(
+    uploadAttachment("1", file("application/pdf", MAX_VIDEO_BYTES + 1)),
+  ).rejects.toThrow("El archivo supera los 200 MB.");
+  await expect(
+    uploadInstagramMedia("1", file("image/png", MAX_IMAGE_BYTES + 1)),
+  ).rejects.toThrow("30 MB");
 });

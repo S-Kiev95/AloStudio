@@ -74,8 +74,8 @@ enabled`). Read = admin OR agent; writes = admin. Link to posts via
 ### Webhook — `/webhooks/instagram`
 `GET` verify handshake (`ig_verify_token`). `POST` receives events:
 DMs (Phase 5e) + `comments` / `mentions` / `story_insights` (this
-extension). Optional `X-Hub-Signature-256` HMAC behind
-`META_VERIFY_WEBHOOK_SIGNATURE`.
+extension). The `X-Hub-Signature-256` HMAC must validate, unless
+`META_VERIFY_WEBHOOK_SIGNATURE=false`.
 
 ---
 
@@ -87,7 +87,7 @@ extension). Optional `X-Hub-Signature-256` HMAC behind
 | `META_INSTAGRAM_APP_ID` / `META_INSTAGRAM_APP_SECRET` | Instagram Login OAuth |
 | `META_OAUTH_REDIRECT_URI` | OAuth callback (must match the Meta app) |
 | `META_GRAPH_API_VERSION` | pinned `v23.0` |
-| `META_VERIFY_WEBHOOK_SIGNATURE` | enforce webhook HMAC (default off) |
+| `META_VERIFY_WEBHOOK_SIGNATURE` | enforce webhook HMAC (default on) |
 | `META_CHECK_PUBLISHING_QUOTA` | pre-publish 24h quota check (default off) |
 
 The per-account Page token + IG id live on the channel row, never in env.

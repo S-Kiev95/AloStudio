@@ -23,7 +23,6 @@ dependencies = [
     "email-validator>=2.2",
     "structlog>=24.4",
     "sentry-sdk>=2.74,<2.75",
-    "orjson>=3.10",
     "tenacity>=9.0",
     "aiosmtplib>=5.1.0",
     "aioimaplib>=2.0.1",
@@ -84,6 +83,8 @@ markers = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# One-off experiments and the script that drew the logos.
+extend-exclude = ["design", "scripts/experimentos"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "N", "SIM", "RUF", "BLE"]
@@ -128,6 +129,8 @@ ignore = [
 # German „ “) is correct there, not a look-alike typo.
 [tool.ruff.lint.per-file-ignores]
 "app/core/i18n/*.py" = ["RUF001"]
+# A migration that already ran stays as it was.
+"alembic/versions/*.py" = ["I001"]
 
 [tool.mypy]
 python_version = "3.12"

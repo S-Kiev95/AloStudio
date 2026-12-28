@@ -160,8 +160,8 @@ describe("PublicationDetailDialog", () => {
     expect(link).toHaveAttribute("href", "https://instagram.com/p/capsula");
 
     // Metrics + "actualizado hace…"
-    expect(screen.getByText((1840).toLocaleString())).toBeInTheDocument();
-    expect(screen.getByText((1210).toLocaleString())).toBeInTheDocument();
+    expect(screen.getByText("1.840")).toBeInTheDocument();
+    expect(screen.getByText("1.210")).toBeInTheDocument();
     expect(screen.getByText("96")).toBeInTheDocument();
     expect(screen.getByText(/actualizado hace/i)).toBeInTheDocument();
 

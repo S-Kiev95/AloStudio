@@ -13,7 +13,7 @@ and adds :func:`chat_completion`, one step of the agent chat
 (``app.domains.agent``) with function calling.
 
 We talk to the REST API over ``httpx`` directly rather than pulling in the
-``openai`` SDK — two endpoints, no streaming. Everything is gated on
+``openai`` SDK — three endpoints, no streaming. Everything is gated on
 ``settings.openai_api_key``: with no key the feature is off and callers
 fall back to ILIKE search.
 """
@@ -157,24 +157,17 @@ async def chat_completion(
     One tool call per step (``parallel_tool_calls: false``) so a write the
     user has to confirm never travels next to another call.
     ``response_format`` (OpenAI's structured outputs) forces the answer's
-    shape.
+    shape; only without ``tools``.
     """
     await _check_budget()
+    if tools:
+        return await _step_with_tools(messages, tools, tool_choice)
     settings = get_settings()
     payload: dict[str, Any] = {
         "model": settings.openai_agent_model,
         "messages": messages,
         "max_completion_tokens": _CHAT_MAX_COMPLETION_TOKENS,
     }
-    if tools:
-        payload["tools"] = tools
-        payload["parallel_tool_calls"] = False
-        if settings.openai_agent_model.startswith("gpt-6"):
-            # Chat Completions refuses tools from this family unless its
-            # reasoning is off.
-            payload["reasoning_effort"] = "none"
-        if tool_choice:
-            payload["tool_choice"] = tool_choice
     if response_format:
         payload["response_format"] = response_format
     try:
@@ -196,6 +189,82 @@ async def chat_completion(
     if not isinstance(message, dict):
         raise LlmError("chat completion returned no message")
     return message
+
+
+async def _step_with_tools(
+    messages: list[dict[str, Any]], tools: list[dict[str, Any]], tool_choice: str | None
+) -> dict[str, Any]:
+    """Through the Responses API. With tools, GPT-5.4 and GPT-6 write a draft
+    (``commentary``) before the answer; Chat Completions joins both and the
+    customer read the same message twice (Luna, 9 of 10 complaints on
+    2026-12-24). Takes and returns Chat Completions' shapes: they are what the
+    agents keep."""
+    settings = get_settings()
+    payload: dict[str, Any] = {
+        "model": settings.openai_agent_model,
+        "input": _input_items(messages),
+        "tools": [{"type": "function", "strict": False, **t["function"]} for t in tools],
+        "parallel_tool_calls": False,
+        "max_output_tokens": _CHAT_MAX_COMPLETION_TOKENS,
+        # This API keeps what it is sent unless told not to.
+        "store": False,
+    }
+    if settings.openai_agent_model.startswith("gpt-6"):
+        # A chat answers right away, and thinking is paid as output.
+        payload["reasoning"] = {"effort": "none"}
+    if tool_choice:
+        payload["tool_choice"] = tool_choice
+    try:
+        async with httpx.AsyncClient(timeout=_CHAT_TIMEOUT) as client:
+            resp = await client.post(
+                f"{settings.openai_base_url.rstrip('/')}/v1/responses",
+                headers=_auth_headers(),
+                json=payload,
+            )
+            if resp.status_code >= 400:
+                raise LlmError(f"chat step failed: HTTP {resp.status_code} {_error_message(resp)}")
+            data = resp.json()
+            _record(settings.openai_agent_model, data)
+            return _as_message(data["output"])
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        raise LlmError(f"chat step failed: {exc}") from exc
+
+
+def _as_message(output: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the model answered and the tools it wants to run. The draft counts
+    only when there is no answer."""
+    draft = answer = ""
+    calls: list[dict[str, Any]] = []
+    for item in output:
+        if item["type"] == "function_call":
+            function = {"name": item["name"], "arguments": item["arguments"]}
+            calls.append({"id": item["call_id"], "type": "function", "function": function})
+        elif item["type"] == "message":
+            text = "".join(part.get("text") or "" for part in item["content"]).strip()
+            if item.get("phase") == "commentary":
+                draft = text or draft
+            else:
+                answer = text or answer
+    return {"content": answer or draft, "tool_calls": calls}
+
+
+def _input_items(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Chat Completions' messages as the Responses API's input."""
+    items: list[dict[str, Any]] = []
+    for m in messages:
+        content = m.get("content") or ""
+        if m["role"] == "tool":
+            result = {"type": "function_call_output", "call_id": m["tool_call_id"]}
+            items.append({**result, "output": content})
+            continue
+        calls = m.get("tool_calls") or []
+        if content:
+            item = {"role": m["role"], "content": content}
+            if m["role"] == "assistant":
+                item["phase"] = "commentary" if calls else "final_answer"
+            items.append(item)
+        items += [{"type": "function_call", "call_id": c["id"], **c["function"]} for c in calls]
+    return items
 
 
 async def _check_budget() -> None:

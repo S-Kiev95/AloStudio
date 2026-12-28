@@ -451,4 +451,4 @@ async def test_help_center_indexes_and_searches_with_the_local_model(
     hits = await portal_embeddings.vector_search(
         db_session, portal_id=portal.id, query="mandar un pdf", model="gemma"
     )
-    assert [a.title for a in hits][0] == "Adjuntar archivos"
+    assert hits[0].title == "Adjuntar archivos"

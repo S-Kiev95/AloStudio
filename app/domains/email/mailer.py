@@ -38,19 +38,16 @@ the whole 20 s timeout, and the reply used to wait for it (audit of
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
-import secrets
 from datetime import UTC, datetime
 from email.message import EmailMessage
 from email.utils import format_datetime, formataddr
 from typing import TYPE_CHECKING, Any, Literal
 
 import aiosmtplib
-from sqlalchemy import event
-from sqlalchemy.orm import Session
 
+from app.core.after_commit import AfterCommit
 from app.domains.conversations.models import (
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
@@ -399,53 +396,14 @@ async def send_email_reply(
 # ---------------------------------------------------------------------------
 # Sending from the worker, after commit
 # ---------------------------------------------------------------------------
-# The same contract as the webhooks (``app.domains.webhooks.listener``): a
-# reply waits for the outermost commit, so the worker finds the message,
-# and is dropped when the transaction, or the savepoint it was raised in,
-# rolls back.
 EMAIL_REPLY_MAX_TRIES = 3
 # Between the tries of a reply the server refused or never answered.
 _RETRY_DEFER_SECONDS = (30, 120)
-_PENDING_KEY = "email_replies_after_commit"
-_in_flight: set[asyncio.Task[None]] = set()
 
 
 def send_email_reply_after_commit(session: AsyncSession, *, message_id: int) -> None:
     """Queue the reply to ``message_id`` for the worker once this commits."""
-    sync = session.sync_session
-    transaction = sync.get_nested_transaction() or sync.get_transaction()
-    sync.info.setdefault(_PENDING_KEY, []).append((transaction, message_id))
-
-
-def _within(transaction: Any, closed: Any) -> bool:
-    while transaction is not None:
-        if transaction is closed:
-            return True
-        transaction = transaction.parent
-    return False
-
-
-@event.listens_for(Session, "after_soft_rollback")
-def _drop_rolled_back_replies(session: Session, previous_transaction: Any) -> None:
-    pending = session.info.get(_PENDING_KEY)
-    if pending:
-        session.info[_PENDING_KEY] = [
-            (tx, message_id)
-            for tx, message_id in pending
-            if not _within(tx, previous_transaction)
-        ]
-
-
-@event.listens_for(Session, "after_commit")
-def _enqueue_committed_replies(session: Session) -> None:
-    pending = session.info.pop(_PENDING_KEY, None)
-    if not pending:
-        return
-    task = asyncio.get_running_loop().create_task(
-        _enqueue_all([message_id for _, message_id in pending])
-    )
-    _in_flight.add(task)
-    task.add_done_callback(_in_flight.discard)
+    _replies.add(session, message_id)
 
 
 async def _enqueue_all(message_ids: list[int]) -> None:
@@ -454,6 +412,10 @@ async def _enqueue_all(message_ids: list[int]) -> None:
             await enqueue_email_reply(message_id)
         except Exception:
             log.exception("email.reply.after_commit_failed message_id=%s", message_id)
+
+
+_replies = AfterCommit("email_replies", _enqueue_all)
+wait_for_pending_email_replies = _replies.wait
 
 
 async def enqueue_email_reply(message_id: int) -> None:
@@ -519,19 +481,6 @@ async def send_email_reply_task(ctx: dict[str, Any], message_id: int) -> dict[st
     return {"message_id": message_id, "outcome": outcome}
 
 
-async def wait_for_pending_email_replies() -> None:
-    """Await the post-commit enqueues still running (tests, shutdown)."""
-    if _in_flight:
-        await asyncio.gather(*list(_in_flight), return_exceptions=True)
-
-
-def fresh_message_id_token() -> str:
-    """A short random token suitable for the local-part of a synthetic
-    Message-ID. Used by tests that need a stable Message-ID without
-    actually persisting a Message row."""
-    return secrets.token_hex(8)
-
-
 __all__ = [
     "EMAIL_REPLY_MAX_TRIES",
     "EmailReplyOutcome",
@@ -540,7 +489,6 @@ __all__ = [
     "build_references",
     "build_subject",
     "enqueue_email_reply",
-    "fresh_message_id_token",
     "send_email_reply",
     "send_email_reply_after_commit",
     "send_email_reply_task",

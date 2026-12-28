@@ -3,6 +3,10 @@
 import { type CSSProperties, useEffect, useRef } from "react";
 import * as THREE from "three";
 
+import { isStarting, useStartTurn } from "@/lib/hooks/use-start-turn";
+import { environmentFrom } from "@/lib/three-environment";
+import { whileCompiling } from "@/lib/webgl";
+
 /**
  * Lanyard — an ID card hanging from a fabric band that visitors can drag,
  * throw and click to flip (React Bits «Lanyard», three.js). The band is a
@@ -325,7 +329,7 @@ const buildBandGeometry = (count: number) => {
   return geometry;
 };
 
-const buildEnvironment = (renderer: THREE.WebGLRenderer) => {
+const buildEnvironment = async (renderer: THREE.WebGLRenderer) => {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0.035, 0.035, 0.04);
   const geometry = new THREE.PlaneGeometry(1, 1);
@@ -352,7 +356,7 @@ const buildEnvironment = (renderer: THREE.WebGLRenderer) => {
   panel(0.5, [0, -7, 1], [16, 6]);
   panel(0.9, [8, 0, -2], [4, 10]);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const target = pmrem.fromScene(scene, 0.035);
+  const target = await environmentFrom(renderer, pmrem, scene, 0.035);
   pmrem.dispose();
   geometry.dispose();
   materials.forEach((material) => material.dispose());
@@ -858,6 +862,7 @@ export function Lanyard({
   style,
 }: LanyardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const started = useStartTurn(containerRef);
   const settingsRef = useRef<Settings | null>(null);
   const applyRef = useRef<(() => void) | null>(null);
 
@@ -891,7 +896,7 @@ export function Lanyard({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return undefined;
+    if (!container || !started) return undefined;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -899,6 +904,8 @@ export function Lanyard({
     } catch {
       return undefined;
     }
+    // Each check waits for the graphics card with the page stopped.
+    renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     const settings = () => settingsRef.current as Settings;
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -911,8 +918,6 @@ export function Lanyard({
 
     const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const scene = new THREE.Scene();
-    const environment = buildEnvironment(renderer);
-    scene.environment = environment.texture;
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 200);
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.6);
     keyLight.position.set(-2.5, 4, 6);
@@ -1021,6 +1026,8 @@ export function Lanyard({
     let time = 0;
     let visible = true;
     let alive = true;
+    let ready = false;
+    let dropped = false;
     let placed = false;
     let hovering = false;
     let press: { x: number; y: number; time: number; point: THREE.Vector3 } | null = null;
@@ -1029,7 +1036,7 @@ export function Lanyard({
       typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const start = () => {
-      if (raf || !visible || !alive) return;
+      if (raf || !visible || !alive || !ready) return;
       sim.calm = 0;
       last = performance.now();
       raf = requestAnimationFrame(tick);
@@ -1247,6 +1254,7 @@ export function Lanyard({
     };
 
     const render = () => {
+      if (!dropped) return;
       cardGroup.position.copy(sim.body.position);
       cardGroup.quaternion.copy(sim.body.quaternion);
       updateBand();
@@ -1283,6 +1291,13 @@ export function Lanyard({
     function tick(now: number) {
       raf = 0;
       if (!alive) return;
+      // The cards on screen swing as one: the first ones ready wait for the rest.
+      if (!dropped && isStarting()) {
+        last = now;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      dropped = true;
       const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last) / 1000));
       last = now;
       time += dt;
@@ -1424,6 +1439,18 @@ export function Lanyard({
 
     applyRef.current = apply;
     resize();
+    // Drawing before the shaders are compiled would freeze the page.
+    let environment: THREE.WebGLRenderTarget;
+    const compiled = buildEnvironment(renderer)
+      .then((target) => {
+        environment = target;
+        scene.environment = target.texture;
+        return whileCompiling(renderer.compileAsync(scene, camera));
+      })
+      .then(() => {
+        ready = alive;
+        start();
+      });
 
     return () => {
       alive = false;
@@ -1438,15 +1465,18 @@ export function Lanyard({
       window.removeEventListener("pointercancel", onPointerUp);
       window.removeEventListener("touchstart", onTouchStart);
       setCursor("");
-      [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach((mesh) => mesh.geometry?.dispose());
-      [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach((material) => material.dispose());
-      [frontTexture, backTexture, strapTexture, grain, weave].forEach((texture) => texture.dispose());
-      environment.dispose();
-      renderer.dispose();
-      renderer.forceContextLoss();
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+      canvas.remove();
+      // Not before: compileAsync breaks if its materials go away halfway.
+      void compiled.then(() => {
+        [bodyMesh, frontMesh, backMesh, ring, clampMesh, eyelet, band].forEach((mesh) => mesh.geometry?.dispose());
+        [frontMaterial, backMaterial, edgeMaterial, metalMaterial, bandMaterial].forEach((material) => material.dispose());
+        [frontTexture, backTexture, strapTexture, grain, weave].forEach((texture) => texture.dispose());
+        environment.dispose();
+        renderer.dispose();
+        renderer.forceContextLoss();
+      });
     };
-  }, []);
+  }, [started]);
 
   return (
     <div ref={containerRef} className={`relative h-full w-full ${className}`.trim()} style={style} />

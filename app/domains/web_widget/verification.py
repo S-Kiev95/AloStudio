@@ -5,10 +5,8 @@ What a visitor types about themselves proves nothing, so it never joins them
 to another contact (``service.save_visitor_details``). The code does: whoever
 reads it owns the address, and gets that contact's chat on any device.
 
-A request is a random ``challenge`` the window keeps, with its email and code
-in Redis for :data:`CODE_SECONDS`. Nothing is written in the database until
-the code comes back right, and no answer tells whether the address was
-already a customer's.
+The code is one of ``app/core/email_code.py``, and no answer tells whether
+the address was already a customer's.
 
 With Google, the window opens a page of ours that goes there and comes back
 to the callback the panel's sign-in uses. That page can't tell which window
@@ -29,9 +27,9 @@ from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.email_code import CODE_SECONDS, new_code
 from app.core.i18n import DEFAULT_LOCALE, t
-from app.core.mail import FONT, mail_page, send_mail_later, system_message
-from app.core.throttle import CODE_SECONDS, allow_widget_code_try
+from app.core.mail import code_mail, send_mail_later
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.contacts.service import (
     ContactInboxBuilder,
@@ -49,10 +47,6 @@ def _redis() -> redis_asyncio.Redis:
     return redis_asyncio.from_url(get_settings().redis_url, decode_responses=True)
 
 
-def _key(challenge: str) -> str:
-    return f"web_chat:code:{challenge}"
-
-
 def _mailable(business: str) -> str:
     """The business's name for a mail anybody can have sent to anybody: one
     line, short, and without an address a mail program would make a link."""
@@ -68,90 +62,39 @@ def _ink_on(color: str) -> str:
     return "#ffffff" if 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 3 else "#15171c"
 
 
-def _code_html(
-    *, business: str, color: str, title: str, code: str, where: str, note: str, locale: str
-) -> str:
-    """The mail: AloStudio's night blue, with the business's name and color
-    so they recognize it, and the code in slots like the ones of the chat.
-    Copied, the numbers come with spaces between them; the chat drops those."""
-    slot = (
-        "height:58px;border:1px solid #3a58b8;border-radius:12px;color:#ffffff;"
-        f"font-size:28px;line-height:58px;font-weight:700;{FONT}"
-    )
-    slots = '<td width="6" style="font-size:0;line-height:0;">&nbsp;</td>'.join(
-        f'<td width="16%" align="center" bgcolor="#16255a" style="{slot}">{number}</td>'
-        for number in code
-    )
-    night = f"""\
+def _mail_top(business: str, color: str) -> str:
+    """The business's name and color, so they recognize whose mail it is."""
+    return f"""\
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
 <td width="36" height="36" align="center" bgcolor="{color}" style="width:36px;height:36px;\
 border-radius:11px;color:{_ink_on(color)};font-size:18px;line-height:36px;font-weight:700;">\
 {escape(business[:1].upper())}</td>
 <td style="padding-left:12px;color:#ffffff;font-size:16px;line-height:1.3;font-weight:600;">\
 {escape(business)}</td>
-</tr></table>
-<div style="padding:26px 0 18px;color:#ffffff;font-size:22px;line-height:1.3;font-weight:700;">\
-{escape(title)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="ltr" \
-style="table-layout:fixed;border-collapse:separate;"><tr>{slots}</tr></table>"""
-    day = f"""\
-<tr><td style="padding:24px 24px 0;color:#0c1124;font-size:16px;line-height:1.5;font-weight:600;">\
-{escape(where)}</td></tr>
-<tr><td style="padding:6px 24px 28px;color:#5f6987;font-size:14px;line-height:1.55;">\
-{escape(note)}</td></tr>"""
-    return mail_page(locale, night=night, day=day)
+</tr></table>"""
 
 
 async def send_code(
     email: str, *, inbox_id: int, business: str, color: str, locale: str
 ) -> str:
     """Mail a code to ``email``; the challenge to answer it with."""
-    challenge = secrets.token_urlsafe(24)
-    code = f"{secrets.randbelow(1_000_000):06d}"
-    async with _redis() as r:
-        await r.set(
-            _key(challenge),
-            json.dumps({"inbox_id": inbox_id, "email": email, "code": code}),
-            ex=CODE_SECONDS,
-        )
+    challenge, code = await new_code(email, inbox_id=inbox_id)
     business = _mailable(business)
-    title = t(locale, "web_chat.code.title")
-    where = t(locale, "web_chat.code.where")
-    note = t(locale, "web_chat.code.note", minutes=str(CODE_SECONDS // 60))
     send_mail_later(
-        system_message(
+        code_mail(
+            locale,
             to=email,
             subject=t(locale, "web_chat.code.subject", code=code, business=business),
-            body=f"{business}\n\n{title}\n{code}\n\n{where}\n{note}\n",
-            html=_code_html(
-                business=business,
-                color=color,
-                title=title,
-                code=code,
-                where=where,
-                note=note,
-                locale=locale,
-            ),
+            title=t(locale, "web_chat.code.title"),
+            code=code,
+            where=t(locale, "web_chat.code.where"),
+            note=t(locale, "web_chat.code.note", minutes=str(CODE_SECONDS // 60)),
+            sender=business,
+            top=_mail_top(business, color),
         ),
         context="web_chat.code",
     )
     return challenge
-
-
-async def email_proved(challenge: str, code: str, *, inbox_id: int) -> str | None:
-    """The address whose code this is, once. None when it is wrong, expired,
-    used, or was tried too many times: the visitor isn't told which."""
-    async with _redis() as r:
-        stored = await r.get(_key(challenge))
-        if stored is None or not await allow_widget_code_try(challenge):
-            return None
-        asked = json.loads(stored)
-        if asked["inbox_id"] != inbox_id or not secrets.compare_digest(
-            asked["code"].encode(), code.encode()
-        ):
-            return None
-        # Two requests at once with the right code: only one deletes it.
-        return asked["email"] if await r.delete(_key(challenge)) else None
 
 
 # How long the page back from Google has to give it to the window.
@@ -343,7 +286,6 @@ async def verified_session(
 
 
 __all__ = [
-    "email_proved",
     "google_flow",
     "google_proof",
     "google_proved",

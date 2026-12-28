@@ -828,11 +828,12 @@ async def reprocess(session: AsyncSession, document: KnowledgeDocument) -> None:
 # ---------------------------------------------------------------------------
 # Reading (the worker)
 # ---------------------------------------------------------------------------
-async def _download(stored_url: str) -> bytes:
+async def _download(stored_url: str, *, account_id: int) -> bytes:
+    from app.core.outbound import guarded_client
     from app.core.storage import signed_read_url
 
-    async with httpx.AsyncClient(timeout=120) as client:
-        resp = await client.get(signed_read_url(stored_url))
+    async with guarded_client(timeout=120) as client:
+        resp = await client.get(signed_read_url(stored_url, account_id=account_id))
         resp.raise_for_status()
     return resp.content
 
@@ -928,7 +929,7 @@ async def process_document(session: AsyncSession, document_id: int, *, hear: Hea
     await session.commit()
     note = None
     try:
-        data = await _download(document.file_url)
+        data = await _download(document.file_url, account_id=document.account_id)
         if hear is None:
             found = await run_in_threadpool(extract.sections, data, document.filename)
         else:
