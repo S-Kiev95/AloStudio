@@ -4171,9 +4171,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     las 95 pruebas de integración del correo y las 190 unitarias. Falta verlo en
     un Outlook real, que es el que manda identificadores largos: hasta hoy, en
     staging ningún cliente respondió un correo.
-- **Tres fallas del correo (2026-12-28, rama `fix/correo-tres-fallas`, sin
-  migración; falta subirla a develop):** se vieron al arreglar los hilos y venían
-  de antes.
+- **Tres fallas del correo (en develop desde el 2026-12-28, sin migración; falta
+  staging):** se vieron al arreglar los hilos y venían de antes.
   - **El aviso en vivo:** la respuesta de un cliente a una conversación que ya
     existía se guardaba sin avisar: no salía el cartel y tardaba hasta 15
     segundos en verse. La conversación llegaba a medio cargar y el aviso fallaba
