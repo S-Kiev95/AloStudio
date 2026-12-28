@@ -141,8 +141,9 @@ def _mock_upload(video_id: str = "VID1"):
 
 
 @respx.mock
-async def test_connect_through_the_callback(client, db_session, google_config):
+async def test_connect_through_the_callback(client, db_session, google_config, signed_in):
     owner = await _seed(db_session, "-cb")
+    await signed_in(client, owner.user)
     url = connections.start_connection(owner.account.id, "youtube")
     query = parse_qs(urlparse(url).query)
     assert url.startswith("https://accounts.google.com/o/oauth2/v2/auth")
@@ -194,8 +195,9 @@ async def test_connect_through_the_callback(client, db_session, google_config):
 
 
 @respx.mock
-async def test_connecting_an_account_without_a_channel_says_so(client, db_session, google_config):
+async def test_connecting_an_account_without_a_channel_says_so(client, db_session, google_config, signed_in):
     owner = await _seed(db_session, "-nochan")
+    await signed_in(client, owner.user)
     respx.post(TOKEN).mock(
         return_value=httpx.Response(
             200, json={"access_token": "T", "expires_in": 3599, "refresh_token": "R"}

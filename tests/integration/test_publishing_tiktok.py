@@ -144,8 +144,9 @@ async def _target(db_session, account, channel, *, media, settings=CHOICES, cont
 
 
 @respx.mock
-async def test_connect_through_the_callback(client, db_session, tiktok_config):
+async def test_connect_through_the_callback(client, db_session, tiktok_config, signed_in):
     owner = await _seed(db_session, "-cb")
+    await signed_in(client, owner.user)
     url = connections.start_connection(owner.account.id, "tiktok")
     query = parse_qs(urlparse(url).query)
     assert url.startswith("https://www.tiktok.com/v2/auth/authorize/")

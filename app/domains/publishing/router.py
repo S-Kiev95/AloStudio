@@ -24,9 +24,9 @@ Route map:
 A publication without a date (or due now) is claimed and enqueued right
 away; a future one waits for the scheduler tick.
 
-``GET /api/v1/publishing/oauth/callback`` (no session: the signed ``state``
-carries the account) is where networks send the browser back after the
-owner authorizes an account.
+``GET /api/v1/publishing/oauth/callback`` (the signed ``state`` carries the
+account; the session is the browser's, by its cookies) is where networks send
+the browser back after the owner authorizes an account.
 """
 
 from __future__ import annotations
@@ -35,14 +35,20 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Path, Query, status
+from fastapi import APIRouter, Depends, Path, Query, Request, status
 from fastapi.responses import RedirectResponse, Response
 from pydantic import BaseModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import get_session
-from app.core.deps import AccountContext, account_context, require_admin
+from app.core.deps import (
+    SIGN_IN_FIRST,
+    AccountContext,
+    account_context,
+    require_admin,
+    signed_in_as_admin,
+)
 from app.core.errors import ChatwootHTTPException
 from app.core.oauth_state import verify_oauth_state
 from app.domains.billing.service import plan_allows_network, plan_upgrade_required
@@ -701,6 +707,7 @@ def _back_to_publications(account_id: int, **params: str) -> RedirectResponse:
 
 @callback_router.get("/api/v1/publishing/oauth/callback")
 async def publishing_oauth_callback(
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
     code: Annotated[str | None, Query()] = None,
     state: Annotated[str | None, Query()] = None,
@@ -721,6 +728,8 @@ async def publishing_oauth_callback(
             detail={"error": "missing or invalid oauth state"},
         )
     account_id: int = payload["account_id"]
+    if not await signed_in_as_admin(request, session, account_id):
+        return _back_to_publications(account_id, connect_error=SIGN_IN_FIRST)
     if error or not code:
         return _back_to_publications(
             account_id,

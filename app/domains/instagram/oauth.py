@@ -312,6 +312,7 @@ async def list_pages(*, user_token: str) -> PagesResult:
                 f"{_base()}/me/accounts",
                 params={
                     "fields": "id,name,access_token,instagram_business_account",
+                    "limit": 100,
                     "access_token": user_token,
                 },
             )
