@@ -46,15 +46,15 @@ async def test_the_service_embeds_with_the_prefixed_text():
         return [[1.0, 0.0] for _ in texts]
 
     app = create_app(lambda: encoder)
-    async with LifespanManager(app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            health = await client.get("/health")
-            resp = await client.post(
-                "/embed",
-                json={"task": "classification", "inputs": [{"text": "hola"}]},
-            )
+    async with (
+        LifespanManager(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
+    ):
+        health = await client.get("/health")
+        resp = await client.post(
+            "/embed",
+            json={"task": "classification", "inputs": [{"text": "hola"}]},
+        )
     assert health.json()["ok"] is True
     assert resp.status_code == 200
     assert resp.json()["vectors"] == [[1.0, 0.0]]
@@ -63,14 +63,12 @@ async def test_the_service_embeds_with_the_prefixed_text():
 
 async def test_the_service_refuses_an_unknown_task_or_an_empty_batch():
     app = create_app(lambda: lambda texts: [[0.0] for _ in texts])
-    async with LifespanManager(app):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
-            unknown = await client.post(
-                "/embed", json={"task": "chat", "inputs": [{"text": "x"}]}
-            )
-            empty = await client.post("/embed", json={"task": "query", "inputs": []})
+    async with (
+        LifespanManager(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
+    ):
+        unknown = await client.post("/embed", json={"task": "chat", "inputs": [{"text": "x"}]})
+        empty = await client.post("/embed", json={"task": "query", "inputs": []})
     assert unknown.status_code == 422
     assert empty.status_code == 422
 
