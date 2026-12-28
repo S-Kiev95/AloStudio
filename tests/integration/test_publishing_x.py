@@ -115,7 +115,7 @@ def test_counts_like_x():
 
 @respx.mock
 async def test_connect_through_the_callback(client, db_session, x_config):
-    owner, _h = await _seed(db_session, "-xc")
+    owner, h = await _seed(db_session, "-xc")
     url = connections.start_connection(owner.account.id, "x")
     assert url.startswith("https://x.com/i/oauth2/authorize?")
     query = parse_qs(urlparse(url).query)
@@ -136,6 +136,7 @@ async def test_connect_through_the_callback(client, db_session, x_config):
     r = await client.get(
         "/api/v1/publishing/oauth/callback",
         params={"code": "CODE", "state": query["state"][0]},
+        headers=h,
     )
     assert r.status_code == 303, r.text
     assert "connected=x" in r.headers["location"]

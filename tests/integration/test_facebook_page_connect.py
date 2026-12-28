@@ -103,11 +103,11 @@ def _state(client_account: int) -> str:
 
 @respx.mock
 async def test_one_page_connects_and_reconnecting_keeps_the_inbox(client, db_session, meta_config):
-    owner, _h = await _seed(db_session, "-one")
+    owner, h = await _seed(db_session, "-one")
     subscribe = _mock_meta({"id": "111", "name": "Instituto", "access_token": "PAGE"})
     state = _state(owner.account.id)
 
-    r = await client.get(CALLBACK, params={"code": "C", "state": state})
+    r = await client.get(CALLBACK, params={"code": "C", "state": state}, headers=h)
 
     assert r.status_code == 303
     page = (await db_session.exec(select(FacebookPage).where(FacebookPage.page_id == "111"))).one()
@@ -118,7 +118,7 @@ async def test_one_page_connects_and_reconnecting_keeps_the_inbox(client, db_ses
     assert subscribe.call_count == 1
 
     _mock_meta({"id": "111", "name": "Instituto", "access_token": "PAGE2"})
-    r = await client.get(CALLBACK, params={"code": "C", "state": state})
+    r = await client.get(CALLBACK, params={"code": "C", "state": state}, headers=h)
     assert r.headers["location"].endswith(f"/inboxes/{inbox.id}")
     await db_session.refresh(page)
     assert page.page_access_token == "PAGE2"
@@ -132,7 +132,7 @@ async def test_several_pages_wait_for_the_choice_without_showing_tokens(client, 
         {"id": "222", "name": "Alianza", "access_token": "PAGE2"},
     )
 
-    r = await client.get(CALLBACK, params={"code": "C", "state": _state(owner.account.id)})
+    r = await client.get(CALLBACK, params={"code": "C", "state": _state(owner.account.id)}, headers=h)
 
     assert r.status_code == 303
     location = urlparse(r.headers["location"])
@@ -158,12 +158,12 @@ async def test_several_pages_wait_for_the_choice_without_showing_tokens(client, 
 
 @respx.mock
 async def test_a_page_of_another_account_is_refused(client, db_session, meta_config):
-    first, _h = await _seed(db_session, "-a")
-    second, _h = await _seed(db_session, "-b")
+    first, first_h = await _seed(db_session, "-a")
+    second, second_h = await _seed(db_session, "-b")
     _mock_meta({"id": "331", "name": "Instituto", "access_token": "PAGE"})
-    await client.get(CALLBACK, params={"code": "C", "state": _state(first.account.id)})
+    await client.get(CALLBACK, params={"code": "C", "state": _state(first.account.id)}, headers=first_h)
 
-    r = await client.get(CALLBACK, params={"code": "C", "state": _state(second.account.id)})
+    r = await client.get(CALLBACK, params={"code": "C", "state": _state(second.account.id)}, headers=second_h)
 
     assert "fb_error" in r.headers["location"]
     page = (await db_session.exec(select(FacebookPage).where(FacebookPage.page_id == "331"))).one()
@@ -171,9 +171,9 @@ async def test_a_page_of_another_account_is_refused(client, db_session, meta_con
 
 
 async def test_a_cancelled_login_goes_back_to_the_form(client, db_session, meta_config):
-    owner, _h = await _seed(db_session, "-no")
+    owner, h = await _seed(db_session, "-no")
     state = _state(owner.account.id)
-    r = await client.get(CALLBACK, params={"error": "access_denied", "state": state})
+    r = await client.get(CALLBACK, params={"error": "access_denied", "state": state}, headers=h)
     assert r.status_code == 303
     assert "/settings/inboxes/new/facebook?fb_error=" in r.headers["location"]
 
@@ -191,7 +191,7 @@ async def test_a_business_configuration_connects_with_the_system_user_token(
 ):
     """With META_PAGES_CONFIG_ID the dialog asks for that configuration and
     the code's token (the business's, which doesn't expire) is used as is."""
-    owner, _h = await _seed(db_session, "-biz")
+    owner, h = await _seed(db_session, "-biz")
     meta_config.meta_pages_config_id = "CFG-PAGES"
     try:
         url = connect_service.start_page_oauth(owner.account.id)
@@ -199,7 +199,7 @@ async def test_a_business_configuration_connects_with_the_system_user_token(
         assert query["config_id"] == ["CFG-PAGES"]
         assert "scope" not in query
         _mock_meta({"id": "331", "name": "Negocio", "access_token": "PAGE"})
-        r = await client.get(CALLBACK, params={"code": "C", "state": query["state"][0]})
+        r = await client.get(CALLBACK, params={"code": "C", "state": query["state"][0]}, headers=h)
     finally:
         meta_config.meta_pages_config_id = ""
     assert r.status_code == 303

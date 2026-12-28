@@ -15,13 +15,13 @@ import logging
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Path, Query, Response, status
+from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.db import get_session
-from app.core.deps import AccountContext, require_admin
+from app.core.deps import SIGN_IN_FIRST, AccountContext, require_admin, signed_in_as_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.crm import meta_catalog as crm_catalog
 from app.domains.crm import meta_catalog_connect as catalog_connect
@@ -192,6 +192,7 @@ async def _catalog_callback(
 
 @callback_router.get("/api/v1/instagram/oauth/callback")
 async def oauth_callback(
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
     code: Annotated[str | None, Query()] = None,
     state: Annotated[str | None, Query()] = None,
@@ -221,6 +222,8 @@ async def oauth_callback(
             status_code=400,
             detail={"error": "missing or invalid oauth state"},
         )
+    if not await signed_in_as_admin(request, session, account_id):
+        return _back_to_dashboard(account_id, ig_error=SIGN_IN_FIRST)
     if flow == facebook_connect.FLOW:
         return await _facebook_page_callback(
             session, account_id=account_id, code=code, state=state, error=error

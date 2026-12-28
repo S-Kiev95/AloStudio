@@ -128,7 +128,7 @@ async def test_one_catalogue_connects_right_away(client, db_session, meta_config
         {"id": "9", "name": "CTC Salto", "owned_product_catalogs": _catalogs(("555", "Cursos CTC"))}
     )
 
-    r = await client.get(CALLBACK, params={"code": "C", "state": _state(account.id)})
+    r = await client.get(CALLBACK, params={"code": "C", "state": _state(account.id)}, headers=headers)
 
     assert r.status_code == 303
     assert r.headers["location"] == f"{BASE_URL}/accounts/{account.id}/products?catalog=connected"
@@ -164,7 +164,7 @@ async def test_several_catalogues_wait_for_the_choice_without_showing_the_token(
         },
     )
 
-    r = await client.get(CALLBACK, params={"code": "C", "state": _state(account.id)})
+    r = await client.get(CALLBACK, params={"code": "C", "state": _state(account.id)}, headers=headers)
 
     location = urlparse(r.headers["location"])
     assert location.path == f"/accounts/{account.id}/products"
@@ -196,15 +196,15 @@ async def test_several_catalogues_wait_for_the_choice_without_showing_the_token(
 async def test_cancelling_or_having_no_catalogue_comes_back_with_a_code(
     client, db_session, meta_config
 ):
-    account, _ = await _seed(db_session, "-none")
+    account, headers = await _seed(db_session, "-none")
     respx.route(host="test").pass_through()
     state = _state(account.id)
 
-    r = await client.get(CALLBACK, params={"error": "access_denied", "state": state})
+    r = await client.get(CALLBACK, params={"error": "access_denied", "state": state}, headers=headers)
     assert r.headers["location"].endswith("/products?catalog_error=cancelled")
 
     _mock_meta({"id": "9", "name": "Sin catálogos"})
-    r = await client.get(CALLBACK, params={"code": "C", "state": state})
+    r = await client.get(CALLBACK, params={"code": "C", "state": state}, headers=headers)
     assert r.headers["location"].endswith("/products?catalog_error=no_catalogs")
 
 
@@ -224,13 +224,13 @@ async def test_without_the_meta_app_the_button_is_not_offered(client, db_session
 async def test_without_debug_token_the_expiry_comes_from_the_exchange(
     client, db_session, meta_config
 ):
-    account, _ = await _seed(db_session, "-nodebug")
+    account, headers = await _seed(db_session, "-nodebug")
     respx.route(host="test").pass_through()
     _mock_meta(
         {"id": "9", "name": "CTC Salto", "owned_product_catalogs": _catalogs(("555", "Cursos"))},
         debug=httpx.Response(400, json={"error": {"code": 100, "message": "nope"}}),
     )
-    await client.get(CALLBACK, params={"code": "C", "state": _state(account.id)})
+    await client.get(CALLBACK, params={"code": "C", "state": _state(account.id)}, headers=headers)
     hook = await meta_catalog.get_link(db_session, account.id)
     assert hook is not None
     expires_at = hook.settings["login"]["expires_at"]
@@ -245,7 +245,7 @@ async def test_a_business_configuration_gets_a_token_that_does_not_expire(
     """With META_CATALOG_CONFIG_ID the login hands over the business's
     system-user token: no long-lived exchange, catalogues of that business
     only, and nothing to expire."""
-    account, _ = await _seed(db_session, "-biz")
+    account, headers = await _seed(db_session, "-biz")
     respx.route(host="test").pass_through()
     meta_config.meta_catalog_config_id = "CFG-CAT"
     try:
@@ -271,7 +271,7 @@ async def test_a_business_configuration_gets_a_token_that_does_not_expire(
         respx.get(url__regex=rf"{GRAPH}/555(\?|$)").mock(
             return_value=httpx.Response(200, json={"id": "555", "name": "Cursos"})
         )
-        r = await client.get(CALLBACK, params={"code": "C", "state": query["state"][0]})
+        r = await client.get(CALLBACK, params={"code": "C", "state": query["state"][0]}, headers=headers)
     finally:
         meta_config.meta_catalog_config_id = ""
 
