@@ -49,6 +49,25 @@ async def _reset_broadcaster_per_test() -> AsyncIterator[None]:
 
 
 @pytest.fixture
+async def fresh_counts() -> AsyncIterator[None]:
+    """Forgets what was counted against people (``app/core/throttle.py``).
+    Redis keeps it up to an hour: a second run would start over the limit."""
+    from app.core import throttle
+
+    redis = throttle._redis()
+
+    async def forget() -> None:
+        for kind in ("login", "mail"):
+            keys = [key async for key in redis.scan_iter(f"throttle:{kind}:*")]
+            if keys:
+                await redis.delete(*keys)
+
+    await forget()
+    yield
+    await forget()
+
+
+@pytest.fixture
 def no_arq_queue(monkeypatch):
     """No worker queue reachable, which the inline fallbacks under test
     assume (``enqueue_delivery`` delivers in place when ``create_pool``

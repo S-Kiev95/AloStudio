@@ -20,6 +20,17 @@ MESSAGES: dict[str, str] = {
         "Der Link läuft in 6 Stunden ab. Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren:\n"
         "dein Passwort bleibt gleich."
     ),
+    "email_change.subject": "{code} ist dein Code, um deine E-Mail bei AloStudio zu ändern",
+    "email_change.title": "Code zum Bestätigen deiner neuen E-Mail",
+    "email_change.where": "Gib ihn unter „Mein Profil“ ein, wo du die Änderung angefordert hast.",
+    "email_change.note": "Er läuft in {minutes} Minuten ab. Wenn du ihn nicht angefordert hast, kannst du diese E-Mail ignorieren: Es ändert sich nichts.",
+    "email_changed.subject": "Die E-Mail deines AloStudio-Kontos wurde geändert",
+    "email_changed.action": "Zu AloStudio",
+    "email_changed.body": (
+        "Du meldest dich jetzt mit {email} an. Mit dieser Adresse geht es nicht mehr.\n\n"
+        "    {link}\n\n"
+        "Wenn du das nicht warst, sag der Person Bescheid, die das Konto deiner Firma verwaltet."
+    ),
     "invite.subject": "Du wurdest zu {account} bei AloStudio eingeladen",
     "invite.action": "Einladung annehmen",
     "invite.body": (

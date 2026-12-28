@@ -34,7 +34,7 @@ from app.domains.auth.confirmation import (
 from app.domains.users.models import User
 from app.main import app
 
-pytestmark = pytest.mark.integration
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("fresh_counts")]
 
 
 @pytest.fixture(autouse=True)

@@ -141,6 +141,17 @@ def _on_night(text: str) -> str:
     )
 
 
+def _our_top() -> str:
+    """The icon and the name, as our mails start."""
+    icon = f"{get_settings().app_base_url.rstrip('/')}/brand/alostudio-icon-192.png"
+    return f"""\
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td width="40" height="40" bgcolor="#070b1c" style="width:40px;height:40px;border-radius:12px;">\
+<img src="{escape(icon)}" width="40" height="40" alt="" style="display:block;border:0;border-radius:12px;"></td>
+<td style="padding-left:12px;color:#ffffff;font-size:17px;line-height:1.3;font-weight:600;">AloStudio</td>
+</tr></table>"""
+
+
 def action_mail(
     locale: str,
     *,
@@ -158,17 +169,12 @@ def action_mail(
     designed one."""
     paragraphs = [p.strip() for p in (shown or body).split("\n\n")]
     at = paragraphs.index(link)
-    icon = f"{get_settings().app_base_url.rstrip('/')}/brand/alostudio-icon-192.png"
     before = "".join(
         f'<div style="padding:10px 0 0;color:#d5ddf7;font-size:15px;line-height:1.55;">{_on_night(p)}</div>'
         for p in (t(locale, "mail.greeting", name=name), *paragraphs[:at])
     )
     night = f"""\
-<table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td width="40" height="40" bgcolor="#070b1c" style="width:40px;height:40px;border-radius:12px;">\
-<img src="{escape(icon)}" width="40" height="40" alt="" style="display:block;border:0;border-radius:12px;"></td>
-<td style="padding-left:12px;color:#ffffff;font-size:17px;line-height:1.3;font-weight:600;">AloStudio</td>
-</tr></table>
+{_our_top()}
 <div style="padding:26px 0 4px;color:#ffffff;font-size:22px;line-height:1.3;font-weight:700;">\
 {_on_night(subject)}</div>
 {before}
@@ -195,9 +201,51 @@ font-size:16px;line-height:1.2;font-weight:700;text-decoration:none;{FONT}">{esc
     )
 
 
+def code_mail(
+    locale: str,
+    *,
+    to: str,
+    subject: str,
+    title: str,
+    code: str,
+    where: str,
+    note: str,
+    sender: str = "AloStudio",
+    top: str | None = None,
+) -> EmailMessage:
+    """A mail with a code, in slots like the ones of the screen that asks for
+    it. Copied, the numbers come with spaces between them; the screen drops
+    those. ``sender`` and ``top``: whose mail it is, when it isn't ours."""
+    slot = (
+        "height:58px;border:1px solid #3a58b8;border-radius:12px;color:#ffffff;"
+        f"font-size:28px;line-height:58px;font-weight:700;{FONT}"
+    )
+    slots = '<td width="6" style="font-size:0;line-height:0;">&nbsp;</td>'.join(
+        f'<td width="16%" align="center" bgcolor="#16255a" style="{slot}">{number}</td>'
+        for number in code
+    )
+    night = f"""\
+{top or _our_top()}
+<div style="padding:26px 0 18px;color:#ffffff;font-size:22px;line-height:1.3;font-weight:700;">\
+{escape(title)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="ltr" \
+style="table-layout:fixed;border-collapse:separate;"><tr>{slots}</tr></table>"""
+    day = f"""\
+<tr><td style="padding:24px 24px 0;color:#0c1124;font-size:16px;line-height:1.5;font-weight:600;">\
+{escape(where)}</td></tr>
+<tr><td style="padding:6px 24px 28px;color:#5f6987;font-size:14px;line-height:1.55;">\
+{escape(note)}</td></tr>"""
+    return system_message(
+        to=to,
+        subject=subject,
+        body=f"{sender}\n\n{title}\n{code}\n\n{where}\n{note}\n",
+        html=mail_page(locale, night=night, day=day),
+    )
+
+
 __all__ = [
-    "FONT",
     "action_mail",
+    "code_mail",
     "mail_page",
     "send_mail",
     "send_mail_later",

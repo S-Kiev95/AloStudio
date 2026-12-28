@@ -20,6 +20,17 @@ MESSAGES: dict[str, str] = {
         "O link vence em 6 horas. Se você não pediu, pode ignorar este email:\n"
         "sua senha não muda."
     ),
+    "email_change.subject": "{code} é o seu código para mudar o email do AloStudio",
+    "email_change.title": "Código para confirmar seu novo email",
+    "email_change.where": "Digite-o em Meu perfil, onde você pediu a mudança.",
+    "email_change.note": "Expira em {minutes} minutos. Se você não o pediu, pode ignorar este email: nada muda.",
+    "email_changed.subject": "O email da sua conta do AloStudio mudou",
+    "email_changed.action": "Ir para o AloStudio",
+    "email_changed.body": (
+        "Agora você entra com {email}. Este endereço não serve mais para entrar.\n\n"
+        "    {link}\n\n"
+        "Se não foi você, avise quem administra a conta da sua empresa."
+    ),
     "invite.subject": "Você foi convidado para {account} no AloStudio",
     "invite.action": "Aceitar o convite",
     "invite.body": (

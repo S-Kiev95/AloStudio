@@ -3,11 +3,10 @@ import type { Strings } from "../types";
 
 export const settingsSecurity: Strings<typeof es> = {
   fillAll: "Fill in all three fields.",
-  min8: "The new password must be at least 8 characters long.",
   mismatch: "The confirmation doesn't match the new password.",
   changeFailed: "Couldn't change the password.",
   changePassword: "Change password",
-  updated: "Your password was updated.",
+  updated: "Your password was updated. On other devices, you'll have to sign in again.",
   current: "Current password",
   new: "New password",
   min8Short: "At least 8 characters.",

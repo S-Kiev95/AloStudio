@@ -56,6 +56,7 @@ from app.domains.users.models import (
     AccountUser,
     User,
 )
+from app.domains.users.service import set_password
 from app.mcp.models import MCPToken
 
 log = logging.getLogger(__name__)
@@ -115,6 +116,10 @@ async def invite_agent(
         ).first()
         if au is not None:
             raise AgentAlreadyInAccount()
+        if user.confirmed_at is None:
+            # Nobody proved the address yet: whoever signed up with it doesn't
+            # come into this account with their password.
+            set_password(user, secrets.token_urlsafe(32))
     else:
         # New user — random initial password (overwritten via reset).
         random_password = f"1!aA{secrets.token_urlsafe(12)}"
