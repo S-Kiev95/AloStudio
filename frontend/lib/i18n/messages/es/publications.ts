@@ -218,6 +218,7 @@ export const publications = {
     setNamePlaceholder: "Ej: Lanzamiento semanal",
     saveSet: "Guardar set",
     noActiveChannels: "No hay canales activos disponibles. Conectá o reconectá un canal en el calendario.",
+    charCount: "{count} caracteres",
     text: "Texto",
     signature: "Firma",
     availableSignatures: "Firmas disponibles",

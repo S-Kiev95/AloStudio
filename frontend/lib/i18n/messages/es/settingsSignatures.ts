@@ -14,6 +14,7 @@ export const settingsSignatures = {
   setAuto: "Hacer automática",
   edit: "Editar firma",
   delete: "Borrar firma",
+  deleteConfirm: "¿Borrar esta firma?",
   text: "Texto de la firma",
   textPlaceholder: "Ej: Consultanos por mensaje directo o en nuestra web.",
   autoQuestion: "¿Agregar sola a cada publicación nueva?",

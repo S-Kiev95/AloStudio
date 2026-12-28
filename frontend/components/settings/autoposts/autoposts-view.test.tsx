@@ -10,6 +10,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 
 import { ROLE_ADMINISTRATOR, ROLE_AGENT } from "@/lib/api/account";
@@ -252,6 +253,10 @@ describe("AutopostsView", () => {
     const deleteButtons = screen.getAllByRole("button", {
       name: "Borrar auto post",
     });
+    const ask = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
+    fireEvent.click(deleteButtons[0]);
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    expect(deletedId).toBeNull();
     fireEvent.click(deleteButtons[0]);
 
     await waitFor(() => {

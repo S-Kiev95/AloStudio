@@ -20,6 +20,7 @@ import {
 import { textLength } from "@/components/publications/network-rules";
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,6 +59,7 @@ function kindLabel(t: Translate, kind: { kind: string; label: string }): string 
 export function PlugsView({ accountId }: { accountId: string }) {
   const intlTag = useIntlTag();
   const t = useT();
+  const confirm = useConfirm();
   const isAdmin = useIsAccountAdmin(accountId);
   const catalogQuery = usePublicationPlugsCatalog(accountId);
   const channelsQuery = usePublicationChannels(accountId);
@@ -307,6 +309,7 @@ export function PlugsView({ accountId }: { accountId: string }) {
   }
 
   async function handleDelete(plug: Plug) {
+    if (!(await confirm(t("settingsPlugs.deleteConfirm")))) return;
     setPageError(null);
     try {
       await deleteMutation.mutateAsync(plug.id);

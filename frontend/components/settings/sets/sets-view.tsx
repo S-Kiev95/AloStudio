@@ -10,6 +10,7 @@ import {
 import { PublicationEditorDialog } from "@/components/publications/publication-editor-dialog";
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { useIsAccountAdmin } from "@/lib/api/profile";
 import {
@@ -32,6 +33,7 @@ function formatSetDate(iso: string | null, intlTag: string): string {
 export function SetsView({ accountId }: { accountId: string }) {
   const intlTag = useIntlTag();
   const t = useT();
+  const confirm = useConfirm();
   const isAdmin = useIsAccountAdmin(accountId);
   const setsQuery = usePublicationSets(accountId);
   const channelsQuery = usePublicationChannels(accountId);
@@ -70,6 +72,7 @@ export function SetsView({ accountId }: { accountId: string }) {
   }
 
   async function handleDelete(item: PublicationSet) {
+    if (!(await confirm(t("settingsSets.deleteConfirm", { name: item.name })))) return;
     setPageError(null);
     try {
       await deleteMutation.mutateAsync(item.id);

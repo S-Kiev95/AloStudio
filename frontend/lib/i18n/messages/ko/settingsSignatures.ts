@@ -17,6 +17,7 @@ export const settingsSignatures: Strings<typeof es> = {
   setAuto: "자동으로 설정",
   edit: "서명 편집",
   delete: "서명 삭제",
+  deleteConfirm: "이 서명을 삭제할까요?",
   text: "서명 내용",
   textPlaceholder: "예: DM이나 웹사이트로 문의해 주세요.",
   autoQuestion: "새 게시물마다 자동으로 붙일까요?",

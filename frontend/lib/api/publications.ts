@@ -649,6 +649,9 @@ export function usePublicationsRange(
     ],
     queryFn: () =>
       fetchAllPublications(accountId, { from, to, state, channel_id }),
+    // What is going out right now settles on its own: read until it does.
+    refetchInterval: (q) =>
+      q.state.data?.some((p) => p.state === "publishing") ? 5_000 : false,
   });
 }
 
@@ -666,6 +669,7 @@ export function usePublication(
     // The list it comes from may be minutes old (a scheduled post that has
     // since gone out): read it again when the detail opens.
     initialDataUpdatedAt: 0,
+    refetchInterval: (q) => (q.state.data?.state === "publishing" ? 5_000 : false),
   });
 }
 

@@ -28,6 +28,7 @@ export const settingsAutoposts: Strings<typeof es> = {
   pause: "일시 중지",
   edit: "자동 게시 편집",
   delete: "자동 게시 삭제",
+  deleteConfirm: "“{name}” 자동 게시를 삭제할까요?",
   namePlaceholder: "예: 소식 블로그",
   feedUrl: "피드 URL",
   feedEmpty: "피드에 게시된 항목이 없습니다.",
