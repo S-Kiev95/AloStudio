@@ -16,7 +16,8 @@ export const settingsAgents: Strings<typeof es> = {
   empty: "Aucun opérateur dans ce compte pour l’instant.",
   roleFailed: "Impossible de changer le rôle.",
   removeFromAccount: "Retirer du compte",
-  removeConfirm: "Retirer {name} du compte ?",
+  removeConfirm:
+    "Retirer {name} du compte ? Ses conversations ne sont plus attribuées et les clés API créées par cette personne cessent de fonctionner.",
   removeNamed: "Retirer {name}",
   invited: "Nous avons envoyé une invitation à {email}. Le lien expire une fois le mot de passe défini.",
 };

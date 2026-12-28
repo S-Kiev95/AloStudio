@@ -30,7 +30,8 @@ import secrets
 from datetime import UTC, datetime
 from email.message import EmailMessage
 
-from sqlmodel import select
+from sqlalchemy import delete, update
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -43,12 +44,19 @@ from app.domains.auth.password_reset import (
     _digest_token,
     _new_raw_token,
 )
+from app.domains.conversations.models import Conversation, ConversationParticipant
+from app.domains.inboxes.models import Inbox, InboxMember
+from app.domains.notifications.models import NotificationSetting
+from app.domains.oauth.models import OAuthToken
+from app.domains.teams.models import Team, TeamMember
 from app.domains.users.models import (
     _ROLE_STR_TO_INT,
+    ACCOUNT_USER_ROLE_ADMINISTRATOR,
     AccessToken,
     AccountUser,
     User,
 )
+from app.mcp.models import MCPToken
 
 log = logging.getLogger(__name__)
 
@@ -58,6 +66,10 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 class AgentAlreadyInAccount(Exception):
     """Raised when the email already maps to an AccountUser on this account."""
+
+
+class LastAdministrator(Exception):
+    """Raised when the change would leave the account without administrators."""
 
 
 # ---------------------------------------------------------------------------
@@ -163,7 +175,10 @@ async def update_account_user_role(
 ) -> tuple[User, AccountUser]:
     """Patch the AccountUser + (optionally) the User.name. Returns both."""
     if role is not None:
-        account_user.role = _ROLE_STR_TO_INT.get(role, account_user.role)
+        new_role = _ROLE_STR_TO_INT.get(role, account_user.role)
+        if new_role != ACCOUNT_USER_ROLE_ADMINISTRATOR:
+            await _keep_an_administrator(session, account_user)
+        account_user.role = new_role
     if availability is not None:
         account_user.availability = availability
     if auto_offline is not None:
@@ -179,12 +194,72 @@ async def update_account_user_role(
 async def remove_account_user(
     session: AsyncSession, *, account_user: AccountUser
 ) -> None:
-    """Drop the AccountUser link. The User row stays (they may belong
+    """Drop the AccountUser link and what hung from it in this account
+    (Chatwoot's ``Agents::DestroyJob``): their notice settings, inboxes and
+    teams, the conversations assigned to them, the apps they authorized and
+    the API keys they made. The User row stays (they may belong
     to other accounts; the existing destroy_user task in Chatwoot's
     delayed-job runs only when there are zero remaining links — we
     leave that orphan-sweep to a follow-up worker)."""
+    await _keep_an_administrator(session, account_user)
+    account_id, user_id = account_user.account_id, account_user.user_id
+    inboxes = select(Inbox.id).where(Inbox.account_id == account_id)
+    teams = select(Team.id).where(Team.account_id == account_id)
+    for stmt in (
+        delete(InboxMember).where(
+            col(InboxMember.user_id) == user_id, col(InboxMember.inbox_id).in_(inboxes)
+        ),
+        delete(TeamMember).where(
+            col(TeamMember.user_id) == user_id, col(TeamMember.team_id).in_(teams)
+        ),
+        delete(ConversationParticipant).where(
+            col(ConversationParticipant.user_id) == user_id,
+            col(ConversationParticipant.account_id) == account_id,
+        ),
+        delete(NotificationSetting).where(
+            col(NotificationSetting.user_id) == user_id,
+            col(NotificationSetting.account_id) == account_id,
+        ),
+        update(Conversation)
+        .where(
+            col(Conversation.assignee_id) == user_id,
+            col(Conversation.account_id) == account_id,
+        )
+        .values(assignee_id=None),
+        update(OAuthToken)
+        .where(
+            col(OAuthToken.user_id) == user_id,
+            col(OAuthToken.account_id) == account_id,
+            col(OAuthToken.revoked_at).is_(None),
+        )
+        .values(revoked_at=datetime.now(UTC)),
+        delete(MCPToken).where(
+            col(MCPToken.user_id) == user_id, col(MCPToken.account_id) == account_id
+        ),
+    ):
+        await session.exec(stmt)  # type: ignore[call-overload]
     await session.delete(account_user)
     await session.flush()
+
+
+async def _keep_an_administrator(session: AsyncSession, account_user: AccountUser) -> None:
+    """Raise if ``account_user`` is the account's only administrator. Their
+    rows stay locked until the commit, so two people can't take each other
+    off at once."""
+    if account_user.role != ACCOUNT_USER_ROLE_ADMINISTRATOR:
+        return
+    administrators = (
+        await session.exec(
+            select(AccountUser.id)
+            .where(
+                AccountUser.account_id == account_user.account_id,
+                AccountUser.role == ACCOUNT_USER_ROLE_ADMINISTRATOR,
+            )
+            .with_for_update()
+        )
+    ).all()
+    if set(administrators) <= {account_user.id}:
+        raise LastAdministrator()
 
 
 # ---------------------------------------------------------------------------
@@ -249,6 +324,7 @@ async def _send_invitation_email(
 
 __all__ = [
     "AgentAlreadyInAccount",
+    "LastAdministrator",
     "invite_agent",
     "remove_account_user",
     "update_account_user_role",

@@ -46,6 +46,7 @@ export class ApiError extends Error {
 const WORDING_BY_CODE: Record<string, MessageKey> = {
   // From the backend (app/core/errors.py adds most of them centrally)
   not_authorized: "apiErrors.notAuthorized",
+  last_administrator: "apiErrors.lastAdministrator",
   subscription_required: "apiErrors.subscriptionRequired",
   plan_upgrade_required: "apiErrors.planUpgradeRequired",
   too_many_attempts: "apiErrors.tooManyAttempts",

@@ -17,6 +17,7 @@ from app.domains.notifications.models import (
     Notification,
     NotificationSetting,
 )
+from app.domains.users.models import AccountUser
 
 RESULTS_PER_PAGE = 15
 
@@ -206,11 +207,27 @@ async def create_notification(
     return row
 
 
+async def get_deliverable(session: AsyncSession, notification_id: int) -> Notification | None:
+    """The notice to send, or ``None`` if it is gone or the person is no
+    longer in the account."""
+    stmt = (
+        select(Notification)
+        .join(
+            AccountUser,
+            (AccountUser.user_id == Notification.user_id)  # type: ignore[arg-type]
+            & (AccountUser.account_id == Notification.account_id),
+        )
+        .where(Notification.id == notification_id)
+    )
+    return (await session.exec(stmt)).first()
+
+
 __all__ = [
     "RESULTS_PER_PAGE",
     "count_for_user",
     "create_notification",
     "destroy",
+    "get_deliverable",
     "get_or_create_settings",
     "list_notifications",
     "mark_all_read",

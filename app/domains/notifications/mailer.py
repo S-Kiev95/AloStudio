@@ -29,7 +29,7 @@ from app.domains.notifications.models import (
     Notification,
     notification_type_to_str,
 )
-from app.domains.notifications.service import get_or_create_settings
+from app.domains.notifications.service import get_deliverable, get_or_create_settings
 from app.domains.users.models import User
 
 log = logging.getLogger(__name__)
@@ -153,7 +153,7 @@ async def send_notification_email(
     (notification gone, not subscribed, no email address, or a transport
     error — all logged, never raised).
     """
-    notification = await session.get(Notification, notification_id)
+    notification = await get_deliverable(session, notification_id)
     if notification is None:
         return False
 

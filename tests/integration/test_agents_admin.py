@@ -17,6 +17,15 @@ from sqlmodel import select
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.contacts.models import Contact
+from app.domains.contacts.service import ContactInboxBuilder
+from app.domains.conversations.listeners import ActionCableListener
+from app.domains.conversations.models import ConversationParticipant
+from app.domains.conversations.service import ConversationBuilderParams, create_conversation
+from app.domains.inboxes.models import InboxMember
+from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.notifications.models import NotificationSetting
+from app.domains.teams.models import Team, TeamMember
 from app.domains.users.models import (
     ACCOUNT_USER_ROLE_ADMINISTRATOR,
     ACCOUNT_USER_ROLE_AGENT,
@@ -25,6 +34,7 @@ from app.domains.users.models import (
     User,
 )
 from app.main import app
+from app.mcp.service import MCPAuthError, create_token, resolve_token
 
 pytestmark = pytest.mark.integration
 
@@ -289,6 +299,145 @@ async def test_delete_removes_account_user_but_keeps_user(
     user = await db_session.get(User, invited["id"])
     assert user is not None
     assert user.email == "bye@example.com"
+
+
+async def _work(db_session, account, user):
+    """An inbox, a team, a followed and assigned conversation, notice
+    settings and an API key of ``user`` in ``account``."""
+    db_session.add(
+        AccountUser(account_id=account.id, user_id=user.id, role=ACCOUNT_USER_ROLE_AGENT)
+    )
+    inbox = (
+        await InboxBuilder(
+            db_session,
+            InboxBuilderParams(
+                account=account,
+                name="API",
+                channel_type="api",
+                channel_params={"webhook_url": "https://x.example.com"},
+            ),
+        ).perform()
+    ).inbox
+    team = Team(account_id=account.id, name=f"ventas {account.id}")
+    contact = Contact(account_id=account.id, name="Lucía")
+    db_session.add_all([team, contact])
+    await db_session.flush()
+    contact_inbox = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id=f"src-{contact.id}"
+    ).perform()
+    await db_session.refresh(contact_inbox, ["inbox"])
+    conversation = await create_conversation(
+        db_session, contact_inbox=contact_inbox, params=ConversationBuilderParams()
+    )
+    conversation.assignee_id = user.id
+    db_session.add_all(
+        [
+            conversation,
+            InboxMember(inbox_id=inbox.id, user_id=user.id),
+            TeamMember(team_id=team.id, user_id=user.id),
+            ConversationParticipant(
+                account_id=account.id, user_id=user.id, conversation_id=conversation.id
+            ),
+            NotificationSetting(account_id=account.id, user_id=user.id),
+        ]
+    )
+    await db_session.flush()
+    key = await create_token(db_session, account_id=account.id, name="bot", user_id=user.id)
+    return inbox, conversation, key.token
+
+
+async def _live(db_session, inbox) -> list[str]:
+    listener = ActionCableListener(db_session, None)  # type: ignore[arg-type]
+    return await listener._inbox_member_tokens(inbox.id)
+
+
+async def test_delete_takes_their_work_in_that_account_only(
+    client, db_session, stub_invitation_mail
+):
+    owner, headers = await _seed_admin(db_session, "-work")
+    elsewhere, _ = await _seed_admin(db_session, "-elsewhere")
+    person = (await _seed_admin(db_session, "-person"))[0].user
+    inbox, conversation, key = await _work(db_session, owner.account, person)
+    kept_inbox, kept_conversation, kept_key = await _work(db_session, elsewhere.account, person)
+    assert await _live(db_session, inbox) == [person.pubsub_token]
+    assert (await resolve_token(db_session, token_value=key)).account.id == owner.account.id
+
+    res = await client.delete(
+        f"/api/v1/accounts/{owner.account.id}/agents/{person.id}", headers=headers
+    )
+    assert res.status_code == 200, res.text
+
+    async def rows(model) -> list:
+        return list(
+            (await db_session.exec(select(model).where(model.user_id == person.id))).all()
+        )
+
+    assert [m.inbox_id for m in await rows(InboxMember)] == [kept_inbox.id]
+    assert len(await rows(TeamMember)) == 1
+    assert [p.account_id for p in await rows(ConversationParticipant)] == [elsewhere.account.id]
+    assert [s.account_id for s in await rows(NotificationSetting)] == [elsewhere.account.id]
+    await db_session.refresh(conversation)
+    await db_session.refresh(kept_conversation)
+    assert conversation.assignee_id is None
+    assert kept_conversation.assignee_id == person.id
+    with pytest.raises(MCPAuthError):
+        await resolve_token(db_session, token_value=key)
+    assert (await resolve_token(db_session, token_value=kept_key)).account.id == (
+        elsewhere.account.id
+    )
+
+
+async def test_someone_out_of_the_account_hears_nothing_live(db_session):
+    """Even with the inbox row still there (removed before it was cleaned)."""
+    owner, _ = await _seed_admin(db_session, "-live")
+    person = (await _seed_admin(db_session, "-gone"))[0].user
+    inbox, _conversation, key = await _work(db_session, owner.account, person)
+    link = (
+        await db_session.exec(
+            select(AccountUser).where(
+                AccountUser.account_id == owner.account.id, AccountUser.user_id == person.id
+            )
+        )
+    ).one()
+    await db_session.delete(link)
+    await db_session.flush()
+
+    assert await _live(db_session, inbox) == []
+    with pytest.raises(MCPAuthError):
+        await resolve_token(db_session, token_value=key)
+
+
+async def test_the_last_administrator_stays(client, db_session, stub_invitation_mail):
+    owner, headers = await _seed_admin(db_session, "-last")
+    aid, me = owner.account.id, owner.user.id
+    invited = (
+        await client.post(
+            f"/api/v1/accounts/{aid}/agents",
+            headers=headers,
+            json={"agent": {"email": "second@example.com", "name": "Second"}},
+        )
+    ).json()
+
+    demoted = await client.patch(
+        f"/api/v1/accounts/{aid}/agents/{me}", headers=headers, json={"agent": {"role": "agent"}}
+    )
+    removed = await client.delete(f"/api/v1/accounts/{aid}/agents/{me}", headers=headers)
+    for res in (demoted, removed):
+        assert res.status_code == 422, res.text
+        assert res.json()["code"] == "last_administrator"
+
+    # With another one, either can go.
+    promoted = await client.patch(
+        f"/api/v1/accounts/{aid}/agents/{invited['id']}",
+        headers=headers,
+        json={"agent": {"role": "administrator"}},
+    )
+    assert promoted.status_code == 200, promoted.text
+    demoted = await client.patch(
+        f"/api/v1/accounts/{aid}/agents/{me}", headers=headers, json={"agent": {"role": "agent"}}
+    )
+    assert demoted.status_code == 200, demoted.text
+    assert demoted.json()["role"] == ACCOUNT_USER_ROLE_AGENT
 
 
 # ---------------------------------------------------------------------------

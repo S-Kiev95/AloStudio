@@ -239,9 +239,9 @@ async def _resolve_subscriber(
             ).first()
             return False if row is not None else None
 
-        # User branch — must match (pubsub_token, id) AND if account_id
-        # was supplied the user must be a member.
-        if not isinstance(user_id, int):
+        # User branch — must match (pubsub_token, id) AND the user must be
+        # a member of account_id.
+        if not isinstance(user_id, int) or not isinstance(account_id, int):
             return None
         user_row = (
             await session.exec(
@@ -252,22 +252,19 @@ async def _resolve_subscriber(
         ).first()
         if user_row is None:
             return None
-        if account_id is not None:
-            if not isinstance(account_id, int):
-                return None
-            membership = (
-                await session.exec(
-                    select(AccountUser).where(
-                        AccountUser.user_id == user_id,
-                        AccountUser.account_id == account_id,
-                    )
+        membership = (
+            await session.exec(
+                select(AccountUser).where(
+                    AccountUser.user_id == user_id,
+                    AccountUser.account_id == account_id,
                 )
-            ).first()
-            if membership is None:
-                return None
-            # F2 multitenant: same rule as the API (402 there).
-            if not await has_paid_access(session, account_id):
-                return None
+            )
+        ).first()
+        if membership is None:
+            return None
+        # F2 multitenant: same rule as the API (402 there).
+        if not await has_paid_access(session, account_id):
+            return None
         return True
 
 

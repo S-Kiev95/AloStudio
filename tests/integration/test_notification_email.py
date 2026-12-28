@@ -9,6 +9,7 @@ type. SMTP is stubbed so no real mail server is needed.
 from __future__ import annotations
 
 import pytest
+from sqlmodel import select
 
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
@@ -26,6 +27,7 @@ from app.domains.notifications.models import (
     NotificationSetting,
 )
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
+from app.domains.users.models import AccountUser
 
 pytestmark = pytest.mark.integration
 
@@ -105,6 +107,23 @@ async def test_sends_email_when_subscribed(db_session, monkeypatch):
     assert sent is True
     assert captured["msg"]["To"] == owner.user.email
     assert f"#{conv.display_id}" in captured["msg"]["Subject"]
+
+
+async def test_skips_email_when_no_longer_in_the_account(db_session, monkeypatch):
+    owner, conv = await _seed(db_session, "-gone")
+    notif = _make_notification(owner, conv)
+    link = (
+        await db_session.exec(select(AccountUser).where(AccountUser.user_id == owner.user.id))
+    ).one()
+    db_session.add(notif)
+    await db_session.delete(link)
+    await db_session.flush()
+
+    async def fail(message, **kwargs):
+        raise AssertionError("no mail should go out")
+
+    monkeypatch.setattr(mailer_mod.aiosmtplib, "send", fail)
+    assert await send_notification_email(db_session, notification_id=notif.id) is False
 
 
 async def test_skips_email_when_not_subscribed(db_session, monkeypatch):

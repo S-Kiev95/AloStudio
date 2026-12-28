@@ -16,7 +16,8 @@ export const settingsAgents: Strings<typeof es> = {
   empty: "이 계정에는 아직 상담원이 없습니다.",
   roleFailed: "역할을 변경하지 못했습니다.",
   removeFromAccount: "계정에서 제거",
-  removeConfirm: "{name} 님을 계정에서 제거할까요?",
+  removeConfirm:
+    "{name} 님을 계정에서 제거할까요? 담당하던 대화는 미배정 상태가 되고, 직접 만든 API 키는 더 이상 작동하지 않습니다.",
   removeNamed: "{name} 제거",
   invited: "{email}(으)로 초대를 보냈습니다. 비밀번호를 설정하면 링크가 만료됩니다.",
 };

@@ -28,7 +28,7 @@ from app.domains.notifications.models import (
     NotificationSubscription,
     notification_type_to_str,
 )
-from app.domains.notifications.service import get_or_create_settings
+from app.domains.notifications.service import get_deliverable, get_or_create_settings
 from app.domains.users.models import User
 
 log = get_logger("app.notifications.push")
@@ -128,7 +128,7 @@ async def send_notification_push(
     if not (settings.vapid_private_key and settings.vapid_public_key):
         return 0
 
-    notification = await session.get(Notification, notification_id)
+    notification = await get_deliverable(session, notification_id)
     if notification is None:
         return 0
 
