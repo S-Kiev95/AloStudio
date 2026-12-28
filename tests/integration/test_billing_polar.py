@@ -779,6 +779,36 @@ async def test_a_renewal_moves_the_period_forward(multitenant, client, db_sessio
     assert status["current_period_end"] == 1798761600  # 2027-01-01
 
 
+async def test_a_late_notice_does_not_undo_a_newer_one(multitenant, client, db_session):
+    owner, headers = await _owner(db_session, "-late")
+    account_id = owner.account.id
+
+    async def status_after(status: str, written_at: str, webhook_id: str) -> str:
+        event = _sub_event(account_id, "subscription.updated", status)
+        await _post(client, {**event, "timestamp": f"2026-12-01T{written_at}:00Z"}, webhook_id)
+        return (await client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()["status"]
+
+    assert await status_after("active", "10:05", "wh_late1") == "active"
+    assert await status_after("past_due", "10:00", "wh_late2") == "active"
+    late = (await db_session.exec(select(BillingEvent).where(BillingEvent.webhook_id == "wh_late2"))).one()
+    assert late.processed_at is not None and late.error is None
+    assert await status_after("canceled", "10:10", "wh_late3") == "canceled"
+
+
+async def test_the_end_of_a_former_subscription_keeps_the_new_one(multitenant, client, db_session):
+    owner, headers = await _owner(db_session, "-former")
+    account_id = owner.account.id
+
+    async def has_access_after(kind: str, status: str, sub_id: str, webhook_id: str) -> bool:
+        await _post(client, _sub_event(account_id, kind, status, id=sub_id), webhook_id)
+        return (await client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()["has_access"]
+
+    assert await has_access_after("subscription.active", "active", "sub_former", "wh_f1")
+    assert await has_access_after("subscription.active", "active", "sub_new", "wh_f2")
+    assert await has_access_after("subscription.revoked", "canceled", "sub_former", "wh_f3")
+    assert not await has_access_after("subscription.revoked", "canceled", "sub_new", "wh_f4")
+
+
 async def test_a_failed_renewal_keeps_the_account_open_seven_days(multitenant, client, db_session):
     from datetime import UTC, datetime, timedelta
 
