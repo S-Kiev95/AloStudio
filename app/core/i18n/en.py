@@ -342,6 +342,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "In the screenshot: {text}",
     "agent.free.failed": "Free mode couldn't answer. Try again or use Fast.",
     "agent.free.fast_hint": "In Free I only explain how to do it. If you want me to do it, switch to Fast.",
+    "agent.fast.no_credits": "This account has run out of AI credits for this month.",
+    "agent.fast.free_hint": "In the meantime, you can use Free mode.",
     "ai_agent.activity.took": "Handed off to AloStudio AI",
     "ai_agent.note.summary": "AI, summary for the team: {summary}",
     "ai_agent.note.failed": "The AI could not answer and handed the conversation to the team.",

@@ -344,6 +344,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "Auf dem Screenshot: {text}",
     "agent.free.failed": "Der Free-Modus konnte nicht antworten. Versuche es noch einmal oder nutze Fast.",
     "agent.free.fast_hint": "In Free erkläre ich nur, wie es geht. Wenn ich es erledigen soll, wechsle zu Fast.",
+    "agent.fast.no_credits": "Das KI-Guthaben des Kontos ist für diesen Monat aufgebraucht.",
+    "agent.fast.free_hint": "In der Zwischenzeit kannst du den Free-Modus nutzen.",
     "ai_agent.activity.took": "An die AloStudio-KI übergeben",
     "ai_agent.note.summary": "KI, Zusammenfassung für das Team: {summary}",
     "ai_agent.note.failed": "Die KI konnte nicht antworten und hat die Unterhaltung an das Team übergeben.",

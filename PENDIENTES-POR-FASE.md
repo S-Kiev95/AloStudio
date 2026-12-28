@@ -1389,10 +1389,6 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     salida: `core/llm.py` solo lo apaga en los gpt-6.
   - **Falta:** Luna cobra 1,25 veces la entrada que escribe en su caché
     (`cache_write_tokens`) y la contamos a precio normal.
-  - **Falta:** sin créditos, el Agente del panel dice «El agente no respondió.
-    Probá de nuevo en un momento», como si fuera una falla pasajera (`_run_model`,
-    en `agent/service.py`; es de antes). La Ayuda, el redactor y el diseño de
-    correos sí avisan que se llegó al tope.
 
 - **Para el agente A (2026-12-01, Carbon + Claude, rama `feat/gastos-sidebar`):**
   Gastos pasó a la barra lateral (`/accounts/{id}/costs`, ícono de moneda) con

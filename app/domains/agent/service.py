@@ -53,7 +53,7 @@ from app.domains.agent.models import (
     AgentThread,
 )
 from app.domains.conversations.service import finish_sends
-from app.domains.usage.ai import ai_usage
+from app.domains.usage.ai import ai_budget_reached, ai_usage
 from app.mcp.context import MCPContext, bind_mcp_context, reset_mcp_context
 from app.mcp.permissions import permissions_of
 from app.mcp.tools.code_graph import is_code_graph_tool
@@ -257,6 +257,17 @@ def _fast_not_allowed() -> ChatwootHTTPException:
             "code": "agent.fast_not_allowed",
         },
     )
+
+
+def _no_credits(ctx: AccountContext) -> ChatwootHTTPException:
+    """The account reached its AI cap: trying again won't help, but Free
+    (no cost) still answers. 502 like a model failure: the panel knows the
+    message was saved."""
+    locale = user_locale(ctx.user)
+    parts = [t(locale, "agent.fast.no_credits")]
+    if MODE_FREE in assistant_modes(ctx.account):
+        parts.append(t(locale, "agent.fast.free_hint"))
+    return ChatwootHTTPException(status_code=502, detail={"message": " ".join(parts)})
 
 
 def _unprocessable(message: str) -> ChatwootHTTPException:
@@ -657,6 +668,8 @@ async def _run_model(
         messages += [m for m in (_as_openai(r) for r in rows) if m is not None]
         try:
             with ai_usage(session, ctx.account.id, "agent"):
+                if await ai_budget_reached():
+                    raise _no_credits(ctx)
                 reply = await llm.chat_completion(
                     messages=messages,
                     tools=tools,

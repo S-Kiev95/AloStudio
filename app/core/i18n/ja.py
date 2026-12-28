@@ -342,6 +342,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "スクリーンショットの内容: {text}",
     "agent.free.failed": "Freeモードは回答できませんでした。もう一度試すか、Fastを使ってください。",
     "agent.free.fast_hint": "Freeでは手順の説明のみです。実行してほしい場合はFastに切り替えてください。",
+    "agent.fast.no_credits": "このアカウントの今月分の AI クレジットを使い切りました。",
+    "agent.fast.free_hint": "クレジットがない間は、Freeモードを使えます。",
     "ai_agent.activity.took": "AloStudio AIに引き継ぎました",
     "ai_agent.note.summary": "AI、チーム向けの要約: {summary}",
     "ai_agent.note.failed": "AIが応答できなかったため、会話をチームに引き継ぎました。",
