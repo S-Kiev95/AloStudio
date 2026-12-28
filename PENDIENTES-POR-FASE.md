@@ -4171,15 +4171,35 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     las 95 pruebas de integración del correo y las 190 unitarias. Falta verlo en
     un Outlook real, que es el que manda identificadores largos: hasta hoy, en
     staging ningún cliente respondió un correo.
+- **Tres fallas del correo (2026-12-28, rama `fix/correo-tres-fallas`, sin
+  migración; falta subirla a develop):** se vieron al arreglar los hilos y venían
+  de antes.
+  - **El aviso en vivo:** la respuesta de un cliente a una conversación que ya
+    existía se guardaba sin avisar: no salía el cartel y tardaba hasta 15
+    segundos en verse. La conversación llegaba a medio cargar y el aviso fallaba
+    al armarse. Ahora se completa antes, en todos los avisos
+    (`_load_for_presenter` en `conversations/listeners.py`); cuesta una consulta
+    corta por mensaje. Pasaba también con la línea que dice que no se pudo tomar
+    la conversación de Meta Business Agent, y al poner el modo IA por MCP.
+  - **El correo perdido:** un `Message-ID` con «:», con dos «@» o cortado en dos
+    renglones se guarda entero (`own_message_id` en `email/threading.py`), y el
+    que empieza igual ya no se toma por repetido. Los que se perdieron así entran
+    solos en la primera vuelta, si nadie los abrió en la casilla.
+  - **La respuesta que no salía:** un salto de línea escondido en el asunto, en
+    el nombre del contacto o en el del agente sale como un espacio, también si ya
+    estaba guardado. Con el salto en el nombre de quien escribe, el correo ni
+    entraba; ahora entra.
+  - **Probado:** con GreenMail y el proceso que lee las casillas. Pasan las 1669
+    pruebas que tocan ese código. Falta verlo en el panel y en staging.
   - **Visto de paso, sin arreglar (también pasa en develop):**
-    - Cuando un cliente responde un correo, el aviso en vivo falla: en el panel
-      no sale el cartel y la respuesta tarda hasta 15 segundos en verse. La
-      conversación que devuelve `find_conversation_by_thread` viene sin sus
-      mensajes cargados (`MissingGreenlet` en `message.created`).
-    - Si el identificador de un correo trae «:», Python lo corta ahí. El
-      siguiente que empiece igual se toma por repetido y se pierde.
-    - Si el asunto del cliente trae un salto de línea escondido, la respuesta
-      falla al armarse y no sale nunca.
+    - Un correo que la base rechaza traba la casilla entera: un carácter nulo en
+      el asunto o en el cuerpo, o un `Message-ID` de miles de letras. Los que
+      entraron antes en esa vuelta se pierden, porque ya quedaron como leídos, y
+      los de después no entran nunca (`fetch_inbox_once` en
+      `email/imap_fetch.py`).
+    - Al perderse una llamada, la etiqueta «llamada-perdida» tarda hasta 15
+      segundos en verse: el aviso falla porque el mensaje recién cambiado viene
+      sin su `updated_at` (`MissingGreenlet` en `conversation.updated`).
 - **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`)
   y en CTC con la IA apagada (`ce1084aa`), sin llamada real todavía.** El
   director eligió Muse Realtime Voice en vez de Gemini.
