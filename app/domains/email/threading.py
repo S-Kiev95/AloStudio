@@ -31,8 +31,9 @@ from app.domains.conversations.models import Conversation, Message
 
 # RFC-2822 §3.6.4: msg-id = "<" id-left "@" id-right ">". We accept the
 # bare-`@` form too (old servers ship them without brackets); production
-# data has both.
-_MID_RE = re.compile(r"<([^<>\s]+@[^<>\s]+)>|([^\s,;<>]+@[^\s,;<>]+)")
+# data has both. A space inside the brackets is what is left of a line break
+# that cut a long identifier in two.
+_MID_RE = re.compile(r"<([^<>]+)>|([^\s,;<>]+@[^\s,;<>]+)")
 
 
 def extract_message_ids(header_value: str | None) -> list[str]:
@@ -53,8 +54,8 @@ def extract_message_ids(header_value: str | None) -> list[str]:
         return []
     out: list[str] = []
     for match in _MID_RE.finditer(header_value):
-        mid = match.group(1) or match.group(2)
-        if mid and mid not in out:
+        mid = "".join((match.group(1) or match.group(2)).split())
+        if "@" in mid and mid not in out:
             out.append(mid)
     return out
 

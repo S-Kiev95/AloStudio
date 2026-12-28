@@ -29,7 +29,7 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
-from app.domains.email.imap_fetch import fetch_inbox_once
+from app.domains.email.imap_fetch import _parse_email_bytes, fetch_inbox_once
 from app.domains.email.inbound import process_inbound_email
 from app.domains.inboxes.models import EmailChannel, Inbox
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
@@ -196,6 +196,52 @@ async def test_process_threads_reply_under_existing_conversation(db_session):
     )
     assert reply_msg is not None
     assert reply_msg.conversation_id == first_msg.conversation_id
+
+
+LONG_ID = "AM0PR04MB4321A1B2C3D4E5F60718293A4B5C6@AM0PR04MB4321.eurprd04.prod.outlook.com"
+
+
+@pytest.mark.parametrize(
+    "references",
+    [
+        f"\r\n <otro@client.example.com>\r\n\t<{LONG_ID}>",
+        f" <{LONG_ID[:52]}\r\n {LONG_ID[52:]}>",
+        # As our replies carried it until 2026-12-28, and the customer's mail
+        # program copies it back.
+        " =?utf-8?q?=3CAM0PR04MB4321A1B2C3D4E5F60718293A4B5C6=40AM0PR04MB?=\r\n"
+        " =?utf-8?q?4321=2Eeurprd04=2Eprod=2Eoutlook=2Ecom=3E?=",
+    ],
+    ids=["folded", "cut in two", "encoded"],
+)
+async def test_process_threads_a_reply_by_a_long_identifier(db_session, references):
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-long")
+    first = await process_inbound_email(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        mail=_build_mail(
+            sender="alice@external.example.com",
+            sender_name="Alice",
+            to="support@example.com",
+            subject="Help!",
+            body="please",
+            message_id=LONG_ID,
+        ),
+    )
+    assert first is not None and first.source_id == LONG_ID
+
+    reply = await process_inbound_email(
+        db_session,
+        channel=channel,
+        inbox=inbox,
+        mail=_parse_email_bytes(
+            "From: alice@external.example.com\r\n"
+            "Message-ID: <reply-long@client.example.com>\r\n"
+            f"References:{references}\r\n\r\nany update?".encode()
+        ),
+    )
+    assert reply is not None
+    assert reply.conversation_id == first.conversation_id
 
 
 async def test_process_skips_duplicate_message_id(db_session):

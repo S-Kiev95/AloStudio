@@ -4159,6 +4159,30 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   con una clave inventada dice por qué y no crea nada, y la misma comprobación
   pasa con la casilla de Gmail que ya estaba. Falta dar de alta una desde el
   formulario. No está en CTC.
+- **Las respuestas por correo ya no salen del hilo (2026-12-28, rama
+  `fix/correo-hilos`):** con un identificador de 78 caracteres o más, Python
+  codificaba `In-Reply-To` y `References`, y el programa de correo del cliente
+  no podía unir la respuesta a la conversación. Les pasa a los de Microsoft 365
+  (unos 80) y a los nuestros si el dominio es largo.
+  - **Al salir:** cada identificador va entero, y el renglón se corta solo entre
+    uno y otro (`_MessageIdsHeader` en `email/mailer.py`). Python lo arregló
+    recién en 3.13.12 y 3.14.3; al pasar a una de esas, la clase sobra. Si el
+    del cliente no se puede escribir en una cabecera (un acento, un salto de
+    línea), se responde con el de la conversación.
+  - **Al entrar:** un identificador que llega cortado en dos renglones también
+    encuentra su conversación (`extract_message_ids` en `email/threading.py`).
+  - **Probado:** ida y vuelta con GreenMail, mirando el correo como sale. Pasan
+    las 95 pruebas de integración del correo y las 190 unitarias. Falta verlo en
+    un Gmail y un Outlook reales.
+  - **Visto de paso, sin arreglar (también pasa en develop):**
+    - Cuando un cliente responde un correo, el aviso en vivo falla: en el panel
+      no sale el cartel y la respuesta tarda hasta 15 segundos en verse. La
+      conversación que devuelve `find_conversation_by_thread` viene sin sus
+      mensajes cargados (`MissingGreenlet` en `message.created`).
+    - Si el identificador de un correo trae «:», Python lo corta ahí. El
+      siguiente que empiece igual se toma por repetido y se pierde.
+    - Si el asunto del cliente trae un salto de línea escondido, la respuesta
+      falla al armarse y no sale nunca.
 - **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`)
   y en CTC con la IA apagada (`ce1084aa`), sin llamada real todavía.** El
   director eligió Muse Realtime Voice en vez de Gemini.
