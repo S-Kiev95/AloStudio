@@ -340,6 +340,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "스크린샷 내용: {text}",
     "agent.free.failed": "Free 모드가 답하지 못했습니다. 다시 시도하거나 Fast를 사용하세요.",
     "agent.free.fast_hint": "Free에서는 방법만 설명합니다. 직접 처리하길 원하면 Fast로 바꾸세요.",
+    "agent.fast.no_credits": "이 계정의 이번 달 AI 크레딧을 모두 사용했습니다.",
+    "agent.fast.free_hint": "크레딧이 없는 동안에는 Free 모드를 사용할 수 있습니다.",
     "ai_agent.activity.took": "AloStudio AI에게 넘겼습니다",
     "ai_agent.note.summary": "AI, 팀을 위한 요약: {summary}",
     "ai_agent.note.failed": "AI가 답변하지 못해 대화를 팀에 넘겼습니다.",

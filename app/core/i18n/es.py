@@ -353,6 +353,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "En la captura: {text}",
     "agent.free.failed": "El modo Free no pudo responder. Probá de nuevo o usá Fast.",
     "agent.free.fast_hint": "En Free solo te explico cómo hacerlo. Si querés que lo haga yo, cambiá a Fast.",
+    "agent.fast.no_credits": "Se terminaron los créditos de IA de la cuenta para este mes.",
+    "agent.fast.free_hint": "Mientras tanto, podés usar el modo Free.",
     "ai_agent.activity.took": "Derivada a la IA de AloStudio",
     "ai_agent.note.summary": "IA, resumen para el equipo: {summary}",
     "ai_agent.note.failed": "La IA no pudo responder y pasó la conversación al equipo.",
