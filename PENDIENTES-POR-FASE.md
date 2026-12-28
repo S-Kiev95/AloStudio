@@ -4042,8 +4042,9 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   - **Comprobado en CTC**, sin escribir nada ni mandar mensajes: se abren los 154
     archivos guardados, se leen las 269 conversaciones con sus mensajes y los 21
     ajustes de Instalación, y los avisos de Meta entran firmados.
-  - **En CTC, las subidas se cortan en 100 MB** (`max_size` en su `Caddyfile`, de
-    antes), y Publicaciones dice que un video puede pesar 200.
+  - **En CTC se suben videos de hasta 200 MB**, como dice Publicaciones: su
+    Caddy cortaba en 100 y ahora deja pasar 210 MiB (`max_size`). Probado con un
+    archivo de 200 MB, que se guardó, se leyó entero y se borró.
   - **El panel se actualiza con `ops/frontend-deploy.sh`, también en CTC.** Guarda
     los archivos de la versión que estaba en uso, para quien lo tenga abierto.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
