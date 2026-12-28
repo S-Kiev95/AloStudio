@@ -70,11 +70,7 @@ def with_meta(voice_ready, monkeypatch):
 def queued(monkeypatch) -> list[tuple[int, timedelta]]:
     """The AI's answers that would go to the worker."""
     sent: list[tuple[int, timedelta]] = []
-
-    async def enqueue(*, call_id: int, delay: timedelta) -> None:
-        sent.append((call_id, delay))
-
-    monkeypatch.setattr(voice, "enqueue_answer", enqueue)
+    monkeypatch.setattr(voice._answers, "add", lambda _session, answer: sent.append(answer))
     return sent
 
 
@@ -188,9 +184,28 @@ async def test_with_the_ai_always_the_call_never_rings(db_session, seeded, voice
     call = await _ring(db_session, seeded)
     assert call.status == "connecting"
     assert call.ai_answered and call.answered_by_id is None
-    assert queued == [(call.id, timedelta(seconds=1))]
+    assert queued == [(call.id, timedelta(0))]
     message = await db_session.get(Message, call.message_id)
     assert message.content_attributes["data"]["ai"] is True
+
+
+async def test_the_ai_is_sent_for_once_the_call_is_saved(
+    db_session, seeded, voice_ready, monkeypatch
+):
+    sent: list[int] = []
+
+    async def enqueue(*, call_id: int, delay: timedelta) -> None:
+        sent.append(call_id)
+
+    monkeypatch.setattr(voice, "enqueue_answer", enqueue)
+    await _mode(db_session, seeded, AI_MODE_ALWAYS)
+    call = await _ring(db_session, seeded)
+    await voice._answers.wait()
+    assert sent == []
+
+    await db_session.commit()
+    await voice._answers.wait()
+    assert sent == [call.id]
 
 
 async def test_without_the_ai_set_up_the_call_rings(db_session, seeded, queued):

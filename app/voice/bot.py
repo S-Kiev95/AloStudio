@@ -623,14 +623,7 @@ async def start_call(
 ) -> VoiceCall:
     """Answer Meta's offer (or a visitor's browser's, ``web``) and start
     talking once the audio connects."""
-    connection = SmallWebRTCConnection(ICE_SERVERS)
-    await connection.initialize(sdp=sdp_offer, type="offer")
-    answer = connection.get_answer() or {}
-    sdp_answer = whatsapp_sdp(str(answer.get("sdp") or ""))
-
-    transport = SmallWebRTCTransport(
-        connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True)
-    )
+    # Before opening the connection, which nobody would close if this fails.
     extra = business_tools(tools or [])
     muse = calls_voice.provider_of(model) == calls_voice.META
     llm, context = _build_ai(
@@ -640,6 +633,14 @@ async def start_call(
         helper=helper,
         opening=opening,
         tools=[*([HANDOFF] if can_hand_off else []), *([] if muse else [HANGUP]), *extra],
+    )
+    connection = SmallWebRTCConnection(ICE_SERVERS)
+    await connection.initialize(sdp=sdp_offer, type="offer")
+    answer = connection.get_answer() or {}
+    sdp_answer = whatsapp_sdp(str(answer.get("sdp") or ""))
+
+    transport = SmallWebRTCTransport(
+        connection, TransportParams(audio_in_enabled=True, audio_out_enabled=True)
     )
     # The AI hears the customer itself. Without this Pipecat would listen too,
     # and cut the AI off at any noise.
