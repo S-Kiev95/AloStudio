@@ -313,6 +313,32 @@ async def test_ai_mode_defaults_off_and_round_trips(mcp_session):
         assert body["ai_assignee"] is None
 
 
+async def test_set_ai_mode_tells_the_panels(mcp_session, monkeypatch):
+    """Nobody was told: the conversation just saved lacked its
+    ``updated_at``, and the event died building its payload."""
+    from app.domains.conversations import listeners
+
+    told: list[tuple[str, dict]] = []
+
+    class _Recorder:
+        async def publish(self, _channels, event, data) -> int:
+            told.append((event, data))
+            return 1
+
+    async def _broadcaster():
+        return _Recorder()
+
+    _owner, token, conv = await _seed(mcp_session, suffix="-ai-told")
+    monkeypatch.setattr(listeners, "get_broadcaster", _broadcaster)
+    os.environ["MCP_BEARER_TOKEN"] = token
+    async with Client(build_server()) as client:
+        await _call(client, "set_ai_mode", conversation_id=conv.id, on=True)
+    await listeners.wait_for_pending_broadcasts()
+    assert [(event, data["changed_attributes"]) for event, data in told] == [
+        ("conversation.updated", {"ai_mode": [False, True]})
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Permission scope
 # ---------------------------------------------------------------------------

@@ -17,10 +17,13 @@ Anchors:
 from __future__ import annotations
 
 from email.message import EmailMessage
+from typing import Any
 
 import aiosmtplib
 import pytest
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact, ContactInbox
@@ -37,6 +40,7 @@ from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 # Imported only so the SQLAlchemy mapper resolves Conversation.team
 # before the first DB op. See note in app/domains/labels/models.py.
 from app.domains.teams import models as _teams  # noqa: F401
+from app.workers.email_poll import fetch_imap_inboxes_task
 from tests.integration import _greenmail
 
 pytestmark = pytest.mark.integration
@@ -543,3 +547,82 @@ async def test_an_email_without_a_subject_says_so_rather_than_lying(db_session):
         db_session, channel=channel, inbox=inbox, mail=mail
     )
     assert msg.content_attributes["email"]["subject"] is None
+
+
+# ---------------------------------------------------------------------------
+# fetch_imap_inboxes_task — from the mail server to the panel, as it runs
+# ---------------------------------------------------------------------------
+@pytest.fixture
+def poll(db_session, monkeypatch):
+    """One round of the mail cron; gives back the events the panel got.
+
+    Every round has a session of its own, like the worker's. ``db_session``
+    still holds what the previous mail loaded, and with it the reply that no
+    panel heard about looked fine.
+    """
+    from app.domains.conversations import listeners as listeners_mod
+
+    told: list[tuple[str, dict[str, Any]]] = []
+
+    class _Recorder:
+        async def publish(self, _channels, event, data) -> int:
+            told.append((event, data))
+            return 1
+
+    async def _broadcaster():
+        return _Recorder()
+
+    monkeypatch.setattr(listeners_mod, "get_broadcaster", _broadcaster)
+
+    async def _poll() -> list[tuple[str, dict[str, Any]]]:
+        await db_session.commit()
+        told.clear()
+        factory = async_sessionmaker(
+            bind=await db_session.connection(),
+            class_=AsyncSession,
+            expire_on_commit=False,
+            autoflush=False,
+            join_transaction_mode="create_savepoint",
+        )
+        await fetch_imap_inboxes_task({"session_factory": factory})
+        await listeners_mod.wait_for_pending_broadcasts()
+        return list(told)
+
+    return _poll
+
+
+async def _arrives(*headers: str, body: str) -> None:
+    """A mail exactly as the customer's program wrote it."""
+    await aiosmtplib.send(
+        "\r\n".join(("From: Ana <ana@external.example.com>", *headers, "", body)).encode(),
+        sender="ana@external.example.com",
+        recipients=["support@example.com"],
+        hostname=_greenmail.GREENMAIL_SMTP_HOST,
+        port=_greenmail.GREENMAIL_SMTP_PORT,
+    )
+
+
+async def test_a_reply_reaches_the_panel_like_a_new_mail_does(db_session, poll):
+    """It was saved and nobody was told: no notice, and it only showed up
+    with the panel's 15 s refresh. The conversation was found through one of
+    its messages, and so came without them for the unread count."""
+    await _seed_email_inbox(db_session, suffix="-told")
+
+    await _arrives("Subject: Hola", "Message-ID: <uno@external.example.com>", body="Primero")
+    new = await poll()
+    assert [event for event, _ in new] == ["conversation.created", "message.created"]
+
+    await _arrives(
+        "Subject: Re: Hola",
+        "Message-ID: <dos@external.example.com>",
+        "In-Reply-To: <uno@external.example.com>",
+        body="Hay novedades?",
+    )
+    reply = await poll()
+    assert [event for event, _ in reply] == ["message.created"]
+    data = reply[0][1]
+    assert data["content"].strip() == "Hay novedades?"
+    assert data["conversation_id"] == new[1][1]["conversation_id"]
+    # What the live notice is titled with.
+    assert data["sender"]["name"] == "Ana"
+    assert data["conversation"]["unread_count"] == 2
