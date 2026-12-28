@@ -4192,14 +4192,35 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   - **Probado:** con GreenMail y el proceso que lee las casillas. Pasan las 1669
     pruebas que tocan ese código. Falta verlo en el panel y en staging.
   - **Visto de paso, sin arreglar (también pasa en develop):**
-    - Un correo que la base rechaza traba la casilla entera: un carácter nulo en
-      el asunto o en el cuerpo, o un `Message-ID` de miles de letras. Los que
-      entraron antes en esa vuelta se pierden, porque ya quedaron como leídos, y
-      los de después no entran nunca (`fetch_inbox_once` en
-      `email/imap_fetch.py`).
     - Al perderse una llamada, la etiqueta «llamada-perdida» tarda hasta 15
       segundos en verse: el aviso falla porque el mensaje recién cambiado viene
       sin su `updated_at` (`MissingGreenlet` en `conversation.updated`).
+- **Un correo rechazado ya no traba la casilla (2026-12-28, rama
+  `fix/correo-un-rechazo-no-traba`, sin migración; falta subirla a develop,
+  junto con `fix/correo-tres-fallas`, de la que sale):**
+  - **Cada correo por su cuenta:** se guarda solo y recién ahí se marca como
+    leído (`fetch_inbox_once` en `email/imap_fetch.py`). El que la base rechaza
+    queda sin leer y se prueba otra vez en la vuelta siguiente. Si el proceso se
+    corta a la mitad, no se pierde ninguno.
+  - **Los que la base rechazaba ahora entran:** sin los caracteres nulos, y con
+    el `Message-ID` de más de 2000 bytes guardado como una huella, que sirve
+    igual para reconocer un repetido y para los hilos.
+  - **La campanita:** el aviso en vivo, su correo y su push salen después de
+    guardar, en todos los canales. Antes salían también por un correo que se
+    había deshecho.
+  - **Los que se perdieron antes** siguen en la casilla como leídos. Si alguien
+    los marca como no leídos, entran (los de después de conectar la casilla).
+  - **Probado:** con GreenMail y el proceso que lee las casillas. Falta verlo en
+    staging.
+  - **Visto de paso, sin arreglar (ya no afecta a los demás correos):**
+    - Un correo con cerca de 1 MB de texto, o con un juego de caracteres que
+      Python no conoce, sigue sin entrar.
+    - Los repetidos, los que no traen remitente y los que fallan quedan sin
+      leer, y se bajan enteros cada 2 minutos.
+    - El WhatsApp que avisa de una derivación se encola antes de guardar
+      (`_on_bot_handoff` en `notifications/listener.py`).
+    - Dos respuestas de un cliente en la misma vuelta avisan las dos con el mismo
+      número de mensajes sin leer.
 - **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`)
   y en CTC con la IA apagada (`ce1084aa`), sin llamada real todavía.** El
   director eligió Muse Realtime Voice en vez de Gemini.
