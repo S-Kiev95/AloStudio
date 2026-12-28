@@ -4015,8 +4015,14 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     celular, tableta, PC y el panel del «?». Pasan las 22 pruebas del Agente.
     En el panel compilado de staging, junto con lo de F24, el chat abre en lo
     último y se ven todos los botones, también los de la pregunta de Google, en
-    PC (1366 × 640) y en celular (375 × 667). Falta un celular de verdad, con su
-    teclado.
+    PC (1366 × 640) y en celular (375 × 667).
+  - **Probado en un Android de verdad (2026-12-27)**, con Chrome 159 y el
+    teclado de Google, el panel compilado de staging y datos inventados: abre en
+    lo último; con el teclado abierto se ven la tarjeta, sus botones y el cuadro
+    para escribir, también con seis renglones; la respuesta queda a la vista; se
+    ven los cuatro botones de la pregunta de Google; si alguien subió a leer, el
+    teclado no lo mueve; y un chat nuevo se lee desde arriba. Sin probar: con el
+    teléfono girado y en un iPhone de verdad.
   - **La Bandeja tiene los dos defectos del desplazamiento, sin arreglar:** en
     el celular y la tableta abre por el principio (su marco tiene alto fijo
     recién desde 1024 px), y en la PC, al escribir 6 renglones, quedan tapados
