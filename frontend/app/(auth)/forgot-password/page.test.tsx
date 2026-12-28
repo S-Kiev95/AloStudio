@@ -22,5 +22,5 @@ it("says when it was asked for too many times", async () => {
   expect(screen.queryByRole("status")).toBeNull();
 
   fireEvent.click(send);
-  expect(await screen.findByRole("status")).toHaveTextContent("ana@example.com");
+  expect(await screen.findByRole("status")).toHaveTextContent("vas a recibir instrucciones");
 });
