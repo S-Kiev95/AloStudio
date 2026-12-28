@@ -194,8 +194,10 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        from app.core.after_commit import drain
         from app.mcp.context import dispose_mcp_engines
 
+        await drain()
         await dispose_mcp_engines()
         await dispose_engine()
         # The realtime broadcaster's underlying ``redis.asyncio.Redis``

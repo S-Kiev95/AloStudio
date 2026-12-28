@@ -8,17 +8,16 @@ the complaint came in through, as with its conversation.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.core.config import get_settings
 from app.core.errors import ChatwootHTTPException
 from app.domains.complaints import identity as ident
@@ -317,51 +316,6 @@ async def register(
 # ---------------------------------------------------------------------------
 # Telling the team (after the commit: the mail and the push read the row)
 # ---------------------------------------------------------------------------
-_PENDING_KEY = "complaints_after_commit"
-_in_flight: set[asyncio.Task[None]] = set()
-
-
-def _after_commit(session: AsyncSession, item: dict[str, Any]) -> None:
-    sync = session.sync_session
-    transaction = sync.get_nested_transaction() or sync.get_transaction()
-    sync.info.setdefault(_PENDING_KEY, []).append((transaction, item))
-
-
-def _within(transaction: Any, closed: Any) -> bool:
-    while transaction is not None:
-        if transaction is closed:
-            return True
-        transaction = transaction.parent
-    return False
-
-
-@event.listens_for(Session, "after_soft_rollback")
-def _drop_rolled_back(session: Session, previous_transaction: Any) -> None:
-    pending = session.info.get(_PENDING_KEY)
-    if pending:
-        session.info[_PENDING_KEY] = [
-            (tx, item) for tx, item in pending if not _within(tx, previous_transaction)
-        ]
-
-
-@event.listens_for(Session, "after_commit")
-def _announce_committed(session: Session) -> None:
-    # Also fired when a savepoint is released (the AI's tools run in one):
-    # the outer transaction may still roll back, so wait for it.
-    outer = session.get_transaction()
-    if outer is not None and outer.is_active:
-        return
-    pending = session.info.pop(_PENDING_KEY, None)
-    if not pending:
-        return
-    try:
-        task = asyncio.get_running_loop().create_task(_announce([item for _, item in pending]))
-    except RuntimeError:
-        return
-    _in_flight.add(task)
-    task.add_done_callback(_in_flight.discard)
-
-
 async def _announce(items: list[dict[str, Any]]) -> None:
     from app.core.realtime import get_broadcaster
     from app.domains.notifications.mailer import enqueue_notification_email
@@ -383,6 +337,9 @@ async def _announce(items: list[dict[str, Any]]) -> None:
                 await enqueue_assessment(item["assess"])
         except Exception:
             log.exception("complaints.announce_failed")
+
+
+_announcements = AfterCommit("complaints", _announce)
 
 
 async def _notify_team(session: AsyncSession, complaint: Complaint) -> None:
@@ -425,7 +382,7 @@ async def _notify_team(session: AsyncSession, complaint: Complaint) -> None:
                     },
                 )
             )
-    _after_commit(
+    _announcements.add(
         session,
         {
             "notifications": ids,

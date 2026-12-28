@@ -35,6 +35,7 @@ from typing import Any
 import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.db import release_connection
 from app.domains.conversations.models import Attachment, Conversation, Message
 from app.domains.conversations.service import update_message_status
 from app.domains.email.attachments import FetchedFile, fetch_attachments
@@ -137,6 +138,7 @@ async def send_attachment_telegram(
     """Upload one attachment to Telegram's Bot API."""
     if not _can_send(channel, message, chat_id):
         return False
+    await release_connection(session)
     fetched = await fetch_attachments(
         [attachment], max_bytes=_MAX_FILE_BYTES, max_total=_MAX_FILE_BYTES
     )
@@ -194,6 +196,7 @@ async def _post_send(
     Returns ``True`` on success, ``False`` on transport / 4xx / 5xx (logged
     but never raised); a failed send marks the message with the reason.
     """
+    await release_connection(session)
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(_api_url(channel, method), **request)

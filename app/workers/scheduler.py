@@ -160,6 +160,7 @@ async def _deliver_oneoff_campaign(
     """
     from app.domains.campaigns.builder import reached_contact_ids
     from app.domains.campaigns.service import resolve_audience_contact_ids
+    from app.domains.conversations.service import wait_for_pending_sends
     from app.domains.inboxes.models import Inbox
     from app.domains.whatsapp.number_health import daily_capacity, sends_blocked
 
@@ -200,6 +201,8 @@ async def _deliver_oneoff_campaign(
             async with session.begin_nested():
                 conv = await _send_campaign_to(session, campaign, inbox, contact_id)
             await session.commit()
+            # It goes out now that it is saved; the next one, after it.
+            await wait_for_pending_sends(session)
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "scheduler.campaign.contact_failed campaign_id=%s "
@@ -602,6 +605,9 @@ class WorkerSettings:
 
     @staticmethod
     async def on_shutdown(ctx: dict[str, Any]) -> None:
+        from app.core.after_commit import drain
+
+        await drain()
         engine = ctx.get("engine")
         if engine is not None:
             await engine.dispose()
