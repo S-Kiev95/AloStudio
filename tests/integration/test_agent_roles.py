@@ -348,8 +348,8 @@ async def test_search_gives_the_internal_conversation_id(client, db_session, ope
 async def test_a_tool_whose_service_commits_is_confirmed_once(
     client, db_session, openai, monkeypatch
 ):
-    """Some services commit on their own (an Instagram attachment): the
-    confirmation must not fail after the message already went out."""
+    """Some services commit on their own (retrying a publication): the
+    confirmation must not fail after what they did already happened."""
     from app.mcp.tools import messages as message_tools
 
     original = message_tools.create_message
@@ -375,6 +375,36 @@ async def test_a_tool_whose_service_commits_is_confirmed_once(
     assert r.status_code == 200, r.text
     assert r.json()["pending_action"] is None
     assert [i["status"] for i in r.json()["items"] if i["kind"] == "tool"][-1] == "done"
+
+
+async def test_a_reply_the_channel_refuses_is_told(client, db_session, openai, monkeypatch):
+    """It goes out once the confirmation is saved; the model hears why it
+    didn't, instead of saying it was sent."""
+    from app.domains.conversations import service as conversations
+    from app.domains.inboxes.models import CHANNEL_TYPE_API
+
+    async def refused(session, *, message, conversation):
+        await conversations.update_message_status(
+            session, message=message, status="failed", external_error="131047: Re-engagement"
+        )
+
+    monkeypatch.setattr(conversations, "_SENT_FROM_HERE", (CHANNEL_TYPE_API,))
+    monkeypatch.setattr(conversations, "_maybe_send_outbound_whatsapp", refused)
+    owner, admin_h, _, my_conv, _ = await _world(db_session, "-refused")
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    openai.queue(call("send_message", {"conversation_id": my_conv.id, "content": "Hola"}, "c1"))
+    chat = (
+        await client.post(f"{base}/threads", headers=admin_h, json={"content": "Saludá"})
+    ).json()
+
+    openai.queue(say("No salió."))
+    r = await client.post(
+        f"{base}/threads/{chat['id']}/actions/{chat['pending_action']['id']}/confirm",
+        headers=admin_h,
+    )
+    assert r.status_code == 200, r.text
+    assert "131047: Re-engagement" in _tool_result(openai.requests[-1], "c1")["error"]
+    assert [i["status"] for i in r.json()["items"] if i["kind"] == "tool"][-1] == "error"
 
 
 async def test_panel_admin_tools_refuse_an_agent_acting_as_themself(db_session):

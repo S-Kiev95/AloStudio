@@ -545,6 +545,74 @@ describe("ConversationView — notas de cierre (F17)", () => {
   });
 });
 
+describe("ConversationView — un mensaje que está saliendo", () => {
+  // The backend stores it before it goes out, so the thread can bring it
+  // while the send is still waiting for its answer.
+  function chat(answer: () => Promise<Response>) {
+    const thread: object[] = [];
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18/messages", () =>
+        HttpResponse.json({ meta: {}, payload: thread }),
+      ),
+      http.post("*/api/v1/accounts/:accountId/conversations/18/messages", async ({ request }) => {
+        const body = (await request.json()) as { content: string; content_attributes: object };
+        thread.push({
+          id: 301,
+          content: body.content,
+          content_attributes: body.content_attributes,
+          message_type: 1,
+          content_type: "text",
+          status: "sent",
+          created_at: 1_700_000_100,
+          private: false,
+        });
+        return answer();
+      }),
+    );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ConversationView accountId="1" displayId={18} />
+      </QueryClientProvider>,
+    );
+    return { qc, thread };
+  }
+
+  async function write(text: string) {
+    const box = await screen.findByLabelText("Respuesta");
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.keyDown(box, { key: "Enter" });
+  }
+
+  it("se ve una sola vez aunque el hilo ya lo traiga guardado", async () => {
+    let finish = () => {};
+    const { qc, thread } = chat(async () => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return HttpResponse.json(thread[0]);
+    });
+    await write("Sale el martes");
+    await waitFor(() => expect(thread).toHaveLength(1));
+
+    await qc.refetchQueries({ queryKey: ["messages", "1", 18] });
+    expect(screen.getAllByText("Sale el martes")).toHaveLength(1);
+    expect(screen.getByText("Enviando…")).toBeInTheDocument();
+
+    finish();
+    await waitFor(() => expect(screen.queryByText("Enviando…")).toBeNull());
+    expect(screen.getAllByText("Sale el martes")).toHaveLength(1);
+  });
+
+  it("si la respuesta se perdió pero quedó guardado, no ofrece mandarlo de nuevo", async () => {
+    const { thread } = chat(async () => HttpResponse.error());
+    await write("Sale el martes");
+    await waitFor(() => expect(thread).toHaveLength(1));
+
+    await waitFor(() => expect(screen.queryByText("Enviando…")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull());
+    expect(screen.getAllByText("Sale el martes")).toHaveLength(1);
+  });
+});
+
 describe("ConversationView — en el celular", () => {
   const desktopMatchMedia = window.matchMedia;
   beforeEach(() => {

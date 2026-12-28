@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from sqlmodel import text
 
+from app.core.after_commit import drain
 from app.domains.conversations import events as ev
 from app.domains.conversations.listeners import (
     ActionCableListener,
@@ -60,3 +61,19 @@ async def test_an_event_of_a_rolled_back_change_never_goes_out(db_session):
     await db_session.commit()
     await wait_for_pending_broadcasts()
     assert [event for _, event, _ in rec.sent] == [ev.CONVERSATION_UPDATED]
+
+
+async def test_an_event_raised_in_a_savepoint_waits_for_the_whole_commit(db_session):
+    rec = _Recorder()
+    listener = ActionCableListener(session=db_session, broadcaster=rec)  # type: ignore[arg-type]
+
+    async with db_session.begin_nested():
+        await listener._broadcast(
+            account_id=1, tokens=["t1"], event_name=ev.MESSAGE_CREATED, data={"id": 1}
+        )
+    await wait_for_pending_broadcasts()
+    assert rec.sent == []
+
+    await db_session.commit()
+    await drain()  # what a process that shuts down waits for
+    assert [event for _, event, _ in rec.sent] == [ev.MESSAGE_CREATED]

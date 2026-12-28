@@ -28,6 +28,7 @@ from typing import Any
 import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.db import release_connection
 from app.domains.conversations.models import Message
 from app.domains.inboxes.models import SmsChannel
 
@@ -95,6 +96,7 @@ async def send_sms_bandwidth(
         "applicationId": application_id,
     }
     url = f"{_BANDWIDTH_API_BASE}/users/{account_id}/messages"
+    await release_connection(session)
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
             resp = await client.post(

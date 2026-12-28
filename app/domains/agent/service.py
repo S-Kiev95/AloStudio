@@ -52,6 +52,7 @@ from app.domains.agent.models import (
     AgentMessage,
     AgentThread,
 )
+from app.domains.conversations.service import finish_sends
 from app.domains.usage.ai import ai_usage
 from app.mcp.context import MCPContext, bind_mcp_context, reset_mcp_context
 from app.mcp.permissions import permissions_of
@@ -1012,9 +1013,9 @@ async def _run_tool(
         return False, {"error": _error_text(exc)}
     finally:
         reset_mcp_context(binding)
-    # Some services commit on their own (sending an Instagram attachment,
-    # retrying a publication): the savepoint is gone and what they did
-    # already happened, so there is nothing left to keep or undo.
+    # Some services commit on their own (retrying a publication): the
+    # savepoint is gone and what they did already happened, so there is
+    # nothing left to keep or undo.
     if savepoint.is_active:
         if keep:
             await savepoint.commit()
@@ -1022,6 +1023,10 @@ async def _run_tool(
             await savepoint.rollback()
     elif not keep:
         log.error("agent: trial of %s committed on its own and could not be undone", name)
+    if errors := await finish_sends(session):
+        return False, {
+            "error": f"Quedó en la conversación, pero no salió: {errors[0] or 'sin motivo'}"
+        }
     payload = result.structured_content
     if not isinstance(payload, dict):
         text = "\n".join(getattr(part, "text", "") for part in result.content)

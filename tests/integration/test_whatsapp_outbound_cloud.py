@@ -21,6 +21,7 @@ import respx
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
+from app.domains.conversations import events as ev
 from app.domains.conversations.models import (
     MESSAGE_TYPE_OUTGOING,
     Conversation,
@@ -29,8 +30,10 @@ from app.domains.conversations.models import (
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
+    _AttachmentSpec,
     create_conversation,
     create_message,
+    wait_for_pending_sends,
 )
 from app.domains.inboxes.models import (
     WHATSAPP_PROVIDER_CLOUD,
@@ -342,3 +345,120 @@ async def test_outgoing_message_via_create_message_hits_graph(db_session):
 
     await db_session.refresh(msg)
     assert msg.source_id == "wamid.cascade"
+
+
+# ---------------------------------------------------------------------------
+# Saved before it goes out
+# ---------------------------------------------------------------------------
+def _accepted(wamid: str) -> httpx.Response:
+    return httpx.Response(200, json={"messages": [{"id": wamid}]})
+
+
+def _outgoing(content: str, *files: str) -> MessageBuilderParams:
+    return MessageBuilderParams(
+        content=content,
+        message_type="outgoing",
+        attachments=[_AttachmentSpec(external_url=url, file_type="image") for url in files],
+    )
+
+
+@respx.mock
+async def test_it_is_saved_before_it_goes_out_and_holds_no_connection(db_session):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-saved")
+    in_transaction = []
+
+    def answer(_request):
+        in_transaction.append(db_session.in_transaction())
+        return _accepted("wamid.saved")
+
+    respx.post(_graph_url(channel)).mock(side_effect=answer)
+    msg = await create_message(
+        db_session, conversation=conv, params=_outgoing("Hola"), user_id=user.id
+    )
+    assert in_transaction == [False]
+
+    # Whatever fails afterwards, the panel shows what the customer got.
+    await db_session.rollback()
+    await db_session.refresh(msg)
+    assert (msg.content, msg.source_id) == ("Hola", "wamid.saved")
+
+
+@respx.mock
+async def test_a_refused_text_shows_as_failed_and_the_panel_hears_of_it(db_session, monkeypatch):
+    heard = []
+
+    async def dispatch(_session, name, **payload):
+        if name == ev.MESSAGE_UPDATED:
+            heard.append(payload["message"].status_str)
+
+    monkeypatch.setattr(ev.dispatcher, "dispatch", dispatch)
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-refused")
+    respx.post(_graph_url(channel)).mock(
+        return_value=httpx.Response(
+            400, json={"error": {"code": 131047, "message": "Re-engagement message"}}
+        )
+    )
+    msg = await create_message(
+        db_session, conversation=conv, params=_outgoing("Hola"), user_id=user.id
+    )
+    await db_session.refresh(msg)
+    assert msg.status_str == "failed"
+    assert msg.content_attributes["external_error"] == "131047: Re-engagement message"
+    assert heard == ["failed"]
+
+
+@respx.mock
+async def test_a_refused_file_stops_there_and_its_failure_stays(db_session):
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-files")
+    respx.get(url__startswith="http://ext.test/").mock(
+        return_value=httpx.Response(200, content=b"PNG", headers={"content-type": "image/png"})
+    )
+    media = _graph_url(channel).replace("/messages", "/media")
+    respx.post(media).mock(return_value=httpx.Response(200, json={"id": "M1"}))
+    route = respx.post(_graph_url(channel)).mock(
+        side_effect=[
+            _accepted("wamid.first"),
+            httpx.Response(400, json={"error": {"code": 131053, "message": "Media upload error"}}),
+        ]
+    )
+    msg = await create_message(
+        db_session,
+        conversation=conv,
+        params=_outgoing("", *(f"http://ext.test/{n}.png" for n in range(3))),
+        user_id=user.id,
+    )
+    assert route.call_count == 2
+    await db_session.refresh(msg)
+    # Without its id, the delivery of the first one can't hide the failure.
+    assert (msg.status_str, msg.source_id) == ("failed", None)
+
+
+@respx.mock
+async def test_one_written_in_a_savepoint_goes_out_with_the_commit(db_session):
+    """An automation, a campaign or the Agent write inside one: until the
+    whole thing is saved nothing goes out, and what is undone never does."""
+    channel, _inbox, conv, user = await _seed(db_session, suffix="-nested")
+    route = respx.post(_graph_url(channel)).mock(
+        side_effect=[_accepted("wamid.1"), _accepted("wamid.2")]
+    )
+
+    async def write(content: str) -> Message:
+        return await create_message(
+            db_session, conversation=conv, params=_outgoing(content), user_id=user.id
+        )
+
+    async with db_session.begin_nested():
+        written = [await write("Uno"), await write("Dos")]
+    undone = await db_session.begin_nested()
+    await write("No sale")
+    await undone.rollback()
+    await wait_for_pending_sends()
+    assert not route.called
+
+    await db_session.commit()
+    await wait_for_pending_sends(db_session)
+    sent = [json.loads(call.request.content)["text"]["body"] for call in route.calls]
+    assert sent == ["Uno", "Dos"]
+    for msg in written:
+        await db_session.refresh(msg)
+    assert [msg.source_id for msg in written] == ["wamid.1", "wamid.2"]
