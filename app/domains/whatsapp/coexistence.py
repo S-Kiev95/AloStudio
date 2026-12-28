@@ -27,6 +27,7 @@ from typing import Any
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.db import release_connection
 from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.models import (
     MESSAGE_STATUS_DELIVERED,
@@ -271,6 +272,10 @@ async def sync_contacts(
             name=str(name) if name else None,
         )
         count += 1
+        if count % 500 == 0:
+            # Each new one holds a lock until the commit, and Postgres has
+            # room for some thousands of them in all.
+            await release_connection(session)
     if count:
         _note_sync(channel, contacts="done")
         session.add(channel)

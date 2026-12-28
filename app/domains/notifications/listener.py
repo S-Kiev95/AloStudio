@@ -14,6 +14,8 @@ Subscribes to these dispatcher events (three from Phase v2.5):
     for the conversation's assignee when the message is incoming
     AND the assignee isn't the sender (defensive — Contact senders
     can never match an assignee, but the check costs nothing).
+  * Neither ``conversation.created`` nor ``message.created`` notifies
+    anybody when the team blocked the contact.
   * ``conversation.bot_handoff`` → ``conversation_bot_handoff`` (AloStudio)
     for the assignee, or every inbox member when nobody is assigned (the
     account administrators when the inbox has no members): the bot handed
@@ -95,7 +97,7 @@ async def _on_conversation_created(
     session: AsyncSession, payload: dict[str, Any]
 ) -> None:
     conversation = payload.get("conversation")
-    if not isinstance(conversation, Conversation):
+    if not isinstance(conversation, Conversation) or conversation.muted:
         return
     performer_id = _performer_id(payload)
     member_ids = await _inbox_member_ids(session, conversation.inbox_id)
@@ -177,7 +179,7 @@ async def _on_message_created(
     if message.private:
         return
     conversation = message.conversation
-    if not isinstance(conversation, Conversation):
+    if not isinstance(conversation, Conversation) or conversation.muted:
         return
     assignee_id = conversation.assignee_id
     if assignee_id is None:

@@ -1179,6 +1179,27 @@ async def test_a_plan_without_calls_turns_the_call_down(db_session, seeded, monk
         get_settings.cache_clear()
 
 
+@respx.mock
+async def test_a_blocked_contacts_call_is_turned_down(db_session, seeded, broadcasts):
+    await _ring(db_session, seeded, "wacid.BEFORE")
+    contact = (
+        await db_session.exec(select(Contact).where(Contact.account_id == seeded["account"].id))
+    ).one()
+    contact.blocked = True
+    db_session.add(contact)
+    await db_session.flush()
+    broadcasts.sent.clear()
+    meta = _mock_meta_calls()
+
+    await process_cloud_webhook(
+        db_session, channel=seeded["channel"], inbox=seeded["inbox"], payload=_connect("wacid.BLOCKED")
+    )
+
+    assert await calls_service.by_provider_id(db_session, "wacid.BLOCKED") is None
+    assert json.loads(meta.calls.last.request.content)["action"] == "reject"
+    assert broadcasts.sent == []
+
+
 # ---------------------------------------------------------------------------
 # Several calls at once
 # ---------------------------------------------------------------------------

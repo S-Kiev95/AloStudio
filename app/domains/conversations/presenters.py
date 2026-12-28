@@ -520,7 +520,7 @@ def present_conversation(conv: Conversation) -> dict[str, Any]:
         "custom_attributes": conv.custom_attributes or {},
         "inbox_id": conv.inbox_id,
         "labels": _cached_label_list_array(conv),
-        "muted": _is_muted(conv),
+        "muted": conv.muted,
         "snoozed_until": conv.snoozed_until.isoformat() if conv.snoozed_until else None,
         "status": conversation_status_to_str(conv.status),
         "created_at": _unix_or_zero(conv.created_at),
@@ -562,15 +562,6 @@ def _present_ad_referral(conv: Conversation) -> dict[str, Any] | None:
         "click_id": conv.ad_click_id,
         "captured_at": _unix_or_zero(conv.ad_captured_at),
     }
-
-
-def _is_muted(conv: Conversation) -> bool:
-    """Mirror of ``Conversation#muted?`` via ``ConversationMuteHelpers``:
-    ``contact&.blocked? || false``.
-    """
-    if conv.contact is None:
-        return False
-    return bool(conv.contact.blocked)
 
 
 # ---------------------------------------------------------------------------

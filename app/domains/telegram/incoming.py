@@ -46,7 +46,11 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.contacts.models import Contact, ContactInbox
-from app.domains.contacts.service import ContactInboxBuilder, dispatch_contact_created
+from app.domains.contacts.service import (
+    ContactInboxBuilder,
+    dispatch_contact_created,
+    find_contact,
+)
 from app.domains.conversations.models import (
     Conversation,
     Message,
@@ -131,16 +135,17 @@ async def _find_or_create_contact(
     look up via ContactInbox.source_id rather than a Contact-level
     field. Same shape as the FB / IG inbound resolvers.
     """
-    existing = (
-        await session.exec(
-            select(Contact)
-            .join(ContactInbox, ContactInbox.contact_id == Contact.id)
-            .where(
-                Contact.account_id == account_id,
-                ContactInbox.source_id == user_id,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact)
+        .join(ContactInbox, ContactInbox.contact_id == Contact.id)
+        .where(
+            Contact.account_id == account_id,
+            ContactInbox.source_id == user_id,
+        ),
+        account_id=account_id,
+        key=user_id,
+    )
     if existing is not None:
         return existing
     contact = Contact(account_id=account_id, name=name)

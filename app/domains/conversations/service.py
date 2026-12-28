@@ -232,12 +232,19 @@ async def create_conversation(
         status_int = conversation_status_from_str(params.status)
     # AloStudio's AI (PLAN.agente-ia.md, 2b): a live AI bot on the inbox
     # takes the new conversation as ``pending``, which auto-assignment skips.
-    # Not one a person starts from the panel (they are on it).
+    # A blocked contact's starts closed. Not one a person starts from the
+    # panel (they are on it).
     ai_bot = None
     if params.status is None and params.assignee_id is None and current_user_ctx.get() is None:
-        ai_bot = await taker_for(session, inbox)
-        if ai_bot is not None:
-            status_int = CONVERSATION_STATUS_PENDING
+        from app.domains.contacts.models import Contact
+
+        contact = await session.get(Contact, contact_inbox.contact_id)
+        if contact is not None and contact.blocked:
+            status_int = CONVERSATION_STATUS_RESOLVED
+        else:
+            ai_bot = await taker_for(session, inbox)
+            if ai_bot is not None:
+                status_int = CONVERSATION_STATUS_PENDING
 
     conv = Conversation(
         account_id=inbox.account_id,
@@ -1324,9 +1331,8 @@ async def _apply_message_post_create(
     that Phase 4a ships. See module docstring for deferrals."""
 
     # 1. reopen_conversation -------------------------------------------
-    # Rails: ``return if conversation.muted?`` — Phase 4a has no mute
-    # store yet (contacts.blocked is the proxy).
-    if message.message_type == MESSAGE_TYPE_INCOMING:
+    # What a blocked contact writes is kept, and the conversation stays closed.
+    if message.message_type == MESSAGE_TYPE_INCOMING and not conversation.muted:
         if conversation.status == CONVERSATION_STATUS_SNOOZED:
             conversation.status = CONVERSATION_STATUS_OPEN
             conversation.snoozed_until = None
