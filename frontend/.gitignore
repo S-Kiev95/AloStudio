@@ -5,6 +5,9 @@
 
 # next
 /.next/
+/.next-build/
+/.next-libs/
+/.next-prev/
 /out/
 next-env.d.ts
 *.tsbuildinfo
