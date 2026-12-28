@@ -150,12 +150,6 @@ export function PostComposer({
 
   return (
     <div className="space-y-4">
-      {error ? (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
-
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="c-inbox" required>
@@ -338,6 +332,11 @@ export function PostComposer({
         )}
       </div>
 
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
       <Button onClick={submit} loading={create.isPending}>
         {scheduleLater ? t("instagram.composer.schedule") : t("instagram.composer.publish")}
       </Button>
