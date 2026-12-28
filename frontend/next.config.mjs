@@ -12,6 +12,9 @@ const nextConfig = {
   // cookies are attached server-side and never exposed to the browser.
   // ops/frontend-deploy.sh builds aside, so the running panel keeps its files.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // No screen uses Next's image optimizer: its public address stays off
+  // (`/_next/image` answers 404).
+  images: { unoptimized: true },
   async rewrites() {
     const backend = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
     return [
