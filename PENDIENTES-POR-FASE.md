@@ -4266,6 +4266,24 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
       (`_on_bot_handoff` en `notifications/listener.py`).
     - Dos respuestas de un cliente en la misma vuelta avisan las dos con el mismo
       número de mensajes sin leer.
+- **Un correo automático no genera otro correo (en develop y staging desde el
+  2026-12-29, sin migración):**
+  - **Cuáles son:** los rebotes, los «fuera de la oficina» y los acuses de
+    lectura (`_is_auto_reply` en `email/inbound.py`). El pedido de una tienda o
+    el de un formulario web no cuentan: no le contestan a nadie.
+  - **Qué pasa con ellos:** entran a la Bandeja como cualquier correo y avisan en
+    la campanita y el push, no por correo. No los contestan las automatizaciones
+    ni la IA, y el chat que abren queda para el equipo. Lo que después escriba
+    una persona en ese chat avisa como siempre.
+  - **Los correos que manda AloStudio** (avisos, invitaciones, contraseñas)
+    llevan una marca propia, `X-AloStudio-System-Mail`. Si llegan a una casilla
+    conectada no se vuelven un chat, y quedan leídos.
+  - **Probado:** 5 pruebas nuevas; pasan las 3505 del servidor y las 1181 del
+    panel. En staging, con Gmail real: un rebote de verdad abrió un chat, avisó
+    en la campanita y no salió ningún correo; un correo propio no abrió ninguno.
+  - **Visto de paso, sin arreglar:** con más de 60 correos juntos, la lectura de
+    la casilla tarda más de dos minutos y se cruza con la siguiente. No se repite
+    ninguno (la base no lo deja), pero quedan errores en el registro.
 - **Voz de CTC con Meta (2026-12-21): Muse en develop y staging (`cdfcbde7`)
   y en CTC con la IA apagada (`ce1084aa`), sin llamada real todavía.** El
   director eligió Muse Realtime Voice en vez de Gemini.

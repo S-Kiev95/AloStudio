@@ -32,6 +32,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.after_commit import drain
+from app.core.mail import system_message
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.conversations.models import (
@@ -49,6 +50,7 @@ from app.domains.email.imap_fetch import (
 from app.domains.email.inbound import process_inbound_email
 from app.domains.inboxes.models import EmailChannel, Inbox, InboxMember
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.notifications.mailer import send_notification_email
 from app.domains.notifications.models import Notification
 
 # Imported only so the SQLAlchemy mapper resolves Conversation.team
@@ -856,3 +858,96 @@ async def test_no_field_brings_a_null(db_session):
     assert (conv.contact.name, conv.contact.email) == ("Ana", "ana@external.example.com")
     assert msg.content_attributes["email"]["to"] == ["soporte@example.com"]
     assert "\\u0000" not in json.dumps([msg.content_attributes, conv.additional_attributes])
+
+
+async def test_what_counts_as_an_automatic_reply(db_session):
+    """Not a shop's order nor a web form: those answer nobody."""
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-kinds")
+    report = "Content-Type: multipart/report; report-type=delivery-status; boundary=b"
+    for header, automatic in {
+        "Auto-Submitted: auto-replied": True,
+        "Auto-Submitted: Auto-Replied (vacation)": True,
+        "X-Autoreply: yes": True,
+        "Return-Path: <>": True,
+        report: True,
+        "Auto-Submitted: no": False,
+        "Auto-Submitted: auto-generated; type=order": False,
+        "Return-Path: <ana@external.example.com>": False,
+    }.items():
+        body = "--b\r\n\r\nHola\r\n--b--\r\n" if header == report else "Hola"
+        mail = _parse_email_bytes(
+            f"From: ana@external.example.com\r\n{header}\r\n\r\n{body}".encode()
+        )
+        msg = await process_inbound_email(db_session, channel=channel, inbox=inbox, mail=mail)
+        assert msg is not None and msg.content == "Hola"
+        conv = await db_session.get(Conversation, msg.conversation_id)
+        assert (msg.auto_reply_email, conv.opened_by_auto_reply) == (automatic, automatic), header
+
+
+async def test_an_automatic_reply_brings_no_mail_of_ours(db_session, poll, monkeypatch):
+    """The panel tells of it. By mail, that notice could come back as another
+    one. What a person writes in the same chat is mailed about as ever."""
+    inbox, _channel = await _seed_email_inbox(db_session, suffix="-auto")
+    user_id = (
+        await db_session.exec(
+            select(AccountUser.user_id).where(AccountUser.account_id == inbox.account_id)
+        )
+    ).one()
+    db_session.add(InboxMember(inbox_id=inbox.id, user_id=user_id))
+    notices: list[int] = []
+
+    async def _queue(notification_id: int) -> None:
+        notices.append(notification_id)
+
+    monkeypatch.setattr("app.domains.notifications.listener.enqueue_notification_email", _queue)
+
+    async def _round() -> tuple[int, int]:
+        """How many notices the mail brought, and how many go out by mail."""
+        notices.clear()
+        await poll()
+        mails: list[EmailMessage] = []
+
+        async def _send(mail: EmailMessage, **_kwargs: Any) -> None:
+            mails.append(mail)
+
+        with monkeypatch.context() as patch:
+            patch.setattr("app.domains.notifications.mailer.aiosmtplib.send", _send)
+            for notice in notices:
+                await send_notification_email(db_session, notification_id=notice)
+        return len(notices), len(mails)
+
+    # The chat is new, it is theirs, and it has a message.
+    await _arrives("Subject: Hola", "Message-ID: <uno@external.example.com>", body="Hola")
+    assert await _round() == (3, 3)
+
+    await _arrives(
+        "Subject: No se pudo entregar",
+        "Message-ID: <dos@external.example.com>",
+        "Auto-Submitted: auto-replied",
+        body="Esa dirección no existe",
+    )
+    assert await _round() == (3, 0)
+
+    await _arrives(
+        "Subject: Re: No se pudo entregar",
+        "Message-ID: <tres@external.example.com>",
+        "In-Reply-To: <dos@external.example.com>",
+        body="Escribime a esta otra",
+    )
+    assert await _round() == (1, 1)
+
+
+async def test_our_own_mail_is_no_chat(db_session, poll):
+    """Someone of the team can connect the mailbox their notices go to. It is
+    left read, or every round would download it again."""
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-ours")
+    await aiosmtplib.send(
+        system_message(to="support@example.com", subject="Mensaje nuevo", body="Mirá el chat"),
+        hostname=_greenmail.GREENMAIL_SMTP_HOST,
+        port=_greenmail.GREENMAIL_SMTP_PORT,
+    )
+    assert await _unread(channel) == ["Mensaje nuevo"]
+
+    assert await poll() == []
+    assert await _saved(db_session, inbox) == []
+    assert await _unread(channel) == []

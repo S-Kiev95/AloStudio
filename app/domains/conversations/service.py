@@ -233,7 +233,7 @@ async def create_conversation(
     # AloStudio's AI (PLAN.agente-ia.md, 2b): a live AI bot on the inbox
     # takes the new conversation as ``pending``, which auto-assignment skips.
     # A blocked contact's starts closed. Not one a person starts from the
-    # panel (they are on it).
+    # panel (they are on it), nor one an automatic mail opens: the team sees it.
     ai_bot = None
     if params.status is None and params.assignee_id is None and current_user_ctx.get() is None:
         from app.domains.contacts.models import Contact
@@ -241,7 +241,7 @@ async def create_conversation(
         contact = await session.get(Contact, contact_inbox.contact_id)
         if contact is not None and contact.blocked:
             status_int = CONVERSATION_STATUS_RESOLVED
-        else:
+        elif not (params.additional_attributes or {}).get("auto_reply"):
             ai_bot = await taker_for(session, inbox)
             if ai_bot is not None:
                 status_int = CONVERSATION_STATUS_PENDING
@@ -1345,6 +1345,7 @@ async def _apply_message_post_create(
                 if conversation.assignee_id is None
                 and not conversation.ai_mode
                 and conversation.inbox is not None
+                and not message.auto_reply_email
                 else None
             )
             if ai_bot is not None:

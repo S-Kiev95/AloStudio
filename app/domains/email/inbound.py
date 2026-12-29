@@ -33,6 +33,7 @@ broadcast) fire identically.
 from __future__ import annotations
 
 import logging
+import re
 from email.message import EmailMessage
 from email.utils import getaddresses, parseaddr
 from typing import Any
@@ -40,6 +41,7 @@ from typing import Any
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.mail import SYSTEM_MAIL_HEADER
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.contacts.service import (
     ContactInboxBuilder,
@@ -123,6 +125,28 @@ def _header_addresses(mail: EmailMessage, header: str) -> list[str]:
     return [
         addr for _name, addr in getaddresses([_header_text(mail, header)]) if "@" in addr
     ]
+
+
+def is_system_mail(mail: EmailMessage) -> bool:
+    """One of AloStudio's own, to someone of the team whose address is a
+    connected mailbox. As a chat it would be notified by mail too, and so on."""
+    return SYSTEM_MAIL_HEADER in mail
+
+
+def _is_auto_reply(mail: EmailMessage) -> bool:
+    """A program answering a mail: a bounce, an out-of-office, a receipt.
+
+    ``auto-generated`` alone isn't one: a shop's order or a web form's mail
+    says so, and answers nobody.
+    """
+    kind = re.split(r"[\s;(]", _header_text(mail, "Auto-Submitted").strip().lower())[0]
+    return (
+        kind not in ("", "no", "auto-generated")
+        or _header_text(mail, "X-Autoreply").strip().lower() == "yes"
+        # Every bounce comes without a sender to return it to (RFC 5321).
+        or _header_text(mail, "Return-Path").strip() == "<>"
+        or mail.get_content_type() == "multipart/report"
+    )
 
 
 def _extract_body(mail: EmailMessage) -> str:
@@ -237,9 +261,13 @@ async def process_inbound_email(
     """Convert one inbound mail to a :class:`Message` row.
 
     Returns the inserted message, or ``None`` when the mail should be
-    skipped (no parseable From, duplicate Message-ID we've already
-    ingested, etc).
+    skipped (one of our own, no parseable From, duplicate Message-ID we've
+    already ingested, etc).
     """
+    if is_system_mail(mail):
+        log.info("email.inbound.skip reason=system_mail")
+        return None
+
     sender_name, sender_email = _from_address(mail)
     if not sender_email:
         log.info("email.inbound.skip reason=no_from_address")
@@ -287,6 +315,7 @@ async def process_inbound_email(
 
     # On one line: an encoded subject can bring breaks of its own.
     subject = " ".join(_header_text(mail, "Subject").split())
+    auto_reply = _is_auto_reply(mail)
 
     # 3. New conversation if no thread match.
     if conversation is None:
@@ -294,7 +323,10 @@ async def process_inbound_email(
             session,
             contact_inbox=contact_inbox,
             params=ConversationBuilderParams(
-                additional_attributes={"mail_subject": subject},
+                additional_attributes={
+                    "mail_subject": subject,
+                    **({"auto_reply": True} if auto_reply else {}),
+                },
             ),
         )
 
@@ -314,6 +346,8 @@ async def process_inbound_email(
             "date": _header_text(mail, "Date").strip() or None,
         }
     }
+    if auto_reply:
+        content_attrs["email"]["is_auto_reply"] = True
     if bare_mid:
         content_attrs["email"]["message_id"] = bare_mid
         # Persist the chain too — useful for audit + future outbounds
@@ -344,4 +378,4 @@ async def process_inbound_email(
     return message
 
 
-__all__ = ["process_inbound_email"]
+__all__ = ["is_system_mail", "process_inbound_email"]

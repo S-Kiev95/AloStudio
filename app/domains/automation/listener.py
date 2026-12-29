@@ -122,6 +122,12 @@ async def fan_out_to_automation(
         return
     if rule_event_name == "message_created" and _ignore_message(message):
         return
+    # ``ignore_auto_reply_event?``.
+    if (
+        rule_event_name in ("conversation_created", "conversation_opened")
+        and conversation.opened_by_auto_reply
+    ):
+        return
     # v2.8 suppression: an external AI agent has claimed this
     # conversation (via ``set_ai_mode(on=true)`` over MCP). Standing
     # down here matches the contract — automation rules and the AI
@@ -189,16 +195,7 @@ def _ignore_message(message: Message | None) -> bool:
     Skips activity messages and auto-reply email messages."""
     if message is None:
         return True
-    if message.message_type == MESSAGE_TYPE_ACTIVITY:
-        return True
-    ca = message.content_attributes or {}
-    # Email auto-reply: Chatwoot stamps ``is_auto_reply`` in
-    # ``content_attributes['email']`` when the IMAP fetcher detects an
-    # ``Auto-Submitted`` header. Mirror that gate.
-    email_meta = ca.get("email")
-    if isinstance(email_meta, dict) and email_meta.get("is_auto_reply"):
-        return True
-    return False
+    return message.message_type == MESSAGE_TYPE_ACTIVITY or message.auto_reply_email
 
 
 async def _active_rules_for(
