@@ -30,9 +30,9 @@ El script [`ops/polar/sync_polar_products.py`](../../ops/polar/sync_polar_produc
 
 | Producto | Precio | Prueba gratis | Metadata clave que carga el script |
 |---|---|---|---|
-| **Basic** | USD 30/mes | 30 días | `kind=plan`, `plan=basic`, `channels=meta`, `whatsapp_calls=false`, `forecasts=false`, `usage_cap_usd_cents=200`, `included_users=5`, `knowledge_documents=50`, `knowledge_mb=200`, `knowledge_minutes=60` |
-| **Pro** | USD 60/mes | 30 días | `kind=plan`, `plan=pro`, `channels=all`, `whatsapp_calls=false`, `forecasts=true`, `usage_cap_usd_cents=600`, `included_users=5`, `knowledge_documents=300`, `knowledge_mb=1024`, `knowledge_minutes=300` |
-| **Max** | USD 120/mes | Sin prueba | `kind=plan`, `plan=max`, `channels=all`, `whatsapp_calls=true`, `forecasts=true`, `usage_cap_usd_cents=1500`, `included_users=5`, `knowledge_documents=1000`, `knowledge_mb=3072`, `knowledge_minutes=600` |
+| **Basic** | USD 30/mes | 30 días | `kind=plan`, `plan=basic`, `channels=meta`, `whatsapp_calls=false`, `forecasts=false`, `writing_assist=false`, `usage_cap_usd_cents=200`, `included_users=5`, `knowledge_documents=50`, `knowledge_mb=200`, `knowledge_minutes=60` |
+| **Pro** | USD 60/mes | 30 días | `kind=plan`, `plan=pro`, `channels=all`, `whatsapp_calls=false`, `forecasts=true`, `writing_assist=false`, `usage_cap_usd_cents=600`, `included_users=5`, `knowledge_documents=300`, `knowledge_mb=1024`, `knowledge_minutes=300` |
+| **Max** | USD 120/mes | Sin prueba | `kind=plan`, `plan=max`, `channels=all`, `whatsapp_calls=true`, `forecasts=true`, `writing_assist=true`, `usage_cap_usd_cents=1500`, `included_users=5`, `knowledge_documents=1000`, `knowledge_mb=3072`, `knowledge_minutes=600` |
 | **Créditos de IA** | Monto libre desde USD 5 (sugerido USD 20, pago único) | — | `kind=ai_credits` |
 | **Usuario extra** | Por unidad / mes (`unit_based`) | — | `kind=extra_user`, `included_users_base=5` (solo se crea si pasás `--extra-user-price-usd`) |
 
