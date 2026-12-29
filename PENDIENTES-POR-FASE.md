@@ -89,12 +89,16 @@ el estado y lo que queda.
 > vuelve a andar con Groq (`1179d57b` y `812ef90a` en `release/ctc-completo`;
 > develop `44b32193` y `a99b9898`). Solo servidor, sin migraciones; no va en
 > `main`. Respaldos `~/backups/alostudio-antes-reintento-instagram-20261226-*`.
-> **2026-12-28 (con el OK del dueño):** CTC corre `47ebc691` en
-> `release/ctc-completo`: la revisión de cuentas, archivos y mensajes, y las
-> librerías al día (el detalle, en «Pendientes sueltos»). Sigue sin la landing,
-> los sorteos, los planes ni Gmail por MCP. Base en `c5e8a1d3f7b9`; respaldo
-> `~/backups/alostudio-antes-cuentas-20261228-1339.dump`; el panel anterior,
-> con sus librerías, en `frontend/.next-prev`.
+> **2026-12-28 (con el OK del dueño):** en CTC, la revisión de cuentas,
+> archivos y mensajes, y las librerías al día (`47ebc691` en
+> `release/ctc-completo`; el detalle, en «Pendientes sueltos»). Base en
+> `c5e8a1d3f7b9`; respaldo `~/backups/alostudio-antes-cuentas-20261228-1339.dump`.
+> **2026-12-28, a la noche (con el OK del dueño):** CTC corre `b9bb31d4` en
+> `release/ctc-completo`: la revisión de voz y publicaciones (el detalle,
+> también ahí). Sigue sin la landing, los sorteos, los planes ni Gmail por MCP.
+> Base en `d3f6b9a2c5e8`; respaldo
+> `~/backups/alostudio-antes-voz-publicaciones-20261228-2116.dump`; el panel
+> anterior, con sus librerías, en `frontend/.next-prev`.
 
 ## Reparto entre los dos agentes
 
@@ -701,7 +705,7 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Panel sin cortes al actualizar (2026-12-24):** compilar sobre el `.next` en
   uso dejaba páginas en 404 durante minutos. Se actualiza con
   `ops/frontend-deploy.sh` después del `git pull`, nunca con `npm run build`
-  directo. En staging; en CTC, la próxima vez que se actualice.
+  directo. En staging y, desde el 2026-12-28, en CTC.
 - **Correos del sistema con diseño (2026-12-23):** confirmar el correo, elegir
   contraseña, invitación y avisos usan `action_mail` (`app/core/mail.py`), con
   la misma página que el código del chat web y su versión en texto.
@@ -4093,9 +4097,10 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     archivo de 200 MB, que se guardó, se leyó entero y se borró.
   - **El panel se actualiza con `ops/frontend-deploy.sh`, también en CTC.** Guarda
     los archivos de la versión que estaba en uso, para quien lo tenga abierto.
-- **Revisión de voz y publicaciones (2026-12-28; en develop y staging, merge
-  `efb72599`, migración `d3f6b9a2c5e8`, que va antes de reiniciar).** Respaldo en
-  staging `~/backups/alostudio-antes-voz-publicaciones-20261228-1935.dump`.
+- **Revisión de voz y publicaciones (2026-12-28; en develop, staging y CTC,
+  merge `efb72599`, migración `d3f6b9a2c5e8`, que va antes de reiniciar).**
+  Respaldo en staging
+  `~/backups/alostudio-antes-voz-publicaciones-20261228-1935.dump`.
   - **La tarea de cada 5 minutos** corre cada parte por separado: si una falla,
     queda `scheduler.step_failed` en el registro y las demás siguen. Las
     publicaciones programadas van primero.
@@ -4134,6 +4139,9 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     minutos corre entera, una vuelta de red sin sesión no conecta nada, los avisos
     de Meta entran firmados, un asistente externo lee las publicaciones, y una
     llamada real por el chat de la web conecta, contesta y deja su resumen.
+    Para CTC se ensayaron antes sus publicaciones programadas sobre una copia de
+    la base sin salida a internet: salen todas, y lo que se le pide a Meta es
+    idéntico a lo de la versión anterior.
     **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
     llamada de WhatsApp que la IA pase a una persona.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
