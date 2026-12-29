@@ -23,7 +23,9 @@ _running: set[asyncio.Task[None]] = set()
 async def drain() -> None:
     """Until all of it is done, and what it started too (shutdown)."""
     while _running:
-        await asyncio.gather(*_running, return_exceptions=True)
+        # Not ``gather``: when all of them are done it returns without letting
+        # the loop take them off the list, and this would spin forever.
+        await asyncio.wait(_running)
 
 
 class AfterCommit:

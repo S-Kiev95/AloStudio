@@ -16,15 +16,22 @@ Anchors:
 
 from __future__ import annotations
 
+import asyncio
+import json
+import random
+import string
+from contextlib import suppress
 from email.message import EmailMessage
 from typing import Any
 
 import aiosmtplib
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import drain
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.conversations.models import (
@@ -32,14 +39,22 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
-from app.domains.email.imap_fetch import _parse_email_bytes, fetch_inbox_once
+from app.domains.email.imap_fetch import (
+    _connect_and_select,
+    _fetch_one,
+    _fetch_unseen_uids,
+    _parse_email_bytes,
+    fetch_inbox_once,
+)
 from app.domains.email.inbound import process_inbound_email
-from app.domains.inboxes.models import EmailChannel, Inbox
+from app.domains.inboxes.models import EmailChannel, Inbox, InboxMember
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.notifications.models import Notification
 
 # Imported only so the SQLAlchemy mapper resolves Conversation.team
 # before the first DB op. See note in app/domains/labels/models.py.
 from app.domains.teams import models as _teams  # noqa: F401
+from app.domains.users.models import AccountUser
 from app.workers.email_poll import fetch_imap_inboxes_task
 from tests.integration import _greenmail
 
@@ -597,6 +612,7 @@ def poll(db_session, monkeypatch):
         return _Recorder()
 
     monkeypatch.setattr(listeners_mod, "get_broadcaster", _broadcaster)
+    monkeypatch.setattr("app.domains.notifications.listener.get_broadcaster", _broadcaster)
 
     async def _poll() -> list[tuple[str, dict[str, Any]]]:
         await db_session.commit()
@@ -609,7 +625,7 @@ def poll(db_session, monkeypatch):
             join_transaction_mode="create_savepoint",
         )
         await fetch_imap_inboxes_task({"session_factory": factory})
-        await listeners_mod.wait_for_pending_broadcasts()
+        await drain()
         return list(told)
 
     return _poll
@@ -672,3 +688,171 @@ async def test_mails_whose_identifiers_start_alike_all_arrive(db_session, poll):
     )
     ((_, follow_up),) = await poll()
     assert follow_up["conversation_id"] == messages[1]["conversation_id"]
+
+
+async def _saved(db_session, inbox) -> list[str]:
+    """What the customers' mails say, in the order they were saved."""
+    rows = await db_session.exec(
+        select(Message.content)
+        .where(Message.inbox_id == inbox.id, Message.message_type == MESSAGE_TYPE_INCOMING)
+        .order_by(Message.id)
+    )
+    return list(rows.all())
+
+
+async def _unread(channel) -> list[str]:
+    """The subjects the mail server still has as unread."""
+    imap = await _connect_and_select(channel)
+    try:
+        mails = [await _fetch_one(imap, uid) for uid in await _fetch_unseen_uids(imap)]
+    finally:
+        await imap.logout()
+    return [str(mail["Subject"]) for mail in mails]
+
+
+def _when_saving(monkeypatch, body: str, do) -> None:
+    """``do(session)`` once the mail that says ``body`` has its row and its
+    notices are queued, but nothing is committed yet."""
+    from app.domains.email import inbound as inbound_mod
+
+    real = inbound_mod.create_message
+
+    async def _create(session, **kwargs):
+        message = await real(session, **kwargs)
+        if message.content == body:
+            await do(session)
+        return message
+
+    monkeypatch.setattr(inbound_mod, "create_message", _create)
+
+
+async def _refused(session) -> None:
+    await session.exec(text("SELECT 1 / 0"))
+
+
+async def _refused_and_swallowed(session) -> None:
+    """What a listener does: it logs the error and carries on."""
+    with suppress(Exception):
+        await _refused(session)
+
+
+@pytest.mark.parametrize("refuse", [_refused, _refused_and_swallowed])
+async def test_one_refused_mail_takes_no_other_with_it(db_session, poll, monkeypatch, refuse):
+    """It undid the whole round: the mails before it were already marked as
+    read, and lost; the ones after it never came in. The team was told of it
+    all the same."""
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-refused")
+    user_id = (
+        await db_session.exec(
+            select(AccountUser.user_id).where(AccountUser.account_id == inbox.account_id)
+        )
+    ).one()
+    db_session.add(InboxMember(inbox_id=inbox.id, user_id=user_id))
+    mailed: list[int] = []
+
+    async def _mail(notification_id: int) -> None:
+        mailed.append(notification_id)
+
+    monkeypatch.setattr("app.domains.notifications.listener.enqueue_notification_email", _mail)
+    for n, words in enumerate(("Antes", "No entra", "Luego")):
+        await _arrives(f"Subject: {words}", f"Message-ID: <{n}@external.example.com>", body=words)
+
+    with monkeypatch.context() as patch:
+        _when_saving(patch, "No entra", refuse)
+        told = await poll()
+    assert await _saved(db_session, inbox) == ["Antes", "Luego"]
+    assert await _unread(channel) == ["No entra"]
+
+    heard = {data["content"] for event, data in told if event == "message.created"}
+    assert {"Antes", "Luego"} <= heard and "No entra" not in heard
+    assert [event for event, _ in told].count("conversation.created") == 2
+    notices = set(
+        (
+            await db_session.exec(
+                select(Notification.id).where(Notification.account_id == inbox.account_id)
+            )
+        ).all()
+    )
+    assert notices and set(mailed) == notices
+    assert notices == {
+        data["notification"]["id"] for event, data in told if event == "notification.created"
+    }
+
+    # With whatever refused it out of the way, the next round takes it.
+    await poll()
+    assert await _saved(db_session, inbox) == ["Antes", "Luego", "No entra"]
+    assert await _unread(channel) == []
+
+
+async def test_a_round_cut_halfway_loses_no_mail(db_session, poll, monkeypatch):
+    """How the worker ends a job that takes over 300 s. What the round had
+    read until then was marked as read and never saved."""
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-cut")
+    for word in ("Uno", "Dos", "Tres"):
+        await _arrives(f"Subject: {word}", f"Message-ID: <{word}@external.example.com>", body=word)
+
+    async def _cut(_session) -> None:
+        raise asyncio.CancelledError
+
+    with monkeypatch.context() as patch:
+        _when_saving(patch, "Dos", _cut)
+        with pytest.raises(asyncio.CancelledError):
+            await poll()
+    assert await _saved(db_session, inbox) == ["Uno"]
+    assert await _unread(channel) == ["Dos", "Tres"]
+
+    await poll()
+    assert await _saved(db_session, inbox) == ["Uno", "Dos", "Tres"]
+    assert await _unread(channel) == []
+
+
+async def test_nulls_and_an_endless_identifier_come_in(db_session, poll):
+    # Letters that don't repeat: Postgres compresses what goes in an index.
+    letters = random.Random(7).choices(string.ascii_letters + string.digits, k=6000)
+    endless = f"<{''.join(letters)}@example.org>"
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-odd")
+    await _arrives("Subject: =?utf-8?q?Ho=00la?=", "Message-ID: <a@example.org>", body="Asunto")
+    await _arrives(
+        "Subject: Cuerpo",
+        "Message-ID: <b@example.org>",
+        "MIME-Version: 1.0",
+        "Content-Type: text/plain; charset=utf-8",
+        "Content-Transfer-Encoding: quoted-printable",
+        body="Cuer=00po",
+    )
+    await _arrives("Subject: Largo", f"Message-ID: {endless}", body="Largo")
+    told = await poll()
+    assert await _saved(db_session, inbox) == ["Asunto", "Cuerpo", "Largo"]
+    assert await _unread(channel) == []
+    messages = [data for event, data in told if event == "message.created"]
+    assert messages[0]["content_attributes"]["email"]["subject"] == "Hola"
+
+    # Still good for telling a repeat, and for the answer that names it.
+    await _arrives("Subject: Largo", f"Message-ID: {endless}", body="Largo")
+    await _arrives(
+        "Subject: Re: Largo",
+        "Message-ID: <c@example.org>",
+        f"References: {endless}",
+        body="Sigue",
+    )
+    ((_, answer),) = await poll()
+    assert answer["content"] == "Sigue"
+    assert answer["conversation_id"] == messages[2]["conversation_id"]
+
+
+async def test_no_field_brings_a_null(db_session):
+    inbox, channel = await _seed_email_inbox(db_session, suffix="-null")
+    mail = _parse_email_bytes(
+        b"From: =?utf-8?q?A=00na?= <a\x00na@external.example.com>\r\n"
+        b"To: sopor\x00te@example.com\r\nCc: je\x00fe@example.com\r\n"
+        b"Subject: Ho\x00la\r\nDate: Mon, 28 Dec\x00 2026 10:00:00 +0000\r\n"
+        b"Message-ID: <nu\x00lo@example.org>\r\nIn-Reply-To: <o\x00tro@example.org>\r\n"
+        b"References: <o\x00tro@example.org>\r\n\r\nCuer\x00po"
+    )
+    msg = await process_inbound_email(db_session, channel=channel, inbox=inbox, mail=mail)
+    assert msg is not None
+    assert (msg.source_id, msg.content) == ("nulo@example.org", "Cuerpo")
+    conv = await db_session.get(Conversation, msg.conversation_id)
+    assert (conv.contact.name, conv.contact.email) == ("Ana", "ana@external.example.com")
+    assert msg.content_attributes["email"]["to"] == ["soporte@example.com"]
+    assert "\\u0000" not in json.dumps([msg.content_attributes, conv.additional_attributes])

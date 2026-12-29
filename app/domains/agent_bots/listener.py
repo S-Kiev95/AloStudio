@@ -51,7 +51,6 @@ from app.domains.conversations.models import (
     message_type_to_str,
 )
 from app.domains.webhooks.models import RECEIVER_KIND_AGENT_BOT
-from app.workers.deliver_webhook import enqueue_delivery
 
 
 def _resolve_sender_type(message: Message) -> str | None:
@@ -160,7 +159,7 @@ async def _relay_message_event(
             event_name=event_name,
             event_id=str(uuid.uuid4()),
         )
-        await _enqueue_bot_delivery(
+        _enqueue_bot_delivery(
             session, bot=bot, body=body, event_name=event_name
         )
 
@@ -182,32 +181,36 @@ async def _relay_conversation_event(
             changed_attributes=changed_attributes,
             event_id=str(uuid.uuid4()),
         )
-        await _enqueue_bot_delivery(
+        _enqueue_bot_delivery(
             session, bot=bot, body=body, event_name=event_name
         )
 
 
-async def _enqueue_bot_delivery(
+def _enqueue_bot_delivery(
     session: AsyncSession,
     *,
     bot: AgentBot,
     body: dict[str, Any],
     event_name: str,
 ) -> None:
-    """Push the bot relay onto the ARQ delivery queue (v2.9). Skips
-    when the bot has no outgoing_url configured — that mirrors the
-    pre-v2.9 inline path."""
+    """Leave the bot relay with the webhooks, which go onto the ARQ
+    delivery queue (v2.9) after the commit: a bot never hears of what a
+    rollback erased. Skips when the bot has no outgoing_url configured."""
     if not bot.outgoing_url:
         return
-    await enqueue_delivery(
-        session=session,
-        account_id=bot.account_id,  # type: ignore[arg-type]
-        receiver_kind=RECEIVER_KIND_AGENT_BOT,
-        receiver_id=bot.id,
-        url=bot.outgoing_url,
-        event_name=event_name,
-        body=body,
-        secret=bot.secret,
+    from app.domains.webhooks.listener import _deliveries  # it imports this module
+
+    _deliveries.add(
+        session,
+        {
+            "account_id": bot.account_id,
+            "receiver_kind": RECEIVER_KIND_AGENT_BOT,
+            "receiver_id": bot.id,
+            "url": bot.outgoing_url,
+            "event_name": event_name,
+            "body": body,
+            "secret": bot.secret,
+        },
     )
 
 
