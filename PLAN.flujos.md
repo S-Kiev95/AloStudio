@@ -5,7 +5,9 @@ Pedido del dueño (2026-12-28): mirar
 ManyChat, compararlo con AloStudio y planear lo que sirva. Le interesaron las
 automatizaciones y la pantalla donde se arman.
 
-**Estado: plan, sin empezar.** Nada de esto está programado.
+**Estado (2026-12-29): la etapa 1, el motor, está programada y probada en
+local.** Falta correr un flujo entero en staging. Lo que quedó distinto del plan
+está al final de la sección 8. Las etapas 0 y 2 no empezaron.
 
 ## 1. En pocas palabras
 
@@ -136,7 +138,7 @@ Escribe «hola» por primera vez
 
 | Bloque | Qué hace |
 |---|---|
-| Arranque | Palabra clave, primer mensaje de alguien, o comentario en Instagram (una publicación, cualquiera o la próxima) |
+| Arranque | Palabra clave, primer mensaje de alguien, cualquier mensaje, o comentario en Instagram (una publicación, cualquiera o la próxima) |
 | Mensaje | Texto o imagen, con botones que siguen el flujo o abren un link, u opciones |
 | Condición | Etiqueta, etapa, palabra en su último mensaje, horario de atención, y si te sigue (Instagram). Salida sí y salida no |
 | Espera | De un minuto a 23 horas. Si al terminar ya pasaron las 24 horas del último mensaje del cliente, no manda nada y lo anota |
@@ -150,16 +152,20 @@ seguidores. En los 7 idiomas.
 
 1. **La persona del equipo gana siempre.** Si escribe, el flujo se corta. Y un
    flujo no arranca solo en una conversación donde una persona escribió en las
-   últimas 24 horas.
+   últimas 24 horas. Con un comentario se sabe de quién es recién cuando salió el
+   privado: ese primer mensaje sale igual, y ahí el flujo se corta.
 2. **Mientras el flujo espera un toque, la IA no contesta.** Si el cliente toca
    un botón, sigue el flujo. Si escribe otra cosa, el flujo termina y ese
    mensaje lo contesta la IA, o el equipo si no hay IA.
-3. **Un flujo a la vez por conversación,** y cada botón funciona una sola vez.
+3. **Un flujo a la vez por conversación.** Un botón tocado dos veces seguidas
+   cuenta una; pasado un minuto vuelve a servir, así el menú se puede usar otra
+   vez.
 4. **Una palabra clave arranca un solo flujo por bandeja.** Al publicar se
    avisa si otro ya la usa.
 5. **Las reglas de hoy siguen igual.** Si un flujo toma un comentario, la regla
    de esa publicación no contesta también.
-6. **«BAJA» y los contactos bloqueados** se respetan como ahora.
+6. **«BAJA» y los contactos bloqueados** se respetan como ahora. Un contacto
+   bloqueado tampoco arranca un flujo cuando comenta.
 7. **Donde contesta el agente de Meta, el flujo no arranca** hasta que la
    conversación pase a AloStudio, porque Meta contesta primero. Es el caso del
    único número de CTC: para usar flujos ahí habría que sacarle ese agente.
@@ -175,10 +181,14 @@ Código nuevo en `app/domains/flows/`:
   red). Se prueba sin base de datos.
 - `engine.py`: corre un bloque y decide el siguiente. Tope de 50 pasos por vez,
   contra los círculos.
-- `channels.py`: pasa el bloque Mensaje a lo que entiende cada red. Usa lo que
+- `messages.py`: pasa el bloque Mensaje a lo que entiende cada red. Usa lo que
   ya existe: `content_attributes.instagram_buttons` y `quick_replies` en
   Instagram, e `interactive` en WhatsApp, como las encuestas.
-- `service.py`, `router.py` y `stats.py`; las tareas, en `app/workers/flows.py`.
+- `comments.py`: el flujo que nace de un comentario.
+- `service.py` y `router.py`: crear, publicar, pausar y borrar. Las cifras por
+  bloque (`stats.py`) son de la etapa 3.
+- Las tareas, en `app/workers/flows.py`. La cola de respuestas a comentarios, que
+  también usan las reglas de hoy, en `app/domains/instagram/comment_queue.py`.
 
 Tablas, todas con `account_id`:
 
@@ -188,6 +198,7 @@ Tablas, todas con `account_id`:
 | `flow_versions` | Cada versión publicada, que no se toca más: quien va por la mitad termina con la suya |
 | `flow_runs` | Una persona en un flujo: en qué bloque está, qué espera y hasta cuándo |
 | `flow_steps` | Cada bloque que corrió: mensaje, botón tocado, clic. De acá salen las cifras |
+| `instagram_comment_sends` | La cola: cada respuesta a un comentario, cuántas veces se intentó y cuándo le toca |
 
 Dónde se engancha, con cambios chicos:
 
@@ -195,6 +206,8 @@ Dónde se engancha, con cambios chicos:
 |---|---|---|
 | `conversations/listeners.py` | Al lado de «BAJA»: si el flujo contestó, la IA no corre | compartido |
 | `whatsapp/incoming_cloud.py` | Leer el toque de un botón de flujo, junto al de las encuestas | A |
+| `ai_agent/service.py` | `answer_last`: cuando un flujo termina y el cliente escribió último, contesta la IA | A |
+| `contacts/service.py` | Al unir dos contactos, sus flujos van con el que queda | compartido |
 | `instagram/incoming.py` | Reconocer esos botones como nuestros | B |
 | `instagram/webhook_changes.py` | Antes de la regla de la publicación | B |
 | `workers/scheduler.py` | Las tareas, y las esperas vencidas una vez por minuto | compartido |
@@ -235,6 +248,32 @@ comentarios, que también usan las reglas de hoy:
 *Lista cuando* un flujo cargado a mano corre entero en staging, en TestWhatsapp
 y en una cuenta de Instagram de prueba.
 
+**Lo que se decidió al programarla (2026-12-29):**
+
+- **Un arranque más: cualquier mensaje.** Sin él no se puede armar la plantilla
+  de «fuera de horario», que tiene que contestar aunque no sea el primero.
+- **Cuántas veces por día arranca el mismo flujo para la misma persona:** uno
+  que contesta cualquier mensaje o cualquier comentario, una; los demás, cinco.
+  Alcanza para alguien que vuelve a pedir el menú y corta a dos robots.
+- **La respuesta pública sale después del privado,** así «te escribimos por
+  privado» nunca es mentira. Se elige en ese momento entre las que tenga
+  cargadas.
+- **Un comentario en un anuncio hecho con una publicación** cuenta como de esa
+  publicación.
+- **Si el privado no tenía botones,** lo que la persona conteste sigue el flujo.
+  Si al flujo solo le queda esperar, además le contesta la IA.
+- **El idioma va en cada flujo,** el de quien lo crea. En ese idioma salen el
+  aviso de «respuesta automática» y el «para seguir, escribí…» que va cuando
+  Instagram no toma los botones.
+- **Qué se revisa al publicar,** además de lo que Meta rechazaría: que existan la
+  etapa, la persona, el equipo y la imagen; que haya IA u horario si el flujo los
+  usa; y que otro flujo del canal no arranque igual.
+- **Pausar corta a los que iban por la mitad.** Al retomarlo, los botones que ya
+  tienen vuelven a servir.
+- **«La próxima publicación» se averigua con el primer comentario,** porque
+  Instagram no avisa cuando se publica. Es la primera que salió después de
+  publicar el flujo, aunque haya otras más nuevas.
+
 **Etapa 2. El lienzo (grande).** Lista, lienzo, formularios, vista previa,
 avisos, publicar, pausar, duplicar y borrar, las cinco plantillas y los 7
 idiomas. **Con esto ya se puede usar.**
@@ -272,9 +311,11 @@ si fuera un botón, que ya estaba previsto en F10.
   comentarios prendida. Por eso las plantillas van desde la primera versión y se
   mira el uso después de la etapa 3.
 - **Que gaste en WhatsApp.** El lienzo muestra cuántos mensajes manda cada
-  camino, y los envíos entran en Gastos como los demás.
-- **Dos robots contestándose.** Tope de 50 pasos, y el mismo flujo no arranca
-  solo dos veces para la misma persona en 24 horas.
+  camino, y los envíos entran en Gastos como los demás. A Meta le paga cada
+  negocio, con la tarjeta que carga en su cuenta de WhatsApp: no sale de la
+  suscripción a AloStudio.
+- **Dos robots contestándose.** Tope de 50 pasos, y un máximo de veces por día
+  que el mismo flujo arranca para la misma persona (sección 8).
 - **Más pantallas para entender.** Quedan las reglas («cuando pasa esto, hacé
   aquello») y los flujos (una conversación de varios pasos). Si los flujos se
   usan, las respuestas a comentarios de cada publicación pueden pasar a ser un
@@ -282,9 +323,9 @@ si fuera un botón, que ya estaba previsto en F10.
 
 ## 11. Decisiones del dueño
 
-1. **¿Arrancamos?** Propongo que sí, con las etapas 0 y 1. La etapa 0 necesita
-   su OK aparte: comenta en una publicación suya y manda mensajes entre cuentas
-   de prueba.
+1. **¿Arrancamos?** Sí, con la etapa 1 (2026-12-28). La etapa 0 necesita su OK
+   aparte: comenta en una publicación suya y manda mensajes entre cuentas de
+   prueba.
 2. **¿En qué planes entra?** Propongo en todos y sin tope, porque no gasta
    créditos de IA. Se puede decidir al terminar la etapa 2.
 3. **¿Lo querés para CTC?** Implica sacarle el agente de Meta a su número. No
@@ -292,12 +333,11 @@ si fuera un botón, que ya estaba previsto en F10.
 
 ## 12. Licencias
 
-- **fewchat (MIT):** si se porta alguna parte (las reglas de `graph.ts`, por
-  ejemplo), el archivo lleva su aviso: «Copyright (c) 2026 Jason Cooperson».
+- **fewchat (MIT):** `graph.py` sigue la forma de su `graph.ts` y lleva su aviso:
+  «Copyright (c) 2026 Jason Cooperson».
 - **React Flow (MIT):** muestra un link chico con su nombre en una esquina del
   lienzo. Sus autores
   [piden dejarlo o pagar su plan](https://reactflow.dev/attribution). Lo dejamos.
-- **Falta un archivo `NOTICE`.** El repo no tiene los avisos de Chatwoot ni de
-  Krayin, de donde se portó código. La licencia MIT pide conservarlos donde se
-  entrega una copia, como en el servidor de un cliente. Se crea en la etapa 1
-  con los tres.
+- **[`NOTICE`](NOTICE)** (creado en la etapa 1) lleva los avisos de Chatwoot,
+  Krayin, fewchat, Lobe Icons y React Bits. Sus licencias piden conservarlos
+  donde se entrega una copia, como en el servidor de un cliente.
