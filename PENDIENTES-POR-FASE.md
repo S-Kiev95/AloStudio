@@ -4190,6 +4190,29 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     idéntico a lo de la versión anterior.
     **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
     llamada de WhatsApp que la IA pase a una persona.
+- **El desplazamiento de la Bandeja (en develop y staging desde el 2026-12-29,
+  merge `96914913`):** los mismos dos defectos que tenía el chat del Agente.
+  - **En el celular y la tableta** un chat largo abría por el primer mensaje: los
+    mensajes estiraban la página (4.600 px con 40 mensajes) y el cuadro para
+    escribir quedaba abajo de todo. Ahora se desplazan en su lugar y abre en lo
+    último. El marco no tiene alto fijo sino un mínimo, la pantalla: si en el
+    cuadro se abre algo alto (una plantilla, las tarjetas de Instagram) crece y
+    se baja con la página. Los correos se leen con la página entera, como antes.
+  - **Con el teléfono girado** los datos de la conversación arrancan cerrados,
+    como parado (`PHONE_SCREEN`): abiertos no dejaban ver ningún mensaje.
+  - **Al escribir varios renglones** no se tapa más el último mensaje (en Safari,
+    hasta 100 px): para medir el texto, el cuadro se encogía un instante y corría
+    los mensajes. Ahora mide sin cambiar de alto (`message-composer.tsx`).
+  - **En una notebook baja (1366 × 640) con los datos abiertos**, seis renglones,
+    una plantilla o las tarjetas dejaban «Enviar» fuera del marco, sin forma de
+    llegar. Ahora esa columna se puede bajar. Sigue habiendo poco lugar para los
+    mensajes: plegando los datos, o estirando el marco, se ven bien.
+  - **Comprobado** con datos simulados en Chromium y en el motor de Safari, en
+    ocho tamaños (celular parado y girado, tableta y PC): abrir, escribir seis
+    renglones, mandar, leer arriba mientras llega un mensaje, abrir desde una
+    búsqueda, plantilla, tarjetas, etiquetas, volver a la lista y el teclado del
+    celular. También con el panel compilado de staging. Pasan las 1184 pruebas
+    del panel. Sin probar: en un teléfono de verdad.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
   desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
   pero eran de antes.
@@ -4218,10 +4241,6 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     ven los cuatro botones de la pregunta de Google; si alguien subió a leer, el
     teclado no lo mueve; y un chat nuevo se lee desde arriba. Sin probar: con el
     teléfono girado y en un iPhone de verdad.
-  - **La Bandeja tiene los dos defectos del desplazamiento, sin arreglar:** en
-    el celular y la tableta abre por el principio (su marco tiene alto fijo
-    recién desde 1024 px), y en la PC, al escribir 6 renglones, quedan tapados
-    hasta 86 px del último mensaje.
 - **Instagram se reintenta sola si la falla es pasajera (2026-12-26,
   `44b32193`; en develop, staging y CTC):** de 24 publicaciones de diciembre en
   CTC fallaron 2, las dos por algo momentáneo de Instagram, y ninguna se
