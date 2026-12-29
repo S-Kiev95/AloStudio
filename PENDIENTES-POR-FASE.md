@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-28.
+Última actualización: 2026-12-29.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -291,7 +291,7 @@ anota en esta sección y lo decide el dueño.
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
 | F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores también está en develop y staging, desde el 2026-12-27 (merge `70fa8a26`). Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
-| F25 Flujos | B | **Plan escrito, sin empezar (2026-12-28):** automatizaciones de varios pasos que se arman en un lienzo, con WhatsApp e Instagram primero. Sale de comparar AloStudio con fewchat, un clon abierto de ManyChat. Espera el OK del dueño. Detalle en `PLAN.flujos.md` |
+| F25 Flujos | B | **Etapa 1, el motor, programada (2026-12-29), en la rama `feat/flujos-motor`, sin subir.** Automatizaciones de varios pasos para WhatsApp e Instagram; todavía no tienen pantalla. Detalle en la sección F25 y en `PLAN.flujos.md` |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -4040,6 +4040,56 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
 - La guía de ayuda ya lo explica, pero el chat de la landing usa una copia que
   solo cambia al correr `scripts/landing_demo.py`. No se corrió a propósito,
   para que no ofrezca algo que todavía no se vende.
+
+## F25. Flujos (agente B, rama `feat/flujos-motor`)
+
+El dueño, sobre [fewchat](https://github.com/jasonc00person/fewchat): «hay
+algo util que podamos integrar, y en caso afirmativo haz un plan». El plan, las
+etapas y lo que se decidió están en `PLAN.flujos.md`.
+
+**Etapa 1, el motor (2026-12-29): programada, sin subir.** No tiene pantalla: un
+flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
+
+- **Qué hace:** un mensaje con una palabra, el primero de alguien, cualquiera, o
+  un comentario de Instagram arranca un flujo. El flujo manda mensajes con
+  botones u opciones, espera, pregunta (etiqueta, etapa, palabra, horario, si te
+  sigue) y hace cosas (etiqueta, etapa, asignar, nota, oportunidad, pasar a la
+  IA). Mientras espera un toque la IA no contesta; si escribe una persona del
+  equipo, se corta.
+- **Borrador y publicado:** se edita sin tocar lo que reciben los clientes, y
+  quien va por la mitad termina con la versión que empezó.
+- **Un arreglo para lo que ya había:** las respuestas automáticas a comentarios
+  de una publicación ahora se reintentan. Antes, si Instagram fallaba, se
+  perdían. El privado se reintenta hasta 7 días; la respuesta pública, solo si
+  Instagram dijo que eran demasiadas seguidas. Hasta 700 privados por hora por
+  cuenta.
+- **En la bandeja,** cada mensaje de un flujo dice «Flujo: nombre».
+- **Tablas:** `flows`, `flow_versions`, `flow_runs`, `flow_steps` e
+  `instagram_comment_sends`, migración `a4c7e0b2d5f8`.
+- **Cambios en código del agente A:** `ai_agent/service.py` (`answer_last`: al
+  terminar un flujo contesta la IA si el cliente escribió último),
+  `whatsapp/incoming_cloud.py` (lee el toque de un botón de flujo) y
+  `data_export/contents.py`.
+- **En código compartido:** `conversations/listeners.py` (el flujo va antes que
+  la IA), `conversations/service.py` (manda los botones por WhatsApp),
+  `contacts/service.py` (al unir contactos), `automation/actions.py`
+  (`can_be_assigned`) y `workers/scheduler.py`: dos tareas nuevas por minuto, y
+  `send_comment_autoreply_task` ya no existe, la reemplaza
+  `send_comment_answer_task`.
+- **`NOTICE`,** nuevo: los avisos de licencia de los proyectos de donde se portó
+  código.
+- **Probado en local:** las 3.615 pruebas del servidor (114 son de los flujos) y
+  las 241 del panel que toca el cambio. **Con Meta real, todavía nada.**
+
+**Falta:**
+
+- Correr un flujo entero en staging, en TestWhatsapp y en una cuenta de
+  Instagram de prueba.
+- **Etapa 0, la prueba con Meta** (con el OK del dueño y dos cuentas de Instagram
+  suyas): si el primer privado a un comentario acepta botones, y si alcanza con
+  que toquen uno para saber si te siguen. Mientras tanto, si Instagram rechaza
+  los botones sale el mismo mensaje con las opciones escritas.
+- **Etapa 2, la pantalla** para armarlos.
 
 ## Pendientes sueltos (no son de una fase)
 
