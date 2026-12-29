@@ -108,7 +108,7 @@ async def test_the_form_goes_as_a_link_and_comes_back_as_an_answer(client, db_se
 async def test_a_bad_link_or_a_missing_answer_is_refused(client, db_session) -> None:
     conv, _, form = await _setup(client, db_session, "-f2")
     token = web_form.token_for(conv.id, form.id)
-    forged = web_form.token_for(conv.id, form.id)[:-1] + "0"
+    forged = token[:-1] + ("1" if token.endswith("0") else "0")
 
     assert (await client.get(f"/public/forms/{forged}")).status_code == 404
     assert (
