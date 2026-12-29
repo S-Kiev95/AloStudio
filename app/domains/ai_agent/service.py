@@ -349,6 +349,17 @@ async def _customer_wrote_last(
     return since is None or last[1] >= since
 
 
+async def answer_last(session: AsyncSession, conversation: Conversation) -> None:
+    """A flow (F25) let go of the conversation: if the customer wrote last,
+    their message is the AI's to answer, like one that just came in."""
+    assert conversation.id is not None
+    if not await _customer_wrote_last(session, conversation.id):
+        return
+    last = await session.get(Message, await _last_incoming_id(session, conversation.id))
+    if last is not None:
+        await on_message_created(session, last)
+
+
 async def _last_incoming_id(session: AsyncSession, conversation_id: int) -> int | None:
     return (
         await session.exec(

@@ -466,4 +466,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "대화가 Meta Business Agent에게 돌아갔습니다",
     "meta_agent.activity.handed_off": "Meta Business Agent가 대화를 팀에 넘겼습니다",
     "meta_agent.activity.answering": "Meta Business Agent가 이 대화에 다시 응답하고 있습니다",
+    "flows.notice": "자동 응답입니다.",
+    "flows.answer_with": "계속하려면 {words} 라고 답장해 주세요",
+    "flows.activity.window": "플로우 '{name}'이(가) 이어지지 않았습니다: 고객의 마지막 메시지 후 24시간이 지났습니다",
+    "flows.activity.failed": "플로우 '{name}'이(가) 중단되었습니다: 메시지 하나를 만들지 못했습니다",
 }

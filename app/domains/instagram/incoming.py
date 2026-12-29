@@ -584,7 +584,9 @@ async def _process_message_event(
     is_echo = bool(message_block.get("is_echo"))
     # Our own send coming back: the send records it. Storing it here too
     # would race that send for the same ``source_id``.
-    if is_echo and str(message_block.get("app_id") or "") == str(get_settings().meta_app_id or "-"):
+    settings = get_settings()
+    ours = filter(None, (settings.meta_app_id, settings.meta_instagram_app_id))
+    if is_echo and str(message_block.get("app_id") or "") in map(str, ours):
         return None
     sender_block = event.get("sender") or {}
     recipient_block = event.get("recipient") or {}

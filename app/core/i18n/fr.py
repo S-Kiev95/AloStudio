@@ -474,4 +474,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "La conversation est revenue à Meta Business Agent",
     "meta_agent.activity.handed_off": "Meta Business Agent a transféré la conversation à l'équipe",
     "meta_agent.activity.answering": "Meta Business Agent répond de nouveau dans cette conversation",
+    "flows.notice": "Réponse automatique.",
+    "flows.answer_with": "Pour continuer, répondez {words}",
+    "flows.activity.window": "Le flux « {name} » s'est arrêté : 24 heures se sont écoulées depuis le dernier message du client",
+    "flows.activity.failed": "Le flux « {name} » s'est arrêté : l'un de ses messages n'a pas pu être créé",
 }

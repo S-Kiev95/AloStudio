@@ -5,7 +5,8 @@ Pure rules, without a database. A flow is::
     {
       "nodes": [{"id": "start", "kind": "start", "x": 0, "y": 0, "data": {...}}, ...],
       "edges": [{"from": "start", "port": "next", "to": "hello"}, ...],
-      "notice": false
+      "notice": false,
+      "locale": "es"
     }
 
 One ``start`` says what begins it. Every other block leaves through named
@@ -16,6 +17,10 @@ exits (:func:`ports`), each joined to one block at most:
     through ``next``. A button with a link has no exit;
   * ``condition``: ``yes`` and ``no``;
   * ``wait`` and ``action``: ``next``.
+
+With ``notice`` its first message says that nobody is writing it. ``locale``
+is the language of that line, and of the little the system adds to what the
+business wrote.
 
 :func:`clean` keeps a draft readable whatever it is given; :func:`problems`
 is what to fix before publishing it.
@@ -33,6 +38,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlparse
 
+from app.core.i18n import normalize_locale
 from app.core.words import fold, plain
 
 START = "start"
@@ -279,6 +285,7 @@ def clean(raw: Any) -> dict[str, Any]:
         "nodes": list(nodes.values()),
         "edges": list(edges.values()),
         "notice": raw.get("notice") is True,
+        "locale": normalize_locale(raw.get("locale")),
     }
 
 

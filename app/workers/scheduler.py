@@ -590,6 +590,7 @@ class WorkerSettings:
         from app.workers.deliver_webhook import deliver_webhook_task
         from app.workers.email_poll import fetch_imap_inboxes_task
         from app.workers.embeddings_backfill import backfill_gemma_embeddings_task
+        from app.workers.flows import run_due_flows_task, run_flow_task
         from app.workers.guardian import guardian_action_task
         from app.workers.instagram import publish_instagram_post_task
         from app.workers.instagram_autoreply import (
@@ -696,6 +697,10 @@ class WorkerSettings:
             # An action the owner confirmed to the Guardian on Telegram:
             # once, never retried (a restart or a cleared queue twice is worse).
             func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1),
+            # Enqueued when a customer starts a flow (F25) or answers it, and
+            # every minute below. One try: the tick takes what was left.
+            func(run_flow_task, keep_result=0, max_tries=1),
+            run_due_flows_task,
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not
@@ -719,6 +724,7 @@ class WorkerSettings:
         from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
         from app.workers.data_export import export_account_task
         from app.workers.email_poll import fetch_imap_inboxes_task
+        from app.workers.flows import run_due_flows_task
         from app.workers.forecasts import (
             FORECASTS_JOB_TIMEOUT_SECONDS,
             compute_forecasts_task,
@@ -785,6 +791,8 @@ class WorkerSettings:
             # Messages scheduled in a conversation (F5), every minute: someone
             # picked the time, so it goes out within the minute.
             cron(send_scheduled_messages_task, minute=set(range(60)), timeout=SCHEDULED_TIMEOUT),
+            # Flows (F25) whose wait is over, every minute.
+            cron(run_due_flows_task, minute=set(range(60))),
             # Message vectors for meaning-based search (F8): every three
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.

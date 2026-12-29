@@ -122,13 +122,7 @@ def upgrade() -> None:
     op.create_index("ix_flow_steps_account_id", "flow_steps", ["account_id"])
     op.create_index("ix_flow_steps_run_id", "flow_steps", ["run_id"])
     op.create_index("ix_flow_steps_message_id", "flow_steps", ["message_id"])
-    op.create_index(
-        "uq_flow_steps_tap",
-        "flow_steps",
-        ["parent_id", "port"],
-        unique=True,
-        postgresql_where=sa.text("parent_id IS NOT NULL"),
-    )
+    op.create_index("ix_flow_steps_parent_id", "flow_steps", ["parent_id"])
 
     op.create_table(
         "instagram_comment_sends",

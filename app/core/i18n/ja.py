@@ -468,4 +468,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "会話はMeta Business Agentに戻りました",
     "meta_agent.activity.handed_off": "Meta Business Agentが会話をチームに引き継ぎました",
     "meta_agent.activity.answering": "Meta Business Agentがこの会話で再び応答しています",
+    "flows.notice": "自動返信です。",
+    "flows.answer_with": "続けるには{words}と返信してください",
+    "flows.activity.window": "フロー「{name}」は続行されませんでした：お客様の最後のメッセージから24時間が過ぎました",
+    "flows.activity.failed": "フロー「{name}」は中断されました：メッセージの一つを作成できませんでした",
 }

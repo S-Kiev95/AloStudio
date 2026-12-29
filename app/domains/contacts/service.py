@@ -293,10 +293,10 @@ class ContactMergeAction:
         await reassign_contact(self.session, mergee_id=self.mergee.id, base_id=self.base.id)
 
     async def _merge_owned_rows(self) -> None:
-        """The mergee's appointments, CRM records, surveys, calls, complaints
-        and lifecycle move to the base. Deleting the mergee would otherwise drop
-        them (``ondelete=CASCADE``: appointments, payments, surveys,
-        lifecycle) or leave them without a contact (``SET NULL``: calls,
+        """The mergee's appointments, CRM records, surveys, calls, complaints,
+        flows and lifecycle move to the base. Deleting the mergee would
+        otherwise drop them (``ondelete=CASCADE``: appointments, payments,
+        surveys, flows, lifecycle) or leave them without a contact (``SET NULL``: calls,
         opportunities, activities). Where a contact has at most one (its
         lifecycle stage, its handoff rule), the base's wins, as with its
         attributes; the mergee's goes with it."""
@@ -305,6 +305,7 @@ class ContactMergeAction:
         from app.domains.complaints.models import Complaint
         from app.domains.crm.models import CrmActivity, CrmOpportunity, CrmPayment
         from app.domains.csat.models import CsatSurveyResponse
+        from app.domains.flows.models import FlowRun
         from app.domains.handoff.models import HandoffRule
         from app.domains.lifecycle.models import ContactLifecycle, LifecycleChange
 
@@ -316,6 +317,7 @@ class ContactMergeAction:
             CrmOpportunity,
             CrmPayment,
             CsatSurveyResponse,
+            FlowRun,
             LifecycleChange,
         ):
             await self.session.exec(

@@ -38,7 +38,7 @@ def with_message(network: str = g.WHATSAPP, *, notice: bool = False, **data: Any
     "raw", [None, [], "x", {}, {"nodes": 3, "edges": "x"}, {"nodes": [None, 1]}]
 )
 def test_anything_reads_as_a_graph(raw):
-    assert g.clean(raw) == {"nodes": [], "edges": [], "notice": False}
+    assert g.clean(raw) == {"nodes": [], "edges": [], "notice": False, "locale": "es"}
 
 
 def test_keeps_only_what_it_knows():

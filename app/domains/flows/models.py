@@ -65,9 +65,7 @@ STOPPED = "stopped"  # The flow was paused.
 
 
 def _id() -> Any:
-    return Field(
-        default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True)
-    )
+    return Field(default=None, sa_column=Column(BigInteger, primary_key=True, autoincrement=True))
 
 
 def _ref(target: str, *, ondelete: str = "CASCADE", nullable: bool = False) -> Any:
@@ -77,7 +75,10 @@ def _ref(target: str, *, ondelete: str = "CASCADE", nullable: bool = False) -> A
 
 class Flow(TimestampMixin, table=True):
     __tablename__ = "flows"
-    __table_args__ = (Index("ix_flows_account_id", "account_id"), Index("ix_flows_inbox_id", "inbox_id"))
+    __table_args__ = (
+        Index("ix_flows_account_id", "account_id"),
+        Index("ix_flows_inbox_id", "inbox_id"),
+    )
 
     id: int | None = _id()
     account_id: int = _ref("accounts.id")
@@ -155,15 +156,8 @@ class FlowStep(TimestampMixin, table=True):
     __table_args__ = (
         Index("ix_flow_steps_account_id", "account_id"),
         Index("ix_flow_steps_run_id", "run_id"),
-        # Each button works once in each message.
-        Index(
-            "uq_flow_steps_tap",
-            "parent_id",
-            "port",
-            unique=True,
-            postgresql_where=text("parent_id IS NOT NULL"),
-        ),
         Index("ix_flow_steps_message_id", "message_id"),
+        Index("ix_flow_steps_parent_id", "parent_id"),
     )
 
     id: int | None = _id()
