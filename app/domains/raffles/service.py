@@ -20,10 +20,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
 from app.core.i18n import t
+from app.core.words import fold
 from app.domains.inboxes.models import CHANNEL_TYPE_INSTAGRAM, Inbox, InstagramChannel
 from app.domains.instagram import comments_client, graph
 from app.domains.instagram import publishing_service as ig
-from app.domains.instagram.autoreply import _fold
 from app.domains.instagram.comments_client import CommentNode
 from app.domains.raffles import media
 from app.domains.raffles.models import (
@@ -77,7 +77,7 @@ def participants(
     A person's latest comment is the one kept: Meta only takes a private
     reply for 7 days after the comment, so it leaves the most time.
     """
-    word = _fold(keyword.strip()) if keyword else ""
+    word = fold(keyword.strip()) if keyword else ""
     own = own_username.lower() if own_username else None
     by_person: dict[str, Participant] = {}
     for node in comments:
@@ -91,7 +91,7 @@ def participants(
             continue
         if (own and username == own) or (node.from_id and node.from_id in own_ids):
             continue
-        if word and word not in _fold(node.text or ""):
+        if word and word not in fold(node.text or ""):
             continue
         kept = by_person.get(key)
         if kept is None or at > kept.commented_at:

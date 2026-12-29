@@ -17,8 +17,6 @@ most-specific first: keyword, then semantic, then catch-all.
 from __future__ import annotations
 
 import logging
-import re
-import unicodedata
 from dataclasses import dataclass
 
 from sqlmodel import select
@@ -34,6 +32,7 @@ from app.core.embeddings import (
     gemma_enabled,
 )
 from app.core.llm import embed_text, embedding_search_enabled
+from app.core.words import says_any
 from app.domains.instagram.autoreply_models import (
     DEFAULT_MATCH_MAX_DISTANCE,
     DEFAULT_MATCH_MAX_DISTANCE_GEMMA,
@@ -69,31 +68,8 @@ class ReplyDecision:
         return bool(self.text)
 
 
-def _fold(text: str) -> str:
-    """Lowercase and strip accents.
-
-    Someone typing "INFO", "info" or "línk" should trigger a rule written
-    plainly — a keyword mechanic that only fires on an exact spelling would
-    miss most of the audience it is aimed at.
-    """
-    decomposed = unicodedata.normalize("NFKD", text.lower())
-    return "".join(c for c in decomposed if not unicodedata.combining(c))
-
-
-def _says(word: str, text: str) -> bool:
-    """The word itself or its plural (both folded), not another that has it
-    inside: "precio" is in "precios?" and not in "preciosa". What isn't
-    written in our letters, spaces between words included (an emoji,
-    Japanese), counts anywhere."""
-    start = r"(?<![a-z0-9])" if re.match("[a-z0-9]", word[0]) else ""
-    end = r"(?:e?s)?(?![a-z0-9])" if re.match("[a-z0-9]", word[-1]) else ""
-    return re.search(start + re.escape(word) + end, text) is not None
-
-
 def _keyword_hit(rule: InstagramPostAutoreply, comment_text: str) -> bool:
-    folded = _fold(comment_text)
-    words = (_fold(raw.strip()) for raw in (rule.keywords or "").split(","))
-    return any(word and _says(word, folded) for word in words)
+    return says_any((rule.keywords or "").split(","), comment_text)
 
 
 def _model_enabled(model: str) -> bool:

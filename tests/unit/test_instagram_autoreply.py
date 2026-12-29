@@ -12,7 +12,8 @@ from datetime import UTC, datetime
 import pytest
 
 from app.core.models_registry import import_all_models
-from app.domains.instagram.autoreply import _fold, _keyword_hit
+from app.core.words import fold
+from app.domains.instagram.autoreply import _keyword_hit
 from app.domains.instagram.models import InstagramComment
 from app.domains.instagram.post_autoreply_models import (
     DELIVERY_DM,
@@ -99,7 +100,7 @@ def test_keyword_matching_ignores_blank_entries():
 
 
 def test_fold_strips_accents_and_case():
-    assert _fold("Envíos RÁPIDOS") == "envios rapidos"
+    assert fold("Envíos RÁPIDOS") == "envios rapidos"
 
 
 # ---------------------------------------------------------------------------
