@@ -4190,6 +4190,20 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     idéntico a lo de la versión anterior.
     **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
     llamada de WhatsApp que la IA pase a una persona.
+- **La barra de secciones de la landing (en develop y staging desde el
+  2026-12-29, merge `f4be6eed`):** era lo único con forma de cápsula al lado de
+  botones de 10 px, que es la medida de la guía (`docs/design-neon/DESIGN.md`)
+  para todo lo que se aprieta. El dueño eligió la más liviana de las opciones.
+  - **En la computadora** cada sección es texto sobre la barra, y su fondo
+    aparece al pasar el mouse o con el teclado. Queda puesto solo en la página
+    actual (Precios): antes la última sección tocada seguía marcada aunque se
+    bajara a otra.
+  - **En el celular** el botón del menú y el menú abierto usan las mismas
+    esquinas, también mientras se abre y se cierra. El logo sigue redondo.
+  - **Comprobado** en staging en Chromium y en el motor de Safari, en claro y en
+    oscuro. Sin probar: en un teléfono de verdad.
+  - **Visto, de antes:** con 320 px de ancho, el botón del menú se encima 10 px
+    con el selector de idioma. Desde 340 px entra bien.
 - **El desplazamiento de la Bandeja (en develop, staging y CTC desde el
   2026-12-29; merge `96914913`, en CTC `c5ee61fc`):** los mismos dos defectos que
   tenía el chat del Agente.
