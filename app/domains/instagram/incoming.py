@@ -536,19 +536,26 @@ async def process_instagram_webhook(
 
 
 async def _we_offered(
-    session: AsyncSession, conversation_id: int | None, payload: str, instagram_id: str
+    session: AsyncSession, conversation: Conversation, payload: str, instagram_id: str
 ) -> bool:
     """Whether one of our recent messages here offered that reply button,
-    or it is one of our ice breakers or menu options."""
+    it is one of our ice breakers or menu options, or a flow of the account
+    sent it."""
+    from app.domains.flows.graph import read_payload
+    from app.domains.flows.models import FlowStep
     from app.domains.instagram import profile
 
     if profile.is_ours(payload, instagram_id):
         return True
+    flow_tap = read_payload(payload)
+    if flow_tap is not None:
+        step = await session.get(FlowStep, flow_tap[0])
+        return step is not None and step.account_id == conversation.account_id
     rows = (
         await session.exec(
             select(Message.content_attributes)
             .where(
-                Message.conversation_id == conversation_id,
+                Message.conversation_id == conversation.id,
                 Message.message_type == MESSAGE_TYPE_OUTGOING,
             )
             .order_by(Message.id.desc())  # type: ignore[union-attr]
@@ -658,7 +665,7 @@ async def _process_message_event(
             content_attributes = {buttons.ANSWER_KEY: postback}
             if not await _we_offered(
                 session,
-                conversation.id,
+                conversation,
                 str(postback.get("payload") or ""),
                 str(channel.instagram_id),
             ):
