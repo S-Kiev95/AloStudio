@@ -14,6 +14,12 @@ import {
 } from "vitest";
 
 import {
+  META_PAYMENT_GUIDE_URL,
+  META_PAYMENT_METHODS_URL,
+  META_WHATSAPP_RATES_URL,
+} from "@/lib/meta-billing";
+
+import {
   type FBLoginResponse,
   WhatsappEmbeddedSignup,
 } from "./whatsapp-embedded-signup";
@@ -67,6 +73,21 @@ describe("WhatsappEmbeddedSignup", () => {
     expect(
       screen.getByRole("button", { name: "Conectar WhatsApp" }),
     ).toBeDisabled();
+  });
+
+  it("dice antes de conectar quién paga los mensajes y dónde se carga el medio de pago", () => {
+    renderButton();
+
+    expect(
+      screen.getByRole("heading", { name: "Los mensajes de WhatsApp se los pagás a Meta" }),
+    ).toBeInTheDocument();
+    for (const [name, href] of [
+      ["Cargar el medio de pago en Meta", META_PAYMENT_METHODS_URL],
+      ["Cómo cargarlo, paso a paso", META_PAYMENT_GUIDE_URL],
+      ["Precios de Meta", META_WHATSAPP_RATES_URL],
+    ] as const) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+    }
   });
 
   it("inicia FB.login, combina el code con el evento WA_EMBEDDED_SIGNUP y abre la bandeja", async () => {
