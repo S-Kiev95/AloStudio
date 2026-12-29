@@ -4196,8 +4196,7 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
       segundos en verse: el aviso falla porque el mensaje recién cambiado viene
       sin su `updated_at` (`MissingGreenlet` en `conversation.updated`).
 - **Un correo rechazado ya no traba la casilla (2026-12-28, rama
-  `fix/correo-un-rechazo-no-traba`, sin migración; falta subirla a develop,
-  junto con `fix/correo-tres-fallas`, de la que sale):**
+  `fix/correo-un-rechazo-no-traba`, sin migración; falta subirla a develop):**
   - **Cada correo por su cuenta:** se guarda solo y recién ahí se marca como
     leído (`fetch_inbox_once` en `email/imap_fetch.py`). El que la base rechaza
     queda sin leer y se prueba otra vez en la vuelta siguiente. Si el proceso se
@@ -4205,16 +4204,23 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   - **Los que la base rechazaba ahora entran:** sin los caracteres nulos, y con
     el `Message-ID` de más de 2000 bytes guardado como una huella, que sirve
     igual para reconocer un repetido y para los hilos.
-  - **La campanita:** el aviso en vivo, su correo y su push salen después de
-    guardar, en todos los canales. Antes salían también por un correo que se
-    había deshecho.
+  - **La campanita y el bot externo:** el aviso en vivo, su correo, su push y lo
+    que se reenvía al bot salen después de guardar, en todos los canales. Antes
+    salían también por un correo que se había deshecho, y otra vez en cada
+    vuelta. En las pruebas, lo del bot se espera con `delivered`.
+  - **De paso:** al apagarse, esperar los avisos pendientes (`drain` en
+    `app/core/after_commit.py`) podía dejar el proceso girando al 100 % de
+    procesador en vez de cerrarse. Y el que lee las casillas dependía de que otro
+    módulo hubiera cargado `email.policy`: sin eso no leía ningún correo.
   - **Los que se perdieron antes** siguen en la casilla como leídos. Si alguien
     los marca como no leídos, entran (los de después de conectar la casilla).
-  - **Probado:** con GreenMail y el proceso que lee las casillas. Falta verlo en
-    staging.
+  - **Probado:** con GreenMail y el proceso que lee las casillas: cortado 24 veces
+    a mitad de la vuelta, no perdió ni repitió ningún correo. Pasan las 3496
+    pruebas de integración y unitarias sobre una copia unida con develop
+    (`69dd2599`). Falta verlo en staging.
   - **Visto de paso, sin arreglar (ya no afecta a los demás correos):**
-    - Un correo con cerca de 1 MB de texto, o con un juego de caracteres que
-      Python no conoce, sigue sin entrar.
+    - Un correo con cerca de 1 MB de texto, con un remitente de miles de letras o
+      con letras rotas o de un juego que Python no conoce, sigue sin entrar.
     - Los repetidos, los que no traen remitente y los que fallan quedan sin
       leer, y se bajan enteros cada 2 minutos.
     - El WhatsApp que avisa de una derivación se encola antes de guardar
