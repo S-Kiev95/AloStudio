@@ -116,6 +116,19 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
+async def no_other_accounts(db_session: AsyncSession) -> AsyncSession:
+    """For tests about "the installation's first account": drop the accounts
+    other tests left committed (the MCP tests commit, and a failed cleanup
+    leaves rows behind), inside this test's transaction. Every reference to
+    ``accounts`` cascades, and the rollback at teardown brings them back, so
+    nothing outside the test changes."""
+    from sqlalchemy import text
+
+    await db_session.exec(text("DELETE FROM accounts"))  # type: ignore[call-overload]
+    return db_session
+
+
+@pytest.fixture
 async def delivered(db_session: AsyncSession, monkeypatch):
     """``await delivered()`` commits and waits for the webhooks and the bot
     relays that go out then. The session of their own they open is on this
@@ -136,16 +149,3 @@ async def delivered(db_session: AsyncSession, monkeypatch):
         await wait_for_pending_deliveries()
 
     return _delivered
-
-
-@pytest.fixture
-async def no_other_accounts(db_session: AsyncSession) -> AsyncSession:
-    """For tests about "the installation's first account": drop the accounts
-    other tests left committed (the MCP tests commit, and a failed cleanup
-    leaves rows behind), inside this test's transaction. Every reference to
-    ``accounts`` cascades, and the rollback at teardown brings them back, so
-    nothing outside the test changes."""
-    from sqlalchemy import text
-
-    await db_session.exec(text("DELETE FROM accounts"))  # type: ignore[call-overload]
-    return db_session
