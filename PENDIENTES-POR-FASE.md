@@ -4195,8 +4195,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     - Al perderse una llamada, la etiqueta «llamada-perdida» tarda hasta 15
       segundos en verse: el aviso falla porque el mensaje recién cambiado viene
       sin su `updated_at` (`MissingGreenlet` en `conversation.updated`).
-- **Un correo rechazado ya no traba la casilla (2026-12-28, rama
-  `fix/correo-un-rechazo-no-traba`, sin migración; falta subirla a develop):**
+- **Un correo rechazado ya no traba la casilla (en develop desde el 2026-12-28,
+  sin migración; falta staging):**
   - **Cada correo por su cuenta:** se guarda solo y recién ahí se marca como
     leído (`fetch_inbox_once` en `email/imap_fetch.py`). El que la base rechaza
     queda sin leer y se prueba otra vez en la vuelta siguiente. Si el proceso se
