@@ -269,7 +269,7 @@ export const de: LandingText = {
       },
       {
         q: "Wie werden KI und WhatsApp-Nachrichten abgerechnet?",
-        a: "Jeder Tarif enthält jeden Monat KI-Credits (4.000 bei Basic, 12.000 bei Pro und 30.000 bei Max; 2.000 während der Testphase). Brauchst du mehr, lädst du KI-Guthaben ab USD 5 auf, das nicht verfällt. WhatsApp-Nachrichten bezahlst du direkt bei Meta, mit deiner eigenen Zahlungsmethode: Meta berechnet die zugestellten Vorlagen und auch normale Antworten, sobald die ersten 1.000 im Monat pro Nummer verbraucht sind. AloStudio bezahlt sie nie, berechnet sie dir nie und zeigt dir die geschätzten Ausgaben in der Kostenübersicht.",
+        a: "Jeder Tarif enthält jeden Monat KI-Credits (4.000 bei Basic, 12.000 bei Pro und 30.000 bei Max; 2.000 während der Testphase). Brauchst du mehr, lädst du KI-Guthaben ab USD 5 auf, das nicht verfällt. WhatsApp-Nachrichten bezahlst du direkt bei Meta, mit deiner eigenen Zahlungsmethode: AloStudio bezahlt sie nie, berechnet sie dir nie und zeigt dir die geschätzten Ausgaben in der Kostenübersicht. Meta berechnet die zugestellten Vorlagen; normale Antworten sind bis 1.000 pro Monat und Nummer kostenlos, danach werden sie ebenfalls berechnet.",
       },
       {
         q: "Kann ich Claude, ChatGPT oder einen anderen Assistenten mit meinem Konto verbinden?",
@@ -386,7 +386,7 @@ export const de: LandingText = {
       },
       {
         q: "Sind die Kosten für WhatsApp-Nachrichten enthalten?",
-        a: "Nein. WhatsApp-Nachrichten bezahlst du direkt bei Meta, mit deiner eigenen Zahlungsmethode: AloStudio bezahlt sie nie und berechnet sie dir nie. Meta berechnet die zugestellten Vorlagen und auch normale Antworten, sobald die ersten 1.000 im Monat pro Nummer verbraucht sind. Der Preis hängt vom Land des Empfängers und von der Art der Nachricht ab: Hier findest du die {rates}. Das Limit des Tarifs und das Prepaid-Guthaben gelten nur für künstliche Intelligenz innerhalb von AloStudio.",
+        a: "Nein. WhatsApp-Nachrichten bezahlst du direkt bei Meta, mit deiner eigenen Zahlungsmethode: AloStudio bezahlt sie nie und berechnet sie dir nie. Meta berechnet die zugestellten Vorlagen; normale Antworten sind bis 1.000 pro Monat und Nummer kostenlos, danach werden sie ebenfalls berechnet. Der Preis hängt vom Land des Empfängers und von der Art der Nachricht ab: Hier findest du die {rates}. Das Limit des Tarifs und das Prepaid-Guthaben gelten nur für künstliche Intelligenz innerhalb von AloStudio.",
       },
     ],
     whatsappRates: "Preise von Meta",

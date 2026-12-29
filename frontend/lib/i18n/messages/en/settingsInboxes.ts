@@ -42,8 +42,8 @@ export const settingsInboxes: Strings<typeof es> = {
   },
   payment: {
     title: "You pay Meta for WhatsApp messages",
-    body: "Meta charges you directly, with your own payment method: AloStudio doesn't pay for them or charge you for them. Meta charges for the templates it delivers and also for regular replies, after the first 1,000 per number each month.",
-    todo: "If Meta doesn't have your payment method yet, add it as soon as you connect the number: without it, templates don't go out and replies stop after the first 1,000 of the month.",
+    body: "Meta charges you directly, with your own payment method: AloStudio doesn't pay for them or charge you for them. Meta charges for the templates it delivers; regular replies are free up to 1,000 per month on each number, and after that it charges for them too.",
+    todo: "Once the number is connected, add your payment method in Meta if you haven't yet: without it, templates don't go out and replies stop after the first 1,000 of the month.",
     add: "Add the payment method in Meta",
     guide: "How to add it, step by step",
     rates: "Meta's prices",

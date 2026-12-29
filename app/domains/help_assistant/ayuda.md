@@ -30,7 +30,7 @@ El botón Nota privada, abajo de la caja de texto, cambia a nota interna: solo l
 
 ## WhatsApp: plantillas y las 24 horas
 pantallas: bandeja, ajustes_bandejas
-En WhatsApp se puede escribir libremente hasta 24 horas después del último mensaje del cliente. Pasado ese tiempo solo se puede mandar una plantilla aprobada por Meta, con el botón Plantilla. Los mensajes de WhatsApp los paga cada negocio directo a Meta, con su propio medio de pago: AloStudio no los paga ni los cobra. Meta cobra las plantillas que entrega y también las respuestas comunes, después de las primeras 1.000 del mes por número. Sin medio de pago, las plantillas no salen y las respuestas se frenan al pasar las 1.000. Para cargarlo, un administrador entra a la bandeja de WhatsApp en Ajustes → Bandejas de entrada y toca "Cargar el medio de pago en Meta".
+En WhatsApp se puede escribir libremente hasta 24 horas después del último mensaje del cliente. Pasado ese tiempo solo se puede mandar una plantilla aprobada por Meta, con el botón Plantilla. Los mensajes de WhatsApp los paga cada negocio directo a Meta, con su propio medio de pago: AloStudio no los paga ni los cobra. Meta cobra las plantillas que entrega; las respuestas comunes son gratis hasta 1.000 por mes en cada número, y después también las cobra. Sin medio de pago, las plantillas no salen y las respuestas se frenan al pasar las 1.000. Para cargarlo, un administrador entra a la bandeja de WhatsApp en Ajustes → Bandejas de entrada y toca "Cargar el medio de pago en Meta".
 
 ## Asignar una conversación
 pantallas: bandeja

@@ -39,8 +39,8 @@ export const settingsInboxes = {
   },
   payment: {
     title: "Los mensajes de WhatsApp se los pagás a Meta",
-    body: "Meta te los cobra directo, con tu propio medio de pago: AloStudio no los paga ni te los cobra. Meta cobra las plantillas que entrega y también las respuestas comunes, después de las primeras 1.000 del mes por número.",
-    todo: "Si Meta todavía no tiene tu medio de pago, cargalo apenas conectes el número: sin eso, las plantillas no salen y las respuestas se frenan al pasar las 1.000 del mes.",
+    body: "Meta te los cobra directo, con tu propio medio de pago: AloStudio no los paga ni te los cobra. Meta cobra las plantillas que entrega; las respuestas comunes son gratis hasta 1.000 por mes en cada número, y después también las cobra.",
+    todo: "Una vez conectado el número, cargá tu medio de pago en Meta si todavía no lo hiciste: sin eso, las plantillas no salen y las respuestas se frenan al pasar las 1.000 del mes.",
     add: "Cargar el medio de pago en Meta",
     guide: "Cómo cargarlo, paso a paso",
     rates: "Precios de Meta",

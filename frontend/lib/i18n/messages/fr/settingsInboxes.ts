@@ -42,8 +42,8 @@ export const settingsInboxes: Strings<typeof es> = {
   },
   payment: {
     title: "Vous payez les messages WhatsApp à Meta",
-    body: "Meta vous les facture directement, avec votre propre moyen de paiement : AloStudio ne les paie pas et ne vous les facture pas. Meta facture les modèles livrés ainsi que les réponses ordinaires, au-delà des 1 000 premières du mois par numéro.",
-    todo: "Si Meta n'a pas encore votre moyen de paiement, ajoutez-le dès que le numéro est connecté : sans lui, les modèles ne partent pas et les réponses s'arrêtent après les 1 000 premières du mois.",
+    body: "Meta vous les facture directement, avec votre propre moyen de paiement : AloStudio ne les paie pas et ne vous les facture pas. Meta facture les modèles livrés ; les réponses ordinaires sont gratuites jusqu'à 1 000 par mois et par numéro, puis elles sont facturées aussi.",
+    todo: "Une fois le numéro connecté, ajoutez votre moyen de paiement chez Meta si ce n'est pas déjà fait : sans lui, les modèles ne partent pas et les réponses s'arrêtent après les 1 000 premières du mois.",
     add: "Ajouter le moyen de paiement chez Meta",
     guide: "Comment l'ajouter, étape par étape",
     rates: "Tarifs de Meta",

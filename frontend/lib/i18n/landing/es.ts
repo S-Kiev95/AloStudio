@@ -276,7 +276,7 @@ export const es = {
       },
       {
         q: "¿Cómo se cobran la IA y los mensajes de WhatsApp?",
-        a: "Cada plan trae créditos de IA todos los meses (4.000 en Basic, 12.000 en Pro y 30.000 en Max; 2.000 durante la prueba gratis). Si necesitás más, cargás créditos de IA desde USD 5 que no vencen. Los mensajes de WhatsApp se los pagás directo a Meta, con tu propio medio de pago: cobra las plantillas que entrega y también las respuestas comunes, después de las primeras 1.000 del mes por número. AloStudio nunca los paga ni te los cobra, y te muestra el gasto estimado en la pantalla de Gastos.",
+        a: "Cada plan trae créditos de IA todos los meses (4.000 en Basic, 12.000 en Pro y 30.000 en Max; 2.000 durante la prueba gratis). Si necesitás más, cargás créditos de IA desde USD 5 que no vencen. Los mensajes de WhatsApp se los pagás directo a Meta, con tu propio medio de pago: AloStudio nunca los paga ni te los cobra, y te muestra el gasto estimado en la pantalla de Gastos. Meta cobra las plantillas que entrega; las respuestas comunes son gratis hasta 1.000 por mes en cada número, y después también las cobra.",
       },
       {
         q: "¿Puedo conectar Claude, ChatGPT u otro asistente a mi cuenta?",
@@ -394,7 +394,7 @@ export const es = {
       },
       {
         q: "¿El costo de los mensajes de WhatsApp está incluido?",
-        a: "No. Los mensajes de WhatsApp se los pagás directo a Meta, con tu propio medio de pago: AloStudio nunca los paga ni te los cobra. Meta cobra las plantillas que entrega y también las respuestas comunes, después de las primeras 1.000 del mes por número. El precio depende del tipo de mensaje y del país de quien lo recibe: mirá los {rates}. El tope del plan y los créditos prepagos se destinan únicamente al consumo de inteligencia artificial dentro de AloStudio.",
+        a: "No. Los mensajes de WhatsApp se los pagás directo a Meta, con tu propio medio de pago: AloStudio nunca los paga ni te los cobra. Meta cobra las plantillas que entrega; las respuestas comunes son gratis hasta 1.000 por mes en cada número, y después también las cobra. El precio depende del tipo de mensaje y del país de quien lo recibe: mirá los {rates}. El tope del plan y los créditos prepagos se destinan únicamente al consumo de inteligencia artificial dentro de AloStudio.",
       },
     ],
     whatsappRates: "precios de Meta",

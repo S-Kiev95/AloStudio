@@ -269,7 +269,7 @@ export const fr: LandingText = {
       },
       {
         q: "Comment sont facturés l'IA et les messages WhatsApp ?",
-        a: "Chaque offre comprend des crédits d'IA chaque mois (4 000 pour Basic, 12 000 pour Pro et 30 000 pour Max ; 2 000 pendant l'essai gratuit). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : Meta facture les modèles distribués ainsi que les réponses ordinaires, au-delà des 1 000 premières du mois par numéro. AloStudio ne les paie jamais et ne vous les facture jamais ; il affiche la dépense estimée dans l'écran Dépenses.",
+        a: "Chaque offre comprend des crédits d'IA chaque mois (4 000 pour Basic, 12 000 pour Pro et 30 000 pour Max ; 2 000 pendant l'essai gratuit). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : AloStudio ne les paie jamais, ne vous les facture jamais et affiche la dépense estimée dans l'écran Dépenses. Meta facture les modèles distribués ; les réponses ordinaires sont gratuites jusqu'à 1 000 par mois et par numéro, puis elles sont facturées aussi.",
       },
       {
         q: "Puis-je connecter Claude, ChatGPT ou un autre assistant à mon compte ?",
@@ -387,7 +387,7 @@ export const fr: LandingText = {
       },
       {
         q: "Le coût des messages WhatsApp est-il inclus ?",
-        a: "Non. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : AloStudio ne les paie jamais et ne vous les facture jamais. Meta facture les modèles distribués ainsi que les réponses ordinaires, au-delà des 1 000 premières du mois par numéro. Le prix dépend du pays du destinataire et du type de message : consultez les {rates}. Le plafond de l'offre et les crédits prépayés servent uniquement à l'intelligence artificielle dans AloStudio.",
+        a: "Non. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : AloStudio ne les paie jamais et ne vous les facture jamais. Meta facture les modèles distribués ; les réponses ordinaires sont gratuites jusqu'à 1 000 par mois et par numéro, puis elles sont facturées aussi. Le prix dépend du pays du destinataire et du type de message : consultez les {rates}. Le plafond de l'offre et les crédits prépayés servent uniquement à l'intelligence artificielle dans AloStudio.",
       },
     ],
     whatsappRates: "tarifs de Meta",

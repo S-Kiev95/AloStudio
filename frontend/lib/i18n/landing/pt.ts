@@ -269,7 +269,7 @@ export const pt: LandingText = {
       },
       {
         q: "Como são cobradas a IA e as mensagens do WhatsApp?",
-        a: "Cada plano traz créditos de IA todos os meses (4.000 no Basic, 12.000 no Pro e 30.000 no Max; 2.000 durante o teste grátis). Se precisar de mais, você adiciona créditos de IA a partir de USD 5, que não vencem. Você paga as mensagens do WhatsApp diretamente à Meta, com a sua própria forma de pagamento: ela cobra os modelos que entrega e também as respostas comuns, depois das primeiras 1.000 do mês por número. O AloStudio nunca paga por elas nem as cobra de você, e mostra o gasto estimado na tela de Gastos.",
+        a: "Cada plano traz créditos de IA todos os meses (4.000 no Basic, 12.000 no Pro e 30.000 no Max; 2.000 durante o teste grátis). Se precisar de mais, você adiciona créditos de IA a partir de USD 5, que não vencem. Você paga as mensagens do WhatsApp diretamente à Meta, com a sua própria forma de pagamento: o AloStudio nunca paga por elas nem as cobra de você, e mostra o gasto estimado na tela de Gastos. A Meta cobra os modelos que entrega; as respostas comuns são grátis até 1.000 por mês em cada número e, depois disso, também são cobradas.",
       },
       {
         q: "Posso conectar o Claude, o ChatGPT ou outro assistente à minha conta?",
@@ -386,7 +386,7 @@ export const pt: LandingText = {
       },
       {
         q: "O custo das mensagens do WhatsApp está incluído?",
-        a: "Não. Você paga as mensagens do WhatsApp diretamente à Meta, com a sua própria forma de pagamento: o AloStudio nunca paga por elas nem as cobra de você. A Meta cobra os modelos que entrega e também as respostas comuns, depois das primeiras 1.000 do mês por número. O preço depende do país de quem recebe e do tipo de mensagem: veja os {rates}. O limite do plano e os créditos pré-pagos são usados apenas para o consumo de inteligência artificial dentro do AloStudio.",
+        a: "Não. Você paga as mensagens do WhatsApp diretamente à Meta, com a sua própria forma de pagamento: o AloStudio nunca paga por elas nem as cobra de você. A Meta cobra os modelos que entrega; as respostas comuns são grátis até 1.000 por mês em cada número e, depois disso, também são cobradas. O preço depende do país de quem recebe e do tipo de mensagem: veja os {rates}. O limite do plano e os créditos pré-pagos são usados apenas para o consumo de inteligência artificial dentro do AloStudio.",
       },
     ],
     whatsappRates: "preços da Meta",

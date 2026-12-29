@@ -42,8 +42,8 @@ export const settingsInboxes: Strings<typeof es> = {
   },
   payment: {
     title: "Você paga as mensagens do WhatsApp à Meta",
-    body: "A Meta cobra diretamente de você, com a sua própria forma de pagamento: o AloStudio não paga por elas nem as cobra de você. A Meta cobra os modelos que entrega e também as respostas comuns, depois das primeiras 1.000 do mês por número.",
-    todo: "Se a Meta ainda não tem a sua forma de pagamento, adicione-a assim que conectar o número: sem ela, os modelos não saem e as respostas param depois das primeiras 1.000 do mês.",
+    body: "A Meta cobra diretamente de você, com a sua própria forma de pagamento: o AloStudio não paga por elas nem as cobra de você. A Meta cobra os modelos que entrega; as respostas comuns são grátis até 1.000 por mês em cada número e, depois disso, também são cobradas.",
+    todo: "Com o número já conectado, adicione a sua forma de pagamento na Meta, se ainda não fez isso: sem ela, os modelos não saem e as respostas param depois das primeiras 1.000 do mês.",
     add: "Adicionar a forma de pagamento na Meta",
     guide: "Como adicionar, passo a passo",
     rates: "Preços da Meta",

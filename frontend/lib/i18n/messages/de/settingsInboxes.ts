@@ -42,8 +42,8 @@ export const settingsInboxes: Strings<typeof es> = {
   },
   payment: {
     title: "WhatsApp-Nachrichten bezahlst du bei Meta",
-    body: "Meta rechnet sie direkt mit dir ab, über deine eigene Zahlungsmethode: AloStudio bezahlt sie nicht und berechnet sie dir nicht. Meta berechnet die zugestellten Vorlagen und auch normale Antworten, sobald die ersten 1.000 im Monat pro Nummer verbraucht sind.",
-    todo: "Wenn Meta deine Zahlungsmethode noch nicht hat, füge sie hinzu, sobald die Nummer verbunden ist: Ohne sie gehen keine Vorlagen raus, und nach den ersten 1.000 im Monat auch keine Antworten mehr.",
+    body: "Meta rechnet sie direkt mit dir ab, über deine eigene Zahlungsmethode: AloStudio bezahlt sie nicht und berechnet sie dir nicht. Meta berechnet die zugestellten Vorlagen; normale Antworten sind bis 1.000 pro Monat und Nummer kostenlos, danach werden sie ebenfalls berechnet.",
+    todo: "Sobald die Nummer verbunden ist, füge deine Zahlungsmethode bei Meta hinzu, falls noch nicht geschehen: Ohne sie gehen keine Vorlagen raus, und nach den ersten 1.000 im Monat auch keine Antworten mehr.",
     add: "Zahlungsmethode bei Meta hinzufügen",
     guide: "So geht's, Schritt für Schritt",
     rates: "Preise von Meta",
