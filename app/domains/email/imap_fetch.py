@@ -38,7 +38,7 @@ import aioimaplib
 from sqlalchemy import text
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.domains.email.inbound import process_inbound_email
+from app.domains.email.inbound import is_system_mail, process_inbound_email
 from app.domains.inboxes.models import (
     CHANNEL_TYPE_EMAIL,
     EmailChannel,
@@ -226,6 +226,7 @@ async def fetch_inbox_once(
                 continue
             if msg is not None:
                 ingested += 1
+            if msg is not None or is_system_mail(mail):
                 # Mark seen so the next poll skips this UID. Only once it is
                 # saved: a crash before this leaves the flag clear, and the
                 # retry picks the message up or finds it already here.

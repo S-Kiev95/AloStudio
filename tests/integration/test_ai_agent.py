@@ -224,21 +224,25 @@ async def _member(db_session, owner, inbox, suffix: str):
     return member.user, headers
 
 
-async def _conversation(db_session, owner, inbox):
+async def _conversation(db_session, owner, inbox, **params):
     contact = Contact(account_id=owner.account.id, name="Ana")
     db_session.add(contact)
     await db_session.flush()
     ci = await ContactInboxBuilder(
         session=db_session, contact=contact, inbox=inbox, source_id=f"api-{contact.id}"
     ).perform()
-    return await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
+    return await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams(**params)
+    )
 
 
-async def _incoming(db_session, conv, text: str) -> Message:
+async def _incoming(db_session, conv, text: str, **attrs) -> Message:
     return await create_message(
         db_session,
         conversation=conv,
-        params=MessageBuilderParams(content=text, message_type="incoming"),
+        params=MessageBuilderParams(
+            content=text, message_type="incoming", content_attributes=attrs or None
+        ),
         user_id=None,
     )
 
@@ -436,6 +440,35 @@ async def test_a_resolved_conversation_goes_back_to_the_ai(db_session, queued):
     await db_session.refresh(conv)
     assert conv.status == CONVERSATION_STATUS_PENDING
     assert conv.assignee_agent_bot_id == bot.id
+
+
+async def test_an_automatic_mail_is_for_the_team(db_session, queued):
+    """A bounce or an out-of-office: the AI answering it would bring another."""
+    owner, _ = await _seed_user(db_session, "auto")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    bot = await _ai_bot(db_session, owner, inbox)
+    answering = await _conversation(db_session, owner, inbox)
+    closed = await _conversation(db_session, owner, inbox)
+    closed.status = CONVERSATION_STATUS_RESOLVED
+    closed.assignee_agent_bot_id = None
+    db_session.add(closed)
+    await db_session.flush()
+    opened = await _conversation(
+        db_session, owner, inbox, additional_attributes={"auto_reply": True}
+    )
+
+    for conv in (answering, closed, opened):
+        await _incoming(db_session, conv, "Vuelvo el lunes", email={"is_auto_reply": True})
+        await db_session.refresh(conv)
+
+    assert queued == []
+    # The AI still waits for the customer it was talking to.
+    assert (answering.status, answering.assignee_agent_bot_id) == (
+        CONVERSATION_STATUS_PENDING,
+        bot.id,
+    )
+    assert closed.status == opened.status == CONVERSATION_STATUS_OPEN
+    assert closed.assignee_agent_bot_id is opened.assignee_agent_bot_id is None
 
 
 # ---------------------------------------------------------------------------
