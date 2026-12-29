@@ -4190,8 +4190,9 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     idéntico a lo de la versión anterior.
     **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
     llamada de WhatsApp que la IA pase a una persona.
-- **El desplazamiento de la Bandeja (en develop y staging desde el 2026-12-29,
-  merge `96914913`):** los mismos dos defectos que tenía el chat del Agente.
+- **El desplazamiento de la Bandeja (en develop, staging y CTC desde el
+  2026-12-29; merge `96914913`, en CTC `c5ee61fc`):** los mismos dos defectos que
+  tenía el chat del Agente.
   - **En el celular y la tableta** un chat largo abría por el primer mensaje: los
     mensajes estiraban la página (4.600 px con 40 mensajes) y el cuadro para
     escribir quedaba abajo de todo. Ahora se desplazan en su lugar y abre en lo
@@ -4211,8 +4212,8 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     ocho tamaños (celular parado y girado, tableta y PC): abrir, escribir seis
     renglones, mandar, leer arriba mientras llega un mensaje, abrir desde una
     búsqueda, plantilla, tarjetas, etiquetas, volver a la lista y el teclado del
-    celular. También con el panel compilado de staging. Pasan las 1184 pruebas
-    del panel. Sin probar: en un teléfono de verdad.
+    celular. También con el panel ya instalado en staging y en CTC. Pasan las
+    1184 pruebas del panel. Sin probar: en un teléfono de verdad.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
   desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
   pero eran de antes.
