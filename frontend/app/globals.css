@@ -3775,6 +3775,12 @@
     transition: background-color 0.2s ease;
   }
 
+  /* The menu is as wide as from the logo to its button: on a narrow phone,
+     hardly more than its longest word. */
+  @media (max-width: 374px) {
+    .pill-nav__row { padding: 0 8px; }
+  }
+
   .pill-nav__row:hover {
     background: var(--pn-row-hover);
   }
