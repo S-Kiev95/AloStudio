@@ -237,6 +237,24 @@ describe("MessageComposer attachments", () => {
     expect(box.style.height).toBe("144px");
     expect(box.style.overflowY).toBe("auto");
   });
+
+  it("mide el texto sin encogerse, para que no se corran los mensajes de arriba", () => {
+    wrap(<MessageComposer accountId="1" displayId={1} />);
+    const box = screen.getByLabelText("Respuesta") as HTMLTextAreaElement;
+    const composer = box.parentElement as HTMLElement;
+    Object.defineProperty(composer, "offsetHeight", { get: () => 156 });
+    let whileMeasuring = "";
+    Object.defineProperty(box, "scrollHeight", {
+      get: () => {
+        whileMeasuring = composer.style.minHeight;
+        return 60;
+      },
+    });
+
+    fireEvent.change(box, { target: { value: "Dos\nrenglones" } });
+    expect(whileMeasuring).toBe("156px");
+    expect(composer.style.minHeight).toBe("");
+  });
 });
 
 describe("MessageComposer plantillas de WhatsApp", () => {
