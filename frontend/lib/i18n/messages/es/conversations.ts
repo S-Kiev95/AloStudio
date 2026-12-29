@@ -309,6 +309,7 @@ export const conversations = {
     contact: "Contacto",
     edited: "editado",
     scheduled: "programado",
+    flow: "Flujo: {name}",
     unsupported: "Este mensaje no se puede mostrar acá.",
     storyReply: "Respondió a tu historia",
     storyReplyGone: "Respondió a una historia que ya no está",

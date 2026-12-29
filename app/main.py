@@ -72,6 +72,7 @@ from app.domains.email.signatures_router import router as email_signatures_route
 from app.domains.email.templates_router import router as email_templates_router
 from app.domains.facebook.connect_router import router as facebook_connect_router
 from app.domains.facebook.router import router as facebook_webhook_router
+from app.domains.flows.router import router as flows_router
 from app.domains.forecasts.router import router as forecasts_router
 from app.domains.forms.router import router as forms_router
 from app.domains.gmail_mcp.router import router as gmail_mcp_router
@@ -443,6 +444,7 @@ def create_app() -> FastAPI:
     # Messages scheduled in a conversation, sent at their time (F5).
     app.include_router(scheduled_messages_router)
     app.include_router(polls_router)
+    app.include_router(flows_router)
     app.include_router(raffles_router)
     app.include_router(forms_router)
     # Multi-network publishing: one publication, many channels, each

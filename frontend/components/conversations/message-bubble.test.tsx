@@ -164,6 +164,19 @@ describe("MessageBubble — cada tipo de mensaje", () => {
     expect(screen.getByText(/· programado$/)).toBeInTheDocument();
   });
 
+  it("uno que mandó un flujo dice cuál", () => {
+    render(
+      <MessageBubble
+        message={message({
+          content: "¿Qué curso?",
+          message_type: 1,
+          content_attributes: { flow: { id: 3, name: "Precios" } },
+        })}
+      />,
+    );
+    expect(screen.getByText(/^Flujo: Precios · /)).toBeInTheDocument();
+  });
+
   it("un mensaje que el panel no puede mostrar lo dice", () => {
     render(<MessageBubble message={message({ content_attributes: { is_unsupported: true } })} />);
     expect(

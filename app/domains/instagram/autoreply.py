@@ -17,8 +17,6 @@ most-specific first: keyword, then semantic, then catch-all.
 from __future__ import annotations
 
 import logging
-import re
-import unicodedata
 from dataclasses import dataclass
 
 from sqlmodel import select
@@ -34,6 +32,7 @@ from app.core.embeddings import (
     gemma_enabled,
 )
 from app.core.llm import embed_text, embedding_search_enabled
+from app.core.words import says_any
 from app.domains.instagram.autoreply_models import (
     DEFAULT_MATCH_MAX_DISTANCE,
     DEFAULT_MATCH_MAX_DISTANCE_GEMMA,
@@ -69,31 +68,8 @@ class ReplyDecision:
         return bool(self.text)
 
 
-def _fold(text: str) -> str:
-    """Lowercase and strip accents.
-
-    Someone typing "INFO", "info" or "línk" should trigger a rule written
-    plainly — a keyword mechanic that only fires on an exact spelling would
-    miss most of the audience it is aimed at.
-    """
-    decomposed = unicodedata.normalize("NFKD", text.lower())
-    return "".join(c for c in decomposed if not unicodedata.combining(c))
-
-
-def _says(word: str, text: str) -> bool:
-    """The word itself or its plural (both folded), not another that has it
-    inside: "precio" is in "precios?" and not in "preciosa". What isn't
-    written in our letters, spaces between words included (an emoji,
-    Japanese), counts anywhere."""
-    start = r"(?<![a-z0-9])" if re.match("[a-z0-9]", word[0]) else ""
-    end = r"(?:e?s)?(?![a-z0-9])" if re.match("[a-z0-9]", word[-1]) else ""
-    return re.search(start + re.escape(word) + end, text) is not None
-
-
 def _keyword_hit(rule: InstagramPostAutoreply, comment_text: str) -> bool:
-    folded = _fold(comment_text)
-    words = (_fold(raw.strip()) for raw in (rule.keywords or "").split(","))
-    return any(word and _says(word, folded) for word in words)
+    return says_any((rule.keywords or "").split(","), comment_text)
 
 
 def _model_enabled(model: str) -> bool:
@@ -289,6 +265,34 @@ async def _rules_for_post(
     return rules
 
 
+def stays_quiet(comment: InstagramComment, our_ig_user_id: str | None) -> str | None:
+    """Why nothing answers ``comment``, whatever the rules or the flows say.
+
+    ``our_ig_user_id`` is the id our own replies are authored by — the
+    anti-loop guard depends on it, so when it is unknown the safe move is
+    to stay quiet rather than risk talking to ourselves.
+    """
+    if comment.auto_replied_at is not None:
+        # Meta redelivers webhooks on failure and the sync re-reads existing
+        # threads; without this the same person is answered repeatedly.
+        return "already_replied"
+
+    if comment.parent_comment_id:
+        # Only top-level comments. Answering inside a reply thread turns a
+        # conversation between two people into a three-way with a bot.
+        return "is_a_reply"
+
+    if our_ig_user_id is None:
+        return "unknown_own_id"
+
+    if comment.from_id and str(comment.from_id) == str(our_ig_user_id):
+        # The loop guard. Our public reply is itself a comment that fires
+        # the same webhook; without this the account answers itself.
+        return "own_comment"
+
+    return "hidden" if comment.hidden else None
+
+
 async def decide_reply(
     session: AsyncSession,
     *,
@@ -296,43 +300,21 @@ async def decide_reply(
     post: InstagramPost | None,
     our_ig_user_id: str | None,
 ) -> ReplyDecision:
-    """Whether to answer ``comment``, with what, and where.
-
-    ``our_ig_user_id`` is the id our own replies are authored by — the
-    anti-loop guard depends on it, so when it is unknown the safe move is
-    to stay quiet rather than risk talking to ourselves.
-    """
+    """Whether to answer ``comment``, with what, and where."""
     if post is None:
         # The comment arrived on media we do not have a post row for
         # (published outside AloStudio, for instance).
         return ReplyDecision(reason="unknown_post")
 
     # --- guards -------------------------------------------------------------
-    if comment.auto_replied_at is not None:
-        # Meta redelivers webhooks on failure and the sync re-reads existing
-        # threads; without this the same person is answered repeatedly.
-        return ReplyDecision(reason="already_replied")
+    quiet = stays_quiet(comment, our_ig_user_id)
+    if quiet is not None:
+        return ReplyDecision(reason=quiet)
 
     text = (comment.text or "").strip()
     if not text:
         # Sticker/emoji-only comments carry nothing to match on.
         return ReplyDecision(reason="empty_comment")
-
-    if comment.parent_comment_id:
-        # Only top-level comments. Answering inside a reply thread turns a
-        # conversation between two people into a three-way with a bot.
-        return ReplyDecision(reason="is_a_reply")
-
-    if our_ig_user_id is None:
-        return ReplyDecision(reason="unknown_own_id")
-
-    if comment.from_id and str(comment.from_id) == str(our_ig_user_id):
-        # The loop guard. Our public reply is itself a comment that fires
-        # the same webhook; without this the account answers itself.
-        return ReplyDecision(reason="own_comment")
-
-    if comment.hidden:
-        return ReplyDecision(reason="hidden")
 
     # --- rules --------------------------------------------------------------
     rules = await _rules_for_post(session, post_id=post.id)
@@ -413,4 +395,4 @@ async def decide_reply(
     return ReplyDecision(reason=semantic_miss or "no_match")
 
 
-__all__ = ["ReplyDecision", "decide_reply"]
+__all__ = ["ReplyDecision", "decide_reply", "stays_quiet"]

@@ -312,6 +312,7 @@ export const conversations: Strings<typeof es> = {
     contact: "Contact",
     edited: "modifié",
     scheduled: "programmé",
+    flow: "Flux : {name}",
     unsupported: "Ce message ne peut pas être affiché ici.",
     storyReply: "A répondu à votre story",
     storyReplyGone: "A répondu à une story qui n'est plus disponible",

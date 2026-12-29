@@ -590,10 +590,12 @@ class WorkerSettings:
         from app.workers.deliver_webhook import deliver_webhook_task
         from app.workers.email_poll import fetch_imap_inboxes_task
         from app.workers.embeddings_backfill import backfill_gemma_embeddings_task
+        from app.workers.flows import run_due_flows_task, run_flow_task
         from app.workers.guardian import guardian_action_task
         from app.workers.instagram import publish_instagram_post_task
         from app.workers.instagram_autoreply import (
-            send_comment_autoreply_task,
+            send_comment_answer_task,
+            send_due_comment_answers_task,
         )
         from app.workers.instagram_history import import_instagram_history_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
@@ -620,9 +622,11 @@ class WorkerSettings:
             # now (REST); retries itself on rate limits. Longer timeout than
             # ARQ's default: one job publishes several channels.
             func(publish_publication_task, timeout=PUBLICATION_JOB_TIMEOUT_SECONDS),
-            # Enqueued by the comment webhook when an inbox has
-            # auto-reply switched on.
-            send_comment_autoreply_task,
+            # Enqueued by the comment webhook when a rule of the post or a
+            # flow answers it, and every minute below. One try: the tick
+            # takes what Instagram didn't.
+            func(send_comment_answer_task, keep_result=0, max_tries=1),
+            send_due_comment_answers_task,
             # Enqueued from Campañas → Sorteos: reads every comment of the
             # post and draws. One try: a person starts it again.
             func(draw_raffle_task, timeout=RAFFLE_TIMEOUT, max_tries=1),
@@ -696,6 +700,10 @@ class WorkerSettings:
             # An action the owner confirmed to the Guardian on Telegram:
             # once, never retried (a restart or a cleared queue twice is worse).
             func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1),
+            # Enqueued when a customer starts a flow (F25) or answers it, and
+            # every minute below. One try: the tick takes what was left.
+            func(run_flow_task, keep_result=0, max_tries=1),
+            run_due_flows_task,
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not
@@ -719,6 +727,7 @@ class WorkerSettings:
         from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
         from app.workers.data_export import export_account_task
         from app.workers.email_poll import fetch_imap_inboxes_task
+        from app.workers.flows import run_due_flows_task
         from app.workers.forecasts import (
             FORECASTS_JOB_TIMEOUT_SECONDS,
             compute_forecasts_task,
@@ -726,6 +735,7 @@ class WorkerSettings:
         from app.workers.gmail_mcp import check_gmail_links_task
         from app.workers.guardian import guardian_report_task, guardian_telegram_task
         from app.workers.help_assistant import warm_help_assistant_task
+        from app.workers.instagram_autoreply import send_due_comment_answers_task
         from app.workers.instagram_tokens import refresh_instagram_tokens_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
         from app.workers.knowledge import forget_old_queries_task, process_knowledge_task
@@ -785,6 +795,11 @@ class WorkerSettings:
             # Messages scheduled in a conversation (F5), every minute: someone
             # picked the time, so it goes out within the minute.
             cron(send_scheduled_messages_task, minute=set(range(60)), timeout=SCHEDULED_TIMEOUT),
+            # Flows (F25) whose wait is over, every minute.
+            cron(run_due_flows_task, minute=set(range(60))),
+            # Automatic answers to Instagram comments that wait for their
+            # turn or for another try, every minute.
+            cron(send_due_comment_answers_task, minute=set(range(60))),
             # Message vectors for meaning-based search (F8): every three
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.

@@ -547,10 +547,12 @@ async def broadcast_event(
     except Exception:
         log.exception("agent_bot_listener.error event=%s", name)
     # AloStudio's AI (agente-ia, 2b) — a customer message queues its
-    # answer; a person's reply makes it step aside.
+    # answer; a person's reply makes it step aside. A flow (F25) goes first:
+    # the AI doesn't answer what it takes.
     if name == ev.MESSAGE_CREATED and isinstance(payload.get("message"), Message):
         from app.domains.ai_agent.service import on_message_created
         from app.domains.campaigns import opt_out
+        from app.domains.flows import engine as flows
 
         # «BAJA» / «ALTA» for campaigns: handled, the AI doesn't answer it.
         try:
@@ -558,6 +560,11 @@ async def broadcast_event(
         except Exception:
             handled = False
             log.exception("campaigns_opt_out_listener.error event=%s", name)
+        try:
+            taken = await flows.on_message_created(session, payload["message"], opted_out=handled)
+            handled = handled or taken
+        except Exception:
+            log.exception("flows_listener.error event=%s", name)
         try:
             if not handled:
                 await on_message_created(session, payload["message"])

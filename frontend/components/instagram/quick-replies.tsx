@@ -184,9 +184,9 @@ export function ButtonsEditor({
 export function QuickRepliesView({ message }: { message: Message }) {
   const t = useT();
   const attrs = message.content_attributes ?? {};
-  const inside = Array.isArray(attrs.instagram_buttons)
-    ? (attrs.instagram_buttons as { title: string; url?: string }[])
-    : [];
+  // A flow's go the same way on WhatsApp (F25).
+  const buttons = attrs.instagram_buttons ?? attrs.whatsapp_buttons;
+  const inside = Array.isArray(buttons) ? (buttons as { title: string; url?: string }[]) : [];
   if (inside.length > 0) {
     return (
       <ul className="mt-2 space-y-1" data-testid="instagram-buttons">

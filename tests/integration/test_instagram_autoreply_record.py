@@ -59,15 +59,18 @@ async def _seed(db_session, suffix: str, *, ig_id: str):
     return owner, result.inbox, result.channel, comment
 
 
-async def _record(db_session, *, comment, channel, mid=MID, igsid=IGSID):
-    return await record_private_reply(
+async def _record(db_session, *, comment, channel, mid=MID, igsid=IGSID, **more):
+    """The conversation it was left in."""
+    message = await record_private_reply(
         db_session,
         comment=comment,
         channel=channel,
         text="Acá va el link: ejemplo.com",
         recipient_igsid=igsid,
         message_id=mid,
+        **more,
     )
+    return message and await db_session.get(Conversation, message.conversation_id)
 
 
 async def test_the_sent_dm_lands_as_an_outgoing_message(db_session):
@@ -295,7 +298,9 @@ async def test_the_echo_winning_the_race_still_leaves_one_message(db_session):
     assert echoed.source_id == MID
 
     # The worker now records the send it just made, carrying the same mid.
-    conversation = await _record(db_session, comment=comment, channel=channel)
+    conversation = await _record(
+        db_session, comment=comment, channel=channel, more={"flow": {"id": 3, "name": "Info"}}
+    )
 
     msgs = (
         await db_session.exec(
@@ -303,6 +308,10 @@ async def test_the_echo_winning_the_race_still_leaves_one_message(db_session):
         )
     ).all()
     assert len(msgs) == 1
+    # The echo doesn't say who wrote it: without this it would pass for
+    # somebody of the team.
+    assert msgs[0].content_attributes["automation"] == "instagram_comment_autoreply"
+    assert msgs[0].content_attributes["flow"] == {"id": 3, "name": "Info"}
     # And the comment still points at the thread, which is the part the
     # worker contributes that the echo cannot.
     assert conversation is not None

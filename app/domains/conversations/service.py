@@ -1668,6 +1668,32 @@ async def _maybe_send_outbound_whatsapp(
                 )
                 return
 
+        # Buttons, a list or a link (F25), under the message's image.
+        if (
+            (message.content_attributes or {}).get("whatsapp_buttons")
+            and not template_params
+            and channel.provider == WHATSAPP_PROVIDER_CLOUD
+        ):
+            from app.domains.conversations.attachments_router import public_attachment_url
+            from app.domains.whatsapp.buttons import interactive_for as buttons_interactive
+            from app.domains.whatsapp.cloud_provider import send_interactive_message_cloud
+
+            files = await _files_of(session, message)
+            interactive = buttons_interactive(
+                message.content or "",
+                message.content_attributes,
+                image=public_attachment_url(files[0].id) if files else None,  # type: ignore[arg-type]
+            )
+            if interactive is not None:
+                await send_interactive_message_cloud(
+                    session,
+                    channel=channel,
+                    message=message,
+                    to_phone=to_phone,
+                    interactive=interactive,
+                )
+                return
+
         if template_params:
             from app.domains.usage.limits import limit_reached
 

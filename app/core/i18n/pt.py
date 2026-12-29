@@ -470,4 +470,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "A conversa voltou ao Meta Business Agent",
     "meta_agent.activity.handed_off": "O Meta Business Agent transferiu a conversa para a equipe",
     "meta_agent.activity.answering": "O Meta Business Agent voltou a responder nesta conversa",
+    "flows.notice": "Resposta automática.",
+    "flows.answer_with": "Para continuar, escreva {words}",
+    "flows.activity.window": "O fluxo «{name}» não continuou: passaram 24 horas desde a última mensagem do cliente",
+    "flows.activity.failed": "O fluxo «{name}» foi interrompido: não foi possível criar uma das suas mensagens",
 }

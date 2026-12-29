@@ -68,6 +68,8 @@ export type Message = {
     is_unsupported?: boolean;
     /** It went out at the time someone scheduled (F5). */
     scheduled_message_id?: number;
+    /** A flow wrote it (F25). */
+    flow?: { id: number; name: string };
     /** Present on Channel::Email messages — the headers the thread view
      *  needs to render this as an email rather than a chat line. */
     email?: {

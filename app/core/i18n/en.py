@@ -468,4 +468,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "The conversation went back to Meta Business Agent",
     "meta_agent.activity.handed_off": "Meta Business Agent handed the conversation off to the team",
     "meta_agent.activity.answering": "Meta Business Agent is answering the conversation again",
+    "flows.notice": "Automated reply.",
+    "flows.answer_with": "To continue, reply {words}",
+    "flows.activity.window": "The flow “{name}” stopped: 24 hours have passed since the customer's last message",
+    "flows.activity.failed": "The flow “{name}” stopped: one of its messages could not be created",
 }

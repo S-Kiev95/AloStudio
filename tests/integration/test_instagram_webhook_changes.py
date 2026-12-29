@@ -24,12 +24,16 @@ from app.domains.contacts import models as _contacts  # noqa: F401  (mapper)
 from app.domains.conversations import models as _conversations  # noqa: F401
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.instagram import publishing_service as svc
-from app.domains.instagram.models import InstagramComment, InstagramPost
+from app.domains.instagram.models import (
+    InstagramComment,
+    InstagramCommentSend,
+    InstagramPost,
+)
 from app.domains.instagram.post_autoreply_models import InstagramPostAutoreply
 from app.domains.instagram.webhook_changes import process_instagram_changes
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.main import app
-from app.workers.instagram_autoreply import wait_for_pending_replies
+from app.workers.instagram_autoreply import _answers
 
 pytestmark = pytest.mark.integration
 
@@ -134,10 +138,10 @@ async def test_the_reply_to_a_comment_waits_until_the_comment_is_saved(db_sessio
     """A worker that started before the commit would not find it."""
     queued = []
 
-    async def queue(**reply):
-        queued.append(reply)
+    async def queue(send_ids):
+        queued.extend(send_ids)
 
-    monkeypatch.setattr("app.workers.instagram_autoreply.enqueue_autoreply", queue)
+    monkeypatch.setattr(_answers, "_run", queue)
     owner, inbox, channel = await _seed(db_session, "-rule", ig_id="IGW9")
     post = InstagramPost(
         account_id=owner.account.id,
@@ -173,16 +177,21 @@ async def test_the_reply_to_a_comment_waits_until_the_comment_is_saved(db_sessio
     )
     assert queued == []
     await db_session.commit()
-    await wait_for_pending_replies(db_session)
+    await _answers.wait(db_session)
 
     comment = (
         await db_session.exec(
             select(InstagramComment).where(InstagramComment.ig_comment_id == "CMT9")
         )
     ).one()
-    assert queued == [
-        {"comment_id": comment.id, "text": "Acá va el link", "delivery": "public"}
-    ]
+    send = (
+        await db_session.exec(
+            select(InstagramCommentSend).where(InstagramCommentSend.comment_id == comment.id)
+        )
+    ).one()
+    assert queued == [send.id]
+    assert (send.text, send.delivery) == ("Acá va el link", "public")
+    assert comment.auto_replied_at is not None
 
 
 async def test_comment_reply_change_sets_parent(db_session):

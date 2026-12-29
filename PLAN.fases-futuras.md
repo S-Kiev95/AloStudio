@@ -292,7 +292,8 @@ configuración, no otro código.
    producción y se apaga Jev; si no, se sigue juntando datos o se descarta.
 8. Ya en producción: etiquetas y prioridad vía condiciones nuevas en
    automatizaciones; después flujos conversacionales (botones y palabras
-   clave primero, Laya para texto libre, a una persona si duda).
+   clave primero, Laya para texto libre, a una persona si duda). Los flujos
+   son ahora F25.
 
 No bloquear contactos automáticamente por enojo: marcar urgente y pasar a
 una persona; bloquear solo por abuso claro y con confirmación humana.
@@ -1109,6 +1110,12 @@ pedida desde el 2026-12-10.
    trae todo lo del plan.
 2. ¿Cuándo se paga la auditoría? Propuesta: cuando haya clientes que lo
    quieran, porque se repite cada año.
+
+## F25. Flujos: automatizaciones de varios pasos en un lienzo (para decidir)
+
+Pedido del dueño el 2026-12-28, a partir de fewchat, un clon abierto de
+ManyChat. La comparación con AloStudio y el plan completo están en
+`PLAN.flujos.md`.
 
 ## Descartado
 

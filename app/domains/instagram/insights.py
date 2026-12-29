@@ -137,7 +137,6 @@ _STORY_WEBHOOK_METRICS = {
 
 _TOKEN_CODES = {"190"}
 _PERMISSION_CODES = {"10"} | {str(c) for c in range(200, 300)}
-_RATE_LIMIT_CODES = {"4", "17", "32", "613", "80001", "80002"}
 
 
 class _InsightsError(Exception):
@@ -149,7 +148,7 @@ class _InsightsError(Exception):
     def is_refusal(self) -> bool:
         """The token, the permission or the rate limit: asking for less
         won't help, unlike a metric this media or account doesn't have."""
-        return self.code in _TOKEN_CODES | _PERMISSION_CODES | _RATE_LIMIT_CODES
+        return self.code in _TOKEN_CODES | _PERMISSION_CODES | graph.RATE_LIMIT_CODES
 
 
 def _value(item: dict[str, Any]) -> int | None:
@@ -202,7 +201,7 @@ def _spanish_error(exc: _InsightsError) -> str:
             "Instagram no dio permiso para leer estadísticas (instagram_manage_insights "
             "o instagram_business_manage_insights)."
         )
-    if exc.code in _RATE_LIMIT_CODES:
+    if exc.code in graph.RATE_LIMIT_CODES:
         return "Instagram limitó las consultas por ahora; se reintenta más tarde."
     return f"Instagram no devolvió estadísticas: {exc}".strip()
 
