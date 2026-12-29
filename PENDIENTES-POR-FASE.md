@@ -4202,8 +4202,15 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     esquinas, también mientras se abre y se cierra. El logo sigue redondo.
   - **Comprobado** en staging en Chromium y en el motor de Safari, en claro y en
     oscuro. Sin probar: en un teléfono de verdad.
-  - **Visto, de antes:** con 320 px de ancho, el botón del menú se encima 10 px
-    con el selector de idioma. Desde 340 px entra bien.
+  - **En teléfonos muy angostos (merge `30c14165`):** con 320 px (un iPhone con
+    la pantalla ampliada) el botón del menú se encimaba con el idioma en español
+    y en francés. Por debajo de 340 px la barra usa menos margen a los costados y
+    el idioma ocupa menos; por debajo de 320 se esconde el botón del tema. Los
+    textos del menú abierto, que a ese ancho se salían del recuadro, entran.
+    Medido en los siete idiomas, de 280 a 390 px.
+  - **Visto, de antes:** por debajo de 347 px de ancho, al cartel «AloStudio» de
+    la portada se le corta la última letra. El resto de la portada y Precios
+    entran bien a 320 px.
 - **El desplazamiento de la Bandeja (en develop, staging y CTC desde el
   2026-12-29; merge `96914913`, en CTC `c5ee61fc`):** los mismos dos defectos que
   tenía el chat del Agente.
