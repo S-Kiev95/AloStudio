@@ -28,7 +28,7 @@ directly without scheduling.
 from __future__ import annotations
 
 import asyncio
-import email
+import email.policy
 import logging
 from contextlib import suppress
 from datetime import datetime
@@ -174,7 +174,8 @@ async def fetch_inbox_once(
     """Run one poll cycle on the inbox.
 
     Returns the count of messages successfully ingested. Caller
-    schedules subsequent polls — we don't loop here.
+    schedules subsequent polls — we don't loop here. Commits ``session``
+    after each mail.
 
     Pre-conditions:
       * ``channel.imap_enabled`` is True.

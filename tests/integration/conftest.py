@@ -116,6 +116,29 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
+async def delivered(db_session: AsyncSession, monkeypatch):
+    """``await delivered()`` commits and waits for the webhooks and the bot
+    relays that go out then. The session of their own they open is on this
+    test's connection, so the test sees what they write."""
+    from app.domains.webhooks.listener import wait_for_pending_deliveries
+
+    sessions = async_sessionmaker(
+        bind=await db_session.connection(),
+        class_=AsyncSession,
+        expire_on_commit=False,
+        autoflush=False,
+        join_transaction_mode="create_savepoint",
+    )
+    monkeypatch.setattr("app.core.db.get_session_factory", lambda: sessions)
+
+    async def _delivered() -> None:
+        await db_session.commit()
+        await wait_for_pending_deliveries()
+
+    return _delivered
+
+
+@pytest.fixture
 async def no_other_accounts(db_session: AsyncSession) -> AsyncSession:
     """For tests about "the installation's first account": drop the accounts
     other tests left committed (the MCP tests commit, and a failed cleanup

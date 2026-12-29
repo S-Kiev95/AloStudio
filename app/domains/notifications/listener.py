@@ -19,8 +19,8 @@ Subscribes to these dispatcher events (three from Phase v2.5):
     account administrators when the inbox has no members): the bot handed
     the chat to the team and someone has to answer.
 
-After each insert, also fires an ActionCable broadcast to the
-assignee's account stream so the bell badge updates without the
+Once each insert is committed, also fires an ActionCable broadcast to
+the assignee's account stream so the bell badge updates without the
 client polling. Failure-isolated per row so one bad insert doesn't
 sink the others.
 
