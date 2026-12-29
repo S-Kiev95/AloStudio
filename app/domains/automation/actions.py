@@ -341,40 +341,41 @@ class ActionExecutor:
     # Helpers
     # ------------------------------------------------------------------
     async def _agent_is_assignable(self, agent_id: int) -> bool:
-        """Mirror ``agent_belongs_to_inbox?`` + ``account.administrators``.
-
-        An agent_id is assignable when the user is either:
-          * a member of the conversation's inbox, OR
-          * an administrator of the conversation's account.
-        """
-        # Inbox membership check.
         inbox = self.conversation.inbox
         if inbox is None:
             inbox = await self.session.get(Inbox, self.conversation.inbox_id)
-        if inbox is None:
-            return False
-        member = (
-            await self.session.exec(
-                select(InboxMember).where(
-                    InboxMember.inbox_id == inbox.id,
-                    InboxMember.user_id == agent_id,
-                )
-            )
-        ).first()
-        if member is not None:
-            return True
+        return inbox is not None and await can_be_assigned(self.session, inbox, agent_id)
 
-        # Administrator fallback — matches ``@account.administrators.ids``.
-        admin = (
-            await self.session.exec(
-                select(AccountUser).where(
-                    AccountUser.account_id == self.conversation.account_id,
-                    AccountUser.user_id == agent_id,
-                    AccountUser.role == 1,  # administrator
-                )
+
+async def can_be_assigned(session: AsyncSession, inbox: Inbox, agent_id: int) -> bool:
+    """Mirror ``agent_belongs_to_inbox?`` + ``account.administrators``.
+
+    An agent_id is assignable when the user is either:
+      * a member of the inbox, OR
+      * an administrator of its account.
+    """
+    member = (
+        await session.exec(
+            select(InboxMember).where(
+                InboxMember.inbox_id == inbox.id,
+                InboxMember.user_id == agent_id,
             )
-        ).first()
-        return admin is not None
+        )
+    ).first()
+    if member is not None:
+        return True
+
+    # Administrator fallback — matches ``@account.administrators.ids``.
+    admin = (
+        await session.exec(
+            select(AccountUser).where(
+                AccountUser.account_id == inbox.account_id,
+                AccountUser.user_id == agent_id,
+                AccountUser.role == 1,  # administrator
+            )
+        )
+    ).first()
+    return admin is not None
 
 
 class MacroExecutor(ActionExecutor):
@@ -395,4 +396,4 @@ class MacroExecutor(ActionExecutor):
 # Ensure mapper-config picks up User even if this is the first reach-in.
 _ = User
 
-__all__ = ["ActionExecutor", "MacroExecutor"]
+__all__ = ["ActionExecutor", "MacroExecutor", "can_be_assigned"]

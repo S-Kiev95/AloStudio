@@ -304,7 +304,7 @@ def answers(node: dict[str, Any]) -> list[dict[str, str]]:
     """The buttons and options that bring an answer back, in order."""
     if node["kind"] != MESSAGE:
         return []
-    return [b for b in node["data"]["buttons"] if not b.get("url")] + node["data"]["options"]
+    return [*(b for b in node["data"]["buttons"] if not b.get("url")), *node["data"]["options"]]
 
 
 def ports(node: dict[str, Any]) -> tuple[str, ...]:
@@ -321,6 +321,21 @@ def after(graph: dict[str, Any], node_id: str, port: str) -> str | None:
     return next(
         (e["to"] for e in graph["edges"] if e["from"] == node_id and e["port"] == port), None
     )
+
+
+def reachable(graph: dict[str, Any]) -> list[dict[str, Any]]:
+    """The blocks somebody can get to."""
+    start = start_of(graph)
+    if start is None:
+        return []
+    seen, left = {start["id"]}, [start["id"]]
+    while left:
+        source = left.pop()
+        for edge in graph["edges"]:
+            if edge["from"] == source and edge["to"] not in seen:
+                seen.add(edge["to"])
+                left.append(edge["to"])
+    return [n for n in graph["nodes"] if n["id"] in seen]
 
 
 def typed(node: dict[str, Any], text: str) -> str | None:
@@ -359,9 +374,9 @@ def problems(graph: dict[str, Any], network: str) -> list[dict[str, Any]]:
     def say(node: dict[str, Any], code: str, **more: Any) -> None:
         found.append({"node": node["id"], "code": code, **more})
 
-    reachable = _reachable(graph, start)
+    blocks = reachable(graph)
     _check_start(start, find(graph, after(graph, start["id"], NEXT)), network, say)
-    for node in reachable:
+    for node in blocks:
         if node["kind"] == MESSAGE:
             _check_message(node, network, NOTICE_ROOM if graph["notice"] else 0, say)
         elif node["kind"] == CONDITION:
@@ -371,24 +386,13 @@ def problems(graph: dict[str, Any], network: str) -> list[dict[str, Any]]:
         elif node["kind"] == ACTION:
             if node["data"]["do"] not in _NEEDS_NOTHING and not node["data"]["value"]:
                 say(node, "missing_value")
-    circle = _circle(graph, reachable)
+    circle = _circle(graph, blocks)
     if circle is not None:
         say(circle, "circle")
     return found
 
 
 _Say = Callable[..., None]
-
-
-def _reachable(graph: dict[str, Any], start: dict[str, Any]) -> list[dict[str, Any]]:
-    seen, left = {start["id"]}, [start["id"]]
-    while left:
-        source = left.pop()
-        for edge in graph["edges"]:
-            if edge["from"] == source and edge["to"] not in seen:
-                seen.add(edge["to"])
-                left.append(edge["to"])
-    return [n for n in graph["nodes"] if n["id"] in seen]
 
 
 def _circle(graph: dict[str, Any], nodes: list[dict[str, Any]]) -> dict[str, Any] | None:

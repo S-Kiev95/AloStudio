@@ -143,7 +143,7 @@ async def _start(session: AsyncSession, comment: InstagramComment, version: Flow
     run = FlowRun(
         account_id=comment.account_id,
         flow_id=version.flow_id,
-        version_id=version.id,  # type: ignore[arg-type]
+        version_id=version.id,
         comment_id=comment.id,
         status=WAITING,
         node_id=first["id"],
@@ -151,7 +151,7 @@ async def _start(session: AsyncSession, comment: InstagramComment, version: Flow
     )
     session.add(run)
     await session.flush()
-    step = FlowStep(account_id=run.account_id, run_id=run.id, node_id=first["id"])  # type: ignore[arg-type]
+    step = FlowStep(account_id=run.account_id, run_id=run.id, node_id=first["id"])
     session.add(step)
     comment.auto_replied_at = datetime.now(UTC)
     session.add(comment)
@@ -188,11 +188,30 @@ async def _find_next_post(
         return
     published = await _published(session, channel, post)
     for flow, version in waiting:
-        flow.next_media_id = first_after(published, version.created_at)
+        flow.next_media_id = _first_after(published, version.created_at)
         session.add(flow)
         if published and flow.next_media_id is None:
             _older.add((version.id, post))  # type: ignore[arg-type]
     await session.flush()
+
+
+async def post_to_keep(session: AsyncSession, flow: Flow, live: FlowVersion | None) -> str | None:
+    """The one that a flow for «the next post» stays with when it is
+    published again: correcting a text doesn't make it wait for another."""
+    drafts = [g.start_of(graph) for graph in (flow.draft, live.graph if live else flow.draft)]
+    for_next = all(start and _is_for_next(start) for start in drafts)
+    if live is None or not for_next or flow.next_media_id is not None:
+        return flow.next_media_id if for_next else None
+    inbox = await session.get(Inbox, flow.inbox_id)
+    channel = None if inbox is None else await session.get(InstagramChannel, inbox.channel_id)
+    if channel is None:
+        return None
+    # Out already, and nobody commented it yet.
+    return _first_after(await _published(session, channel), live.created_at)
+
+
+def _is_for_next(start: dict[str, Any]) -> bool:
+    return bool(start["data"]["on"] == g.ON_COMMENT and start["data"]["post"] == g.POST_NEXT)
 
 
 async def _published(
@@ -220,7 +239,7 @@ async def _published(
     return [(at, media_id) for at, media_id in times if at is not None]
 
 
-def first_after(published: list[tuple[datetime, str]], moment: datetime) -> str | None:
+def _first_after(published: list[tuple[datetime, str]], moment: datetime) -> str | None:
     return min((each for each in published if each[0] > moment), default=(None, None))[1]
 
 
@@ -310,4 +329,11 @@ async def gave_up(session: AsyncSession, step_id: int) -> None:
         await engine.end(session, run, FAILED)
 
 
-__all__ = ["first_after", "first_message", "gave_up", "on_comment", "public_reply", "went_out"]
+__all__ = [
+    "first_message",
+    "gave_up",
+    "on_comment",
+    "post_to_keep",
+    "public_reply",
+    "went_out",
+]

@@ -114,7 +114,7 @@ async def _take(session: AsyncSession, message: Message) -> bool:
     conversation = await session.get(Conversation, message.conversation_id)
     if conversation is None:
         return False
-    run = await active_run(session, conversation.id)  # type: ignore[arg-type]
+    run = await active_run(session, message.conversation_id)
     free = await is_free(session, conversation)
     if free:
         answered = await _answered(session, conversation, message, run)
@@ -135,7 +135,7 @@ async def _take(session: AsyncSession, message: Message) -> bool:
     started = FlowRun(
         account_id=conversation.account_id,
         flow_id=version.flow_id,
-        version_id=version.id,  # type: ignore[arg-type]
+        version_id=version.id,
         contact_id=conversation.contact_id,
         conversation_id=conversation.id,
         status=RUNNING,
@@ -178,7 +178,7 @@ async def team_wrote(
 ) -> bool:
     """Whether somebody of the team wrote ``since`` then, or ``after`` that
     message."""
-    stmt = select(
+    stmt = select(  # type: ignore[call-overload]
         Message.message_type,
         Message.private,
         Message.content_type,
@@ -455,7 +455,7 @@ async def advance(session: AsyncSession, run_id: int) -> None:
     """Run the flow until it waits, sleeps or ends. Nothing happens when it
     isn't its turn, or another worker has it."""
     lease: datetime | None = _now() + LEASE
-    taken = await session.exec(  # type: ignore[call-overload]
+    taken = await session.exec(
         update(FlowRun)
         .where(col(FlowRun.id) == run_id, col(FlowRun.resume_at) <= _now())
         .values(resume_at=lease)
@@ -622,7 +622,7 @@ async def _say(
             )
         )
     ).first()
-    step = FlowStep(account_id=run.account_id, run_id=run.id, node_id=node["id"])  # type: ignore[arg-type]
+    step = FlowStep(account_id=run.account_id, run_id=run.id, node_id=node["id"])
     session.add(step)
     await session.flush()
     try:
@@ -685,7 +685,7 @@ async def _holds(session: AsyncSession, conversation: Conversation, data: dict[s
         info = await contact_stage(
             session, account_id=conversation.account_id, contact_id=conversation.contact_id
         )
-        return (info["stage"] or {}).get("key") == data["value"]
+        return bool((info["stage"] or {}).get("key") == data["value"])
     if data["test"] == g.TEST_WORDS:
         last = (
             await session.exec(
