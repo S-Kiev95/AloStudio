@@ -66,8 +66,8 @@ export function PublicHeader({
             ariaLabel={text.navLabel}
             openLabel={text.openMenu}
             closeLabel={text.closeMenu}
-            activeHref={active === "pricing" ? publicHref(urlLocale, "/precios") : undefined}
-            defaultActiveIndex={-1}
+            // Marks the page only: a section would stay marked while scrolling past it.
+            activeHref={active === "pricing" ? publicHref(urlLocale, "/precios") : ""}
           />
         </div>
 

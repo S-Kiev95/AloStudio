@@ -16,9 +16,9 @@ import {
 } from "react";
 
 /**
- * PillNav — a pill-shaped navigation bar with a round logo bubble beside it
- * (React Bits «PillNav»). Hovering an item rises a cobalt circle through its
- * pill as the label rolls over; a small dot slides to the current page. When
+ * PillNav — a navigation bar with a round logo bubble beside it (React Bits
+ * «PillNav», with the corners of the app's buttons). Hovering an item lights
+ * its tile with cobalt from below; a small dot slides to the current page. When
  * the links no longer fit they fold into a menu button with a panel. The
  * server's HTML carries both, and the stylesheet shows the one that fits until
  * this code measures them (`[data-unmeasured]`).
@@ -349,8 +349,8 @@ export function PillNav({
     const width = panel.offsetWidth;
     const height = panel.offsetHeight;
     const header = toggleRef.current?.offsetHeight ?? 44;
-    const start = `inset(0px 0px ${Math.max(0, height - header)}px ${Math.max(0, width - header)}px round ${header / 2}px)`;
-    const end = "inset(0px 0px 0px 0px round 24px)";
+    const start = `inset(0px 0px ${Math.max(0, height - header)}px ${Math.max(0, width - header)}px round 10px)`;
+    const end = `inset(0px 0px 0px 0px round ${header / 2}px 10px 16px 16px)`;
     const rows = panel.querySelectorAll("li");
     const running: Animation[] = [];
     if (open) {
