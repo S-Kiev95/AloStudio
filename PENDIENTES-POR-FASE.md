@@ -4232,8 +4232,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     - Al perderse una llamada, la etiqueta «llamada-perdida» tarda hasta 15
       segundos en verse: el aviso falla porque el mensaje recién cambiado viene
       sin su `updated_at` (`MissingGreenlet` en `conversation.updated`).
-- **Un correo rechazado ya no traba la casilla (en develop desde el 2026-12-28,
-  sin migración; falta staging):**
+- **Un correo rechazado ya no traba la casilla (en develop y staging desde el
+  2026-12-28, sin migración):**
   - **Cada correo por su cuenta:** se guarda solo y recién ahí se marca como
     leído (`fetch_inbox_once` en `email/imap_fetch.py`). El que la base rechaza
     queda sin leer y se prueba otra vez en la vuelta siguiente. Si el proceso se
@@ -4254,7 +4254,8 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   - **Probado:** con GreenMail y el proceso que lee las casillas: cortado 24 veces
     a mitad de la vuelta, no perdió ni repitió ningún correo. Pasan las 3496
     pruebas de integración y unitarias sobre una copia unida con develop
-    (`69dd2599`). Falta verlo en staging.
+    (`69dd2599`). En staging la casilla se lee sin errores, pero todavía no llegó
+    ningún correo de esos.
   - **Visto de paso, sin arreglar:**
     - El WhatsApp que avisa de una derivación se encola antes de guardar
       (`_on_bot_handoff` en `notifications/listener.py`).
