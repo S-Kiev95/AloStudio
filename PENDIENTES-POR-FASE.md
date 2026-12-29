@@ -4255,11 +4255,7 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
     a mitad de la vuelta, no perdió ni repitió ningún correo. Pasan las 3496
     pruebas de integración y unitarias sobre una copia unida con develop
     (`69dd2599`). Falta verlo en staging.
-  - **Visto de paso, sin arreglar (ya no afecta a los demás correos):**
-    - Un correo con cerca de 1 MB de texto, con un remitente de miles de letras o
-      con letras rotas o de un juego que Python no conoce, sigue sin entrar.
-    - Los repetidos, los que no traen remitente y los que fallan quedan sin
-      leer, y se bajan enteros cada 2 minutos.
+  - **Visto de paso, sin arreglar:**
     - El WhatsApp que avisa de una derivación se encola antes de guardar
       (`_on_bot_handoff` en `notifications/listener.py`).
     - Dos respuestas de un cliente en la misma vuelta avisan las dos con el mismo
