@@ -77,6 +77,19 @@ def test_keeps_only_what_it_knows():
     assert g.clean(graph) == graph
 
 
+def test_what_the_database_cannot_hold():
+    graph = flow(
+        HELLO,
+        node("m", "message", text="Ho\x00la"),
+        node("a", "action", do="assign_agent", value=1e300),
+        node("b", "action", do="assign_team", value=-3),
+        node("c", "action", do="assign_team", value=7),
+        edges=[],
+    )
+    assert graph["nodes"][1]["data"]["text"] == "Hola"
+    assert [n["data"]["value"] for n in graph["nodes"][2:]] == [None, None, 7]
+
+
 def test_repeated_and_empty_words_count_once():
     graph = flow(node("start", "start", words=["Precio", " precio ", "", "PRECÍO", 3]), edges=[])
     assert graph["nodes"][0]["data"]["words"] == ["Precio"]

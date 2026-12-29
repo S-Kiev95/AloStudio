@@ -78,6 +78,7 @@ class Panel:
     async def refused(self, flow: dict[str, Any], what: str = "publish") -> list[dict[str, Any]]:
         """What there is to fix."""
         answer = await self.ask("POST", f"/{flow['id']}/{what}", status=422)
+        assert answer["code"] == "to_fix"
         return answer["to_fix"]
 
 
@@ -408,10 +409,13 @@ async def test_pausing_it_stops_everybody_there(panel, shop, work):
 
 async def test_only_what_makes_sense(panel):
     flow = await panel.draw(_draft())
-    await panel.ask("POST", f"/{flow['id']}/pause", status=422)
-    await panel.ask("POST", f"/{flow['id']}/resume", status=422)
+
+    async def refuses(what: str) -> str:
+        return (await panel.ask("POST", f"/{flow['id']}/{what}", status=422))["code"]
+
+    assert (await refuses("pause"), await refuses("resume")) == ("not_active", "not_paused")
     await panel.publish(flow)
-    await panel.ask("POST", f"/{flow['id']}/resume", status=422)
+    assert await refuses("resume") == "not_paused"
 
 
 async def test_changing_its_inbox(panel, shop, db_session):

@@ -50,8 +50,9 @@ NAME_MAX = 120
 SIZE_MAX = 300_000
 
 
-def _refuse(message: str, **more: Any) -> ChatwootHTTPException:
-    return ChatwootHTTPException(status_code=422, detail={"message": message, **more})
+def _refuse(code: str, message: str, **more: Any) -> ChatwootHTTPException:
+    """``code`` is for the panel, that says it in the user's language."""
+    return ChatwootHTTPException(status_code=422, detail={"code": code, "message": message, **more})
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +156,7 @@ async def update_flow(session: AsyncSession, flow: Flow, changes: dict[str, Any]
         flow.name = _name(changes["name"])
     if "inbox_id" in changes and changes["inbox_id"] != flow.inbox_id:
         if flow.status == ACTIVE:
-            raise _refuse("Pausá el flujo para cambiarlo de canal.")
+            raise _refuse("active", "Pausá el flujo para cambiarlo de canal.")
         flow.inbox_id = await _inbox_id(session, flow.account_id, changes["inbox_id"])
         flow.next_media_id = None
     if changes.get("draft") is not None:
@@ -167,16 +168,16 @@ async def update_flow(session: AsyncSession, flow: Flow, changes: dict[str, Any]
 def _name(value: Any) -> str:
     name = str(value or "").strip()
     if not name:
-        raise _refuse("Poné un nombre.")
+        raise _refuse("no_name", "Poné un nombre.")
     if len(name) > NAME_MAX:
-        raise _refuse(f"El nombre puede tener hasta {NAME_MAX} caracteres.")
+        raise _refuse("name_too_long", f"El nombre puede tener hasta {NAME_MAX} caracteres.")
     return name
 
 
 def _draft(raw: dict[str, Any], locale: str) -> dict[str, Any]:
     draft = g.clean({"locale": locale, **raw})
     if len(json.dumps(draft)) > SIZE_MAX:
-        raise _refuse("El flujo es demasiado grande. Sacá bloques o acortá los textos.")
+        raise _refuse("too_big", "El flujo es demasiado grande. Sacá bloques o acortá los textos.")
     return draft
 
 
@@ -185,7 +186,7 @@ async def _inbox_id(session: AsyncSession, account_id: int, inbox_id: Any) -> in
         return None
     inbox = await session.get(Inbox, inbox_id)
     if inbox is None or inbox.account_id != account_id:
-        raise _refuse("Ese canal no existe.")
+        raise _refuse("no_inbox", "Ese canal no existe.")
     return inbox.id
 
 
@@ -285,7 +286,7 @@ def _post(flow: Flow, start: dict[str, Any]) -> str:
 async def _check(session: AsyncSession, flow: Flow, graph: dict[str, Any]) -> None:
     found = await to_fix(session, flow, graph)
     if found:
-        raise _refuse("Hay cosas para corregir antes de publicar el flujo.", to_fix=found)
+        raise _refuse("to_fix", "Hay cosas para corregir antes de publicar el flujo.", to_fix=found)
 
 
 async def publish(session: AsyncSession, flow: Flow, user: User) -> Flow:
@@ -313,7 +314,7 @@ async def publish(session: AsyncSession, flow: Flow, user: User) -> Flow:
 async def pause(session: AsyncSession, flow: Flow) -> None:
     """Nobody starts it, and whoever was half way through stays there."""
     if flow.status != ACTIVE:
-        raise _refuse("Ese flujo no está activo.")
+        raise _refuse("not_active", "Ese flujo no está activo.")
     flow.status = PAUSED
     session.add(flow)
     await session.flush()
@@ -329,7 +330,7 @@ async def resume(session: AsyncSession, flow: Flow) -> None:
     """On again with what it had published."""
     live = await _live(session, flow)
     if flow.status != PAUSED or live is None:
-        raise _refuse("Ese flujo no está pausado.")
+        raise _refuse("not_paused", "Ese flujo no está pausado.")
     await _check(session, flow, live.graph)
     flow.status = ACTIVE
     session.add(flow)

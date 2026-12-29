@@ -162,7 +162,8 @@ LIMITS: dict[str, Limits] = {
 # Reading any graph
 # ---------------------------------------------------------------------------
 def _text(value: Any, most: int = TEXT_MAX) -> str:
-    return value.strip()[:most] if isinstance(value, str) else ""
+    # The database takes no NUL.
+    return value.replace("\x00", "").strip()[:most] if isinstance(value, str) else ""
 
 
 def _texts(value: Any, *, most: int, longest: int) -> list[str]:
@@ -238,7 +239,8 @@ def _wait(data: dict[str, Any]) -> dict[str, Any]:
 def _action(data: dict[str, Any]) -> dict[str, Any]:
     do, value = _one_of(data.get("do"), DOES), data.get("value")
     if do in _BY_ID:
-        return {"do": do, "value": int(_number(value)) or None}
+        row_id = int(_number(value))
+        return {"do": do, "value": row_id if 0 < row_id < 2**63 else None}
     return {"do": do, "value": _text(value)}
 
 
