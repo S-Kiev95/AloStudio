@@ -298,6 +298,7 @@ export const pt: LandingText = {
     forecasts: "Previsões com ML (demanda, gastos e desempenho de publicações)",
     calls:
       "Ligações do WhatsApp pelo navegador, gravação, resumo e IA de voz",
+    writingAssist: "Ajuda de IA para escrever (corrigir, traduzir e resumir)",
     callsAndForecasts: "Ligações do WhatsApp e IA de voz + previsões com ML",
     hasForecasts: "Inclui previsões com ML",
     extraUser: "{amount}/mês por usuário extra",
@@ -402,7 +403,7 @@ export const pt: LandingText = {
     "Caixa de entrada unificada com equipes, etiquetas, respostas rápidas e notas privadas",
     "WhatsApp Cloud API com coexistência por QR, modelos, campanhas, enquetes e formulários",
     "CRM completo: contatos, empresas, agenda com Google Calendar, tarefas, oportunidades, orçamentos e cobranças",
-    "IA para atendimento no chat, ajuda ao escrever e agente de IA no painel",
+    "IA para atendimento no chat e agente de IA no painel",
     "Base de conhecimento (PDF, Office, imagens com OCR, áudio e vídeo) com permissões por cliente e equipe",
     "Conector “Traga seu agente” por MCP e OAuth (Claude, ChatGPT, Codex, Copilot) e exportação de dados em ZIP",
     "Relatórios para baixar em CSV/Excel e controle de gastos com limites mensais",

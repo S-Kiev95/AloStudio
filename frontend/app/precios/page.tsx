@@ -250,6 +250,17 @@ function ComparisonTable({ catalog, locale, text }: SectionProps) {
 
                 <tr>
                   <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {text.plans.writingAssist}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5">
+                      <BoolCell enabled={plan.writing_assist} text={table} />
+                    </td>
+                  ))}
+                </tr>
+
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
                     {table.aiCap}
                   </th>
                   {plans.map((plan) => (

@@ -27,6 +27,7 @@ export type PublicPlanItem = {
   publishing_networks: string[];
   whatsapp_calls: boolean;
   forecasts: boolean;
+  writing_assist: boolean;
   ai_usage_cap_usd_cents: number;
   knowledge: KnowledgeLimits;
   highlighted: boolean;

@@ -306,6 +306,7 @@ export const es = {
       "Predicciones con ML (demanda, gasto y rendimiento de publicaciones)",
     calls:
       "Llamadas de WhatsApp desde el navegador, grabación, resumen e IA de voz",
+    writingAssist: "Ayuda de IA al escribir (corregir, traducir y resumir)",
     callsAndForecasts: "Llamadas de WhatsApp e IA de voz + predicciones con ML",
     hasForecasts: "Incluye predicciones con ML",
     extraUser: "{amount}/mes por usuario extra",
@@ -415,7 +416,7 @@ export const es = {
     "Bandeja unificada con equipos, etiquetas, respuestas rápidas y notas privadas",
     "WhatsApp Cloud API con coexistencia por QR, plantillas, campañas, encuestas y formularios",
     "CRM completo: contactos, empresas, agenda con Google Calendar, tareas, oportunidades, presupuestos y cobranzas",
-    "IA para atención en chat, ayuda al escribir y agente de IA en el panel",
+    "IA para atención en chat y agente de IA en el panel",
     "Base de conocimiento (PDF, Office, imágenes con OCR, audio y video) con permisos por cliente y equipo",
     "Conector «Traé tu agente» por MCP y OAuth (Claude, ChatGPT, Codex, Copilot) y exportación de datos en ZIP",
     "Reportes descargables en CSV/Excel y control de gastos con topes mensuales",

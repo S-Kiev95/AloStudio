@@ -531,7 +531,8 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
             "Suma a la caja de texto un botón de IA que mejora, corrige, "
             "cambia el tono, acorta o traduce lo que escribe el agente, y "
             "resume la conversación. Usa la clave y el modelo del agente; el "
-            "gasto queda en Gastos de cada cuenta."
+            "gasto queda en Gastos de cada cuenta. Si la instalación tiene "
+            "planes, solo la ven las cuentas cuyo plan la incluye."
         ),
         group=AI_GROUP,
         kind="boolean",

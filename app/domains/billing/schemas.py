@@ -34,6 +34,7 @@ class PlanCatalogItemDTO(BaseModel):
     publishing_networks: list[str]
     whatsapp_calls: bool
     forecasts: bool
+    writing_assist: bool
     ai_usage_cap_usd_cents: int = Field(ge=0)
     knowledge: KnowledgeLimitsDTO
     highlighted: bool = False

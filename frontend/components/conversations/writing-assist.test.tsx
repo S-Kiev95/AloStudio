@@ -142,4 +142,20 @@ describe("WritingAssist", () => {
     );
     expect(screen.getByLabelText("Borrador")).toHaveValue("hola lucia");
   });
+
+  it("says so when the plan stopped including it with the panel open", async () => {
+    server.use(
+      http.post("*/writing_assist", () =>
+        HttpResponse.json(
+          { error: "Your plan does not include this", code: "plan_upgrade_required" },
+          { status: 403 },
+        ),
+      ),
+    );
+    renderComposer();
+    fireEvent.click(await screen.findByRole("button", { name: "IA" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Más corto" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Tu plan no incluye esto.");
+    expect(screen.getByLabelText("Borrador")).toHaveValue("hola lucia");
+  });
 });

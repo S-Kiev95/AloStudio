@@ -180,7 +180,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "AI writing help",
-      description: "Adds an AI button to the message box that improves, corrects, changes the tone of, shortens or translates what the operator writes, and summarizes the conversation. It uses the agent's key and model; the spending shows in each account's Costs.",
+      description: "Adds an AI button to the message box that improves, corrects, changes the tone of, shortens or translates what the operator writes, and summarizes the conversation. It uses the agent's key and model; the spending shows in each account's Costs. If the installation has plans, only the accounts whose plan includes it see it.",
     },
   },
 };

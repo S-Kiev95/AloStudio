@@ -358,6 +358,13 @@ async def plan_allows_gmail_mcp(session: AsyncSession, account_id: int) -> bool:
     return features is None or _text(features.get("gmail_mcp")) in {"true", "1"}
 
 
+async def plan_allows_writing_assist(session: AsyncSession, account_id: int) -> bool:
+    """AI help while writing (F17): a Max feature (``writing_assist: true`` in
+    the Polar product's metadata). Everything on a single-tenant install."""
+    features = await _plan_features(session, account_id)
+    return features is None or _text(features.get("writing_assist")) in {"true", "1"}
+
+
 async def plan_allows(session: AsyncSession, account_id: int) -> dict[str, Any]:
     """What the plan includes, for the panel to dim the rest (the API still
     refuses it): the inbox channels and publishing networks it allows (None:
@@ -469,6 +476,7 @@ __all__ = [
     "plan_allows_calls",
     "plan_allows_inbox_channel",
     "plan_allows_network",
+    "plan_allows_writing_assist",
     "plan_knowledge_limits",
     "plan_upgrade_required",
     "plan_usage_cap",
