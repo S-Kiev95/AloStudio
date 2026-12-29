@@ -52,7 +52,7 @@ export function PublicHeader({
     // with it, and gets stuck on the first theme if the button in the middle
     // (the language's or the menu's, by width) has a blur of its own.
     <header className="sticky top-0 z-30 bg-bg/80 pb-px before:absolute before:inset-0 before:-z-10 before:border-b before:border-glass before:backdrop-blur-md before:content-['']">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 max-[359px]:px-3 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 max-[359px]:px-3 max-[339px]:px-2 sm:gap-4 sm:px-6">
         <div className="min-w-0 flex-1">
           {/* Data only: the menu brings its own Link (see `linkComponent`). */}
           <PillNav
@@ -73,8 +73,9 @@ export function PublicHeader({
 
         <div className="flex shrink-0 items-center gap-2">
           <PublicLanguage locale={locale} path={active === "pricing" ? "/precios" : "/"} />
-          {/* Its icon has air of its own: on phones the menu button needs it. */}
-          <div className="-mx-2 sm:mx-0">
+          {/* Its icon has air of its own: on phones the menu button needs it.
+              Under 320px it doesn't fit without covering the others. */}
+          <div className="-mx-2 max-[319px]:hidden sm:mx-0">
             <ThemeToggle />
           </div>
           <Link
