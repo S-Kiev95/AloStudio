@@ -95,6 +95,13 @@ describe("Botones de Instagram (F21)", () => {
       />,
     );
     expect(screen.getByTestId("instagram-buttons")).toHaveTextContent("Ver");
+    // Los de WhatsApp se ven igual.
+    rerender(
+      <QuickRepliesView
+        message={{ ...base, content_attributes: { whatsapp_buttons: [{ title: "Excel", payload: "flow:1:a" }] } }}
+      />,
+    );
+    expect(screen.getByTestId("instagram-buttons")).toHaveTextContent("Excel");
   });
 
   it("limpia blancos y repetidos", () => {
