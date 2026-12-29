@@ -42,6 +42,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field
@@ -360,6 +361,64 @@ class InstagramComment(TimestampMixin, table=True):
     )
 
 
+class InstagramCommentSend(TimestampMixin, table=True):
+    """An automatic answer to a comment (a rule of the post, a flow) until
+    Instagram takes it: see :mod:`app.domains.instagram.comment_queue`.
+
+    ``next_attempt_at`` is empty once there is nothing else to try: it went
+    out (``sent_at``) or was given up (``error`` says why)."""
+
+    __tablename__ = "instagram_comment_sends"
+    __table_args__ = (
+        UniqueConstraint("comment_id", "delivery", name="uq_instagram_comment_sends_delivery"),
+        Index("ix_instagram_comment_sends_account_id", "account_id"),
+        Index("ix_instagram_comment_sends_channel_sent", "channel_instagram_id", "sent_at"),
+        Index(
+            "ix_instagram_comment_sends_next_attempt",
+            "next_attempt_at",
+            postgresql_where=text("next_attempt_at IS NOT NULL"),
+        ),
+        Index("ix_instagram_comment_sends_flow_step_id", "flow_step_id"),
+    )
+
+    id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, primary_key=True, autoincrement=True),
+    )
+    account_id: int = Field(
+        sa_column=Column(BigInteger, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False),
+    )
+    channel_instagram_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("channel_instagram.id", ondelete="CASCADE"), nullable=False
+        ),
+    )
+    comment_id: int = Field(
+        sa_column=Column(
+            BigInteger, ForeignKey("instagram_comments.id", ondelete="CASCADE"), nullable=False
+        ),
+    )
+    # "dm" or "public".
+    delivery: str = Field(sa_column=Column(String(10), nullable=False))
+    # The answer; for the message of a flow, what it says without buttons.
+    text: str = Field(sa_column=Column(Text, nullable=False))
+    # The flow's message it is, with its buttons.
+    flow_step_id: int | None = Field(
+        default=None,
+        sa_column=Column(BigInteger, ForeignKey("flow_steps.id", ondelete="CASCADE"), nullable=True),
+    )
+    attempts: int = Field(
+        default=0, sa_column=Column(Integer, nullable=False, server_default="0")
+    )
+    next_attempt_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    sent_at: datetime | None = Field(
+        default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
+    )
+    error: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
+
+
 # ---------------------------------------------------------------------------
 # InstagramChannelSetting — extension metadata for a connected channel.
 # ---------------------------------------------------------------------------
@@ -482,6 +541,7 @@ __all__ = [
     "INSTAGRAM_POST_STATES",
     "InstagramChannelSetting",
     "InstagramComment",
+    "InstagramCommentSend",
     "InstagramContainerStatus",
     "InstagramMediaType",
     "InstagramPost",
