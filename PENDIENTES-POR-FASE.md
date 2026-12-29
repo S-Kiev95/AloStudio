@@ -320,10 +320,10 @@ anota en esta sección y lo decide el dueño.
 
 ## F1. Respaldos
 
-- Confirmar en Healthchecks.io que el respaldo diario de las 03:30 llega
-  en verde, y el 1 de diciembre la primera prueba de restauración
-  automática.
-- Develop no tiene respaldo de AloStudio (decisión del dueño: solo CTC).
+- **CTC:** el respaldo diario de las 03:30 termina bien, y la prueba de
+  restauración del 2026-12-01 también (registro mirado el 2026-12-28). La
+  prueba se repite sola el día 1 de cada mes.
+- **Staging** tiene los suyos desde el 2026-12-11 (ver «Vigilante»).
 
 ## Vigilante: monitoreo, errores y soporte con IA (`PLAN.vigilante.md`)
 
@@ -363,9 +363,9 @@ anota en esta sección y lo decide el dueño.
   `SENTRY_DSN` agregado al `.env` de AloStudio en CTC (probado con el código
   real: llegó a GlitchTip); el backend y el worker lo toman en el próximo
   reinicio o despliegue nocturno.
-- **Falta (dueño):** crear un bot de Telegram con @BotFather y poner
-  `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` en el `.env` de observabilidad
-  (staging y CTC); sin eso las alertas solo se ven en Grafana.
+- **Falta (dueño), solo en CTC:** cargar la clave del bot de Telegram en el
+  `.env` de observabilidad; mientras tanto, sus alertas solo se ven en Grafana.
+  En staging está desde el 2026-12-11.
 - **Hecho (rama `feat/vigilante-errores-panel`):** errores del panel a
   GlitchTip. El navegador nunca ve el DSN: el panel manda lo que se rompió
   (pantallas de error, errores sin atrapar y promesas caídas) a
@@ -953,12 +953,6 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     Para que TikTok muestre su pantalla aunque la app ya esté autorizada hay que
     agregar `&disable_auto_auth=1` a la URL de autorización (se hizo a mano para
     grabar; AloStudio no lo manda).
-  - **Falta:** que el dueño confirme el dominio (email de verificación del
-    titular) y cree el buzón; después, Search Console (TXT) y la verificación
-    de Google con este dominio; pasar `APP_BASE_URL`, el cable y las URLs de
-    retorno de Google, TikTok y Meta al dominio nuevo cuando se decida; y con
-    el correo de empresa, el registro de TikTok Business Messaging y la
-    Community Management API de LinkedIn (página de empresa).
   - **Publicaciones en el dominio nuevo y marca de Google (2026-12-10):**
     `PUBLISHING_OAUTH_REDIRECT_URI` de staging pasó a
     `https://alostudio.sideradev.com/api/v1/publishing/oauth/callback` (antes el
@@ -1263,8 +1257,8 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   Código en `app/domains/scheduled_messages/` y
   `components/conversations/scheduled-messages.tsx`. En staging el cron
   corre cada minuto (respaldo previo
-  `~/backups/alostudio-antes-programados-20261208-0331.dump`). Falta
-  probarlo con un chat real.
+  `~/backups/alostudio-antes-programados-20261208-0331.dump`). Probado con
+  un chat real el 2026-12-13.
 - **Plantillas con imagen, video o documento en el encabezado — en develop
   y staging desde el 2026-12-08 (merge `c8bbf0d`).** Probado con Meta real el
   2026-12-21: aprobó una de cada tipo (`prueba_archivo_*`, bandeja 1 de
@@ -3792,9 +3786,6 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
     campana, el usuario, las cuentas y la ayuda se cruzaban los textos de la
     página. El `view-transition-name` de la barra frena el desenfoque de lo que
     tiene adentro, así que esos menús van con fondo sólido.
-  - **Falta:** repetir en staging la medición de la apertura con la placa de
-    video libre. Con otro programa usándola hubo pausas de hasta 2,7 segundos, y
-    dos visitas lentas quedaron sin causa confirmada.
 - **Gráficos por día (2026-12-22):** `MetricChart` pasa de barras a una línea que
   se recorre con el mouse, el dedo o las flechas (ActivityRibbon de React Bits),
   en Inicio, Reportes, Estadísticas, Bandeja, Encuestas y Gastos. Solo lo
