@@ -81,6 +81,11 @@ async def wait_for_pending_mail() -> None:
         await asyncio.gather(*list(_pending), return_exceptions=True)
 
 
+# Tells our own mails apart wherever they land. Not by the sender: a server
+# may put its own account there (Gmail does).
+SYSTEM_MAIL_HEADER = "X-AloStudio-System-Mail"
+
+
 def system_message(
     *, to: str, subject: str, body: str, html: str | None = None
 ) -> EmailMessage:
@@ -88,6 +93,8 @@ def system_message(
     msg["From"] = get_settings().mail_from
     msg["To"] = to
     msg["Subject"] = subject
+    msg["Auto-Submitted"] = "auto-generated"  # So no out-of-office answers it.
+    msg[SYSTEM_MAIL_HEADER] = "1"
     msg.set_content(body)
     if html:
         msg.add_alternative(html, subtype="html")

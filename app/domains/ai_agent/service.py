@@ -109,6 +109,8 @@ async def on_message_created(session: AsyncSession, message: Message) -> None:
     if message.message_type == MESSAGE_TYPE_INCOMING:
         if _is_web_call(message):
             return  # The visitor is already talking to the AI (F22).
+        if message.auto_reply_email:
+            return
         conversation = await session.get(Conversation, message.conversation_id)
         if conversation is None:
             return
