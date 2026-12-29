@@ -1355,6 +1355,50 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   activarlo (como pasa con el 14). Sigue una limitación vieja: el
   envío no le llega a un contacto que nunca le escribió a ese número (no
   hay cómo crear su `ContactInbox` de WhatsApp).
+- **Quién paga los mensajes de WhatsApp (2026-12-29, rama
+  `fix/whatsapp-quien-paga`, sin subir; sin migración).** Decisión del dueño:
+  cada cliente se los paga a Meta con su propio medio de pago, y AloStudio
+  nunca. La idea 13 de F17 (saldo recargable) haría que pague AloStudio
+  primero: solo prepaga y con el OK del dueño.
+  - **Qué cobra Meta:** las plantillas que entrega y, desde el 2026-10-01,
+    también las respuestas comunes que pasan de 1.000 por mes en cada número.
+    Sin medio de pago, las plantillas no salen y las respuestas se frenan al
+    pasar las 1.000. El precio cambia con el país, así que los textos no lo
+    dicen: enlazan a la página de Meta.
+  - **Dónde se dice:** en las preguntas del inicio y de `/precios` y en un aviso
+    nuevo del panel, en los 7 idiomas, y en la ayuda del panel.
+  - **El aviso al conectar un número** está antes del botón «Conectar WhatsApp»
+    y arriba en la bandeja, con enlaces para cargar el medio de pago en Meta, la
+    guía y los precios (`whatsapp-payment-notice.tsx`; las direcciones, en
+    `frontend/lib/meta-billing.ts`). Se ve siempre: no se fija si Meta ya lo
+    tiene.
+  - **La ventana de Meta para conectar** corre como la versión 4, que no tiene
+    fecha de retiro. `sessionInfoVersion` no molesta: Meta lo ignora. Desde el
+    2026-10-20 hay una versión 5; antes de pedirla, el panel tiene que leer
+    `messaging_account_ids`, que ahí reemplaza a `waba_id`.
+  - **Probado en local, con Meta simulado:** conectar un número, y el aviso en
+    los 7 idiomas, en claro, en oscuro y en el teléfono. Pasan las 1193
+    pruebas del panel y las de la ayuda.
+  - **Falta:**
+    - Verlo en staging, y la pantalla de Meta donde se carga el medio de pago
+      (pide entrar con una cuenta).
+    - Si el cliente cierra la ventana de Meta con la X en la última pantalla, el
+      panel no dice nada: tiene que pedirle que la abra otra vez y termine.
+    - Abrir la ventana desde `alostudio.sideradev.com`: la última conexión
+      anotada (2026-11-25) es de antes de ese dominio.
+    - Los Términos (`frontend/lib/legal/terms.ts`) no dicen quién paga estos
+      mensajes: convendría una frase, si el dueño quiere.
+    - Preguntarle a la ayuda, con el modelo de verdad, quién paga los mensajes
+      (sumarlo a `ops/llm/casos_ayuda.json`).
+    - En Gastos, «Entrada gratuita (72 h)» quedó vieja: ahora puede durar hasta
+      7 días. Y el tope de WhatsApp frena las plantillas pero no las respuestas,
+      que ahora también pueden costar.
+  - **Visto de paso, sin arreglar:** la ayuda viaja entera en cada pregunta y ya
+    ocupa unos 6.350 tokens. Groq gratis (`gpt-oss-20b`) da 8.000 por minuto y,
+    según reportan otros (Groq no lo aclara), también cuenta los 1.220 que se
+    reservan para contestar: quedan unos 400, cerca de 1.700 letras de ayuda, y
+    desde el 2026-12-24 creció 2.800. En un modelo local como el que levanta
+    `ops/llm/levantar.sh` (6.144 por lugar) ya no entraría.
 
 ## F6. Gastos por uso
 
