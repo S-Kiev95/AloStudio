@@ -24,7 +24,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.core.i18n import CATALOGS, DEFAULT_LOCALE, mail_text, t, user_locale
-from app.domains.conversations.models import Conversation
+from app.core.mail import system_message
+from app.domains.conversations.models import Conversation, Message
 from app.domains.notifications.models import (
     Notification,
     notification_type_to_str,
@@ -110,14 +111,13 @@ def build_notification_email(
         else f"{base}/conversations/{display_id}"
     )
     greeting = user.name or user.email or ""
-    msg = EmailMessage()
-    msg["From"] = settings.mail_from
-    msg["To"] = user.email or ""
-    msg["Subject"] = subject
-    msg.set_content(
-        mail_text(locale, name=greeting, body=t(locale, "notif.body", lead=lead, link=link))
+    return system_message(
+        to=user.email or "",
+        subject=subject,
+        body=mail_text(
+            locale, name=greeting, body=t(locale, "notif.body", lead=lead, link=link)
+        ),
     )
-    return msg
 
 
 _THOUSANDS = {"es": ".", "pt": ".", "de": ".", "fr": "\u202f"}
@@ -176,6 +176,15 @@ async def send_notification_email(
         conversation = await session.get(
             Conversation, notification.primary_actor_id
         )
+        # Our mails can come back as one of these. Telling of it by mail would
+        # bring back another, and never stop; the bell and the push do tell.
+        if notification.secondary_actor_type == "Message":
+            message = await session.get(Message, notification.secondary_actor_id)
+            auto_reply = message is not None and message.auto_reply_email
+        else:
+            auto_reply = conversation is not None and conversation.opened_by_auto_reply
+        if auto_reply:
+            return False
 
     settings = get_settings()
     mail = build_notification_email(
