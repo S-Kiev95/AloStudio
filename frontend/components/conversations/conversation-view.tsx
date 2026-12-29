@@ -31,6 +31,7 @@ import {
   useToggleStatus,
 } from "@/lib/api/conversations";
 import { useClosingSettings } from "@/lib/api/closing";
+import { PHONE_SCREEN } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 
 import { AiHandoff, describeThreadControl } from "./ai-handoff";
@@ -99,19 +100,17 @@ function AdOrigin({ referral }: { referral?: AdReferral | null }) {
   );
 }
 
-const PHONE_QUERY = "(max-width: 639px)";
-
 function subscribePhone(onChange: () => void) {
-  const mql = window.matchMedia(PHONE_QUERY);
+  const mql = window.matchMedia(PHONE_SCREEN);
   mql.addEventListener?.("change", onChange);
   return () => mql.removeEventListener?.("change", onChange);
 }
 
-/** Phone width (below `sm`), where the details float over the thread. */
+/** A phone, upright (the details float over the thread) or on its side. */
 function useIsPhone(): boolean {
   return useSyncExternalStore(
     subscribePhone,
-    () => window.matchMedia(PHONE_QUERY).matches,
+    () => window.matchMedia(PHONE_SCREEN).matches,
     () => false,
   );
 }
@@ -306,7 +305,8 @@ export function ConversationView({
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      {/* It scrolls only when the bars and the composer alone don't fit. */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
         {/* Header */}
         <header className="flex shrink-0 items-center gap-1.5 border-b border-glass px-3 py-3 sm:gap-3 sm:px-4">
           <Link
@@ -450,7 +450,7 @@ export function ConversationView({
                     setPhoneDetailsOpen(false);
                     setSearchOpen(true);
                   }}
-                  className="flex h-11 w-full items-center gap-2 border-b border-glass px-4 text-sm text-fg hover:bg-hover-glass"
+                  className="flex h-11 w-full items-center gap-2 border-b border-glass px-4 text-sm text-fg hover:bg-hover-glass sm:hidden"
                 >
                   <Search className="h-4 w-4 text-fg-muted" aria-hidden />
                   {t("conversations.view.searchInChat")}
@@ -524,7 +524,13 @@ export function ConversationView({
             }
             lastScrollTop.current = el.scrollTop;
           }}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
+          className={cn(
+            "min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4",
+            // Below `lg` the frame grows with what it holds: a chat doesn't
+            // count for that, so it scrolls here and opens at the newest. An
+            // email is read with the whole page.
+            !isEmail && "basis-0 max-lg:min-h-40",
+          )}
         >
           {messages.isLoading ? (
             <p className="text-center text-sm text-fg-muted">{t("common.loading")}</p>

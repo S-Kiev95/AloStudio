@@ -14,6 +14,7 @@ import {
 } from "vitest";
 
 import { useLiveToasts } from "@/components/shell/live-toasts";
+import { PHONE_SCREEN } from "@/lib/phone";
 import { ConversationView } from "./conversation-view";
 
 let mockViewParams = new URLSearchParams();
@@ -617,7 +618,7 @@ describe("ConversationView — en el celular", () => {
   const desktopMatchMedia = window.matchMedia;
   beforeEach(() => {
     window.matchMedia = (query: string) =>
-      ({ ...desktopMatchMedia(query), matches: query === "(max-width: 639px)" }) as MediaQueryList;
+      ({ ...desktopMatchMedia(query), matches: query === PHONE_SCREEN }) as MediaQueryList;
   });
   afterEach(() => {
     window.matchMedia = desktopMatchMedia;
@@ -650,6 +651,25 @@ describe("ConversationView — en el celular", () => {
       "data-collapsed",
       "true",
     );
+  });
+
+  it("en un chat se desplazan los mensajes, no la página; un correo se lee con la página", async () => {
+    const chat = renderView();
+    const message = await screen.findByText("Buen día, quería consultar el estado del pedido");
+    expect(message.closest(".overflow-y-auto")).toHaveClass("basis-0", "max-lg:min-h-40");
+    chat.unmount();
+
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        HttpResponse.json({
+          ...baseConversation,
+          meta: { ...baseConversation.meta, channel: "Channel::Email" },
+        }),
+      ),
+    );
+    renderView();
+    const email = await screen.findByRole("article");
+    expect(email.closest(".overflow-y-auto")).not.toHaveClass("basis-0");
   });
 });
 
