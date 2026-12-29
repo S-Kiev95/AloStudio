@@ -8,7 +8,8 @@ export const REWRITE_ACTIONS = ["improve", "fix", "formal", "friendly", "shorter
 export type AssistAction = (typeof REWRITE_ACTIONS)[number] | "translate" | "summarize";
 
 export type WritingAssistInfo = {
-  /** The installation's operator turned it on and there is an OpenAI key. */
+  /** The installation's operator turned it on, there is an OpenAI key and
+   *  the account's plan includes it. */
   enabled: boolean;
   actions: AssistAction[];
   /** What the draft can be translated into. */
@@ -62,6 +63,7 @@ export function useAssist(accountId: string) {
 
 export function assistProblemKey(err: unknown): string {
   const code = (err as { body?: { code?: unknown } })?.body?.code;
+  if (code === "plan_upgrade_required") return "apiErrors.planUpgradeRequired";
   if (typeof code === "string" && code.startsWith("writing_assist.")) {
     return `writingAssist.problems.${code.slice(15)}`;
   }

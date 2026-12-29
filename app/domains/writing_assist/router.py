@@ -7,7 +7,8 @@ Route map, under ``/api/v1/accounts/{account_id}/writing_assist``:
     the draft rewritten, or with ``summarize`` a note about the conversation
     (its number), for whoever can see it
 
-Errors carry ``code`` (``writing_assist.<code>``) for the panel to translate.
+Errors carry ``code`` (``writing_assist.<code>``, or ``plan_upgrade_required``
+when the account's plan does not include it) for the panel to translate.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
 from app.core.errors import ChatwootHTTPException
+from app.domains.billing.service import plan_allows_writing_assist, plan_upgrade_required
 from app.domains.conversations.models import Conversation
 from app.domains.conversations.permission import can_view_conversation
 from app.domains.writing_assist import service
@@ -47,8 +49,10 @@ def _fail(code: str) -> ChatwootHTTPException:
 @router.get("")
 async def show(
     ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
-    return service.present()
+    assert ctx.account.id is not None
+    return await service.present(session, ctx.account.id)
 
 
 @router.post("")
@@ -61,6 +65,8 @@ async def assist(
         raise _fail("disabled")
     account_id, user_id = ctx.account.id, ctx.user.id
     assert account_id is not None and user_id is not None
+    if not await plan_allows_writing_assist(session, account_id):
+        raise plan_upgrade_required()
     try:
         if body.action != service.SUMMARIZE:
             text = await service.rewrite(

@@ -7,8 +7,9 @@ conversation instead and writes a note for whoever takes it over.
 
 OpenAI's agent model through :mod:`app.core.llm`, off until the
 installation's operator turns it on (``ai_writing_assist_enabled``), since
-every call costs money. Calls are recorded in the account's AI usage as
-``writing_assist`` and stop at the account's AI spend cap.
+every call costs money, and only on the plan that includes it
+(``plan_allows_writing_assist``). Calls are recorded in the account's AI usage
+as ``writing_assist`` and stop at the account's AI spend cap.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core import llm
 from app.core.config import get_settings
+from app.domains.billing.service import plan_allows_writing_assist
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import (
     MESSAGE_TYPE_ACTIVITY,
@@ -103,9 +105,9 @@ def enabled() -> bool:
     return bool(settings.ai_writing_assist_enabled and settings.openai_api_key)
 
 
-def present() -> dict[str, Any]:
+async def present(session: AsyncSession, account_id: int) -> dict[str, Any]:
     return {
-        "enabled": enabled(),
+        "enabled": enabled() and await plan_allows_writing_assist(session, account_id),
         "actions": list(ACTIONS),
         "languages": list(LANGUAGES),
         "text_max": TEXT_MAX,

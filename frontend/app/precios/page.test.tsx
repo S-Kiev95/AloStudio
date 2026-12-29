@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
@@ -51,6 +51,7 @@ const CATALOG: PublicPlansCatalog = {
       publishing_networks: ["Facebook", "Instagram", "Threads"],
       whatsapp_calls: false,
       forecasts: false,
+      writing_assist: false,
       ai_usage_cap_usd_cents: 200,
       knowledge: { documents: 50, mb: 200, minutes: 60 },
       highlighted: false,
@@ -90,6 +91,7 @@ const CATALOG: PublicPlansCatalog = {
       ],
       whatsapp_calls: false,
       forecasts: true,
+      writing_assist: false,
       ai_usage_cap_usd_cents: 600,
       knowledge: { documents: 300, mb: 1024, minutes: 300 },
       highlighted: true,
@@ -129,6 +131,7 @@ const CATALOG: PublicPlansCatalog = {
       ],
       whatsapp_calls: true,
       forecasts: true,
+      writing_assist: true,
       ai_usage_cap_usd_cents: 1500,
       knowledge: { documents: 1000, mb: 3072, minutes: 600 },
       highlighted: false,
@@ -203,6 +206,21 @@ describe("Página de precios (/precios)", () => {
         `/registro?plan=${slug}`,
       );
     }
+  });
+
+  it("dice que la ayuda de IA al escribir viene solo en Max", async () => {
+    render(await PreciosPage());
+    const feature = LANDING.es.plans.writingAssist;
+    const row = screen.getByRole("row", { name: (name) => name.startsWith(feature) });
+    expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+      "No incluido",
+      "No incluido",
+      "Incluido",
+    ]);
+    // Y en las tarjetas, solo en la de Max.
+    const cards = screen.getAllByRole("article").filter((card) => within(card).queryByText(feature));
+    expect(cards).toHaveLength(1);
+    expect(within(cards[0]!).getByRole("heading", { name: "Max" })).toBeInTheDocument();
   });
 
   it("muestra el precio del usuario extra cuando viene configurado desde el backend", async () => {

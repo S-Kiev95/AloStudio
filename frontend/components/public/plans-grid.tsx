@@ -94,6 +94,13 @@ function PlanHighlights({
         accent: false,
       });
     }
+    if (plan.writing_assist) {
+      items.push({
+        icon: Sparkles,
+        text: text.writingAssist,
+        accent: true,
+      });
+    }
   } else {
     if (plan.whatsapp_calls) {
       items.push({

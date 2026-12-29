@@ -90,7 +90,7 @@ Si la llamada tiene transcripción, la IA escribe un resumen corto en la burbuja
 
 ## Ayuda de IA al escribir
 pantallas: bandeja, ajustes_instalacion
-El botón IA en la caja de texto mejora, corrige, cambia el tono, acorta o traduce lo que escribiste, y también resume la conversación como nota privada. Deshacer vuelve al texto anterior. Lo prende el superadmin en Ajustes → Instalación.
+El botón IA en la caja de texto mejora, corrige, cambia el tono, acorta o traduce lo que escribiste, y también resume la conversación como nota privada. Deshacer vuelve al texto anterior. Viene en el plan Max y lo prende el superadmin en Ajustes → Instalación (si el botón no aparece, el plan o la instalación no lo tienen).
 
 ## Contactos
 pantallas: contactos

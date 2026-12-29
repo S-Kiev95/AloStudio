@@ -298,6 +298,7 @@ export const de: LandingText = {
     forecasts: "ML-Prognosen (Nachfrage, Ausgaben und Beitragsleistung)",
     calls:
       "WhatsApp-Anrufe im Browser, Aufzeichnung, Zusammenfassung und Sprach-KI",
+    writingAssist: "KI-Schreibhilfe (korrigieren, übersetzen und zusammenfassen)",
     callsAndForecasts: "WhatsApp-Anrufe und Sprach-KI + ML-Prognosen",
     hasForecasts: "Mit ML-Prognosen",
     extraUser: "{amount}/Monat pro zusätzlichem Benutzer",
@@ -403,7 +404,7 @@ export const de: LandingText = {
     "Gemeinsamer Posteingang mit Teams, Labels, Schnellantworten und privaten Notizen",
     "WhatsApp Cloud API mit QR-Koexistenz, Vorlagen, Kampagnen, Umfragen und Formularen",
     "Vollständiges CRM: Kontakte, Firmen, Termine mit Google Calendar, Aufgaben, Verkaufschancen, Angebote und Forderungen",
-    "KI für den Chat-Service, Hilfe beim Schreiben und KI-Agent in der Oberfläche",
+    "KI für den Chat-Service und KI-Agent in der Oberfläche",
     "Wissensdatenbank (PDF, Office, Bilder mit OCR, Audio und Video) mit Berechtigungen pro Kunde und Team",
     "Konnektor „Bring deinen Agenten mit“ über MCP und OAuth (Claude, ChatGPT, Codex, Copilot) und Datenexport als ZIP",
     "Berichte als CSV/Excel zum Herunterladen und Kostenkontrolle mit Monatslimits",

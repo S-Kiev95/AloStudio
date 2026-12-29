@@ -24,7 +24,7 @@ const MENU_WIDTH_PX = 256;
 
 /** The composer's AI button (F17): rewrites the draft, or writes a private
  *  note summarizing the conversation. Nothing shows while the installation
- *  has it off. */
+ *  has it off or the account's plan does not include it. */
 export function WritingAssist({
   accountId,
   displayId,

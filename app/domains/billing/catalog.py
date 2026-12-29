@@ -80,7 +80,7 @@ COMMON_PLAN_FEATURES: tuple[str, ...] = (
     "Bandeja unificada con equipos, etiquetas, respuestas rápidas y notas privadas",
     "WhatsApp Cloud API con coexistencia por QR, plantillas, campañas, encuestas y formularios",
     "CRM completo: contactos, empresas, agenda con Google Calendar, tareas, oportunidades, presupuestos y cobranzas",
-    "IA para atención en chat, ayuda al escribir y agente de IA en el panel",
+    "IA para atención en chat y agente de IA en el panel",
     "Base de conocimiento (PDF, Office, imágenes con OCR, audio y video) con permisos por cliente y equipo",
     "Conector «Traé tu agente» por MCP y OAuth (Claude, ChatGPT, Codex, Copilot) y exportación de datos en ZIP",
     "Reportes descargables en CSV/Excel y control de gastos con topes mensuales",
@@ -110,6 +110,8 @@ class PlanSpec:
     knowledge: KnowledgeLimitsSpec
     # Gmail for the Agent (F24). On trial: the plans page doesn't say it yet.
     gmail_mcp: bool = False
+    # AI help while writing (F17): the most expensive plan only (owner, 2026-12-28).
+    writing_assist: bool = False
     highlighted: bool = False
 
     def to_polar_metadata(self) -> dict[str, str | int | bool]:
@@ -121,6 +123,7 @@ class PlanSpec:
             "whatsapp_calls": self.whatsapp_calls,
             "forecasts": self.forecasts,
             "gmail_mcp": self.gmail_mcp,
+            "writing_assist": self.writing_assist,
             "usage_cap_usd_cents": self.ai_usage_cap_usd_cents,
             "included_users": self.included_users,
             "knowledge_documents": self.knowledge.documents,
@@ -147,6 +150,7 @@ class PlanSpec:
             ),
             whatsapp_calls=self.whatsapp_calls,
             forecasts=self.forecasts,
+            writing_assist=self.writing_assist,
             ai_usage_cap_usd_cents=self.ai_usage_cap_usd_cents,
             knowledge=KnowledgeLimitsDTO(
                 documents=self.knowledge.documents,
@@ -202,8 +206,8 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         tagline="Operación completa con llamadas de WhatsApp e IA de voz",
         description=(
             "Todo lo de Pro más llamadas de WhatsApp desde el navegador (con "
-            "atención por IA de voz, grabación y resumen), 30.000 créditos "
-            "de IA por mes y la mayor Base de conocimiento."
+            "atención por IA de voz, grabación y resumen), ayuda de IA al escribir, "
+            "30.000 créditos de IA por mes y la mayor Base de conocimiento."
         ),
         price_usd_cents=12000,
         trial_days=None,
@@ -214,6 +218,7 @@ PLAN_CATALOG: tuple[PlanSpec, ...] = (
         ai_usage_cap_usd_cents=1500,
         knowledge=KnowledgeLimitsSpec(documents=1000, mb=3072, minutes=600),
         gmail_mcp=True,
+        writing_assist=True,
     ),
 )
 

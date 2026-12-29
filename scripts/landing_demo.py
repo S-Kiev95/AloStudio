@@ -102,6 +102,7 @@ def plans_text() -> str:
             f"- Redes para publicar: {', '.join(plan.publishing_networks)}.",
             f"- Llamadas de WhatsApp e IA de voz: {'sí' if plan.whatsapp_calls else 'no'}.",
             f"- Predicciones: {'sí' if plan.forecasts else 'no'}.",
+            f"- Ayuda de IA al escribir: {'sí' if plan.writing_assist else 'no'}.",
             f"- IA incluida por mes: {_credits(plan.ai_usage_cap_usd_cents / 100 * credits.per_ai_usd)}"
             + (f" ({_credits(credits.trial)} durante la prueba gratis)." if plan.trial_days else "."),
             f"- Base de conocimiento: {plan.knowledge.documents} documentos, {plan.knowledge.mb} MB "

@@ -30,6 +30,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert basic.whatsapp_calls is False
     assert basic.forecasts is False
     assert basic.gmail_mcp is False
+    assert basic.writing_assist is False
     assert basic.ai_usage_cap_usd_cents == 200
     assert (basic.knowledge.documents, basic.knowledge.mb, basic.knowledge.minutes) == (50, 200, 60)
 
@@ -41,6 +42,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert pro.whatsapp_calls is False
     assert pro.forecasts is True
     assert pro.gmail_mcp is True
+    assert pro.writing_assist is False
     assert pro.ai_usage_cap_usd_cents == 600
     assert (pro.knowledge.documents, pro.knowledge.mb, pro.knowledge.minutes) == (300, 1024, 300)
 
@@ -52,6 +54,7 @@ def test_plan_catalog_matches_owner_decisions_and_f19_limits() -> None:
     assert max_plan.whatsapp_calls is True
     assert max_plan.forecasts is True
     assert max_plan.gmail_mcp is True
+    assert max_plan.writing_assist is True
     assert max_plan.ai_usage_cap_usd_cents == 1500
     assert (max_plan.knowledge.documents, max_plan.knowledge.mb, max_plan.knowledge.minutes) == (
         1000,
@@ -69,6 +72,7 @@ def test_polar_metadata_contains_every_key_read_by_billing_service() -> None:
         assert meta["whatsapp_calls"] is plan.whatsapp_calls
         assert meta["forecasts"] is plan.forecasts
         assert meta["gmail_mcp"] is plan.gmail_mcp
+        assert meta["writing_assist"] is plan.writing_assist
         assert meta["usage_cap_usd_cents"] == plan.ai_usage_cap_usd_cents
         assert meta["included_users"] == plan.included_users
         for key in KNOWLEDGE_LIMIT_KEYS:
@@ -98,6 +102,9 @@ async def test_public_plans_endpoint_is_anonymous_and_returns_catalog() -> None:
     for plan in body["plans"]:
         included = plan["ai_usage_cap_usd_cents"] * credits["per_ai_usd"] // 100
         assert f"{included:,} créditos".replace(",", ".") in plan["description"]
+    # The AI help while writing comes with Max, so it isn't among what all have.
+    assert [p["writing_assist"] for p in body["plans"]] == [False, False, True]
+    assert not any("al escribir" in feature for feature in body["common_features"])
     assert body["extra_user"]["currency"] == "USD"
 
 

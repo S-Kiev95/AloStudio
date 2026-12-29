@@ -17,6 +17,8 @@ from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.billing.catalog import PLAN_CATALOG
+from app.domains.billing.models import AccountSubscription
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.models import (
@@ -214,6 +216,36 @@ async def test_it_stays_off_until_the_operator_turns_it_on(client, db_session, s
     assert (await client.get(seeded["url"], headers=headers)).json()["enabled"] is False
     monkeypatch.setattr(settings, "openai_api_key", "sk-test")
     assert (await client.get(seeded["url"], headers=headers)).json()["enabled"] is True
+
+
+async def test_with_plans_only_the_one_that_includes_it_has_it(
+    client, db_session, seeded, openai, monkeypatch
+):
+    monkeypatch.setattr(get_settings(), "multitenant", True)
+    headers = await _headers(db_session, seeded["sofia"])
+    sub = AccountSubscription(account_id=seeded["account"].id, status="active")
+    cases = [(plan.to_polar_metadata(), plan.slug == "max") for plan in PLAN_CATALOG]
+    cases += [
+        ({"plan": "max"}, False),  # subscribed before Max said so
+        ({"plan": "max", "writing_assist": "true"}, True),  # typed in Polar's dashboard
+    ]
+    for features, included in cases:
+        sub.plan_features = features
+        db_session.add(sub)
+        await db_session.flush()
+        openai.requests.clear()
+        openai.replies[:] = ["Hola, Lucía."]
+
+        shown = (await client.get(seeded["url"], headers=headers)).json()
+        assert shown["enabled"] is included, features
+        done = await client.post(
+            seeded["url"], json={"action": "fix", "text": "hola lucia"}, headers=headers
+        )
+        if included:
+            assert done.json() == {"text": "Hola, Lucía."}, features
+        else:
+            assert (done.status_code, done.json()["code"]) == (403, "plan_upgrade_required")
+            assert openai.requests == [], "it costs nothing"
 
 
 async def test_the_draft_comes_back_rewritten_and_the_spend_is_recorded(
