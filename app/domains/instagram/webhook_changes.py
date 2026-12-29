@@ -50,6 +50,7 @@ from typing import Any
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.domains.flows import comments as flows
 from app.domains.inboxes.models import InstagramChannel
 from app.domains.instagram import publishing_service as svc
 from app.domains.instagram.autoreply_service import maybe_enqueue_autoreply
@@ -99,11 +100,16 @@ async def _handle_comment(
         text=value.get("text"),
     )
 
-    # Auto-reply, when the inbox has it switched on. Enqueued rather than
+    # A flow (F25) or a rule of the post answers it. Enqueued rather than
     # sent here: Meta expects a prompt 200 and retries the whole delivery
     # if we take too long, which would re-post the comment.
     if comment is not None:
-        await maybe_enqueue_autoreply(session, comment=comment, channel=channel)
+        original = media.get("original_media_id")
+        taken = await flows.on_comment(
+            session, comment, channel, original=str(original) if original else None
+        )
+        if not taken:
+            await maybe_enqueue_autoreply(session, comment=comment, channel=channel)
 
     return True
 

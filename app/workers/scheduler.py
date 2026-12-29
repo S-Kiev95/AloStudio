@@ -594,7 +594,8 @@ class WorkerSettings:
         from app.workers.guardian import guardian_action_task
         from app.workers.instagram import publish_instagram_post_task
         from app.workers.instagram_autoreply import (
-            send_comment_autoreply_task,
+            send_comment_answer_task,
+            send_due_comment_answers_task,
         )
         from app.workers.instagram_history import import_instagram_history_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
@@ -621,9 +622,11 @@ class WorkerSettings:
             # now (REST); retries itself on rate limits. Longer timeout than
             # ARQ's default: one job publishes several channels.
             func(publish_publication_task, timeout=PUBLICATION_JOB_TIMEOUT_SECONDS),
-            # Enqueued by the comment webhook when an inbox has
-            # auto-reply switched on.
-            send_comment_autoreply_task,
+            # Enqueued by the comment webhook when a rule of the post or a
+            # flow answers it, and every minute below. One try: the tick
+            # takes what Instagram didn't.
+            func(send_comment_answer_task, keep_result=0, max_tries=1),
+            send_due_comment_answers_task,
             # Enqueued from Campañas → Sorteos: reads every comment of the
             # post and draws. One try: a person starts it again.
             func(draw_raffle_task, timeout=RAFFLE_TIMEOUT, max_tries=1),
@@ -732,6 +735,7 @@ class WorkerSettings:
         from app.workers.gmail_mcp import check_gmail_links_task
         from app.workers.guardian import guardian_report_task, guardian_telegram_task
         from app.workers.help_assistant import warm_help_assistant_task
+        from app.workers.instagram_autoreply import send_due_comment_answers_task
         from app.workers.instagram_tokens import refresh_instagram_tokens_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
         from app.workers.knowledge import forget_old_queries_task, process_knowledge_task
@@ -793,6 +797,9 @@ class WorkerSettings:
             cron(send_scheduled_messages_task, minute=set(range(60)), timeout=SCHEDULED_TIMEOUT),
             # Flows (F25) whose wait is over, every minute.
             cron(run_due_flows_task, minute=set(range(60))),
+            # Automatic answers to Instagram comments that wait for their
+            # turn or for another try, every minute.
+            cron(send_due_comment_answers_task, minute=set(range(60))),
             # Message vectors for meaning-based search (F8): every three
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.

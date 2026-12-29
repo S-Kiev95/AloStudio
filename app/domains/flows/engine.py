@@ -26,6 +26,7 @@ from app.core.db import release_connection
 from app.core.errors import ChatwootHTTPException
 from app.core.i18n import DEFAULT_LOCALE, t
 from app.core.words import fold, says_any
+from app.domains.ai_agent import service as ai
 from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.conversations.activities import create_activity_message
 from app.domains.conversations.models import (
@@ -319,11 +320,12 @@ async def _gives_up(session: AsyncSession, run: FlowRun) -> bool:
 
 
 # -- starting ---------------------------------------------------------------
-async def live_versions(session: AsyncSession, inbox_id: int) -> list[FlowVersion]:
-    """What the inbox's flows do today, oldest flow first."""
+async def live_versions(session: AsyncSession, inbox_id: int) -> list[tuple[Flow, FlowVersion]]:
+    """The inbox's flows that are on, each with what it does today. Oldest
+    first."""
     rows = await session.exec(
-        select(FlowVersion)
-        .join(Flow, (Flow.id == FlowVersion.flow_id) & (Flow.version == FlowVersion.number))  # type: ignore[arg-type]
+        select(Flow, FlowVersion)
+        .join(FlowVersion, (Flow.id == FlowVersion.flow_id) & (Flow.version == FlowVersion.number))  # type: ignore[arg-type]
         .where(Flow.inbox_id == inbox_id, Flow.status == ACTIVE)
         .order_by(col(Flow.id))
     )
@@ -339,7 +341,7 @@ async def _starts(
     if any(key in (message.content_attributes or {}) for key in _ANSWERS):
         return None
     by_start: dict[str, FlowVersion] = {}
-    for version in await live_versions(session, conversation.inbox_id):
+    for _, version in await live_versions(session, conversation.inbox_id):
         data = (g.start_of(version.graph) or {}).get("data") or {}
         if data.get("on") != g.ON_KEYWORD or says_any(data["words"], message.content or ""):
             by_start.setdefault(str(data.get("on")), version)
@@ -547,6 +549,8 @@ async def _block(session: AsyncSession, run_id: int, lease: datetime) -> datetim
         run.status = SLEEPING
         run.resume_at = _now() + timedelta(minutes=data["minutes"])
         session.add(run)
+        if await _on_their_own(session, run):
+            await ai.answer_last(session, conversation)
         await session.commit()
         return None
     run.node_id, run.resume_at = following, _now() + LEASE
@@ -555,15 +559,28 @@ async def _block(session: AsyncSession, run_id: int, lease: datetime) -> datetim
     return run.resume_at
 
 
+async def _on_their_own(session: AsyncSession, run: FlowRun) -> bool:
+    """The last thing here is what they wrote after a comment's message
+    without buttons. It went on with the flow, but nobody had asked them
+    anything: it still needs an answer."""
+    last = (
+        await session.exec(
+            select(FlowStep.parent_id, FlowStep.port)
+            .where(FlowStep.run_id == run.id, col(FlowStep.message_id).is_not(None))
+            .order_by(col(FlowStep.id).desc())
+            .limit(1)
+        )
+    ).first()
+    return last is not None and last[0] is not None and last[1] == g.NEXT
+
+
 async def _finish(
     session: AsyncSession, run: FlowRun, conversation: Conversation, reason: str
 ) -> datetime | None:
     """The end, so no lease. If the customer wrote last, the AI answers."""
-    from app.domains.ai_agent.service import answer_last
-
     await end(session, run, reason)
     if reason != WINDOW:  # Past it nothing goes out.
-        await answer_last(session, conversation)
+        await ai.answer_last(session, conversation)
     await session.commit()
     return None
 
@@ -743,7 +760,6 @@ async def _act(session: AsyncSession, conversation: Conversation, data: dict[str
 
 
 async def _do(session: AsyncSession, conversation: Conversation, do: str, value: Any) -> None:
-    from app.domains.ai_agent import service as ai
     from app.domains.automation.actions import ActionExecutor
     from app.domains.lifecycle.service import set_stage
 
@@ -811,6 +827,7 @@ __all__ = [
     "end",
     "give_up",
     "graph_of",
+    "is_free",
     "live_versions",
     "locked",
     "network",

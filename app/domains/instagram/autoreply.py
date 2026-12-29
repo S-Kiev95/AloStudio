@@ -265,6 +265,34 @@ async def _rules_for_post(
     return rules
 
 
+def stays_quiet(comment: InstagramComment, our_ig_user_id: str | None) -> str | None:
+    """Why nothing answers ``comment``, whatever the rules or the flows say.
+
+    ``our_ig_user_id`` is the id our own replies are authored by — the
+    anti-loop guard depends on it, so when it is unknown the safe move is
+    to stay quiet rather than risk talking to ourselves.
+    """
+    if comment.auto_replied_at is not None:
+        # Meta redelivers webhooks on failure and the sync re-reads existing
+        # threads; without this the same person is answered repeatedly.
+        return "already_replied"
+
+    if comment.parent_comment_id:
+        # Only top-level comments. Answering inside a reply thread turns a
+        # conversation between two people into a three-way with a bot.
+        return "is_a_reply"
+
+    if our_ig_user_id is None:
+        return "unknown_own_id"
+
+    if comment.from_id and str(comment.from_id) == str(our_ig_user_id):
+        # The loop guard. Our public reply is itself a comment that fires
+        # the same webhook; without this the account answers itself.
+        return "own_comment"
+
+    return "hidden" if comment.hidden else None
+
+
 async def decide_reply(
     session: AsyncSession,
     *,
@@ -272,43 +300,21 @@ async def decide_reply(
     post: InstagramPost | None,
     our_ig_user_id: str | None,
 ) -> ReplyDecision:
-    """Whether to answer ``comment``, with what, and where.
-
-    ``our_ig_user_id`` is the id our own replies are authored by — the
-    anti-loop guard depends on it, so when it is unknown the safe move is
-    to stay quiet rather than risk talking to ourselves.
-    """
+    """Whether to answer ``comment``, with what, and where."""
     if post is None:
         # The comment arrived on media we do not have a post row for
         # (published outside AloStudio, for instance).
         return ReplyDecision(reason="unknown_post")
 
     # --- guards -------------------------------------------------------------
-    if comment.auto_replied_at is not None:
-        # Meta redelivers webhooks on failure and the sync re-reads existing
-        # threads; without this the same person is answered repeatedly.
-        return ReplyDecision(reason="already_replied")
+    quiet = stays_quiet(comment, our_ig_user_id)
+    if quiet is not None:
+        return ReplyDecision(reason=quiet)
 
     text = (comment.text or "").strip()
     if not text:
         # Sticker/emoji-only comments carry nothing to match on.
         return ReplyDecision(reason="empty_comment")
-
-    if comment.parent_comment_id:
-        # Only top-level comments. Answering inside a reply thread turns a
-        # conversation between two people into a three-way with a bot.
-        return ReplyDecision(reason="is_a_reply")
-
-    if our_ig_user_id is None:
-        return ReplyDecision(reason="unknown_own_id")
-
-    if comment.from_id and str(comment.from_id) == str(our_ig_user_id):
-        # The loop guard. Our public reply is itself a comment that fires
-        # the same webhook; without this the account answers itself.
-        return ReplyDecision(reason="own_comment")
-
-    if comment.hidden:
-        return ReplyDecision(reason="hidden")
 
     # --- rules --------------------------------------------------------------
     rules = await _rules_for_post(session, post_id=post.id)
@@ -389,4 +395,4 @@ async def decide_reply(
     return ReplyDecision(reason=semantic_miss or "no_match")
 
 
-__all__ = ["ReplyDecision", "decide_reply"]
+__all__ = ["ReplyDecision", "decide_reply", "stays_quiet"]

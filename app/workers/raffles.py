@@ -17,7 +17,7 @@ JOB_TIMEOUT_SECONDS = 900
 
 
 async def enqueue_draw(raffle_id: int, started_at: datetime) -> None:
-    """Queue the draw. Runs inline with no worker, like ``enqueue_autoreply``."""
+    """Queue the draw. Runs inline with no worker, like ``enqueue_publish``."""
     from arq import create_pool
     from arq.connections import RedisSettings
 

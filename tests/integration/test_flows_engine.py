@@ -82,6 +82,8 @@ class Shop:
         self.account_id, self.inbox_id = owner.account.id, inbox.id
         self.sent: list[dict[str, Any]] = []
         self.refuse = False
+        # Who wrote each comment: Instagram says it when it takes the answer.
+        self.authors: dict[str, str] = {}
 
     # -- its flows --
     async def flow(
@@ -92,9 +94,11 @@ class Shop:
         on: str = g.ON_KEYWORD,
         words: tuple[str, ...] = ("precio",),
         notice: bool = False,
+        **more: Any,
     ) -> Flow:
-        """``edges`` as ``("start", "hello")`` or ``("hello.yes", "bye")``."""
-        start = {"on": on, "words": list(words)}
+        """``edges`` as ``("start", "hello")`` or ``("hello.yes", "bye")``;
+        ``more`` is the start's."""
+        start = {"on": on, "words": list(words), **more}
         graph = g.clean(
             {
                 "nodes": [
@@ -196,9 +200,13 @@ class Shop:
     def answers(self, request: httpx.Request) -> httpx.Response:
         if self.refuse:
             return httpx.Response(400, json={"error": {"message": "No se puede", "code": 131047}})
-        self.sent.append(json.loads(request.content))
+        body = json.loads(request.content)
+        self.sent.append(body)
         mid = f"out.{next(_ids)}"
-        return httpx.Response(200, json={"messages": [{"id": mid}], "message_id": mid})
+        answer = {"messages": [{"id": mid}], "message_id": mid}
+        if self.network == g.INSTAGRAM and "comment_id" in body["recipient"]:
+            answer["recipient_id"] = self.authors[body["recipient"]["comment_id"]]
+        return httpx.Response(200, json=answer)
 
     def texts(self) -> list[str]:
         out = []
@@ -308,7 +316,7 @@ def work(delivered: Any, monkeypatch: Any) -> Callable[[], Awaitable[int]]:
     on its own, so a test sees each step, and one goes after the other: they
     share the test's connection."""
     monkeypatch.setattr("app.workers.flows.enqueue_after_commit", lambda _session, _run_id: None)
-    monkeypatch.setattr("app.workers.flows.AT_ONCE", 1)
+    monkeypatch.setattr("app.workers.due.AT_ONCE", 1)
 
     async def tick() -> int:
         await delivered()

@@ -49,6 +49,7 @@ from app.domains.conversations.models import (
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import InstagramChannel
 from app.domains.instagram import buttons, cards, quick_replies
+from app.domains.instagram.comments_client import _extract_error
 from app.domains.instagram.graph import graph_base, meta_error_text
 
 log = logging.getLogger(__name__)
@@ -302,6 +303,9 @@ class PrivateReplyResult:
     ok: bool
     recipient_igsid: str | None = None
     message_id: str | None = None
+    # Meta's code, or "transport_error": it may have gone out.
+    error_code: str | None = None
+    error: str | None = None
 
     def __bool__(self) -> bool:
         return self.ok
@@ -350,6 +354,7 @@ async def send_private_reply_instagram(
     channel: InstagramChannel,
     ig_comment_id: str,
     text: str,
+    message: dict[str, Any] | None = None,
 ) -> PrivateReplyResult:
     """Answer a public comment with a private message.
 
@@ -358,17 +363,17 @@ async def send_private_reply_instagram(
     IGSID is not known until they are in a thread, and this is what opens
     that thread. It is the mechanic behind "comentá X y te lo paso": the
     link arrives in the inbox rather than under the post, and the reply
-    lands as a real conversation the team can continue.
+    lands as a real conversation the team can continue. ``message`` is
+    Meta's own, instead of the plain ``text`` (one with buttons).
 
     Deliberately does not go through ``_post_send``: there is no local
     Message row yet to stamp a mid onto — the caller mints one from the
-    result. Never raises — a failed send is logged and reported, and the
-    caller has already marked the comment so it will not be retried into a
-    duplicate.
+    result. Never raises — a failed send is logged and reported. Trying
+    again can't repeat it: Meta takes one per comment.
     """
     body: dict[str, Any] = {
         "recipient": {"comment_id": ig_comment_id},
-        "message": {"text": text},
+        "message": message or {"text": text},
     }
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -379,7 +384,9 @@ async def send_private_reply_instagram(
             ig_comment_id,
             type(exc).__name__,
         )
-        return PrivateReplyResult(ok=False)
+        return PrivateReplyResult(
+            ok=False, error_code="transport_error", error=type(exc).__name__
+        )
     if resp.status_code >= 400:
         log.warning(
             "instagram.private_reply.failed comment=%s status=%s body=%s",
@@ -387,7 +394,8 @@ async def send_private_reply_instagram(
             resp.status_code,
             resp.text[:300],
         )
-        return PrivateReplyResult(ok=False)
+        code, error = _extract_error(resp)
+        return PrivateReplyResult(ok=False, error_code=code, error=error)
     try:
         payload = resp.json()
     except ValueError:

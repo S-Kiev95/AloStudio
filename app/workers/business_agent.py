@@ -24,7 +24,7 @@ _RELEASE_DELAY = timedelta(seconds=5)
 
 async def enqueue_release_to_ai(*, conversation_id: int) -> None:
     """Queue the release. Falls back to running it inline with no worker,
-    like ``instagram_autoreply.enqueue_autoreply``."""
+    like ``instagram.enqueue_publish``."""
     from arq import create_pool
     from arq.connections import RedisSettings
 

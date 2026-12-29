@@ -27,6 +27,9 @@ from app.core.config import get_settings
 _DEFAULT_HOST = "graph.facebook.com"
 _INSTAGRAM_HOST = "graph.instagram.com"
 
+# Meta's «too many calls»: of the app, the person, the page or the account.
+RATE_LIMIT_CODES = frozenset({"4", "17", "32", "613", "80001", "80002"})
+
 _host_var: ContextVar[str | None] = ContextVar(
     "ig_graph_host", default=None
 )
@@ -113,4 +116,10 @@ def graph_host(host: str | None) -> Iterator[None]:
         _host_var.reset(token)
 
 
-__all__ = ["fetch_follows", "graph_base", "graph_host", "host_for_login_type"]
+__all__ = [
+    "RATE_LIMIT_CODES",
+    "fetch_follows",
+    "graph_base",
+    "graph_host",
+    "host_for_login_type",
+]
