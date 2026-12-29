@@ -14,6 +14,14 @@ function texts(node: unknown, path = ""): [string, string][] {
 }
 
 const placeholders = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+/** Las cantidades de tres cifras o más, sin el separador de miles (1.000 = 1,000
+ *  = 1 000). Las chicas a veces van en letras: «cinco» es «5つ» en japonés. */
+const amounts = (s: string) =>
+  (s.match(/\d+(?:[.,\s]\d{3})*/g) ?? [])
+    .map((n) => n.replace(/\D/g, ""))
+    .filter((n) => n.length > 2)
+    .sort()
+    .join();
 
 describe("textos de la landing", () => {
   it.each(LOCALES)("%s tiene los mismos textos y datos variables que el español", (locale) => {
@@ -23,6 +31,13 @@ describe("textos de la landing", () => {
     other.forEach(([path, text], i) => {
       expect(text.trim(), path).not.toBe("");
       expect(placeholders(text), path).toBe(placeholders(source[i]![1]));
+    });
+  });
+
+  it.each(LOCALES)("%s dice las mismas cantidades que el español", (locale) => {
+    const other = texts(LANDING[locale]);
+    texts(es).forEach(([path, source], i) => {
+      expect(amounts(other[i]![1]), path).toBe(amounts(source));
     });
   });
 

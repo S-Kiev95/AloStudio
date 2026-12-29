@@ -23,6 +23,7 @@ vi.mock("@/lib/i18n/server", () => ({
 
 import { LOCALES } from "@/lib/i18n/config";
 import { LANDING } from "@/lib/i18n/landing";
+import { META_WHATSAPP_RATES_URL } from "@/lib/meta-billing";
 
 import PreciosPage from "./page";
 
@@ -240,6 +241,11 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getByRole("heading", { level: 1, name: text.title })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: text.table.title })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\{\w+\}/);
+    // Los mensajes de WhatsApp los cobra Meta: el precio se mira en su página.
+    expect(screen.getByRole("link", { name: text.whatsappRates, hidden: true })).toHaveAttribute(
+      "href",
+      META_WHATSAPP_RATES_URL,
+    );
   });
 
   it("responde con un mensaje claro si el catálogo no está disponible", async () => {
