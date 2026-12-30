@@ -30,7 +30,7 @@ export function FlowStory({ flow, names }: { flow: Flow; names: FlowNames }) {
   /** What an exit leads to. */
   function next({ to, again }: Told["exits"][number], key: string): ReactNode {
     if (to) return blocks(to);
-    if (again) return row(t("flows.block.backTo", { name: blockName(t, tag, names, again) }), key);
+    if (again) return row(t("flows.block.goesTo", { name: blockName(t, tag, names, again) }), key);
     return row(t("flows.block.ends"), key);
   }
 

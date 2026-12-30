@@ -4,7 +4,13 @@ import { AlertTriangle, CheckCircle2, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
-import { type Flow, type FlowBlock, type FlowGraph, flowInboxes } from "@/lib/api/flows";
+import {
+  type Flow,
+  type FlowBlock,
+  type FlowGraph,
+  flowInboxes,
+  type FlowProblem,
+} from "@/lib/api/flows";
 import { useInboxes } from "@/lib/api/inboxes";
 import { LOCALE_NAMES, LOCALES } from "@/lib/i18n/config";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
@@ -21,6 +27,7 @@ type Change = (to: (graph: FlowGraph) => FlowGraph, about?: string) => void;
 export function FlowSettings({
   accountId,
   flow,
+  toFix,
   graph,
   names,
   onChange,
@@ -29,6 +36,7 @@ export function FlowSettings({
 }: {
   accountId: string;
   flow: Flow;
+  toFix: FlowProblem[];
   graph: FlowGraph;
   names: FlowNames;
   onChange: Change;
@@ -87,7 +95,7 @@ export function FlowSettings({
         ) : null}
       </div>
       <section className="space-y-2 border-t border-glass pt-4">
-        {flow.to_fix.length === 0 ? (
+        {toFix.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-fg">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
             {t("flows.editor.ready")}
@@ -96,7 +104,7 @@ export function FlowSettings({
           <>
             <h3 className="text-xs font-medium text-fg">{t("flows.editor.toFix")}</h3>
             <ul className="space-y-1">
-              {flow.to_fix.map((problem, i) => {
+              {toFix.map((problem, i) => {
                 const block = find(graph, problem.node);
                 return (
                   <li key={`${problem.node}-${problem.code}-${i}`}>
@@ -132,6 +140,7 @@ export function FlowSettings({
 export function BlockSettings({
   accountId,
   flow,
+  problems,
   graph,
   block,
   fresh,
@@ -141,6 +150,7 @@ export function BlockSettings({
 }: {
   accountId: string;
   flow: Flow;
+  problems: FlowProblem[];
   graph: FlowGraph;
   block: FlowBlock;
   fresh: boolean;
@@ -182,7 +192,7 @@ export function BlockSettings({
           </button>
         </span>
       </div>
-      <Problems problems={flow.to_fix.filter((problem) => problem.node === id)} />
+      <Problems problems={problems} />
       {lost ? <p className="text-xs text-fg-muted">{t("flows.block.unreachable")}</p> : null}
       <BlockForm
         key={id}

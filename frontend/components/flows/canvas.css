@@ -1,8 +1,10 @@
 /* React Flow in the panel's colors: its variables, with ours. */
 .flow-canvas {
+  /* The panel's theme, that may not be the computer's. */
+  color-scheme: inherit;
   --xy-background-color: transparent;
-  --xy-background-pattern-dots-color: rgb(var(--border-strong-rgb) / 0.55);
-  --xy-edge-stroke: rgb(var(--border-strong-rgb));
+  --xy-background-pattern-color: rgb(var(--border-strong-rgb));
+  --xy-edge-stroke: rgb(var(--fg-muted-rgb) / 0.75);
   --xy-edge-stroke-width: 2;
   --xy-edge-stroke-selected: rgb(var(--neon-core-rgb));
   --xy-connectionline-stroke: rgb(var(--neon-core-rgb));

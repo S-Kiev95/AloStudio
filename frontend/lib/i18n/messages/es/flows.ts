@@ -61,7 +61,7 @@ export const flows = {
     moved: "Bloque movido.",
   },
   add: {
-    after: "Agregar lo que sigue después de {exit}",
+    after: "{exit}: agregar lo que sigue",
     here: "Agregar un bloque en esta línea",
     cut: "Cortar esta línea",
     title: "Agregar un bloque",
@@ -86,11 +86,10 @@ export const flows = {
     unreachable: "Nadie llega a este bloque todavía: unilo con la salida de otro.",
     several: "{count} bloques elegidos",
     deleteSeveral: "Borrarlos",
-    backTo: "Vuelve a {name}",
+    goesTo: "Sigue en «{name}»",
     ends: "Termina acá",
     emptyMessage: "Mensaje sin texto",
     image: "Imagen",
-    list: "Lista",
   },
   start: {
     on: "Arranca cuando",

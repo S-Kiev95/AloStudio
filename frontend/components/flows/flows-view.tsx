@@ -44,6 +44,7 @@ export function FlowsView({ accountId }: { accountId: string }) {
       <PageHeader
         title={t("flows.title")}
         description={t("flows.intro")}
+        className="sm:flex-nowrap"
         actions={
           creating || channels.length === 0 ? null : (
             <Button type="button" size="sm" onClick={() => setCreating(true)}>

@@ -68,9 +68,13 @@ export function FlowEditor({
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
 
   // A new one opens on what starts it, the first thing to say.
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() =>
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() =>
     opened.draft.nodes.length === 1 ? new Set(opened.draft.nodes.map((n) => n.id)) : NONE,
   );
+  // The ones that are there: deleting or undoing can take one away.
+  const chosen = useMemo(() => graph.nodes.filter(({ id }) => picked.has(id)), [graph, picked]);
+  const selected = useMemo(() => new Set(chosen.map(({ id }) => id)), [chosen]);
+  const [block] = chosen;
   const [fresh, setFresh] = useState<string | null>(null);
   const [look, setLook] = useState<{ id: string } | null>(null);
 
@@ -86,6 +90,8 @@ export function FlowEditor({
     if (last.current === graph) return;
     last.current = graph;
     saver.change({ draft: graph });
+    // Until the server says so.
+    setFlow((now) => ({ ...now, changed: true }));
   }, [graph, saver]);
 
   // Nothing is lost by leaving, and what couldn't be saved is tried again
@@ -133,7 +139,7 @@ export function FlowEditor({
       if (code === "to_fix") {
         const { to_fix } = (err as ApiError).body as { to_fix: FlowProblem[] };
         setFlow((now) => ({ ...now, to_fix }));
-        setSelected(NONE);
+        setPicked(NONE);
       } else if (code === "not_active" || code === "not_paused") {
         void saver.run("read").catch(() => {});
       }
@@ -154,16 +160,21 @@ export function FlowEditor({
   }
 
   function onShow(id: string) {
-    setSelected(new Set([id]));
+    setPicked(new Set([id]));
     setFresh(null);
     setLook({ id });
   }
 
   function onDelete() {
     change((now) => remove(now, selected));
-    setSelected(NONE);
+    setPicked(NONE);
   }
 
+  // Without the ones of a block that was just deleted.
+  const toFix = useMemo(
+    () => flow.to_fix.filter(({ node }) => !node || find(graph, node)),
+    [flow.to_fix, graph],
+  );
   const problems = useMemo(() => {
     const byBlock = new Map<string, FlowProblem[]>();
     for (const problem of flow.to_fix) {
@@ -172,14 +183,10 @@ export function FlowEditor({
     return byBlock;
   }, [flow.to_fix]);
 
-  // One that an undo took away isn't chosen any more.
-  const chosen = [...selected].flatMap((id) => find(graph, id) ?? []);
-  const [block] = chosen;
-  const changed = flow.changed || saving !== "saved";
   const conflict = saving === "conflict";
 
   return (
-    <div className="glass-card flex flex-col overflow-hidden rounded-md md:h-[calc(100dvh-10rem)] md:min-h-96">
+    <div className="glass-card flex flex-col overflow-clip rounded-md md:h-[calc(100dvh-10rem)] md:min-h-96">
       <PageHeader title={t("flows.title")} />
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-glass bg-surface px-3 py-2">
         <Link
@@ -205,10 +212,10 @@ export function FlowEditor({
         <FlowStatusChip status={flow.status} />
         {wide ? <SaveMark state={saving} onRetry={() => void saver.flush().catch(() => {})} /> : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {flow.to_fix.length > 0 && chosen.length > 0 ? (
-            <Button type="button" size="sm" variant="ghost" onClick={() => setSelected(NONE)}>
+          {toFix.length > 0 && chosen.length > 0 ? (
+            <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(NONE)}>
               <AlertTriangle className="h-4 w-4 text-warning" aria-hidden />
-              {t("flows.editor.toFixCount", { count: flow.to_fix.length })}
+              {t("flows.editor.toFixCount", { count: toFix.length })}
             </Button>
           ) : null}
           {flow.status === "active" ? (
@@ -224,7 +231,7 @@ export function FlowEditor({
               {t("flows.pause")}
             </Button>
           ) : null}
-          {flow.status === "paused" && !changed ? (
+          {flow.status === "paused" && !flow.changed ? (
             <Button
               type="button"
               size="sm"
@@ -236,7 +243,7 @@ export function FlowEditor({
               {t("flows.resume")}
             </Button>
           ) : null}
-          {changed ? (
+          {flow.changed ? (
             <Button
               type="button"
               size="sm"
@@ -282,7 +289,7 @@ export function FlowEditor({
               problems={problems}
               names={names}
               selected={selected}
-              onSelect={setSelected}
+              onSelect={setPicked}
               onChange={change}
               onAdded={(id) => {
                 onShow(id);
@@ -300,17 +307,19 @@ export function FlowEditor({
               <BlockSettings
                 accountId={accountId}
                 flow={flow}
+                problems={problems.get(block.id) ?? []}
                 graph={graph}
                 block={block}
                 fresh={fresh === block.id}
                 onChange={change}
                 onDelete={onDelete}
-                onClose={() => setSelected(NONE)}
+                onClose={() => setPicked(NONE)}
               />
             ) : (
               <FlowSettings
                 accountId={accountId}
                 flow={flow}
+                toFix={toFix}
                 graph={graph}
                 names={names}
                 onChange={change}

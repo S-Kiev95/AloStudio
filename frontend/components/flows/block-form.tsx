@@ -159,6 +159,7 @@ function PublicReplies({
   onChange: (replies: string[], about?: string) => void;
 }) {
   const t = useT();
+  const [added, setAdded] = useState(false);
   return (
     <div className="space-y-1.5">
       <p className="text-xs font-medium text-fg">{t("flows.start.publicReplies")}</p>
@@ -168,6 +169,7 @@ function PublicReplies({
           <Textarea
             rows={2}
             maxLength={1000}
+            autoFocus={added}
             aria-label={t("flows.start.publicReply", { n: i + 1 })}
             value={reply}
             onChange={(e) =>
@@ -186,7 +188,12 @@ function PublicReplies({
         </div>
       ))}
       {replies.length < PUBLIC_REPLIES_MAX ? (
-        <AddButton onClick={() => onChange([...replies, ""])}>
+        <AddButton
+          onClick={() => {
+            onChange([...replies, ""]);
+            setAdded(true);
+          }}
+        >
           {t("flows.start.addPublicReply")}
         </AddButton>
       ) : null}
@@ -210,6 +217,7 @@ function MessageForm({ accountId, flow, notice, data, onChange, fresh }: FormPro
   const optionsName = network === "instagram" ? "quickReplies" : "options";
   const most = answers === "options" ? (limits.options ?? 10) : (limits.buttons ?? 3);
   const longest = answers === "options" ? limits.option_title : limits.button_title;
+  const [added, setAdded] = useState<string | null>(null);
 
   function setAnswers(next: Answers) {
     if (next === answers) return;
@@ -290,6 +298,7 @@ function MessageForm({ accountId, flow, notice, data, onChange, fresh }: FormPro
             item={item}
             longest={longest}
             canLink={answers === "buttons"}
+            fresh={item.id === added}
             onChange={(to, about) =>
               setItems((all) => all.map((a) => (a.id === item.id ? to(a) : a)), about)
             }
@@ -298,9 +307,11 @@ function MessageForm({ accountId, flow, notice, data, onChange, fresh }: FormPro
         ))}
         {answers !== "none" && items.length < most ? (
           <AddButton
-            onClick={() =>
-              setItems((all) => [...all, { id: freeId(all.map((a) => a.id), "a"), title: "" }])
-            }
+            onClick={() => {
+              const id = freeId(items.map((a) => a.id), "a");
+              setItems((all) => [...all, { id, title: "" }]);
+              setAdded(id);
+            }}
           >
             {t(answers === "options" ? "flows.message.addOption" : "flows.message.addButton")}
           </AddButton>
@@ -315,6 +326,7 @@ function AnswerRow({
   item,
   longest,
   canLink,
+  fresh,
   onChange,
   onRemove,
 }: {
@@ -322,6 +334,7 @@ function AnswerRow({
   item: FlowAnswer;
   longest: number | undefined;
   canLink: boolean;
+  fresh: boolean;
   onChange: (to: (item: FlowAnswer) => FlowAnswer, about?: string) => void;
   onRemove: () => void;
 }) {
@@ -332,6 +345,7 @@ function AnswerRow({
       <div className="flex items-center gap-1">
         <Input
           className="h-9"
+          autoFocus={fresh}
           aria-label={t("flows.message.title", { n })}
           placeholder={t("flows.message.title", { n })}
           value={item.title}
@@ -451,7 +465,7 @@ function ImageField({
 // ---------------------------------------------------------------------------
 const TESTS: FlowCondition["test"][] = ["label", "stage", "words", "open", "follows"];
 
-function ConditionForm({ accountId, flow, data, onChange }: FormProps<FlowCondition>) {
+function ConditionForm({ accountId, flow, data, onChange, fresh }: FormProps<FlowCondition>) {
   const t = useT();
   const tests = TESTS.filter(
     (test) => test !== "follows" || flow.network !== "whatsapp" || data.test === "follows",
@@ -464,6 +478,7 @@ function ConditionForm({ accountId, flow, data, onChange }: FormProps<FlowCondit
         {(ids) => (
           <Select
             {...ids}
+            autoFocus={fresh}
             value={data.test}
             onChange={(e) =>
               onChange((d) => ({ ...d, test: e.target.value as FlowCondition["test"], value: "" }))
@@ -570,7 +585,7 @@ const DOES: FlowAction["do"][] = [
   "hand_to_ai",
 ];
 
-function ActionForm({ accountId, data, onChange }: FormProps<FlowAction>) {
+function ActionForm({ accountId, data, onChange, fresh }: FormProps<FlowAction>) {
   const t = useT();
   const value = data.value === null ? "" : String(data.value);
   const setText = (text: string) => onChange((d) => ({ ...d, value: text }), "value");
@@ -582,6 +597,7 @@ function ActionForm({ accountId, data, onChange }: FormProps<FlowAction>) {
         {(ids) => (
           <Select
             {...ids}
+            autoFocus={fresh}
             value={data.do}
             onChange={(e) => onChange(() => ({ do: e.target.value as FlowAction["do"], value: "" }))}
           >

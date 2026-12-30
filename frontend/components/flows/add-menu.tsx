@@ -39,10 +39,19 @@ export function AddMenu({
   const t = useT();
   const tag = useIntlTag();
   const ref = useRef<HTMLDivElement>(null);
+  const opener = useRef<Element | null>(null);
   useDismissOnOutsideAndEscape(ref, true, onClose, { stopEscapePropagation: true });
   useEffect(() => {
+    opener.current ??= document.activeElement;
     ref.current?.querySelector("button")?.focus({ preventScroll: true });
-    return animatePopoverIn(ref.current);
+    const stop = animatePopoverIn(ref.current);
+    return () => {
+      stop();
+      // Unless the form of the new block took it.
+      if (document.activeElement === document.body && opener.current instanceof HTMLElement) {
+        opener.current.focus({ preventScroll: true });
+      }
+    };
   }, []);
 
   // Towards the side with more room.

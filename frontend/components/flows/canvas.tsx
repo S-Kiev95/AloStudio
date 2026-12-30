@@ -75,8 +75,14 @@ export type CanvasProps = {
 
 const nodeTypes = { block: BlockCard };
 const edgeTypes = { line: Line };
-const FIT = { padding: 0.15, minZoom: 0.4, maxZoom: 1 };
+/** In pixels, around the blocks. */
 const MARGIN = 40;
+const FIT = {
+  // The toolbar is at the bottom.
+  padding: { x: MARGIN, top: MARGIN, bottom: 2 * MARGIN },
+  minZoom: 0.4,
+  maxZoom: 1,
+};
 
 /** The flow drawn as blocks and lines. The graph is the truth: React Flow
  *  draws it and says what somebody did, and that changes the graph. */
@@ -124,6 +130,8 @@ function Drawing({
   }
 
   const heights: Heights = Object.fromEntries(nodes.map((n) => [n.id, n.measured?.height]));
+  /** Choosing blocks with a box. */
+  const boxing = useRef(false);
 
   // -- what somebody did ----------------------------------------------------
   const onNodesChange: ReactFlowProps<BlockNode>["onNodesChange"] = (changes) => {
@@ -171,11 +179,12 @@ function Drawing({
     event.preventDefault();
     const cut = lines.filter((line) => line.selected);
     onChange((now) =>
-      cut.reduce(
-        (left, { source, sourceHandle }) => disconnect(left, source, sourceHandle ?? ""),
-        remove(now, selected),
-      ),
+      selected.size > 0
+        ? remove(now, selected)
+        : cut.reduce((left, { source, sourceHandle }) => disconnect(left, source, sourceHandle ?? ""), now),
     );
+    // What had the focus is gone.
+    box.current?.focus({ preventScroll: true });
   }
 
   // -- adding ---------------------------------------------------------------
@@ -260,7 +269,12 @@ function Drawing({
 
   return (
     <CanvasContext.Provider value={canvas}>
-      <div ref={box} className="relative h-full w-full" onKeyDown={onKeyDown}>
+      <div
+        ref={box}
+        tabIndex={-1}
+        className="relative h-full w-full focus:outline-none"
+        onKeyDown={onKeyDown}
+      >
         <ReactFlow<BlockNode, LineEdge>
           className="flow-canvas"
           aria-label={t("flows.editor.canvas")}
@@ -270,7 +284,16 @@ function Drawing({
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
-          onEdgesChange={(changes) => setLines((now) => changes.applyTo(now))}
+          onEdgesChange={(changes) => {
+            // A box would choose the lines of its blocks too.
+            if (!boxing.current) setLines((now) => changes.applyTo(now));
+          }}
+          onSelectionStart={() => {
+            boxing.current = true;
+          }}
+          onSelectionEnd={() => {
+            boxing.current = false;
+          }}
           onConnect={onConnect}
           onConnectEnd={onConnectEnd}
           onMoveStart={() => setAsking(null)}
@@ -365,7 +388,8 @@ function Line({ source, sourceHandleId, selected, ...ends }: EdgeProps<LineEdge>
       {selected ? (
         <EdgeLabelRenderer>
           <div
-            className="nodrag nopan pointer-events-auto absolute flex gap-1"
+            // Over the chosen line, that React Flow lifts to 1000.
+            className="nodrag nopan pointer-events-auto absolute z-[1001] flex gap-1"
             style={{ transform: `translate(-50%, -50%) translate(${x}px, ${y}px)` }}
           >
             <button
@@ -444,17 +468,20 @@ function drawBlocks(
   });
 }
 
-function drawLines(before: LineEdge[], { graph, names, t, tag }: Drawn): LineEdge[] {
+function drawLines(before: LineEdge[], { graph, names, t, tag, ...now }: Drawn): LineEdge[] {
   const known = new Map(before.map((line) => [line.id, line]));
   return graph.edges.flatMap(({ from, port, to }) => {
     const [source, target] = [find(graph, from), find(graph, to)];
     if (!source || !target) return [];
     const id = `${from}:${port}`;
     const was = known.get(id);
-    const label = `${blockName(t, tag, names, source)}, ${exitName(t, source, port)}: ${blockName(t, tag, names, target)}`;
-    if (was?.target === to && was.ariaLabel === label) return [was];
+    const ariaLabel = `${blockName(t, tag, names, source)}, ${exitName(t, source, port)}: ${blockName(t, tag, names, target)}`;
+    const same = was?.target === to;
+    // Choosing a block leaves the line that was chosen.
+    const selected = same && now.selected.size === 0 && Boolean(was.selected);
+    if (same && was.ariaLabel === ariaLabel && Boolean(was.selected) === selected) return [was];
     return [
-      { ...was, id, type: "line", source: from, sourceHandle: port, target: to, ariaLabel: label },
+      { ...was, id, type: "line", source: from, sourceHandle: port, target: to, ariaLabel, selected },
     ];
   });
 }

@@ -8,7 +8,7 @@ import {
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { AlertTriangle, ExternalLink, Plus } from "lucide-react";
-import { createContext, memo, useContext, useEffect } from "react";
+import { createContext, memo, useContext, useEffect, useRef } from "react";
 
 import type { FlowBlock, FlowProblem } from "@/lib/api/flows";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
@@ -56,10 +56,16 @@ export const BlockCard = memo(function BlockCard({ id, data, selected }: NodePro
   const image = block.kind === "message" ? block.data.image : "";
 
   // React Flow measures where each exit is when the block changes size, and
-  // one can come or go without that.
+  // one can come, go or shrink to a dot without that. Never as it opens: the
+  // view would settle on the first block that asks.
   const measure = useUpdateNodeInternals();
-  const shape = exits.join();
-  useEffect(() => measure(id), [measure, id, shape]);
+  const shape = `${exits.join()} ${used}`;
+  const measured = useRef(shape);
+  useEffect(() => {
+    if (measured.current === shape) return;
+    measured.current = shape;
+    measure(id);
+  }, [measure, id, shape]);
 
   return (
     <div
@@ -80,7 +86,7 @@ export const BlockCard = memo(function BlockCard({ id, data, selected }: NodePro
           position={Position.Left}
           isConnectableStart={false}
           aria-hidden
-          className="!top-6 h-3 w-3 rounded-full border-2 border-surface bg-border-strong"
+          className="!top-6 h-3 w-3 rounded-full border-2 border-surface bg-fg-muted"
         />
       )}
       <div className={cn("space-y-2 p-3", lost && "opacity-60")}>
@@ -166,7 +172,7 @@ function Exit({ block, port, used }: { block: FlowBlock; port: string; used: boo
         className={cn(
           "flex items-center justify-center rounded-full after:absolute after:-inset-1.5",
           used
-            ? "h-3 w-3 border-2 border-surface bg-border-strong"
+            ? "h-3 w-3 border-2 border-surface bg-fg-muted"
             : "h-6 w-6 border border-neon bg-surface text-neon hover:bg-focused",
         )}
       >
