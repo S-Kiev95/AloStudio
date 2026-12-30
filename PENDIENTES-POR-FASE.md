@@ -1414,8 +1414,8 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     dicen: enlazan a la página de Meta.
   - **Dónde se dice:** en las preguntas del inicio y de `/precios` y en un aviso
     nuevo del panel, en los 7 idiomas, y en la ayuda del panel. Desde el
-    2026-12-30, también en los Términos, en «Servicios de terceros» (rama
-    `fix/terminos-whatsapp-lo-paga-el-cliente`, sin subir).
+    2026-12-30, también en los Términos, en «Servicios de terceros» (`83ca2f87`,
+    en develop y staging).
   - **El aviso al conectar un número** está antes del botón «Conectar WhatsApp»
     y arriba en la bandeja, con enlaces para cargar el medio de pago en Meta, la
     guía y los precios (`whatsapp-payment-notice.tsx`; las direcciones, en
