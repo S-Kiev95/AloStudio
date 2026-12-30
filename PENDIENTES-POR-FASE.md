@@ -99,6 +99,13 @@ el estado y lo que queda.
 > Base en `d3f6b9a2c5e8`; respaldo
 > `~/backups/alostudio-antes-voz-publicaciones-20261228-2116.dump`; el panel
 > anterior, con sus librerías, en `frontend/.next-prev`.
+> **2026-12-29 (con el OK del dueño):** CTC corre `8fb3ca65` en
+> `release/ctc-completo`. A la tarde, el desplazamiento de la Bandeja
+> (`c5ee61fc`); a las 23:02, los arreglos del correo y el chat del Agente en el
+> celular. Sin migración, un minuto de corte. Respaldo
+> `~/backups/alostudio-antes-correo-20261229-2302.dump`; el panel anterior, en
+> `frontend/.next-prev`. Desde ahora, los avisos por correo de los mensajes que
+> entran a su casilla salen de verdad, según lo que cada persona tenga elegido.
 
 ## Reparto entre los dos agentes
 
@@ -268,7 +275,7 @@ anota en esta sección y lo decide el dueño.
 | Fase | Agente | Estado |
 |---|---|---|
 | F1 Respaldos | — | Hecha en CTC |
-| F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). **Landing, `/precios` y script de Polar producción (2026-12-13, hecho por Neon, revisado por A, en develop `c034b93d` y staging):** landing pública en `/`, página `/precios` que lee `GET /api/v1/billing/plans/public` (catálogo único en `app/domains/billing/catalog.py`, coincide con los productos de Polar sandbox), y `ops/polar/sync_polar_products.py` (idempotente, `--dry-run`) con la guía `docs/neon-landing/POLAR-PRODUCCION.md`. Falta (dueño): definir el precio del usuario extra (`EXTRA_USER_PRICE_USD_CENTS`, hoy «A consultar»), correr el script en Polar producción con su token, cargar `POLAR_*` en Ajustes → Instalación y configurar el webhook. La página muestra el correo del operador (`OPERATOR`) como contacto: cambiarlo por el de empresa cuando exista. **Landing mejorada con los logos 3D (2026-12-13, A, en develop `0484cdd5` y staging desde el 2026-12-14; respaldo `~/backups/alostudio-antes-landing-3d-20261214-0149.dump`):** el inicio es una sala a todo el ancho donde los logos 3D de los canales (los mismos `FloatingLogos` del login) rebotan contra el título, los botones, la vista previa del panel y la franja de datos (`data-bounce`); las funciones pasaron de 6 tarjetas iguales a filas con un índice fijo que enciende el módulo que se está leyendo, igual que el menú del panel (`components/public/feature-index.tsx`); «Cómo funciona» es una línea con 4 paradas, el FAQ un solo bloque, los títulos de sección ya no brillan (solo el h1 y el cierre) y la frase en inglés para los verificadores pasó a la sección de datos. El índice usa el estilo del submenú de Ajustes (vidrio enfocado y texto encendido, sin brillo). `/precios` quedó igual: sin etiquetas chicas sobre los títulos y con los títulos de sección apagados. El encabezado público muestra el menú desde 1024 px, sus botones no se parten y entra en celulares de 320 px (debajo de 360 px muestra solo el ícono). `FloatingLogos` (también login y pantallas vacías): no carga con Save-Data, deja de dibujar fuera de pantalla, sella los costados más angostos que un logo, recoloca un logo que el layout dejó encimado o sacó del área, y un logo que no tiene lugar (con 10 px de aire) espera fuera de escena en vez de temblar en una franja angosta; vuelve cuando hay lugar. El disco de respaldo del agujero negro del login (sin WebGL o con Save-Data) ahora sí se anima. |
+| F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). **Landing, `/precios` y script de Polar producción (2026-12-13, hecho por Neon, revisado por A, en develop `c034b93d` y staging):** landing pública en `/`, página `/precios` que lee `GET /api/v1/billing/plans/public` (catálogo único en `app/domains/billing/catalog.py`, coincide con los productos de Polar sandbox), y `ops/polar/sync_polar_products.py` (idempotente, `--dry-run`) con la guía `docs/neon-landing/POLAR-PRODUCCION.md`. Falta (dueño): correr el script en Polar producción con su token, cargar `POLAR_*` en Ajustes → Instalación y configurar el webhook. La página muestra el correo del operador (`OPERATOR`) como contacto: cambiarlo por el de empresa cuando exista. **Landing mejorada con los logos 3D (2026-12-13, A, en develop `0484cdd5` y staging desde el 2026-12-14; respaldo `~/backups/alostudio-antes-landing-3d-20261214-0149.dump`):** el inicio es una sala a todo el ancho donde los logos 3D de los canales (los mismos `FloatingLogos` del login) rebotan contra el título, los botones, la vista previa del panel y la franja de datos (`data-bounce`); las funciones pasaron de 6 tarjetas iguales a filas con un índice fijo que enciende el módulo que se está leyendo, igual que el menú del panel (`components/public/feature-index.tsx`); «Cómo funciona» es una línea con 4 paradas, el FAQ un solo bloque, los títulos de sección ya no brillan (solo el h1 y el cierre) y la frase en inglés para los verificadores pasó a la sección de datos. El índice usa el estilo del submenú de Ajustes (vidrio enfocado y texto encendido, sin brillo). `/precios` quedó igual: sin etiquetas chicas sobre los títulos y con los títulos de sección apagados. El encabezado público muestra el menú desde 1024 px, sus botones no se parten y entra en celulares de 320 px (debajo de 360 px muestra solo el ícono). `FloatingLogos` (también login y pantallas vacías): no carga con Save-Data, deja de dibujar fuera de pantalla, sella los costados más angostos que un logo, recoloca un logo que el layout dejó encimado o sacó del área, y un logo que no tiene lugar (con 10 px de aire) espera fuera de escena en vez de temblar en una franja angosta; vuelve cuando hay lugar. El disco de respaldo del agujero negro del login (sin WebGL o con Save-Data) ahora sí se anima. |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok: el agente A hace el alta (dueño, 2026-12-11). Cuenta de TikTok for Business nueva con el correo de empresa ezequiel@sidera.com (casilla en Hostinger) y paso 1 del registro de desarrollador hecho (política antidiscriminación y términos de desarrollador aceptados); el paso 2 queda en espera: TikTok espera el sitio web de la empresa, y se retoma después de fin de año (dueño, 2026-12-21; página provisoria en sidera.com, anotada a futuro en F3 de `PLAN.fases-futuras.md`) |
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Rutas y páginas legales verificadas el 2026-12-13 en `https://alostudio.sideradev.com` (nginx del VPS de staging): `/mcp` da 401 con `WWW-Authenticate` que apunta a `/.well-known/oauth-protected-resource/mcp`, la metadata RFC 8414 y 9728 responde con ese dominio, el registro dinámico creó un cliente («Prueba F4 (Claude, borrar)», con la vuelta de claude.ai) y `/oauth/authorize` abre; `/privacidad` y `/terminos` ya tienen las secciones de asistentes externos, MCP y OAuth (10/12). En `vmi3426238.tail34088e.ts.net` falta `/oauth/register`, pero los clientes usan el dominio de la metadata. Conectado de verdad el 2026-12-13 desde Claude (conector personalizado «Sideradev MCP» con `https://alostudio.sideradev.com/mcp`, autorizado por el dueño en Demo Co con permiso de escritura): `whoami`, `list_surveys`, `get_survey_stats` y `search_alostudio_help` respondieron con los datos reales. Detalle: la guía de ayuda no tiene una sección de encuestas y formularios (solo encuentra la pantalla Encuestas). Falta enviar a directorios (**más adelante**, dueño 2026-12-01) |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): probados con un chat real el 2026-12-13 (bandeja 1 de staging, celular del dueño): el worker lo mandó al minuto programado y llegó al celular. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en develop y staging (2026-12-09, merge `a6cc28d`): falta ver la pausa con un envío real |
@@ -302,13 +309,15 @@ anota en esta sección y lo decide el dueño.
 - **Migraciones de Alembic:** antes de mezclar, `alembic heads` tiene que
   dar una sola cabeza. Si el otro agente subió una migración, se encadena
   la propia encima (`down_revision`), nunca dos cabezas en `develop`.
-- **`main` es la instalación de CTC.** Solo se mezcla `develop` a `main` y
-  se despliega en CTC cuando el dueño lo pide. Antes de una migración en
+- **CTC corre `release/ctc-completo`, no `main`** (que dejó de correr el
+  2026-12-14), y se despliega ahí cuando el dueño lo pide. `main` no corre en
+  ningún servidor: se iguala a `develop` cuando el dueño lo pide. Antes de una
+  migración en
   CTC, respaldo (`ops/respaldo/respaldar.sh --sin-aviso`). El frontend de CTC
   se compila preferentemente después de las 22:00 (los estilos se rompen
   unos minutos).
-- **`feat/multitenant` no va nunca a `develop` ni a `main`** (instalación
-  multitenant aparte; ver `PLAN.multitenant.md` en esa rama).
+- **El modo multitenant ya está en `develop` y en `main`** (desde el
+  2026-11-25); en CTC sigue apagado. Ver `PLAN.multitenant.md`.
 - **Archivos compartidos** (`app/main.py`, `app/core/config.py`,
   `frontend/lib/api/*`, menús): cambios chicos y en commits propios, para
   que los conflictos sean fáciles.
@@ -743,10 +752,25 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Paso 4:** límites de uso por cuenta en el worker y la API.
 - **Usuarios por plan (decidido 2026-11-30):** cada plan incluye algunos
   usuarios y los extra se cobran por mes, con un precio por unidad en
-  Polar junto al fijo del plan. **El dueño (2026-12-01): cada plan
-  incluye 5 usuarios.** Falta el precio del usuario extra y la
-  implementación; el dueño lo deja para más adelante (2026-12-21), igual que
-  pasar Polar a producción. Detalle en `PLAN.multitenant.md` → «Usuarios por plan».
+  Polar junto al fijo del plan. **El dueño: cada plan incluye 5 usuarios
+  (2026-12-01) y cada uno más cuesta USD 10 por mes (2026-12-29).** Hecho en
+  develop y staging el 2026-12-30, sin migración. Al invitar al sexto, el panel
+  dice el precio y pide el sí; se suma a la próxima factura con la parte del mes
+  que corresponda. Al quitar a alguien, baja desde la factura siguiente.
+  Facturación muestra cuántos hay y cuánto suman los extra. Cuentan los
+  invitados que todavía no entraron; el superadmin, no. Las cuentas sin plan de
+  Polar (manuales, internas) no tienen límite ni cobro.
+  - **En Polar de prueba** los tres planes tienen el precio por usuario
+    (`ops/polar/sync_polar_products.py`) y la suscripción de prueba ya pasó a los
+    precios nuevos. Una comprada con los precios viejos no acepta usuarios extra
+    hasta que se la pasa.
+  - **Probado:** cambios de cantidad y de plan en Polar de prueba, durante la
+    prueba gratis. Falta ver un cobro de verdad con extras, en una suscripción
+    ya activa. Los términos todavía no nombran a los usuarios extra.
+  - **De paso:** en el celular, la lista de operadores muestra el nombre y el
+    correo enteros.
+  Pasar Polar a producción sigue pendiente. Detalle en `PLAN.multitenant.md` →
+  «Usuarios por plan».
 - **Paso 5:** panel interno de cuentas, métricas por cliente, borrado y
   exportación de los datos de una cuenta. La exportación ya está (F19 paso 7,
   Ajustes → Exportar datos).
@@ -870,8 +894,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      cada proceso vuelve a leer la configuración cada 20 s. Video de prueba
      publicado ese día (sale privado). **Auditoría de Direct Post pedida
      el 2026-12-23** (organización «Sidera Dev», menos de 100 cuentas por
-     día, con `tiktok-demo.mp4`); TikTok responde en 2 a 4 semanas y el
-     estado se ve en Manage apps. Hasta entonces, todo sale privado.
+     día, con `tiktok-demo.mp4`); TikTok responde en 2 a 4 semanas (del 6 al 20
+     de enero) y el estado se ve en Manage apps. Hasta entonces, todo sale privado.
+     En staging la misma cuenta de TikTok figura dos veces: la conexión vieja,
+     hecha con la app de prueba, pide reconectar y sobra (cuenta 1); la buena es
+     la de la cuenta 3.
 - **Dominio propio (agente B, 2026-12-09): `alostudio.sideradev.com`.** El
   dueño compró `sideradev.com` en Hostinger (cuenta eviera995) con el plan
   Starter Business Email. El dominio principal va a otra VPS; el subdominio
@@ -977,8 +1004,16 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
     términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
     el mismo día (la pantalla de Google ya dice «AloStudio»).
-    **Enviada el 2026-12-10, sin respuesta al 2026-12-25:** la revisión del
-    acceso a datos (Centro de verificación). Pidió justificar cada permiso sensible
+    **Google espera una respuesta desde el 2026-12-11** (correo «[Action Needed]
+    OAuth Verification Request Acknowledgement», visto el 29). Pregunta si un
+    agente externo (MCP, API o conector) puede leer datos de YouTube o publicar
+    ahí; si, cuando se usa IA, la persona aprueba cada subida o respuesta; y, si
+    YouTube queda afuera de eso, pide que lo digan la página principal y la
+    política de privacidad, con los enlaces. El MCP hoy incluye los canales de
+    YouTube (`app/mcp/tools/publishing.py`). Falta que el dueño decida si siguen
+    ahí y, después, contestar ese correo.
+    **Enviada el 2026-12-10:** la revisión del acceso a datos (Centro de
+    verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
     `yt-analytics.readonly` y `calendar.events`) y un video de demostración en
     YouTube que muestre la pantalla de permisos de Google y el uso de cada uno.
@@ -1443,8 +1478,8 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     entrada y 60 veces la salida de gpt-6-luna, y la web promete «menos de 1
     crédito» por respuesta. Además razona antes de contestar, que se paga como
     salida: `core/llm.py` solo lo apaga en los gpt-6.
-  - **Falta:** Luna cobra 1,25 veces la entrada que escribe en su caché
-    (`cache_write_tokens`) y la contamos a precio normal.
+  - **Lo que Luna escribe en su caché** (`cache_write_tokens`) cuesta 1,25
+    veces la entrada, y así se cuenta desde el 2026-12-30 (`usage/ai.py`).
 
 - **Para el agente A (2026-12-01, Carbon + Claude, rama `feat/gastos-sidebar`):**
   Gastos pasó a la barra lateral (`/accounts/{id}/costs`, ícono de moneda) con
@@ -4297,7 +4332,7 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     celular. También con el panel ya instalado en staging y en CTC. Pasan las
     1184 pruebas del panel. Sin probar: en un teléfono de verdad.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
-  desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
+  desde el 2026-12-27, merge `1afe82ad`; en CTC desde el 29, `c8e195b9`):** aparecieron en la prueba de F24,
   pero eran de antes.
   - **En el celular** un chat con historia abría por el principio, con la
     tarjeta por confirmar y el cuadro para escribir abajo de todo, porque se
@@ -4351,7 +4386,7 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
   pasa con la casilla de Gmail que ya estaba. Falta dar de alta una desde el
   formulario. No está en CTC.
 - **Las respuestas por correo ya no salen del hilo (en develop y staging desde el
-  2026-12-28, `be070b4b`, sin migración):** con un identificador de 78 caracteres
+  2026-12-28, `be070b4b`; en CTC desde el 29; sin migración):** con un identificador de 78 caracteres
   o más, Python codificaba `In-Reply-To` y `References`, y el programa de correo
   del cliente no podía unir la respuesta a la conversación. Les pasa a los de
   Microsoft 365 (unos 80) y a los nuestros si el dominio es largo.
@@ -4366,8 +4401,8 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     las 95 pruebas de integración del correo y las 190 unitarias. Falta verlo en
     un Outlook real, que es el que manda identificadores largos: hasta hoy, en
     staging ningún cliente respondió un correo.
-- **Tres fallas del correo (en develop y staging desde el 2026-12-28, sin
-  migración):** se vieron al arreglar los hilos y venían de antes.
+- **Tres fallas del correo (en develop y staging desde el 2026-12-28; en CTC
+  desde el 29; sin migración):** se vieron al arreglar los hilos y venían de antes.
   - **El aviso en vivo:** la respuesta de un cliente a una conversación que ya
     existía se guardaba sin avisar: no salía el cartel y tardaba hasta 15
     segundos en verse. La conversación llegaba a medio cargar y el aviso fallaba
@@ -4385,12 +4420,13 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     entraba; ahora entra.
   - **Probado:** con GreenMail y el proceso que lee las casillas. Pasan las 1669
     pruebas que tocan ese código. Falta verlo en el panel.
-  - **Visto de paso, sin arreglar (también pasa en develop):**
-    - Al perderse una llamada, la etiqueta «llamada-perdida» tarda hasta 15
-      segundos en verse: el aviso falla porque el mensaje recién cambiado viene
-      sin su `updated_at` (`MissingGreenlet` en `conversation.updated`).
+  - **La etiqueta «llamada-perdida» no tarda (revisado el 2026-12-29):** acá
+    decía que tardaba hasta 15 segundos, y eso pasa solo en una prueba que deja la
+    conversación abierta en memoria. Al terminar una llamada de verdad, el aviso
+    sale con el cambio. En los registros de staging (desde octubre) y de CTC
+    (desde noviembre) no falló ningún aviso en vivo. No se cambió nada.
 - **Un correo rechazado ya no traba la casilla (en develop y staging desde el
-  2026-12-28, sin migración):**
+  2026-12-28; en CTC desde el 29; sin migración):**
   - **Cada correo por su cuenta:** se guarda solo y recién ahí se marca como
     leído (`fetch_inbox_once` en `email/imap_fetch.py`). El que la base rechaza
     queda sin leer y se prueba otra vez en la vuelta siguiente. Si el proceso se
@@ -4418,8 +4454,8 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
       (`_on_bot_handoff` en `notifications/listener.py`).
     - Dos respuestas de un cliente en la misma vuelta avisan las dos con el mismo
       número de mensajes sin leer.
-- **Un correo automático no genera otro correo (en develop y staging desde el
-  2026-12-29, sin migración):**
+- **Un correo automático no genera otro correo (en develop, staging y CTC desde
+  el 2026-12-29, sin migración):**
   - **Cuáles son:** los rebotes, los «fuera de la oficina» y los acuses de
     lectura (`_is_auto_reply` en `email/inbound.py`). El pedido de una tienda o
     el de un formulario web no cuentan: no le contestan a nadie.
