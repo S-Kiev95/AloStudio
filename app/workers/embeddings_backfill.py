@@ -5,8 +5,8 @@ written before the local model existed:
 
 * prepared Instagram answers with ``embedding_gemma IS NULL``, embedded in
   batches with the same ``classification`` task the matcher uses;
-* Help-Center articles with no ``model="gemma"`` row, embedded whole (no
-  gpt-4o call, unlike a full reindex).
+* Help-Center articles with no ``model="gemma"`` row, embedded whole (a full
+  reindex would also redo the OpenAI rows, which cost money).
 
 Resumable by construction: every pass picks only what is still missing, so
 it can be stopped and enqueued again. Enqueued by ``scripts/embeddings_gemma.py``.

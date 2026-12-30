@@ -1,26 +1,19 @@
-"""Minimal async OpenAI client for Help-Center embedding search and the
-agent chat.
+"""Minimal async OpenAI client: embeddings and the agent chat.
 
-Ports the pieces of Chatwoot's Captain LLM stack that the Help-Center
-semantic search actually uses:
-
-  * ``Captain::Llm::EmbeddingService#get_embedding`` → :func:`embed_text`
-  * ``Enterprise::Concerns::Article#generate_article_search_terms`` →
-    :func:`generate_search_terms` (a ``gpt-4o`` JSON-mode completion that
-    expands an article into diverse search terms)
-
-and adds :func:`chat_completion`, one step of the agent chat
-(``app.domains.agent``) with function calling.
+  * :func:`embed_texts` — a vector per text, for the Help-Center search.
+  * :func:`embed_text` — a single text, for the Instagram auto-replies. Ports
+    ``Captain::Llm::EmbeddingService#get_embedding``.
+  * :func:`chat_completion` — one step of the agent chat
+    (``app.domains.agent``) with function calling.
 
 We talk to the REST API over ``httpx`` directly rather than pulling in the
 ``openai`` SDK — three endpoints, no streaming. Everything is gated on
 ``settings.openai_api_key``: with no key the feature is off and callers
-fall back to ILIKE search.
+fall back (the Help-Center search, to ILIKE).
 """
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
@@ -39,16 +32,6 @@ _TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 _CHAT_TIMEOUT = httpx.Timeout(90.0, connect=10.0)
 # Room for the model's reasoning plus a short answer.
 _CHAT_MAX_COMPLETION_TOKENS = 4096
-
-_SEARCH_TERMS_SYSTEM_PROMPT = (
-    "For the provided article content, generate potential search query "
-    "keywords and snippets that can be used to generate the embeddings.\n"
-    "Ensure the search terms are as diverse as possible but capture the "
-    "essence of the article and are super related to the articles.\n"
-    "Don't return any terms if there aren't any terms of relevance.\n"
-    "Always return results in valid JSON of the following format\n"
-    '{\n  "search_terms": []\n}'
-)
 
 
 class LlmError(RuntimeError):
@@ -100,48 +83,32 @@ async def embed_text(text: str) -> list[float]:
         raise LlmError(f"embedding failed: {exc}") from exc
 
 
-async def generate_search_terms(
-    *, title: str, description: str | None, content: str | None
-) -> list[str]:
-    """Expand an article into diverse search terms via the chat model.
-
-    Mirrors ``generate_article_search_terms``: a JSON-mode ``gpt-4o``
-    completion returning ``{"search_terms": [...]}``. Returns ``[]`` on a
-    malformed/empty response rather than raising, so indexing a quirky
-    article never hard-fails.
-    """
+async def embed_texts(texts: list[str]) -> list[list[float]]:
+    """A vector per text, in the same order, in a single request. OpenAI
+    refuses a blank text and one over 8 191 tokens."""
     await _check_budget()
     settings = get_settings()
-    user_content = (
-        f"title: {title} \n description: {description or ''} \n "
-        f"content: {content or ''}"
-    )
-    payload = {
-        "model": settings.openai_chat_model,
-        "messages": [
-            {"role": "system", "content": _SEARCH_TERMS_SYSTEM_PROMPT},
-            {"role": "user", "content": user_content},
-        ],
-        "response_format": {"type": "json_object"},
-    }
     try:
         async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
             resp = await client.post(
-                f"{settings.openai_base_url.rstrip('/')}/v1/chat/completions",
+                f"{settings.openai_base_url.rstrip('/')}/v1/embeddings",
                 headers=_auth_headers(),
-                json=payload,
+                json={
+                    "model": settings.openai_embedding_model,
+                    "input": texts,
+                    "dimensions": EMBEDDING_DIM,
+                },
             )
-            resp.raise_for_status()
-            data = resp.json()
-        _record(settings.openai_chat_model, data)
-        raw = data["choices"][0]["message"]["content"]
-        parsed = json.loads(raw)
-    except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-        raise LlmError(f"search-term generation failed: {exc}") from exc
-    terms = parsed.get("search_terms") if isinstance(parsed, dict) else None
-    if not isinstance(terms, list):
-        return []
-    return [str(t).strip() for t in terms if str(t).strip()]
+        if resp.status_code >= 400:
+            raise LlmError(f"embedding failed: HTTP {resp.status_code} {_error_message(resp)}")
+        data = resp.json()
+        _record(settings.openai_embedding_model, data)
+        vectors = [item["embedding"] for item in data["data"]]
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
+        raise LlmError(f"embedding failed: {exc}") from exc
+    if len(vectors) != len(texts):
+        raise LlmError(f"embedding returned {len(vectors)} vectors for {len(texts)} texts")
+    return vectors
 
 
 async def chat_completion(
@@ -299,6 +266,6 @@ __all__ = [
     "LlmError",
     "chat_completion",
     "embed_text",
+    "embed_texts",
     "embedding_search_enabled",
-    "generate_search_terms",
 ]

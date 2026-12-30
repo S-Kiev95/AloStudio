@@ -300,12 +300,11 @@ class Article(TimestampMixin, table=True):
 
 
 class ArticleEmbedding(TimestampMixin, table=True):
-    """One embedded search term for an article (Captain-style indexing).
+    """A piece of an article's text (``term``) and its vector, for the
+    search by meaning (:mod:`app.domains.portals.embeddings`).
 
-    Ports ``enterprise/app/models/article_embedding.rb``. Each article is
-    expanded into several ``term`` rows; ``embedding`` is the term's
-    ``vector(1536)``. Public search does cosine nearest-neighbour over
-    these and maps the hits back to their articles.
+    Chatwoot's table (``db/schema.rb``) plus ``model`` and
+    ``embedding_gemma``.
     """
 
     __tablename__ = "article_embeddings"
@@ -332,11 +331,10 @@ class ArticleEmbedding(TimestampMixin, table=True):
         default=None,
         sa_column=Column(Vector(ARTICLE_EMBEDDING_DIM), nullable=True),
     )
-    # Which provider wrote this row. OpenAI rows are generated search terms
-    # with ``embedding`` set; a ``gemma`` row is the whole article (``term``
-    # holds the title) with ``embedding_gemma`` set — measured, the local
-    # model finds articles better from their full text than from terms, and
-    # it needs no gpt-4o call to index.
+    # Which provider wrote this row. An ``openai`` row is a section of the
+    # article (``term`` holds its text) with ``embedding`` set; a ``gemma``
+    # row is the whole article (``term`` holds the title) with
+    # ``embedding_gemma`` set.
     model: str = Field(
         default="openai",
         sa_column=Column(String, nullable=False, server_default="openai"),
