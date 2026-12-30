@@ -141,7 +141,8 @@ export default async function Home() {
             <h1 id="hero-title" className="text-center leading-none">
               <NeonWordmark
                 as="span"
-                className="text-[72px] sm:text-[104px] lg:text-[136px]"
+                // At 72px it needs 347px: narrower phones cut its last letter.
+                className="text-[min(72px,20vw)] sm:text-[104px] lg:text-[136px]"
               />
             </h1>
 
