@@ -57,7 +57,7 @@ MESSAGES: dict[str, str] = {
         "O bot passou uma conversa para a equipe: alguém precisa respondê-la."
     ),
     "notif.lead.crm_activity_due": "Venceu uma tarefa sob sua responsabilidade: {title}.",
-    "notif.lead.usage_limit": "Um limite de gasto mensal foi atingido: {title}. Em 100 %, os modelos do WhatsApp ou a IA param até o próximo mês ou até você aumentar o limite.",
+    "notif.lead.usage_limit": "Um limite de gasto mensal foi atingido: {title}. Em 100 %, as mensagens do WhatsApp que são cobradas ou a IA param até o próximo mês ou até você aumentar o limite.",
     "notif.lead.default": "Você tem uma nova notificação no AloStudio.",
     "notif.action": "Ver no AloStudio",
     "notif.body": (
@@ -350,6 +350,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "IA, resumo para a equipe: {summary}",
     "ai_agent.note.failed": "A IA não conseguiu responder e passou a conversa para a equipe.",
     "ai_agent.note.loop": "A IA parou de responder: respondeu {count} vezes em {minutes} minutos e do outro lado pode haver outro bot. Revise a conversa antes de devolvê-la.",
+    "ai_agent.note.whatsapp_cap": "A IA não respondeu: o limite mensal de gasto do WhatsApp foi atingido e a Meta cobra esta resposta. Para continuar respondendo, aumente o limite em Gastos.",
     "ai_agent.activity.released": "Uma pessoa respondeu: a IA deixa de responder nesta conversa",
     "ai_agent.done": "A IA fez: {action}",
     "ai_agent.action.book": "Agendamento «{title}» em {when}",
@@ -415,6 +416,9 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "Nova reclamação {title}",
     "notif.lead.complaint_created": "A IA registrou a reclamação {title}. Revise em CRM → Reclamações: quem disse ser, se coincide com a ficha e o que pede.",
     "push.title.complaint_created": "Nova reclamação",
+    "notif.subject.publication_approval": "Uma publicação espera sua aprovação: {title}",
+    "notif.lead.publication_approval": "Um assistente deixou pronta a publicação “{title}”, que inclui o YouTube. Lá uma pessoa precisa aprovar cada vídeo: revise e agende em Calendário. Até lá ela não sai em nenhuma rede.",
+    "push.title.publication_approval": "Uma publicação espera sua aprovação",
     "push.title.whatsapp_number_health_quality_down": "A qualidade do número caiu",
     "push.title.whatsapp_number_health_quality_up": "A qualidade do número melhorou",
     "push.title.whatsapp_number_health_limit_down": "O limite diário do WhatsApp caiu",

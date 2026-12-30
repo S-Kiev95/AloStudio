@@ -53,7 +53,7 @@ MESSAGES: dict[str, str] = {
         "봇이 대화를 팀에 넘겼습니다. 누군가 답장해야 합니다."
     ),
     "notif.lead.crm_activity_due": "담당 작업의 기한이 되었습니다: {title}.",
-    "notif.lead.usage_limit": "월간 지출 한도에 도달했습니다: {title}. 100%가 되면 다음 달까지 또는 한도를 올릴 때까지 WhatsApp 템플릿이나 AI가 멈춥니다.",
+    "notif.lead.usage_limit": "월간 지출 한도에 도달했습니다: {title}. 100%가 되면 다음 달까지 또는 한도를 올릴 때까지 요금이 부과되는 WhatsApp 메시지나 AI가 멈춥니다.",
     "notif.lead.default": "AloStudio에 새 알림이 있습니다.",
     "notif.action": "AloStudio에서 보기",
     "notif.body": (
@@ -346,6 +346,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "AI, 팀을 위한 요약: {summary}",
     "ai_agent.note.failed": "AI가 답변하지 못해 대화를 팀에 넘겼습니다.",
     "ai_agent.note.loop": "AI가 답변을 멈췄습니다: {minutes}분 동안 {count}번 답했고 상대방이 다른 봇일 수 있습니다. 다시 넘기기 전에 대화를 확인하세요.",
+    "ai_agent.note.whatsapp_cap": "AI가 답변하지 않았습니다: 월간 WhatsApp 지출 한도에 도달했고 이 답장은 Meta가 요금을 부과합니다. 계속 답하려면 지출에서 한도를 올리세요.",
     "ai_agent.activity.released": "담당자가 답장하여 이 대화에서 AI가 더 이상 답하지 않습니다",
     "ai_agent.done": "AI가 처리함: {action}",
     "ai_agent.action.book": "예약 「{title}」 {when}",
@@ -411,6 +412,9 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "새 불만 접수 {title}",
     "notif.lead.complaint_created": "AI가 불만 {title}을(를) 접수했습니다. CRM → 불만에서 본인이라고 밝힌 사람, 연락처 카드와의 일치 여부, 요청 사항을 확인하세요.",
     "push.title.complaint_created": "새 불만 접수",
+    "notif.subject.publication_approval": "승인을 기다리는 게시물: {title}",
+    "notif.lead.publication_approval": "어시스턴트가 게시물 “{title}”을(를) 준비했습니다. YouTube가 포함되어 있어 동영상마다 사람이 승인해야 합니다. 캘린더에서 확인하고 예약하세요. 그때까지 어떤 네트워크에도 게시되지 않습니다.",
+    "push.title.publication_approval": "승인을 기다리는 게시물",
     "push.title.whatsapp_number_health_quality_down": "번호 품질이 떨어졌습니다",
     "push.title.whatsapp_number_health_quality_up": "번호 품질이 좋아졌습니다",
     "push.title.whatsapp_number_health_limit_down": "WhatsApp 일일 한도가 낮아졌습니다",

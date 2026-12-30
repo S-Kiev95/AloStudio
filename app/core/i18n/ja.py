@@ -55,7 +55,7 @@ MESSAGES: dict[str, str] = {
         "ボットが会話をチームに引き継ぎました。誰かが返信する必要があります。"
     ),
     "notif.lead.crm_activity_due": "担当しているタスクの期限が来ました: {title}。",
-    "notif.lead.usage_limit": "月間の支出上限に達しました: {title}。100% になると、翌月または上限を引き上げるまで WhatsApp テンプレートまたは AI が停止します。",
+    "notif.lead.usage_limit": "月間の支出上限に達しました: {title}。100% になると、翌月または上限を引き上げるまで、有料の WhatsApp メッセージまたは AI が停止します。",
     "notif.lead.default": "AloStudio に新しい通知があります。",
     "notif.action": "AloStudio で見る",
     "notif.body": (
@@ -348,6 +348,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "AI、チーム向けの要約: {summary}",
     "ai_agent.note.failed": "AIが応答できなかったため、会話をチームに引き継ぎました。",
     "ai_agent.note.loop": "AIは応答を停止しました: {minutes}分間に{count}回返信しており、相手も別のボットの可能性があります。戻す前に会話を確認してください。",
+    "ai_agent.note.whatsapp_cap": "AIは返信しませんでした: WhatsApp の月間支出上限に達しており、この返信には Meta の料金がかかります。返信を続けるには、支出で上限を引き上げてください。",
     "ai_agent.activity.released": "担当者が返信したため、この会話ではAIは応答しません",
     "ai_agent.done": "AIが実行: {action}",
     "ai_agent.action.book": "予約「{title}」{when}",
@@ -413,6 +414,9 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "新しい苦情 {title}",
     "notif.lead.complaint_created": "AIが苦情 {title} を受け付けました。CRM → 苦情で、名乗った人物、連絡先カードとの一致、要望を確認してください。",
     "push.title.complaint_created": "新しい苦情",
+    "notif.subject.publication_approval": "承認待ちの投稿があります: {title}",
+    "notif.lead.publication_approval": "アシスタントが投稿「{title}」を用意しました。YouTube を含むため、動画は人が承認する必要があります。カレンダーで確認して予約してください。それまではどのネットワークにも公開されません。",
+    "push.title.publication_approval": "承認待ちの投稿があります",
     "push.title.whatsapp_number_health_quality_down": "番号の品質が下がりました",
     "push.title.whatsapp_number_health_quality_up": "番号の品質が上がりました",
     "push.title.whatsapp_number_health_limit_down": "WhatsAppの1日の上限が下がりました",

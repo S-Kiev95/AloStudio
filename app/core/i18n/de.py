@@ -57,7 +57,7 @@ MESSAGES: dict[str, str] = {
         "Der Bot hat eine Konversation ans Team übergeben: Jemand muss antworten."
     ),
     "notif.lead.crm_activity_due": "Eine Aufgabe, für die du verantwortlich bist, ist fällig: {title}.",
-    "notif.lead.usage_limit": "Ein monatliches Ausgabenlimit wurde erreicht: {title}. Bei 100 % stoppen WhatsApp-Vorlagen oder die KI bis zum nächsten Monat oder bis du das Limit erhöhst.",
+    "notif.lead.usage_limit": "Ein monatliches Ausgabenlimit wurde erreicht: {title}. Bei 100 % stoppen die kostenpflichtigen WhatsApp-Nachrichten oder die KI bis zum nächsten Monat oder bis du das Limit erhöhst.",
     "notif.lead.default": "Du hast eine neue Benachrichtigung bei AloStudio.",
     "notif.action": "In AloStudio ansehen",
     "notif.body": (
@@ -350,6 +350,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "KI, Zusammenfassung für das Team: {summary}",
     "ai_agent.note.failed": "Die KI konnte nicht antworten und hat die Unterhaltung an das Team übergeben.",
     "ai_agent.note.loop": "Die KI hat aufgehört zu antworten: Sie hat {count} Mal in {minutes} Minuten geantwortet, und auf der anderen Seite könnte ein anderer Bot sein. Prüfe die Unterhaltung, bevor du sie zurückgibst.",
+    "ai_agent.note.whatsapp_cap": "Die KI hat nicht geantwortet: Das monatliche WhatsApp-Ausgabenlimit ist erreicht und Meta berechnet diese Antwort. Um weiter zu antworten, erhöhe das Limit unter Ausgaben.",
     "ai_agent.activity.released": "Eine Person hat geantwortet: Die KI antwortet in dieser Unterhaltung nicht mehr",
     "ai_agent.done": "Die KI hat erledigt: {action}",
     "ai_agent.action.book": "Termin „{title}“ am {when}",
@@ -415,6 +416,9 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "Neue Beschwerde {title}",
     "notif.lead.complaint_created": "Die KI hat die Beschwerde {title} aufgenommen. Prüfe sie unter CRM → Beschwerden: wer die Person laut eigener Angabe ist, ob das zum Kontakt passt und was sie verlangt.",
     "push.title.complaint_created": "Neue Beschwerde",
+    "notif.subject.publication_approval": "Ein Beitrag wartet auf deine Freigabe: {title}",
+    "notif.lead.publication_approval": "Ein Assistent hat den Beitrag „{title}“ vorbereitet, der YouTube enthält. Dort muss eine Person jedes Video freigeben: Prüfe und plane ihn im Kalender. Bis dahin erscheint er in keinem Netzwerk.",
+    "push.title.publication_approval": "Ein Beitrag wartet auf deine Freigabe",
     "push.title.whatsapp_number_health_quality_down": "Qualität der Nummer gesunken",
     "push.title.whatsapp_number_health_quality_up": "Qualität der Nummer gestiegen",
     "push.title.whatsapp_number_health_limit_down": "Tägliches WhatsApp-Limit gesenkt",

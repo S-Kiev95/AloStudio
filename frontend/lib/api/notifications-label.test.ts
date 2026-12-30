@@ -66,6 +66,20 @@ describe("the account's data export (F19)", () => {
   });
 });
 
+describe("a post waiting for approval", () => {
+  it("names the post and opens it in Calendario", () => {
+    const waiting = {
+      notification_type: "publication_approval" as const,
+      primary_actor_type: "Publication",
+      primary_actor_id: 41,
+      meta: { title: "El taller" },
+    };
+    expect(notificationLabelKey(waiting)).toBe("notifications.types.publication_approval");
+    expect(notificationDetail(waiting)).toBe("El taller");
+    expect(notificationHref(waiting, "7")).toBe("/accounts/7/publications?publication=41");
+  });
+});
+
 describe("the WhatsApp number's health (F5)", () => {
   const blocked = {
     notification_type: "whatsapp_number_health" as const,

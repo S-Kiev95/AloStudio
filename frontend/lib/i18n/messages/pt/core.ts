@@ -85,6 +85,7 @@ export const core: Strings<typeof es> = {
       scheduled_message_failed: "Uma mensagem agendada não foi enviada",
       whatsapp_number_health: "Um número de WhatsApp mudou de status",
       complaint_created: "Nova reclamação para revisar",
+      publication_approval: "Uma publicação espera sua aprovação",
       whatsapp_number_health_quality_down: "A qualidade de um número de WhatsApp caiu",
       whatsapp_number_health_quality_up: "A qualidade de um número de WhatsApp melhorou",
       whatsapp_number_health_limit_down: "A Meta reduziu seu limite diário do WhatsApp",

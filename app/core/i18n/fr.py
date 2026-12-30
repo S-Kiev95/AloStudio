@@ -59,7 +59,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "Une tâche dont vous êtes responsable est échue : {title}.",
     "notif.lead.usage_limit": (
         "Un plafond de dépenses mensuel a été atteint : {title}. À 100 %, les "
-        "modèles WhatsApp ou l'IA s'arrêtent jusqu'au mois prochain ou jusqu'à "
+        "messages WhatsApp facturés ou l'IA s'arrêtent jusqu'au mois prochain ou jusqu'à "
         "ce que vous augmentiez le plafond."
     ),
     "notif.lead.default": "Vous avez une nouvelle notification sur AloStudio.",
@@ -354,6 +354,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "IA, résumé pour l'équipe : {summary}",
     "ai_agent.note.failed": "L'IA n'a pas pu répondre et a transmis la conversation à l'équipe.",
     "ai_agent.note.loop": "L'IA a cessé de répondre : elle a répondu {count} fois en {minutes} minutes et l'autre côté est peut-être un autre bot. Vérifiez la conversation avant de la lui rendre.",
+    "ai_agent.note.whatsapp_cap": "L'IA n'a pas répondu : le plafond mensuel de dépenses WhatsApp est atteint et Meta facture cette réponse. Pour continuer à répondre, relevez le plafond dans Dépenses.",
     "ai_agent.activity.released": "Une personne a répondu : l'IA cesse de répondre dans cette conversation",
     "ai_agent.done": "L'IA a fait : {action}",
     "ai_agent.action.book": "Rendez-vous « {title} » le {when}",
@@ -419,6 +420,9 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "Nouvelle réclamation {title}",
     "notif.lead.complaint_created": "L’IA a pris la réclamation {title}. Examinez-la dans CRM → Réclamations : qui la personne dit être, si cela correspond à sa fiche et ce qu’elle demande.",
     "push.title.complaint_created": "Nouvelle réclamation",
+    "notif.subject.publication_approval": "Une publication attend votre approbation : {title}",
+    "notif.lead.publication_approval": "Un assistant a préparé la publication « {title} », qui inclut YouTube. Une personne doit y approuver chaque vidéo : examinez-la et programmez-la dans Calendrier. D’ici là, elle ne part sur aucun réseau.",
+    "push.title.publication_approval": "Une publication attend votre approbation",
     "push.title.whatsapp_number_health_quality_down": "La qualité du numéro a baissé",
     "push.title.whatsapp_number_health_quality_up": "La qualité du numéro s'est améliorée",
     "push.title.whatsapp_number_health_limit_down": "Limite quotidienne WhatsApp réduite",

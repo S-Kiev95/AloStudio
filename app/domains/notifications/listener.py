@@ -263,7 +263,7 @@ _announcements = AfterCommit("notifications", _announce)
 async def _broadcast_created(
     session: AsyncSession,
     notification: Notification,
-    conversation: Conversation,
+    conversation: Conversation | None = None,
 ) -> None:
     """Push a ``notification.created`` event to the recipient's cable
     channel so the dashboard bell badge updates live.

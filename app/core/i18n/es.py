@@ -63,7 +63,7 @@ MESSAGES: dict[str, str] = {
         "El bot derivó una conversación al equipo: alguien tiene que responderla."
     ),
     "notif.lead.crm_activity_due": "Venció una tarea que tenés a cargo: {title}.",
-    "notif.lead.usage_limit": "Se llegó a un tope de gasto mensual: {title}. Al 100 % se frenan las plantillas de WhatsApp o la IA hasta el mes que viene o hasta que subas el tope.",
+    "notif.lead.usage_limit": "Se llegó a un tope de gasto mensual: {title}. Al 100 % se frenan los mensajes de WhatsApp que se cobran o la IA hasta el mes que viene o hasta que subas el tope.",
     "notif.lead.default": "Tenés una nueva notificación en AloStudio.",
     "notif.action": "Ver en AloStudio",
     "notif.body": (
@@ -359,6 +359,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "IA, resumen para el equipo: {summary}",
     "ai_agent.note.failed": "La IA no pudo responder y pasó la conversación al equipo.",
     "ai_agent.note.loop": "La IA dejó de responder: contestó {count} veces en {minutes} minutos y del otro lado puede haber otro bot. Revisá la conversación antes de devolvérsela.",
+    "ai_agent.note.whatsapp_cap": "La IA no respondió: se llegó al tope mensual de gasto de WhatsApp y Meta cobra esta respuesta. Para seguir respondiendo, subí el tope en Gastos.",
     "ai_agent.activity.released": "Una persona respondió: la IA deja de contestar en esta conversación",
     "ai_agent.done": "La IA hizo: {action}",
     "ai_agent.action.book": "Cita «{title}» el {when}",
@@ -424,6 +425,9 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "Nuevo reclamo {title}",
     "notif.lead.complaint_created": "La IA tomó el reclamo {title}. Revisalo en CRM → Reclamos: quién dijo ser, si coincide con su ficha y qué pide.",
     "push.title.complaint_created": "Nuevo reclamo",
+    "notif.subject.publication_approval": "Una publicación espera tu aprobación: {title}",
+    "notif.lead.publication_approval": "Un asistente dejó lista la publicación «{title}», que incluye YouTube. Ahí una persona tiene que aprobar cada video: revisala y programala en Calendario. Hasta entonces no sale en ninguna red.",
+    "push.title.publication_approval": "Una publicación espera tu aprobación",
     "push.title.whatsapp_number_health_quality_down": "Bajó la calidad del número",
     "push.title.whatsapp_number_health_quality_up": "Mejoró la calidad del número",
     "push.title.whatsapp_number_health_limit_down": "Bajó el límite diario de WhatsApp",

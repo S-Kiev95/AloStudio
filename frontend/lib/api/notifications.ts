@@ -22,7 +22,8 @@ export type NotificationType =
   | "data_export"
   | "scheduled_message_failed"
   | "whatsapp_number_health"
-  | "complaint_created";
+  | "complaint_created"
+  | "publication_approval";
 
 export type NotificationActor = {
   id: number;
@@ -86,12 +87,14 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   scheduled_message_failed: "notifications.types.scheduled_message_failed",
   whatsapp_number_health: "notifications.types.whatsapp_number_health",
   complaint_created: "notifications.types.complaint_created",
+  publication_approval: "notifications.types.publication_approval",
 };
 
 export const NOTIFICATION_TYPES: NotificationType[] = [
   "conversation_creation",
   "conversation_bot_handoff",
   "complaint_created",
+  "publication_approval",
   "conversation_assignment",
   "assigned_conversation_new_message",
   "conversation_mention",
@@ -162,8 +165,15 @@ export function notificationDetail(
   if (n.primary_actor_type === "DataExport") {
     return typeof n.meta?.title === "string" && n.meta.title ? n.meta.title : null;
   }
-  // F5: the WhatsApp number's inbox name; a complaint's code and subject.
-  const shown = ["CrmActivity", "UsageLimit", "AccountSubscription", "Inbox", "Complaint"];
+  // F5: the WhatsApp number's inbox name; a complaint's code and subject; a post's title.
+  const shown = [
+    "CrmActivity",
+    "UsageLimit",
+    "AccountSubscription",
+    "Inbox",
+    "Complaint",
+    "Publication",
+  ];
   return shown.includes(n.primary_actor_type ?? "") && typeof n.meta?.title === "string"
     ? n.meta.title
     : null;
@@ -193,6 +203,10 @@ export function notificationHref(
   // A complaint the AI took, to review it in CRM → Reclamos.
   if (n.primary_actor_type === "Complaint" && n.primary_actor_id != null) {
     return `/accounts/${accountId}/complaints/${n.primary_actor_id}`;
+  }
+  // A post an assistant left for a person to approve, open in Calendario.
+  if (n.primary_actor_type === "Publication" && n.primary_actor_id != null) {
+    return `/accounts/${accountId}/publications?publication=${n.primary_actor_id}`;
   }
   return n.primary_actor?.display_id != null
     ? `/accounts/${accountId}/conversations/${n.primary_actor.display_id}`

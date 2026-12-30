@@ -15,8 +15,8 @@ extends (:func:`credit_balance`); WhatsApp is the client's own bill with
 Meta, so only the admin's cap stops it.
 
 Reaching a WhatsApp cap stops template messages (campaigns, the agent, the
-Bandeja's "Plantilla" button); replies inside the 24 h window still go out,
-so customers aren't left unanswered. Reaching the AI cap stops the calls
+Bandeja's "Plantilla" button) and the replies Meta charges for; the free ones
+still go out (:func:`whatsapp_stopped`). Reaching the AI cap stops the calls
 to the AI provider (the agent, Instagram auto-replies, Help Center search
 falls back to plain text search). The worker tells the admins at 80 % and
 100 %, once per month and level, of an admin's cap and of the plan's.
@@ -43,6 +43,7 @@ from app.domains.billing.service import (
     credit_purchases,
     plan_usage_cap,
 )
+from app.domains.conversations.models import Conversation, Message
 from app.domains.usage.models import (
     KIND_AI,
     KIND_WHATSAPP,
@@ -232,7 +233,7 @@ async def credit_balance(
     return max(bought - used, Decimal(0))
 
 
-# ``limit_reached`` runs before every AI call and every template sent, and
+# ``limit_reached`` runs before every AI call and every WhatsApp message, and
 # costs 5 to 7 queries: each process keeps its answer for a minute. A cap,
 # a credit purchase or a change of plan forgets the account's answers at
 # once (in this process; the others catch up within the minute).
@@ -275,6 +276,57 @@ async def _limit_reached(session: AsyncSession, account_id: int, kind: str) -> b
     except Exception:
         log.exception("usage.limits.check_failed account_id=%s kind=%s", account_id, kind)
         return False
+
+
+async def whatsapp_stopped(
+    session: AsyncSession, conversation: Conversation, *, template: bool = False
+) -> bool:
+    """Whether the cap stops a message in this chat: a template, or a reply
+    Meta charges for. Never raises, like :func:`limit_reached`."""
+    if not await limit_reached(session, conversation.account_id, KIND_WHATSAPP):
+        return False
+    try:
+        return template or await _reply_is_charged(session, conversation)
+    except Exception:
+        log.exception("usage.limits.reply_check_failed conversation_id=%s", conversation.id)
+        return False
+
+
+async def _reply_is_charged(session: AsyncSession, conversation: Conversation) -> bool:
+    """Each number has 1,000 free replies a month; Meta prices the next ones
+    as ``regular``. With whoever wrote from an ad all are free: the one sent
+    within 24 h opens a window of up to 7 days (``free_entry_point``)."""
+    now = datetime.now(UTC)
+    latest = (
+        select(UsageRecord.pricing_type)
+        .where(
+            UsageRecord.account_id == conversation.account_id,
+            UsageRecord.kind == KIND_WHATSAPP,
+        )
+        .order_by(UsageRecord.occurred_at.desc())  # type: ignore[attr-defined]
+        .limit(1)
+    )
+    of_the_number = latest.where(
+        UsageRecord.inbox_id == conversation.inbox_id,
+        UsageRecord.category == "service",
+        UsageRecord.occurred_at >= _month_start(now)[1],
+    )
+    if (await session.exec(of_the_number)).first() != "regular":
+        return False
+    # shortcut: a chat keeps only its first ad, so the first reply to a later
+    # one counts as charged; keep that date too if it ever stops somebody.
+    from_ad = conversation.ad_captured_at if conversation.ad_source == "ad" else None
+    if from_ad is not None and from_ad > now - timedelta(days=1):
+        return False
+    of_the_chat = latest.join(
+        Message,
+        (Message.source_id == UsageRecord.source_id)  # type: ignore[arg-type]
+        & (Message.account_id == UsageRecord.account_id),
+    ).where(
+        Message.conversation_id == conversation.id,
+        UsageRecord.occurred_at > now - timedelta(days=7),
+    )
+    return (await session.exec(of_the_chat)).first() != "free_entry_point"
 
 
 async def ai_money_left(session: AsyncSession, account_id: int) -> Decimal | None:
@@ -520,4 +572,5 @@ __all__ = [
     "notify_limits",
     "set_limit",
     "whatsapp_month_spend",
+    "whatsapp_stopped",
 ]
