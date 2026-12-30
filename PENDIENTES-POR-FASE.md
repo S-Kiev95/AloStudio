@@ -1423,8 +1423,22 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     tiene.
   - **La ventana de Meta para conectar** corre como la versión 4, que no tiene
     fecha de retiro. `sessionInfoVersion` no molesta: Meta lo ignora. Desde el
-    2026-10-20 hay una versión 5; antes de pedirla, el panel tiene que leer
-    `messaging_account_ids`, que ahí reemplaza a `waba_id`.
+    2026-10-20 hay una versión 5, que manda `messaging_account_ids` en vez de
+    `waba_id`: el panel ya entiende los dos, pero no la pide.
+  - **Si la conexión queda a medias, el panel dice qué hacer (2026-12-30, en la
+    rama `fix/whatsapp-conexion-a-medias`; falta pasarla a develop y staging,
+    sin migración).** Al lado del botón y en los 7 idiomas
+    (`whatsapp-embedded-signup.tsx`):
+    - Si el cliente cierra la ventana con la X en la última pantalla, le pide
+      que la abra otra vez y toque «Finalizar». Si Meta termina sin mandar los
+      datos del número, también lo dice.
+    - Al cancelar ya no se ve el nombre interno del paso. Si Meta informa un
+      error, quedan para copiar los datos que pide su soporte (`error_code`,
+      `session_id` y `timestamp`).
+    - Escucha a Meta desde cualquier dirección de `facebook.com`, no solo `www`
+      y `web`; las parecidas se ignoran.
+    - Probado en local con la ventana de Meta simulada: Chromium, en escritorio
+      y teléfono, en claro y en oscuro. La ventana real no se abrió.
   - **Probado en local, con Meta simulado:** conectar un número, y el aviso en
     los 7 idiomas, en claro, en oscuro y en el teléfono.
   - **Comprobado en staging:** las preguntas del inicio y de `/precios` en los 7
@@ -1442,10 +1456,10 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   - **Falta:**
     - Ver la pantalla de Meta donde se carga el medio de pago (pide entrar con
       una cuenta).
-    - Si el cliente cierra la ventana de Meta con la X en la última pantalla, el
-      panel no dice nada: tiene que pedirle que la abra otra vez y termine.
     - Abrir la ventana desde `alostudio.sideradev.com`: la última conexión
-      anotada (2026-11-25) es de antes de ese dominio.
+      anotada (2026-11-25) es de antes de ese dominio. De paso, mirar cómo se
+      llama el último botón: el panel dice «Finalizar», y una página de Meta lo
+      muestra como «Continue to feature setup».
     - Sumar quién paga los mensajes a `ops/llm/casos_ayuda.json`.
     - En staging la ayuda gratis no contesta: Ajustes → Instalación apunta al
       modelo propio, apagado desde fines de noviembre. Para prenderla como en CTC
