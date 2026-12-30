@@ -28,9 +28,11 @@ export const settingsInboxes: Strings<typeof es> = {
   embedded: {
     sdkFailed: "Meta の SDK を読み込めませんでした。",
     connectFailed: "WhatsApp を接続できませんでした。",
-    cancelledAt: "接続をキャンセルしました（{step}）。",
     cancelled: "接続をキャンセルしました。",
+    unfinished: "あと1ステップ残っています。Metaの画面をもう一度開き、最後の画面で閉じずに「完了」をタップしてください。",
+    noNumber: "Metaから番号の情報が届きませんでした。Metaの画面をもう一度開いて番号を選び、最後の画面で「完了」をタップしてください。",
     metaFailed: "Meta との接続を完了できませんでした。",
+    supportData: "Metaのサポートに伝える情報",
     startFailed: "Meta との接続を開始できませんでした。",
     missingConfig: "設定 → インストールで未設定: {fields}",
     intro: "Meta から WhatsApp Business の番号を接続してください。受信箱は自動で準備されます。",

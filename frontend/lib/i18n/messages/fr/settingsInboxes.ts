@@ -28,9 +28,11 @@ export const settingsInboxes: Strings<typeof es> = {
   embedded: {
     sdkFailed: "Le SDK de Meta n'a pas pu être chargé.",
     connectFailed: "WhatsApp n'a pas pu être connecté.",
-    cancelledAt: "Vous avez annulé la connexion ({step}).",
     cancelled: "Vous avez annulé la connexion.",
+    unfinished: "Il manque une étape : rouvrez la fenêtre de Meta et, sur le dernier écran, touchez « Terminer » au lieu de la fermer.",
+    noNumber: "Meta n'a pas envoyé les données du numéro. Rouvrez sa fenêtre, choisissez le numéro et touchez « Terminer » sur le dernier écran.",
     metaFailed: "La connexion avec Meta n'a pas pu aboutir.",
+    supportData: "Données pour l'assistance de Meta",
     startFailed: "La connexion avec Meta n'a pas pu démarrer.",
     missingConfig: "À configurer dans Réglages → Installation : {fields}",
     intro: "Connectez votre numéro WhatsApp Business depuis Meta. La boîte est prête automatiquement.",
