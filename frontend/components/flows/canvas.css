@@ -1,0 +1,17 @@
+/* React Flow in the panel's colors: its variables, with ours. */
+.flow-canvas {
+  --xy-background-color: transparent;
+  --xy-background-pattern-dots-color: rgb(var(--border-strong-rgb) / 0.55);
+  --xy-edge-stroke: rgb(var(--border-strong-rgb));
+  --xy-edge-stroke-width: 2;
+  --xy-edge-stroke-selected: rgb(var(--neon-core-rgb));
+  --xy-connectionline-stroke: rgb(var(--neon-core-rgb));
+  --xy-connectionline-stroke-width: 2;
+  --xy-attribution-background-color: transparent;
+  --xy-selection-background-color: rgb(var(--neon-core-rgb) / 0.08);
+  --xy-selection-border: 1px dashed rgb(var(--neon-core-rgb) / 0.6);
+}
+
+.flow-canvas .react-flow__attribution a {
+  color: rgb(var(--fg-muted-rgb));
+}
