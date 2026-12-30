@@ -1,8 +1,8 @@
 """F9 · Vectores de OpenAI para el experimento EmbeddingGemma.
 
-Usa el mismo camino que producción (``app.core.llm.embed_text`` y
-``generate_search_terms``), así que la clave sale del ``.env`` del servidor y
-nunca pasa por la terminal. Solo hace llamadas HTTP: no escribe en la base.
+Usa el mismo camino que producción (``app.core.llm.embed_text``), así que la
+clave sale del ``.env`` del servidor y nunca pasa por la terminal. Solo hace
+llamadas HTTP: no escribe en la base.
 
 Correr desde la raíz del repo del servidor (para que lea ``.env``):
 
@@ -11,6 +11,10 @@ Correr desde la raíz del repo del servidor (para que lea ``.env``):
 
 Salida: ``{"vectors": {texto: [1536 floats]}, "terms": {articulo: [...]}}``.
 Si la salida ya existe, reusa lo calculado (no paga dos veces).
+
+``terms`` son las palabras que gpt-4o generaba por artículo hasta diciembre de
+2026. Ya no se generan: se usan las del ``openai.json`` de la corrida original,
+y sin ellas ``embeddinggemma_evaluar.py`` saltea esas filas.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ import json
 import sys
 from pathlib import Path
 
-from app.core.llm import embed_text, generate_search_terms
+from app.core.llm import embed_text
 
 
 async def main(datos_path: str, out_path: str) -> None:
@@ -31,14 +35,6 @@ async def main(datos_path: str, out_path: str) -> None:
         if out.exists()
         else {"vectors": {}, "terms": {}}
     )
-
-    # Términos de búsqueda por artículo, como hace reindex_article.
-    for art in datos["articles"]:
-        if art["id"] not in cache["terms"]:
-            cache["terms"][art["id"]] = await generate_search_terms(
-                title=art["title"], description=None, content=art["content"]
-            )
-            print(f"terminos {art['id']}: {len(cache['terms'][art['id']])}")
 
     texts: list[str] = []
     texts += [t["text"] for t in datos["triggers"]]

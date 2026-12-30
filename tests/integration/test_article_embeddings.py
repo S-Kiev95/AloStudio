@@ -1,18 +1,13 @@
-"""Integration tests for Help-Center embedding search.
+"""Integration tests for the Help-Center search by meaning.
 
-Covers the Captain-style port:
-
-  * ``reindex_article`` — gpt-4o term expansion + per-term embeddings,
-    replacing any prior rows (OpenAI mocked via respx).
-  * ``vector_search`` — cosine nearest-neighbour over stored embeddings.
-  * the public ``/hc/<slug>/articles?query=`` route: semantic when the
+  * ``reindex_article`` — a vector per section of the article, replacing any
+    prior rows (OpenAI mocked via respx).
+  * ``vector_search`` — the articles with the closest section, over stored
+    vectors.
+  * the public ``/hc/<slug>/articles?query=`` route: by meaning when the
     key is set, ILIKE fallback when it isn't (or when OpenAI errors).
 
 OpenAI HTTP is always mocked; the pgvector round-trip is real.
-
-Anchors:
-  reference/chatwoot/enterprise/app/models/enterprise/concerns/article.rb
-  reference/chatwoot/enterprise/app/services/captain/llm/embedding_service.rb
 """
 
 from __future__ import annotations
@@ -31,6 +26,9 @@ from app.core.db import get_session
 from app.core.llm import EMBEDDING_DIM
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.portals.embeddings import (
+    _MAX_SECTIONS,
+    _SECTION_CHARS,
+    _sections,
     enqueue_reindex_portal,
     reindex_article,
     vector_search,
@@ -39,16 +37,16 @@ from app.domains.portals.models import (
     ARTICLE_STATUS_PUBLISHED,
     Article,
     ArticleEmbedding,
+    Category,
     Portal,
 )
-from app.domains.portals.service import create_article
+from app.domains.portals.service import create_article, update_article
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.main import app
 
 pytestmark = pytest.mark.integration
 
 _EMBED_URL = "https://api.openai.com/v1/embeddings"
-_CHAT_URL = "https://api.openai.com/v1/chat/completions"
 
 
 # ---------------------------------------------------------------------------
@@ -70,24 +68,9 @@ def _vector_for(text: str) -> list[float]:
 
 
 def _embed_side_effect(request: httpx.Request) -> httpx.Response:
-    body = json.loads(request.content)
+    texts = json.loads(request.content)["input"]
     return httpx.Response(
-        200, json={"data": [{"embedding": _vector_for(str(body.get("input", "")))}]}
-    )
-
-
-def _chat_side_effect(request: httpx.Request) -> httpx.Response:
-    body = json.loads(request.content)
-    user = str(body["messages"][1]["content"]).lower()
-    if "cat" in user or "gato" in user:
-        terms = ["cat care", "feline health"]
-    elif "dog" in user or "perro" in user:
-        terms = ["dog training"]
-    else:
-        terms = ["general help"]
-    content = json.dumps({"search_terms": terms})
-    return httpx.Response(
-        200, json={"choices": [{"message": {"content": content}}]}
+        200, json={"data": [{"embedding": _vector_for(text)} for text in texts]}
     )
 
 
@@ -210,31 +193,66 @@ async def _embeddings_for(db_session, article_id) -> list[ArticleEmbedding]:
 # reindex_article
 # ---------------------------------------------------------------------------
 @respx.mock
-async def test_reindex_creates_one_embedding_per_term(
+async def test_reindex_stores_one_vector_per_section(
     db_session, enable_embeddings
 ):
-    respx.post(_CHAT_URL).mock(side_effect=_chat_side_effect)
-    respx.post(_EMBED_URL).mock(side_effect=_embed_side_effect)
+    # The only OpenAI call: any other one fails the test.
+    route = respx.post(_EMBED_URL).mock(side_effect=_embed_side_effect)
     owner = await _seed_account(db_session, "-rc")
     portal = await _seed_portal(db_session, owner, "-rc")
     art = await _seed_article(
-        db_session, owner, portal, title="Cats", content="all about cats",
-        slug="cats-rc",
+        db_session, owner, portal, title="Pets",
+        content="Welcome.\n\n## Cats\n\nThey sleep.\n\n## Dogs\n\nThey bark.",
+        slug="pets-rc",
     )
+    art.description = "Living with animals"
 
-    written = await reindex_article(db_session, article_id=art.id)
-    assert written == 2  # gpt-4o returned two cat terms
+    assert await reindex_article(db_session, article_id=art.id) == 3
 
-    rows = await _embeddings_for(db_session, art.id)
-    assert {r.term for r in rows} == {"cat care", "feline health"}
-    assert all(r.embedding is not None for r in rows)
+    rows = {r.term: r for r in await _embeddings_for(db_session, art.id)}
+    assert set(rows) == {
+        "Pets\n\nLiving with animals\n\nWelcome.",
+        "Pets\n\n## Cats\n\nThey sleep.",
+        "Pets\n\n## Dogs\n\nThey bark.",
+    }
+    # Each vector sits next to the text it stands for.
+    assert list(rows["Pets\n\n## Dogs\n\nThey bark."].embedding) == _unit(1)
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_reindex_indexes_the_title_of_an_article_without_text(
+    db_session, enable_embeddings
+):
+    respx.post(_EMBED_URL).mock(side_effect=_embed_side_effect)
+    owner = await _seed_account(db_session, "-rt")
+    portal = await _seed_portal(db_session, owner, "-rt")
+    art = await _seed_article(
+        db_session, owner, portal, title="Cats", content=None, slug="cats-rt"
+    )
+    assert await reindex_article(db_session, article_id=art.id) == 1
+    assert [r.term for r in await _embeddings_for(db_session, art.id)] == ["Cats"]
+
+
+@respx.mock
+async def test_reindex_bounds_what_a_huge_article_sends(
+    db_session, enable_embeddings
+):
+    # An image pasted as text, say: one endless line.
+    respx.post(_EMBED_URL).mock(side_effect=_embed_side_effect)
+    owner = await _seed_account(db_session, "-rh")
+    portal = await _seed_portal(db_session, owner, "-rh")
+    art = await _seed_article(
+        db_session, owner, portal, title="Cats", content="x" * 1_000_000,
+        slug="cats-rh",
+    )
+    assert await reindex_article(db_session, article_id=art.id) == _MAX_SECTIONS
 
 
 @respx.mock
 async def test_reindex_replaces_previous_embeddings(
     db_session, enable_embeddings
 ):
-    respx.post(_CHAT_URL).mock(side_effect=_chat_side_effect)
     respx.post(_EMBED_URL).mock(side_effect=_embed_side_effect)
     owner = await _seed_account(db_session, "-rr")
     portal = await _seed_portal(db_session, owner, "-rr")
@@ -247,7 +265,42 @@ async def test_reindex_replaces_previous_embeddings(
     await reindex_article(db_session, article_id=art.id)
 
     rows = await _embeddings_for(db_session, art.id)
-    assert {r.term for r in rows} == {"dog training"}  # stale one gone
+    assert [r.term for r in rows] == ["Dogs\n\nabout dogs"]  # stale one gone
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(500),
+        httpx.Response(200, json={"data": []}),  # fewer vectors than texts
+    ],
+)
+@respx.mock
+async def test_reindex_keeps_the_old_rows_when_openai_fails(
+    db_session, enable_embeddings, response
+):
+    respx.post(_EMBED_URL).mock(return_value=response)
+    owner = await _seed_account(db_session, "-rk")
+    portal = await _seed_portal(db_session, owner, "-rk")
+    art = await _seed_article(
+        db_session, owner, portal, title="Dogs", content="about dogs",
+        slug="dogs-rk", embed_dim=1,
+    )
+    assert await reindex_article(db_session, article_id=art.id) == 0
+    assert [r.term for r in await _embeddings_for(db_session, art.id)] == ["Dogs"]
+
+
+def test_sections_lose_no_text_and_never_get_too_long():
+    long_line = "palabra " * 200
+    body = f"Intro\n\n# Uno\n{long_line}\n## Dos\n" + "- un paso\n" * 120
+    sections = _sections(body)
+    assert "".join("".join(sections).split()) == "".join(body.split())
+    assert max(len(s) for s in sections) <= _SECTION_CHARS
+    assert sections[0] == "Intro"
+    assert [s.splitlines()[0] for s in sections if s.startswith("#")] == ["# Uno", "## Dos"]
+    # Paragraphs that fit together stay together.
+    assert _sections("Uno.\n\nDos.") == ["Uno.\n\nDos."]
+    assert _sections(" \n ") == []
 
 
 async def test_reindex_noop_when_disabled(db_session, disable_embeddings):
@@ -284,6 +337,31 @@ async def test_create_article_enqueues_reindex(
     assert calls == [art.id]
 
 
+async def test_update_article_reindexes_only_when_its_text_changes(
+    db_session, monkeypatch, enable_embeddings
+):
+    calls: list[int] = []
+
+    async def _spy(article_id: int) -> None:
+        calls.append(article_id)
+
+    monkeypatch.setattr(
+        "app.domains.portals.service.enqueue_reindex_article", _spy
+    )
+    owner = await _seed_account(db_session, "-upd")
+    portal = await _seed_portal(db_session, owner, "-upd")
+    art = await _seed_article(
+        db_session, owner, portal, title="Cats", content="c", slug="cats-upd"
+    )
+    await update_article(
+        db_session, article=art, payload={"status": "archived", "position": 3}
+    )
+    assert calls == []
+    for field in ("title", "description", "content"):
+        await update_article(db_session, article=art, payload={field: "nuevo"})
+    assert calls == [art.id] * 3
+
+
 # ---------------------------------------------------------------------------
 # vector_search
 # ---------------------------------------------------------------------------
@@ -304,8 +382,8 @@ async def test_vector_search_ranks_nearest_first(db_session, enable_embeddings):
     hits = await vector_search(
         db_session, portal_id=portal.id, query="kitten care"
     )
-    # Both are neighbours (no distance threshold, mirroring Chatwoot); the
-    # cat article must rank first for a cat query.
+    # There is no distance threshold, so both come back; the cat article
+    # must rank first for a cat query.
     assert hits[0].id == cat.id
     assert dog.id in [a.id for a in hits]
 
@@ -325,6 +403,78 @@ async def test_vector_search_scopes_to_portal(db_session, enable_embeddings):
         db_session, portal_id=portal_a.id, query="kitten"
     )
     assert hits == []
+
+
+@respx.mock
+async def test_vector_search_a_long_article_does_not_push_out_the_others(
+    db_session, enable_embeddings
+):
+    respx.post(_EMBED_URL).mock(side_effect=_embed_side_effect)
+    owner = await _seed_account(db_session, "-vl")
+    portal = await _seed_portal(db_session, owner, "-vl")
+    cat = await _seed_article(
+        db_session, owner, portal, title="Cats", content="c", slug="cats-vl"
+    )
+    for n in range(120):
+        db_session.add(
+            ArticleEmbedding(article_id=cat.id, term=f"part {n}", embedding=_unit(0))
+        )
+    dog = await _seed_article(
+        db_session, owner, portal, title="Dogs", content="d", slug="dogs-vl",
+        embed_dim=1,
+    )
+    hits = await vector_search(db_session, portal_id=portal.id, query="kitten")
+    assert [a.id for a in hits] == [cat.id, dog.id]
+    assert len(await vector_search(db_session, portal_id=portal.id, query="kitten", limit=1)) == 1
+
+
+@respx.mock
+async def test_vector_search_honours_locale_category_and_status(
+    db_session, enable_embeddings
+):
+    respx.post(_EMBED_URL).mock(side_effect=_embed_side_effect)
+    owner = await _seed_account(db_session, "-vf")
+    portal = await _seed_portal(db_session, owner, "-vf")
+    category = Category(
+        account_id=owner.account.id, portal_id=portal.id, name="Care", slug="care"
+    )
+    db_session.add(category)
+    await db_session.flush()
+    arts = {}
+    for name in ("plain", "spanish", "categorised", "draft"):
+        arts[name] = await _seed_article(
+            db_session, owner, portal, title=name, content="cat",
+            slug=f"{name}-vf", embed_dim=0,
+        )
+    arts["spanish"].locale = "es"
+    arts["categorised"].category_id = category.id
+    arts["draft"].status = 0
+    await db_session.flush()
+
+    async def names(**filters) -> set[str]:
+        hits = await vector_search(
+            db_session, portal_id=portal.id, query="kitten", **filters
+        )
+        return {a.title for a in hits}
+
+    assert await names() == {"plain", "spanish", "categorised"}
+    assert await names(locale="es") == {"spanish"}
+    assert await names(category_slug="care") == {"categorised"}
+    assert await names(category_slug="care", locale="es") == set()
+    assert await names(status=0) == {"draft"}
+
+
+async def test_vector_search_without_indexed_articles_calls_nobody(
+    db_session, enable_embeddings
+):
+    owner = await _seed_account(db_session, "-vn")
+    portal = await _seed_portal(db_session, owner, "-vn")
+    await _seed_article(
+        db_session, owner, portal, title="Cats", content="c", slug="cats-vn"
+    )
+    # No respx: asking OpenAI for the query's vector would raise.
+    with respx.mock:
+        assert await vector_search(db_session, portal_id=portal.id, query="kitten") == []
 
 
 # ---------------------------------------------------------------------------

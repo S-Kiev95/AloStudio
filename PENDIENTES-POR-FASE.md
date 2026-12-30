@@ -2233,6 +2233,21 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
   fastapi 0.162.2, opentelemetry-api 1.45.2, pydantic 2.14.3,
   sentence-transformers 6.2.0, transformers 5.22.2, uvicorn 0.54.0.
   `app/embeddings_service/requirements.txt` ahora limita fastapi a <0.163.
+- **La búsqueda del Centro de ayuda con OpenAI, por secciones (2026-12-30):**
+  al guardar un artículo ya no se generan palabras con gpt-4o; se guarda un
+  vector por cada sección. El artículo correcto sale primero el 86 % de las
+  veces (antes, el 81 %), con la mejora en los artículos largos, y guardar
+  cuesta unas 500 veces menos (`docs/experimentos/busqueda-articulos.md`).
+  - **No hay nada que reindexar:** staging no tiene ningún portal (visto el
+    2026-12-30) y CTC no tiene clave de OpenAI. Donde haya artículos indexados
+    de antes, se rehacen con «Reindexar búsqueda»; mientras tanto siguen
+    sirviendo.
+  - **Falta medir el modelo local**, con el que leen CTC y las cuentas de staging
+    que se pasaron en noviembre: sigue con un solo vector por artículo y puede
+    fallar en los largos.
+  - **El agente de IA** busca siempre en los vectores de OpenAI, aunque la cuenta
+    lea con el modelo local, y de cada artículo lee solo los primeros 1.500
+    caracteres.
 
 ## F10. Jev y Laya
 

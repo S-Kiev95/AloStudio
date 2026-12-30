@@ -28,8 +28,10 @@ calcula EmbeddingGemma 2, un modelo gratis que corre en el servidor.
   - **Los valores de OpenAI no se convierten:** las reglas con un umbral
     propio se revisan una por una con el dueño antes de pasar la cuenta.
   - Editar el umbral de un modelo no toca el del otro.
-- **Centro de ayuda:** el modelo local indexa el artículo entero (título y
-  texto), sin la llamada a gpt-4o que generaba los términos.
+- **Centro de ayuda:** el modelo local guarda un vector del artículo entero
+  (título y texto). El de OpenAI guarda uno por cada sección del artículo;
+  hasta diciembre de 2026 guardaba uno por cada palabra de búsqueda que
+  generaba gpt-4o (`docs/experimentos/busqueda-articulos.md`).
 - **Modo sombra** (`EMBEDDING_SHADOW=true`): además del modelo que
   responde, corre el otro y registra si habrían coincidido. Nunca cambia lo
   que se publica.
@@ -132,6 +134,18 @@ de pasar la cuenta.
 **Orden:** develop, después la cuenta de pruebas de CTC y por último CTC.
 CTC solo cuando lo pida el dueño.
 
+## Reindexar el Centro de ayuda
+
+Cada artículo se indexa al guardarlo. Para rehacer todos los de un portal, un
+administrador entra a Centro de ayuda → el portal → «Reindexar búsqueda»: el
+worker rehace, artículo por artículo, los vectores de los modelos que estén
+configurados.
+
+Hace falta una vez en cada portal que ya tenía vectores de OpenAI cuando se
+pasó a guardarlos por sección. No es urgente: hasta que se rehacen, la búsqueda
+sigue andando con los viejos. Donde no hay clave de OpenAI no hay nada que
+rehacer.
+
 ## Cierre (más adelante, aparte)
 
 Con todas las cuentas en Gemma y unas semanas sin volver atrás:
@@ -139,5 +153,5 @@ Con todas las cuentas en Gemma y unas semanas sin volver atrás:
 1. dejar de escribir en OpenAI (sacar la clave o dejar de llamar a
    `embed_text` al guardar);
 2. en otra migración, borrar las columnas `vector(1536)` y las filas de
-   términos de gpt-4o;
+   `article_embeddings` con `model = 'openai'`;
 3. agregar un índice HNSW sobre `embedding_gemma` si el volumen lo pide.
