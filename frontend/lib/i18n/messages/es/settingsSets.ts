@@ -9,4 +9,5 @@ export const settingsSets = {
   noChannels: "Sin canales",
   edit: "Editar set",
   delete: "Borrar set",
+  deleteConfirm: "¿Borrar el set \"{name}\"?",
 };

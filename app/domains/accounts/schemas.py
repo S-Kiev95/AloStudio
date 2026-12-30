@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, EmailStr, Field
 
+from app.core.security import NewPassword
+from app.domains.billing.schemas import PlanSlug
+
 
 class AccountCreateRequest(BaseModel):
     """Body accepted by ``POST /api/v1/accounts``.
@@ -21,10 +24,13 @@ class AccountCreateRequest(BaseModel):
     account_name: str | None = Field(default=None, max_length=255)
     user_full_name: str | None = Field(default=None, max_length=255)
     email: EmailStr
-    password: str | None = Field(default=None, min_length=8, max_length=72)
+    password: NewPassword | None = None
     locale: str | None = None
     domain: str | None = None
     support_email: str | None = None
+    # The plan picked on the landing page: the confirmation link carries it,
+    # to go on to its payment. It grants nothing.
+    plan: PlanSlug | None = None
     # h_captcha_client_response: Chatwoot's captcha — accepted but not
     # validated in Phase 1 (no captcha service in local dev). Field kept
     # so the request schema matches the one Chatwoot exposes, avoiding

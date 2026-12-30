@@ -32,6 +32,7 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
+from app.domains.conversations.service import wait_for_pending_sends
 from app.domains.inboxes.models import WHATSAPP_PROVIDER_CLOUD, InboxMember
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.users.models import ACCOUNT_USER_ROLE_AGENT, AccountUser
@@ -1178,6 +1179,27 @@ async def test_a_plan_without_calls_turns_the_call_down(db_session, seeded, monk
         get_settings.cache_clear()
 
 
+@respx.mock
+async def test_a_blocked_contacts_call_is_turned_down(db_session, seeded, broadcasts):
+    await _ring(db_session, seeded, "wacid.BEFORE")
+    contact = (
+        await db_session.exec(select(Contact).where(Contact.account_id == seeded["account"].id))
+    ).one()
+    contact.blocked = True
+    db_session.add(contact)
+    await db_session.flush()
+    broadcasts.sent.clear()
+    meta = _mock_meta_calls()
+
+    await process_cloud_webhook(
+        db_session, channel=seeded["channel"], inbox=seeded["inbox"], payload=_connect("wacid.BLOCKED")
+    )
+
+    assert await calls_service.by_provider_id(db_session, "wacid.BLOCKED") is None
+    assert json.loads(meta.calls.last.request.content)["action"] == "reject"
+    assert broadcasts.sent == []
+
+
 # ---------------------------------------------------------------------------
 # Several calls at once
 # ---------------------------------------------------------------------------
@@ -1282,6 +1304,8 @@ async def test_a_missed_call_says_we_call_back_and_goes_to_the_owner(db_session,
     await process_cloud_webhook(
         db_session, channel=seeded["channel"], inbox=inbox, payload=_terminate("wacid.A")
     )
+    await db_session.commit()
+    await wait_for_pending_sends(db_session)
 
     replies = await _replies(db_session, conversation.id)
     assert [m.content for m in replies] == [t(DEFAULT_LOCALE, "calls.missed.reply")]
@@ -1381,8 +1405,8 @@ def _summary_reply(content: str) -> httpx.Response:
     )
 
 
-async def _transcribed(db_session, seeded) -> Call:
-    call = await _ring(db_session, seeded)
+async def _transcribed(db_session, seeded, call_id: str = "wacid.ABC") -> Call:
+    call = await _ring(db_session, seeded, call_id)
     await calls_service.save_transcript(
         db_session,
         call=call,
@@ -1469,3 +1493,38 @@ async def test_the_spend_cap_stops_the_summary(db_session, seeded, monkeypatch):
         assert not route.called
     await db_session.refresh(call)
     assert call.summary_attempts == 0, "waiting for the cap does not use up tries"
+
+
+async def test_calls_that_cannot_be_summarized_do_not_hold_the_rest(
+    db_session, seeded, monkeypatch
+):
+    from app.core.config import get_settings
+    from app.domains.calls import summary
+    from app.domains.usage.limits import set_limit
+    from app.domains.usage.models import KIND_AI
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "openai_api_key", "sk-test")
+    monkeypatch.setattr(settings, "ai_call_summary_enabled", True)
+    monkeypatch.setattr(summary, "PER_TICK", 1)
+    # The oldest is of another company, at its AI cap; in the next nobody spoke.
+    capped = await _transcribed(db_session, seeded)
+    capped.account_id = (
+        await db_session.exec(
+            select(AccountUser.account_id).where(
+                AccountUser.user_id == seeded["agent"].id,
+                AccountUser.account_id != seeded["account"].id,
+            )
+        )
+    ).one()
+    await set_limit(db_session, capped.account_id, KIND_AI, 0)
+    silent = await _ring(db_session, seeded, "wacid.TWO")
+    silent.transcript = []
+    db_session.add_all([capped, silent])
+    call = await _transcribed(db_session, seeded, "wacid.THREE")
+
+    with respx.mock(assert_all_called=False) as mock:
+        mock.post(_OPENAI).mock(return_value=_summary_reply("- Quiere inglés."))
+        assert await summary.summarize_pending(db_session) == 1
+    await db_session.refresh(call)
+    assert call.summary == "- Quiere inglés."

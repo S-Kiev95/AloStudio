@@ -312,6 +312,7 @@ export const conversations: Strings<typeof es> = {
     contact: "연락처",
     edited: "수정됨",
     scheduled: "예약 전송",
+    flow: "플로우: {name}",
     unsupported: "이 메시지는 여기에서 표시할 수 없습니다.",
     storyReply: "회원님의 스토리에 답장했습니다",
     storyReplyGone: "더 이상 볼 수 없는 스토리에 답장했습니다",

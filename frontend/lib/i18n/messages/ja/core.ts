@@ -96,7 +96,6 @@ export const core: Strings<typeof es> = {
   validation: {
     emailInvalid: "メールアドレスが正しくありません",
     passwordRequired: "パスワードを入力してください",
-    passwordMin: "6 文字以上で入力してください",
     confirmPassword: "パスワードを確認してください",
     passwordsDontMatch: "パスワードが一致しません",
   },
@@ -115,7 +114,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "パスワードの再設定",
       subtitle: "再設定用のリンクをお送りします。",
-      sent: "メールアドレスが登録されていれば、数分以内に手順が届きます。",
+      sent: "{email} の受信トレイをご確認ください。数分たってもメールが見当たらない場合は、迷惑メールフォルダーを確認するか、登録したメールアドレスかどうかをお確かめください。",
       submit: "リンクを送信",
       backToLogin: "ログインに戻る",
     },
@@ -137,6 +136,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "ログインへ",
     },
     signup: {
+      changePlan: "変更",
+      planNext: "メールアドレスの確認後、このプランのお支払いに進みます。",
       title: "アカウント作成",
       subtitle: "AloStudio のアカウントを作成します。",
       closed: "このインストールでは登録を受け付けていません。",
@@ -229,7 +230,15 @@ export const core: Strings<typeof es> = {
     name: "名前",
     nameRequired: "名前を入力してください。",
     displayName: "表示名",
-    emailChangeNote: "メールアドレスを変更すると、新しいアドレスの確認が必要です。",
+    changeEmail: "メールアドレスを変更",
+    newEmail: "新しいメールアドレス",
+    emailChangeNote: "ご本人のアドレスか確認するため、そのアドレスにコードを送信します。",
+    sendCode: "コードを送信",
+    emailCode: "6 桁のコード",
+    emailCodeSent:
+      "{email} に送信したコードを入力してください。有効期限は 10 分です。見つからない場合は迷惑メールをご確認ください。",
+    emailChanged:
+      "完了しました。今後はこのメールアドレスでログインします。ほかの端末では再度ログインが必要です。",
     phone: "電話番号",
     jobTitle: "役職",
     jobTitlePlaceholder: "例: カスタマーサポート",

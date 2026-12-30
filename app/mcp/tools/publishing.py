@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from tempfile import SpooledTemporaryFile
 from typing import Annotated, Any
 
 import httpx
+from fastapi import UploadFile
 from fastmcp import FastMCP
 from pydantic import Field
+from starlette.datastructures import Headers
 
 from app.core.errors import ChatwootHTTPException
 from app.core.outbound import guarded_client
@@ -23,6 +26,7 @@ from app.domains.publishing.presenters import (
     present_sets,
     present_signature,
 )
+from app.domains.uploads.service import MAX_UPLOAD_BYTES
 from app.mcp.context import current_mcp_context
 from app.mcp.permissions import requires
 from app.mcp.scopes import (
@@ -51,10 +55,9 @@ def _parse_datetime(raw: str | None, field: str) -> datetime | None:
         raise ValueError(f"{field} must be an ISO 8601 datetime") from exc
 
 
-async def _download(url: str) -> tuple[bytes, str | None]:
-    """Fetch a public file, refusing private addresses (outbound guard) and
-    anything over the media library's largest size."""
-    limit = media_svc.MAX_UPLOAD_BYTES
+async def _download(url: str, filename: str | None) -> UploadFile:
+    """Fetch a public file to disk, refusing private addresses (outbound
+    guard) and anything over the media library's largest size."""
     try:
         async with (
             guarded_client(timeout=30.0, follow_redirects=True) as client,
@@ -62,17 +65,21 @@ async def _download(url: str) -> tuple[bytes, str | None]:
         ):
             if resp.status_code >= 400:
                 raise ValueError(f"could not download the file (HTTP {resp.status_code})")
-            chunks: list[bytes] = []
-            size = 0
+            content_type = (resp.headers.get("content-type") or "").split(";", 1)[0]
+            file = UploadFile(
+                SpooledTemporaryFile(max_size=1024 * 1024),  # noqa: SIM115 (the UploadFile's)
+                size=0,
+                filename=filename,
+                headers=Headers({"content-type": content_type}),
+            )
             async for chunk in resp.aiter_bytes():
-                size += len(chunk)
-                if size > limit:
+                await file.write(chunk)
+                if (file.size or 0) > MAX_UPLOAD_BYTES:
                     raise ValueError("the file is too big for the media library")
-                chunks.append(chunk)
-            content_type = resp.headers.get("content-type")
     except httpx.HTTPError as exc:
         raise ValueError(f"could not download the file: {exc}") from exc
-    return b"".join(chunks), (content_type or "").split(";", 1)[0] or None
+    await file.seek(0)
+    return file
 
 
 def register(mcp: FastMCP) -> None:
@@ -259,7 +266,8 @@ def register(mcp: FastMCP) -> None:
         if scheduled_for is not None:
             payload["scheduled_for"] = _parse_datetime(scheduled_for, "scheduled_for")
         if channel_ids is not None:
-            payload["targets"] = [{"channel_id": cid, "settings": {}} for cid in channel_ids]
+            # Without settings: the channels that stay keep theirs.
+            payload["targets"] = [{"channel_id": cid} for cid in channel_ids]
         if not payload:
             raise ValueError("nothing to update")
         updated = await svc.update_publication(
@@ -292,16 +300,11 @@ def register(mcp: FastMCP) -> None:
         url = (url or "").strip()
         if not url.startswith("https://"):
             raise ValueError("url must be a public https address")
-        data, content_type = await _download(url)
+        file = await _download(url, filename or url.rsplit("/", 1)[-1].split("?", 1)[0] or None)
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         asset = await media_svc.upload_asset(
-            ctx.session,
-            account_id=ctx.account.id,
-            filename=filename or url.rsplit("/", 1)[-1].split("?", 1)[0] or None,
-            content_type=content_type,
-            data=data,
-            uploaded_by_id=ctx.user.id,
+            ctx.session, account_id=ctx.account.id, file=file, uploaded_by_id=ctx.user.id
         )
         return present_asset(asset)
 

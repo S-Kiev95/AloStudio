@@ -38,8 +38,8 @@ from app.core.auth.devise_token_auth import (
 )
 from app.core.db import get_session
 from app.core.deps import current_user
-from app.core.errors import ChatwootHTTPException
-from app.core.security import verify_password
+from app.core.errors import ChatwootHTTPException, too_many_requests
+from app.core.security import NewPassword, verify_password
 from app.domains.auth.confirmation import (
     ConfirmationError,
     consume_confirmation_token,
@@ -49,6 +49,7 @@ from app.domains.auth.password_reset import (
     consume_password_reset,
     request_password_reset,
 )
+from app.domains.billing.schemas import PlanSlug
 from app.domains.users.models import AccessToken, AccountUser, User
 from app.domains.users.presenters import present_auth_response
 
@@ -210,22 +211,33 @@ class PasswordResetApply(BaseModel):
     """Body of ``PUT /auth/password`` — consume the reset token."""
 
     reset_password_token: str
-    password: str
+    password: NewPassword
     password_confirmation: str | None = None
+
+
+async def _count_mail(kind: str, email: str, request: Request) -> None:
+    """One more of these mails for ``email``; 429 when they are too many."""
+    if not await throttle.allow_account_mail(
+        kind, email.strip().lower(), throttle.client_address(request)
+    ):
+        raise too_many_requests()
 
 
 @router.post("/password", status_code=status.HTTP_200_OK)
 async def request_password_reset_endpoint(
     payload: PasswordResetRequest,
+    request: Request,
     session: AsyncSession = Depends(get_session),
 ) -> dict:
-    """``POST /auth/password`` — always 200, no enumeration.
+    """``POST /auth/password`` — the same answer with or without an account,
+    no enumeration.
 
     Ports ``DeviseOverrides::PasswordsController#create``. Chatwoot
     responds with ``I18n.t('messages.reset_password')`` which resolves
     (en locale) to *"You will receive an email with instructions on how to
     reset your password in a few minutes."*.
     """
+    await _count_mail("reset", payload.email, request)
     await request_password_reset(session, payload.email)
     # String is ``I18n.t('messages.reset_password')`` from
     # ``reference/chatwoot/config/locales/en.yml`` line 44 — kept
@@ -314,6 +326,8 @@ class ResendConfirmationRequest(BaseModel):
     """Body of ``POST /resend_confirmation`` — request a new confirmation email."""
 
     email: EmailStr
+    # The one picked on the landing page, for the new link to carry it too.
+    plan: PlanSlug | None = None
 
 
 @router.post("/confirmation", status_code=status.HTTP_200_OK)
@@ -397,16 +411,19 @@ async def apply_confirmation_endpoint(
 )
 async def resend_confirmation_endpoint(
     payload: ResendConfirmationRequest,
+    request: Request,
     session: AsyncSession = Depends(get_session),
 ) -> Response:
-    """``POST /resend_confirmation`` — always 204, no enumeration.
+    """``POST /resend_confirmation`` — 204 with or without an account, no
+    enumeration.
 
     Ports ``Auth::ResendConfirmationsController#create``. The Ruby
     controller gates on hCaptcha before the email lookup; we defer the
     captcha wiring to a later phase and keep the same 204-regardless
     contract so clients don't have to branch.
     """
-    await request_confirmation_resend(session, payload.email)
+    await _count_mail("confirmation", payload.email, request)
+    await request_confirmation_resend(session, payload.email, plan=payload.plan)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

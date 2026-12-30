@@ -172,7 +172,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     OPENAI_AGENT_MODEL: {
       title: "Agent model",
-      description: "The OpenAI model the chat agent uses, for example gpt-5.4-mini (fast and cheap) or gpt-5.5 (more capable).",
+      description: "The OpenAI model the chat agent uses, for example gpt-6-luna (the cheapest), gpt-5.4-mini or gpt-5.5 (more capable).",
     },
     LOCAL_LLM_URL: {
       title: "Free AI: address",
@@ -180,7 +180,7 @@ export const settingsInstall: Strings<typeof es> = {
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "AI writing help",
-      description: "Adds an AI button to the message box that improves, corrects, changes the tone of, shortens or translates what the operator writes, and summarizes the conversation. It uses the agent's key and model; the spending shows in each account's Costs.",
+      description: "Adds an AI button to the message box that improves, corrects, changes the tone of, shortens or translates what the operator writes, and summarizes the conversation. It uses the agent's key and model; the spending shows in each account's Costs. If the installation has plans, only the accounts whose plan includes it see it.",
     },
   },
 };

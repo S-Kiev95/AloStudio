@@ -307,6 +307,58 @@ describe("PublicationEditorDialog — armado del cuerpo, reglas y 422", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("al editar conserva, a la vista, la red que hay que volver a conectar", async () => {
+    let sentBody: PublicationIn | null = null;
+    server.use(
+      http.patch("*/api/v1/accounts/1/publications/700", async ({ request }) => {
+        sentBody = (await request.json()) as PublicationIn;
+        return HttpResponse.json(stubCreatedPublication(sentBody));
+      }),
+    );
+    const target = (id: number, channel: Channel) => ({
+      id,
+      channel,
+      settings: {},
+      content_override: null,
+      state: "pending" as const,
+      attempts: 0,
+      error_code: null,
+      error_message: null,
+      external_id: null,
+      permalink: null,
+      published_at: null,
+      metrics: null,
+      metrics_error: null,
+      metrics_updated_at: null,
+    });
+    renderEditor({
+      initial: {
+        ...stubCreatedPublication({
+          content: "Texto con un error",
+          scheduled_for: new Date(Date.now() + 86_400_000).toISOString(),
+          targets: [],
+        } as unknown as PublicationIn),
+        targets: [target(1, THREADS_CHANNEL), target(2, RECONNECT_CHANNEL)],
+      } as unknown as Publication,
+    });
+
+    const chip = screen.getByRole("button", { name: /AloStudio FB/ });
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+    expect(chip).toHaveTextContent("Requiere reconexión");
+
+    fireEvent.change(screen.getByLabelText("Texto"), {
+      target: { value: "Texto corregido" },
+    });
+    const programarBtns = screen.getAllByRole("button", { name: "Programar" });
+    fireEvent.click(programarBtns[programarBtns.length - 1]);
+
+    await waitFor(() => expect(sentBody).not.toBeNull());
+    expect(sentBody).toMatchObject({
+      content: "Texto corregido",
+      targets: [{ channel_id: 20 }, { channel_id: 30 }],
+    });
+  });
+
   it("arma borrador (draft: true) y respeta post_type: 'reels' en Instagram", async () => {
     let sentBody: PublicationIn | null = null;
     server.use(

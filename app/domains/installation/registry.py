@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from app.domains.usage.ai import CHAT_MODELS
+
 
 @dataclass(frozen=True, slots=True)
 class ConfigSpec:
@@ -36,7 +38,8 @@ class ConfigSpec:
     """The publishing network it belongs to (``tiktok``…): the dashboard
     shows one network's settings at a time."""
     options: tuple[str, ...] = ()
-    """The values the dashboard offers in a list instead of a text box."""
+    """The only values it takes, which the dashboard offers in a list instead
+    of a text box: the AI models whose price we know."""
 
 
 META_GROUP = "Meta (Facebook e Instagram)"
@@ -453,9 +456,10 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         title="Modelo del agente",
         description=(
             "El modelo de OpenAI que usa el agente con chat, por ejemplo "
-            "gpt-5.4-mini (rápido y barato) o gpt-5.5 (más capaz)."
+            "gpt-6-luna (el más barato), gpt-5.4-mini o gpt-5.5 (más capaz)."
         ),
         group=AI_GROUP,
+        options=CHAT_MODELS,
     ),
     ConfigSpec(
         name="LOCAL_LLM_URL",
@@ -527,7 +531,8 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
             "Suma a la caja de texto un botón de IA que mejora, corrige, "
             "cambia el tono, acorta o traduce lo que escribe el agente, y "
             "resume la conversación. Usa la clave y el modelo del agente; el "
-            "gasto queda en Gastos de cada cuenta."
+            "gasto queda en Gastos de cada cuenta. Si la instalación tiene "
+            "planes, solo la ven las cuentas cuyo plan la incluye."
         ),
         group=AI_GROUP,
         kind="boolean",
@@ -561,6 +566,27 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
         title="Servicio de decisiones: modelo",
         description="jev-latest para Jev, o el nombre del modelo de Laya.",
         group=AI_GROUP,
+    ),
+    ConfigSpec(
+        name="GMAIL_MCP_CLIENT_ID",
+        setting="gmail_mcp_client_id",
+        title="Gmail para el agente: Client ID",
+        description=(
+            "Deja que el agente busque y lea en el Gmail de cada empresa que lo "
+            "conecte (plan Max). Es otro ID de cliente OAuth, no el del ingreso con "
+            "Google: al crearlo hay que marcar «Use this client for an AI-powered "
+            "agent». URL de redirección autorizada: https://<dominio>/gmail/callback."
+        ),
+        group=AI_GROUP,
+    ),
+    ConfigSpec(
+        name="GMAIL_MCP_CLIENT_SECRET",
+        setting="gmail_mcp_client_secret",
+        title="Gmail para el agente: Client secret",
+        description="El secret del mismo ID de cliente. Google lo muestra una sola vez.",
+        group=AI_GROUP,
+        kind="password",
+        secret=True,
     ),
     # --- Calls -----------------------------------------------------------
     ConfigSpec(

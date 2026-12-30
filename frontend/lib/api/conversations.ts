@@ -68,6 +68,8 @@ export type Message = {
     is_unsupported?: boolean;
     /** It went out at the time someone scheduled (F5). */
     scheduled_message_id?: number;
+    /** A flow wrote it (F25). */
+    flow?: { id: number; name: string };
     /** Present on Channel::Email messages — the headers the thread view
      *  needs to render this as an email rather than a chat line. */
     email?: {
@@ -230,25 +232,6 @@ export type ConversationsSearch = {
   };
   payload: Conversation[];
 };
-
-/** Free-text search across message content (`GET /conversations/search`). */
-export function useSearchConversations(
-  accountId: string,
-  q: string,
-  page = 1,
-) {
-  const trimmed = q.trim();
-  return useQuery({
-    queryKey: ["conversations-search", accountId, trimmed, page],
-    queryFn: () => {
-      const sp = new URLSearchParams();
-      sp.set("q", trimmed);
-      sp.set("page", String(page));
-      return apiFetch<ConversationsSearch>(`${base(accountId)}/search?${sp}`);
-    },
-    enabled: trimmed.length > 0,
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Advanced filter DSL (`POST /conversations/filter`)
@@ -419,11 +402,23 @@ export type SendMessageInput = {
 
 export type PendingMessage = {
   mutationId: number;
+  /** The stored message carries it as `content_attributes.echo_id`. */
+  echoId: string;
   input: SendMessageInput;
   failed: boolean;
   error: string | null;
   submittedAt: number;
 };
+
+// The message is stored before it goes out, so the thread can bring it while
+// it is still pending: this tells it is the same one.
+const echoIds = new WeakMap<SendMessageInput, string>();
+
+function echoIdOf(input: SendMessageInput) {
+  let id = echoIds.get(input);
+  if (!id) echoIds.set(input, (id = Math.random().toString(36).slice(2)));
+  return id;
+}
 
 function sendMessageKey(accountId: string, displayId: number) {
   return ["send-message", accountId, displayId];
@@ -449,33 +444,33 @@ export function useSendMessage(accountId: string, displayId: number) {
           cc_emails: input.ccEmails || undefined,
           bcc_emails: input.bccEmails || undefined,
           template_params: input.templateParams || undefined,
-          content_attributes:
-            input.aiReplyId ||
-            input.quickReplies?.length ||
-            input.instagramButtons?.length ||
-            input.instagramCards?.length
-              ? {
-                  ...(input.aiReplyId ? { ai_reply_id: input.aiReplyId } : {}),
-                  ...(input.quickReplies?.length ? { quick_replies: input.quickReplies } : {}),
-                  ...(input.instagramButtons?.length
-                    ? { instagram_buttons: input.instagramButtons }
-                    : {}),
-                  ...(input.instagramCards?.length
-                    ? { instagram_cards: input.instagramCards }
-                    : {}),
-                }
-              : undefined,
+          content_attributes: {
+            echo_id: echoIdOf(input),
+            ...(input.aiReplyId ? { ai_reply_id: input.aiReplyId } : {}),
+            ...(input.quickReplies?.length ? { quick_replies: input.quickReplies } : {}),
+            ...(input.instagramButtons?.length
+              ? { instagram_buttons: input.instagramButtons }
+              : {}),
+            ...(input.instagramCards?.length ? { instagram_cards: input.instagramCards } : {}),
+          },
         }),
       }),
+    // It may have been stored all the same: the answer was lost on the way.
+    onError: () => qc.invalidateQueries({ queryKey: ["messages", accountId, displayId] }),
     onSuccess: async (message) => {
       const messagesKey = ["messages", accountId, displayId];
       // In the cache before it stops being pending, so it never blinks; a
       // refetch started earlier would bring the list without it.
       await qc.cancelQueries({ queryKey: messagesKey });
-      qc.setQueryData<MessagesIndex>(messagesKey, (old) =>
-        old && !old.payload.some((m) => m.id === message.id)
-          ? { ...old, payload: [...old.payload, message] }
-          : old,
+      qc.setQueryData<MessagesIndex>(
+        messagesKey,
+        (old) =>
+          old && {
+            ...old,
+            payload: old.payload.some((m) => m.id === message.id)
+              ? old.payload.map((m) => (m.id === message.id ? message : m))
+              : [...old.payload, message],
+          },
       );
       qc.invalidateQueries({ queryKey: messagesKey });
       qc.invalidateQueries({ queryKey: ["conversations", accountId] });
@@ -565,6 +560,7 @@ export function usePendingMessages(accountId: string, displayId: number) {
     },
     select: (m): PendingMessage => ({
       mutationId: m.mutationId,
+      echoId: echoIdOf(m.state.variables as SendMessageInput),
       input: m.state.variables as SendMessageInput,
       failed: m.state.status === "error",
       error: m.state.error?.message ?? null,

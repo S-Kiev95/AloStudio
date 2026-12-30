@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "{name} 님, 안녕하세요.",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "버튼이 작동하지 않으면 이 주소를 브라우저에 붙여넣으세요:",
     "confirm.subject": "AloStudio 이메일을 확인해 주세요",
+    "confirm.action": "이메일 확인하기",
     "confirm.body": (
         "이메일을 확인하고 AloStudio를 사용하려면 여기를 클릭하세요:\n\n"
         "    {link}\n\n"
         "계정을 만든 적이 없다면 이 이메일은 무시하셔도 됩니다."
     ),
     "reset.subject": "AloStudio 비밀번호를 설정하세요",
+    "reset.action": "비밀번호 설정하기",
     "reset.body": (
         "AloStudio 계정의 새 비밀번호 설정 요청을 받았습니다.\n"
         "여기를 클릭해 설정하세요:\n\n"
@@ -17,7 +20,19 @@ MESSAGES: dict[str, str] = {
         "링크는 6시간 뒤 만료됩니다. 요청하지 않았다면 이 이메일은 무시하셔도 됩니다.\n"
         "비밀번호는 바뀌지 않습니다."
     ),
+    "email_change.subject": "AloStudio 이메일 변경 인증 코드: {code}",
+    "email_change.title": "새 이메일 인증 코드",
+    "email_change.where": "변경을 요청한 내 프로필 화면에 입력하세요.",
+    "email_change.note": "{minutes}분 뒤 만료됩니다. 요청하지 않았다면 이 이메일은 무시하셔도 됩니다. 아무것도 바뀌지 않습니다.",
+    "email_changed.subject": "AloStudio 계정의 이메일이 변경되었습니다",
+    "email_changed.action": "AloStudio로 이동",
+    "email_changed.body": (
+        "이제 {email}(으)로 로그인합니다. 이 주소로는 더 이상 로그인할 수 없습니다.\n\n"
+        "    {link}\n\n"
+        "본인이 변경하지 않았다면 회사 계정 관리자에게 알려 주세요."
+    ),
     "invite.subject": "AloStudio의 {account}에 초대되었습니다",
+    "invite.action": "초대 수락하기",
     "invite.body": (
         '{inviter} 님이 AloStudio의 "{account}" 계정에 초대했습니다.\n\n'
         "계정 설정을 마치고 비밀번호를 정하려면 여기를 클릭하세요:\n\n"
@@ -40,6 +55,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "담당 작업의 기한이 되었습니다: {title}.",
     "notif.lead.usage_limit": "월간 지출 한도에 도달했습니다: {title}. 100%가 되면 다음 달까지 또는 한도를 올릴 때까지 WhatsApp 템플릿이나 AI가 멈춥니다.",
     "notif.lead.default": "AloStudio에 새 알림이 있습니다.",
+    "notif.action": "AloStudio에서 보기",
     "notif.body": (
         "{lead}\n\n"
         "여기에서 보기:\n\n"
@@ -264,6 +280,50 @@ MESSAGES: dict[str, str] = {
     "agent.pending.create_publication.confirm_now": "지금 게시",
     "agent.args.macro_id": "매크로",
     "agent.args.conversation_ids": "대화",
+    # Gmail for the agent (F24).
+    "agent.tool.gmail_search.done": "Gmail을 검색했습니다",
+    "agent.tool.gmail_search.failed": "Gmail을 검색할 수 없습니다",
+    "agent.tool.gmail_read.done": "메일을 읽었습니다",
+    "agent.tool.gmail_read.failed": "메일을 읽을 수 없습니다",
+    "agent.tool.gmail_list_labels.done": "Gmail 라벨을 확인했습니다",
+    "agent.tool.gmail_list_labels.failed": "Gmail 라벨을 확인할 수 없습니다",
+    "agent.tool.gmail_send.done": "메일을 보냈습니다",
+    "agent.tool.gmail_send.failed": "메일이 전송되지 않았습니다",
+    "agent.tool.gmail_draft.done": "Gmail에 임시보관했습니다",
+    "agent.tool.gmail_draft.failed": "Gmail에 임시보관할 수 없습니다",
+    "agent.tool.gmail_label.done": "Gmail 라벨을 변경했습니다",
+    "agent.tool.gmail_label.failed": "Gmail 라벨을 변경할 수 없습니다",
+    "agent.tool.gmail_create_label.done": "Gmail에 라벨을 만들었습니다",
+    "agent.tool.gmail_create_label.failed": "Gmail에 라벨을 만들 수 없습니다",
+    "agent.pending.gmail_send.title": "이 메일 보내기",
+    "agent.pending.gmail_send.confirm": "보내기",
+    "agent.pending.gmail_draft.title": "이 초안을 Gmail에 저장",
+    "agent.pending.gmail_draft.confirm": "초안 저장",
+    "agent.pending.gmail_label.title": "Gmail 라벨 변경",
+    "agent.pending.gmail_label.confirm": "변경",
+    "agent.pending.gmail_create_label.title": "Gmail에 라벨 만들기",
+    "agent.pending.gmail_create_label.confirm": "만들기",
+    "agent.pending.approval.title": "Gmail이 권한을 요청합니다",
+    "agent.args.to": "받는사람",
+    "agent.args.cc": "참조",
+    "agent.args.bcc": "숨은참조",
+    "agent.args.subject": "제목",
+    "agent.args.reply_to": "회신 대상",
+    "agent.args.body": "본문",
+    "agent.args.thread": "메일",
+    "agent.args.add": "추가",
+    "agent.args.remove": "제거",
+    "agent.gmail.label.INBOX": "받은편지함",
+    "agent.gmail.label.UNREAD": "읽지 않음",
+    "agent.gmail.label.STARRED": "별표",
+    "agent.gmail.label.IMPORTANT": "중요",
+    "agent.gmail.error.revoked": "Google이 더 이상 Gmail 연결을 허용하지 않습니다. 관리자가 설정 → 연동에서 다시 연결해야 합니다.",
+    "agent.gmail.error.forbidden": "Gmail 연결에 필요한 권한이 없습니다. 관리자가 설정 → 연동에서 다시 연결해야 합니다.",
+    "agent.gmail.error.quota": "오늘 사용할 수 있는 Gmail 요청을 모두 사용했습니다. 내일 다시 사용할 수 있습니다.",
+    "agent.gmail.error.denied": "Google에서 거부하여 실행하지 않았습니다.",
+    "agent.gmail.error.blocked": "회사의 Google Workspace 관리자가 이 작업을 허용하지 않습니다.",
+    "agent.gmail.error.tool": "Gmail이 요청을 받아들이지 않았습니다: {detail}",
+    "agent.gmail.error.down": "Gmail이 응답하지 않았습니다. 잠시 후 다시 시도하세요.",
     "handoff.activity.contact": "이 채팅의 담당자에게 넘겼습니다",
     "handoff.activity.label": "라벨 {label}에 따라 넘겼습니다",
     "handoff.activity.account": "기본 담당자에게 넘겼습니다",
@@ -280,6 +340,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "스크린샷 내용: {text}",
     "agent.free.failed": "Free 모드가 답하지 못했습니다. 다시 시도하거나 Fast를 사용하세요.",
     "agent.free.fast_hint": "Free에서는 방법만 설명합니다. 직접 처리하길 원하면 Fast로 바꾸세요.",
+    "agent.fast.no_credits": "이 계정의 이번 달 AI 크레딧을 모두 사용했습니다.",
+    "agent.fast.free_hint": "크레딧이 없는 동안에는 Free 모드를 사용할 수 있습니다.",
     "ai_agent.activity.took": "AloStudio AI에게 넘겼습니다",
     "ai_agent.note.summary": "AI, 팀을 위한 요약: {summary}",
     "ai_agent.note.failed": "AI가 답변하지 못해 대화를 팀에 넘겼습니다.",
@@ -404,4 +466,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "대화가 Meta Business Agent에게 돌아갔습니다",
     "meta_agent.activity.handed_off": "Meta Business Agent가 대화를 팀에 넘겼습니다",
     "meta_agent.activity.answering": "Meta Business Agent가 이 대화에 다시 응답하고 있습니다",
+    "flows.notice": "자동 응답입니다.",
+    "flows.answer_with": "계속하려면 {words} 라고 답장해 주세요",
+    "flows.activity.window": "플로우 '{name}'이(가) 이어지지 않았습니다: 고객의 마지막 메시지 후 24시간이 지났습니다",
+    "flows.activity.failed": "플로우 '{name}'이(가) 중단되었습니다: 메시지 하나를 만들지 못했습니다",
 }

@@ -14,13 +14,15 @@ Subscribes to these dispatcher events (three from Phase v2.5):
     for the conversation's assignee when the message is incoming
     AND the assignee isn't the sender (defensive — Contact senders
     can never match an assignee, but the check costs nothing).
+  * Neither ``conversation.created`` nor ``message.created`` notifies
+    anybody when the team blocked the contact.
   * ``conversation.bot_handoff`` → ``conversation_bot_handoff`` (AloStudio)
     for the assignee, or every inbox member when nobody is assigned (the
     account administrators when the inbox has no members): the bot handed
     the chat to the team and someone has to answer.
 
-After each insert, also fires an ActionCable broadcast to the
-assignee's account stream so the bell badge updates without the
+Once each insert is committed, also fires an ActionCable broadcast to
+the assignee's account stream so the bell badge updates without the
 client polling. Failure-isolated per row so one bad insert doesn't
 sink the others.
 
@@ -42,6 +44,7 @@ from typing import Any
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.core.realtime import get_broadcaster
 from app.domains.conversations import events as ev
 from app.domains.conversations.models import (
@@ -60,7 +63,7 @@ from app.domains.notifications.models import (
 )
 from app.domains.notifications.presenters import present_notification
 from app.domains.notifications.push import enqueue_notification_push
-from app.domains.notifications.service import create_notification
+from app.domains.notifications.service import create_notification, get_deliverable
 from app.domains.notifications.whatsapp import enqueue_notification_whatsapp
 from app.domains.users.models import (
     ACCOUNT_USER_ROLE_ADMINISTRATOR,
@@ -95,7 +98,7 @@ async def _on_conversation_created(
     session: AsyncSession, payload: dict[str, Any]
 ) -> None:
     conversation = payload.get("conversation")
-    if not isinstance(conversation, Conversation):
+    if not isinstance(conversation, Conversation) or conversation.muted:
         return
     performer_id = _performer_id(payload)
     member_ids = await _inbox_member_ids(session, conversation.inbox_id)
@@ -177,7 +180,7 @@ async def _on_message_created(
     if message.private:
         return
     conversation = message.conversation
-    if not isinstance(conversation, Conversation):
+    if not isinstance(conversation, Conversation) or conversation.muted:
         return
     assignee_id = conversation.assignee_id
     if assignee_id is None:
@@ -235,6 +238,28 @@ def _performer_id(payload: dict[str, Any]) -> int | None:
     return getattr(performer, "id", None)
 
 
+async def _announce(items: list[tuple[int, str | None, dict[str, Any]]]) -> None:
+    for notification_id, token, payload in items:
+        # Email + web-push side-effects — best-effort ARQ enqueues that run
+        # regardless of whether the recipient has a live cable connection for
+        # the badge (each send task re-checks the user's own subscription
+        # preference).
+        await enqueue_notification_email(notification_id)
+        await enqueue_notification_push(notification_id)
+        if not token:
+            continue
+        try:
+            broadcaster = await get_broadcaster()
+            await broadcaster.publish([token], "notification.created", payload)
+        except Exception:
+            log.exception("notifications.broadcast.error notification_id=%s", notification_id)
+
+
+# After the commit: the email and the push read the row, and one that was
+# undone must reach nobody.
+_announcements = AfterCommit("notifications", _announce)
+
+
 async def _broadcast_created(
     session: AsyncSession,
     notification: Notification,
@@ -247,32 +272,16 @@ async def _broadcast_created(
     ``app/domains/conversations/listeners.py``'s broadcaster pattern);
     we publish to that single channel rather than an account-wide one
     so an admin watching multiple accounts doesn't get cross-talk."""
-    # Email + web-push side-effects — best-effort ARQ enqueues that run
-    # regardless of whether the recipient has a live cable connection for the
-    # badge (each send task re-checks the user's own subscription preference).
-    if notification.id is not None:
-        await enqueue_notification_email(notification.id)
-        await enqueue_notification_push(notification.id)
-
-    user = await session.get(User, notification.user_id)
-    if user is None or not user.pubsub_token:
+    if notification.id is None or await get_deliverable(session, notification.id) is None:
         return
-    broadcaster = await get_broadcaster()
-    body = present_notification(notification, primary_actor=conversation)
-    try:
-        await broadcaster.publish(
-            [user.pubsub_token],
-            "notification.created",
-            {
-                "account_id": notification.account_id,
-                "notification": body,
-            },
-        )
-    except Exception:
-        log.exception(
-            "notifications.broadcast.error notification_id=%s",
-            notification.id,
-        )
+    user = await session.get(User, notification.user_id)
+    payload = {
+        "account_id": notification.account_id,
+        "notification": present_notification(notification, primary_actor=conversation),
+    }
+    _announcements.add(
+        session, (notification.id, user.pubsub_token if user is not None else None, payload)
+    )
 
 
 __all__ = ["fan_out_to_notifications"]

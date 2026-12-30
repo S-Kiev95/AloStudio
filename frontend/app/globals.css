@@ -722,6 +722,18 @@
       0 0 6px var(--neon-core),
       0 0 18px var(--neon-core),
       0 0 40px var(--neon-halo);
+    /* Paints nothing. While a letter animates, iPhone Safari cuts whatever
+       falls outside its box: strokes and glow up to iOS 18, only the strokes
+       of an unlit tube since iOS 26. These two widen what it draws to the
+       reach of the glow, and no further, because it redraws all of that on
+       every frame. Strokes stick out 0.16em at most, and only sideways;
+       above and below, the box has 0.22em to spare. */
+    --glow-reach: 40px;
+    box-shadow:
+      calc(var(--glow-reach) + 0.16em) calc(var(--glow-reach) - 0.22em)
+        transparent,
+      calc(-1 * var(--glow-reach) - 0.16em) calc(0.22em - var(--glow-reach))
+        transparent;
     transition:
       opacity 180ms cubic-bezier(0.16, 1, 0.3, 1),
       text-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -743,6 +755,7 @@
      200-400 ms (audit of 2026-11-26, H6). The light-up keeps no backwards
      fill, so the dim holds until each letter's turn. */
   .dark .neon-wordmark-letter[data-tube="beat"] {
+    --glow-reach: 84px; /* neon-letter-peak */
     animation:
       neon-tube-dim 300ms ease-out 0ms 1 forwards,
       neon-tube-light 180ms cubic-bezier(0.16, 1, 0.3, 1) var(--tube-on, 0ms) 1
@@ -936,6 +949,11 @@
   }
   .vt-topbar {
     view-transition-name: dashboard-topbar;
+  }
+  /* That name also keeps a blur inside the bar from reaching the page, so its
+     menus go solid: through glass, the text behind would cross theirs. */
+  .vt-topbar .glass-dialog {
+    background-color: var(--surface);
   }
   .vt-page {
     view-transition-name: account-page;
@@ -2712,98 +2730,14 @@
   .circular-carousel__caption { animation: none; }
 }
 
-/* Bento cards with cursor light (components/public/magic-bento.tsx, after
-   React Bits «MagicBento»). The light is cobalt in both themes. */
-@layer components {
-  .magic-bento {
-    --mb-glow-rgb: var(--neon-core-rgb);
-    --mb-glow-alpha: 0.9;
-    --mb-spot-alpha: 0.12;
-    position: relative;
-  }
-  :root:not(.dark) .magic-bento {
-    --mb-glow-alpha: 0.8;
-    --mb-spot-alpha: 0.11;
-  }
-  .magic-bento__cell {
-    position: relative;
-    min-width: 0;
-    --mb-delay: 0ms;
-  }
-  .magic-bento[data-intro] .magic-bento__cell {
-    opacity: 0;
-    transform: translate3d(0, 16px, 0) scale(0.97);
-  }
-  .magic-bento[data-intro] .magic-bento__cell[data-state="in"] {
-    opacity: 1;
-    transform: none;
-    transition:
-      opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--mb-delay),
-      transform 760ms cubic-bezier(0.34, 1.4, 0.64, 1) var(--mb-delay);
-  }
-  .magic-bento__card {
-    position: relative;
-    isolation: isolate;
-    height: 100%;
-    overflow: hidden;
-    border-radius: 14px;
-    border: 1px solid rgb(var(--neon-glass-rgb));
-    background: rgb(var(--fg-rgb) / 0.03);
-    box-shadow: 0 18px 40px -30px rgb(0 0 0 / 0.6);
-  }
-  .magic-bento__light {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    border-radius: inherit;
-    background: radial-gradient(
-      var(--mb-spot-size) circle at var(--mb-x, -999px) var(--mb-y, -999px),
-      rgb(var(--mb-glow-rgb) / calc(var(--mb-spot-alpha) * var(--mb-hot, 0))) 0%,
-      rgb(var(--mb-glow-rgb) / calc(var(--mb-spot-alpha) * var(--mb-hot, 0) * 0.6)) 40%,
-      rgb(var(--mb-glow-rgb) / 0) 100%
-    );
-    pointer-events: none;
-  }
-  .magic-bento__content {
-    position: relative;
-    z-index: 1;
-    height: 100%;
-  }
-  .magic-bento__border {
-    position: absolute;
-    inset: -1px;
-    z-index: 2;
-    padding: 1px;
-    border-radius: inherit;
-    background:
-      radial-gradient(
-        var(--mb-border-size) circle at var(--mb-x, -999px) var(--mb-y, -999px),
-        rgb(var(--mb-glow-rgb) / calc(var(--mb-glow-alpha) * var(--mb-near, 0))) 0%,
-        rgb(var(--mb-glow-rgb) / calc(var(--mb-glow-alpha) * var(--mb-near, 0) * 0.6)) 35%,
-        rgb(var(--mb-glow-rgb) / 0) 100%
-      ),
-      radial-gradient(
-        circle at var(--mb-wx, -999px) var(--mb-wy, -999px),
-        rgb(var(--mb-glow-rgb) / 0) calc(var(--mb-wr, 0px) - 110px),
-        rgb(var(--mb-glow-rgb) / calc(var(--mb-glow-alpha) * var(--mb-wa, 0) * 0.35)) calc(var(--mb-wr, 0px) - 50px),
-        rgb(var(--mb-glow-rgb) / calc(var(--mb-glow-alpha) * var(--mb-wa, 0))) calc(var(--mb-wr, 0px) - 4px),
-        rgb(var(--mb-glow-rgb) / 0) var(--mb-wr, 0px)
-      );
-    -webkit-mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    -webkit-mask-composite: xor;
-    mask:
-      linear-gradient(#000 0 0) content-box exclude,
-      linear-gradient(#000 0 0);
-    pointer-events: none;
-  }
-}
-
 /* Brushed-metal pricing cards (components/public/reflective-card.tsx, after
    React Bits «ReflectiveCard»). */
 @layer components {
   .reflective-card {
+    --rc-base: #fbfcff;
+    --rc-shadow: 0 22px 44px -22px rgba(24, 34, 80, 0.32), 0 6px 16px -10px rgba(24, 34, 80, 0.18);
+    --rc-rim: rgba(24, 34, 80, 0.12);
+    --rc-rim-highlight: rgba(255, 255, 255, 0.85);
     position: relative;
     height: 100%;
     perspective: 900px;
@@ -2814,15 +2748,19 @@
     height: 100%;
     overflow: hidden;
     border-radius: var(--rc-radius);
-    background:
-      linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.1) 45%, transparent 60%),
-      linear-gradient(160deg, color-mix(in srgb, var(--rc-base) 78%, rgb(var(--neon-core-rgb))), var(--rc-base) 60%);
+    background: var(--rc-base);
     box-shadow: var(--rc-shadow);
     transform: translate3d(0, var(--rc-lift, 0px), 0) rotateX(var(--rc-rotate-x, 0deg))
       rotateY(var(--rc-rotate-y, 0deg));
     opacity: var(--rc-presence, 1);
     isolation: isolate;
     will-change: transform;
+    /* Along with the page, from the first paint. The ones further down come in
+       by script, when they are reached. */
+    animation: reflective-card-enter 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes reflective-card-enter {
+    from { opacity: 0; transform: translate3d(0, 14px, 0) rotateX(-3.3deg) rotateY(-3.7deg); }
   }
   .reflective-card__canvas {
     position: absolute;
@@ -2830,6 +2768,9 @@
     display: block;
     width: 100%;
     height: 100%;
+    /* Only a hint of the metal: more of it greys the plate and washes out
+       the text on top. */
+    opacity: 0.12;
   }
   .reflective-card__content {
     position: relative;
@@ -2845,6 +2786,28 @@
       inset 0 0 0 1px var(--rc-rim),
       inset 0 1px 0 var(--rc-rim-highlight);
     pointer-events: none;
+  }
+  .reflective-card--lit .reflective-card__body {
+    background: #eef3ff;
+    box-shadow: 0 0 34px -8px rgb(var(--neon-core-rgb) / 0.28), var(--rc-shadow);
+  }
+  /* At night, a dark plate one step over the page. */
+  .dark .reflective-card {
+    --rc-base: #0f1629;
+    --rc-shadow: 0 22px 44px -20px rgba(0, 0, 0, 0.8), 0 6px 16px -8px rgba(0, 0, 0, 0.5);
+    --rc-rim: rgba(255, 255, 255, 0.08);
+    --rc-rim-highlight: rgba(255, 255, 255, 0.06);
+    --fg-rgb: 255 255 255;
+    --fg-muted-rgb: 148 163 184;
+    --neon-glass-rgb: 39 46 63;
+  }
+  .dark .reflective-card__canvas {
+    opacity: 0.06;
+    mix-blend-mode: screen;
+  }
+  .dark .reflective-card--lit .reflective-card__body {
+    background: #131c36;
+    box-shadow: 0 0 34px -8px rgb(var(--neon-core-rgb) / 0.38), var(--rc-shadow);
   }
   .reflective-card--lit .reflective-card__rim {
     box-shadow:
@@ -3092,6 +3055,52 @@
   }
 }
 
+/* The tour of the app (components/shell/app-tour.tsx): the whole screen, dark
+   but for a ring around what it is about. Its shadow is the darkness, so the
+   ring is the hole in it. */
+@layer components {
+  .app-tour {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    animation: app-tour-in 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .app-tour::backdrop { background: transparent; }
+  .app-tour-ring {
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 14px;
+    pointer-events: none;
+    box-shadow: 0 0 0 200vmax rgb(var(--neon-backdrop-rgb) / 0.72);
+  }
+  .app-tour-ring[data-lit] {
+    outline: 2px solid var(--neon-core);
+    outline-offset: -1px;
+  }
+  .dark .app-tour-ring[data-lit]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 18px 0 var(--neon-halo);
+  }
+  @keyframes app-tour-in {
+    from { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .app-tour { animation: none; }
+  }
+}
+
 /* Border glow on every card and modal (lib/specular-light.ts →
    listenForBorderGlow), after React Bits «BorderGlow». Near the edge a cobalt
    mesh lights the border and a soft halo spills in and out, both inside a cone
@@ -3312,11 +3321,17 @@
     --pn-blur: blur(20px) saturate(1.6);
     --pn-roll: calc(var(--pn-inner) / 2 + 0.7em);
     --pn-item-gap: 3px;
+    /* The corners of the buttons beside it (`rounded-control`), and the bar's
+       around them. */
+    --pn-corner: 10px;
+    --pn-bar-corner: calc(var(--pn-corner) + var(--pn-pad));
     position: relative;
     display: inline-flex;
     align-items: center;
     gap: var(--pn-gap);
     max-width: 100%;
+    /* No room under it for the descenders of a line of text. */
+    vertical-align: top;
     font-size: var(--pn-font);
     line-height: 1;
     -webkit-tap-highlight-color: transparent;
@@ -3338,6 +3353,88 @@
     display: flex;
     width: 100%;
     justify-content: space-between;
+  }
+
+  /* Until the script measures it, the server's HTML has both the links and
+     the menu button, and only one is in sight. The button takes no width: if
+     the links don't fit they wrap below the edge and it stays; if they do,
+     they make the row taller and it drops to the bottom, below the edge. */
+  .pill-nav[data-unmeasured] {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: flex-start;
+    justify-content: space-between;
+    row-gap: 48px;
+    min-width: calc(2 * var(--pn-h) + var(--pn-gap));
+    height: var(--pn-h);
+    /* Out of sight, past the shadows, and without widening the page. */
+    clip-path: inset(-40px);
+    overflow-x: clip;
+  }
+
+  .pill-nav[data-unmeasured] .pill-nav__bar {
+    order: 1;
+    margin-bottom: calc(var(--pn-h) + 48px);
+  }
+
+  .pill-nav[data-unmeasured] .pill-nav__toggle {
+    align-self: flex-end;
+    margin-left: calc(-1 * (var(--pn-h) + var(--pn-gap)));
+  }
+
+  /* Intro: the logo pops in and the bar unrolls, from the first paint. */
+  .pill-nav[data-intro] .pill-nav__logo,
+  .pill-nav[data-intro] .pill-nav__toggle {
+    animation: pill-nav-pop 700ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  .pill-nav[data-intro] .pill-nav__toggle {
+    animation-delay: 120ms;
+  }
+
+  .pill-nav[data-intro] .pill-nav__bar {
+    animation: pill-nav-unroll 760ms cubic-bezier(0.22, 1, 0.36, 1) 90ms backwards;
+  }
+
+  .pill-nav[data-intro] .pill-nav__slot {
+    animation: pill-nav-slot 560ms cubic-bezier(0.22, 1, 0.36, 1) calc(200ms + var(--pn-i) * 50ms) backwards;
+  }
+
+  /* At night the logo is a sign: it doesn't pop, it waits in its place with
+     the tube off and lights up along with the letters of the wordmark, with
+     their flicker. Only the filter moves, which the browser can play while
+     the page's code loads. The pop is muted through its values, not by
+     dropping the animation, or it would play again on a change to light. */
+  .dark .pill-nav__logo {
+    --pn-pop-opacity: 1;
+    --pn-pop-scale: 1;
+  }
+
+  .dark .pill-nav[data-intro] .pill-nav__mark {
+    animation: pill-nav-ignite 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  @keyframes pill-nav-pop {
+    from { opacity: var(--pn-pop-opacity, 0); transform: scale(var(--pn-pop-scale, 0.6)); }
+  }
+
+  /* `neon-letter-ignite-2` for a picture: an unlit tube is gray glass. */
+  @keyframes pill-nav-ignite {
+    0% { filter: grayscale(1) brightness(0.35); }
+    22% { filter: grayscale(0) brightness(1); }
+    38% { filter: grayscale(1) brightness(0.45); }
+    58% { filter: grayscale(0) brightness(1.15); }
+    74% { filter: grayscale(0.5) brightness(0.55); }
+    100% { filter: grayscale(0) brightness(1); }
+  }
+
+  @keyframes pill-nav-unroll {
+    from { clip-path: inset(0 calc(100% - var(--pn-h)) 0 0 round var(--pn-bar-corner)); }
+    to { clip-path: inset(0 round var(--pn-bar-corner)); }
+  }
+
+  @keyframes pill-nav-slot {
+    from { opacity: 0; transform: translateX(-10px); }
   }
 
   .pill-nav__surface {
@@ -3396,6 +3493,10 @@
     border-radius: 999px;
   }
 
+  .dark .pill-nav__mark {
+    box-shadow: 0 0 14px var(--neon-halo);
+  }
+
   .pill-nav__mark img,
   .pill-nav__mark svg {
     display: block;
@@ -3412,7 +3513,7 @@
     min-width: 0;
     height: var(--pn-h);
     padding: var(--pn-pad);
-    border-radius: 999px;
+    border-radius: var(--pn-bar-corner);
     box-sizing: border-box;
   }
 
@@ -3443,9 +3544,8 @@
     height: 100%;
     padding: 0 var(--pn-x);
     border: 0;
-    border-radius: 999px;
-    background: var(--pn-tile);
-    box-shadow: var(--pn-tile-rim);
+    border-radius: var(--pn-corner);
+    background: none;
     color: var(--pn-strong);
     font-family: inherit;
     font-size: inherit;
@@ -3458,7 +3558,32 @@
     outline: none;
     overflow: hidden;
     isolation: isolate;
-    transition: color 0.25s ease;
+    transition:
+      color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  /* The glass tile shows on hover and on the current page. At rest the links
+     are text on the bar, so they don't pass for the buttons beside it. */
+  .pill-nav__item::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--pn-tile);
+    box-shadow: var(--pn-tile-rim);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+
+  .pill-nav__slot[data-hover] .pill-nav__item::before,
+  .pill-nav__item[aria-current]::before {
+    opacity: 1;
+  }
+
+  .pill-nav__item[aria-current] {
+    box-shadow: var(--pn-tile-rim);
   }
 
   .pill-nav__item:focus-visible,
@@ -3561,10 +3686,13 @@
     height: var(--pn-h);
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--pn-corner);
     color: var(--pn-strong);
     cursor: pointer;
     outline: none;
+    /* On the header's glass already (see PublicHeader for the iPhone). */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   .pill-nav__burger {
@@ -3610,7 +3738,8 @@
     left: 0;
     z-index: 1;
     padding: calc(var(--pn-h) + 10px) 6px 6px;
-    border-radius: 24px;
+    /* The top corners follow the logo and the button that sit on them. */
+    border-radius: calc(var(--pn-h) / 2) var(--pn-corner) 16px 16px;
     box-sizing: border-box;
   }
 
@@ -3631,7 +3760,7 @@
     height: calc(var(--pn-h) + 2px);
     padding: 0 16px;
     border: 0;
-    border-radius: 18px;
+    border-radius: var(--pn-corner);
     box-sizing: border-box;
     background: none;
     color: var(--pn-strong);
@@ -3644,6 +3773,12 @@
     cursor: pointer;
     outline: none;
     transition: background-color 0.2s ease;
+  }
+
+  /* The menu is as wide as from the logo to its button: on a narrow phone,
+     hardly more than its longest word. */
+  @media (max-width: 374px) {
+    .pill-nav__row { padding: 0 8px; }
   }
 
   .pill-nav__row:hover {
@@ -3681,8 +3816,14 @@
     .pill-nav__fill,
     .pill-nav__line,
     .pill-nav__item,
+    .pill-nav__item::before,
     .pill-nav__row {
       transition: none;
+    }
+
+    .pill-nav[data-intro] :is(.pill-nav__logo, .pill-nav__toggle, .pill-nav__bar, .pill-nav__slot),
+    .dark .pill-nav[data-intro] .pill-nav__mark {
+      animation: none;
     }
   }
 }
@@ -4196,5 +4337,15 @@
     max-width: 100%;
     filter: drop-shadow(0 0 6px rgb(var(--neon-core-rgb) / 0.75))
       drop-shadow(0 0 22px rgb(var(--neon-core-rgb) / 0.45));
+  }
+}
+
+/* iPhone and iPad (only WebKit there knows this property): Safari zooms the
+   page in on touching a field with text under 16px, and leaves it zoomed. */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
+  textarea,
+  select {
+    font-size: 16px !important;
   }
 }

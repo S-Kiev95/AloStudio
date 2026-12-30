@@ -9,17 +9,20 @@ hear the other, and end when one side leaves.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import fractions
 import time
+from collections.abc import AsyncIterator
 
 import pytest
 
 pytest.importorskip("aiortc")
 
 import numpy as np
-from aiortc import RTCConfiguration, RTCPeerConnection
+from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
 from aiortc.mediastreams import MediaStreamTrack
 
+from app.voice import bridge as bridge_module
 from app.voice.bridge import HOLD_HZ, Bridge, OutTrack
 
 pytestmark = pytest.mark.unit
@@ -95,7 +98,10 @@ async def _connected(pc: RTCPeerConnection) -> None:
     raise AssertionError(f"never connected: {pc.connectionState}")
 
 
-async def test_the_customer_waits_on_hold_then_both_hear_each_other():
+@contextlib.asynccontextmanager
+async def _passing_on() -> AsyncIterator[tuple[Bridge, dict[str, MediaStreamTrack], list[str]]]:
+    """A customer on the line whose call is being passed on: the bridge, what
+    each one hears, and why it ended."""
     received: dict[str, MediaStreamTrack] = {}
 
     # Meta's side, with the customer talking.
@@ -125,8 +131,38 @@ async def test_the_customer_waits_on_hold_then_both_hear_each_other():
         replace_track=lambda track: ours.getTransceivers()[0].sender.replaceTrack(track),
         on_end=_on_end,
     )
-    agent = _peer()
     try:
+        yield bridge, received, ended
+    finally:
+        await bridge.close()
+        await meta.close()
+        await ours.close()
+
+
+async def _browser(offer: str, received: dict[str, MediaStreamTrack]) -> RTCPeerConnection:
+    """An agent's browser, with its answer to the offer ready."""
+    agent = _peer()
+
+    @agent.on("track")
+    def _agent_hears(track):
+        received["agent_hears"] = track
+
+    await agent.setRemoteDescription(RTCSessionDescription(sdp=offer, type="offer"))
+    agent.addTrack(Tone(700))
+    await agent.setLocalDescription(await agent.createAnswer())
+    return agent
+
+
+async def _both_hear_each_other(received: dict[str, MediaStreamTrack]) -> None:
+    await asyncio.sleep(0.5)  # let the audio settle on both legs
+    customer_hears = await _hear(received["customer_hears"], 1.0)
+    agent_hears = await _hear(received["agent_hears"], 1.0)
+    assert abs(_loudest_hz(customer_hears) - 700) < 15
+    assert abs(_loudest_hz(agent_hears) - 300) < 15
+
+
+async def test_the_customer_waits_on_hold_then_both_hear_each_other():
+    async with _passing_on() as (bridge, received, ended):
         offer = await bridge.offer()
         assert "m=audio" in offer
 
@@ -135,28 +171,10 @@ async def test_the_customer_waits_on_hold_then_both_hear_each_other():
         assert abs(_loudest_hz(hold) - HOLD_HZ) < 15
 
         # The agent's browser answers the bridge's offer.
-        @agent.on("track")
-        def _agent_hears(track):
-            received["agent_hears"] = track
-
-        from aiortc import RTCSessionDescription
-
-        await agent.setRemoteDescription(RTCSessionDescription(sdp=offer, type="offer"))
-        agent.addTrack(Tone(700))
-        await agent.setLocalDescription(await agent.createAnswer())
-        await bridge.answer(agent.localDescription.sdp)
-        await _connected(agent)
-        for _ in range(100):
-            if bridge.live:
-                break
-            await asyncio.sleep(0.05)
+        agent = await _browser(offer, received)
+        assert await bridge.answer(agent.localDescription.sdp) is None
         assert bridge.live
-
-        await asyncio.sleep(0.5)  # let the audio settle on both legs
-        customer_hears = await _hear(received["customer_hears"], 1.0)
-        agent_hears = await _hear(received["agent_hears"], 1.0)
-        assert abs(_loudest_hz(customer_hears) - 700) < 15
-        assert abs(_loudest_hz(agent_hears) - 300) < 15
+        await _both_hear_each_other(received)
 
         # The agent hangs up: the bridge says so once.
         await agent.close()
@@ -165,11 +183,43 @@ async def test_the_customer_waits_on_hold_then_both_hear_each_other():
                 break
             await asyncio.sleep(0.05)
         assert ended == ["agent_left"]
-    finally:
-        await bridge.close()
+
+
+async def test_whoever_cannot_connect_leaves_the_call_for_the_next(monkeypatch):
+    monkeypatch.setattr(bridge_module, "CONNECT_SECONDS", 1.0)
+    async with _passing_on() as (bridge, received, ended):
+        first = await bridge.offer()
+        second = await bridge.answer("this is not an answer")
+        assert second is not None and second != first
+
+        # A browser on a network that lets nothing through.
+        blocked = await _browser(second, received)
+        await blocked.close()
+        third = await bridge.answer(blocked.localDescription.sdp)
+        assert third is not None and third != second
+        assert not bridge.live and not bridge.answering and ended == []
+        hold = await _hear(received["customer_hears"], 1.0)
+        assert abs(_loudest_hz(hold) - HOLD_HZ) < 15
+
+        agent = await _browser(third, received)
+        assert await bridge.answer(agent.localDescription.sdp) is None
+        await _both_hear_each_other(received)
         await agent.close()
-        await meta.close()
-        await ours.close()
+
+
+async def test_a_customer_who_leaves_while_the_agent_connects_ends_it(monkeypatch):
+    async with _passing_on() as (bridge, received, ended):
+        blocked = await _browser(await bridge.offer(), received)
+        await blocked.close()
+        answering = asyncio.create_task(bridge.answer(blocked.localDescription.sdp))
+        await asyncio.sleep(0.2)
+        started = time.monotonic()
+        await bridge._meta_pc.close()
+        with pytest.raises(RuntimeError):
+            await answering
+        # Without waiting for the browser that isn't coming.
+        assert time.monotonic() - started < 2
+        assert ended == ["customer_left"]
 
 
 async def test_out_track_paces_frames_and_falls_back_to_silence():

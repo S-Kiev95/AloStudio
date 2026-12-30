@@ -28,6 +28,7 @@ import { InboxBotPanel } from "./inbox-bot-panel";
 import { InboxMembersPanel } from "./inbox-members-panel";
 import { WebChatPanel } from "./web-chat-panel";
 import { WhatsappCoexistenceCard } from "./whatsapp-coexistence-card";
+import { WhatsappPaymentNotice } from "./whatsapp-payment-notice";
 import { useT } from "@/lib/i18n/provider";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
@@ -117,6 +118,14 @@ export function InboxDetailView({
 
       {/* First: a disconnected number stops receiving messages. */}
       {inbox.coexistence ? <WhatsappCoexistenceCard state={inbox.coexistence} /> : null}
+
+      {inbox.channel_type === "Channel::Whatsapp" && inbox.provider === "whatsapp_cloud" ? (
+        <Card>
+          <CardContent>
+            <WhatsappPaymentNotice />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {isWebChat ? <WebChatPanel accountId={accountId} inbox={inbox} /> : null}
 

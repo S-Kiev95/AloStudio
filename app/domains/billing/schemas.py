@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+PlanSlug = Literal["basic", "pro", "max"]
+
 
 class KnowledgeLimitsDTO(BaseModel):
     """F19 knowledge base caps included in a plan."""
@@ -18,7 +20,7 @@ class KnowledgeLimitsDTO(BaseModel):
 class PlanCatalogItemDTO(BaseModel):
     """One subscription tier shown on the public landing/pricing pages."""
 
-    slug: Literal["basic", "pro", "max"]
+    slug: PlanSlug
     name: str
     tagline: str
     description: str
@@ -32,6 +34,7 @@ class PlanCatalogItemDTO(BaseModel):
     publishing_networks: list[str]
     whatsapp_calls: bool
     forecasts: bool
+    writing_assist: bool
     ai_usage_cap_usd_cents: int = Field(ge=0)
     knowledge: KnowledgeLimitsDTO
     highlighted: bool = False
@@ -40,17 +43,10 @@ class PlanCatalogItemDTO(BaseModel):
 class ExtraUserDTO(BaseModel):
     """Extra user pricing policy (per additional seat above included_users)."""
 
-    price_usd_cents: int | None = None
+    price_usd_cents: int = Field(ge=0)
     currency: str = "USD"
     interval: Literal["month"] = "month"
     note: str
-
-
-class CreditTierDTO(BaseModel):
-    """One AI credit top-up tier (matches ``billing.service.CREDIT_TIERS``)."""
-
-    from_usd: float
-    share: float
 
 
 class AiCreditsDTO(BaseModel):
@@ -59,7 +55,11 @@ class AiCreditsDTO(BaseModel):
     minimum_usd: float
     currency: str = "USD"
     expires: bool = False
-    tiers: list[CreditTierDTO]
+    # Credits USD 1 buys, and the ones USD 1 of a plan's AI cap amounts to.
+    per_usd_paid: int
+    per_ai_usd: int
+    # What a free trial includes.
+    trial: int
 
 
 class PublicPlansCatalogResponse(BaseModel):

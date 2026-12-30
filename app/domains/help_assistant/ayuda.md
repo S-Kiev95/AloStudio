@@ -6,7 +6,7 @@ el modelo lo lee entero y cada palabra cuesta tiempo.
 
 ## Moverse por AloStudio
 pantallas: inicio
-El menú de la izquierda lleva a cada parte: Inicio, Calendario, Agente, Estadísticas, Medios, Bandeja, CRM, Instagram, WhatsApp, Help Center, Campañas, Reportes y Ajustes. En la barra de arriba están la luna (tema claro u oscuro), la campanita de notificaciones, el selector de cuenta y tu menú de usuario.
+El botón con el ícono de AloStudio, arriba a la izquierda, abre el menú, que lleva a cada parte: Inicio, Calendario, Agente, Estadísticas, Medios, Bandeja, CRM, Instagram, WhatsApp, Help Center, Campañas, Reportes y Ajustes. En la barra de arriba están la luna (tema claro u oscuro), la campanita de notificaciones, el selector de cuenta y tu menú de usuario. La primera vez que alguien entra, un recorrido le muestra lo principal; se repite con "Ver el recorrido", en el menú de usuario.
 
 ## Lista de conversaciones
 pantallas: bandeja
@@ -29,8 +29,8 @@ pantallas: bandeja
 El botón Nota privada, abajo de la caja de texto, cambia a nota interna: solo la ve el equipo, el cliente no. Se ve con borde amarillo. Tocalo de nuevo para volver a responder al cliente.
 
 ## WhatsApp: plantillas y las 24 horas
-pantallas: bandeja
-En WhatsApp se puede escribir libremente hasta 24 horas después del último mensaje del cliente. Pasado ese tiempo solo se puede mandar una plantilla aprobada por Meta, con el botón Plantilla. Meta cobra cada plantilla que entrega.
+pantallas: bandeja, ajustes_bandejas
+En WhatsApp se puede escribir libremente hasta 24 horas después del último mensaje del cliente. Pasado ese tiempo solo se puede mandar una plantilla aprobada por Meta, con el botón Plantilla. Los mensajes de WhatsApp los paga cada negocio directo a Meta, con su propio medio de pago: AloStudio no los paga ni los cobra. Meta cobra las plantillas que entrega; las respuestas comunes son gratis hasta 1.000 por mes en cada número, y después también las cobra. Sin medio de pago, las plantillas no salen y las respuestas se frenan al pasar las 1.000. Para cargarlo, un administrador entra a la bandeja de WhatsApp en Ajustes → Bandejas de entrada y toca "Cargar el medio de pago en Meta".
 
 ## Asignar una conversación
 pantallas: bandeja
@@ -58,11 +58,19 @@ Cuando un cliente llama al número de WhatsApp, suena y aparece un aviso abajo a
 
 ## IA de voz en las llamadas
 pantallas: ajustes_bandejas
-En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entre las personas o la IA de voz (siempre, fuera de horario o si nadie atiende). La IA dice que es una IA y usa "Sobre el negocio" y las indicaciones de la bandeja. Ahí mismo se le permite pasar la llamada en vivo a una persona, agendar citas en la Agenda y guardar datos en el CRM. Si la cuenta tiene documentos en la Base de conocimiento para ese cliente, también los consulta: en «Base de conocimiento» se elige si busca en todas las bases o solo en algunas. Si el número usa el agente de IA de Meta, la voz también sabe lo que le enseñaste a ese agente, y respeta los cierres con fechas (por ejemplo, "cerrados del 19 de diciembre al 17 de enero, no derives a personas"). Al guardar con la IA prendida se apaga el buzón de voz de WhatsApp, que contestaría antes que ella. La voz puede ser de Google (Gemini) o de Meta (Muse): la elige el superadmin en Ajustes → Instalación, en Llamadas, con la clave que corresponde, y cada una tiene sus propias voces en la bandeja. Si la IA deja de contestar en medio de una llamada (por ejemplo, porque su cuenta se quedó sin saldo), la llamada suena para el equipo; fuera del horario de atención queda como perdida, con una nota en la conversación.
+En la bandeja de WhatsApp, en Llamadas, "Quién atiende las llamadas" elige entre las personas o la IA de voz (siempre, fuera de horario o si nadie atiende). La IA dice que es una IA y usa "Sobre el negocio" y las indicaciones de la bandeja. Ahí mismo se le permite pasar la llamada en vivo a una persona, agendar citas en la Agenda y guardar datos en el CRM. Si la cuenta tiene documentos en la Base de conocimiento para ese cliente, también los consulta: en «Base de conocimiento» se elige si busca en todas las bases o solo en algunas. Si el número usa el agente de IA de Meta, la voz también sabe lo que le enseñaste a ese agente, y respeta los cierres con fechas (por ejemplo, "cerrados del 19 de diciembre al 17 de enero, no derives a personas"). Al guardar con la IA prendida se apaga el buzón de voz de WhatsApp, que contestaría antes que ella. La voz puede ser de Google (Gemini) o de Meta (Muse): la elige el superadmin en Ajustes → Instalación, en Llamadas, con la clave que corresponde, y cada una tiene sus propias voces en la bandeja. Si la IA deja de contestar en medio de una llamada (por ejemplo, porque su cuenta se quedó sin saldo), la llamada suena para el equipo; fuera del horario de atención queda como perdida, con una nota en la conversación. Una llamada con la IA dura hasta 15 minutos: al llegar, la IA avisa y se despide.
 
 ## Chat para tu web
 pantallas: ajustes_bandejas
 Un administrador lo crea en Ajustes → Bandejas de entrada con "Agregar canal" y "Chat para tu web". Dentro de esa bandeja está la línea de código para copiar y pegar en la web antes de </body> (dice dónde va en WordPress, Shopify, Wix y Tiendanube). Debajo se eligen el color, los textos, el idioma, qué se pide antes de empezar y en qué webs aparece, con vista previa. "Probar el chat" lo abre aparte. Lo que escriben llega a la Bandeja, y si esa bandeja tiene una IA en vivo contesta ella. El visitante ve las respuestas al volver a abrir el chat en el mismo navegador, no por correo, con el nombre que quien contesta tiene en Ajustes → Mi perfil (si ahí hay un correo, ve el título del chat). Para que se sepa quién es, toca «Continuar con Google» (se abre una ventana aparte y no escribe nada) o «Verificar el correo», que le manda un código de 6 números. Con cualquiera de los dos se une a su ficha de contacto, o se crea una con su nombre y correo si es nuevo, y sigue la misma charla desde cualquier dispositivo. En la conversación, debajo de su correo dice «Correo verificado» o «Sin verificar». Lo que solo escribe no prueba quién es: si deja un correo o teléfono que ya es de otro contacto, no se unen y una nota avisa al equipo, y la IA no le muestra los documentos de un cliente hasta que verifique. En «Hablar por voz con la IA», al final de la bandeja, se permite que los visitantes hablen con la misma IA que contesta el chat y se elige la voz: hasta 3 minutos por día cada uno y solo con el correo verificado (plan Max). Ahí mismo se puede poner un tope de minutos por día entre todos los visitantes: al llegar, el chat sigue por escrito. El visitante toca «Hablar con la IA» al entrar, o el micrófono al lado de donde escribe, y ve un orbe que se mueve cuando la IA escucha, piensa o contesta. Al terminar puede calificar la llamada de 1 a 5 estrellas y dejar un comentario: se ve en la llamada, dentro de la conversación, y en Ajustes → CSAT, donde dice «Llamada con la IA». La llamada y lo que se dijo quedan en la conversación, cada minuto se descuenta de los créditos de IA y, si la IA no puede ayudar, una persona sigue por escrito en el mismo chat.
+
+## Correo (Gmail y otros)
+pantallas: ajustes_bandejas
+Un administrador lo conecta en Ajustes → Bandejas de entrada con "Agregar canal". Con "Gmail" se ponen la dirección y una contraseña de aplicación, que no es la de la cuenta: son 16 letras que da Google desde el enlace del formulario, y hace falta tener prendida la verificación en dos pasos. Al crear la bandeja se prueba la conexión y, si algo está mal, lo dice ahí mismo. Para otro correo se usa "Email", con los datos de IMAP (recibir) y SMTP (enviar) que da el proveedor; dentro de la bandeja, "Probar conexión" dice si anda. Los correos nuevos llegan a la Bandeja y las respuestas salen de esa dirección.
+
+## Gmail para el Agente
+pantallas: ajustes_integraciones, agente
+Está a prueba, en los planes Pro y Max. Un administrador lo conecta en Ajustes → Integraciones, en «Gmail para el Agente» (si no aparece, el plan o la instalación no lo tienen), y elige si solo busca y lee o si también escribe. En la pantalla de Google hay que marcar la casilla del permiso de Gmail, que viene sin marcar. Después se lo pide al Agente, en modo Fast, por ejemplo «buscá el presupuesto que mandó Marta en 2023 y contestale»: encuentra también los correos viejos que nunca pasaron por AloStudio. Antes de mandar un correo, dejar un borrador o cambiar etiquetas muestra una tarjeta con todo y no hace nada hasta que la confirman; a veces Gmail pregunta además por su cuenta. Lo usa todo el equipo, también los operadores, y alcanza para unas 100 búsquedas por día entre todos. Cada uno confirma lo que pidió. No trae correos a la Bandeja: para eso está el canal Gmail. Con «Desconectar» se borran la conexión y los chats del Agente que usaron Gmail; en Gmail no cambia nada.
 
 ## IA que atiende a los clientes por chat
 pantallas: ajustes_bots, ajustes_bandejas
@@ -82,11 +90,11 @@ Si la llamada tiene transcripción, la IA escribe un resumen corto en la burbuja
 
 ## Ayuda de IA al escribir
 pantallas: bandeja, ajustes_instalacion
-El botón IA en la caja de texto mejora, corrige, cambia el tono, acorta o traduce lo que escribiste, y también resume la conversación como nota privada. Deshacer vuelve al texto anterior. Lo prende el superadmin en Ajustes → Instalación.
+El botón IA en la caja de texto mejora, corrige, cambia el tono, acorta o traduce lo que escribiste, y también resume la conversación como nota privada. Deshacer vuelve al texto anterior. Viene en el plan Max y lo prende el superadmin en Ajustes → Instalación (si el botón no aparece, el plan o la instalación no lo tienen).
 
 ## Contactos
 pantallas: contactos
-En CRM → Contactos está la lista con buscador, Filtros, segmentos guardados y botones por empresa y por etapa. Crear contacto agrega uno nuevo. Al abrir un contacto se ven sus datos, conversaciones y notas.
+En CRM → Contactos está la lista con buscador, Filtros, segmentos guardados y botones por empresa y por etapa. Crear contacto agrega uno nuevo. Al abrir un contacto se ven sus datos, conversaciones y notas. Al editarlo se puede marcar "Contacto bloqueado": lo que escriba queda guardado en una conversación resuelta, sin avisos ni respuesta de la IA, y sus llamadas no suenan.
 
 ## Etapas del contacto
 pantallas: ajustes_etapas, contactos, bandeja
@@ -106,7 +114,7 @@ En CRM → Tareas, Crear tarea agrega una con fecha y responsable. Cuando vence 
 
 ## Reclamos
 pantallas: reclamos, ajustes_reclamos
-Con Ajustes → Reclamos activado, la IA del chat y la de las llamadas toman los reclamos en vez de pasarlos a una persona. Primero piden el nombre completo y el dato que elijas (cédula, número de socio…): sin eso no registran el reclamo. Le dan al cliente un número (R-0001), no prometen nada y avisan a quienes ven esa bandeja. En CRM → Reclamos ves quién dijo ser y si coincide con su ficha, y lo que opina la IA según las reglas que escribiste en Ajustes y los documentos de la base de conocimiento. Una persona marca si es quien dice ser, cambia el estado (en revisión, resuelto, no corresponde, rechazado por no identificarse) y deja notas. Si ya habías guardado tus notificaciones, tildá «Nuevo reclamo para revisar» en Ajustes → Notificaciones para recibirlo por correo o en el celular.
+Con Ajustes → Reclamos activado, la IA del chat y la de las llamadas toman los reclamos en vez de pasarlos a una persona. Primero piden el nombre completo y el dato con el que tu negocio reconoce a un cliente (documento, número de socio, de reserva, de contrato…): sin eso no registran el reclamo. Si cuentan una emergencia, no les piden datos: les dicen que llamen a emergencias y los pasan a una persona. Le dan al cliente un número (R-0001), no prometen nada y avisan a quienes ven esa bandeja. En CRM → Reclamos ves quién dijo ser y si coincide con su ficha, y lo que opina la IA según las reglas que escribiste en Ajustes y los documentos de la base de conocimiento (si nada de eso habla del caso, dice que no está claro). Una persona marca si es quien dice ser, cambia el estado (en revisión, resuelto, no corresponde, rechazado por no identificarse) y deja notas. Si ya habías guardado tus notificaciones, tildá «Nuevo reclamo para revisar» en Ajustes → Notificaciones para recibirlo por correo o en el celular.
 
 ## Oportunidades
 pantallas: oportunidades
@@ -134,7 +142,7 @@ El menú Reportes, a la izquierda (no está dentro de Estadísticas), muestra c�
 
 ## Campañas
 pantallas: campanas
-En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una. Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista. Para frenar una campaña puntual, destildá «Activa»: no sale aunque llegue la fecha y, si ya estaba enviando, se detiene; al activarla de nuevo sigue con los que faltan. Si nunca empezó y pasaron más de 3 días de la fecha, hay que ponerle otra.
+En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta le cobra al negocio las que entrega (AloStudio no las paga). Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista. Para frenar una campaña puntual, destildá «Activa»: no sale aunque llegue la fecha y, si ya estaba enviando, se detiene; al activarla de nuevo sigue con los que faltan. Si nunca empezó y pasaron más de 3 días de la fecha, hay que ponerle otra.
 
 ## Encuestas y formularios de WhatsApp
 pantallas: encuestas, formularios, campanas
@@ -174,11 +182,12 @@ En Ajustes → Conversions API un administrador elige qué avisarle a Meta cuand
 
 ## Conectar asistentes externos (MCP y Apps OAuth)
 pantallas: ajustes_oauth, ajustes_mcp
-En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Antigravity o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token".
+En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Gemini (con Antigravity), Grok o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token".
 
 ## Facturación y planes
 pantallas: ajustes_facturacion
-En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago.
+En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago. La IA se cuenta en créditos: cada plan trae una cantidad por mes (4.000 en Basic, 12.000 en Pro y 30.000 en Max; 2.000 durante la prueba gratis) y se pueden cargar más desde USD 5 (cada USD son 1.000 créditos, no vencen). Una respuesta de la IA en el chat suele gastar menos de 1 crédito y un minuto de llamada con la IA, unos 100. Si se terminan durante una llamada, la IA se despide y corta.
+Los tres planes incluyen 5 usuarios, contando administradores, operadores e invitaciones sin aceptar. Cada usuario extra suma USD 10 por mes: el panel lo pregunta antes de mandar la invitación y se cobra con la próxima factura. Al quitar a alguien, deja de cobrarse desde la factura siguiente.
 
 ## Cambiar de cuenta y de tema
 pantallas: inicio

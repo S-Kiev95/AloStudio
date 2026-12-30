@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "{name} 様",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "ボタンが機能しない場合は、次のアドレスをブラウザに貼り付けてください:",
     "confirm.subject": "AloStudio のメールアドレスを確認してください",
+    "confirm.action": "メールアドレスを確認",
     "confirm.body": (
         "メールアドレスを確認して AloStudio を使い始めるには、こちらをクリックしてください:\n\n"
         "    {link}\n\n"
         "アカウントを作成した覚えがない場合は、このメールを無視してください。"
     ),
     "reset.subject": "AloStudio のパスワードを設定してください",
+    "reset.action": "パスワードを設定",
     "reset.body": (
         "AloStudio アカウントの新しいパスワード設定のリクエストを受け付けました。\n"
         "こちらをクリックして設定してください:\n\n"
@@ -17,7 +20,19 @@ MESSAGES: dict[str, str] = {
         "リンクの有効期限は 6 時間です。心当たりがない場合はこのメールを無視してください。\n"
         "パスワードは変わりません。"
     ),
+    "email_change.subject": "AloStudio のメールアドレス変更の確認コード: {code}",
+    "email_change.title": "新しいメールアドレスの確認コード",
+    "email_change.where": "変更を申し込んだ「プロフィール」の画面に入力してください。",
+    "email_change.note": "有効期限は {minutes} 分です。心当たりがない場合はこのメールを無視してください。何も変わりません。",
+    "email_changed.subject": "AloStudio アカウントのメールアドレスが変更されました",
+    "email_changed.action": "AloStudio を開く",
+    "email_changed.body": (
+        "今後は {email} でログインします。このメールアドレスではログインできなくなりました。\n\n"
+        "    {link}\n\n"
+        "心当たりがない場合は、会社のアカウントの管理者に連絡してください。"
+    ),
     "invite.subject": "AloStudio の {account} に招待されました",
+    "invite.action": "招待を承認",
     "invite.body": (
         "{inviter} さんから AloStudio のアカウント「{account}」への招待が届いています。\n\n"
         "アカウントの設定を完了してパスワードを決めるには、こちらをクリックしてください:\n\n"
@@ -42,6 +57,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "担当しているタスクの期限が来ました: {title}。",
     "notif.lead.usage_limit": "月間の支出上限に達しました: {title}。100% になると、翌月または上限を引き上げるまで WhatsApp テンプレートまたは AI が停止します。",
     "notif.lead.default": "AloStudio に新しい通知があります。",
+    "notif.action": "AloStudio で見る",
     "notif.body": (
         "{lead}\n\n"
         "こちらで確認できます:\n\n"
@@ -266,6 +282,50 @@ MESSAGES: dict[str, str] = {
     "agent.pending.create_publication.confirm_now": "今すぐ公開",
     "agent.args.macro_id": "マクロ",
     "agent.args.conversation_ids": "会話",
+    # Gmail for the agent (F24).
+    "agent.tool.gmail_search.done": "Gmail を検索しました",
+    "agent.tool.gmail_search.failed": "Gmail を検索できませんでした",
+    "agent.tool.gmail_read.done": "メールを読みました",
+    "agent.tool.gmail_read.failed": "メールを読めませんでした",
+    "agent.tool.gmail_list_labels.done": "Gmail のラベルを確認しました",
+    "agent.tool.gmail_list_labels.failed": "Gmail のラベルを確認できませんでした",
+    "agent.tool.gmail_send.done": "メールを送信しました",
+    "agent.tool.gmail_send.failed": "メールは送信されませんでした",
+    "agent.tool.gmail_draft.done": "Gmail に下書きを保存しました",
+    "agent.tool.gmail_draft.failed": "Gmail に下書きを保存できませんでした",
+    "agent.tool.gmail_label.done": "Gmail のラベルを変更しました",
+    "agent.tool.gmail_label.failed": "Gmail のラベルを変更できませんでした",
+    "agent.tool.gmail_create_label.done": "Gmail にラベルを作成しました",
+    "agent.tool.gmail_create_label.failed": "Gmail にラベルを作成できませんでした",
+    "agent.pending.gmail_send.title": "このメールを送信",
+    "agent.pending.gmail_send.confirm": "送信",
+    "agent.pending.gmail_draft.title": "この下書きを Gmail に保存",
+    "agent.pending.gmail_draft.confirm": "下書きを保存",
+    "agent.pending.gmail_label.title": "Gmail のラベルを変更",
+    "agent.pending.gmail_label.confirm": "変更",
+    "agent.pending.gmail_create_label.title": "Gmail にラベルを作成",
+    "agent.pending.gmail_create_label.confirm": "作成",
+    "agent.pending.approval.title": "Gmail が許可を求めています",
+    "agent.args.to": "宛先",
+    "agent.args.cc": "Cc",
+    "agent.args.bcc": "Bcc",
+    "agent.args.subject": "件名",
+    "agent.args.reply_to": "返信先のメール",
+    "agent.args.body": "本文",
+    "agent.args.thread": "メール",
+    "agent.args.add": "付ける",
+    "agent.args.remove": "外す",
+    "agent.gmail.label.INBOX": "受信トレイ",
+    "agent.gmail.label.UNREAD": "未読",
+    "agent.gmail.label.STARRED": "スター付き",
+    "agent.gmail.label.IMPORTANT": "重要",
+    "agent.gmail.error.revoked": "Google が Gmail の接続を受け付けなくなりました。管理者が設定 → 連携で接続し直してください。",
+    "agent.gmail.error.forbidden": "Gmail の接続に必要な権限がありません。管理者が設定 → 連携で接続し直してください。",
+    "agent.gmail.error.quota": "今日の Gmail へのリクエストを使い切りました。明日また使えます。",
+    "agent.gmail.error.denied": "Google で拒否されたため、実行しませんでした。",
+    "agent.gmail.error.blocked": "会社の Google Workspace 管理者がこの操作を許可していません。",
+    "agent.gmail.error.tool": "Gmail がリクエストを受け付けませんでした: {detail}",
+    "agent.gmail.error.down": "Gmail が応答しませんでした。しばらくしてからもう一度お試しください。",
     "handoff.activity.contact": "このチャットの担当者に引き継ぎました",
     "handoff.activity.label": "ラベル「{label}」により引き継ぎました",
     "handoff.activity.account": "全体の担当者に引き継ぎました",
@@ -282,6 +342,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "スクリーンショットの内容: {text}",
     "agent.free.failed": "Freeモードは回答できませんでした。もう一度試すか、Fastを使ってください。",
     "agent.free.fast_hint": "Freeでは手順の説明のみです。実行してほしい場合はFastに切り替えてください。",
+    "agent.fast.no_credits": "このアカウントの今月分の AI クレジットを使い切りました。",
+    "agent.fast.free_hint": "クレジットがない間は、Freeモードを使えます。",
     "ai_agent.activity.took": "AloStudio AIに引き継ぎました",
     "ai_agent.note.summary": "AI、チーム向けの要約: {summary}",
     "ai_agent.note.failed": "AIが応答できなかったため、会話をチームに引き継ぎました。",
@@ -406,4 +468,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "会話はMeta Business Agentに戻りました",
     "meta_agent.activity.handed_off": "Meta Business Agentが会話をチームに引き継ぎました",
     "meta_agent.activity.answering": "Meta Business Agentがこの会話で再び応答しています",
+    "flows.notice": "自動返信です。",
+    "flows.answer_with": "続けるには{words}と返信してください",
+    "flows.activity.window": "フロー「{name}」は続行されませんでした：お客様の最後のメッセージから24時間が過ぎました",
+    "flows.activity.failed": "フロー「{name}」は中断されました：メッセージの一つを作成できませんでした",
 }

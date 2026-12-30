@@ -73,7 +73,7 @@ export const instagram: Strings<typeof es> = {
   rules: {
     match: {
       keyword: "키워드",
-      keywordHelp: "“INFO라고 댓글 남기면 보내 드려요”. 댓글에 단어 중 하나가 있을 때만 답합니다.",
+      keywordHelp: "“INFO라고 댓글 남기면 보내 드려요”. 댓글에 단어 중 하나가 있을 때만 답합니다. 영문은 단어 단위로 보므로 “info”는 “information”에 답하지 않습니다.",
       semantic: "유사도",
       semanticHelp: "준비된 답변 중 가장 비슷한 것을 찾습니다. 가까운 것이 없으면 답하지 않습니다.",
       all: "전체",

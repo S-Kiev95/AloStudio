@@ -46,9 +46,12 @@ export class ApiError extends Error {
 const WORDING_BY_CODE: Record<string, MessageKey> = {
   // From the backend (app/core/errors.py adds most of them centrally)
   not_authorized: "apiErrors.notAuthorized",
+  last_administrator: "apiErrors.lastAdministrator",
   subscription_required: "apiErrors.subscriptionRequired",
   plan_upgrade_required: "apiErrors.planUpgradeRequired",
+  extra_user_failed: "apiErrors.extraUserFailed",
   too_many_attempts: "apiErrors.tooManyAttempts",
+  too_many_requests: "apiErrors.tooManyRequests",
   not_found: "apiErrors.notFound",
   validation_failed: "apiErrors.validationFailed",
   invalid_login: "apiErrors.invalidLogin",
@@ -60,6 +63,9 @@ const WORDING_BY_CODE: Record<string, MessageKey> = {
   google_unreachable: "apiErrors.googleUnreachable",
   scheduled_in_past: "apiErrors.scheduledInPast",
   phone_taken: "apiErrors.phoneTaken",
+  email_taken: "apiErrors.emailTaken",
+  wrong_password: "apiErrors.wrongPassword",
+  wrong_code: "apiErrors.wrongCode",
   blank: "apiErrors.blank",
   taken: "apiErrors.taken",
   invalid_domain: "apiErrors.invalidDomain",

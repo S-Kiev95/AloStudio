@@ -6,6 +6,7 @@ import { DashboardShell } from "./dashboard-shell";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/accounts/1/conversations",
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
@@ -44,6 +45,7 @@ const PROFILE = {
   pubsubToken: null,
   activeAccountId: 1,
   locale: "es",
+  tourPending: false,
   accounts: [{ id: 1, name: "Instituto CTC", role: "administrator" }],
 };
 

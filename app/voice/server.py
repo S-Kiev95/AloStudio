@@ -20,6 +20,7 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from app.core.after_commit import drain
 from app.core.config import get_settings
 from app.core.models_registry import import_all_models
 from app.domains.calls import voice as calls_voice
@@ -55,6 +56,7 @@ async def _installation_settings(*, force: bool) -> None:
 async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await _installation_settings(force=True)
     yield
+    await drain()
 
 
 app = FastAPI(
@@ -84,6 +86,8 @@ class CallSpec(BaseModel):
     # From the website's chat (F22), and how long it may last.
     web: bool = False
     max_seconds: int | None = Field(default=None, ge=1, le=3600)
+    # USD of AI the account has left: the call ends before using it up.
+    max_usd: float | None = Field(default=None, ge=0)
 
 
 class AgentAnswer(BaseModel):
@@ -119,6 +123,7 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
         helper=spec.helper,
         web=spec.web,
         max_seconds=spec.max_seconds,
+        max_usd=spec.max_usd,
         on_done=lambda: _calls.pop(spec.provider_call_id, None),
     )
     _calls[spec.provider_call_id] = call
@@ -127,14 +132,17 @@ async def create_call(spec: CallSpec) -> dict[str, str]:
 
 
 @app.post("/calls/{provider_call_id}/agent", dependencies=[Depends(_auth)])
-async def agent_answer(provider_call_id: str, body: AgentAnswer) -> dict[str, bool]:
+async def agent_answer(provider_call_id: str, body: AgentAnswer) -> dict[str, Any]:
     call = _calls.get(provider_call_id)
     if call is None or call.bridge is None:
         raise HTTPException(status_code=404)
     try:
-        await call.bridge.answer(body.sdp)
+        next_offer = await call.bridge.answer(body.sdp)
     except RuntimeError as exc:
         raise HTTPException(status_code=409) from exc
+    if next_offer is not None:
+        log.info("voice.transfer.agent_not_connected provider_call_id=%s", provider_call_id)
+        return {"ok": False, "sdp_offer": next_offer}
     log.info("voice.transfer.agent_answered provider_call_id=%s", provider_call_id)
     return {"ok": True}
 

@@ -123,7 +123,7 @@ export const ko: LandingText = {
         short: "커넥터와 보고서",
         title: "MCP로 내 어시스턴트를 연결하고 데이터는 언제든 가져가세요",
         summary:
-          "AloStudio를 화면에서 사용하거나, MCP와 OAuth 2.0을 통해 내 사용자와 권한으로 Claude, ChatGPT, Codex, Antigravity, Copilot을 연결하세요. 자동화용 토큰도 제공합니다.",
+          "AloStudio를 화면에서 사용하거나, MCP와 OAuth 2.0을 통해 내 사용자와 권한으로 Claude, ChatGPT, Gemini(Antigravity), Grok, Codex, Copilot을 연결하세요. 자동화용 토큰도 제공합니다.",
         bullets: [
           "응대, 시간, 종료 사유, 단계 보고서를 CSV와 Excel(XLSX)로 다운로드.",
           "월간 한도를 설정하고 80%와 100%에서 알림을 받는 WhatsApp 및 AI 비용 화면.",
@@ -131,6 +131,12 @@ export const ko: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "AloStudio를 사용하는 방법",
+    web: "웹",
+    caption:
+      "웹에서 직접 사용하거나 내 에이전트를 연결하세요. 에이전트는 내 사용자와 권한으로 작동합니다.",
   },
   carousel: {
     label: "AloStudio가 지원하는 네트워크",
@@ -260,7 +266,7 @@ export const ko: LandingText = {
       },
       {
         q: "AI와 WhatsApp 메시지 요금은 어떻게 청구되나요?",
-        a: "요금제마다 월간 AI 사용 한도가 있습니다(Basic USD 5, Pro USD 15, Max USD 40). 더 필요하면 만료되지 않는 AI 크레딧을 USD 5부터 충전할 수 있습니다. WhatsApp 템플릿 발송 비용은 Meta가 WhatsApp Business 계정으로 직접 청구합니다. AloStudio는 이를 다시 청구하지 않으며, 비용 화면에 예상 지출을 보여 줍니다.",
+        a: "요금제마다 매월 AI 크레딧이 포함됩니다(Basic 4,000, Pro 12,000, Max 30,000, 무료 체험 중에는 2,000). 더 필요하면 만료되지 않는 AI 크레딧을 USD 5부터 충전할 수 있습니다. WhatsApp 메시지 비용은 본인의 결제 수단으로 Meta에 직접 결제합니다. AloStudio는 이 비용을 대신 내거나 청구하지 않으며, 비용 화면에 예상 지출을 보여 줍니다. Meta는 전달된 템플릿에 요금을 부과합니다. 일반 답장은 번호별로 월 1,000건까지 무료이고, 그 이후에는 요금이 부과됩니다.",
       },
       {
         q: "Claude, ChatGPT 또는 다른 어시스턴트를 내 계정에 연결할 수 있나요?",
@@ -283,20 +289,20 @@ export const ko: LandingText = {
     allChannels:
       "모든 채널과 네트워크(Meta, 이메일, 웹 채팅, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord, Slack)",
     users: "사용자 {count}명 포함(관리자 및 상담원)",
-    aiCap: "월간 AI 한도 {amount} + 만료되지 않는 크레딧 충전",
+    aiCap: "월 AI 크레딧 {count} + 만료되지 않는 충전",
     knowledge:
       "지식 베이스: 문서 {documents}개 · {storage} · 오디오 및 동영상 월 {minutes}분",
     forecasts: "머신러닝 예측(수요, 비용, 게시물 성과)",
     calls: "브라우저 WhatsApp 통화, 녹음, 요약, 음성 AI",
+    writingAssist: "AI 작성 도움(수정, 번역, 요약)",
     callsAndForecasts: "WhatsApp 통화와 음성 AI + 머신러닝 예측",
     hasForecasts: "머신러닝 예측 포함",
     extraUser: "추가 사용자 1명당 월 {amount}",
-    extraUserAsk: "추가 사용자: 문의",
     popular: "가장 인기",
     perMonth: "/ 월",
-    trial: "{days}일 무료 체험",
+    trial: "{days}일 무료 체험(AI 크레딧 {count} 포함)",
     noTrial: "무료 체험 없음",
-    choose: "{plan} 요금제는 로그인 후 화면에서 선택합니다.",
+    choose: "{plan} 선택",
   },
   pricingPage: {
     meta: {
@@ -304,7 +310,7 @@ export const ko: LandingText = {
       description:
         "사용자 5명, 월간 AI 한도, 만료되지 않는 선불 크레딧, 명확한 지식 베이스 한도를 제공하는 AloStudio의 Basic, Pro, Max 요금제.",
       ogDescription:
-        "Basic(월 USD 10), Pro(월 USD 25), Max(월 USD 50) 중에서 선택하세요. 모두 사용자 5명이 포함됩니다.",
+        "Basic(월 USD 30), Pro(월 USD 60), Max(월 USD 120) 중에서 선택하세요. 모두 사용자 5명이 포함됩니다.",
     },
     title: "우리 팀에 맞는 요금제를 선택하세요",
     text: "Basic이나 Pro의 30일 무료 체험으로 시작하거나, WhatsApp 통화와 음성 AI가 필요하면 바로 Max로 가세요. 요금제 변경과 취소는 결제 포털에서 언제든 할 수 있습니다.",
@@ -317,22 +323,18 @@ export const ko: LandingText = {
       title: "사용자 개별 추가",
       priceLabel: "추가 사용자 1명당 가격",
       unit: "/ 사용자 / 월",
-      ask: "문의",
-      askNote: "(개별 가격 확정 예정)",
       contact:
         "전용 설치나 처음부터 더 많은 사용자가 필요하신가요? {email}(으)로 문의해 주세요.",
     },
     credits: {
       title: "선불 AI 크레딧",
-      text: "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액은 만료되지 않으며 공급업체의 실제 비용으로 차감됩니다.",
+      text: "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액은 만료되지 않으며 요금제의 크레딧을 다 쓴 뒤에 사용됩니다.",
       textExpires:
-        "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액에는 만료일이 있으며 공급업체의 실제 비용으로 차감됩니다.",
+        "한 달 사용량이 요금제의 AI 한도를 넘으면 설정 → 결제에서 {amount}부터 원하는 금액을 충전할 수 있습니다. 잔액에는 만료일이 있으며 요금제의 크레딧을 다 쓴 뒤에 사용됩니다.",
       load: "충전 금액(USD, 세금 별도)",
-      credited: "AI 잔액에 적립되는 금액",
-      range: "USD {from}~{to}",
-      rangeLast: "USD {from} 이상",
-      share: "충전 금액의 {pct}%",
-      note: "많이 충전할수록 수수료가 낮아지고 실제 사용 가능한 크레딧이 늘어납니다.",
+      credited: "받는 크레딧",
+      count: "{count} 크레딧",
+      note: "참고로 채팅에서 AI 답변 하나에 보통 1크레딧 미만, AI와의 통화 1분에 약 100크레딧이 듭니다.",
     },
     table: {
       title: "요금제별 포함 내용, 숨은 조건 없이",
@@ -340,7 +342,7 @@ export const ko: LandingText = {
       concept: "항목",
       price: "월 요금",
       trial: "무료 체험",
-      trialDays: "{days}일",
+      trialDays: "{days}일(AI 크레딧 {count} 포함)",
       noTrial: "체험 없음",
       users: "포함된 사용자",
       usersCount: "{count}명",
@@ -375,10 +377,11 @@ export const ko: LandingText = {
         a: "갱신에 실패해도 7일의 유예 기간 동안 계정을 계속 사용할 수 있습니다. 그동안 Polar가 결제를 다시 시도하고, 카드를 업데이트하도록 알려 드립니다. 기간이 지나면 결제가 정리될 때까지 계정이 일시 중지되며 데이터는 삭제되지 않습니다.",
       },
       {
-        q: "WhatsApp 템플릿 비용이 포함되어 있나요?",
-        a: "아니요. Embedded Signup으로 번호를 연결하면 전달된 WhatsApp 템플릿 비용은 Meta가 직접 청구합니다. 요금제 한도와 선불 크레딧은 AloStudio 안의 인공지능 사용에만 쓰입니다.",
+        q: "WhatsApp 메시지 비용이 포함되어 있나요?",
+        a: "아니요. WhatsApp 메시지 비용은 본인의 결제 수단으로 Meta에 직접 결제합니다. AloStudio는 이 비용을 대신 내거나 청구하지 않습니다. Meta는 전달된 템플릿에 요금을 부과합니다. 일반 답장은 번호별로 월 1,000건까지 무료이고, 그 이후에는 요금이 부과됩니다. 요금은 받는 사람의 국가와 메시지 유형에 따라 다릅니다. {rates}을 확인하세요. 요금제 한도와 선불 크레딧은 AloStudio 안의 인공지능 사용에만 쓰입니다.",
       },
     ],
+    whatsappRates: "Meta 요금",
     ctaTitle: "팀과 함께 AloStudio를 사용해 볼 준비가 되셨나요?",
     ctaText: "계정을 만들고 로그인 후 화면에서 요금제를 선택하세요.",
   },
@@ -393,7 +396,7 @@ export const ko: LandingText = {
     "팀, 라벨, 빠른 답장, 비공개 메모를 갖춘 통합 받은편지함",
     "QR 공존, 템플릿, 캠페인, 설문, 양식을 지원하는 WhatsApp Cloud API",
     "완전한 CRM: 연락처, 회사, Google Calendar 연동 예약, 할 일, 영업 기회, 견적서, 수금 관리",
-    "채팅 응대 AI, 글쓰기 도움, 화면 속 AI 에이전트",
+    "채팅 응대 AI와 화면 속 AI 에이전트",
     "고객별, 팀별 권한을 갖춘 지식 베이스(PDF, Office, OCR 이미지, 오디오, 동영상)",
     "MCP와 OAuth 기반 “내 에이전트 연결” 커넥터(Claude, ChatGPT, Codex, Copilot) 및 ZIP 데이터 내보내기",
     "CSV/Excel로 받는 보고서와 월간 한도를 통한 비용 관리",

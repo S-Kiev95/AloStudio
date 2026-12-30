@@ -67,21 +67,23 @@ class Muse:
     async def send(self, kind: str, **message: Any) -> None:
         await self.ws.send(json.dumps({"type": kind, "event_id": "e1", "message": message}))
 
-    async def says(self, text: str, *, seconds: float = 0.4) -> None:
-        """A reply, with its transcript cut anywhere, and the time it plays."""
+    async def says(self, text: str, *, seconds: float = 0.4, late: float = 0) -> None:
+        """A reply, with its transcript cut anywhere, and the time it plays.
+        ``late``: how long after its words the voice starts."""
         self._replies += 1
         rid = f"r{self._replies}"
         await self.send("response.created", response={"id": rid, "status": "in_progress"})
+        for i in range(0, len(text), 5):
+            await self.send(
+                "response.output_audio_transcript.delta", response_id=rid, delta=text[i : i + 5]
+            )
+        await asyncio.sleep(late)
         tone = np.sin(2 * np.pi * 500 * np.arange(int(24000 * seconds)) / 24000) * 8000
         await self.send(
             "response.output_audio.delta",
             response_id=rid,
             delta=base64.b64encode(tone.astype(np.int16).tobytes()).decode(),
         )
-        for i in range(0, len(text), 5):
-            await self.send(
-                "response.output_audio_transcript.delta", response_id=rid, delta=text[i : i + 5]
-            )
         await self.send(
             "response.done",
             response={
@@ -345,7 +347,7 @@ async def test_it_passes_the_call_once_it_said_so_not_after_the_filler(phone: Ph
         assert told["pase_en_vivo"] is True
         await muse.says("Un segundito.")
         announced_at = time.monotonic()
-        await muse.says("Te paso ahora con una persona del equipo.", seconds=1.0)
+        await muse.says("Te paso ahora con una persona del equipo.", seconds=1.0, late=0.3)
 
     await phone.ring(script)
 
@@ -356,12 +358,37 @@ async def test_it_passes_the_call_once_it_said_so_not_after_the_filler(phone: Ph
     assert names[4:] == ["transfer_unanswered"]
     assert "m=audio" in phone.backend.got("transfer_waiting")["offer"]
     # It heard the whole sentence before going on hold.
-    assert phone.backend.at["transfer_waiting"] - announced_at >= 1.0
+    assert phone.backend.at["transfer_waiting"] - announced_at >= 1.3
     said = phone.backend.got("ai_call_over")["segments"][-1]
     assert said == {
         "speaker": "business",
         "text": "Un segundito. Te paso ahora con una persona del equipo.",
     }
+
+
+async def test_an_agent_who_cannot_connect_starts_the_wait_over(
+    phone: Phone, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(calls_voice, "TRANSFER_WAIT_SECONDS", 1.0)
+
+    async def script(muse: Muse) -> None:
+        await muse.says("Hola, CTC Salto.")
+        await muse.customer_talks()
+        await muse.heard("Quiero hablar con una persona.")
+        await muse.helper_uses("derivar_a_persona", {"motivo": "x", "resumen": "y"})
+        await muse.says("Te paso ahora con una persona del equipo.")
+
+    async def takes_it() -> float:
+        while "transfer_waiting" not in phone.backend.names():
+            await asyncio.sleep(0.05)
+        await asyncio.sleep(0.7)
+        assert phone.call is not None and phone.call.bridge is not None
+        assert "m=audio" in (await phone.call.bridge.answer("this is not an answer") or "")
+        return time.monotonic()
+
+    agent = asyncio.create_task(takes_it())
+    await phone.ring(script)
+    assert phone.backend.at["transfer_unanswered"] - await agent >= 0.9
 
 
 async def test_a_refused_key_gives_the_call_to_the_team(phone: Phone):
@@ -520,6 +547,19 @@ async def test_without_tools_it_has_no_helper(phone: Phone):
     }
 
 
+async def test_what_sounds_like_a_goodbye_halfway_does_not_cut_the_call(phone: Phone):
+    async def script(muse: Muse) -> None:
+        await muse.says("Para anotarte hace falta que tengas la cédula.")
+        await asyncio.sleep(1.2)
+        await muse.customer_talks()
+        await muse.heard("Bueno, gracias.")
+        await muse.says("¡Chau, que estés bien!")
+
+    await phone.ring(script)
+    said = [line["text"] for line in phone.backend.got("ai_call_over")["segments"]]
+    assert said[-1] == "¡Chau, que estés bien!"
+
+
 async def test_a_call_with_a_time_limit_says_goodbye_and_ends(
     phone: Phone, monkeypatch: pytest.MonkeyPatch
 ):
@@ -540,3 +580,26 @@ async def test_a_call_with_a_time_limit_says_goodbye_and_ends(
     assert time.monotonic() - started < 12
     assert "ai_hangup" in phone.backend.names()
     assert 5 <= phone.backend.got("ai_call_over")["usage"]["audio_seconds"] <= 8
+
+
+async def test_a_call_ends_before_using_up_the_accounts_ai_money(
+    phone: Phone, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(bot, "WRAP_UP_SECONDS", 2.0)
+    monkeypatch.setattr(bot, "WRAP_UP_USD", 0.0005)
+    told: list[str] = []
+
+    async def script(muse: Muse) -> None:
+        await muse.says("Hola, CTC Salto.")
+        while True:
+            event = json.dumps(await muse.next("conversation.item.create"), ensure_ascii=False)
+            if "Se termina el tiempo" in event:
+                told.append(event)
+                return
+
+    started = time.monotonic()
+    # USD 0.02 a minute: about four seconds, and the goodbye.
+    await phone.ring(script, web=True, max_seconds=60, max_usd=0.0018)
+    assert len(told) == 1
+    assert time.monotonic() - started < 15
+    assert "ai_hangup" in phone.backend.names()

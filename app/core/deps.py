@@ -32,6 +32,7 @@ happens on sign_in and password reset.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from urllib.parse import unquote
 
 from fastapi import Depends, Path, Request, status
 from sqlalchemy.orm import lazyload
@@ -268,6 +269,35 @@ def _ensure_admin(ctx: AccountContext) -> AccountContext:
             },
         )
     return ctx
+
+
+# The panel's session cookies (``frontend/lib/auth/cookies.ts``), in the order
+# of :func:`_read_auth_headers`.
+_PANEL_COOKIES = ("alo_access_token", "alo_client", "alo_uid")
+
+SIGN_IN_FIRST = (
+    "Entrá a AloStudio como administrador en este navegador y volvé a conectar la cuenta."
+)
+
+
+async def signed_in_as_admin(request: Request, session: AsyncSession, account_id: int) -> bool:
+    """Whether this browser has the panel open as an administrator of the
+    account. For the addresses a network sends the browser back to: it gets
+    there without the panel's proxy, with the cookies and not the headers."""
+    access_token, client, uid = _read_auth_headers(request) or (
+        unquote(request.cookies.get(name, "")) for name in _PANEL_COOKIES
+    )
+    user = await _load_user(session, uid)
+    if user is None or not verify_auth_token(
+        user.tokens, client=client, access_token=access_token
+    ):
+        return False
+    stmt = select(AccountUser.id).where(
+        AccountUser.account_id == account_id,
+        AccountUser.user_id == user.id,
+        AccountUser.role == ACCOUNT_USER_ROLE_ADMINISTRATOR,
+    )
+    return (await session.exec(stmt)).first() is not None
 
 
 def require_admin(ctx: AccountContext = Depends(account_context)) -> AccountContext:

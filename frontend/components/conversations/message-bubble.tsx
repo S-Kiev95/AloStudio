@@ -643,9 +643,11 @@ export function MessageBubble({
   const fromBot = message.sender_type === "AgentBot";
   const edited = message.content_attributes?.edited === true;
   const scheduled = Boolean(message.content_attributes?.scheduled_message_id);
+  const flow = message.content_attributes?.flow;
   const caption = [
     authorLabel,
     fromBot ? t("aiAgent.tag") : "",
+    flow ? t("conversations.bubble.flow", { name: flow.name }) : "",
     time,
     scheduled ? t("conversations.bubble.scheduled") : "",
     edited ? t("conversations.bubble.edited") : "",

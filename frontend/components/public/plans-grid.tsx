@@ -33,11 +33,13 @@ type PlansGridProps = {
 
 function PlanHighlights({
   plan,
+  creditsPerUsd,
   mode,
   locale,
   text: { plans: text },
 }: {
   plan: PublicPlanItem;
+  creditsPerUsd: number;
   mode: "summary" | "full";
   locale: Locale;
   text: LandingText;
@@ -62,7 +64,7 @@ function PlanHighlights({
     {
       icon: Sparkles,
       text: fill(text.aiCap, {
-        amount: formatUsdFromCents(plan.ai_usage_cap_usd_cents, tag),
+        count: formatCount((plan.ai_usage_cap_usd_cents / 100) * creditsPerUsd, tag),
       }),
       accent: true,
     },
@@ -90,6 +92,13 @@ function PlanHighlights({
         icon: PhoneCall,
         text: text.calls,
         accent: false,
+      });
+    }
+    if (plan.writing_assist) {
+      items.push({
+        icon: Sparkles,
+        text: text.writingAssist,
+        accent: true,
       });
     }
   } else {
@@ -127,18 +136,15 @@ function PlanHighlights({
 
 /**
  * Shared 3-column plan grid used by both the landing summary and `/precios`.
- * Each plan sits on a chrome-blue ReflectiveCard (brushed metal that catches
- * the cursor); the highlighted plan adds a cobalt rim and Lit Text, prices use
+ * Each plan sits on a ReflectiveCard (brushed metal by day, a dark plate at
+ * night); the highlighted plan adds a cobalt rim and Lit Text, prices use
  * tabular numerals, and the lit tube stays only on primary CTAs.
  */
 export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridProps) {
   const tag = INTL_TAGS[locale];
-  const extraPriceLabel =
-    catalog.extra_user.price_usd_cents !== null
-      ? fill(text.plans.extraUser, {
-          amount: formatUsdFromCents(catalog.extra_user.price_usd_cents, tag),
-        })
-      : text.plans.extraUserAsk;
+  const extraPriceLabel = fill(text.plans.extraUser, {
+    amount: formatUsdFromCents(catalog.extra_user.price_usd_cents, tag),
+  });
 
   return (
     <div className="grid gap-5 md:grid-cols-3 md:gap-4 lg:gap-5">
@@ -166,7 +172,7 @@ export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridPro
                     {plan.name}
                   </h3>
                   {plan.highlighted ? (
-                    <span className="rounded-sm border border-neon/40 bg-focused-glass px-2.5 py-0.5 text-xs font-medium text-lit">
+                    <span className="rounded-pill bg-primary-active px-2.5 py-0.5 text-xs font-medium text-white">
                       {text.plans.popular}
                     </span>
                   ) : null}
@@ -183,19 +189,28 @@ export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridPro
                 </div>
                 <p className="mt-1.5 text-xs text-fg-muted">
                   {plan.trial_days
-                    ? fill(text.plans.trial, { days: plan.trial_days })
+                    ? fill(text.plans.trial, {
+                        days: plan.trial_days,
+                        count: formatCount(catalog.ai_credits.trial, tag),
+                      })
                     : text.plans.noTrial}
                   {" · "}
                   {extraPriceLabel}
                 </p>
               </div>
 
-              <PlanHighlights plan={plan} mode={mode} locale={locale} text={text} />
+              <PlanHighlights
+                plan={plan}
+                creditsPerUsd={catalog.ai_credits.per_ai_usd}
+                mode={mode}
+                locale={locale}
+                text={text}
+              />
             </div>
 
             <div className="mt-6 pt-4">
               <Link
-                href="/registro"
+                href={`/registro?plan=${plan.slug}`}
                 className={cn(
                   buttonVariants({
                     variant: plan.highlighted ? "primary" : "secondary",
@@ -204,11 +219,8 @@ export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridPro
                   "w-full",
                 )}
               >
-                {text.chrome.signup}
-              </Link>
-              <p className="mt-2 text-center text-xs text-fg-muted">
                 {fill(text.plans.choose, { plan: plan.name })}
-              </p>
+              </Link>
             </div>
           </article>
         </ReflectiveCard>

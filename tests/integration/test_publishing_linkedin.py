@@ -124,8 +124,9 @@ def test_little_format_escaping():
 
 
 @respx.mock
-async def test_connect_through_the_callback(client, db_session, linkedin_config):
+async def test_connect_through_the_callback(client, db_session, linkedin_config, signed_in):
     owner = await _seed(db_session, "-cb")
+    await signed_in(client, owner.user)
     url = connections.start_connection(owner.account.id, "linkedin")
     query = parse_qs(urlparse(url).query)
     assert query["scope"] == ["openid profile w_member_social"]

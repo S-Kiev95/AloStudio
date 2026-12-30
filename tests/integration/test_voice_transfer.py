@@ -11,6 +11,7 @@ process are mocked with respx.
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -21,6 +22,7 @@ from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.calls import voice
 from app.domains.calls.models import AI_MODE_ALWAYS, Call
 from app.domains.conversations.models import Conversation
+from app.domains.conversations.service import wait_for_pending_sends
 from tests.integration import test_voice_calls as voice_tests
 from tests.integration.test_voice_calls import VOICE_URL, _answered, _mode
 from tests.integration.test_whatsapp_calls import (
@@ -186,6 +188,62 @@ async def test_when_the_voice_process_cannot_join_them_it_rings_again(
     assert (call.status, call.ai_answered, call.answered_by_id) == ("ringing", True, None)
 
 
+@respx.mock
+async def test_an_agent_who_cannot_connect_leaves_it_for_the_next(
+    client, db_session, seeded, voice_ready, queued
+):
+    respx.route(host="test").pass_through()
+    call = await _on_hold(db_session, seeded)
+    held_at = call.transferred_at
+    next_offer = HOLD_OFFER.replace("77", "78")
+    joins = respx.post(f"{VOICE_URL}/calls/wacid.ABC/agent").mock(
+        side_effect=[
+            httpx.Response(200, json={"ok": False, "sdp_offer": next_offer}),
+            httpx.Response(200, json={"ok": True}),
+        ]
+    )
+    admin_h = await _headers(db_session, seeded["admin"])
+    resp = await client.post(
+        f"{seeded['base']}/{call.id}/pre_accept", json={"sdp": ANSWER}, headers=admin_h
+    )
+    assert (resp.status_code, resp.json()["code"]) == (502, "calls.voice_unavailable")
+    await db_session.refresh(call)
+    assert (call.status, call.ai_answered, call.answered_by_id) == ("ringing", True, None)
+    assert call.transferred_at > held_at
+
+    agent_h = await _headers(db_session, seeded["agent"])
+    shown = (await client.get(f"{seeded['base']}/{call.id}", headers=agent_h)).json()
+    assert shown["sdp_offer"] == next_offer
+    await _take(client, db_session, seeded, call)
+    assert joins.call_count == 2
+    await db_session.refresh(call)
+    assert (call.status, call.answered_by_id) == ("in_progress", seeded["agent"].id)
+
+
+async def test_a_call_the_ai_had_for_long_rings_as_long_as_any_other(
+    db_session, seeded, voice_ready, queued
+):
+    from app.domains.calls import service as calls_service
+
+    call = await _on_hold(db_session, seeded)
+    call.created_at -= timedelta(minutes=10)
+    db_session.add(call)
+    await db_session.flush()
+
+    async def ringing() -> list[int | None]:
+        rows = await calls_service.active_calls(
+            db_session, account_id=seeded["account"].id, user_id=seeded["agent"].id
+        )
+        return [row.id for row in rows]
+
+    assert await ringing() == [call.id]
+    assert await calls_service.expire_stale(db_session) == 0
+    call.transferred_at -= timedelta(minutes=10)
+    db_session.add(call)
+    await db_session.flush()
+    assert await ringing() == []
+
+
 async def test_nobody_picks_up_and_the_customer_hears_we_call_back(
     db_session, seeded, voice_ready, queued
 ):
@@ -196,6 +254,9 @@ async def test_nobody_picks_up_and_the_customer_hears_we_call_back(
         texted = _mock_meta_text()
         await voice.transfer_unanswered(db_session, provider_call_id="wacid.ABC")
         assert json.loads(meta.calls.last.request.content)["action"] == "terminate"
+        assert not texted.called  # once it is saved
+        await db_session.commit()
+        await wait_for_pending_sends(db_session)
         assert texted.called
     await db_session.refresh(call)
     assert (call.status, call.end_reason) == ("missed", "transfer_unanswered")

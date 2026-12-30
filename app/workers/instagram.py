@@ -89,7 +89,11 @@ async def enqueue_publish(post_id: int) -> None:
         await _run_inline(post_id)
         return
     try:
-        await pool.enqueue_job("publish_instagram_post_task", post_id)
+        # One job per post: until this one ends the post still reads as
+        # pending, and every tick would start it again.
+        await pool.enqueue_job(
+            "publish_instagram_post_task", post_id, _job_id=f"instagram-post:{post_id}"
+        )
     finally:
         await pool.aclose()
 

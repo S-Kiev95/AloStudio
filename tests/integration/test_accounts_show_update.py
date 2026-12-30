@@ -16,10 +16,12 @@ from collections.abc import AsyncIterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlmodel import select
 
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.users.models import ACCOUNT_USER_ROLE_AGENT, AccountUser
 from app.main import app
 
 pytestmark = pytest.mark.integration
@@ -156,6 +158,27 @@ async def test_update_account_advances_onboarding_step(client, authed, db_sessio
     assert resp.status_code == 200
     await db_session.refresh(built.account)
     assert built.account.custom_attributes["onboarding_step"] == "invite_team"
+
+
+async def test_update_account_is_for_administrators(client, authed, db_session):
+    built, headers = authed
+    link = (
+        await db_session.exec(select(AccountUser).where(AccountUser.user_id == built.user.id))
+    ).one()
+    link.role = ACCOUNT_USER_ROLE_AGENT
+    db_session.add(link)
+    await db_session.flush()
+
+    resp = await client.patch(
+        f"/api/v1/accounts/{built.account.id}", headers=headers, json={"name": "Otro nombre"}
+    )
+    assert resp.status_code == 401
+    assert resp.json()["code"] == "not_authorized"
+    await db_session.refresh(built.account)
+    assert built.account.name == "Rocket Labs"
+    # Reading it stays open to the whole team.
+    resp = await client.get(f"/api/v1/accounts/{built.account.id}", headers=headers)
+    assert resp.status_code == 200
 
 
 async def test_update_account_merges_settings(client, authed, db_session):

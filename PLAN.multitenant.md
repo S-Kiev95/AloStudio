@@ -297,9 +297,9 @@ Todos recurrentes mensuales, en USD, precio fijo.
 
 | Plan | Precio | Prueba | Incluye | Producto | Precio (price id) |
 |---|---|---|---|---|---|
-| Basic | USD 10/mes | 30 días | Redes de Meta (Facebook, Instagram, WhatsApp, Messenger) | `552e7618-e08e-47e6-995b-8049bc827722` | `e139fc26-37a0-49a7-a3e4-661af6c4c7a5` |
-| Pro | USD 25/mes | 30 días | Basic + resto de las redes | `cb6b25c0-813f-486c-80b7-5d19341f09dd` | `1aed31d0-33e4-4d8b-8e6e-6377db37fbda` |
-| Max | USD 50/mes | sin prueba | Pro + llamadas de WhatsApp; tope de consumo USD 40/mes | `ab94ac2c-ab4f-4004-a184-f81ec4aee352` | `839dbfc0-5502-4f4c-8599-6be2cc96b54e` |
+| Basic | USD 30/mes | 30 días | Redes de Meta (Facebook, Instagram, WhatsApp, Messenger) | `552e7618-e08e-47e6-995b-8049bc827722` | `bfc9ad02-c5ec-44e7-bb8a-c99b98d7e3f5` |
+| Pro | USD 60/mes | 30 días | Basic + resto de las redes | `cb6b25c0-813f-486c-80b7-5d19341f09dd` | `192c5fe3-2b7b-463c-baeb-2a65f0eb72b3` |
+| Max | USD 120/mes | sin prueba | Pro + llamadas de WhatsApp; 30.000 créditos de IA por mes | `ab94ac2c-ab4f-4004-a184-f81ec4aee352` | `8e74b315-3e11-4b61-9b1b-cc034a9152e8` |
 
 - Metadata de cada producto (para leer el plan sin depender del nombre):
   `plan` (`basic` / `pro` / `max`), `channels` (`meta` / `all`),
@@ -309,7 +309,7 @@ Todos recurrentes mensuales, en USD, precio fijo.
   de pago único en Polar); todavía no creados.
 - Son IDs de sandbox: en producción hay que crearlos de nuevo y cambian.
 
-### Usuarios por plan (decidido 2026-11-30, a implementar)
+### Usuarios por plan (decidido 2026-11-30, hecho 2026-12-29)
 
 El dueño aprobó cobrar **los planes más usuarios**: cada plan incluye una
 cantidad de usuarios y cada usuario extra se cobra aparte, por mes.
@@ -324,32 +324,33 @@ cantidad de usuarios y cada usuario extra se cobra aparte, por mes.
   (administradores y operadores), incluidas las invitaciones pendientes. No
   cuentan la IA, los bots, los tokens de API o MCP ni el superadmin de la
   instalación cuando entra por soporte.
-- **Números:** los define el dueño. Ejemplo para pensar: Basic con 2
-  usuarios, Pro con 5, Max con 10; cada extra, USD 3 a 5 por mes.
-- **En Polar:** a cada plan se le suma un precio **por unidad**
-  (`unit_based`) junto al fijo, y las unidades son los usuarios extra.
-  Cuando el dueño invita a alguien por encima de lo incluido, el panel le
+- **Números (dueño):** cada plan incluye 5 usuarios (2026-12-01) y cada uno
+  más cuesta USD 10 por mes (2026-12-29).
+- **En Polar:** cada plan tiene un precio **por unidad** (`unit_based`)
+  junto al fijo. Las unidades son todos los usuarios de la cuenta: las
+  incluidas valen 0 y cada una más, USD 10.
+  Cuando alguien invita por encima de lo incluido, el panel le
   muestra cuánto suma por mes y, si acepta, se actualiza `units` por API
   con prorrateo; al sacar a alguien, baja en el ciclo siguiente. La otra
   opción de Polar, el precio **por asiento** (`seat_based`), sirve para
   que Polar invite y asigne a cada persona; acá no hace falta, porque las
   invitaciones son de AloStudio.
-- **Si una cuenta tiene más usuarios que los que paga** (bajó de plan): no
-  se borra a nadie; no se puede invitar a más hasta sumar usuarios o subir
-  de plan, y el panel lo avisa.
+- **Si una cuenta vuelve a contratar con más usuarios que los incluidos:**
+  no se borra a nadie; el pago ya sale con todos, y el panel avisa antes
+  cuánto se suma.
 - **CTC y las instalaciones propias (Enterprise) no cambian:** sin
   `MULTITENANT` no hay límite de usuarios.
-- **Pasos:** precios nuevos en Polar sandbox; `included_users` en la
-  metadata de cada plan; contar usuarios y frenar la invitación de más;
-  en Facturación, usuarios usados / incluidos / extra y su costo;
-  actualizar las unidades por API con prorrateo y leerlas de los webhooks;
-  tests; y al final, lo mismo en producción.
+- **Dónde está:** `app/domains/billing/extra_users.py`; una tarea diaria del
+  worker le repite a Polar las bajas que no se le pudieron avisar. Los
+  precios de sandbox ya están; los de producción los crea
+  `ops/polar/sync_polar_products.py`.
 
 ### Topes por plan (hecho 2026-11-16)
 
 Decisiones del dueño: correo, chat web y API vienen en todos los planes;
 (2026-11-16, con los créditos: el tope pasa a ser solo de IA, ver abajo);
-el tope suma IA y WhatsApp; Basic USD 5, Pro USD 15, Max USD 40.
+el tope suma IA y WhatsApp; Basic USD 5, Pro USD 15, Max USD 40 (desde el 2026-12-23: USD 2, 6 y 15, en
+créditos; ver «Créditos de IA»).
 
 - **De dónde salen:** la metadata del producto de Polar se copia en
   `account_subscriptions.plan_features` (migración `8f4d2b6a1c3e`) con
@@ -428,6 +429,25 @@ El checkout de Polar no funciona dentro del navegador de la app de Claude
 (error de React de la página de Polar); en Chrome sí.
 
 ### Créditos de IA (decidido y hecho 2026-11-16)
+
+**Cambio del 2026-12-23 (dueño): precio único y todo en créditos.**
+
+- USD 1 pagado = 1.000 créditos. La mitad paga la IA y la otra mitad es
+  nuestro margen, sin importar el monto: 2.000 créditos = USD 1 de costo real
+  de IA. Reemplaza los tramos de 50 / 35 / 25 % de más abajo.
+- IA incluida por mes: Basic 4.000 créditos (USD 2 de costo), Pro 12.000
+  (USD 6), Max 30.000 (USD 15). Antes USD 5 / 15 / 40.
+- La prueba gratis incluye 2.000 créditos (USD 1), en Basic y en Pro.
+- La base sigue guardando todo en USD al costo; los créditos son solo cómo
+  se muestra (`CREDITS_PER_AI_USD` en `billing/service.py`, que la API manda
+  al panel). Las cargas viejas conservan su saldo. Una instalación de una
+  sola cuenta (CTC) sigue viendo dólares: paga ella a su proveedor.
+- Una llamada con la IA se corta sola antes de gastar lo que queda (tope del
+  plan más créditos, o el tope del admin): el servicio de voz mira el gasto
+  cada segundo y la IA se despide. Con menos de USD 0,05 no atiende. Cada
+  llamada mira el saldo al empezar: varias a la vez pueden pasarse un poco.
+- Medido en staging: respuesta del chat ≈ 2 créditos (0,4 a 0,5 con GPT-6 Luna), minuto de voz con
+  Gemini ≈ 100.
 
 Para cuando el tope del plan no alcanza: el cliente carga saldo y la IA
 sigue andando después del tope.

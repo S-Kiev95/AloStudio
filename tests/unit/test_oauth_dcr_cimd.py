@@ -68,9 +68,10 @@ def test_dynamic_redirect_uris_allow_loopback_and_known_connectors_only():
             "http://localhost/callback",
             "https://claude.ai/api/mcp/auth_callback",
             "https://chatgpt.com/connector_platform_oauth_redirect",
+            "https://grok.com/connectors-oauth-exchange-code/",
         ]
     )
-    assert len(uris) == 4
+    assert len(uris) == 5
 
     with pytest.raises(OAuthError) as exc:
         _clean_dynamic_redirect_uris(["https://phishing.example.com/callback"])
@@ -83,6 +84,7 @@ def test_dynamic_redirect_uris_allow_loopback_and_known_connectors_only():
         "https://claude.ai/some/other/page",
         "https://gist.github.com/evil/callback",
         "https://evil.claude.ai/api/mcp/auth_callback",
+        "https://grok.com/connectors-oauth-exchange-code/?next=https://evil.example",
     ):
         with pytest.raises(OAuthError):
             _clean_dynamic_redirect_uris([uri])
@@ -166,6 +168,17 @@ async def test_resolve_cimd_app_validates_document_and_caches():
     assert resolved.client_id == cimd_url
     assert resolved.name == "Example Connector"
     assert resolved.account_id is None
+
+    # ChatGPT's: signed requests preferred, a public client possible.
+    signed = {**valid_doc, "token_endpoint_auth_method": "private_key_jwt"}
+    for doc, accepted in (
+        ({**signed, "token_endpoint_auth_methods_supported": ["none", "private_key_jwt"]}, True),
+        ({**signed, "token_endpoint_auth_methods_supported": ["private_key_jwt"]}, False),
+        (signed, False),
+    ):
+        mock_http.get.return_value = httpx.Response(200, json=doc)
+        with patch("app.domains.oauth.service.guarded_client", return_value=mock_http):
+            assert (await resolve_cimd_app(session, cimd_url) is not None) is accepted
 
     # Mismatched client_id inside document is rejected.
     mock_http.get.return_value = httpx.Response(

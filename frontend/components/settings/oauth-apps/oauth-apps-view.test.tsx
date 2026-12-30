@@ -213,14 +213,15 @@ describe("Ajustes → Apps OAuth", () => {
     expect(appsRequested).toBe(false);
   });
 
-  it("muestra Conectá tu agente con comandos listos para Claude, ChatGPT, Antigravity y Copilot", async () => {
+  it("muestra Conectá tu agente con comandos listos para Claude, ChatGPT, Gemini, Copilot y Grok", async () => {
     renderView();
     fireEvent.click(await screen.findByRole("tab", { name: "Conectá tu agente" }));
     expect(
       await screen.findByText(/Claude \(claude\.ai, Desktop y Claude Code\)/),
     ).toBeInTheDocument();
     expect(screen.getByText("ChatGPT y Codex")).toBeInTheDocument();
-    expect(screen.getByText("Google Antigravity")).toBeInTheDocument();
+    expect(screen.getByText("Gemini, con Google Antigravity")).toBeInTheDocument();
+    expect(screen.getByText("Grok")).toBeInTheDocument();
     expect(screen.getByText("GitHub Copilot y VS Code")).toBeInTheDocument();
     expect(
       screen.getByText("claude mcp add --transport http alostudio https://host/mcp"),

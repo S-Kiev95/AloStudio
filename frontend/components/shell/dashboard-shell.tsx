@@ -16,6 +16,7 @@ import { useCable } from "@/lib/realtime/use-cable";
 
 import { AccountSwitcher } from "./account-switcher";
 import { AgentMenu } from "./agent-menu";
+import { AppTour, FirstVisit } from "./app-tour";
 import { activeNavItemKey, NAV_ITEMS, navHref } from "./nav";
 import { NotificationBell } from "./notification-bell";
 import { PageSignContext } from "./page-header";
@@ -75,7 +76,17 @@ export function DashboardShell({
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   const [customSign, setCustomSign] = useState<string | null>(null);
 
-  // The language saved in the profile  // The language saved in the profile wins over this browser's cookie, so
+  // The tour: on its own the first time, then from the user menu.
+  const [touring, setTouring] = useState(false);
+  const [firstVisit, setFirstVisit] = useState(profile.tourPending);
+  const startTour = useCallback(() => setTouring(true), []);
+  const endTour = () => {
+    setTouring(false);
+    setMenuOpen(false);
+    setFirstVisit(false);
+  };
+
+  // The language saved in the profile wins over this browser's cookie, so
   // a choice made on another device applies here after signing in.
   const locale = useLocale();
   const switchLocale = useSwitchLocale();
@@ -144,11 +155,13 @@ export function DashboardShell({
               bar itself: z-[35] keeps them above the page's own layers (up to
               z-30) and below the menu (z-40) and dialogs (z-50). */}
           <header className="vt-topbar relative z-[35] flex h-16 shrink-0 items-center gap-2 border-b border-glass px-3 sm:gap-3 sm:px-4 lg:h-20 lg:px-6">
-            <MenuToggle
-              open={menuOpen}
-              onClick={() => setMenuOpen((v) => !v)}
-              buttonRef={menuToggleRef}
-            />
+            <span data-tour="menu" className="shrink-0">
+              <MenuToggle
+                open={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+                buttonRef={menuToggleRef}
+              />
+            </span>
 
             <div className="neon-sign min-w-0 flex-1 overflow-visible">
               {/* Glow overflows freely (DESIGN.md); on phones we move Theme and
@@ -171,12 +184,15 @@ export function DashboardShell({
                   accounts={profile.accounts}
                 />
               </div>
-              <AgentMenu name={profile.name} email={profile.email} />
+              <AgentMenu name={profile.name} email={profile.email} onTour={startTour} />
             </div>
           </header>
 
           <main id="main-content" className="flex-1 p-4 sm:p-5 lg:p-6">
-            <SubscriptionGate accountId={accountId}>{children}</SubscriptionGate>
+            <SubscriptionGate accountId={accountId}>
+              {firstVisit && pathname === homeHref ? <FirstVisit onStart={startTour} /> : null}
+              {children}
+            </SubscriptionGate>
           </main>
         </div>
       </div>
@@ -184,6 +200,16 @@ export function DashboardShell({
       {hasWhatsapp ? <CallDock accountId={accountId} /> : null}
       {/* A customer's message or a notification, as it arrives. */}
       <LiveToasts accountId={accountId} />
+      {touring ? (
+        <AppTour
+          accountId={accountId}
+          name={profile.name}
+          isAdmin={isAdmin}
+          first={firstVisit}
+          onMenu={setMenuOpen}
+          onClose={endTour}
+        />
+      ) : null}
     </PageSignContext.Provider>
   );
 }

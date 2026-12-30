@@ -90,10 +90,10 @@ No se realizó `git push`, ni merge, ni cambios en Polar, Meta, staging ni servi
 ## 4. Qué queda para el dueño
 
 1. **Revisar visualmente `/` y `/precios`** en modo oscuro, modo claro y celular (con backend y frontend levantados) y ajustar cualquier texto comercial que prefiera cambiar.
-2. **Definir el precio mensual del usuario extra** (por encima de los 5 incluidos): cuando esté decidido, actualizar `EXTRA_USER_PRICE_USD_CENTS` en `app/domains/billing/catalog.py` (o definir `ALOSTUDIO_EXTRA_USER_PRICE_USD_CENTS` en el servidor).
+2. ~~**Definir el precio mensual del usuario extra** (por encima de los 5 incluidos).~~ Decidido el 2026-12-29: USD 10, en `EXTRA_USER_PRICE_USD_CENTS` (`app/domains/billing/catalog.py`).
 3. **Pasar Polar a producción** siguiendo [`docs/neon-landing/POLAR-PRODUCCION.md`](./POLAR-PRODUCCION.md):
    - Crear organización y token en Polar producción (`polar.sh`) con *Prevent trial abuse* encendido y *Allow multiple subscriptions* apagado.
-   - Correr `ops/polar/sync_polar_products.py --server production --dry-run` y luego sin `--dry-run` (con `--extra-user-price-usd` cuando esté definido).
+   - Correr `ops/polar/sync_polar_products.py --server production --dry-run` y luego sin `--dry-run`.
    - Crear el webhook hacia `https://<dominio>/webhooks/polar` y cargar `POLAR_SERVER=production`, `POLAR_ACCESS_TOKEN` y `POLAR_WEBHOOK_SECRET` en **Ajustes → Instalación → Cobros (Polar)**.
    - Probar el alta de Basic en prueba gratis + una carga real de USD 5 en Créditos de IA y reembolsarla desde Polar.
 4. **Integración git:** revisar los commits de `feat/landing-precios` y hacer merge/push cuando corresponda.

@@ -65,6 +65,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.db import release_connection
 from app.core.errors import ChatwootHTTPException
 from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.contacts.models import Contact, ContactInbox
@@ -411,6 +412,7 @@ async def take_over_before_reply(
         return
     if thread_owner(conversation) != OWNER_AI_AGENT:
         return
+    await release_connection(session)
     error = await request_thread_control(channel, to_phone=to_phone, action="take")
     if error:
         await create_activity_message(

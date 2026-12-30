@@ -39,7 +39,9 @@ import asyncio
 import hashlib
 import logging
 from dataclasses import dataclass
+from datetime import datetime
 from ipaddress import ip_address, ip_network
+from zoneinfo import ZoneInfo
 
 from redis import asyncio as redis_asyncio
 from redis.exceptions import RedisError
@@ -109,9 +111,12 @@ def client_address(request: Request) -> str | None:
     return None
 
 
+def _digest(email: str) -> str:
+    return hashlib.sha256(email.encode("utf-8")).hexdigest()[:32]
+
+
 def _keys(email: str, address: str | None) -> list[tuple[str, int]]:
-    digest = hashlib.sha256(email.encode("utf-8")).hexdigest()[:32]
-    keys = [(f"throttle:login:email:{digest}", EMAIL_LIMIT)]
+    keys = [(f"throttle:login:email:{_digest(email)}", EMAIL_LIMIT)]
     if address:
         keys.append((f"throttle:login:ip:{address}", IP_LIMIT))
     return keys
@@ -154,6 +159,12 @@ async def record_failure(email: str, address: str | None) -> None:
 SIGNUP_LIMIT = 5
 SIGNUP_WINDOW_SECONDS = 3600
 
+# The mails about an account that anybody can have sent to any address: the
+# link for a new password, the one to confirm a signup, the code for a new
+# email. Per hour, each kind on its own.
+MAILS_PER_EMAIL = 5
+MAILS_PER_ADDRESS = 20
+
 OAUTH_REGISTER_LIMIT = 20
 OAUTH_REGISTER_WINDOW_SECONDS = 3600
 
@@ -175,19 +186,25 @@ WIDGET_LIMITS: dict[str, tuple[int, int, int]] = {
     "google": (30, 300, 3600),
 }
 
-# The codes that prove a visitor's email. Per address too, so nobody's
-# mailbox gets flooded from many places; and few tries, for six digits.
+# The codes that prove an email (``app/core/email_code.py``). A visitor's per
+# address too, so nobody's mailbox gets flooded from many places; and few
+# tries, for six digits.
 CODE_SECONDS = 600
 CODES_PER_EMAIL = 5
 CODE_TRIES = 5
 
+# Google's Gmail MCP server (F24): the free units a day, for the whole
+# installation, and how many of them one account may take.
+GMAIL_MCP_DAILY = 5000
+GMAIL_MCP_DAILY_PER_ACCOUNT = 1000
 
-async def _allow(key: str, limit: int, window_seconds: int) -> bool:
-    """Count one more on ``key`` and say whether it fits; fails open."""
+
+async def _allow(key: str, limit: int, window_seconds: int, units: int = 1) -> bool:
+    """Count ``units`` more on ``key`` and say whether they fit; fails open."""
     try:
         r = _redis()
-        count = await r.incr(key)
-        if count == 1:
+        count = await r.incrby(key, units)
+        if count == units:
             await r.expire(key, window_seconds)
         return int(count) <= limit
     except (RedisError, OSError) as exc:
@@ -200,6 +217,19 @@ async def allow_signup(address: str | None) -> bool:
     addresses are not limited (see :func:`client_address`); fails open."""
     return not address or await _allow(
         f"throttle:signup:ip:{address}", SIGNUP_LIMIT, SIGNUP_WINDOW_SECONDS
+    )
+
+
+async def allow_account_mail(kind: str, email: str, address: str | None) -> bool:
+    """Whether one more mail of that ``kind`` may go to ``email``, asked for
+    from ``address``. Counted whether or not the email has an account, so the
+    answer doesn't tell; fails open."""
+    if address and not await _allow(
+        f"throttle:mail:{kind}:ip:{address}", MAILS_PER_ADDRESS, 3600
+    ):
+        return False
+    return await _allow(
+        f"throttle:mail:{kind}:email:{_digest(email)}", MAILS_PER_EMAIL, 3600
     )
 
 
@@ -223,13 +253,24 @@ async def allow_widget(action: str, *, inbox_id: int | None, address: str | None
 
 async def allow_widget_code(email: str) -> bool:
     """Whether one more code may go to ``email`` this hour; fails open."""
-    digest = hashlib.sha256(email.encode("utf-8")).hexdigest()[:32]
-    return await _allow(f"throttle:widget:code:email:{digest}", CODES_PER_EMAIL, 3600)
+    return await _allow(
+        f"throttle:widget:code:email:{_digest(email)}", CODES_PER_EMAIL, 3600
+    )
 
 
-async def allow_widget_code_try(challenge: str) -> bool:
+async def allow_code_try(challenge: str) -> bool:
     """Whether a code may be tried once more against ``challenge``."""
-    return await _allow(f"throttle:widget:code:try:{challenge}", CODE_TRIES, CODE_SECONDS)
+    return await _allow(f"throttle:code:try:{challenge}", CODE_TRIES, CODE_SECONDS)
+
+
+async def allow_gmail_mcp(account_id: int, units: int) -> bool:
+    """Whether the account may spend ``units`` more of Google's quota today
+    (its day ends at midnight in California); fails open."""
+    key = f"throttle:gmail_mcp:{datetime.now(ZoneInfo('America/Los_Angeles')):%Y%m%d}"
+    two_days = 2 * 24 * 3600
+    if not await _allow(f"{key}:{account_id}", GMAIL_MCP_DAILY_PER_ACCOUNT, two_days, units):
+        return False
+    return await _allow(key, GMAIL_MCP_DAILY, two_days, units)
 
 
 async def allow_mcp_call(
@@ -264,7 +305,11 @@ async def record_success(email: str) -> None:
 __all__ = [
     "CODE_SECONDS",
     "EMAIL_LIMIT",
+    "GMAIL_MCP_DAILY",
+    "GMAIL_MCP_DAILY_PER_ACCOUNT",
     "IP_LIMIT",
+    "MAILS_PER_ADDRESS",
+    "MAILS_PER_EMAIL",
     "MCP_READ_LIMIT",
     "MCP_WINDOW_SECONDS",
     "MCP_WRITE_LIMIT",
@@ -275,12 +320,14 @@ __all__ = [
     "WIDGET_LIMITS",
     "WINDOW_SECONDS",
     "Verdict",
+    "allow_account_mail",
+    "allow_code_try",
+    "allow_gmail_mcp",
     "allow_mcp_call",
     "allow_oauth_register",
     "allow_signup",
     "allow_widget",
     "allow_widget_code",
-    "allow_widget_code_try",
     "check",
     "client_address",
     "record_failure",

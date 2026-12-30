@@ -94,7 +94,6 @@ export const core = {
   validation: {
     emailInvalid: "Email inválido",
     passwordRequired: "La contraseña es obligatoria",
-    passwordMin: "Mínimo 6 caracteres",
     confirmPassword: "Confirmá la contraseña",
     passwordsDontMatch: "Las contraseñas no coinciden",
   },
@@ -113,7 +112,7 @@ export const core = {
     forgot: {
       title: "Recuperar contraseña",
       subtitle: "Te enviamos un enlace para restablecerla.",
-      sent: "Si el email existe, vas a recibir instrucciones en unos minutos.",
+      sent: "Revisá la bandeja de {email}. Si en unos minutos no ves nuestro correo, mirá en spam o fijate que sea el email con el que te registraste.",
       submit: "Enviar enlace",
       backToLogin: "Volver a iniciar sesión",
     },
@@ -135,6 +134,8 @@ export const core = {
       goToLogin: "Ir a iniciar sesión",
     },
     signup: {
+      changePlan: "Cambiar",
+      planNext: "Después de confirmar tu correo pasás al pago de este plan.",
       title: "Crear cuenta",
       subtitle: "Creá tu cuenta de AloStudio.",
       closed: "El registro no está abierto en esta instalación.",
@@ -227,7 +228,15 @@ export const core = {
     name: "Nombre",
     nameRequired: "El nombre es obligatorio.",
     displayName: "Nombre visible",
-    emailChangeNote: "Al cambiar el email vas a tener que confirmar el nuevo.",
+    changeEmail: "Cambiar email",
+    newEmail: "Email nuevo",
+    emailChangeNote: "Mandamos un código a esa dirección para comprobar que es tuya.",
+    sendCode: "Enviar código",
+    emailCode: "Código de 6 números",
+    emailCodeSent:
+      "Escribí el código que mandamos a {email}. Vence en 10 minutos. Si no aparece, puede estar en correo no deseado.",
+    emailChanged:
+      "Listo: ahora entrás con este email. En otros dispositivos hay que volver a entrar.",
     phone: "Teléfono",
     jobTitle: "Cargo",
     jobTitlePlaceholder: "Ej. Atención al cliente",

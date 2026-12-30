@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
@@ -23,6 +23,7 @@ vi.mock("@/lib/i18n/server", () => ({
 
 import { LOCALES } from "@/lib/i18n/config";
 import { LANDING } from "@/lib/i18n/landing";
+import { META_WHATSAPP_RATES_URL } from "@/lib/meta-billing";
 
 import PreciosPage from "./page";
 
@@ -34,7 +35,7 @@ const CATALOG: PublicPlansCatalog = {
       name: "Basic",
       tagline: "Para ordenar tus canales de Meta",
       description: "Plan Basic",
-      price_usd_cents: 1000,
+      price_usd_cents: 3000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -51,7 +52,8 @@ const CATALOG: PublicPlansCatalog = {
       publishing_networks: ["Facebook", "Instagram", "Threads"],
       whatsapp_calls: false,
       forecasts: false,
-      ai_usage_cap_usd_cents: 500,
+      writing_assist: false,
+      ai_usage_cap_usd_cents: 200,
       knowledge: { documents: 50, mb: 200, minutes: 60 },
       highlighted: false,
     },
@@ -60,7 +62,7 @@ const CATALOG: PublicPlansCatalog = {
       name: "Pro",
       tagline: "Todas las redes y predicciones",
       description: "Plan Pro",
-      price_usd_cents: 2500,
+      price_usd_cents: 6000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -90,7 +92,8 @@ const CATALOG: PublicPlansCatalog = {
       ],
       whatsapp_calls: false,
       forecasts: true,
-      ai_usage_cap_usd_cents: 1500,
+      writing_assist: false,
+      ai_usage_cap_usd_cents: 600,
       knowledge: { documents: 300, mb: 1024, minutes: 300 },
       highlighted: true,
     },
@@ -99,7 +102,7 @@ const CATALOG: PublicPlansCatalog = {
       name: "Max",
       tagline: "Llamadas de WhatsApp e IA de voz",
       description: "Plan Max",
-      price_usd_cents: 5000,
+      price_usd_cents: 12000,
       currency: "USD",
       interval: "month",
       trial_days: null,
@@ -129,13 +132,14 @@ const CATALOG: PublicPlansCatalog = {
       ],
       whatsapp_calls: true,
       forecasts: true,
-      ai_usage_cap_usd_cents: 4000,
+      writing_assist: true,
+      ai_usage_cap_usd_cents: 1500,
       knowledge: { documents: 1000, mb: 3072, minutes: 600 },
       highlighted: false,
     },
   ],
   extra_user: {
-    price_usd_cents: null,
+    price_usd_cents: 1000,
     currency: "USD",
     interval: "month",
     note: "Cada plan incluye 5 usuarios.",
@@ -144,11 +148,9 @@ const CATALOG: PublicPlansCatalog = {
     minimum_usd: 5,
     currency: "USD",
     expires: false,
-    tiers: [
-      { from_usd: 5, share: 0.5 },
-      { from_usd: 50, share: 0.65 },
-      { from_usd: 100, share: 0.75 },
-    ],
+    per_usd_paid: 1000,
+    per_ai_usd: 2000,
+    trial: 2000,
   },
   common_features: [
     "5 usuarios incluidos (administradores y operadores)",
@@ -172,9 +174,9 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getByRole("heading", { level: 3, name: "Pro" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 3, name: "Max" })).toBeInTheDocument();
 
-    expect(screen.getByText("USD 10")).toBeInTheDocument();
-    expect(screen.getByText("USD 25")).toBeInTheDocument();
-    expect(screen.getByText("USD 50")).toBeInTheDocument();
+    expect(screen.getByText("USD 30")).toBeInTheDocument();
+    expect(screen.getByText("USD 60")).toBeInTheDocument();
+    expect(screen.getByText("USD 120")).toBeInTheDocument();
 
     // Topes de Base de conocimiento (F19) en la tabla comparativa
     expect(screen.getByText("Hasta 50")).toBeInTheDocument();
@@ -189,22 +191,37 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getByText("3 GB")).toBeInTheDocument();
     expect(screen.getByText("600 min / mes")).toBeInTheDocument();
 
-    // Usuario extra sin precio definido -> "A consultar"
-    expect(screen.getAllByText(/A consultar/i).length).toBeGreaterThan(0);
-
     // Créditos de IA
-    expect(screen.getByText("50 % del monto cargado")).toBeInTheDocument();
-    expect(screen.getByText("65 % del monto cargado")).toBeInTheDocument();
-    expect(screen.getByText("75 % del monto cargado")).toBeInTheDocument();
+    expect(screen.getByText("5.000 créditos")).toBeInTheDocument();
+    expect(screen.getByText("100.000 créditos")).toBeInTheDocument();
+    expect(screen.getByText(/^12\.000 créditos de IA por mes/)).toBeInTheDocument();
+    expect(screen.getAllByText(/30 días de prueba gratis con 2\.000 créditos de IA/)).toHaveLength(2);
 
-    // Botones por plan apuntan a /registro sin inventar parámetros
-    const signupLinks = screen
-      .getAllByRole("link", { name: /crear cuenta/i })
-      .filter((a) => a.getAttribute("href") === "/registro");
-    expect(signupLinks.length).toBeGreaterThanOrEqual(3);
+    // Cada plan lleva el suyo al registro.
+    for (const [name, slug] of [["Basic", "basic"], ["Pro", "pro"], ["Max", "max"]]) {
+      expect(screen.getByRole("link", { name: `Elegir ${name}` })).toHaveAttribute(
+        "href",
+        `/registro?plan=${slug}`,
+      );
+    }
   });
 
-  it("muestra el precio del usuario extra cuando viene configurado desde el backend", async () => {
+  it("dice que la ayuda de IA al escribir viene solo en Max", async () => {
+    render(await PreciosPage());
+    const feature = LANDING.es.plans.writingAssist;
+    const row = screen.getByRole("row", { name: (name) => name.startsWith(feature) });
+    expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+      "No incluido",
+      "No incluido",
+      "Incluido",
+    ]);
+    // Y en las tarjetas, solo en la de Max.
+    const cards = screen.getAllByRole("article").filter((card) => within(card).queryByText(feature));
+    expect(cards).toHaveLength(1);
+    expect(within(cards[0]!).getByRole("heading", { name: "Max" })).toBeInTheDocument();
+  });
+
+  it("muestra el precio del usuario extra que manda el servidor", async () => {
     getPublicPlans.mockResolvedValue({
       ...CATALOG,
       extra_user: { ...CATALOG.extra_user, price_usd_cents: 400 },
@@ -221,6 +238,11 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getByRole("heading", { level: 1, name: text.title })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: text.table.title })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\{\w+\}/);
+    // Los mensajes de WhatsApp los cobra Meta: el precio se mira en su página.
+    expect(screen.getByRole("link", { name: text.whatsappRates, hidden: true })).toHaveAttribute(
+      "href",
+      META_WHATSAPP_RATES_URL,
+    );
   });
 
   it("responde con un mensaje claro si el catálogo no está disponible", async () => {

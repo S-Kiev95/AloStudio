@@ -140,8 +140,10 @@ class User(TimestampMixin, table=True):
         default=USER_AVAILABILITY_ONLINE,
         sa_column=Column(Integer, nullable=True, server_default="0"),
     )
+    # Someone new sees the panel's tour once; it writes ``done`` here.
     ui_settings: dict[str, Any] = Field(
-        default_factory=dict, sa_column=Column(JSONB, nullable=True, server_default="{}")
+        default_factory=lambda: {"tour": "pending"},
+        sa_column=Column(JSONB, nullable=True, server_default="{}"),
     )
     custom_attributes: dict[str, Any] = Field(
         default_factory=dict, sa_column=Column(JSONB, nullable=True, server_default="{}")

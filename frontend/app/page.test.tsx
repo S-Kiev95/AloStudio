@@ -42,7 +42,7 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       name: "Basic",
       tagline: "Para ordenar tus canales de Meta",
       description: "Plan Basic",
-      price_usd_cents: 1000,
+      price_usd_cents: 3000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -52,7 +52,8 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       publishing_networks: ["Facebook", "Instagram", "Threads"],
       whatsapp_calls: false,
       forecasts: false,
-      ai_usage_cap_usd_cents: 500,
+      writing_assist: false,
+      ai_usage_cap_usd_cents: 200,
       knowledge: { documents: 50, mb: 200, minutes: 60 },
       highlighted: false,
     },
@@ -61,7 +62,7 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       name: "Pro",
       tagline: "Todas las redes y predicciones",
       description: "Plan Pro",
-      price_usd_cents: 2500,
+      price_usd_cents: 6000,
       currency: "USD",
       interval: "month",
       trial_days: 30,
@@ -71,7 +72,8 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       publishing_networks: ["YouTube", "TikTok", "LinkedIn"],
       whatsapp_calls: false,
       forecasts: true,
-      ai_usage_cap_usd_cents: 1500,
+      writing_assist: false,
+      ai_usage_cap_usd_cents: 600,
       knowledge: { documents: 300, mb: 1024, minutes: 300 },
       highlighted: true,
     },
@@ -80,7 +82,7 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       name: "Max",
       tagline: "Con llamadas de WhatsApp e IA de voz",
       description: "Plan Max",
-      price_usd_cents: 5000,
+      price_usd_cents: 12000,
       currency: "USD",
       interval: "month",
       trial_days: null,
@@ -90,13 +92,14 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
       publishing_networks: ["YouTube", "TikTok", "LinkedIn"],
       whatsapp_calls: true,
       forecasts: true,
-      ai_usage_cap_usd_cents: 4000,
+      writing_assist: true,
+      ai_usage_cap_usd_cents: 1500,
       knowledge: { documents: 1000, mb: 3072, minutes: 600 },
       highlighted: false,
     },
   ],
   extra_user: {
-    price_usd_cents: null,
+    price_usd_cents: 1000,
     currency: "USD",
     interval: "month",
     note: "5 usuarios incluidos por plan.",
@@ -105,11 +108,9 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
     minimum_usd: 5,
     currency: "USD",
     expires: false,
-    tiers: [
-      { from_usd: 5, share: 0.5 },
-      { from_usd: 50, share: 0.65 },
-      { from_usd: 100, share: 0.75 },
-    ],
+    per_usd_paid: 1000,
+    per_ai_usd: 2000,
+    trial: 2000,
   },
   common_features: ["5 usuarios incluidos"],
 };
@@ -167,9 +168,9 @@ describe("Portada / Landing", () => {
     const pricingLinks = screen.getAllByRole("link", { name: /precios|comparar planes/i });
     expect(pricingLinks.some((a) => a.getAttribute("href") === "/precios")).toBe(true);
 
-    expect(screen.getByText("USD 10")).toBeInTheDocument();
-    expect(screen.getByText("USD 25")).toBeInTheDocument();
-    expect(screen.getByText("USD 50")).toBeInTheDocument();
+    expect(screen.getByText("USD 30")).toBeInTheDocument();
+    expect(screen.getByText("USD 60")).toBeInTheDocument();
+    expect(screen.getByText("USD 120")).toBeInTheDocument();
     expect(redirect).not.toHaveBeenCalled();
   });
 

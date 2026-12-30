@@ -17,6 +17,7 @@ export const settingsSignatures: Strings<typeof es> = {
   setAuto: "Rendre automatique",
   edit: "Modifier la signature",
   delete: "Supprimer la signature",
+  deleteConfirm: "Supprimer cette signature ?",
   text: "Texte de la signature",
   textPlaceholder: "Ex. : Écrivez-nous en message privé ou sur notre site.",
   autoQuestion: "L’ajouter automatiquement à chaque nouvelle publication ?",

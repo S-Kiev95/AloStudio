@@ -23,8 +23,8 @@ from sqlmodel import select
 
 import app.main  # noqa: F401  — closes the SQLAlchemy mapper registry
 from app.core.db import get_session_factory
-from app.core.security import hash_password
 from app.domains.users.models import User
+from app.domains.users.service import set_password
 
 MIN_LENGTH = 8
 
@@ -50,7 +50,7 @@ async def main() -> int:
         if user is None:
             print(f"!! no existe el usuario {email}")
             return 1
-        user.encrypted_password = hash_password(password)
+        set_password(user, password)
         if user.confirmed_at is None:
             user.confirmed_at = datetime.now(UTC).replace(tzinfo=None)
             print("   (cuenta confirmada)")

@@ -23,6 +23,7 @@ from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.conversations import models as _conversations  # noqa: F401
 from app.domains.publishing import connections
 from app.domains.publishing import service as svc
+from app.domains.publishing.adapters import youtube
 from app.domains.publishing.adapters.youtube import YouTubeAdapter
 from app.domains.publishing.models import PublishingChannel
 from app.domains.teams import models as _teams  # noqa: F401
@@ -140,8 +141,9 @@ def _mock_upload(video_id: str = "VID1"):
 
 
 @respx.mock
-async def test_connect_through_the_callback(client, db_session, google_config):
+async def test_connect_through_the_callback(client, db_session, google_config, signed_in):
     owner = await _seed(db_session, "-cb")
+    await signed_in(client, owner.user)
     url = connections.start_connection(owner.account.id, "youtube")
     query = parse_qs(urlparse(url).query)
     assert url.startswith("https://accounts.google.com/o/oauth2/v2/auth")
@@ -193,8 +195,9 @@ async def test_connect_through_the_callback(client, db_session, google_config):
 
 
 @respx.mock
-async def test_connecting_an_account_without_a_channel_says_so(client, db_session, google_config):
+async def test_connecting_an_account_without_a_channel_says_so(client, db_session, google_config, signed_in):
     owner = await _seed(db_session, "-nochan")
+    await signed_in(client, owner.user)
     respx.post(TOKEN).mock(
         return_value=httpx.Response(
             200, json={"access_token": "T", "expires_in": 3599, "refresh_token": "R"}
@@ -234,6 +237,32 @@ async def test_uploads_the_video_with_the_choices(db_session):
     assert body["snippet"]["description"] == "Descripción"
     assert body["status"] == {"privacyStatus": "unlisted", "selfDeclaredMadeForKids": False}
     assert put.calls[0].request.content == CLIP
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("name", "answer", "ok", "retryable"),
+    [
+        ("up", httpx.Response(200, json={"id": "VID1"}), True, False),
+        ("part", httpx.Response(308, headers={"range": "bytes=0-99"}), False, True),
+        ("unknown", httpx.Response(404), False, False),
+    ],
+)
+async def test_a_cut_upload_asks_what_arrived(
+    db_session, monkeypatch, name, answer, ok, retryable
+):
+    monkeypatch.setattr(youtube, "UPLOAD_CHECKS", (0.0,))
+    owner = await _seed(db_session, f"-cut-{name}")
+    channel = await _channel(db_session, owner.account)
+    publication, target = await _target(db_session, owner.account, channel)
+    start, put = _mock_upload()
+    put.mock(side_effect=[httpx.ReadError("cut"), answer])
+
+    result = await YouTubeAdapter().publish(db_session, publication, target)
+
+    assert (result.ok, result.retryable) == (ok, retryable), result.error_message
+    assert start.call_count == 1
+    assert put.calls.last.request.headers["Content-Range"] == f"bytes */{len(CLIP)}"
 
 
 @respx.mock

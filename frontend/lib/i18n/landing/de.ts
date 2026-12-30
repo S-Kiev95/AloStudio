@@ -126,7 +126,7 @@ export const de: LandingText = {
         title:
           "Verbinde deinen eigenen Assistenten per MCP und nimm deine Daten jederzeit mit",
         summary:
-          "Nutze AloStudio in der Oberfläche oder verbinde Claude, ChatGPT, Codex, Antigravity oder Copilot mit deinem Benutzer und deinen Berechtigungen über MCP und OAuth 2.0, dazu Tokens für Automatisierungen.",
+          "Nutze AloStudio in der Oberfläche oder verbinde Claude, ChatGPT, Gemini (mit Antigravity), Grok, Codex oder Copilot mit deinem Benutzer und deinen Berechtigungen über MCP und OAuth 2.0, dazu Tokens für Automatisierungen.",
         bullets: [
           "Berichte zu Service, Zeiten, Abschlussgründen und Phasen zum Herunterladen als CSV und Excel (XLSX).",
           "Kostenübersicht für WhatsApp und KI mit einstellbaren Monatslimits und Warnungen bei 80 % und 100 %.",
@@ -134,6 +134,12 @@ export const de: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "Womit du AloStudio steuerst",
+    web: "Web",
+    caption:
+      "Nutze es im Web oder bring deinen Agenten mit, der mit deinem Benutzer und deinen Berechtigungen arbeitet.",
   },
   carousel: {
     label: "Netzwerke, mit denen AloStudio arbeitet",
@@ -263,7 +269,7 @@ export const de: LandingText = {
       },
       {
         q: "Wie werden KI und WhatsApp-Nachrichten abgerechnet?",
-        a: "Jeder Tarif enthält ein monatliches KI-Limit (USD 5 bei Basic, USD 15 bei Pro und USD 40 bei Max). Brauchst du mehr, lädst du KI-Guthaben ab USD 5 auf, das nicht verfällt. WhatsApp-Vorlagen rechnet Meta direkt über dein WhatsApp-Business-Konto ab; AloStudio berechnet sie dir nie noch einmal und zeigt dir die geschätzten Ausgaben in der Kostenübersicht.",
+        a: "Jeder Tarif enthält jeden Monat KI-Credits (4.000 bei Basic, 12.000 bei Pro und 30.000 bei Max; 2.000 während der Testphase). Brauchst du mehr, lädst du KI-Guthaben ab USD 5 auf, das nicht verfällt. WhatsApp-Nachrichten bezahlst du direkt bei Meta, mit deiner eigenen Zahlungsmethode: AloStudio bezahlt sie nie, berechnet sie dir nie und zeigt dir die geschätzten Ausgaben in der Kostenübersicht. Meta berechnet die zugestellten Vorlagen; normale Antworten sind bis 1.000 pro Monat und Nummer kostenlos, danach werden sie ebenfalls berechnet.",
       },
       {
         q: "Kann ich Claude, ChatGPT oder einen anderen Assistenten mit meinem Konto verbinden?",
@@ -286,21 +292,21 @@ export const de: LandingText = {
     allChannels:
       "Alle Kanäle und Netzwerke (Meta, E-Mail, Webchat, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord und Slack)",
     users: "{count} Benutzer inklusive (Administratoren und Mitarbeiter)",
-    aiCap: "Monatliches KI-Limit von {amount} + Guthaben ohne Verfallsdatum",
+    aiCap: "{count} KI-Credits pro Monat + Aufladung ohne Verfallsdatum",
     knowledge:
       "Wissensdatenbank: {documents} Dokumente · {storage} · {minutes} Min./Monat Audio und Video",
     forecasts: "ML-Prognosen (Nachfrage, Ausgaben und Beitragsleistung)",
     calls:
       "WhatsApp-Anrufe im Browser, Aufzeichnung, Zusammenfassung und Sprach-KI",
+    writingAssist: "KI-Schreibhilfe (korrigieren, übersetzen und zusammenfassen)",
     callsAndForecasts: "WhatsApp-Anrufe und Sprach-KI + ML-Prognosen",
     hasForecasts: "Mit ML-Prognosen",
     extraUser: "{amount}/Monat pro zusätzlichem Benutzer",
-    extraUserAsk: "Zusätzliche Benutzer: auf Anfrage",
     popular: "Am beliebtesten",
     perMonth: "/ Monat",
-    trial: "{days} Tage kostenlos testen",
+    trial: "{days} Tage kostenlos testen mit {count} KI-Credits",
     noTrial: "Ohne kostenlose Testphase",
-    choose: "Den Tarif {plan} wählst du beim ersten Öffnen der Oberfläche.",
+    choose: "{plan} wählen",
   },
   pricingPage: {
     meta: {
@@ -308,7 +314,7 @@ export const de: LandingText = {
       description:
         "Die AloStudio-Tarife Basic, Pro und Max mit 5 Benutzern, monatlichem KI-Limit, Prepaid-Guthaben ohne Verfallsdatum und klaren Limits der Wissensdatenbank.",
       ogDescription:
-        "Wähle zwischen Basic (USD 10/Monat), Pro (USD 25/Monat) und Max (USD 50/Monat), alle mit 5 Benutzern inklusive.",
+        "Wähle zwischen Basic (USD 30/Monat), Pro (USD 60/Monat) und Max (USD 120/Monat), alle mit 5 Benutzern inklusive.",
     },
     title: "Wähle den Tarif, der zu deinem Team passt",
     text: "Starte mit 30 kostenlosen Testtagen in Basic oder Pro, oder geh direkt zu Max, wenn du WhatsApp-Anrufe und Sprach-KI brauchst. Tarif wechseln oder kündigen kannst du jederzeit im Zahlungsportal.",
@@ -322,22 +328,18 @@ export const de: LandingText = {
       title: "Zusätzliche Benutzer einzeln",
       priceLabel: "Preis pro zusätzlichem Benutzer",
       unit: "/ Benutzer / Monat",
-      ask: "Auf Anfrage",
-      askNote: "(Einzelpreis wird noch bestätigt)",
       contact:
         "Brauchst du eine eigene Installation oder von Anfang an mehr Benutzer? Schreib uns an {email}.",
     },
     credits: {
       title: "Prepaid-KI-Guthaben",
-      text: "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben verfällt nicht und wird zu den tatsächlichen Kosten des Anbieters verbraucht.",
+      text: "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben verfällt nicht und wird erst genutzt, wenn die Credits deines Tarifs aufgebraucht sind.",
       textExpires:
-        "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben hat ein Verfallsdatum und wird zu den tatsächlichen Kosten des Anbieters verbraucht.",
+        "Wenn du in einem Monat das KI-Limit deines Tarifs überschreitest, kannst du unter Einstellungen → Abrechnung einen beliebigen Betrag ab {amount} aufladen. Das Guthaben hat ein Verfallsdatum und wird erst genutzt, wenn die Credits deines Tarifs aufgebraucht sind.",
       load: "Aufladung (USD, ohne Steuern)",
-      credited: "Gutschrift auf dein KI-Guthaben",
-      range: "USD {from} bis {to}",
-      rangeLast: "USD {from} oder mehr",
-      share: "{pct} % des Betrags",
-      note: "Je größer die Aufladung, desto kleiner die Marge und desto mehr echtes Guthaben bekommst du.",
+      credited: "Du bekommst",
+      count: "{count} Credits",
+      note: "Zum Vergleich: Eine KI-Antwort im Chat verbraucht meist weniger als 1 Credit, eine Minute Anruf mit der KI etwa 100.",
     },
     table: {
       title: "Was jeder Tarif enthält, ohne Kleingedrucktes",
@@ -345,7 +347,7 @@ export const de: LandingText = {
       concept: "Leistung",
       price: "Monatspreis",
       trial: "Kostenloser Test",
-      trialDays: "{days} Tage",
+      trialDays: "{days} Tage, mit {count} KI-Credits",
       noTrial: "Ohne Test",
       users: "Benutzer inklusive",
       usersCount: "{count} Benutzer",
@@ -380,10 +382,11 @@ export const de: LandingText = {
         a: "Schlägt eine Verlängerung fehl, bleibt der Zugriff noch 7 Tage bestehen, während Polar die Zahlung erneut versucht und wir dich bitten, deine Karte zu aktualisieren. Danach wird das Konto pausiert, ohne dass Daten gelöscht werden, bis die Zahlung geklärt ist.",
       },
       {
-        q: "Sind die Kosten für WhatsApp-Vorlagen enthalten?",
-        a: "Nein. Wenn du deine Nummer per Embedded Signup verbindest, berechnet dir Meta die zugestellten WhatsApp-Vorlagen direkt. Das Limit des Tarifs und das Prepaid-Guthaben gelten nur für künstliche Intelligenz innerhalb von AloStudio.",
+        q: "Sind die Kosten für WhatsApp-Nachrichten enthalten?",
+        a: "Nein. WhatsApp-Nachrichten bezahlst du direkt bei Meta, mit deiner eigenen Zahlungsmethode: AloStudio bezahlt sie nie und berechnet sie dir nie. Meta berechnet die zugestellten Vorlagen; normale Antworten sind bis 1.000 pro Monat und Nummer kostenlos, danach werden sie ebenfalls berechnet. Der Preis hängt vom Land des Empfängers und von der Art der Nachricht ab: Hier findest du die {rates}. Das Limit des Tarifs und das Prepaid-Guthaben gelten nur für künstliche Intelligenz innerhalb von AloStudio.",
       },
     ],
+    whatsappRates: "Preise von Meta",
     ctaTitle: "Bereit, AloStudio mit deinem Team zu testen?",
     ctaText:
       "Erstelle dein Konto und wähle deinen Tarif beim ersten Öffnen der Oberfläche.",
@@ -399,7 +402,7 @@ export const de: LandingText = {
     "Gemeinsamer Posteingang mit Teams, Labels, Schnellantworten und privaten Notizen",
     "WhatsApp Cloud API mit QR-Koexistenz, Vorlagen, Kampagnen, Umfragen und Formularen",
     "Vollständiges CRM: Kontakte, Firmen, Termine mit Google Calendar, Aufgaben, Verkaufschancen, Angebote und Forderungen",
-    "KI für den Chat-Service, Hilfe beim Schreiben und KI-Agent in der Oberfläche",
+    "KI für den Chat-Service und KI-Agent in der Oberfläche",
     "Wissensdatenbank (PDF, Office, Bilder mit OCR, Audio und Video) mit Berechtigungen pro Kunde und Team",
     "Konnektor „Bring deinen Agenten mit“ über MCP und OAuth (Claude, ChatGPT, Codex, Copilot) und Datenexport als ZIP",
     "Berichte als CSV/Excel zum Herunterladen und Kostenkontrolle mit Monatslimits",

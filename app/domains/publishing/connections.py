@@ -222,7 +222,14 @@ async def refresh_expiring_channels(
     renewed = 0
     for channel_id in channel_ids:
         try:
-            channel = await session.get(PublishingChannel, channel_id)
+            # Held until the commit, as ``renew_access`` does: a post going out
+            # now could be renewing the same credentials.
+            channel = await session.get(
+                PublishingChannel,
+                channel_id,
+                populate_existing=True,
+                with_for_update={"key_share": True},
+            )
             adapter = adapter_for_network(channel.network) if channel else None
             if channel is None or adapter is None:
                 continue

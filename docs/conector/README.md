@@ -107,7 +107,7 @@ Dónde se gestiona: **OpenAI Platform** (`https://platform.openai.com` → *Sett
 
 **Qué verifica OpenAI y ya está implementado en AloStudio:**
 - Servidor remoto HTTPS con Streamable HTTP en `/mcp`.
-- Descubrimiento OAuth 2.1 estándar (RFC 9728 + RFC 8414), PKCE `S256`, rotación de `refresh_token` y callbacks de OpenAI (`https://chatgpt.com/connector_platform_oauth_redirect` y `https://platform.openai.com/apps-manage/oauth`) ya habilitados en DCR.
+- Descubrimiento OAuth 2.1 estándar (RFC 9728 + RFC 8414), PKCE `S256` y rotación de `refresh_token`. ChatGPT se identifica con su ficha **CIMD** (`https://chatgpt.com/oauth/client.json`), de la que se usa el método `none` (cliente público con PKCE); por DCR vuelve a `https://chatgpt.com/connector_platform_oauth_redirect`.
 - Separación clara entre herramientas de solo lectura (`readOnlyHint: true`) y acciones de escritura/destructivas (`destructiveHint: true`).
 
 **Pasos para el dueño:**
@@ -147,6 +147,11 @@ Google consume conectores MCP remotos por dos vías complementarias:
      }
      ```
    - Los usuarios la instalan con `gemini extensions install https://github.com/alostudio/alostudio-gemini-extension` y autentican por OAuth en el navegador.
+
+---
+
+### Grok (xAI)
+Sin directorio propio al que postularse: cada persona lo agrega en `https://grok.com/connectors` → *New Connector* → *Custom* con la URL de `/mcp`. Se registra solo (DCR, público con PKCE) y vuelve a `https://grok.com/connectors-oauth-exchange-code/`, que está en la lista blanca de `app/domains/oauth/service.py`. xAI no documenta esa URL: si la cambia, Grok avisa que no pudo conectar.
 
 ---
 

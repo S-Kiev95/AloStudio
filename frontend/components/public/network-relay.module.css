@@ -1,19 +1,25 @@
+/* Phones: a row of logos, AloStudio, another row, and the wires going down.
+   From 640px: across, with the networks as cards that say what each does. */
 .relay {
-  display: flex;
-  align-items: center;
+  display: grid;
+  justify-items: center;
   width: 100%;
+  /* Out of sight the dots stop. The height is the one its content has, so
+     nothing below moves. */
+  content-visibility: auto;
+  contain-intrinsic-height: 340px;
 }
 
-/* Over the wires: the dots come out from under the logo and go in under each
-   network. */
+/* Over the wires: the dots come out from under each logo and go in under the
+   next. */
 .source,
+.manager,
 .card {
   position: relative;
   z-index: 1;
 }
 
 .source {
-  flex: none;
   overflow: hidden;
   border-radius: 20px;
   box-shadow:
@@ -29,9 +35,12 @@
 
 .wires {
   display: block;
-  flex: 1 1 0;
-  min-width: 0;
+  width: 100%;
   overflow: visible;
+}
+
+.across {
+  display: none;
 }
 
 .wires path {
@@ -71,50 +80,144 @@
 
 .list {
   display: grid;
-  flex: 0 0 58%;
-  min-width: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
 }
 
+.manager,
 .card {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   min-width: 0;
-  padding: 8px 14px 8px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 18px;
-  background: var(--surface);
+  text-align: center;
+}
+
+/* The names on the outside, so the wires reach the logos. */
+.manager {
+  flex-direction: column-reverse;
 }
 
 .mark {
   display: grid;
   flex: none;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
   background: color-mix(in srgb, var(--tint) 12%, var(--surface));
   color: var(--fg);
 }
 
-@media (max-width: 479px) {
-  .source img {
-    width: 60px;
-    height: 60px;
+/* The web panel's: a browser window with a person in it. */
+.panel {
+  grid-template-rows: 11px 1fr;
+  overflow: hidden;
+  color: var(--primary);
+}
+
+.panel::before {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 9px 50%, var(--fg-muted) 1.5px, transparent 2px),
+    radial-gradient(circle at 15px 50%, var(--fg-muted) 1.5px, transparent 2px),
+    radial-gradient(circle at 21px 50%, var(--fg-muted) 1.5px, transparent 2px),
+    color-mix(in srgb, var(--primary) 26%, var(--surface));
+  content: "";
+}
+
+.name {
+  display: block;
+  color: var(--fg);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.use {
+  display: none;
+}
+
+/* On the narrowest phones the longest names would touch. */
+@media (max-width: 359px) {
+  .relay {
+    width: calc(100% + 16px);
+    margin-inline: -8px;
+  }
+
+  .name {
+    font-size: 11px;
+  }
+}
+
+@media (min-width: 640px) {
+  .relay {
+    grid-template-columns: 48px minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 248px);
+    align-items: center;
+    /* The names stick out: the longest one, and the one of the last logo. */
+    padding: 0 0 14px 20px;
+    contain-intrinsic-height: calc(5 * var(--card) + 4 * var(--gap));
+  }
+
+  .across {
+    display: block;
+  }
+
+  .down {
+    display: none;
   }
 
   .list {
-    flex-basis: 66%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--gap);
+  }
+
+  .manager,
+  .card {
+    height: var(--card);
+  }
+
+  .manager {
+    justify-content: center;
+  }
+
+  /* Out of the flow: the wire goes to the middle of the logo. */
+  .manager .name {
+    position: absolute;
+    top: calc(50% + 28px);
   }
 
   .card {
-    gap: 9px;
-    padding-right: 6px;
+    flex-direction: row;
+    gap: 12px;
+    padding: 8px 14px 8px 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+    background: var(--surface);
+    text-align: left;
   }
 
-  .mark {
-    width: 36px;
-    height: 36px;
+  .card .mark {
+    width: 46px;
+    height: 46px;
+    border: 0;
+    border-radius: 12px;
+  }
+
+  .card .name {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  .use {
+    display: block;
+    color: var(--fg-muted);
+    font-size: 12px;
+    line-height: 16px;
   }
 }
 

@@ -17,28 +17,6 @@ export {
   startOfWeekMonday,
 };
 
-// i18n-ignore-start: Spanish short names; shortWeekdayNames() covers the rest.
-export const SHORT_WEEKDAYS = [
-  "Lun",
-  "Mar",
-  "Mié",
-  "Jue",
-  "Vie",
-  "Sáb",
-  "Dom",
-] as const;
-
-export const LONG_WEEKDAYS = [
-  "Lunes",
-  "Martes",
-  "Miércoles",
-  "Jueves",
-  "Viernes",
-  "Sábado",
-  "Domingo",
-] as const;
-// i18n-ignore-end
-
 /** Monday-first short day names in the interface language. */
 export function shortWeekdayNames(locale: Locale = DEFAULT_LOCALE): string[] {
   // 2024-01-01 was a Monday.

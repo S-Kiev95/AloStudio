@@ -3,17 +3,21 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
+import { usePublicPlan } from "@/lib/api/billing";
+import { messageFromBody } from "@/lib/api/errors";
 import { usePublicInstallation } from "@/lib/api/installation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { signupError } from "@/lib/auth/signup-error";
-import { useT } from "@/lib/i18n/provider";
+import { formatUsdFromCents, type PublicPlanItem } from "@/lib/billing/public-plans";
+import { INTL_TAGS } from "@/lib/i18n/config";
+import { useLocale, useT } from "@/lib/i18n/provider";
 import { errorKey, type SignupInput, signupSchema } from "@/lib/auth/schemas";
 
 export default function RegistroPage() {
@@ -25,6 +29,15 @@ export default function RegistroPage() {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
+  const [resendError, setResendError] = useState<string | null>(null);
+  // Picked on the landing page. The confirmation link takes it along, and
+  // from there straight to its payment.
+  const [wanted, setWanted] = useState<string | null>(null);
+  useEffect(() => {
+    setWanted(new URLSearchParams(window.location.search).get("plan"));
+  }, []);
+  const plan =
+    usePublicPlan(installation.data?.multitenant ? wanted : null).data ?? null;
 
   const {
     register,
@@ -37,7 +50,11 @@ export default function RegistroPage() {
     const res = await fetch("/api/auth/signup", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(values),
+      body: JSON.stringify({
+        ...values,
+        passwordConfirmation: undefined, // Only for this form.
+        plan: plan?.slug,
+      }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -82,13 +99,19 @@ export default function RegistroPage() {
     if (!pendingEmail) return;
     setResending(true);
     setResent(false);
+    setResendError(null);
     try {
-      await fetch("/api/auth/resend-confirmation", {
+      const res = await fetch("/api/auth/resend-confirmation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: pendingEmail }),
+        body: JSON.stringify({ email: pendingEmail, plan: plan?.slug }),
       });
-      setResent(true);
+      if (res.ok) {
+        setResent(true);
+      } else {
+        const body = await res.json().catch(() => ({}));
+        setResendError(messageFromBody(body, t("apiErrors.requestFailed")));
+      }
     } finally {
       setResending(false);
     }
@@ -137,6 +160,11 @@ export default function RegistroPage() {
             {t("auth.signup.resent")}
           </p>
         ) : null}
+        {resendError ? (
+          <p role="alert" className="text-xs text-danger">
+            {resendError}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="secondary"
@@ -166,6 +194,8 @@ export default function RegistroPage() {
           {t("auth.signup.subtitle")}
         </p>
       </div>
+
+      {plan ? <ChosenPlan plan={plan} /> : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {formError ? (
@@ -264,6 +294,30 @@ export default function RegistroPage() {
           ) : null}
         </div>
 
+        <div className="space-y-1.5">
+          <Label htmlFor="passwordConfirmation" required>
+            {t("auth.reset.repeatPassword")}
+          </Label>
+          <PasswordInput
+            id="passwordConfirmation"
+            autoComplete="new-password"
+            aria-invalid={Boolean(errors.passwordConfirmation)}
+            aria-describedby={
+              errors.passwordConfirmation ? "passwordConfirmation-error" : undefined
+            }
+            {...register("passwordConfirmation")}
+          />
+          {errors.passwordConfirmation ? (
+            <p
+              id="passwordConfirmation-error"
+              role="alert"
+              className="text-sm text-danger"
+            >
+              {t(errorKey(errors.passwordConfirmation.message))}
+            </p>
+          ) : null}
+        </div>
+
         <Button type="submit" className="w-full" loading={isSubmitting}>
           {t("auth.signup.submit")}
         </Button>
@@ -275,6 +329,29 @@ export default function RegistroPage() {
           {t("auth.signup.haveAccount")}
         </Link>
       </form>
+    </div>
+  );
+}
+
+function ChosenPlan({ plan }: { plan: PublicPlanItem }) {
+  const t = useT();
+  const price = formatUsdFromCents(plan.price_usd_cents, INTL_TAGS[useLocale()]);
+  return (
+    <div className="rounded-control border border-neon/40 bg-focused-glass px-3.5 py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="font-medium text-lit">{plan.name}</p>
+        <Link href="/precios" className="text-xs text-info hover:underline">
+          {t("auth.signup.changePlan")}
+        </Link>
+      </div>
+      <p className="text-sm text-fg">
+        {t("billing.plans.perMonth", { price })}
+        {" · "}
+        {plan.trial_days
+          ? t("billing.plans.trial", { days: plan.trial_days })
+          : t("billing.plans.noTrial")}
+      </p>
+      <p className="mt-1 text-xs text-fg-muted">{t("auth.signup.planNext")}</p>
     </div>
   );
 }

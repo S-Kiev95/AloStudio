@@ -27,20 +27,22 @@ from app.domains.polls.models import Poll
 from app.domains.publishing import service as publishing_svc
 from app.domains.publishing.models import Publication, PublishingChannel
 from app.domains.teams import models as _teams  # noqa: F401
+from app.domains.usage.limits import set_limit
+from app.domains.usage.models import KIND_AI
 from app.domains.users.models import ACCOUNT_USER_ROLE_AGENT, AccountUser
 from app.main import app
 
 pytestmark = pytest.mark.integration
 
-OPENAI = "https://api.openai.com/v1/chat/completions"
+OPENAI = "https://api.openai.com/v1/responses"
 # The most tools OpenAI takes in one request.
 OPENAI_MAX_TOOLS = 128
 ZONE = "America/Montevideo"
 
 
 class FakeOpenAI:
-    """Answers each chat completion with the next scripted reply and keeps
-    what was asked."""
+    """Answers each step with the next scripted reply and keeps what was asked,
+    as the agent wrote it (``messages``, ``tools``)."""
 
     def __init__(self) -> None:
         self.replies: list[httpx.Response] = []
@@ -50,36 +52,36 @@ class FakeOpenAI:
         self.replies.extend(replies)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(json.loads(request.content))
+        self.requests.append(_as_asked(json.loads(request.content)))
         if not self.replies:
             return httpx.Response(500, json={"error": {"message": "no scripted reply"}})
         return self.replies.pop(0)
 
 
+def _as_asked(body: dict[str, Any]) -> dict[str, Any]:
+    messages: list[dict[str, Any]] = []
+    for item in body["input"]:
+        if item.get("type") == "function_call_output":
+            messages.append(
+                {"role": "tool", "tool_call_id": item["call_id"], "content": item["output"]}
+            )
+        elif item.get("type") != "function_call":
+            messages.append(item)
+    return {**body, "messages": messages, "tools": [{"function": t} for t in body["tools"]]}
+
+
 def say(content: str) -> httpx.Response:
-    return _completion({"role": "assistant", "content": content})
+    text = {"type": "output_text", "text": content}
+    return _output({"type": "message", "phase": "final_answer", "content": [text]})
 
 
 def call(name: str, arguments: dict[str, Any], call_id: str) -> httpx.Response:
-    return _completion(
-        {
-            "role": "assistant",
-            "content": None,
-            "tool_calls": [
-                {
-                    "id": call_id,
-                    "type": "function",
-                    "function": {"name": name, "arguments": json.dumps(arguments)},
-                }
-            ],
-        }
-    )
+    said = json.dumps(arguments)
+    return _output({"type": "function_call", "call_id": call_id, "name": name, "arguments": said})
 
 
-def _completion(message: dict[str, Any]) -> httpx.Response:
-    return httpx.Response(
-        200, json={"choices": [{"index": 0, "message": message, "finish_reason": "stop"}]}
-    )
+def _output(item: dict[str, Any]) -> httpx.Response:
+    return httpx.Response(200, json={"output": [item]})
 
 
 @pytest.fixture
@@ -629,7 +631,7 @@ async def test_a_model_failure_keeps_the_message(client, db_session, openai):
     r = await client.post(f"{base}/threads", headers=h, json={"content": "Hola"})
     assert r.status_code == 502
     body = r.json()
-    assert body["message"] and body["thread_id"]
+    assert body["message"] == "El agente no respondió. Probá de nuevo en un momento."
     chat = (await client.get(f"{base}/threads/{body['thread_id']}", headers=h)).json()
     assert [(i["kind"], i["content"]) for i in chat["items"]] == [("user", "Hola")]
 
@@ -640,6 +642,35 @@ async def test_a_model_failure_keeps_the_message(client, db_session, openai):
     )
     assert r.status_code == 200, r.text
     assert r.json()["items"][-1]["content"] == "¡Hola! ¿En qué te ayudo?"
+
+
+async def test_without_ai_credits_it_says_so_and_offers_free(
+    client, db_session, openai, monkeypatch
+):
+    """At the account's AI cap, trying again won't help: the notice says it."""
+    owner, h = await _seed(db_session, "-cap")
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    await set_limit(db_session, owner.account.id, KIND_AI, 0)
+
+    monkeypatch.setattr(get_settings(), "local_llm_url", "")
+    r = await client.post(f"{base}/threads", headers=h, json={"content": "Hola"})
+    # 502 like any model failure: the chat and the message are saved.
+    assert r.status_code == 502
+    assert r.json()["message"] == "Se terminaron los créditos de IA de la cuenta para este mes."
+    chat = f"{base}/threads/{r.json()['thread_id']}"
+    items = (await client.get(chat, headers=h)).json()["items"]
+    assert [i["content"] for i in items] == ["Hola"]
+
+    # Free works without credits: offered when the installation has it.
+    monkeypatch.setattr(get_settings(), "local_llm_url", "http://llama.test")
+    owner.user.ui_settings = {"locale": "en"}
+    r = await client.post(f"{chat}/messages", headers=h, json={"content": "Hi"})
+    assert r.status_code == 502
+    assert r.json()["message"] == (
+        "This account has run out of AI credits for this month. "
+        "In the meantime, you can use Free mode."
+    )
+    assert openai.requests == []
 
 
 async def test_a_busy_chat_and_someone_elses_chat(client, db_session, openai):

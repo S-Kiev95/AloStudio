@@ -44,16 +44,15 @@ notification_*) land when their source-side callers are ported in
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from sqlalchemy import event
-from sqlalchemy.orm import Session
+from sqlalchemy import inspect as sa_inspect
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.core.current import current_user_ctx
 from app.core.realtime import RealtimeBroadcaster, get_broadcaster
 from app.domains.contacts.models import ContactInbox
@@ -109,9 +108,29 @@ class ActionCableListener:
         if handler is None:
             return
         try:
+            await self._load_for_presenter(**data)
             await handler(self, **data)
         except Exception:
             log.exception("action_cable_listener.error event=%s", event_name)
+
+    async def _load_for_presenter(
+        self,
+        *,
+        conversation: Conversation | None = None,
+        message: Message | None = None,
+        **_rest: Any,
+    ) -> None:
+        """Load whatever the event's conversation lacks: the presenters are
+        sync and cannot. One reached through its message comes without
+        ``messages``, because SQLAlchemy cuts the circular load, and a later
+        ``session.get`` hands back that same object: a customer's reply by
+        email was saved and no panel was told (2026-12-28). One just updated
+        lacks its ``updated_at``."""
+        if conversation is None and message is not None:
+            conversation = message.conversation
+        state = sa_inspect(conversation, raiseerr=False)
+        if state is not None and state.unloaded:
+            await self._session.refresh(conversation, state.unloaded)
 
     # ---------------------------------------------------------- event impls
     async def _conversation_created(self, *, conversation: Conversation) -> None:
@@ -201,10 +220,6 @@ class ActionCableListener:
         if conversation is None:
             return
         await self._session.refresh(message)
-        # Raised by the transcription worker, where nothing loaded the
-        # conversation's messages (the unread count) or its contact inbox;
-        # async code cannot load them later, inside the presenter.
-        await self._session.refresh(conversation, ["messages", "contact_inbox"])
         await self._broadcast(
             message.account_id,
             await self._user_tokens(conversation),
@@ -326,6 +341,11 @@ class ActionCableListener:
         stmt = (
             select(User.pubsub_token)
             .join(InboxMember, InboxMember.user_id == User.id)  # type: ignore[arg-type]
+            .join(Inbox, Inbox.id == InboxMember.inbox_id)  # type: ignore[arg-type]
+            .join(
+                AccountUser,
+                (AccountUser.user_id == User.id) & (AccountUser.account_id == Inbox.account_id),  # type: ignore[arg-type]
+            )
             .where(InboxMember.inbox_id == inbox_id)
         )
         rows = (await self._session.exec(stmt)).all()
@@ -412,15 +432,8 @@ class ActionCableListener:
 # ---------------------------------------------------------------------------
 # Publishing after commit
 # ---------------------------------------------------------------------------
-# The same contract as the webhooks (``app.domains.webhooks.listener``): each
-# event waits for the outermost commit and is dropped when the transaction,
-# or the savepoint it was raised in, rolls back. Typing events go through
-# here too; they carry no data to wait for, but their request commits at
-# once anyway.
-_PENDING_KEY = "cable_after_commit"
-_in_flight: set[asyncio.Task[None]] = set()
-
-
+# Typing events go through here too; they carry no data to wait for, but
+# their request commits at once anyway.
 def _publish_after_commit(
     session: AsyncSession,
     broadcaster: RealtimeBroadcaster,
@@ -431,42 +444,10 @@ def _publish_after_commit(
     """Queue the event for the session's commit. False when there is no
     transaction to wait for (no session, or none begun)."""
     sync = getattr(session, "sync_session", None)
-    if sync is None:
+    if sync is None or sync.get_transaction() is None:
         return False
-    transaction = sync.get_nested_transaction() or sync.get_transaction()
-    if transaction is None:
-        return False
-    sync.info.setdefault(_PENDING_KEY, []).append(
-        (transaction, (broadcaster, tokens, event_name, payload))
-    )
+    _broadcasts.add(session, (broadcaster, tokens, event_name, payload))
     return True
-
-
-def _within(transaction: Any, closed: Any) -> bool:
-    while transaction is not None:
-        if transaction is closed:
-            return True
-        transaction = transaction.parent
-    return False
-
-
-@event.listens_for(Session, "after_soft_rollback")
-def _drop_rolled_back_broadcasts(session: Session, previous_transaction: Any) -> None:
-    pending = session.info.get(_PENDING_KEY)
-    if pending:
-        session.info[_PENDING_KEY] = [
-            (tx, item) for tx, item in pending if not _within(tx, previous_transaction)
-        ]
-
-
-@event.listens_for(Session, "after_commit")
-def _publish_committed(session: Session) -> None:
-    pending = session.info.pop(_PENDING_KEY, None)
-    if not pending:
-        return
-    task = asyncio.get_running_loop().create_task(_publish_all([item for _, item in pending]))
-    _in_flight.add(task)
-    task.add_done_callback(_in_flight.discard)
 
 
 async def _publish_all(items: list[tuple[RealtimeBroadcaster, list[str], str, dict[str, Any]]]) -> None:
@@ -477,10 +458,8 @@ async def _publish_all(items: list[tuple[RealtimeBroadcaster, list[str], str, di
             log.exception("action_cable_listener.publish_failed event=%s", event_name)
 
 
-async def wait_for_pending_broadcasts() -> None:
-    """Await the post-commit publishes still running (tests, shutdown)."""
-    if _in_flight:
-        await asyncio.gather(*list(_in_flight), return_exceptions=True)
+_broadcasts = AfterCommit("cable", _publish_all)
+wait_for_pending_broadcasts = _broadcasts.wait
 
 
 # Populated below the class so each handler is visible as a function.
@@ -568,10 +547,12 @@ async def broadcast_event(
     except Exception:
         log.exception("agent_bot_listener.error event=%s", name)
     # AloStudio's AI (agente-ia, 2b) — a customer message queues its
-    # answer; a person's reply makes it step aside.
+    # answer; a person's reply makes it step aside. A flow (F25) goes first:
+    # the AI doesn't answer what it takes.
     if name == ev.MESSAGE_CREATED and isinstance(payload.get("message"), Message):
         from app.domains.ai_agent.service import on_message_created
         from app.domains.campaigns import opt_out
+        from app.domains.flows import engine as flows
 
         # «BAJA» / «ALTA» for campaigns: handled, the AI doesn't answer it.
         try:
@@ -579,6 +560,11 @@ async def broadcast_event(
         except Exception:
             handled = False
             log.exception("campaigns_opt_out_listener.error event=%s", name)
+        try:
+            taken = await flows.on_message_created(session, payload["message"], opted_out=handled)
+            handled = handled or taken
+        except Exception:
+            log.exception("flows_listener.error event=%s", name)
         try:
             if not handled:
                 await on_message_created(session, payload["message"])

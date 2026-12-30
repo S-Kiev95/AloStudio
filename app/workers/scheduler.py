@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 
@@ -160,6 +161,7 @@ async def _deliver_oneoff_campaign(
     """
     from app.domains.campaigns.builder import reached_contact_ids
     from app.domains.campaigns.service import resolve_audience_contact_ids
+    from app.domains.conversations.service import wait_for_pending_sends
     from app.domains.inboxes.models import Inbox
     from app.domains.whatsapp.number_health import daily_capacity, sends_blocked
 
@@ -200,6 +202,8 @@ async def _deliver_oneoff_campaign(
             async with session.begin_nested():
                 conv = await _send_campaign_to(session, campaign, inbox, contact_id)
             await session.commit()
+            # It goes out now that it is saved; the next one, after it.
+            await wait_for_pending_sends(session)
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "scheduler.campaign.contact_failed campaign_id=%s "
@@ -315,161 +319,100 @@ async def reopen_snoozed_conversations(session: AsyncSession) -> int:
 # ---------------------------------------------------------------------------
 # ARQ tick
 # ---------------------------------------------------------------------------
+async def _notify(
+    session: AsyncSession, find: Callable[[AsyncSession], Awaitable[list[int]]]
+) -> int:
+    """Save the notifications ``find`` writes, then queue their mail and
+    push: those jobs read the row back."""
+    from app.domains.notifications.mailer import enqueue_notification_email
+    from app.domains.notifications.push import enqueue_notification_push
+
+    notification_ids = await find(session)
+    await session.commit()
+    for notification_id in notification_ids:
+        await enqueue_notification_email(notification_id)
+        await enqueue_notification_push(notification_id)
+    return len(notification_ids)
+
+
 async def tick_5min(ctx: dict[str, Any]) -> dict[str, int]:
     """The ARQ task body — runs every 5 minutes.
 
-    ``ctx`` is ARQ's per-job context; we pull the cached engine off
-    it via :func:`_engine_from_ctx`, give each piece its own session
-    (one-off campaigns commit contact by contact, F5), and report
-    counts so the ARQ logs carry signal."""
-    engine = _engine_from_ctx(ctx)
+    Each piece gets its own session, and one that fails is logged and
+    leaves the rest running: a broken campaign must not hold everybody's
+    scheduled posts. Those go first, since the worker stops the whole job
+    at 300 s. Returns the counts so the ARQ logs carry signal."""
+    # Imported late: these domains would otherwise load in every process
+    # that merely imports the scheduler.
+    from app.domains.calls.tick import run as calls_tick
+    from app.domains.complaints.assessment import assess_pending as assess_complaints
+    from app.domains.conversions.service import send_pending as send_conversions
+    from app.domains.crm.activities import remind_due_activities
+    from app.domains.forecasts.alerts import notify_volume_alerts
+    from app.domains.forecasts.service import notify_spend_forecasts
+    from app.domains.google_calendar.service import sync_all as sync_google_calendars
+    from app.domains.knowledge_graph.service import relink_due as relink_knowledge
+    from app.domains.usage.limits import notify_limits
+    from app.domains.whatsapp.business_agent import release_idle_conversations
+    from app.workers.instagram import fire_due_instagram_posts
+    from app.workers.publishing import fire_due_publications
+
     sessionmaker = async_sessionmaker(
-        bind=engine,
+        bind=_engine_from_ctx(ctx),
         class_=AsyncSession,
         expire_on_commit=False,
         autoflush=False,
     )
-    # One-off campaigns commit as they go: what reached Meta stays saved
-    # even if the tick is cut short.
-    async with sessionmaker() as campaign_session:
-        campaigns_fired = await fire_due_oneoff_campaigns(campaign_session)
-    async with sessionmaker() as session:
-        conversations_reopened = await reopen_snoozed_conversations(session)
-        await session.commit()
 
-    # Instagram scheduled posts (feat/instagram-graph I.2). Runs in its
-    # own session because ``fire_due_instagram_posts`` enqueues ARQ
-    # jobs (side-effects outside the tick transaction).
-    from app.workers.instagram import fire_due_instagram_posts
+    async def step(name: str, work: Callable[[AsyncSession], Awaitable[Any]], empty: Any = 0) -> Any:
+        try:
+            async with sessionmaker() as session:
+                result = await work(session)
+                await session.commit()
+                return result
+        except Exception:
+            log.exception("scheduler.step_failed step=%s", name)
+            return empty
 
-    async with sessionmaker() as ig_session:
-        ig_fired = await fire_due_instagram_posts(ig_session)
-        await ig_session.commit()
-
-    # Multi-network publications. Own session for the same reason: each
-    # claim is committed before its job is enqueued.
-    from app.workers.publishing import fire_due_publications
-
-    async with sessionmaker() as pub_session:
-        publications_fired = await fire_due_publications(pub_session)
-        await pub_session.commit()
-
-    # CRM tasks that fell due (F11): the notification row is committed
-    # before its mail and push jobs are enqueued, since they read it back.
-    from app.domains.crm.activities import remind_due_activities
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
-
-    async with sessionmaker() as crm_session:
-        reminders = await remind_due_activities(crm_session)
-        await crm_session.commit()
-    for notification_id in reminders:
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
-
-    # Spend caps (F6): admins hear about 80 % and 100 %, once per month;
-    # and earlier (F18) when the forecast says the month ends past a cap.
-    from app.domains.forecasts.alerts import notify_volume_alerts
-    from app.domains.forecasts.service import notify_spend_forecasts
-    from app.domains.usage.limits import notify_limits
-
-    async with sessionmaker() as usage_session:
-        cap_alerts = await notify_limits(usage_session)
-        cap_alerts += await notify_spend_forecasts(usage_session)
-        # F18: today's conversations far above or below the forecast.
-        cap_alerts += await notify_volume_alerts(usage_session)
-        await usage_session.commit()
-    for notification_id in cap_alerts:
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
-
+    done: dict[str, int] = {
+        "instagram_posts_fired": len(await step("instagram_posts", fire_due_instagram_posts, [])),
+        "publications_fired": len(await step("publications", fire_due_publications, [])),
+        # One-off campaigns commit as they go: what reached Meta stays saved
+        # even if the tick is cut short.
+        "campaigns_fired": await step("campaigns", fire_due_oneoff_campaigns),
+        "conversations_reopened": await step("snoozed", reopen_snoozed_conversations),
+        # CRM tasks that fell due (F11).
+        "crm_reminders": await step("crm", lambda s: _notify(s, remind_due_activities)),
+    }
+    # Spend caps (F6): admins hear about 80 % and 100 %, once per month; and
+    # earlier (F18) when the forecast says the month ends past a cap, or when
+    # today's conversations are far above or below it.
+    await step("spend_limits", lambda s: _notify(s, notify_limits))
+    await step("spend_forecasts", lambda s: _notify(s, notify_spend_forecasts))
+    await step("volume_alerts", lambda s: _notify(s, notify_volume_alerts))
     # Meta Business Agent: conversations the team holds with no messages
     # for a day go back to Meta's AI, so it answers when the customer
-    # comes back. Own session: each hand-back calls Meta first.
-    from app.domains.whatsapp.business_agent import release_idle_conversations
-
-    async with sessionmaker() as meta_session:
-        released_to_ai = (await release_idle_conversations(meta_session))["released"]
-        await meta_session.commit()
-
+    # comes back.
+    released = await step("release_to_ai", release_idle_conversations, {"released": 0})
     # Calls (F7): close the ones whose end never reached us, and copy
     # recordings and transcripts a first attempt could not.
-    from app.domains.calls.tick import run as calls_tick
-
-    async with sessionmaker() as calls_session:
-        calls_closed = (await calls_tick(calls_session))["closed"]
-        await calls_session.commit()
-
-    # Conversions API (F17): tell Meta which ad conversations became leads
-    # or sales (queued as they happen, sent here).
-    from app.domains.conversions.service import send_pending as send_conversions
-
-    async with sessionmaker() as conversions_session:
-        conversions_sent = await send_conversions(conversions_session)
-        await conversions_session.commit()
-
-    # Google Calendar (F17): each connected agent's appointments and tasks.
-    from app.domains.google_calendar.service import sync_all as sync_google_calendars
-
-    async with sessionmaker() as gcal_session:
-        gcal_writes = await sync_google_calendars(gcal_session)
-        await gcal_session.commit()
-
-    # F12, the knowledge graph: relink the accounts whose products or
-    # knowledge documents changed.
-    from app.domains.knowledge_graph.service import relink_due as relink_knowledge
-
-    async with sessionmaker() as kg_session:
-        try:
-            knowledge_relinked = await relink_knowledge(kg_session)
-            await kg_session.commit()
-        except Exception as exc:  # noqa: BLE001 - one failing account mustn't stop the tick
-            await kg_session.rollback()
-            knowledge_relinked = 0
-            log.warning("knowledge_graph.relink_failed err=%s", type(exc).__name__)
-
-    # Complaints: the AI's view of the ones its own job could not write.
-    from app.domains.complaints.assessment import assess_pending as assess_complaints
-
-    async with sessionmaker() as complaints_session:
-        try:
-            complaints_assessed = await assess_complaints(complaints_session)
-            await complaints_session.commit()
-        except Exception as exc:  # noqa: BLE001 - it must not stop the tick
-            await complaints_session.rollback()
-            complaints_assessed = 0
-            log.warning("complaints.assess_pending_failed err=%s", type(exc).__name__)
-
-    log.info(
-        "scheduler.tick.done campaigns_fired=%s conversations_reopened=%s "
-        "instagram_posts_fired=%s publications_fired=%s crm_reminders=%s calls_closed=%s "
-        "conversions_sent=%s google_calendar_writes=%s released_to_ai=%s knowledge_relinked=%s "
-        "complaints_assessed=%s",
-        campaigns_fired,
-        conversations_reopened,
-        len(ig_fired),
-        len(publications_fired),
-        len(reminders),
-        calls_closed,
-        conversions_sent,
-        gcal_writes,
-        released_to_ai,
-        knowledge_relinked,
-        complaints_assessed,
-    )
-    return {
-        "campaigns_fired": campaigns_fired,
-        "conversations_reopened": conversations_reopened,
-        "instagram_posts_fired": len(ig_fired),
-        "publications_fired": len(publications_fired),
-        "crm_reminders": len(reminders),
-        "calls_closed": calls_closed,
-        "conversions_sent": conversions_sent,
-        "google_calendar_writes": gcal_writes,
-        "released_to_ai": released_to_ai,
-        "knowledge_relinked": knowledge_relinked,
-        "complaints_assessed": complaints_assessed,
+    calls = await step("calls", calls_tick, {"closed": 0})
+    done |= {
+        "released_to_ai": released["released"],
+        "calls_closed": calls["closed"],
+        # Conversions API (F17): tell Meta which ad conversations became
+        # leads or sales (queued as they happen, sent here).
+        "conversions_sent": await step("conversions", send_conversions),
+        # Google Calendar (F17): each connected agent's appointments and tasks.
+        "google_calendar_writes": await step("google_calendar", sync_google_calendars),
+        # F12, the knowledge graph: relink the accounts whose products or
+        # knowledge documents changed.
+        "knowledge_relinked": await step("knowledge", relink_knowledge),
+        # Complaints: the AI's view of the ones its own job could not write.
+        "complaints_assessed": await step("complaints", assess_complaints),
     }
+    log.info("scheduler.tick.done %s", " ".join(f"{k}={v}" for k, v in done.items()))
+    return done
 
 
 async def sync_ad_insights_task(ctx: dict[str, Any]) -> dict[str, int]:
@@ -602,6 +545,9 @@ class WorkerSettings:
 
     @staticmethod
     async def on_shutdown(ctx: dict[str, Any]) -> None:
+        from app.core.after_commit import drain
+
+        await drain()
         engine = ctx.get("engine")
         if engine is not None:
             await engine.dispose()
@@ -644,10 +590,12 @@ class WorkerSettings:
         from app.workers.deliver_webhook import deliver_webhook_task
         from app.workers.email_poll import fetch_imap_inboxes_task
         from app.workers.embeddings_backfill import backfill_gemma_embeddings_task
+        from app.workers.flows import run_due_flows_task, run_flow_task
         from app.workers.guardian import guardian_action_task
         from app.workers.instagram import publish_instagram_post_task
         from app.workers.instagram_autoreply import (
-            send_comment_autoreply_task,
+            send_comment_answer_task,
+            send_due_comment_answers_task,
         )
         from app.workers.instagram_history import import_instagram_history_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
@@ -663,14 +611,22 @@ class WorkerSettings:
 
         return [
             tick_5min,
-            publish_instagram_post_task,
+            # A carousel waits for Meta to process each video, past ARQ's
+            # default timeout. Keeps no result: a retry uses the same job id.
+            func(
+                publish_instagram_post_task,
+                keep_result=0,
+                timeout=PUBLICATION_JOB_TIMEOUT_SECONDS,
+            ),
             # Enqueued when a publication is due (scheduler) or published
             # now (REST); retries itself on rate limits. Longer timeout than
             # ARQ's default: one job publishes several channels.
             func(publish_publication_task, timeout=PUBLICATION_JOB_TIMEOUT_SECONDS),
-            # Enqueued by the comment webhook when an inbox has
-            # auto-reply switched on.
-            send_comment_autoreply_task,
+            # Enqueued by the comment webhook when a rule of the post or a
+            # flow answers it, and every minute below. One try: the tick
+            # takes what Instagram didn't.
+            func(send_comment_answer_task, keep_result=0, max_tries=1),
+            send_due_comment_answers_task,
             # Enqueued from Campañas → Sorteos: reads every comment of the
             # post and draws. One try: a person starts it again.
             func(draw_raffle_task, timeout=RAFFLE_TIMEOUT, max_tries=1),
@@ -744,6 +700,10 @@ class WorkerSettings:
             # An action the owner confirmed to the Guardian on Telegram:
             # once, never retried (a restart or a cleared queue twice is worse).
             func(guardian_action_task, keep_result=0, timeout=1200, max_tries=1),
+            # Enqueued when a customer starts a flow (F25) or answers it, and
+            # every minute below. One try: the tick takes what was left.
+            func(run_flow_task, keep_result=0, max_tries=1),
+            run_due_flows_task,
         ]
 
     # ARQ reads these off the class, so they're class-level by contract, not
@@ -767,12 +727,16 @@ class WorkerSettings:
         from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
         from app.workers.data_export import export_account_task
         from app.workers.email_poll import fetch_imap_inboxes_task
+        from app.workers.extra_users import lower_extra_users_task
+        from app.workers.flows import run_due_flows_task
         from app.workers.forecasts import (
             FORECASTS_JOB_TIMEOUT_SECONDS,
             compute_forecasts_task,
         )
+        from app.workers.gmail_mcp import check_gmail_links_task
         from app.workers.guardian import guardian_report_task, guardian_telegram_task
         from app.workers.help_assistant import warm_help_assistant_task
+        from app.workers.instagram_autoreply import send_due_comment_answers_task
         from app.workers.instagram_tokens import refresh_instagram_tokens_task
         from app.workers.knowledge import JOB_TIMEOUT_SECONDS as KNOWLEDGE_TIMEOUT
         from app.workers.knowledge import forget_old_queries_task, process_knowledge_task
@@ -832,6 +796,11 @@ class WorkerSettings:
             # Messages scheduled in a conversation (F5), every minute: someone
             # picked the time, so it goes out within the minute.
             cron(send_scheduled_messages_task, minute=set(range(60)), timeout=SCHEDULED_TIMEOUT),
+            # Flows (F25) whose wait is over, every minute.
+            cron(run_due_flows_task, minute=set(range(60))),
+            # Automatic answers to Instagram comments that wait for their
+            # turn or for another try, every minute.
+            cron(send_due_comment_answers_task, minute=set(range(60))),
             # Message vectors for meaning-based search (F8): every three
             # minutes, off the 5-minute tick and the mail poll. A no-op
             # until the local embedding service is configured.
@@ -885,6 +854,12 @@ class WorkerSettings:
             cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120),
             # Instagram Login tokens last 60 days; renew the ones close to expiring.
             cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
+            # The Agent's Gmail connections (F24), once a day, early UTC: who
+            # took the access away in Google, and what to forget for it.
+            cron(check_gmail_links_task, hour={6}, minute={33}, timeout=300),
+            # The people each paid plan is charged for (F2), once a day: who
+            # left while Polar couldn't be told.
+            cron(lower_extra_users_task, hour={6}, minute={43}, timeout=300),
         ]
 
 

@@ -26,6 +26,7 @@ describe("signupSchema", () => {
       user_full_name: "Ana Pérez",
       email: "ana@alostudio.test",
       password: "secreto8",
+      passwordConfirmation: "secreto8",
     });
     expect(r.success).toBe(true);
   });
@@ -36,6 +37,7 @@ describe("signupSchema", () => {
       user_full_name: "Ana Pérez",
       email: "ana@alostudio.test",
       password: "1234567",
+      passwordConfirmation: "1234567",
     });
     expect(r.success).toBe(false);
   });

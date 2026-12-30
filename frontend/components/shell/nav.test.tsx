@@ -49,6 +49,7 @@ const MOCK_PROFILE: Profile = {
   activeAccountId: 1,
   accounts: [{ id: 1, name: "AloStudio Demo", role: "administrator" }],
   locale: null,
+  tourPending: false,
 };
 
 afterEach(() => {

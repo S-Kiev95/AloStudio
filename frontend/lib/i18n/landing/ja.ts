@@ -123,7 +123,7 @@ export const ja: LandingText = {
         short: "コネクターとレポート",
         title: "MCPで自分のアシスタントを接続し、データはいつでも持ち出せます",
         summary:
-          "AloStudioを画面から使うことも、MCPとOAuth 2.0を通じて自分のユーザーと権限でClaude、ChatGPT、Codex、Antigravity、Copilotを接続することもできます。自動化用のトークンもあります。",
+          "AloStudioを画面から使うことも、MCPとOAuth 2.0を通じて自分のユーザーと権限でClaude、ChatGPT、Gemini(Antigravity)、Grok、Codex、Copilotを接続することもできます。自動化用のトークンもあります。",
         bullets: [
           "対応状況、時間、終了理由、ステージのレポートをCSVとExcel(XLSX)でダウンロード。",
           "WhatsAppとAIの費用画面。月間上限を設定でき、80%と100%で通知。",
@@ -131,6 +131,12 @@ export const ja: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "AloStudioの使い方",
+    web: "Web",
+    caption:
+      "Webから使うことも、自分のエージェントを接続することもできます。エージェントはあなたのユーザーと権限で動きます。",
   },
   carousel: {
     label: "AloStudioが対応するネットワーク",
@@ -260,7 +266,7 @@ export const ja: LandingText = {
       },
       {
         q: "AIとWhatsAppメッセージの料金はどうなりますか?",
-        a: "各プランにはAI利用の月間上限があります(BasicはUSD 5、ProはUSD 15、MaxはUSD 40)。さらに必要な場合は、期限のないAIクレジットをUSD 5から追加できます。WhatsAppテンプレートの送信料は、Metaがお客様のWhatsApp Businessアカウントに直接請求します。AloStudioが重ねて請求することはなく、費用画面に見込み額を表示します。",
+        a: "各プランには毎月のAIクレジットが含まれます(Basicは4,000、Proは12,000、Maxは30,000。無料トライアル中は2,000)。さらに必要な場合は、期限のないAIクレジットをUSD 5から追加できます。WhatsAppメッセージの料金は、ご自身の支払い方法でMetaに直接お支払いいただきます。AloStudioが支払うことも請求することもなく、費用画面に見込み額を表示します。Metaは配信したテンプレートに課金します。通常の返信は番号ごとに月1,000件まで無料で、それを超えた分には課金されます。",
       },
       {
         q: "Claude、ChatGPT、その他のアシスタントを接続できますか?",
@@ -283,20 +289,20 @@ export const ja: LandingText = {
     allChannels:
       "すべてのチャネルとSNS(Meta、メール、Webチャット、API、Telegram、SMS、YouTube、TikTok、LinkedIn、X、Discord、Slack)",
     users: "{count}ユーザー込み(管理者と担当者)",
-    aiCap: "AIの月間上限 {amount} + 期限のないクレジット追加",
+    aiCap: "AIクレジット 月{count} + 期限のない追加",
     knowledge:
       "ナレッジベース:文書{documents}件 · {storage} · 音声と動画 月{minutes}分",
     forecasts: "機械学習による予測(需要、費用、投稿の成果)",
     calls: "ブラウザでのWhatsApp通話、録音、要約、音声AI",
+    writingAssist: "AI文章作成アシスト(修正、翻訳、要約)",
     callsAndForecasts: "WhatsApp通話と音声AI + 機械学習による予測",
     hasForecasts: "機械学習による予測付き",
     extraUser: "追加ユーザー1人あたり月{amount}",
-    extraUserAsk: "追加ユーザー:お問い合わせください",
     popular: "一番人気",
     perMonth: "/ 月",
-    trial: "{days}日間無料",
+    trial: "{days}日間無料(AIクレジット{count}付き)",
     noTrial: "無料トライアルなし",
-    choose: "{plan}プランは、ログイン後の画面で選べます。",
+    choose: "{plan}を選択",
   },
   pricingPage: {
     meta: {
@@ -304,7 +310,7 @@ export const ja: LandingText = {
       description:
         "AloStudioのBasic、Pro、Maxプラン。5ユーザー込み、AIの月間上限、期限のないプリペイドクレジット、明確なナレッジベースの上限。",
       ogDescription:
-        "Basic(月USD 10)、Pro(月USD 25)、Max(月USD 50)から選べます。すべて5ユーザー込み。",
+        "Basic(月USD 30)、Pro(月USD 60)、Max(月USD 120)から選べます。すべて5ユーザー込み。",
     },
     title: "チームに合ったプランを選ぶ",
     text: "BasicまたはProの30日間無料トライアルから始めるか、WhatsApp通話と音声AIが必要ならMaxへ。プランの変更や解約は、支払いポータルからいつでもできます。",
@@ -317,22 +323,18 @@ export const ja: LandingText = {
       title: "ユーザーの追加(1人単位)",
       priceLabel: "追加ユーザー1人あたりの料金",
       unit: "/ ユーザー / 月",
-      ask: "お問い合わせ",
-      askNote: "(単価は確定前です)",
       contact:
         "専用環境や、初日から多くのユーザーが必要ですか?{email} までご連絡ください。",
     },
     credits: {
       title: "AIのプリペイドクレジット",
-      text: "プランに含まれるAIの上限を超えた月は、設定 → 請求から {amount} 以上の好きな金額を追加できます。残高に期限はなく、プロバイダーの実費で差し引かれます。",
+      text: "プランに含まれるAIの上限を超えた月は、設定 → 請求から {amount} 以上の好きな金額を追加できます。残高に期限はなく、プランのクレジットを使い切った後に使われます。",
       textExpires:
-        "プランに含まれるAIの上限を超えた月は、設定 → 請求から {amount} 以上の好きな金額を追加できます。残高には期限があり、プロバイダーの実費で差し引かれます。",
+        "プランに含まれるAIの上限を超えた月は、設定 → 請求から {amount} 以上の好きな金額を追加できます。残高には期限があり、プランのクレジットを使い切った後に使われます。",
       load: "追加額(USD、税抜)",
-      credited: "AI残高に加算される額",
-      range: "USD {from}〜{to}",
-      rangeLast: "USD {from}以上",
-      share: "追加額の{pct}%",
-      note: "追加額が大きいほど手数料が下がり、実際に使えるクレジットが増えます。",
+      credited: "受け取るクレジット",
+      count: "{count} クレジット",
+      note: "目安として、チャットでのAIの返信1件で通常1クレジット未満、AIとの通話1分で約100クレジットを使います。",
     },
     table: {
       title: "各プランの内容を、すべて明確に",
@@ -340,7 +342,7 @@ export const ja: LandingText = {
       concept: "項目",
       price: "月額料金",
       trial: "無料トライアル",
-      trialDays: "{days}日間",
+      trialDays: "{days}日間(AIクレジット{count}付き)",
       noTrial: "なし",
       users: "含まれるユーザー",
       usersCount: "{count}ユーザー",
@@ -375,10 +377,11 @@ export const ja: LandingText = {
         a: "更新に失敗しても、7日間の猶予期間中はアカウントを利用できます。その間にPolarが再請求を行い、カードの更新をお知らせします。期間を過ぎると、お支払いが完了するまでアカウントは一時停止しますが、データは削除されません。",
       },
       {
-        q: "WhatsAppテンプレートの費用は含まれていますか?",
-        a: "いいえ。Embedded Signupで番号を接続すると、配信されたWhatsAppテンプレートの料金はMetaから直接請求されます。プランの上限とプリペイドクレジットは、AloStudio内のAI利用にのみ使われます。",
+        q: "WhatsAppメッセージの費用は含まれていますか?",
+        a: "いいえ。WhatsAppメッセージの料金は、ご自身の支払い方法でMetaに直接お支払いいただきます。AloStudioが支払うことも請求することもありません。Metaは配信したテンプレートに課金します。通常の返信は番号ごとに月1,000件まで無料で、それを超えた分には課金されます。料金は受信者の国とメッセージの種類によって異なります。詳しくは{rates}をご覧ください。プランの上限とプリペイドクレジットは、AloStudio内のAI利用にのみ使われます。",
       },
     ],
+    whatsappRates: "Metaの料金",
     ctaTitle: "チームでAloStudioを試してみませんか?",
     ctaText: "アカウントを作成し、ログイン後の画面でプランを選べます。",
   },
@@ -393,7 +396,7 @@ export const ja: LandingText = {
     "チーム、ラベル、クイック返信、非公開メモを備えた統合受信トレイ",
     "QRでの共存、テンプレート、キャンペーン、アンケート、フォームに対応したWhatsApp Cloud API",
     "フル機能のCRM:連絡先、会社、Google Calendar連携の予約、タスク、商談、見積書、回収管理",
-    "チャット対応のAI、入力支援、画面内のAIエージェント",
+    "チャット対応のAIと画面内のAIエージェント",
     "顧客別・チーム別の権限を備えたナレッジベース(PDF、Office、OCR対応の画像、音声、動画)",
     "MCPとOAuthの「自分のエージェントを接続」コネクター(Claude、ChatGPT、Codex、Copilot)とZIPでのデータ出力",
     "CSV/Excelでダウンロードできるレポートと、月間上限による費用管理",

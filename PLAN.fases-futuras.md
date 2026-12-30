@@ -292,7 +292,8 @@ configuración, no otro código.
    producción y se apaga Jev; si no, se sigue juntando datos o se descarta.
 8. Ya en producción: etiquetas y prioridad vía condiciones nuevas en
    automatizaciones; después flujos conversacionales (botones y palabras
-   clave primero, Laya para texto libre, a una persona si duda).
+   clave primero, Laya para texto libre, a una persona si duda). Los flujos
+   son ahora F25.
 
 No bloquear contactos automáticamente por enojo: marcar urgente y pasar a
 una persona; bloquear solo por abuso claro y con confirmación humana.
@@ -1019,6 +1020,102 @@ lo manda un programa como OBS: AloStudio no captura cámara ni retransmite.
 1. ¿En qué planes entra? Hoy, en los mismos que publicar en YouTube.
    Propuesta: solo Max, por la cuota compartida.
 2. ¿Qué canal de YouTube se usa para probar?
+
+## F24. Gmail por MCP para Pro y Max (construida, a prueba)
+
+Decisión del dueño (2026-12-26): que la IA trabaje con el Gmail de la empresa
+por MCP va en Pro y en Max. Basic usa IMAP y SMTP. Estado y cómo probarla:
+`PENDIENTES-POR-FASE.md`.
+
+| | Todos los planes | Solo Pro y Max |
+|---|---|---|
+| Conectar | Dirección y contraseña de aplicación de Google | Además, «Gmail para el Agente» con la pantalla de Google |
+| Recibir y contestar en la Bandeja | Sí, por IMAP y SMTP | Igual |
+| La IA busca y lee en todo el Gmail, prepara borradores, pone etiquetas y manda | No | Sí, por MCP |
+
+Recibir sigue por IMAP también en Pro y en Max: el MCP de Gmail no avisa
+cuando llega un correo.
+
+**Lo que pide y cobra Google** (páginas oficiales, releídas el 2026-12-26)
+- Todos los permisos del MCP de Gmail son «restringidos»: verificación de
+  varias semanas y una auditoría de seguridad de otra empresa **todos los
+  años**. Google habla de US$ 500 a 4.500 y de 2 a 6 semanas, según la app.
+- Sin verificar: hasta 100 cuentas en total y el cartel «app no verificada».
+  Un proyecto en modo personal no muestra el cartel ni vence, pero entra solo
+  la cuenta que lo creó y nunca se puede abrir a otros.
+- El cliente de OAuth se crea marcado como de un agente de IA: el de Calendar
+  y YouTube no entra al MCP.
+- 5.000 pedidos gratis por día para toda la instalación, no por cliente. Cada
+  búsqueda cuenta como 10, y lo que falla también cuenta. Desde el 2027-04-01
+  se puede pagar por más (US$ 0,10 a 0,50 cada 1.000), pero es todo o nada:
+  quien pasa a pagar paga desde el primer pedido y pierde los 5.000 gratis.
+- Desde el 2027-02-01, lo que maneje un agente de IA en Workspace tiene que ir
+  por MCP. La regla no nombra IMAP ni SMTP.
+- Con los datos: no entrenar, guardarlos cifrados, borrarlos al desconectar y
+  decir en la misma pantalla de conectar qué se lee y a qué IA se le manda.
+- Google puede preguntarle por su cuenta a la persona antes de mandar un
+  correo. La app muestra esa pregunta tal cual y la IA no la ve.
+
+**Calendar no es igual.** Tiene su propio MCP y la misma cuota, pero ninguno de
+sus permisos es «restringido»: no lleva auditoría. La Agenda ya se sincroniza
+por la API común y puede seguir en todos los planes; la verificación está
+pedida desde el 2026-12-10.
+
+**Cómo quedó hecha**
+- **Un Gmail por cuenta** (`app/domains/gmail_mcp/`). Lo conecta un
+  administrador, que elige «Buscar y leer» o «Buscar, leer y escribir»: a
+  Google se le pide solo ese permiso.
+- **Lo usa todo el equipo**, también los operadores (decisión del dueño,
+  2026-12-26). Google prohíbe que otras personas lean los correos sin el
+  consentimiento explícito de quien conecta la cuenta: por eso el aviso que se
+  acepta antes de conectar lo dice.
+- **El Agente usa herramientas de afuera** (`app/domains/agent/external.py`):
+  siete `gmail_…`, en modo Fast. No salen en nuestro MCP, ni las usan la IA
+  que atiende clientes ni la de voz.
+- **Nada cambia sin un sí:** mandar, borrador y etiquetas pasan por la tarjeta
+  que ya existía, con el correo entero. Si Google además pregunta, su pregunta
+  aparece en la misma tarjeta.
+- **Los correos son datos, no órdenes:** las reglas del Agente lo dicen, y
+  aunque un correo lo engañe, no puede mandar nada sin la tarjeta.
+- **Los chats del Agente se guardan cifrados** (los de antes se leen igual).
+  Desconectar borra la conexión y los chats que usaron Gmail. Si el permiso se
+  saca desde Google, se nota al usarlo o en la revisión diaria, y lo mismo se
+  borra a los 7 días.
+- **Cuota:** 5.000 por día en total y 1.000 por cuenta, unas 100 búsquedas.
+- **Afuera por ahora:** mandar un borrador que ya existe y los adjuntos (se ve
+  el nombre, no se abren).
+
+**Antes de venderlo**
+1. Otro proyecto de Google, «externo»: el de prueba no se puede abrir.
+2. Video, verificación y auditoría. En el pedido hay que explicar que los
+   correos los ve todo el equipo, y mostrar el aviso que lo dice.
+3. En `/privacidad`, qué se hace con los datos de Google («uso limitado»).
+4. Los respaldos: lo que se borra al desconectar sigue, cifrado, en las copias;
+   las mensuales duran un año (`ops/respaldo/respaldar.sh`). Ver si Google lo
+   acepta o hay que acortarlo.
+5. Decidir si se prende Model Armor, el filtro de Google contra instrucciones
+   escondidas en los correos.
+6. Mostrarlo en `/precios` y poner al día la guía del chat de la landing
+   (`scripts/landing_demo.py`).
+7. Prenderlo en Pro en Polar (`gmail_mcp: true` en el producto;
+   `ops/polar/sync_polar_products.py` lo copia del catálogo). Antes no: hasta
+   que Google verifique la app entra solo el Gmail del dueño, y a los demás les
+   aparecería una tarjeta que no les sirve.
+8. Revisar el tope por cuenta, hoy 1.000 pedidos por día, unas 100 búsquedas
+   entre todo el equipo. Con Pro van a ser más cuentas, y cinco a tope ya
+   gastan los 5.000 que Google da para todas.
+
+**Para decidir con el dueño**
+1. ¿También en los 30 días de prueba gratis de Pro? Está hecho así: la prueba
+   trae todo lo del plan.
+2. ¿Cuándo se paga la auditoría? Propuesta: cuando haya clientes que lo
+   quieran, porque se repite cada año.
+
+## F25. Flujos: automatizaciones de varios pasos en un lienzo (para decidir)
+
+Pedido del dueño el 2026-12-28, a partir de fewchat, un clon abierto de
+ManyChat. La comparación con AloStudio y el plan completo están en
+`PLAN.flujos.md`.
 
 ## Descartado
 

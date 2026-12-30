@@ -60,7 +60,11 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import get_settings
 from app.domains.contacts.avatar import enqueue_first_fetch
 from app.domains.contacts.models import Contact, ContactInbox
-from app.domains.contacts.service import ContactInboxBuilder, dispatch_contact_created
+from app.domains.contacts.service import (
+    ContactInboxBuilder,
+    dispatch_contact_created,
+    find_contact,
+)
 from app.domains.conversations.ad_referral import (
     parse_messenger_referral,
     stamp_conversation,
@@ -158,16 +162,17 @@ async def _find_or_create_contact(
     directly — we go through ContactInbox.source_id instead. Rails
     does the same via ``ContactInboxWithContactBuilder``.
     """
-    existing = (
-        await session.exec(
-            select(Contact)
-            .join(ContactInbox, ContactInbox.contact_id == Contact.id)
-            .where(
-                Contact.account_id == account_id,
-                ContactInbox.source_id == psid,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact)
+        .join(ContactInbox, ContactInbox.contact_id == Contact.id)
+        .where(
+            Contact.account_id == account_id,
+            ContactInbox.source_id == psid,
+        ),
+        account_id=account_id,
+        key=psid,
+    )
     if existing is not None:
         return existing
 

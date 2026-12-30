@@ -126,7 +126,7 @@ export const en: LandingText = {
         title:
           "Connect your own assistant through MCP and take your data with you anytime",
         summary:
-          "Use AloStudio from the panel, or connect Claude, ChatGPT, Codex, Antigravity or Copilot with your own user and permissions through MCP and OAuth 2.0, plus tokens for automations.",
+          "Use AloStudio from the panel, or connect Claude, ChatGPT, Gemini (with Antigravity), Grok, Codex or Copilot with your own user and permissions through MCP and OAuth 2.0, plus tokens for automations.",
         bullets: [
           "Service, timing, closing reason and stage reports, downloadable as CSV and Excel (XLSX).",
           "A Costs screen for WhatsApp and AI with configurable monthly caps and alerts at 80% and 100%.",
@@ -134,6 +134,12 @@ export const en: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "Ways to run AloStudio",
+    web: "Web",
+    caption:
+      "Run it from the web or bring your own agent, which works with your user and permissions.",
   },
   carousel: {
     label: "Networks AloStudio works with",
@@ -263,7 +269,7 @@ export const en: LandingText = {
       },
       {
         q: "How are AI and WhatsApp messages charged?",
-        a: "Each plan comes with a monthly AI usage cap (USD 5 on Basic, USD 15 on Pro and USD 40 on Max). If you need more, you can add AI credits from USD 5 that don't expire. Meta bills WhatsApp template messages directly to your WhatsApp Business account; AloStudio never charges you for them again and shows you the estimated spend on the Costs screen.",
+        a: "Each plan comes with AI credits every month (4,000 on Basic, 12,000 on Pro and 30,000 on Max; 2,000 during the free trial). If you need more, you can add AI credits from USD 5 that don't expire. You pay Meta directly for WhatsApp messages, with your own payment method: AloStudio never pays for them or charges you for them, and shows you the estimated spend on the Costs screen. Meta charges for the templates it delivers; regular replies are free up to 1,000 per month on each number, and after that it charges for them too.",
       },
       {
         q: "Can I connect Claude, ChatGPT or another assistant to my account?",
@@ -286,20 +292,20 @@ export const en: LandingText = {
     allChannels:
       "Every channel and network (Meta, email, web chat, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord and Slack)",
     users: "{count} users included (administrators and agents)",
-    aiCap: "Monthly AI cap of {amount} + credit top-ups that don't expire",
+    aiCap: "{count} AI credits a month + top-ups that don't expire",
     knowledge:
       "Knowledge base: {documents} documents · {storage} · {minutes} min/month of audio and video",
     forecasts: "ML predictions (demand, spending and post performance)",
     calls: "WhatsApp calls from the browser, recording, summaries and voice AI",
+    writingAssist: "AI writing help (fix, translate and summarize)",
     callsAndForecasts: "WhatsApp calls and voice AI + ML predictions",
     hasForecasts: "Includes ML predictions",
     extraUser: "{amount}/month per extra user",
-    extraUserAsk: "Extra users: contact us",
     popular: "Most popular",
     perMonth: "/ month",
-    trial: "{days}-day free trial",
+    trial: "{days}-day free trial with {count} AI credits",
     noTrial: "No free trial",
-    choose: "You pick the {plan} plan when you enter the panel.",
+    choose: "Choose {plan}",
   },
   pricingPage: {
     meta: {
@@ -307,7 +313,7 @@ export const en: LandingText = {
       description:
         "AloStudio's Basic, Pro and Max plans with 5 users included, a monthly AI cap, prepaid credits that don't expire and clear Knowledge base limits.",
       ogDescription:
-        "Choose between Basic (USD 10/month), Pro (USD 25/month) and Max (USD 50/month), all with 5 users included.",
+        "Choose between Basic (USD 30/month), Pro (USD 60/month) and Max (USD 120/month), all with 5 users included.",
     },
     title: "Choose the plan that fits your team",
     text: "Start with a 30-day free trial on Basic or Pro, or go straight to Max if you need WhatsApp calls and voice AI. Change plans or cancel whenever you like from the billing portal.",
@@ -320,22 +326,18 @@ export const en: LandingText = {
       title: "Additional users, one by one",
       priceLabel: "Price per extra user",
       unit: "/ user / month",
-      ask: "Contact us",
-      askNote: "(unit price to be confirmed)",
       contact:
         "Need a dedicated installation or more users from day one? Write to us at {email}.",
     },
     credits: {
       title: "Prepaid AI credits",
-      text: "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance doesn't expire and is used at the provider's actual cost.",
+      text: "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance doesn't expire and is only used once your plan's credits run out.",
       textExpires:
-        "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance expires and is used at the provider's actual cost.",
+        "If you go over your plan's AI cap one month, you can top up any amount from {amount} in Settings → Billing. The balance expires and is only used once your plan's credits run out.",
       load: "Top-up (USD, before tax)",
-      credited: "Credited to your AI balance",
-      range: "USD {from} to {to}",
-      rangeLast: "USD {from} or more",
-      share: "{pct}% of the amount",
-      note: "The bigger the top-up, the lower the margin and the more real credit for your operation.",
+      credited: "You get",
+      count: "{count} credits",
+      note: "For reference, an AI reply in a chat usually uses less than 1 credit and a minute of a call with the AI, about 100.",
     },
     table: {
       title: "What each plan includes, with no fine print",
@@ -343,7 +345,7 @@ export const en: LandingText = {
       concept: "Item",
       price: "Monthly price",
       trial: "Free trial",
-      trialDays: "{days} days",
+      trialDays: "{days} days, with {count} AI credits",
       noTrial: "No trial",
       users: "Users included",
       usersCount: "{count} users",
@@ -378,10 +380,11 @@ export const en: LandingText = {
         a: "If a renewal fails, the account keeps its access for a 7-day grace period while Polar retries the charge and we let you know so you can update your card. After that, the account is paused, without deleting any data, until the payment is settled.",
       },
       {
-        q: "Is the cost of WhatsApp templates included?",
-        a: "No. When you connect your number through Embedded Signup, Meta bills you directly for the WhatsApp templates it delivers. The plan's cap and the prepaid credits are used only for artificial intelligence inside AloStudio.",
+        q: "Is the cost of WhatsApp messages included?",
+        a: "No. You pay Meta directly for WhatsApp messages, with your own payment method: AloStudio never pays for them or charges you for them. Meta charges for the templates it delivers; regular replies are free up to 1,000 per month on each number, and after that it charges for them too. The price depends on the recipient's country and the type of message: see {rates}. The plan's cap and the prepaid credits are used only for artificial intelligence inside AloStudio.",
       },
     ],
+    whatsappRates: "Meta's prices",
     ctaTitle: "Ready to try AloStudio with your team?",
     ctaText: "Create your account and choose your plan when you enter the panel.",
   },
@@ -396,7 +399,7 @@ export const en: LandingText = {
     "Unified inbox with teams, labels, quick replies and private notes",
     "WhatsApp Cloud API with QR coexistence, templates, campaigns, polls and forms",
     "Full CRM: contacts, companies, scheduling with Google Calendar, tasks, opportunities, quotes and collections",
-    "AI for chat service, writing help and an AI agent in the panel",
+    "AI for chat service and an AI agent in the panel",
     "Knowledge base (PDF, Office, images with OCR, audio and video) with permissions by customer and team",
     "“Bring your own agent” connector through MCP and OAuth (Claude, ChatGPT, Codex, Copilot) and ZIP data export",
     "Reports downloadable as CSV/Excel and cost control with monthly caps",

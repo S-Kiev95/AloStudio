@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "Olá, {name},",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "Se o botão não funcionar, copie este endereço no navegador:",
     "confirm.subject": "Confirme seu email no AloStudio",
+    "confirm.action": "Confirmar meu email",
     "confirm.body": (
         "Para confirmar seu email e começar a usar o AloStudio, clique aqui:\n\n"
         "    {link}\n\n"
         "Se você não criou uma conta, pode ignorar este email."
     ),
     "reset.subject": "Escolha sua senha do AloStudio",
+    "reset.action": "Escolher senha",
     "reset.body": (
         "Recebemos um pedido para escolher uma nova senha para sua conta do AloStudio.\n"
         "Clique aqui para escolhê-la:\n\n"
@@ -17,7 +20,19 @@ MESSAGES: dict[str, str] = {
         "O link vence em 6 horas. Se você não pediu, pode ignorar este email:\n"
         "sua senha não muda."
     ),
+    "email_change.subject": "{code} é o seu código para mudar o email do AloStudio",
+    "email_change.title": "Código para confirmar seu novo email",
+    "email_change.where": "Digite-o em Meu perfil, onde você pediu a mudança.",
+    "email_change.note": "Expira em {minutes} minutos. Se você não o pediu, pode ignorar este email: nada muda.",
+    "email_changed.subject": "O email da sua conta do AloStudio mudou",
+    "email_changed.action": "Ir para o AloStudio",
+    "email_changed.body": (
+        "Agora você entra com {email}. Este endereço não serve mais para entrar.\n\n"
+        "    {link}\n\n"
+        "Se não foi você, avise quem administra a conta da sua empresa."
+    ),
     "invite.subject": "Você foi convidado para {account} no AloStudio",
+    "invite.action": "Aceitar o convite",
     "invite.body": (
         '{inviter} convidou você para entrar na conta "{account}" no AloStudio.\n\n'
         "Para terminar de configurar sua conta e escolher uma senha, clique aqui:\n\n"
@@ -44,6 +59,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "Venceu uma tarefa sob sua responsabilidade: {title}.",
     "notif.lead.usage_limit": "Um limite de gasto mensal foi atingido: {title}. Em 100 %, os modelos do WhatsApp ou a IA param até o próximo mês ou até você aumentar o limite.",
     "notif.lead.default": "Você tem uma nova notificação no AloStudio.",
+    "notif.action": "Ver no AloStudio",
     "notif.body": (
         "{lead}\n\n"
         "Veja aqui:\n\n"
@@ -268,6 +284,50 @@ MESSAGES: dict[str, str] = {
     "agent.pending.create_publication.confirm_now": "Publicar agora",
     "agent.args.macro_id": "Macro",
     "agent.args.conversation_ids": "Conversas",
+    # Gmail for the agent (F24).
+    "agent.tool.gmail_search.done": "Buscou no Gmail",
+    "agent.tool.gmail_search.failed": "Não conseguiu buscar no Gmail",
+    "agent.tool.gmail_read.done": "Leu o e-mail",
+    "agent.tool.gmail_read.failed": "Não conseguiu ler o e-mail",
+    "agent.tool.gmail_list_labels.done": "Consultou as etiquetas do Gmail",
+    "agent.tool.gmail_list_labels.failed": "Não conseguiu consultar as etiquetas do Gmail",
+    "agent.tool.gmail_send.done": "Enviou o e-mail",
+    "agent.tool.gmail_send.failed": "O e-mail não foi enviado",
+    "agent.tool.gmail_draft.done": "Deixou o rascunho no Gmail",
+    "agent.tool.gmail_draft.failed": "Não conseguiu deixar o rascunho no Gmail",
+    "agent.tool.gmail_label.done": "Alterou as etiquetas no Gmail",
+    "agent.tool.gmail_label.failed": "Não conseguiu alterar as etiquetas no Gmail",
+    "agent.tool.gmail_create_label.done": "Criou a etiqueta no Gmail",
+    "agent.tool.gmail_create_label.failed": "Não conseguiu criar a etiqueta no Gmail",
+    "agent.pending.gmail_send.title": "Enviar este e-mail",
+    "agent.pending.gmail_send.confirm": "Enviar",
+    "agent.pending.gmail_draft.title": "Deixar este rascunho no Gmail",
+    "agent.pending.gmail_draft.confirm": "Salvar rascunho",
+    "agent.pending.gmail_label.title": "Alterar as etiquetas no Gmail",
+    "agent.pending.gmail_label.confirm": "Alterar",
+    "agent.pending.gmail_create_label.title": "Criar uma etiqueta no Gmail",
+    "agent.pending.gmail_create_label.confirm": "Criar",
+    "agent.pending.approval.title": "O Gmail pede sua permissão",
+    "agent.args.to": "Para",
+    "agent.args.cc": "Cópia",
+    "agent.args.bcc": "Cópia oculta",
+    "agent.args.subject": "Assunto",
+    "agent.args.reply_to": "Responde a",
+    "agent.args.body": "Texto",
+    "agent.args.thread": "E-mail",
+    "agent.args.add": "Adicionar",
+    "agent.args.remove": "Remover",
+    "agent.gmail.label.INBOX": "Caixa de entrada",
+    "agent.gmail.label.UNREAD": "Não lido",
+    "agent.gmail.label.STARRED": "Com estrela",
+    "agent.gmail.label.IMPORTANT": "Importante",
+    "agent.gmail.error.revoked": "O Google não aceita mais a conexão com o Gmail. Um administrador a refaz em Configurações → Integrações.",
+    "agent.gmail.error.forbidden": "Falta uma permissão na conexão com o Gmail. Um administrador a refaz em Configurações → Integrações.",
+    "agent.gmail.error.quota": "Os pedidos ao Gmail de hoje acabaram. Voltam amanhã.",
+    "agent.gmail.error.denied": "A resposta no Google foi não: não foi feito.",
+    "agent.gmail.error.blocked": "O administrador do Google Workspace da empresa não permite isso.",
+    "agent.gmail.error.tool": "O Gmail não aceitou o pedido: {detail}",
+    "agent.gmail.error.down": "O Gmail não respondeu. Tente de novo em instantes.",
     "handoff.activity.contact": "Transferida ao responsável por este chat",
     "handoff.activity.label": "Transferida pela etiqueta {label}",
     "handoff.activity.account": "Transferida ao responsável geral",
@@ -284,6 +344,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "Na captura: {text}",
     "agent.free.failed": "O modo Free não conseguiu responder. Tente de novo ou use o Fast.",
     "agent.free.fast_hint": "No Free eu só explico como fazer. Se quiser que eu faça, mude para Fast.",
+    "agent.fast.no_credits": "Os créditos de IA da conta para este mês acabaram.",
+    "agent.fast.free_hint": "Enquanto isso, você pode usar o modo Free.",
     "ai_agent.activity.took": "Encaminhada para a IA do AloStudio",
     "ai_agent.note.summary": "IA, resumo para a equipe: {summary}",
     "ai_agent.note.failed": "A IA não conseguiu responder e passou a conversa para a equipe.",
@@ -408,4 +470,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "A conversa voltou ao Meta Business Agent",
     "meta_agent.activity.handed_off": "O Meta Business Agent transferiu a conversa para a equipe",
     "meta_agent.activity.answering": "O Meta Business Agent voltou a responder nesta conversa",
+    "flows.notice": "Resposta automática.",
+    "flows.answer_with": "Para continuar, escreva {words}",
+    "flows.activity.window": "O fluxo «{name}» não continuou: passaram 24 horas desde a última mensagem do cliente",
+    "flows.activity.failed": "O fluxo «{name}» foi interrompido: não foi possível criar uma das suas mensagens",
 }

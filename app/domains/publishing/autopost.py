@@ -1,10 +1,10 @@
 """Auto post — new entries of an RSS / Atom feed become publications.
 
-A scheduled job reads each active feed, takes the entries above the newest
-one already seen and turns each into a publication: its title and link as
-the text and its image, when it has one. The entry goes only to the
-channels that accept it (an entry without an image can't go to Instagram),
-published right away or saved as a draft for someone to review.
+A scheduled job reads each active feed, takes the entries it hasn't seen
+yet and turns each into a publication: its title and link as the text and
+its image, when it has one. The entry goes only to the channels that accept
+it (an entry without an image can't go to Instagram), published right away
+or saved as a draft for someone to review.
 
 Feeds are URLs somebody typed, so they are fetched with
 :func:`app.core.outbound.guarded_client` (no private addresses, redirects
@@ -14,9 +14,10 @@ included) and capped in size. They are parsed with the standard library
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Any
 from xml.etree import ElementTree
@@ -25,7 +26,9 @@ import httpx
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.errors import ChatwootHTTPException
 from app.core.outbound import guarded_client
+from app.domains.billing.service import plan_allows_network
 from app.domains.publishing import service as svc
 from app.domains.publishing.adapters import adapter_for_network
 from app.domains.publishing.models import (
@@ -40,9 +43,15 @@ from app.domains.publishing.models import (
 log = logging.getLogger(__name__)
 
 FEED_MAX_BYTES = 2 * 1024 * 1024
+# For the whole read, however slowly it answers: one job reads every feed.
+FEED_SECONDS = 30
 # At most this many entries per feed and run, oldest first; a burst above
 # it (a feed that republished its whole archive) keeps only the newest.
 MAX_PER_RUN = 5
+# An entry dated before this isn't news: the feed brought it back, or the
+# auto post had been paused.
+MAX_AGE = timedelta(days=7)
+SEEN_MAX = 500
 PREVIEW_ITEMS = 5
 
 _ATOM = "{http://www.w3.org/2005/Atom}"
@@ -159,6 +168,7 @@ async def fetch_feed(url: str) -> list[FeedItem]:
     """Read and parse a feed. Raises :class:`FeedError`."""
     try:
         async with (
+            asyncio.timeout(FEED_SECONDS),
             guarded_client(timeout=20.0, follow_redirects=True) as client,
             client.stream(
                 "GET", url, headers={"User-Agent": "AloStudio/1.0 (+auto post)"}
@@ -171,6 +181,8 @@ async def fetch_feed(url: str) -> list[FeedItem]:
                 body.extend(chunk)
                 if len(body) > FEED_MAX_BYTES:
                     raise FeedError("El feed es demasiado grande (más de 2 MB).")
+    except TimeoutError as exc:
+        raise FeedError("El feed tardó demasiado en responder.") from exc
     except httpx.HTTPError as exc:
         raise FeedError("No se pudo leer el feed: revisá la URL.") from exc
     return parse_feed(bytes(body))
@@ -202,7 +214,11 @@ async def _targets_for(
             network=channel.network,
             settings={},
         )
-        if adapter is not None and not adapter.validate(probe, target):
+        if (
+            adapter is not None
+            and not adapter.validate(probe, target)
+            and await plan_allows_network(session, autopost.account_id, channel.network)
+        ):
             targets.append({"channel_id": channel.id})
     return targets
 
@@ -232,37 +248,57 @@ async def _publish(
     return True
 
 
+def _new_items(autopost: PublishingAutopost, items: list[FeedItem], *, now: datetime) -> list[FeedItem]:
+    if not autopost.seen_keys:  # The first read.
+        return items[:1] if autopost.start_with_latest else []
+    seen = set(autopost.seen_keys)
+    known = [n for n, item in enumerate(items) if item.key in seen]
+    # Under the last one seen there are only older entries, back because
+    # another left the feed. With none left, only the newest is surely new.
+    candidates = items[: known[-1]] if known else items[:1]
+    return [
+        item
+        for item in candidates
+        if item.key not in seen
+        and (item.published_at is None or item.published_at > now - MAX_AGE)
+    ]
+
+
 async def sync_autopost(
     session: AsyncSession, autopost: PublishingAutopost, *, now: datetime | None = None
 ) -> int:
     """Read the feed and publish its new entries. Returns how many became
-    publications; a feed that fails is recorded in ``last_error``."""
-    autopost.last_checked_at = now or datetime.now(UTC)
+    publications; a feed or an entry that fails is told in ``last_error``."""
+    now = now or datetime.now(UTC)
+    autopost.last_checked_at = now
     try:
         items = await fetch_feed(autopost.feed_url)
     except FeedError as exc:
         autopost.last_error = str(exc)
         session.add(autopost)
         return 0
-    autopost.last_error = None
-    if not items:
-        session.add(autopost)
-        return 0
-
-    keys = [i.key for i in items]
-    if autopost.last_item_key is None:
-        new = items[:1] if autopost.start_with_latest else []
-    elif autopost.last_item_key in keys:
-        new = items[: keys.index(autopost.last_item_key)]
-    else:
-        # The last entry seen fell off the feed: only the newest is surely new.
-        new = items[:1]
+    session.add(autopost)
+    new = _new_items(autopost, items, now=now)
+    # Why an entry («title») didn't go out stays on show until the next one.
+    if new or not (autopost.last_error or "").startswith("«"):
+        autopost.last_error = None
 
     published = 0
     for item in reversed(new[:MAX_PER_RUN]):
-        published += int(await _publish(session, autopost, item))
-    autopost.last_item_key = items[0].key
-    session.add(autopost)
+        try:
+            async with session.begin_nested():
+                published += int(await _publish(session, autopost, item))
+        except Exception as exc:
+            # One entry must not hold the ones after it.
+            log.exception("publishing.autopost.entry_failed autopost_id=%s", autopost.id)
+            detail = exc.detail if isinstance(exc, ChatwootHTTPException) else None
+            reason = detail.get("message") if isinstance(detail, dict) else None
+            autopost.last_error = (
+                f"«{item.title or item.link}» no se publicó: {reason or 'falló al guardarla'}."
+            )
+    keys = [i.key for i in items]
+    left = [k for k in autopost.seen_keys if k not in keys]
+    autopost.seen_keys = (keys + left)[:SEEN_MAX]
     return published
 
 
@@ -348,7 +384,7 @@ async def save_autopost(
         except FeedError as exc:
             raise svc._unprocessable(str(exc)) from exc
         autopost.feed_url = feed_url
-        autopost.last_item_key = None
+        autopost.seen_keys = []
         autopost.last_error = None
     if not autopost.feed_url:
         raise svc._unprocessable("El auto post necesita la URL del feed")

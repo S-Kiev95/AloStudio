@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 import pytest
@@ -19,10 +20,13 @@ from sqlmodel import select
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.deps import SIGN_IN_FIRST
 from app.core.errors import ChatwootHTTPException
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts import models as _contacts  # noqa: F401  (mapper)
 from app.domains.conversations import models as _conversations  # noqa: F401
+from app.domains.crm import meta_catalog_connect as catalog_connect
+from app.domains.facebook import connect_service as facebook_connect
 from app.domains.inboxes.models import Inbox, InstagramChannel
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.instagram import connect_service as csvc
@@ -599,7 +603,7 @@ async def test_connect_start_unconfigured_422(
 
 @respx.mock
 async def test_oauth_callback_endpoint(client, db_session, meta_oauth_config):
-    owner, _ = await _seed(db_session, "-cb")
+    owner, headers = await _seed(db_session, "-cb")
     respx.get(f"{GRAPH}/oauth/access_token").mock(
         side_effect=[
             httpx.Response(200, json={"access_token": "S"}),
@@ -631,6 +635,7 @@ async def test_oauth_callback_endpoint(client, db_session, meta_oauth_config):
     resp = await client.get(
         "/api/v1/instagram/oauth/callback",
         params={"code": "CODE", "state": state},
+        headers=headers,
     )
     # The browser is Meta's, so the handshake ends on a redirect back to
     # the dashboard, not on JSON.
@@ -660,14 +665,28 @@ async def test_oauth_callback_unverifiable_state_400(client):
     assert resp.status_code == 400
 
 
+@pytest.mark.parametrize(
+    "flow", ["instagram", "facebook", facebook_connect.FLOW, catalog_connect.FLOW]
+)
+async def test_oauth_callback_ends_in_the_browser_that_has_the_panel(client, db_session, flow):
+    owner, _ = await _seed(db_session, "-igaway")
+    state = csvc.sign_oauth_state(owner.account.id, flow=flow)
+    resp = await client.get(
+        "/api/v1/instagram/oauth/callback", params={"code": "CODE", "state": state}
+    )
+    assert resp.status_code == 303, resp.text
+    assert parse_qs(urlparse(resp.headers["location"]).query) == {"ig_error": [SIGN_IN_FIRST]}
+
+
 async def test_oauth_callback_denied_returns_to_dashboard(client, db_session):
     """A user who cancels on Meta's dialog lands back on the screen they
     started from, with the reason."""
-    owner, _ = await _seed(db_session, "-igden")
+    owner, headers = await _seed(db_session, "-igden")
     state = csvc.sign_oauth_state(owner.account.id, flow="instagram")
     resp = await client.get(
         "/api/v1/instagram/oauth/callback",
         params={"state": state, "error": "access_denied"},
+        headers=headers,
     )
     assert resp.status_code == 303, resp.text
     location = resp.headers["location"]
@@ -681,7 +700,7 @@ async def test_oauth_callback_failure_returns_to_dashboard(
     client, db_session, meta_oauth_config
 ):
     """A failed token exchange shows up as a banner, not a JSON dump."""
-    owner, _ = await _seed(db_session, "-igfail")
+    owner, headers = await _seed(db_session, "-igfail")
     respx.post("https://api.instagram.com/oauth/access_token").mock(
         return_value=httpx.Response(
             400, json={"error_message": "codigo vencido", "error_type": "OAuthException"}
@@ -691,6 +710,7 @@ async def test_oauth_callback_failure_returns_to_dashboard(
     resp = await client.get(
         "/api/v1/instagram/oauth/callback",
         params={"code": "CODE", "state": state},
+        headers=headers,
     )
     assert resp.status_code == 303, resp.text
     assert "ig_error=" in resp.headers["location"]
@@ -774,7 +794,7 @@ async def test_start_instagram_endpoint(client, db_session, meta_oauth_config):
 
 @respx.mock
 async def test_oauth_callback_dispatches_instagram(client, db_session, meta_oauth_config):
-    owner, _ = await _seed(db_session, "-igcb")
+    owner, headers = await _seed(db_session, "-igcb")
     respx.post("https://api.instagram.com/oauth/access_token").mock(
         return_value=httpx.Response(
             200, json={"access_token": "S", "user_id": 178410002}
@@ -801,6 +821,7 @@ async def test_oauth_callback_dispatches_instagram(client, db_session, meta_oaut
     resp = await client.get(
         "/api/v1/instagram/oauth/callback",
         params={"code": "CODE", "state": state},
+        headers=headers,
     )
     assert resp.status_code == 303, resp.text
     location = resp.headers["location"]

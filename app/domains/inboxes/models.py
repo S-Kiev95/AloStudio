@@ -1067,9 +1067,6 @@ class Inbox(TimestampMixin, table=True):
     def sender_name_type_str(self) -> str:
         return sender_name_type_to_str(self.sender_name_type)
 
-    def is_api(self) -> bool:
-        return self.channel_type == CHANNEL_TYPE_API
-
 
 # =========================================================================
 # InboxMember

@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 // Every language registered, as on the server: tests render in any of them.
 import "@/lib/i18n/dictionaries";
 import { configure } from "@testing-library/react";
+import { afterAll } from "vitest";
 
 configure({ asyncUtilTimeout: 4000 });
 
@@ -48,3 +49,14 @@ if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
       dispatchEvent: () => false,
     }) as MediaQueryList;
 }
+
+// GSAP's ScrollTrigger (landing animations) never stops its timer: one tick once
+// jsdom is gone fails the whole run.
+const startInterval = globalThis.setInterval;
+const intervals: ReturnType<typeof setInterval>[] = [];
+globalThis.setInterval = ((...args: Parameters<typeof setInterval>) => {
+  const id = startInterval(...args);
+  intervals.push(id);
+  return id;
+}) as typeof setInterval;
+afterAll(() => intervals.forEach((id) => clearInterval(id)));

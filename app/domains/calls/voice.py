@@ -13,7 +13,7 @@ How a call reaches the AI:
 1. Meta's ``connect`` webhook records the call (:func:`on_ringing`). With
    ``always`` / ``after_hours`` the AI takes it right there, so it never
    rings in the panel; with ``no_answer`` it rings as usual.
-2. A worker task (:func:`voice_answer_call_task`, deferred a second, or
+2. A worker task (:func:`voice_answer_call_task`, at once, or after
    ``AI_NO_ANSWER_SECONDS``) hands Meta's WebRTC offer and the AI's
    instructions to the voice process (``python -m app.voice``, Pipecat with
    Gemini Live or Meta's Muse, by the name of the installation's model). It
@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.after_commit import AfterCommit
 from app.core.config import get_settings
 from app.core.i18n import DEFAULT_LOCALE, t
 from app.domains.calls import service as calls
@@ -83,8 +84,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 TASK_NAME = "voice_answer_call_task"
-# Long enough for the webhook that recorded the call to commit.
-_IMMEDIATE_DELAY = timedelta(seconds=1)
 _SERVICE_TIMEOUT = 15.0
 # Who speaks on the calls, by the name of the installation's model.
 GEMINI = "gemini"
@@ -101,6 +100,9 @@ USAGE_PURPOSE = "voice_call"
 NOTICE_WAIT_SECONDS = 8
 # A person who wrote to the customer this recently is on the conversation.
 HUMAN_REPLY_WINDOW = timedelta(hours=24)
+# The longest call the AI holds: by then it says goodbye. One it passed to a
+# person goes on.
+MAX_CALL_SECONDS = 15 * 60
 # The chat AI's tools the voice AI can use (``app.domains.ai_agent.tools``),
 # each one only when the inbox allows it.
 VOICE_TOOLS = frozenset(
@@ -117,8 +119,7 @@ VOICE_TOOLS = frozenset(
     }
 )
 # Gemini Live list prices, USD per 1M tokens (text in, audio in, text out,
-# audio out), read on 2026-11-25 at https://aistudio.google.com/docs/pricing
-# (gemini-4-live checked on 2026-12-03: same prices as 3.8).
+# audio out), read on 2026-12-28 at https://aistudio.google.com/docs/pricing.
 _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
     "gemini-4-live": (Decimal("0.75"), Decimal("3.00"), Decimal("4.50"), Decimal("12.00")),
     "gemini-3.8-live": (Decimal("0.75"), Decimal("3.00"), Decimal("4.50"), Decimal("12.00")),
@@ -129,6 +130,10 @@ _PRICES: dict[str, tuple[Decimal, Decimal, Decimal, Decimal]] = {
         Decimal("12.00"),
     ),
 }
+# The highest of each column, for a Gemini model that isn't in the table. Not
+# the price of the one its name starts with: ``gemini-4-live-translate`` costs
+# almost twice ``gemini-4-live``.
+_HIGHEST: tuple[Decimal, ...] = tuple(max(column) for column in zip(*_PRICES.values(), strict=True))
 # Muse's list prices, read on 2026-12-21 at https://dev.meta.ai/docs: USD per
 # minute connected, silence included, and per 1M tokens (in, out) of the
 # model that runs its tools. Ember is the fast and cheap one; Spark
@@ -238,6 +243,19 @@ async def _inside_hours(session: AsyncSession, inbox_id: int, now: datetime) -> 
     )
 
 
+# Under about a minute of AI (USD 0.05 with Gemini) a call would end
+# before it is any use.
+LEAST_CALL_USD = Decimal("0.05")
+
+
+async def affordable(session: AsyncSession, account_id: int) -> bool:
+    """Whether the account has AI left for a call."""
+    from app.domains.usage.limits import ai_money_left
+
+    left = await ai_money_left(session, account_id)
+    return left is None or left >= LEAST_CALL_USD
+
+
 # What the AI does with a ringing call.
 _NOW = "now"  # takes it at once: it never rings for the people
 _AFTER_WAIT = "after_wait"  # rings for the people first; takes it if nobody does
@@ -255,10 +273,7 @@ async def _plan(session: AsyncSession, call: Call, row: CallInboxSettings | None
         return None
     if row.ai_mode == AI_MODE_AFTER_HOURS and await _inside_hours(session, call.inbox_id, _now()):
         return None
-    from app.domains.usage.limits import limit_reached
-    from app.domains.usage.models import KIND_AI
-
-    if await limit_reached(session, call.account_id, KIND_AI):
+    if not await affordable(session, call.account_id):
         return None
     if row.ai_mode == AI_MODE_NO_ANSWER:
         return _AFTER_WAIT
@@ -277,11 +292,9 @@ async def on_ringing(session: AsyncSession, call: Call) -> None:
         if plan == _NOW:
             if not await calls.claim_for_ai(session, call=call):
                 return
-            await enqueue_answer(call_id=int(call.id or 0), delay=_IMMEDIATE_DELAY)
+            _answers.add(session, (call.id, timedelta(0)))
         elif plan == _AFTER_WAIT:
-            await enqueue_answer(
-                call_id=int(call.id or 0), delay=timedelta(seconds=AI_NO_ANSWER_SECONDS)
-            )
+            _answers.add(session, (call.id, timedelta(seconds=AI_NO_ANSWER_SECONDS)))
     except Exception:
         log.exception("calls.voice.on_ringing_failed call_id=%s", call.id)
 
@@ -322,6 +335,18 @@ async def enqueue_answer(*, call_id: int, delay: timedelta) -> None:
         await pool.enqueue_job(TASK_NAME, call_id, _defer_by=delay)
     finally:
         await pool.aclose()
+
+
+async def _enqueue_answers(answers: list[tuple[int, timedelta]]) -> None:
+    for call_id, delay in answers:
+        try:
+            await enqueue_answer(call_id=call_id, delay=delay)
+        except Exception:
+            log.exception("calls.voice.enqueue_failed call_id=%s", call_id)
+
+
+# A worker that starts before the call is saved doesn't find it.
+_answers = AfterCommit("calls_voice_answers", _enqueue_answers)
 
 
 async def voice_answer_call_task(ctx: dict[str, Any], call_id: int) -> dict[str, Any]:
@@ -373,7 +398,7 @@ async def answer_with_ai(session: AsyncSession, *, call_id: int) -> str:
     if row is None or not offer or not ready():
         await calls.release(session, call=call)
         return "not_ready"
-    spec = await call_spec(session, call, row, offer=offer)
+    spec = await call_spec(session, call, row, offer=offer, max_seconds=MAX_CALL_SECONDS)
     try:
         sdp = await start_ai_call(spec)
     except VoiceError as exc:
@@ -445,11 +470,13 @@ async def call_spec(
     """What the voice process needs to take a call (``CallSpec`` there)."""
     from app.domains.complaints.service import taking
     from app.domains.knowledge.service import any_for_customer
+    from app.domains.usage.limits import ai_money_left
 
     knowledge = await any_for_customer(
         session, call.account_id, call.contact_id, base_ids=base_ids(row)
     )
     complaints = await taking(session, call.account_id)
+    money = await ai_money_left(session, call.account_id)
     briefing = await build_instructions(
         session, call, row, knowledge=knowledge, complaints=complaints
     )
@@ -472,6 +499,7 @@ async def call_spec(
         "model": get_settings().voice_ai_model,
         "web": call.provider == PROVIDER_WEB,
         "max_seconds": max_seconds,
+        "max_usd": float(money) if money is not None else None,
     }
 
 
@@ -492,6 +520,15 @@ def _meta_announces(row: CallInboxSettings) -> bool:
 
 class VoiceError(Exception):
     pass
+
+
+class AgentNotConnected(VoiceError):
+    """The browser of the agent who took the call never reached the voice
+    process. ``offer`` is the one for whoever takes it next."""
+
+    def __init__(self, offer: str) -> None:
+        super().__init__("agent not connected")
+        self.offer = offer
 
 
 async def _service(method: str, path: str, *, json: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -1052,8 +1089,6 @@ async def ai_handoff(
 # ends as one nobody answered: the customer gets the "we call you back"
 # message and the conversation is labelled for it.
 TRANSFER_WAIT_SECONDS = 45
-# Extra time once an agent took it, for their browser to connect.
-TRANSFER_CONNECT_SECONDS = 20
 
 
 async def answered(session: AsyncSession, *, provider_call_id: str) -> bool:
@@ -1099,7 +1134,9 @@ async def transfer_waiting(session: AsyncSession, *, provider_call_id: str, offe
 async def connect_agent(call: Call, sdp: str) -> None:
     """The agent's browser answer goes to the voice process, which joins it
     to the customer. Raises :class:`VoiceError`."""
-    await _service("POST", f"/calls/{call.provider_call_id}/agent", json={"sdp": sdp})
+    answer = await _service("POST", f"/calls/{call.provider_call_id}/agent", json={"sdp": sdp})
+    if answer.get("sdp_offer"):
+        raise AgentNotConnected(str(answer["sdp_offer"]))
 
 
 async def transfer_unanswered(session: AsyncSession, *, provider_call_id: str) -> None:
@@ -1156,7 +1193,9 @@ async def ai_hangup(session: AsyncSession, *, provider_call_id: str) -> bool:
     return True
 
 
-def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
+def cost_of(model: str, usage: dict[str, int]) -> Decimal:
+    """What a call cost, in USD. Never None: the account pays it with credits,
+    and the voice process asks every second whether there are any left."""
     name = model.removeprefix("models/")
     if provider_of(name) == META:
         token_in, token_out = _META_HELPER_PRICES
@@ -1165,15 +1204,7 @@ def cost_of(model: str, usage: dict[str, int]) -> Decimal | None:
         ) / Decimal(1_000_000)
         spoken = Decimal(usage.get("audio_seconds", 0)) / 60 * _META_MINUTE
         return (spoken + helper).quantize(Decimal("0.000001"))
-    prices = _PRICES.get(name)
-    if prices is None:
-        prices = next(
-            (p for key, p in _PRICES.items() if name.startswith(f"{key}-")),
-            None,
-        )
-    if prices is None:
-        return None
-    text_in, audio_in, text_out, audio_out = prices
+    text_in, audio_in, text_out, audio_out = _PRICES.get(name, _HIGHEST)
     a_in = usage.get("input_audio_tokens", 0)
     a_out = usage.get("output_audio_tokens", 0)
     t_in = max(usage.get("input_tokens", 0) - a_in, 0)
@@ -1475,6 +1506,10 @@ async def ai_call_over(
             )
             if audio_tokens > 0:
                 audio_secs = max(1, round(audio_tokens / 25))
+        name = model.removeprefix("models/")
+        if provider_of(name) == GEMINI and name not in _PRICES:
+            # Said here and not in ``cost_of``, which a call asks every second.
+            log.warning("calls.voice.no_price model=%s charged at the highest price", name)
         session.add(
             UsageRecord(
                 account_id=call.account_id,
@@ -1482,8 +1517,8 @@ async def ai_call_over(
                 occurred_at=_now(),
                 inbox_id=call.inbox_id,
                 category=USAGE_PURPOSE,
-                pricing_type=provider_of(model),
-                model=model.removeprefix("models/"),
+                pricing_type=provider_of(name),
+                model=name,
                 input_tokens=int(usage.get("input_tokens", 0)),
                 cached_tokens=int(usage.get("cached_tokens", 0)),
                 output_tokens=int(usage.get("output_tokens", 0)),

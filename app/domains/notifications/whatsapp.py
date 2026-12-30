@@ -36,10 +36,10 @@ from app.domains.inboxes.models import (
     WhatsappChannel,
 )
 from app.domains.notifications.models import (
-    Notification,
     NotificationSetting,
     notification_type_to_str,
 )
+from app.domains.notifications.service import get_deliverable
 from app.domains.users.models import User
 from app.domains.whatsapp.template_processor import process_template_params
 from app.domains.whatsapp.templates import send_template_message
@@ -96,7 +96,7 @@ async def send_notification_whatsapp(session: AsyncSession, *, notification_id: 
     offered on WhatsApp, the recipient hasn't opted in or has no number, or
     no WhatsApp number of the account has the approved template.
     """
-    notification = await session.get(Notification, notification_id)
+    notification = await get_deliverable(session, notification_id)
     if notification is None:
         return False
     type_str = notification_type_to_str(notification.notification_type)

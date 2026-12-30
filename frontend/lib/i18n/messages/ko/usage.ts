@@ -20,6 +20,7 @@ export const usage: Strings<typeof es> = {
   neverSynced: "이번 달에는 아직 Meta를 조회하지 않았습니다.",
   aiTitle: "인공지능",
   aiHint: "각 제공업체의 공개 가격으로 추정 ({date}). 로컬 및 Free 모델: US$ 0.",
+  aiHintCredits: "요금제 크레딧 기준입니다. 로컬 모델은 크레딧을 쓰지 않습니다.",
   total: "합계",
   messages: "메시지",
   billable: "청구됨",
@@ -65,6 +66,7 @@ export const usage: Strings<typeof es> = {
   limitReachedAi: "한도 도달: 다음 달까지 또는 한도를 올릴 때까지 에이전트와 자동 답장이 꺼집니다.",
   limitHintWhatsapp: "WhatsApp 계정 통화 기준. 도달하면 템플릿과 대량 발송이 멈추고, 80%와 100%에서 알려 드립니다.",
   limitHintAi: "미국 달러 기준. 도달하면 AI 호출이 멈추고, 80%와 100%에서 알려 드립니다.",
+  limitHintAiCredits: "크레딧 기준. 도달하면 AI 호출이 멈추고, 80%와 100%에서 알려 드립니다.",
   limitInvalid: "0 이상의 숫자를 입력하세요.",
   limitFailed: "한도를 저장하지 못했습니다.",
   purposes: {

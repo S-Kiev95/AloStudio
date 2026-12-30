@@ -5,16 +5,18 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
+import respx
 
 from app.core.models_registry import import_all_models
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.publishing import service as svc
-from app.domains.publishing.adapters import PublishResult
+from app.domains.publishing.adapters import PublishResult, adapter_for_network
 from app.domains.publishing.adapters.facebook_page import FacebookPageAdapter
 from app.domains.publishing.adapters.instagram import InstagramAdapter
-from app.domains.publishing.models import Publication
+from app.domains.publishing.models import Publication, PublishingChannel
 from app.workers import publishing as publishing_worker
 from tests.integration._publishing import channel_id_of
 
@@ -316,3 +318,48 @@ async def test_only_publishing_publications_are_published(db_session, monkeypatc
     assert calls == []
     await db_session.refresh(publication)
     assert publication.state == "scheduled"
+
+
+@pytest.mark.parametrize(
+    ("network", "kind"), [("x", "image"), ("linkedin", "image"), ("youtube", "video")]
+)
+async def test_a_file_on_a_private_address_is_never_read(db_session, network, kind):
+    account, _fb, _ig = await _seed(db_session, f"-priv-{network}")
+    channel = PublishingChannel(
+        account_id=account.id,
+        network=network,
+        name="Canal",
+        external_id="1",
+        credentials={
+            "access_token": "T",
+            "refresh_token": "R",
+            "access_expires_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat(),
+        },
+    )
+    db_session.add(channel)
+    await db_session.flush()
+    publication = await svc.create_publication(
+        db_session,
+        account_id=account.id,
+        payload={
+            "content": "hola",
+            "media": [{"type": kind, "url": "http://127.0.0.1:9000/privado"}],
+            "targets": [{"channel_id": channel.id, "settings": {"title": "Hola"}}],
+        },
+    )
+    (target,) = (
+        await svc.targets_by_publication(db_session, publication_ids=[publication.id])
+    )[publication.id]
+    with respx.mock(assert_all_called=False) as mock:
+        private = mock.route(host="127.0.0.1").mock(
+            return_value=httpx.Response(200, content=b"x", headers={"content-type": f"{kind}/mp4"})
+        )
+        mock.route().mock(
+            return_value=httpx.Response(
+                200, json={"value": {"uploadUrl": "https://up.example.com/1", "image": "urn:1"}}
+            )
+        )
+        result = await adapter_for_network(network).publish(db_session, publication, target)
+
+    assert not result.ok
+    assert not private.called

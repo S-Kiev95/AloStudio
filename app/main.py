@@ -72,8 +72,10 @@ from app.domains.email.signatures_router import router as email_signatures_route
 from app.domains.email.templates_router import router as email_templates_router
 from app.domains.facebook.connect_router import router as facebook_connect_router
 from app.domains.facebook.router import router as facebook_webhook_router
+from app.domains.flows.router import router as flows_router
 from app.domains.forecasts.router import router as forecasts_router
 from app.domains.forms.router import router as forms_router
+from app.domains.gmail_mcp.router import router as gmail_mcp_router
 from app.domains.google_calendar.router import router as google_calendar_router
 from app.domains.guardian.router import router as guardian_router
 from app.domains.handoff.router import router as handoff_router
@@ -196,8 +198,10 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        from app.core.after_commit import drain
         from app.mcp.context import dispose_mcp_engines
 
+        await drain()
         await dispose_mcp_engines()
         await dispose_engine()
         # The realtime broadcaster's underlying ``redis.asyncio.Redis``
@@ -221,6 +225,8 @@ def create_app() -> FastAPI:
         title=settings.app_name,
         version="0.0.1",
         lifespan=combine_lifespans(lifespan, mcp_http_app.lifespan),
+        # The API's own docs are for developing; /docs and /redoc go with it.
+        openapi_url="/openapi.json" if settings.app_env in ("local", "test") else None,
     )
     # Controllers raise ChatwootHTTPException for error envelopes that
     # must match the Ruby ``render json: {...}`` body byte-for-byte —
@@ -234,8 +240,9 @@ def create_app() -> FastAPI:
     # and binds it onto the structured-log context so every log entry
     # carries the correlation id. Mirrors Rails'
     # ``ActionDispatch::RequestId``.
-    from app.core.middleware import RequestIdMiddleware
+    from app.core.middleware import BodyLimitMiddleware, RequestIdMiddleware
 
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(RequestIdMiddleware)
     if settings.app_env != "test":
         # Ajustes → Instalación saved in another uvicorn worker (tests
@@ -414,6 +421,8 @@ def create_app() -> FastAPI:
     app.include_router(complaints_router)
     # Each agent's Agenda in their Google Calendar (F17).
     app.include_router(google_calendar_router)
+    # The company's Gmail for the Agent, through Google's MCP (F24).
+    app.include_router(gmail_mcp_router)
     # F12, the data graph: how contacts, products, campaigns… are related.
     app.include_router(data_graph_router)
     # The Ayuda button: a local model that guides through AloStudio.
@@ -435,6 +444,7 @@ def create_app() -> FastAPI:
     # Messages scheduled in a conversation, sent at their time (F5).
     app.include_router(scheduled_messages_router)
     app.include_router(polls_router)
+    app.include_router(flows_router)
     app.include_router(raffles_router)
     app.include_router(forms_router)
     # Multi-network publishing: one publication, many channels, each

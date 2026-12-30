@@ -27,8 +27,8 @@ describe("public-plans helpers", () => {
       json: async () => ({
         currency: "USD",
         plans: [],
-        extra_user: { price_usd_cents: null, currency: "USD", interval: "month", note: "" },
-        ai_credits: { minimum_usd: 5, currency: "USD", expires: false, tiers: [] },
+        extra_user: { price_usd_cents: 1000, currency: "USD", interval: "month", note: "" },
+        ai_credits: { minimum_usd: 5, currency: "USD", expires: false, per_usd_paid: 1000, per_ai_usd: 2000, trial: 2000 },
         common_features: [],
       }),
     });

@@ -96,7 +96,6 @@ export const core: Strings<typeof es> = {
   validation: {
     emailInvalid: "올바르지 않은 이메일입니다",
     passwordRequired: "비밀번호를 입력하세요",
-    passwordMin: "6자 이상 입력하세요",
     confirmPassword: "비밀번호를 확인하세요",
     passwordsDontMatch: "비밀번호가 일치하지 않습니다",
   },
@@ -115,7 +114,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "비밀번호 재설정",
       subtitle: "재설정 링크를 보내 드립니다.",
-      sent: "등록된 이메일이라면 몇 분 안에 안내 메일이 도착합니다.",
+      sent: "{email} 받은편지함을 확인해 주세요. 몇 분이 지나도 메일이 보이지 않으면 스팸함을 살펴보거나 가입할 때 사용한 이메일인지 확인해 주세요.",
       submit: "링크 보내기",
       backToLogin: "로그인으로 돌아가기",
     },
@@ -137,6 +136,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "로그인으로 이동",
     },
     signup: {
+      changePlan: "변경",
+      planNext: "이메일을 확인하면 이 요금제의 결제로 넘어갑니다.",
       title: "계정 만들기",
       subtitle: "AloStudio 계정을 만드세요.",
       closed: "이 설치에서는 가입을 받고 있지 않습니다.",
@@ -229,7 +230,15 @@ export const core: Strings<typeof es> = {
     name: "이름",
     nameRequired: "이름을 입력하세요.",
     displayName: "표시 이름",
-    emailChangeNote: "이메일을 변경하면 새 이메일을 확인해야 합니다.",
+    changeEmail: "이메일 변경",
+    newEmail: "새 이메일",
+    emailChangeNote: "본인의 주소인지 확인하기 위해 그 주소로 코드를 보냅니다.",
+    sendCode: "코드 보내기",
+    emailCode: "6자리 코드",
+    emailCodeSent:
+      "{email}(으)로 보낸 코드를 입력하세요. 10분 뒤 만료됩니다. 보이지 않으면 스팸함을 확인하세요.",
+    emailChanged:
+      "완료되었습니다. 이제 이 이메일로 로그인합니다. 다른 기기에서는 다시 로그인해야 합니다.",
     phone: "전화번호",
     jobTitle: "직책",
     jobTitlePlaceholder: "예: 고객 지원",

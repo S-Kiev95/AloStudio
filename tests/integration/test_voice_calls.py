@@ -25,7 +25,9 @@ from app.domains.calls.models import (
     CallInboxSettings,
 )
 from app.domains.conversations.models import MESSAGE_TYPE_OUTGOING, Conversation, Message
+from app.domains.installation.registry import SPECS_BY_NAME
 from app.domains.usage.ai import ai_provider
+from app.domains.usage.limits import ai_month_spend
 from app.domains.usage.models import UsageRecord
 from tests.integration import test_whatsapp_calls as calls_tests
 from tests.integration.test_whatsapp_calls import (
@@ -68,11 +70,7 @@ def with_meta(voice_ready, monkeypatch):
 def queued(monkeypatch) -> list[tuple[int, timedelta]]:
     """The AI's answers that would go to the worker."""
     sent: list[tuple[int, timedelta]] = []
-
-    async def enqueue(*, call_id: int, delay: timedelta) -> None:
-        sent.append((call_id, delay))
-
-    monkeypatch.setattr(voice, "enqueue_answer", enqueue)
+    monkeypatch.setattr(voice._answers, "add", lambda _session, answer: sent.append(answer))
     return sent
 
 
@@ -186,9 +184,28 @@ async def test_with_the_ai_always_the_call_never_rings(db_session, seeded, voice
     call = await _ring(db_session, seeded)
     assert call.status == "connecting"
     assert call.ai_answered and call.answered_by_id is None
-    assert queued == [(call.id, timedelta(seconds=1))]
+    assert queued == [(call.id, timedelta(0))]
     message = await db_session.get(Message, call.message_id)
     assert message.content_attributes["data"]["ai"] is True
+
+
+async def test_the_ai_is_sent_for_once_the_call_is_saved(
+    db_session, seeded, voice_ready, monkeypatch
+):
+    sent: list[int] = []
+
+    async def enqueue(*, call_id: int, delay: timedelta) -> None:
+        sent.append(call_id)
+
+    monkeypatch.setattr(voice, "enqueue_answer", enqueue)
+    await _mode(db_session, seeded, AI_MODE_ALWAYS)
+    call = await _ring(db_session, seeded)
+    await voice._answers.wait()
+    assert sent == []
+
+    await db_session.commit()
+    await voice._answers.wait()
+    assert sent == [call.id]
 
 
 async def test_without_the_ai_set_up_the_call_rings(db_session, seeded, queued):
@@ -286,6 +303,7 @@ async def test_the_voice_process_answers_and_meta_gets_its_sdp(
     disclaimer = t(DEFAULT_LOCALE, "calls.ai.disclaimer")
     assert sent["opening"] == f"Hola, CTC Salto. {disclaimer}"
     assert sent["opening_delay"] == 0
+    assert sent["max_seconds"] == voice.MAX_CALL_SECONDS
     instructions = sent["instructions"]
     # Always says it is an AI and that it is not binding, after the greeting.
     assert f"«Hola, CTC Salto. {t(DEFAULT_LOCALE, 'calls.ai.disclaimer')}»" in instructions
@@ -600,7 +618,33 @@ def test_gemini_4_live_costs_the_same_as_3_8():
         "output_audio_tokens": 800,
     }
     assert voice.cost_of("models/gemini-4-live", usage) == voice.cost_of("gemini-3.8-live", usage)
-    assert voice.cost_of("gemini-4-live", usage) is not None
+
+
+def test_the_models_on_offer_have_a_price():
+    """What Ajustes → Instalación says of any other it is given."""
+    for model in SPECS_BY_NAME["VOICE_AI_MODEL"].options:
+        assert voice.provider_of(model) == voice.META or model in voice._PRICES
+
+
+@pytest.mark.parametrize("model", ["gemini-9-live", "models/gemini-4-live-translate"])
+async def test_a_model_without_a_price_spends_at_the_highest(
+    db_session, seeded, voice_ready, queued, caplog, model
+):
+    """One set in the environment: its calls were free, and without a limit."""
+    await _answered(db_session, seeded)
+    usage = {
+        "input_tokens": 2_000_000,
+        "output_tokens": 2_000_000,
+        "input_audio_tokens": 1_000_000,
+        "output_audio_tokens": 1_000_000,
+    }
+    await voice.ai_call_over(
+        db_session, provider_call_id="wacid.ABC", model=model, usage=usage, segments=[]
+    )
+    spent = await ai_month_spend(db_session, seeded["account"].id)
+    assert spent == max(voice.cost_of(known, usage) for known in voice._PRICES) > 0
+    # Once a call, not once each time the call asks what it costs.
+    assert caplog.text.count("calls.voice.no_price") == 1
 
 
 async def test_the_product_list_says_the_documents_have_more(

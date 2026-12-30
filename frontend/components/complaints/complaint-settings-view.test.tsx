@@ -14,7 +14,6 @@ const server = setupServer(
     HttpResponse.json({
       enabled: false,
       id_label: "",
-      default_id_label: "cédula o número de cliente",
       id_field: null,
       ask_for: "",
       rules: "",
@@ -25,7 +24,6 @@ const server = setupServer(
     saved = await request.json();
     return HttpResponse.json({
       ...(saved as Record<string, unknown>),
-      default_id_label: "cédula o número de cliente",
       assessment_available: openai,
     });
   }),
@@ -71,7 +69,7 @@ describe("ComplaintSettingsView", () => {
     renderView();
     fireEvent.click(await screen.findByRole("checkbox", { name: /La IA toma reclamos/ }));
     const label = screen.getByRole("textbox", { name: /Qué dato pide para identificarlo/ });
-    expect(label).toHaveAttribute("placeholder", "cédula o número de cliente");
+    expect(label).toHaveAttribute("placeholder", "documento de identidad o número de cliente");
     fireEvent.change(label, { target: { value: "número de socio" } });
     const field = screen.getByRole("combobox", { name: /Compararlo con este dato de la ficha/ });
     await screen.findByRole("option", { name: "Número de socio" });

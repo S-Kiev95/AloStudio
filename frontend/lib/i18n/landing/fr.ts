@@ -126,7 +126,7 @@ export const fr: LandingText = {
         title:
           "Connectez votre propre assistant par MCP et emportez vos données quand vous voulez",
         summary:
-          "Utilisez AloStudio depuis le panneau ou connectez Claude, ChatGPT, Codex, Antigravity ou Copilot avec votre utilisateur et vos autorisations via MCP et OAuth 2.0, ainsi que des jetons pour les automatisations.",
+          "Utilisez AloStudio depuis le panneau ou connectez Claude, ChatGPT, Gemini (avec Antigravity), Grok, Codex ou Copilot avec votre utilisateur et vos autorisations via MCP et OAuth 2.0, ainsi que des jetons pour les automatisations.",
         bullets: [
           "Rapports de service, de délais, de motifs de clôture et d'étapes, téléchargeables en CSV et Excel (XLSX).",
           "Écran Dépenses pour WhatsApp et l'IA, avec plafonds mensuels configurables et alertes à 80 % et 100 %.",
@@ -134,6 +134,12 @@ export const fr: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "Comment piloter AloStudio",
+    web: "Web",
+    caption:
+      "Utilisez-le depuis le web ou amenez votre agent, qui travaille avec votre utilisateur et vos autorisations.",
   },
   carousel: {
     label: "Réseaux pris en charge par AloStudio",
@@ -263,7 +269,7 @@ export const fr: LandingText = {
       },
       {
         q: "Comment sont facturés l'IA et les messages WhatsApp ?",
-        a: "Chaque offre comprend un plafond mensuel de consommation d'IA (USD 5 pour Basic, USD 15 pour Pro et USD 40 pour Max). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Meta vous facture directement les envois de modèles WhatsApp sur votre compte WhatsApp Business ; AloStudio ne vous les refacture jamais et affiche la dépense estimée dans l'écran Dépenses.",
+        a: "Chaque offre comprend des crédits d'IA chaque mois (4 000 pour Basic, 12 000 pour Pro et 30 000 pour Max ; 2 000 pendant l'essai gratuit). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : AloStudio ne les paie jamais, ne vous les facture jamais et affiche la dépense estimée dans l'écran Dépenses. Meta facture les modèles distribués ; les réponses ordinaires sont gratuites jusqu'à 1 000 par mois et par numéro, puis elles sont facturées aussi.",
       },
       {
         q: "Puis-je connecter Claude, ChatGPT ou un autre assistant à mon compte ?",
@@ -286,22 +292,22 @@ export const fr: LandingText = {
     allChannels:
       "Tous les canaux et réseaux (Meta, e-mail, chat web, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord et Slack)",
     users: "{count} utilisateurs inclus (administrateurs et agents)",
-    aiCap: "Plafond mensuel d'IA de {amount} + recharge de crédits sans expiration",
+    aiCap: "{count} crédits d'IA par mois + recharge sans expiration",
     knowledge:
       "Base de connaissances : {documents} documents · {storage} · {minutes} min/mois d'audio et de vidéo",
     forecasts:
       "Prédictions par ML (demande, dépenses et performance des publications)",
     calls:
       "Appels WhatsApp depuis le navigateur, enregistrement, résumé et IA vocale",
+    writingAssist: "Aide de l'IA à la rédaction (corriger, traduire et résumer)",
     callsAndForecasts: "Appels WhatsApp et IA vocale + prédictions par ML",
     hasForecasts: "Inclut les prédictions par ML",
     extraUser: "{amount}/mois par utilisateur supplémentaire",
-    extraUserAsk: "Utilisateurs supplémentaires : nous consulter",
     popular: "Le plus choisi",
     perMonth: "/ mois",
-    trial: "{days} jours d'essai gratuit",
+    trial: "{days} jours d'essai gratuit avec {count} crédits d'IA",
     noTrial: "Sans essai gratuit",
-    choose: "Vous choisissez l'offre {plan} en entrant dans le panneau.",
+    choose: "Choisir {plan}",
   },
   pricingPage: {
     meta: {
@@ -309,7 +315,7 @@ export const fr: LandingText = {
       description:
         "Offres Basic, Pro et Max d'AloStudio avec 5 utilisateurs inclus, plafond mensuel d'IA, crédits prépayés sans expiration et limites claires de la Base de connaissances.",
       ogDescription:
-        "Choisissez entre Basic (USD 10/mois), Pro (USD 25/mois) et Max (USD 50/mois), avec 5 utilisateurs inclus dans chaque offre.",
+        "Choisissez entre Basic (USD 30/mois), Pro (USD 60/mois) et Max (USD 120/mois), avec 5 utilisateurs inclus dans chaque offre.",
     },
     title: "Choisissez l'offre qui accompagne votre équipe",
     text: "Commencez par 30 jours d'essai gratuit sur Basic ou Pro, ou passez directement à Max si vous avez besoin des appels WhatsApp et de l'IA vocale. Changez d'offre ou annulez quand vous voulez depuis le portail de paiement.",
@@ -323,22 +329,18 @@ export const fr: LandingText = {
       title: "Utilisateurs supplémentaires à l'unité",
       priceLabel: "Prix par utilisateur supplémentaire",
       unit: "/ utilisateur / mois",
-      ask: "Nous consulter",
-      askNote: "(prix unitaire à confirmer)",
       contact:
         "Besoin d'une installation dédiée ou de plus d'utilisateurs dès le premier jour ? Écrivez-nous à {email}.",
     },
     credits: {
       title: "Crédits d'IA prépayés",
-      text: "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde n'expire pas et est débité au coût réel du fournisseur.",
+      text: "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde n'expire pas et n'est utilisé qu'une fois les crédits de l'offre épuisés.",
       textExpires:
-        "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde a une date d'expiration et est débité au coût réel du fournisseur.",
+        "Si vous dépassez un mois le plafond d'IA de votre offre, vous pouvez recharger le montant de votre choix à partir de {amount} depuis Paramètres → Facturation. Le solde a une date d'expiration et n'est utilisé qu'une fois les crédits de l'offre épuisés.",
       load: "Recharge (USD, hors taxes)",
-      credited: "Crédité sur le solde d'IA",
-      range: "USD {from} à {to}",
-      rangeLast: "USD {from} ou plus",
-      share: "{pct} % du montant rechargé",
-      note: "Plus la recharge est élevée, plus la marge baisse et plus vous obtenez de crédit réel.",
+      credited: "Vous recevez",
+      count: "{count} crédits",
+      note: "À titre indicatif, une réponse de l'IA dans le chat consomme en général moins de 1 crédit et une minute d'appel avec l'IA, environ 100.",
     },
     table: {
       title: "Ce qu'inclut chaque offre, sans petits caractères",
@@ -346,7 +348,7 @@ export const fr: LandingText = {
       concept: "Élément",
       price: "Prix mensuel",
       trial: "Essai gratuit",
-      trialDays: "{days} jours",
+      trialDays: "{days} jours, avec {count} crédits d'IA",
       noTrial: "Sans essai",
       users: "Utilisateurs inclus",
       usersCount: "{count} utilisateurs",
@@ -381,10 +383,11 @@ export const fr: LandingText = {
         a: "Si un renouvellement échoue, le compte garde son accès pendant 7 jours de grâce, le temps que Polar retente le paiement et que nous vous prévenions de mettre à jour votre carte. Passé ce délai, le compte est mis en pause, sans supprimer aucune donnée, jusqu'à régularisation.",
       },
       {
-        q: "Le coût des modèles WhatsApp est-il inclus ?",
-        a: "Non. Quand vous connectez votre numéro via Embedded Signup, Meta vous facture directement les modèles WhatsApp qu'elle distribue. Le plafond de l'offre et les crédits prépayés servent uniquement à l'intelligence artificielle dans AloStudio.",
+        q: "Le coût des messages WhatsApp est-il inclus ?",
+        a: "Non. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : AloStudio ne les paie jamais et ne vous les facture jamais. Meta facture les modèles distribués ; les réponses ordinaires sont gratuites jusqu'à 1 000 par mois et par numéro, puis elles sont facturées aussi. Le prix dépend du pays du destinataire et du type de message : consultez les {rates}. Le plafond de l'offre et les crédits prépayés servent uniquement à l'intelligence artificielle dans AloStudio.",
       },
     ],
+    whatsappRates: "tarifs de Meta",
     ctaTitle: "Prêt à essayer AloStudio avec votre équipe ?",
     ctaText: "Créez votre compte et choisissez votre offre en entrant dans le panneau.",
   },
@@ -399,7 +402,7 @@ export const fr: LandingText = {
     "Boîte de réception unifiée avec équipes, étiquettes, réponses rapides et notes privées",
     "WhatsApp Cloud API avec coexistence par QR, modèles, campagnes, sondages et formulaires",
     "CRM complet : contacts, entreprises, agenda avec Google Calendar, tâches, opportunités, devis et recouvrements",
-    "IA pour le service par chat, l'aide à la rédaction et un agent IA dans le panneau",
+    "IA pour le service par chat et un agent IA dans le panneau",
     "Base de connaissances (PDF, Office, images avec OCR, audio et vidéo) avec autorisations par client et équipe",
     "Connecteur « Amenez votre agent » par MCP et OAuth (Claude, ChatGPT, Codex, Copilot) et export des données en ZIP",
     "Rapports téléchargeables en CSV/Excel et contrôle des dépenses avec plafonds mensuels",

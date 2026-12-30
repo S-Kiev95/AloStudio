@@ -10,6 +10,31 @@ const nextConfig = {
   // The dashboard talks to the FastAPI backend through the same-origin
   // BFF proxy at /api/backend/* (see app/api/backend) so httpOnly auth
   // cookies are attached server-side and never exposed to the browser.
+  // ops/frontend-deploy.sh builds aside, so the running panel keeps its files.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+  // No screen uses Next's image optimizer: its public address stays off
+  // (`/_next/image` answers 404).
+  images: { unoptimized: true },
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        ],
+      },
+      // No other site may show ours in a frame. Two have a policy of their
+      // own, which this one would replace: the window of the website chat
+      // (pages/widget/[token].tsx) and the files the backend serves.
+      {
+        source: "/((?!api/|widget/).*)",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }],
+      },
+    ];
+  },
   async rewrites() {
     const backend = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
     return [

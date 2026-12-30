@@ -105,6 +105,8 @@ export function PostComposer({
           ? t("instagram.composer.carouselMin")
           : t("instagram.composer.urlRequired"),
       );
+    if (scheduleLater && !scheduledFor)
+      return setError(t("publications.editor.invalidSchedule"));
 
     const input: CreatePostInput = {
       inbox_id: Number(inboxId),
@@ -113,7 +115,7 @@ export function PostComposer({
       ...(caption.trim() ? { caption: caption.trim() } : {}),
       ...(productIds.length ? { product_ids: productIds } : {}),
     };
-    if (scheduleLater && scheduledFor) {
+    if (scheduleLater) {
       input.scheduled_for = new Date(scheduledFor).toISOString();
     }
 
@@ -148,12 +150,6 @@ export function PostComposer({
 
   return (
     <div className="space-y-4">
-      {error ? (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      ) : null}
-
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="c-inbox" required>
@@ -336,6 +332,11 @@ export function PostComposer({
         )}
       </div>
 
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
       <Button onClick={submit} loading={create.isPending}>
         {scheduleLater ? t("instagram.composer.schedule") : t("instagram.composer.publish")}
       </Button>

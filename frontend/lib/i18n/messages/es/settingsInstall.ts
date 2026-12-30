@@ -169,7 +169,7 @@ export const settingsInstall = {
     },
     OPENAI_AGENT_MODEL: {
       title: "Modelo del agente",
-      description: "El modelo de OpenAI que usa el agente con chat, por ejemplo gpt-5.4-mini (rápido y barato) o gpt-5.5 (más capaz).",
+      description: "El modelo de OpenAI que usa el agente con chat, por ejemplo gpt-6-luna (el más barato), gpt-5.4-mini o gpt-5.5 (más capaz).",
     },
     LOCAL_LLM_URL: {
       title: "IA Free: dirección",
@@ -177,7 +177,7 @@ export const settingsInstall = {
     },
     AI_WRITING_ASSIST_ENABLED: {
       title: "Ayuda de IA al escribir",
-      description: "Suma a la caja de texto un botón de IA que mejora, corrige, cambia el tono, acorta o traduce lo que escribe el operador, y resume la conversación. Usa la clave y el modelo del agente; el gasto queda en Gastos de cada cuenta.",
+      description: "Suma a la caja de texto un botón de IA que mejora, corrige, cambia el tono, acorta o traduce lo que escribe el operador, y resume la conversación. Usa la clave y el modelo del agente; el gasto queda en Gastos de cada cuenta. Si la instalación tiene planes, solo la ven las cuentas cuyo plan la incluye.",
     },
   },
 };

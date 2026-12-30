@@ -126,7 +126,7 @@ export const pt: LandingText = {
         title:
           "Conecte seu próprio assistente por MCP e leve seus dados quando quiser",
         summary:
-          "Use o AloStudio pelo painel ou conecte Claude, ChatGPT, Codex, Antigravity ou Copilot com seu usuário e suas permissões via MCP e OAuth 2.0, além de tokens para automações.",
+          "Use o AloStudio pelo painel ou conecte Claude, ChatGPT, Gemini (com o Antigravity), Grok, Codex ou Copilot com seu usuário e suas permissões via MCP e OAuth 2.0, além de tokens para automações.",
         bullets: [
           "Relatórios de atendimento, tempos, motivos de encerramento e etapas para baixar em CSV e Excel (XLSX).",
           "Tela de Gastos do WhatsApp e da IA com limites mensais configuráveis e alertas em 80% e 100%.",
@@ -134,6 +134,12 @@ export const pt: LandingText = {
         ],
       },
     },
+  },
+  relay: {
+    managers: "De onde se usa o AloStudio",
+    web: "Web",
+    caption:
+      "Use pela web ou traga seu agente, que trabalha com seu usuário e suas permissões.",
   },
   carousel: {
     label: "Redes com as quais o AloStudio trabalha",
@@ -263,7 +269,7 @@ export const pt: LandingText = {
       },
       {
         q: "Como são cobradas a IA e as mensagens do WhatsApp?",
-        a: "Cada plano traz um limite mensal de consumo de IA (USD 5 no Basic, USD 15 no Pro e USD 40 no Max). Se precisar de mais, você adiciona créditos de IA a partir de USD 5, que não vencem. Os envios de modelos do WhatsApp são faturados pela Meta diretamente na sua conta do WhatsApp Business; o AloStudio nunca cobra por eles de novo e mostra o gasto estimado na tela de Gastos.",
+        a: "Cada plano traz créditos de IA todos os meses (4.000 no Basic, 12.000 no Pro e 30.000 no Max; 2.000 durante o teste grátis). Se precisar de mais, você adiciona créditos de IA a partir de USD 5, que não vencem. Você paga as mensagens do WhatsApp diretamente à Meta, com a sua própria forma de pagamento: o AloStudio nunca paga por elas nem as cobra de você, e mostra o gasto estimado na tela de Gastos. A Meta cobra os modelos que entrega; as respostas comuns são grátis até 1.000 por mês em cada número e, depois disso, também são cobradas.",
       },
       {
         q: "Posso conectar o Claude, o ChatGPT ou outro assistente à minha conta?",
@@ -286,21 +292,21 @@ export const pt: LandingText = {
     allChannels:
       "Todos os canais e redes (Meta, e-mail, chat web, API, Telegram, SMS, YouTube, TikTok, LinkedIn, X, Discord e Slack)",
     users: "{count} usuários incluídos (administradores e atendentes)",
-    aiCap: "Limite mensal de IA de {amount} + recarga de créditos sem vencimento",
+    aiCap: "{count} créditos de IA por mês + recarga sem vencimento",
     knowledge:
       "Base de conhecimento: {documents} documentos · {storage} · {minutes} min/mês de áudio e vídeo",
     forecasts: "Previsões com ML (demanda, gastos e desempenho de publicações)",
     calls:
       "Ligações do WhatsApp pelo navegador, gravação, resumo e IA de voz",
+    writingAssist: "Ajuda de IA para escrever (corrigir, traduzir e resumir)",
     callsAndForecasts: "Ligações do WhatsApp e IA de voz + previsões com ML",
     hasForecasts: "Inclui previsões com ML",
     extraUser: "{amount}/mês por usuário extra",
-    extraUserAsk: "Usuários extras: sob consulta",
     popular: "Mais escolhido",
     perMonth: "/ mês",
-    trial: "{days} dias de teste grátis",
+    trial: "{days} dias de teste grátis com {count} créditos de IA",
     noTrial: "Sem teste grátis",
-    choose: "Você escolhe o plano {plan} ao entrar no painel.",
+    choose: "Escolher {plan}",
   },
   pricingPage: {
     meta: {
@@ -308,7 +314,7 @@ export const pt: LandingText = {
       description:
         "Planos Basic, Pro e Max do AloStudio com 5 usuários incluídos, limite mensal de IA, créditos pré-pagos sem vencimento e limites claros da Base de conhecimento.",
       ogDescription:
-        "Escolha entre Basic (USD 10/mês), Pro (USD 25/mês) e Max (USD 50/mês), todos com 5 usuários incluídos.",
+        "Escolha entre Basic (USD 30/mês), Pro (USD 60/mês) e Max (USD 120/mês), todos com 5 usuários incluídos.",
     },
     title: "Escolha o plano que acompanha sua equipe",
     text: "Comece com 30 dias de teste grátis no Basic ou no Pro, ou vá direto para o Max se precisar de ligações do WhatsApp e IA de voz. Mude de plano ou cancele quando quiser pelo portal de pagamentos.",
@@ -322,22 +328,18 @@ export const pt: LandingText = {
       title: "Usuários adicionais por unidade",
       priceLabel: "Preço por usuário extra",
       unit: "/ usuário / mês",
-      ask: "Sob consulta",
-      askNote: "(preço por unidade a confirmar)",
       contact:
         "Precisa de uma instalação dedicada ou de mais usuários desde o primeiro dia? Escreva para {email}.",
     },
     credits: {
       title: "Créditos de IA pré-pagos",
-      text: "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo não vence e é descontado pelo custo real do provedor.",
+      text: "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo não vence e só é usado quando acabam os créditos do plano.",
       textExpires:
-        "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo tem vencimento e é descontado pelo custo real do provedor.",
+        "Se em um mês você passar do limite de IA do seu plano, pode recarregar qualquer valor a partir de {amount} em Configurações → Faturamento. O saldo tem vencimento e só é usado quando acabam os créditos do plano.",
       load: "Recarga (USD, sem impostos)",
-      credited: "Creditado no saldo de IA",
-      range: "USD {from} a {to}",
-      rangeLast: "USD {from} ou mais",
-      share: "{pct}% do valor recarregado",
-      note: "Quanto maior a recarga, menor a margem e mais crédito real para sua operação.",
+      credited: "Você recebe",
+      count: "{count} créditos",
+      note: "Como referência, uma resposta da IA no chat costuma gastar menos de 1 crédito e um minuto de chamada com a IA, cerca de 100.",
     },
     table: {
       title: "O que cada plano inclui, sem letras miúdas",
@@ -345,7 +347,7 @@ export const pt: LandingText = {
       concept: "Item",
       price: "Preço mensal",
       trial: "Teste grátis",
-      trialDays: "{days} dias",
+      trialDays: "{days} dias, com {count} créditos de IA",
       noTrial: "Sem teste",
       users: "Usuários incluídos",
       usersCount: "{count} usuários",
@@ -380,10 +382,11 @@ export const pt: LandingText = {
         a: "Se uma renovação falhar, a conta mantém o acesso por 7 dias de tolerância enquanto a Polar tenta a cobrança de novo e avisamos você para atualizar o cartão. Depois desse prazo, a conta fica em pausa, sem apagar nenhum dado, até a regularização.",
       },
       {
-        q: "O custo dos modelos do WhatsApp está incluído?",
-        a: "Não. Ao conectar seu número pelo Embedded Signup, a Meta cobra diretamente de você os modelos do WhatsApp que entrega. O limite do plano e os créditos pré-pagos são usados apenas para o consumo de inteligência artificial dentro do AloStudio.",
+        q: "O custo das mensagens do WhatsApp está incluído?",
+        a: "Não. Você paga as mensagens do WhatsApp diretamente à Meta, com a sua própria forma de pagamento: o AloStudio nunca paga por elas nem as cobra de você. A Meta cobra os modelos que entrega; as respostas comuns são grátis até 1.000 por mês em cada número e, depois disso, também são cobradas. O preço depende do país de quem recebe e do tipo de mensagem: veja os {rates}. O limite do plano e os créditos pré-pagos são usados apenas para o consumo de inteligência artificial dentro do AloStudio.",
       },
     ],
+    whatsappRates: "preços da Meta",
     ctaTitle: "Pronto para testar o AloStudio com sua equipe?",
     ctaText: "Crie sua conta e escolha o plano ao entrar no painel.",
   },
@@ -398,7 +401,7 @@ export const pt: LandingText = {
     "Caixa de entrada unificada com equipes, etiquetas, respostas rápidas e notas privadas",
     "WhatsApp Cloud API com coexistência por QR, modelos, campanhas, enquetes e formulários",
     "CRM completo: contatos, empresas, agenda com Google Calendar, tarefas, oportunidades, orçamentos e cobranças",
-    "IA para atendimento no chat, ajuda ao escrever e agente de IA no painel",
+    "IA para atendimento no chat e agente de IA no painel",
     "Base de conhecimento (PDF, Office, imagens com OCR, áudio e vídeo) com permissões por cliente e equipe",
     "Conector “Traga seu agente” por MCP e OAuth (Claude, ChatGPT, Codex, Copilot) e exportação de dados em ZIP",
     "Relatórios para baixar em CSV/Excel e controle de gastos com limites mensais",

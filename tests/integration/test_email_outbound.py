@@ -19,7 +19,9 @@ so messages from one test never leak into another.
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from email import message_from_string, policy
 
+import aiosmtplib
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlmodel import select
@@ -40,6 +42,7 @@ from app.domains.conversations.service import (
     deliver_email_reply,
 )
 from app.domains.email import mailer as mailer_mod
+from app.domains.email.imap_fetch import fetch_inbox_once
 from app.domains.inboxes.models import EmailChannel
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.main import app
@@ -72,7 +75,7 @@ async def client(db_session) -> AsyncIterator[AsyncClient]:
 
 
 async def _seed_email_inbox(
-    db_session, *, smtp_enabled: bool = True
+    db_session, *, smtp_enabled: bool = True, mailbox: str = "support@example.com"
 ):
     """Account + Email inbox with Greenmail SMTP + a contact w/ email."""
     owner = await AccountBuilder(
@@ -92,11 +95,11 @@ async def _seed_email_inbox(
             name="Support",
             channel_type="email",
             channel_params={
-                "email": "support@example.com",
+                "email": mailbox,
                 "smtp_enabled": smtp_enabled,
                 "smtp_address": _greenmail.GREENMAIL_SMTP_HOST,
                 "smtp_port": _greenmail.GREENMAIL_SMTP_PORT,
-                "smtp_login": "support@example.com",
+                "smtp_login": mailbox,
                 "smtp_password": "ignored",  # auth disabled
                 "smtp_enable_starttls_auto": False,
                 "smtp_enable_ssl_tls": False,
@@ -122,7 +125,7 @@ async def _seed_email_inbox(
 
 def _queued(db_session) -> list[int]:
     """Replies waiting for this session's commit to reach the worker."""
-    return [mid for _, mid in db_session.sync_session.info.get(mailer_mod._PENDING_KEY, [])]
+    return mailer_mod._replies.pending(db_session)
 
 
 async def _create_outbound(
@@ -286,6 +289,138 @@ async def test_subject_uses_re_prefix_on_reply(client, db_session):
     # The header may fold across lines per RFC-2822; assert on value only.
     assert "<external-original@client.example.com>" in raw
     assert "In-Reply-To:" in raw
+
+
+@pytest.mark.parametrize(
+    ("where", "header", "sent"),
+    [
+        ("subject", "Subject", "Hola chau"),
+        ("customer", "To", "Hola chau <alice@example.com>"),
+        ("agent", "From", "Hola chau <support@example.com>"),
+    ],
+)
+async def test_a_line_break_doesnt_keep_the_reply_from_leaving(
+    client, db_session, where, header, sent
+):
+    """The customer's subject brought it encoded (``=0D=0A``) and it was
+    saved so; a name can have it too. Python refuses such a header: the reply
+    stayed in the panel as sent and never left."""
+    broken = "Hola\r\nchau"
+    owner, _, _channel, contact, ci = await _seed_email_inbox(db_session)
+    if where == "customer":
+        contact.name = broken
+    if where == "agent":
+        owner.user.display_name = broken
+    conv = await create_conversation(
+        db_session,
+        contact_inbox=ci,
+        params=ConversationBuilderParams(
+            additional_attributes={"mail_subject": broken if where == "subject" else "Consulta"}
+        ),
+    )
+    reply = await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(content="Lo vemos", message_type="outgoing"),
+        user_id=owner.user.id,
+    )
+    assert await deliver_email_reply(db_session, message_id=reply.id) == "sent"
+
+    raw = _greenmail.messages_for(contact.email)[0]["mimeMessage"]
+    assert message_from_string(raw, policy=policy.default)[header] == sent
+
+
+# ---------------------------------------------------------------------------
+# Threading headers as they travel
+# ---------------------------------------------------------------------------
+# No line of 78 holds ``<account/<id>/conversation/<uuid>@<domain>>`` with
+# this domain, nor an identifier of Microsoft 365 with any.
+LONG_DOMAIN = "atencion.mi-empresa.example.com"
+OUTLOOK_ID = "AM0PR04MB4321A1B2C3D4E5F60718293A4B5C6@AM0PR04MB4321.eurprd04.prod.outlook.com"
+
+
+def _ids_as_sent(raw: str, header: str) -> list[str]:
+    """What a header carried on the wire, unfolded and with nothing decoded."""
+    return message_from_string(raw)[header].split()
+
+
+async def test_our_long_identifier_leaves_whole(client, db_session):
+    """It used to leave RFC 2047-encoded (``=?utf-8?q?=3Caccount/1…?=``),
+    which no mail client reads as an identifier: the reply lost its thread."""
+    owner, _, _channel, contact, ci = await _seed_email_inbox(
+        db_session, mailbox=f"soporte@{LONG_DOMAIN}"
+    )
+    conv, msg = await _create_outbound(
+        db_session, ci=ci, content="hola", user_id=owner.user.id
+    )
+
+    raw = _greenmail.messages_for(contact.email)[0]["mimeMessage"]
+    root = f"<account/{conv.account_id}/conversation/{conv.uuid}@{LONG_DOMAIN}>"
+    assert _ids_as_sent(raw, "Message-ID") == [f"<{msg.source_id}>"]
+    assert _ids_as_sent(raw, "In-Reply-To") == [root]
+    assert _ids_as_sent(raw, "References") == [root]
+
+
+async def test_a_thread_of_long_identifiers_holds_both_ways(client, db_session):
+    """A customer writes from Outlook, we answer and they answer back: each
+    side gets the other's identifiers whole, and it is one conversation."""
+    mailbox = f"soporte@{LONG_DOMAIN}"
+    owner, inbox, channel, contact, _ci = await _seed_email_inbox(
+        db_session, mailbox=mailbox
+    )
+    channel.imap_enabled = True
+    channel.imap_address = _greenmail.GREENMAIL_IMAP_HOST
+    channel.imap_port = _greenmail.GREENMAIL_IMAP_PORT
+    channel.imap_login = mailbox
+    channel.imap_password = "ignored"
+    channel.imap_enable_ssl = False
+
+    async def _customer_writes(message_id: str, *headers: str) -> Message:
+        # Outlook folds right after the header's name.
+        lines = [
+            f"From: {contact.email}",
+            f"To: {mailbox}",
+            "Subject: Consulta",
+            f"Message-ID:\r\n <{message_id}>",
+            *headers,
+            "",
+            "Hola",
+        ]
+        await aiosmtplib.send(
+            "\r\n".join(lines).encode(),
+            sender=contact.email,
+            recipients=[mailbox],
+            hostname=_greenmail.GREENMAIL_SMTP_HOST,
+            port=_greenmail.GREENMAIL_SMTP_PORT,
+        )
+        assert await fetch_inbox_once(db_session, channel=channel, inbox=inbox) == 1
+        return (
+            await db_session.exec(select(Message).where(Message.source_id == message_id))
+        ).one()
+
+    first = await _customer_writes(OUTLOOK_ID)
+    conv = await db_session.get(Conversation, first.conversation_id)
+    reply = await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(content="Lo vemos", message_type="outgoing"),
+        user_id=owner.user.id,
+    )
+    assert await deliver_email_reply(db_session, message_id=reply.id) == "sent"
+
+    raw = _greenmail.messages_for(contact.email)[0]["mimeMessage"]
+    root = f"<account/{conv.account_id}/conversation/{conv.uuid}@{LONG_DOMAIN}>"
+    ours = f"<{reply.source_id}>"
+    assert _ids_as_sent(raw, "Message-ID") == [ours]
+    assert _ids_as_sent(raw, "In-Reply-To") == [f"<{OUTLOOK_ID}>"]
+    assert _ids_as_sent(raw, "References") == [root, f"<{OUTLOOK_ID}>"]
+
+    second = await _customer_writes(
+        f"2{OUTLOOK_ID}",
+        f"In-Reply-To:\r\n {ours}",
+        f"References:\r\n {root}\r\n <{OUTLOOK_ID}>\r\n {ours}",
+    )
+    assert second.conversation_id == conv.id
 
 
 # ---------------------------------------------------------------------------

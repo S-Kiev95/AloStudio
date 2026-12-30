@@ -493,7 +493,7 @@ export function InboxShell({
             // goes above the bar's layer (z-[35]); otherwise it stays below,
             // so the bar's menus open over it.
             stretchPx > 0 ? "z-[36]" : "z-20",
-            "relative flex min-h-[calc(100dvh-13.5rem)] overflow-hidden rounded-md border border-glass bg-surface/35 lg:mt-[calc(var(--inbox-stretch,0px)*-1)] lg:h-[max(26rem,calc(100dvh-13.5rem+var(--inbox-stretch,0px)))] lg:min-h-[max(26rem,calc(100dvh-13.5rem+var(--inbox-stretch,0px)))]",
+            "relative flex min-h-[calc(100dvh-10.75rem)] overflow-hidden rounded-md border border-glass bg-surface/35 sm:min-h-[calc(100dvh-11.25rem)] lg:mt-[calc(var(--inbox-stretch,0px)*-1)] lg:h-[max(26rem,calc(100dvh-13.5rem+var(--inbox-stretch,0px)))] lg:min-h-[max(26rem,calc(100dvh-13.5rem+var(--inbox-stretch,0px)))]",
             isDragging && "select-none",
           )}
         >

@@ -202,23 +202,6 @@ class MessageCreateRequest(BaseModel):
     to_emails: str | None = None
 
 
-# =========================================================================
-# PATCH /conversations/:conv_id/messages/:id
-# =========================================================================
-class MessageUpdateRequest(BaseModel):
-    """Rails ``permitted_params`` = ``[:id, :target_language, :status, :external_error]``.
-
-    ``status`` expects the string enum (``sent``/``delivered``/``read``/``failed``).
-    ``external_error`` is a free-form string surfaced by external gateways.
-    API-inbox-only (the router enforces that before calling the service).
-    """
-
-    model_config = ConfigDict(extra="ignore")
-
-    status: str | None = None
-    external_error: str | None = None
-
-
 class ParticipantsRequest(BaseModel):
     """Body for the participants create/update/destroy actions.
 
@@ -240,6 +223,5 @@ __all__ = [
     "ConversationUpdateRequest",
     "MessageCreateRequest",
     "MessageInConversationCreate",
-    "MessageUpdateRequest",
     "ParticipantsRequest",
 ]

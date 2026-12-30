@@ -12,4 +12,5 @@ export const settingsSets: Strings<typeof es> = {
   noChannels: "No channels",
   edit: "Edit set",
   delete: "Delete set",
+  deleteConfirm: "Delete the set \"{name}\"?",
 };

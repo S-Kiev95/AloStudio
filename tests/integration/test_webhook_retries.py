@@ -322,7 +322,7 @@ async def _seed_bot_attached(db_session, owner, *, outgoing_url, secret="s"):
 
 
 @respx.mock
-async def test_listener_inline_fallback_writes_dead_letter_on_5xx(db_session):
+async def test_listener_inline_fallback_writes_dead_letter_on_5xx(db_session, delivered):
     """End-to-end: a bot receiver that 500s through the listener's
     inline fallback (no ARQ in tests) lands a dead-letter row."""
     owner = await AccountBuilder(
@@ -349,6 +349,7 @@ async def test_listener_inline_fallback_writes_dead_letter_on_5xx(db_session):
         ),
         user_id=None,
     )
+    await delivered()
 
     rows = list(
         (
@@ -360,14 +361,15 @@ async def test_listener_inline_fallback_writes_dead_letter_on_5xx(db_session):
             )
         ).all()
     )
-    assert len(rows) == 1
-    assert rows[0].url == "https://bot.example.com/lst-500"
-    assert rows[0].last_status_code == 500
-    assert rows[0].event_name == "message_created"
+    # The seeded conversation, and the message.
+    assert {row.event_name for row in rows} == {"conversation_created", "message_created"}
+    assert len(rows) == 2
+    assert {row.url for row in rows} == {"https://bot.example.com/lst-500"}
+    assert {row.last_status_code for row in rows} == {500}
 
 
 @respx.mock
-async def test_listener_inline_fallback_no_dead_letter_on_2xx(db_session):
+async def test_listener_inline_fallback_no_dead_letter_on_2xx(db_session, delivered):
     """End-to-end happy path: receiver returns 200 → no dead-letter row."""
     owner = await AccountBuilder(
         db_session,
@@ -393,6 +395,7 @@ async def test_listener_inline_fallback_no_dead_letter_on_2xx(db_session):
         ),
         user_id=None,
     )
+    await delivered()
 
     rows = list(
         (

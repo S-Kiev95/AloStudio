@@ -32,6 +32,7 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.db import release_connection
 from app.domains.conversations.models import Attachment, Message
 from app.domains.conversations.service import update_message_status
 from app.domains.inboxes.models import FacebookPage
@@ -146,6 +147,7 @@ async def _post_send(
         "messaging_type": "RESPONSE",
     }
     url = _api_url(channel)
+    await release_connection(session)
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.post(url, json=body)

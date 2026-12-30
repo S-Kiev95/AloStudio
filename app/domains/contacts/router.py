@@ -55,6 +55,7 @@ from app.core.deps import (
     require_admin,
 )
 from app.core.errors import ChatwootHTTPException
+from app.core.storage import serving_headers
 from app.domains.contacts.avatar import (
     MAX_BYTES as AVATAR_MAX_BYTES,
 )
@@ -376,7 +377,7 @@ async def show_contact_avatar(
     return Response(
         content=data,
         media_type=mime,
-        headers={"Cache-Control": "private, max-age=604800"},
+        headers=serving_headers(mime, cache="private, max-age=604800"),
     )
 
 

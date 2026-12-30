@@ -377,6 +377,33 @@ describe("Gastos: desglose profundo, usos gratuitos y comparación mensual", () 
   });
 });
 
+describe("Gastos en créditos (multitenant)", () => {
+  it("shows AI in credits, apart from Meta's bill, and takes the cap in credits", async () => {
+    server.use(
+      http.get("*/api/v1/installation/public", () =>
+        HttpResponse.json({ signup_enabled: true, multitenant: true }),
+      ),
+      http.get("*/api/v1/accounts/1/billing", () =>
+        HttpResponse.json({ status: "active", has_access: true, credits_per_ai_usd: 2000 }),
+      ),
+      http.put("*/api/v1/accounts/1/usage/limits/ai", async ({ request }) => {
+        putBody = await request.json();
+        return HttpResponse.json({ limits: [] });
+      }),
+    );
+    renderView();
+    expect((await screen.findAllByText("40 créditos")).length).toBeGreaterThan(0); // USD 0.02
+    expect(screen.queryByText("Total")).not.toBeInTheDocument();
+    expect(screen.getByText(/^En créditos de tu plan/)).toBeVisible();
+
+    const box = within(screen.getByTestId("limit-ai"));
+    fireEvent.click(box.getByRole("button", { name: "Poner tope" }));
+    fireEvent.change(box.getByLabelText("Tope mensual"), { target: { value: "5000" } });
+    fireEvent.click(box.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(putBody).toEqual({ monthly_limit: 2.5 }));
+  });
+});
+
 describe("Gastos: el nombre del mes", () => {
   it("only capitalizes its first letter", async () => {
     renderView();

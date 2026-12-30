@@ -30,7 +30,7 @@ from app.core.deps import AccountContext, account_context
 from app.domains.agent import service as svc
 from app.domains.agent.models import AgentThread
 from app.domains.agent.presenters import present_thread, present_thread_summary
-from app.domains.agent.schemas import AgentMessageIn
+from app.domains.agent.schemas import AgentConfirmIn, AgentMessageIn
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/agent",
@@ -156,9 +156,11 @@ async def confirm_action_endpoint(
     action_id: str,
     ctx: Annotated[AccountContext, Depends(account_context)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    payload: AgentConfirmIn | None = None,
 ) -> dict[str, Any]:
     thread = await svc.get_thread(session, ctx, thread_id)
-    await svc.confirm_action(session, ctx, thread, action_id)
+    choice = payload.choice if payload is not None else None
+    await svc.confirm_action(session, ctx, thread, action_id, choice=choice)
     return await _thread_response(session, ctx, thread)
 
 

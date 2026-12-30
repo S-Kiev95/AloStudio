@@ -98,7 +98,6 @@ export const core: Strings<typeof es> = {
   validation: {
     emailInvalid: "Invalid email",
     passwordRequired: "Password is required",
-    passwordMin: "At least 6 characters",
     confirmPassword: "Confirm the password",
     passwordsDontMatch: "Passwords don't match",
   },
@@ -117,7 +116,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "Reset password",
       subtitle: "We'll send you a link to reset it.",
-      sent: "If the email exists, you'll get instructions in a few minutes.",
+      sent: "Check the inbox of {email}. If our email isn't there in a few minutes, look in spam or make sure it's the address you signed up with.",
       submit: "Send link",
       backToLogin: "Back to sign in",
     },
@@ -139,6 +138,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "Go to sign in",
     },
     signup: {
+      changePlan: "Change",
+      planNext: "After confirming your email you go on to pay for this plan.",
       title: "Create account",
       subtitle: "Create your AloStudio account.",
       closed: "Sign-up isn't open on this installation.",
@@ -231,7 +232,15 @@ export const core: Strings<typeof es> = {
     name: "Name",
     nameRequired: "Name is required.",
     displayName: "Display name",
-    emailChangeNote: "If you change the email, you'll have to confirm the new one.",
+    changeEmail: "Change email",
+    newEmail: "New email",
+    emailChangeNote: "We'll send a code to that address to check that it's yours.",
+    sendCode: "Send code",
+    emailCode: "6-digit code",
+    emailCodeSent:
+      "Enter the code we sent to {email}. It expires in 10 minutes. If you can't find it, check your spam folder.",
+    emailChanged:
+      "Done: you now sign in with this email. On other devices, you'll have to sign in again.",
     phone: "Phone",
     jobTitle: "Job title",
     jobTitlePlaceholder: "e.g. Customer Support",

@@ -87,3 +87,35 @@ def test_only_the_secret_keys_are_sealed() -> None:
     col = EncryptedKeysJSON(PURPOSE, keys)
     assert col.process_result_value(col.process_bind_param(cfg, None), None) == cfg  # type: ignore[arg-type]
     assert col.process_bind_param(None, None) is None  # type: ignore[arg-type]
+
+
+# --- EncryptedText / EncryptedAnyJSON (the Agent's chats) -------------------
+
+from app.core.encrypted import EncryptedAnyJSON, EncryptedText  # noqa: E402
+
+
+def test_what_people_write_is_always_sealed() -> None:
+    col = EncryptedText(PURPOSE)
+
+    # Even what looks sealed already: they can write anything.
+    for written in ("Hola", "enc: así empieza mi mensaje"):
+        stored = col.process_bind_param(written, None)  # type: ignore[arg-type]
+        assert stored is not None and stored.startswith(STR_PREFIX) and stored != written
+        assert col.process_result_value(stored, None) == written  # type: ignore[arg-type]
+    assert col.process_result_value("de antes", None) == "de antes"  # type: ignore[arg-type]
+    assert col.process_bind_param(None, None) is None  # type: ignore[arg-type]
+
+
+def test_any_json_value_is_sealed_whole() -> None:
+    col = EncryptedAnyJSON(PURPOSE)
+
+    for value in ([{"name": "gmail_read"}], {"a": 1}, []):
+        stored = col.process_bind_param(value, None)  # type: ignore[arg-type]
+        assert is_sealed(stored)
+        assert "gmail_read" not in stored[MARKER]
+        assert col.process_result_value(stored, None) == value  # type: ignore[arg-type]
+    assert col.process_bind_param(None, None) is None  # type: ignore[arg-type]
+    # From before the encryption, and with another key.
+    assert col.process_result_value([1, 2], None) == [1, 2]  # type: ignore[arg-type]
+    foreign = EncryptedAnyJSON("other-purpose").process_bind_param([1], None)  # type: ignore[arg-type]
+    assert col.process_result_value(foreign, None) is None  # type: ignore[arg-type]

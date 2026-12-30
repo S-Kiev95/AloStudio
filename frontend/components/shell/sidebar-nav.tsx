@@ -75,7 +75,7 @@ export function SidebarNav({
               const Icon = item.icon;
               const label = t(item.label);
               return (
-                <Wrap key={item.key} staggered={staggered}>
+                <Wrap key={item.key} staggered={staggered} tour={item.key}>
                 <Link
                   data-sm-item={staggered ? "" : undefined}
                   href={href}
@@ -111,7 +111,14 @@ export function SidebarNav({
   );
 }
 
-/** In the staggered menu, the clipping box a row rises out of. */
-function Wrap({ staggered, children }: { staggered: boolean; children: ReactNode }) {
-  return staggered ? <div className="sm-item-wrap">{children}</div> : <>{children}</>;
+/** In the staggered menu, the clipping box a row rises out of. `tour`: the
+ *  name the tour of the app points at it by (app-tour.tsx). */
+function Wrap({ staggered, tour, children }: { staggered: boolean; tour?: string; children: ReactNode }) {
+  return staggered ? (
+    <div className="sm-item-wrap" data-tour={tour}>
+      {children}
+    </div>
+  ) : (
+    <>{children}</>
+  );
 }

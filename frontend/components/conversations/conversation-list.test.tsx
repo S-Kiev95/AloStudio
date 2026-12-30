@@ -95,6 +95,20 @@ describe("ConversationList", () => {
     expect(mockReplace).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the channel and inbox pickers behind the filters button on a phone, unless in use", () => {
+    const pickers = () => screen.getByTestId("conversation-filter-selects");
+    const { unmount } = renderWithQuery(<ConversationList accountId="1" />);
+    expect(pickers()).toHaveClass("max-sm:hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(pickers()).not.toHaveClass("max-sm:hidden");
+    unmount();
+
+    mockParams = new URLSearchParams("inbox_id=1");
+    renderWithQuery(<ConversationList accountId="1" />);
+    expect(pickers()).not.toHaveClass("max-sm:hidden");
+    mockParams = new URLSearchParams();
+  });
+
   it("offers one channel option per channel the account has", async () => {
     server.use(
       http.get("*/inboxes", () =>

@@ -49,11 +49,11 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
-from app.core.i18n import mail_text, t, user_locale
+from app.core.i18n import t, user_locale
 from app.core.logging import get_logger
-from app.core.mail import send_mail_later, system_message
-from app.core.security import hash_password
+from app.core.mail import action_mail, send_mail_later
 from app.domains.users.models import User
+from app.domains.users.service import set_password
 
 # Devise ``config.reset_password_within = 6.hours``.
 RESET_PASSWORD_WITHIN = timedelta(hours=6)
@@ -114,14 +114,14 @@ async def _dispatch_reset_email(user: User, raw_token: str) -> None:
         link = f"{get_settings().app_base_url.rstrip('/')}/reset-password?token={raw_token}"
         locale = user_locale(user)
         send_mail_later(
-            system_message(
+            action_mail(
+                locale,
                 to=user.email,
                 subject=t(locale, "reset.subject"),
-                body=mail_text(
-                    locale,
-                    name=user.name or user.email,
-                    body=t(locale, "reset.body", link=link),
-                ),
+                name=user.name or user.email,
+                body=t(locale, "reset.body", link=link),
+                link=link,
+                action=t(locale, "reset.action"),
             ),
             context="auth.password_reset",
         )
@@ -204,13 +204,9 @@ async def consume_password_reset(
     if user.confirmed_at is None:
         user.confirmed_at = datetime.now(UTC).replace(tzinfo=None)
 
-    user.encrypted_password = hash_password(password)
-    user.reset_password_token = None
-    user.reset_password_sent_at = None
-    user.confirmation_token = None
-    # ``remove_tokens_after_password_reset = true`` — blow away every
-    # devise-token-auth session (forces sign-in on every device).
-    user.tokens = {}
+    # ``remove_tokens_after_password_reset = true``: every device signs in
+    # again.
+    set_password(user, password)
 
     session.add(user)
     await session.flush()

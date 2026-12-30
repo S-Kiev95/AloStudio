@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { type InstagramPost, useInstagramPosts } from "@/lib/api/instagram-posts";
@@ -13,6 +14,9 @@ import { PostThumb } from "./post-media";
 import { StateBadge } from "./state-badge";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import { useLocale, useT } from "@/lib/i18n/provider";
+
+/** What the API sends at a time (`list_posts`). */
+const PAGE_SIZE = 25;
 
 const STATE_TABS = [
   { value: undefined, label: "instagram.list.all" },
@@ -24,7 +28,9 @@ const STATE_TABS = [
 export function PostList({ accountId }: { accountId: string }) {
   const t = useT();
   const [state, setState] = useState<string | undefined>(undefined);
-  const { data, isLoading, isError } = useInstagramPosts(accountId, { state });
+  const [page, setPage] = useState(1);
+  const { data, isLoading, isError } = useInstagramPosts(accountId, { state, page });
+  const full = (data?.length ?? 0) >= PAGE_SIZE;
 
   return (
     <div className="space-y-3">
@@ -32,7 +38,10 @@ export function PostList({ accountId }: { accountId: string }) {
         ariaLabel={t("instagram.list.filter")}
         size="sm"
         value={state}
-        onValueChange={setState}
+        onValueChange={(next) => {
+          setState(next);
+          setPage(1);
+        }}
         options={STATE_TABS.map((o) => ({ ...o, label: t(o.label) }))}
       />
 
@@ -56,6 +65,30 @@ export function PostList({ accountId }: { accountId: string }) {
             ))}
           </ul>
         )}
+
+        {page > 1 || full ? (
+          <div className="flex items-center justify-between border-t border-glass px-4 py-2.5 text-xs text-fg-muted">
+            <span className="font-numeric tabular-nums">{t("actions.page", { n: page })}</span>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                {t("actions.previous")}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={!full}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                {t("actions.next")}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

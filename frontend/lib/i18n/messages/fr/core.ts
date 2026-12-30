@@ -98,7 +98,6 @@ export const core: Strings<typeof es> = {
   validation: {
     emailInvalid: "E-mail invalide",
     passwordRequired: "Le mot de passe est obligatoire",
-    passwordMin: "6 caractères minimum",
     confirmPassword: "Confirmez le mot de passe",
     passwordsDontMatch: "Les mots de passe ne correspondent pas",
   },
@@ -117,7 +116,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "Récupérer le mot de passe",
       subtitle: "Nous vous envoyons un lien pour le réinitialiser.",
-      sent: "Si l’e-mail existe, vous recevrez des instructions dans quelques minutes.",
+      sent: "Consultez la boîte de réception de {email}. Si notre e-mail n’y est pas dans quelques minutes, regardez dans les spams ou vérifiez que c’est bien l’adresse de votre inscription.",
       submit: "Envoyer le lien",
       backToLogin: "Retour à la connexion",
     },
@@ -139,6 +138,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "Aller à la connexion",
     },
     signup: {
+      changePlan: "Changer",
+      planNext: "Après avoir confirmé votre e-mail, vous passez au paiement de cette offre.",
       title: "Créer un compte",
       subtitle: "Créez votre compte AloStudio.",
       closed: "L'inscription n'est pas ouverte sur cette installation.",
@@ -231,7 +232,15 @@ export const core: Strings<typeof es> = {
     name: "Nom",
     nameRequired: "Le nom est obligatoire.",
     displayName: "Nom affiché",
-    emailChangeNote: "Si vous changez d’e-mail, vous devrez confirmer le nouveau.",
+    changeEmail: "Changer d’e-mail",
+    newEmail: "Nouvel e-mail",
+    emailChangeNote: "Nous envoyons un code à cette adresse pour vérifier qu’elle est à vous.",
+    sendCode: "Envoyer le code",
+    emailCode: "Code à 6 chiffres",
+    emailCodeSent:
+      "Saisissez le code envoyé à {email}. Il expire dans 10 minutes. S’il n’apparaît pas, vérifiez vos courriers indésirables.",
+    emailChanged:
+      "C’est fait : vous vous connectez désormais avec cet e-mail. Sur vos autres appareils, il faudra vous reconnecter.",
     phone: "Téléphone",
     jobTitle: "Poste",
     jobTitlePlaceholder: "Ex. Service client",

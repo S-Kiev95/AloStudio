@@ -51,6 +51,11 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: str = ""
     google_allowed_domain: str = ""
+    # Gmail for the Agent (F24): the Google OAuth client, marked as one for
+    # an AI agent, that reaches Google's Gmail MCP server. Apart from the one
+    # above, which Google doesn't let in there.
+    gmail_mcp_client_id: str = ""
+    gmail_mcp_client_secret: str = ""
 
     # --- mail
     smtp_host: str = "localhost"
@@ -212,16 +217,13 @@ class Settings(BaseSettings):
     # Verified current-stable in the feat/instagram-graph research
     # (see PLAN.instagram-graph.md). Bump deliberately.
     meta_graph_api_version: str = "v23.0"
-    # HMAC verification of inbound IG webhooks (I.8).
-    # SECURITY: leave this ON in production. With it OFF, anyone who
-    # learns the webhook URL can POST forged Instagram events that the
-    # receiver will process. ``.env.example`` ships it as ``true`` so
-    # fresh deployments are secure by default; the *code* default is
-    # ``False`` only for backward-compat with the original unsigned
-    # Phase 5e DM mirror (whose tests POST unsigned payloads). When ON,
-    # the ``X-Hub-Signature-256`` header must validate against
+    # HMAC verification of inbound Meta webhooks (I.8, CH-1): the
+    # ``X-Hub-Signature-256`` header must validate against
     # ``meta_app_secret`` or the POST 401s (fails closed if unset).
-    meta_verify_webhook_signature: bool = False
+    # SECURITY: with it OFF, anyone who learns the webhook URL can POST
+    # forged events that the receiver will process. Only to replay
+    # unsigned payloads on a dev machine, as the tests do.
+    meta_verify_webhook_signature: bool = True
     # WhatsApp call recording and transcription (F7). Off unless the
     # installation's operator turns it on: recording people has legal weight,
     # so an account admin can only use it once the operator allowed it.
@@ -295,15 +297,12 @@ class Settings(BaseSettings):
     # carrier-grade (Tailscale) addresses. Local development pointing a
     # webhook at ``localhost`` sets this to true; nothing else should.
     allow_private_outbound_urls: bool = False
-    # HMAC verification of inbound Twilio webhooks (CH-1).
-    # SECURITY: leave this ON in production. With it OFF, anyone who
-    # learns the /twilio/callback URL can POST forged SMS events.
-    # When ON, the ``X-Twilio-Signature`` header must validate against
-    # the resolved channel's ``auth_token`` or the POST 403s (fails
-    # closed when the channel/secret can't be resolved). ``.env.example``
-    # ships it ON; code default OFF for backward-compat with the
-    # original unsigned receiver.
-    twilio_verify_signature: bool = False
+    # HMAC verification of inbound Twilio webhooks (CH-1): the
+    # ``X-Twilio-Signature`` header must validate against the resolved
+    # channel's ``auth_token`` or the POST 403s (fails closed when the
+    # channel/secret can't be resolved). SECURITY: with it OFF, anyone
+    # who learns the /twilio/callback URL can POST forged SMS events.
+    twilio_verify_signature: bool = True
     # Opt-in pre-publish quota check (I.9). When ON, the publisher
     # queries ``content_publishing_limit`` before creating a container
     # and fails the post ``quota_exceeded`` if the 24h cap is reached

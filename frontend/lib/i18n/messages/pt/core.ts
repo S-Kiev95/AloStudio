@@ -97,7 +97,6 @@ export const core: Strings<typeof es> = {
   validation: {
     emailInvalid: "E-mail inválido",
     passwordRequired: "A senha é obrigatória",
-    passwordMin: "Mínimo de 6 caracteres",
     confirmPassword: "Confirme a senha",
     passwordsDontMatch: "As senhas não coincidem",
   },
@@ -116,7 +115,7 @@ export const core: Strings<typeof es> = {
     forgot: {
       title: "Recuperar senha",
       subtitle: "Enviamos um link para redefini-la.",
-      sent: "Se o e-mail existir, você vai receber instruções em alguns minutos.",
+      sent: "Confira a caixa de entrada de {email}. Se em alguns minutos nosso e-mail não aparecer, veja no spam ou confirme se é o e-mail com que você se cadastrou.",
       submit: "Enviar link",
       backToLogin: "Voltar para entrar",
     },
@@ -138,6 +137,8 @@ export const core: Strings<typeof es> = {
       goToLogin: "Ir para entrar",
     },
     signup: {
+      changePlan: "Trocar",
+      planNext: "Depois de confirmar seu e-mail, você vai para o pagamento deste plano.",
       title: "Criar conta",
       subtitle: "Crie sua conta do AloStudio.",
       closed: "O cadastro não está aberto nesta instalação.",
@@ -230,7 +231,15 @@ export const core: Strings<typeof es> = {
     name: "Nome",
     nameRequired: "O nome é obrigatório.",
     displayName: "Nome de exibição",
-    emailChangeNote: "Ao trocar o e-mail, você vai precisar confirmar o novo.",
+    changeEmail: "Trocar e-mail",
+    newEmail: "Novo e-mail",
+    emailChangeNote: "Enviamos um código para esse endereço para confirmar que é seu.",
+    sendCode: "Enviar código",
+    emailCode: "Código de 6 números",
+    emailCodeSent:
+      "Digite o código que enviamos para {email}. Ele expira em 10 minutos. Se não aparecer, pode estar no spam.",
+    emailChanged:
+      "Pronto: agora você entra com este e-mail. Nos outros dispositivos, é preciso entrar de novo.",
     phone: "Telefone",
     jobTitle: "Cargo",
     jobTitlePlaceholder: "Ex.: Atendimento ao cliente",

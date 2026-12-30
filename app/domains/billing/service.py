@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlmodel import select
+from sqlmodel import func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -27,14 +27,18 @@ from app.domains.billing.models import (
 
 log = logging.getLogger(__name__)
 
+# pg_advisory_xact_lock(key, account_id) while changing what an account pays.
+NOTICE_LOCK = 72_041
+
 
 def _parse_dt(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
 def _account_id(data: dict[str, Any]) -> int | None:
@@ -55,13 +59,31 @@ async def subscription_for(session: AsyncSession, account_id: int) -> AccountSub
     ).first()
 
 
-async def _apply_subscription(session: AsyncSession, data: dict[str, Any]) -> None:
+def _is_late(sub: AccountSubscription, data: dict[str, Any], written_at: datetime | None) -> bool:
+    """Whether a notice no longer says how the account stands. Polar sends
+    again the ones that failed, so an old one can come after a newer one; and
+    the end of a former subscription must not close the one that replaced it."""
+    if written_at and sub.noticed_at and written_at < sub.noticed_at:
+        return True
+    another = str(data.get("id") or "") != (sub.external_subscription_id or "")
+    return another and _has_access(sub) and data.get("status") not in ACTIVE_STATUSES
+
+
+async def _apply_subscription(
+    session: AsyncSession, data: dict[str, Any], written_at: datetime | None
+) -> bool:
+    """Returns whether the notice was applied (a late one isn't)."""
     account_id = _account_id(data)
     if account_id is None:
         raise ValueError("subscription without account (metadata.account_id / customer.external_id)")
+    # One at a time per account: Polar sends several together.
+    await session.exec(select(func.pg_advisory_xact_lock(NOTICE_LOCK, account_id)))
     sub = await subscription_for(session, account_id)
     if sub is None:
         sub = AccountSubscription(account_id=account_id)
+    elif _is_late(sub, data, written_at):
+        return False
+    sub.noticed_at = written_at or sub.noticed_at
     product = data.get("product") if isinstance(data.get("product"), dict) else {}
     customer = data.get("customer") if isinstance(data.get("customer"), dict) else {}
     sub.provider = "polar"
@@ -85,6 +107,7 @@ async def _apply_subscription(session: AsyncSession, data: dict[str, Any]) -> No
     session.add(sub)
     await session.flush()
     _forget_limit_checks(account_id)
+    return True
 
 
 def _forget_limit_checks(account_id: int) -> None:
@@ -97,24 +120,33 @@ def _forget_limit_checks(account_id: int) -> None:
 
 # --- AI credits --------------------------------------------------------------
 #
-# Pay what you want from USD 5; the more it is, the less margin we keep
-# (decided by the owner on 2026-11-16). Thresholds on the amount paid
-# without taxes, in cents: (from, share of it that becomes credit).
+# Pay what you want from USD 5: half of it, without taxes, buys AI and half
+# is our margin, whatever the amount (owner, 2026-12-23; before, the margin
+# went down with the amount). Stored in USD of AI at cost, shown in credits:
+# USD 1 paid is 1000 credits, which buy USD 0.50 of AI.
 CREDIT_MINIMUM_CENTS = 500
-CREDIT_TIERS: tuple[tuple[int, Decimal], ...] = (
-    (10_000, Decimal("0.75")),
-    (5_000, Decimal("0.65")),
-    (CREDIT_MINIMUM_CENTS, Decimal("0.50")),
-)
+CREDIT_SHARE = Decimal("0.50")
+CREDITS_PER_AI_USD = 2000
+
+# AI a free trial includes, in USD at cost (2000 credits), or the plan's cap
+# if it is lower (owner, 2026-12-23).
+TRIAL_CAP = Decimal("1.00")
 
 
 def credit_for(paid_cents: int) -> Decimal:
     """USD of AI credit that ``paid_cents`` buys (0 under the minimum)."""
-    for threshold, share in CREDIT_TIERS:
-        if paid_cents >= threshold:
-            # Half a cent up, like the screen's preview (lib/api/billing.ts).
-            return (Decimal(paid_cents) * share / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    return Decimal(0)
+    if paid_cents < CREDIT_MINIMUM_CENTS:
+        return Decimal(0)
+    # Half a cent up, like the screen's preview (lib/api/billing.ts).
+    return (Decimal(paid_cents) * CREDIT_SHARE / 100).quantize(Decimal("0.01"), ROUND_HALF_UP)
+
+
+def ai_amount(usd: Decimal | float) -> str:
+    """AI spend as the account sees it: credits on a multitenant install,
+    USD where the business pays its own provider."""
+    if get_settings().multitenant:
+        return f"{round(Decimal(str(usd)) * CREDITS_PER_AI_USD)}"
+    return f"{usd:.2f}"
 
 
 def _is_credits_order(data: dict[str, Any]) -> bool:
@@ -200,16 +232,15 @@ async def handle_webhook(
     session.add(event)
     await session.flush()
     data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-    outcome = "ignored"
+    applied = False
     try:
         async with session.begin_nested():
             if event_type.startswith("subscription."):
-                await _apply_subscription(session, data)
-                outcome = "applied"
-            elif event_type.startswith("order.") and await _apply_credit_order(
-                session, event_type, data
-            ):
-                outcome = "applied"
+                written_at = _parse_dt(payload.get("timestamp"))
+                applied = await _apply_subscription(session, data, written_at)
+            elif event_type.startswith("order."):
+                applied = await _apply_credit_order(session, event_type, data)
+        outcome = "applied" if applied else "ignored"
         event.processed_at = datetime.now(UTC)
         event.error = None
     except Exception as exc:
@@ -320,6 +351,20 @@ async def plan_allows_forecasts(session: AsyncSession, account_id: int) -> bool:
     return features is None or _text(features.get("forecasts")) in {"true", "1"}
 
 
+async def plan_allows_gmail_mcp(session: AsyncSession, account_id: int) -> bool:
+    """Gmail for the Agent (F24): a Pro/Max feature (``gmail_mcp: true`` in the
+    Polar product's metadata). Everything on a single-tenant install."""
+    features = await _plan_features(session, account_id)
+    return features is None or _text(features.get("gmail_mcp")) in {"true", "1"}
+
+
+async def plan_allows_writing_assist(session: AsyncSession, account_id: int) -> bool:
+    """AI help while writing (F17): a Max feature (``writing_assist: true`` in
+    the Polar product's metadata). Everything on a single-tenant install."""
+    features = await _plan_features(session, account_id)
+    return features is None or _text(features.get("writing_assist")) in {"true", "1"}
+
+
 async def plan_allows(session: AsyncSession, account_id: int) -> dict[str, Any]:
     """What the plan includes, for the panel to dim the rest (the API still
     refuses it): the inbox channels and publishing networks it allows (None:
@@ -337,7 +382,7 @@ async def plan_allows(session: AsyncSession, account_id: int) -> dict[str, Any]:
 
 async def plan_usage_cap(session: AsyncSession, account_id: int) -> Decimal | None:
     """The plan's monthly cap on AI spend, in USD, or None (also
-    for a value that isn't a positive number)."""
+    for a value that isn't a positive number). Lower during a free trial."""
     features = await _plan_features(session, account_id)
     cents = (features or {}).get("usage_cap_usd_cents")
     if isinstance(cents, bool) or not isinstance(cents, int | float | str):
@@ -348,7 +393,9 @@ async def plan_usage_cap(session: AsyncSession, account_id: int) -> Decimal | No
         return None
     if not value.is_finite() or value <= 0:
         return None
-    return (value / 100).quantize(Decimal("0.01"))
+    cap = (value / 100).quantize(Decimal("0.01"))
+    sub = await subscription_for(session, account_id)
+    return min(cap, TRIAL_CAP) if sub is not None and sub.status == "trialing" else cap
 
 
 # The knowledge base's caps (F19 paso 6): documents, megabytes and minutes
@@ -356,7 +403,7 @@ async def plan_usage_cap(session: AsyncSession, account_id: int) -> Decimal | No
 KNOWLEDGE_LIMIT_KEYS = ("knowledge_documents", "knowledge_mb", "knowledge_minutes")
 
 
-def _whole(value: Any) -> int | None:
+def whole_number(value: Any) -> int | None:
     """A cap typed in Polar's metadata: a whole number from 0 up, or None
     for anything else (no cap)."""
     if isinstance(value, bool) or not isinstance(value, int | float | str):
@@ -377,7 +424,7 @@ async def plan_knowledge_limits(session: AsyncSession, account_id: int) -> dict[
     the key missing in the Polar product); 0: not included."""
     features = await _plan_features(session, account_id)
     return {
-        key.removeprefix("knowledge_"): _whole(features.get(key)) if features is not None else None
+        key.removeprefix("knowledge_"): whole_number(features.get(key)) if features is not None else None
         for key in KNOWLEDGE_LIMIT_KEYS
     }
 
@@ -412,10 +459,14 @@ def present_subscription(sub: AccountSubscription | None) -> dict[str, Any]:
 
 
 __all__ = [
+    "CREDITS_PER_AI_USD",
     "CREDIT_MINIMUM_CENTS",
-    "CREDIT_TIERS",
+    "CREDIT_SHARE",
     "KNOWLEDGE_LIMIT_KEYS",
+    "NOTICE_LOCK",
     "PAST_DUE_GRACE",
+    "TRIAL_CAP",
+    "ai_amount",
     "credit_for",
     "credit_left_of",
     "credit_purchases",
@@ -426,10 +477,12 @@ __all__ = [
     "plan_allows_calls",
     "plan_allows_inbox_channel",
     "plan_allows_network",
+    "plan_allows_writing_assist",
     "plan_knowledge_limits",
     "plan_upgrade_required",
     "plan_usage_cap",
     "present_subscription",
     "subscription_for",
     "trial_used",
+    "whole_number",
 ]

@@ -13,6 +13,7 @@ import time
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
@@ -24,8 +25,11 @@ from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import clear_settings_overlay, get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.agents.service import invite_agent
+from app.domains.billing.extra_users import count_people, lower_all_extra_users
 from app.domains.billing.models import AccountSubscription, BillingEvent
 from app.domains.billing.polar import verify_signature
+from app.domains.users.models import User
 from app.main import app
 from app.mcp.service import MCPAuthError, create_token, resolve_token
 
@@ -190,6 +194,8 @@ async def test_plans_and_checkout(client, db_session):
     assert sent["products"] == ["prod_pro"]
     assert sent["external_customer_id"] == str(owner.account.id)
     assert sent["metadata"] == {"account_id": str(owner.account.id)}
+    # The people the plan includes, and Polar's page can't change them.
+    assert (sent["units"], sent["min_units"], sent["max_units"]) == (5, 5, 5)
     assert checkout.calls.last.request.headers["Authorization"] == "Bearer polar_oat_test"
 
 
@@ -354,6 +360,49 @@ async def test_basic_connects_only_metas_networks(multitenant, client, db_sessio
     assert await plan_allows_network(db_session, owner.account.id, "tiktok")
 
 
+async def test_a_network_outside_the_plan_stops_publishing(multitenant, client, db_session):
+    from datetime import UTC, datetime
+
+    from app.domains.publishing import autopost
+    from app.domains.publishing import service as publishing
+    from app.domains.publishing.models import PublishingAutopost, PublishingChannel
+
+    owner, headers = await _owner(db_session, "-down")
+    account_id = owner.account.id
+    await _with_plan(db_session, account_id, MAX)
+    channel = PublishingChannel(
+        account_id=account_id, network="x", name="X", external_id="1", credentials={"access_token": "t"}
+    )
+    db_session.add(channel)
+    await db_session.flush()
+    body = {"content": "Hola", "targets": [{"channel_id": channel.id}]}
+    publication = await publishing.create_publication(
+        db_session,
+        account_id=account_id,
+        payload={**body, "scheduled_for": datetime.now(UTC) + timedelta(seconds=1)},
+    )
+    await _with_plan(db_session, account_id, BASIC)
+
+    new = await client.post(f"/api/v1/accounts/{account_id}/publications", headers=headers, json=body)
+    assert new.status_code == 403
+    assert new.json()["code"] == "plan_upgrade_required"
+
+    publication.scheduled_for = datetime.now(UTC) - timedelta(minutes=1)
+    db_session.add(publication)
+    await db_session.flush()
+    assert await publishing.start_publishing(db_session, publication_id=publication.id)
+    await db_session.refresh(publication)
+    await publishing.publish_pending_targets(db_session, publication_id=publication.id)
+    (target,) = (
+        await publishing.targets_by_publication(db_session, publication_ids=[publication.id])
+    )[publication.id]
+    assert (target.state, target.error_code) == ("failed", "plan_upgrade_required")
+
+    row = PublishingAutopost(account_id=account_id, name="Blog", feed_url="https://blog.example.com")
+    entry = autopost.FeedItem(key="a", title="Hola", link=None, image_url=None, published_at=None)
+    assert await autopost._targets_for(db_session, row, entry) == []
+
+
 async def test_whatsapp_calls_need_a_plan_with_them(multitenant, client, db_session):
     owner, headers = await _owner(db_session, "-calls")
     await _with_plan(db_session, owner.account.id, BASIC)
@@ -436,15 +485,52 @@ async def test_the_plan_cap_is_ai_only_and_credit_extends_it(multitenant, client
     assert await limit_reached(db_session, account_id, "ai")
 
 
-def test_credit_tiers():
+async def test_a_free_trial_includes_less_ai(multitenant, client, db_session):
+    from app.domains.billing.service import plan_usage_cap
+
+    owner, _ = await _owner(db_session, "-trialcap")
+    account_id = owner.account.id
+    await _with_plan(db_session, account_id, BASIC)
+    assert await plan_usage_cap(db_session, account_id) == Decimal("5.00")
+    await _set_status(db_session, account_id, "trialing")
+    assert await plan_usage_cap(db_session, account_id) == Decimal("1.00")
+    # A plan with less than that keeps its own cap.
+    await _with_plan(db_session, account_id, {**BASIC, "usage_cap_usd_cents": 50})
+    await _set_status(db_session, account_id, "trialing")
+    assert await plan_usage_cap(db_session, account_id) == Decimal("0.50")
+
+
+async def test_the_ai_money_left_adds_plan_and_credit_under_the_admins_cap(
+    multitenant, client, db_session
+):
+    from datetime import UTC, datetime, timedelta
+
+    from app.domains.calls.voice import affordable
+    from app.domains.usage.limits import ai_money_left, set_limit
+
+    owner, _ = await _owner(db_session, "-left")
+    account_id = owner.account.id
+    await _with_plan(db_session, account_id, BASIC)  # USD 5 of AI
+    await _credit(client, account_id, "ord_left", 2000, datetime.now(UTC) - timedelta(minutes=5))
+    await _spend_ai(db_session, account_id, "2", "ai-left-1")
+    assert await ai_money_left(db_session, account_id) == Decimal("13")  # 3 + 10
+    await set_limit(db_session, account_id, "ai", 6)
+    assert await ai_money_left(db_session, account_id) == Decimal("4")
+    assert await affordable(db_session, account_id)
+    await _spend_ai(db_session, account_id, "3.98", "ai-left-2")  # not even a minute left
+    assert not await affordable(db_session, account_id)
+    await _spend_ai(db_session, account_id, "3", "ai-left-3")
+    assert await ai_money_left(db_session, account_id) == 0
+
+
+def test_credit_is_half_of_what_was_paid():
     from app.domains.billing.service import credit_for
 
     assert credit_for(499) == 0
     assert credit_for(500) == Decimal("2.50")
     assert credit_for(4900) == Decimal("24.50")
-    assert credit_for(5000) == Decimal("32.50")
-    assert credit_for(10_000) == Decimal("75.00")
-    assert credit_for(20_000) == Decimal("150.00")
+    assert credit_for(5000) == Decimal("25.00")
+    assert credit_for(20_000) == Decimal("100.00")
     assert credit_for(501) == Decimal("2.51")  # 2.505: half a cent up, like the screen
 
 
@@ -588,7 +674,7 @@ async def test_the_plan_cap_tells_the_admins_at_80_and_100(multitenant, client, 
     assert note is not None and note.user_id == owner.user.id
     assert note.primary_actor_type == "AccountSubscription"
     assert note.meta["level"] == 80 and note.meta["source"] == "plan"
-    assert "4.50 / 5.00" in note.meta["title"]
+    assert "9000 / 10000" in note.meta["title"]  # credits
     # Once per level and month.
     assert await notify_limits(db_session) == []
 
@@ -598,7 +684,7 @@ async def test_the_plan_cap_tells_the_admins_at_80_and_100(multitenant, client, 
     assert note is not None and note.meta["level"] == 100
     # The mail says credit keeps the AI going, and leads to Facturación.
     mail = build_notification_email(notification=note, user=owner.user, conversation=None)
-    body = mail.get_content()
+    body = mail.get_body(("plain",)).get_content()
     assert "/settings/billing" in body
     assert "credit" in body.lower() or "crédito" in body.lower()
     assert await notify_limits(db_session) == []
@@ -649,7 +735,7 @@ async def test_the_admins_hear_when_the_ai_credit_runs_low_and_out(multitenant, 
     await _spend_ai(db_session, account_id, "3", "ai-low-2")  # used up
     notes = [n for n in await alerts() if n.meta["source"] == "credit"]
     assert sources(notes) == [("credit", 100)]
-    assert "0.00 USD" in notes[0].meta["title"]
+    assert notes[0].meta["title"].endswith(": 0")
 
 
 async def test_an_unusual_day_of_ai_spend_is_reported_once(multitenant, client, db_session):
@@ -676,7 +762,7 @@ async def test_an_unusual_day_of_ai_spend_is_reported_once(multitenant, client, 
     [spike] = await notify_limits(db_session)
     note = await db_session.get(Notification, spike)
     assert note is not None and note.meta["source"] == "spike"
-    assert "2.50 USD" in note.meta["title"]
+    assert "5000 créditos" in note.meta["title"]
     await _spend_ai(db_session, account_id, "5", "ai-spike-3")
     assert await notify_limits(db_session) == []  # once a day
 
@@ -779,6 +865,36 @@ async def test_a_renewal_moves_the_period_forward(multitenant, client, db_sessio
     assert status["current_period_end"] == 1798761600  # 2027-01-01
 
 
+async def test_a_late_notice_does_not_undo_a_newer_one(multitenant, client, db_session):
+    owner, headers = await _owner(db_session, "-late")
+    account_id = owner.account.id
+
+    async def status_after(status: str, written_at: str, webhook_id: str) -> str:
+        event = _sub_event(account_id, "subscription.updated", status)
+        await _post(client, {**event, "timestamp": f"2026-12-01T{written_at}:00Z"}, webhook_id)
+        return (await client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()["status"]
+
+    assert await status_after("active", "10:05", "wh_late1") == "active"
+    assert await status_after("past_due", "10:00", "wh_late2") == "active"
+    late = (await db_session.exec(select(BillingEvent).where(BillingEvent.webhook_id == "wh_late2"))).one()
+    assert late.processed_at is not None and late.error is None
+    assert await status_after("canceled", "10:10", "wh_late3") == "canceled"
+
+
+async def test_the_end_of_a_former_subscription_keeps_the_new_one(multitenant, client, db_session):
+    owner, headers = await _owner(db_session, "-former")
+    account_id = owner.account.id
+
+    async def has_access_after(kind: str, status: str, sub_id: str, webhook_id: str) -> bool:
+        await _post(client, _sub_event(account_id, kind, status, id=sub_id), webhook_id)
+        return (await client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()["has_access"]
+
+    assert await has_access_after("subscription.active", "active", "sub_former", "wh_f1")
+    assert await has_access_after("subscription.active", "active", "sub_new", "wh_f2")
+    assert await has_access_after("subscription.revoked", "canceled", "sub_former", "wh_f3")
+    assert not await has_access_after("subscription.revoked", "canceled", "sub_new", "wh_f4")
+
+
 async def test_a_failed_renewal_keeps_the_account_open_seven_days(multitenant, client, db_session):
     from datetime import UTC, datetime, timedelta
 
@@ -865,3 +981,139 @@ async def test_an_account_owing_a_renewal_updates_the_card_not_a_new_plan(
         resp = await client.post(f"{base}/checkout", json={"product_id": "prod_basic"}, headers=headers)
         assert resp.status_code == 200
         assert json.loads(checkout.calls.last.request.content)["allow_trial"] is False
+
+
+# --- People past the ones the plan includes ----------------------------------
+
+SUBSCRIPTION = f"{SANDBOX}/subscriptions/sub_team"
+
+
+@pytest.fixture
+async def team_client(multitenant, client, db_session) -> AsyncIterator[AsyncClient]:
+    """As in production, a request that fails leaves nothing behind."""
+
+    async def _override() -> AsyncIterator:
+        async with db_session.begin_nested():
+            yield db_session
+
+    app.dependency_overrides[get_session] = _override
+    with patch("app.core.mail.aiosmtplib.send", new_callable=AsyncMock) as client.mail:
+        yield client
+
+
+async def _team(db_session, suffix: str, people: int, **subscription) -> tuple[int, dict]:
+    """An account with that many people, and then its subscription."""
+    owner, headers = await _owner(db_session, suffix)
+    for n in range(people - 1):
+        await invite_agent(
+            db_session,
+            account=owner.account,
+            inviter=owner.user,
+            email=f"persona{n}{suffix}@billing.example.com",
+            name=f"Persona {n}",
+        )
+    fields = {
+        "provider": "polar",
+        "external_subscription_id": "sub_team",
+        "status": "active",
+        "plan_features": {"included_users": 5},
+        **subscription,
+    }
+    db_session.add(AccountSubscription(account_id=owner.account.id, **fields))
+    await db_session.flush()
+    return owner.account.id, headers
+
+
+NEW_PERSON = {"agent": {"email": "una-mas@billing.example.com", "name": "Una más"}}
+
+
+async def test_one_more_than_the_plan_includes_asks_and_then_charges(team_client, db_session):
+    account_id, headers = await _team(db_session, "-extra", 5)
+    agents = f"/api/v1/accounts/{account_id}/agents"
+    team_client.mail.reset_mock()
+    with respx.mock(assert_all_called=False) as mock:
+        change = mock.patch(SUBSCRIPTION).mock(return_value=httpx.Response(200, json={"units": 6}))
+        asked = await team_client.post(agents, json=NEW_PERSON, headers=headers)
+        assert asked.status_code == 409
+        assert asked.json() | {"message": ""} == {
+            "message": "", "code": "extra_user_price", "included": 5, "people": 6, "extra_price": 10.0,
+        }
+        assert await count_people(db_session, account_id) == 5
+        assert not change.called and not team_client.mail.called
+
+        invited = await team_client.post(agents, json={**NEW_PERSON, "accept_extra_user": True}, headers=headers)
+        assert invited.status_code == 200, invited.text
+        assert json.loads(change.calls.last.request.content) == {"units": 6, "proration_behavior": "prorate"}
+    assert team_client.mail.called
+    status = (await team_client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()
+    assert status["users"] == {"count": 6, "included": 5, "extra_price": 10.0}
+
+
+async def test_nobody_comes_in_when_polar_does_not_take_the_extra_user(team_client, db_session):
+    account_id, headers = await _team(db_session, "-refused", 5)
+    team_client.mail.reset_mock()
+    with respx.mock:
+        respx.patch(SUBSCRIPTION).mock(return_value=httpx.Response(403, json={"detail": "Already canceled"}))
+        resp = await team_client.post(
+            f"/api/v1/accounts/{account_id}/agents", json={**NEW_PERSON, "accept_extra_user": True}, headers=headers
+        )
+    assert (resp.status_code, resp.json()["code"]) == (422, "extra_user_failed")
+    assert await count_people(db_session, account_id) == 5
+    assert not team_client.mail.called
+
+
+async def test_who_leaves_is_not_charged_from_the_next_invoice(team_client, db_session):
+    account_id, headers = await _team(db_session, "-leaves", 7)
+    people = [
+        a["id"]
+        for a in (await team_client.get(f"/api/v1/accounts/{account_id}/agents", headers=headers)).json()
+        if a["email"].startswith("persona")
+    ]
+    with respx.mock(assert_all_called=False) as mock:
+        now = mock.get(SUBSCRIPTION).mock(return_value=httpx.Response(200, json={"units": 7, "pending_update": None}))
+        change = mock.patch(SUBSCRIPTION).mock(return_value=httpx.Response(200, json={"units": 7}))
+        gone = await team_client.delete(f"/api/v1/accounts/{account_id}/agents/{people[0]}", headers=headers)
+        assert gone.status_code == 200
+        assert json.loads(change.calls.last.request.content) == {"units": 6, "proration_behavior": "next_period"}
+
+        # With Polar down the person leaves all the same, and the daily task tells it.
+        now.mock(return_value=httpx.Response(503))
+        gone = await team_client.delete(f"/api/v1/accounts/{account_id}/agents/{people[1]}", headers=headers)
+        assert gone.status_code == 200
+        assert await count_people(db_session, account_id) == 5
+        assert change.call_count == 1
+        now.mock(return_value=httpx.Response(200, json={"units": 7, "pending_update": {"units": 6}}))
+        await lower_all_extra_users(db_session)
+        assert json.loads(change.calls.last.request.content) == {"units": 5, "proration_behavior": "next_period"}
+
+        # Told already, or fewer than the plan includes: nothing to change.
+        now.mock(return_value=httpx.Response(200, json={"units": 7, "pending_update": {"units": 5}}))
+        await team_client.delete(f"/api/v1/accounts/{account_id}/agents/{people[2]}", headers=headers)
+        assert change.call_count == 2
+
+
+async def test_a_plan_given_by_hand_has_no_limit(team_client, db_session):
+    account_id, headers = await _team(db_session, "-manual", 5, provider="manual", external_subscription_id=None)
+    resp = await team_client.post(f"/api/v1/accounts/{account_id}/agents", json=NEW_PERSON, headers=headers)
+    assert resp.status_code == 200, resp.text
+    status = (await team_client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()
+    assert "users" not in status
+
+
+async def test_paying_again_is_for_the_whole_team_but_who_comes_to_help(team_client, db_session):
+    account_id, headers = await _team(db_session, "-again", 8, status="canceled")
+    helper = (
+        await db_session.exec(select(User).where(User.email == "persona0-again@billing.example.com"))
+    ).one()
+    helper.type = "SuperAdmin"
+    db_session.add(helper)
+    await db_session.flush()
+    with respx.mock:
+        checkout = respx.post(f"{SANDBOX}/checkouts/").mock(
+            return_value=httpx.Response(201, json={"url": "https://sandbox.polar.sh/checkout/team"})
+        )
+        await team_client.post(
+            f"/api/v1/accounts/{account_id}/billing/checkout", json={"product_id": "prod_pro"}, headers=headers
+        )
+    sent = json.loads(checkout.calls.last.request.content)
+    assert (sent["units"], sent["min_units"], sent["max_units"]) == (7, 7, 7)

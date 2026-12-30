@@ -115,6 +115,11 @@ SHEETS: tuple[Sheet, ...] = (
     # Where Meta keeps each form (its Flow ids) is plumbing, not the form.
     Sheet("conversations/forms.csv", "whatsapp_forms", drop=("meta_flows",)),
     Sheet("conversations/form_responses.csv", "whatsapp_form_responses"),
+    # The flows (F25), what each version said and who went through them.
+    Sheet("conversations/flows.csv", "flows"),
+    Sheet("conversations/flow_versions.csv", "flow_versions"),
+    Sheet("conversations/flow_runs.csv", "flow_runs"),
+    Sheet("conversations/flow_steps.csv", "flow_steps"),
     Sheet("conversations/attachments.csv", "attachments", file="external_url"),
     Sheet("conversations/csat_survey_responses.csv", "csat_survey_responses"),
     Sheet("conversations/conversation_closings.csv", "conversation_closings"),
@@ -194,6 +199,7 @@ NOT_EXPORTED: dict[str, str] = {
     "channel_web_widgets": CREDENTIALS,
     "channel_whatsapp": CREDENTIALS,
     "conversion_datasets": CREDENTIALS,
+    "gmail_mcp_links": CREDENTIALS,
     "google_calendar_links": CREDENTIALS,
     "integrations_hooks": CREDENTIALS,
     "mcp_tokens": CREDENTIALS,
@@ -244,6 +250,8 @@ NOT_EXPORTED: dict[str, str] = {
     "conversation_priority_owners": OPERATIONAL,
     "conversion_events": OPERATIONAL,
     "data_exports": OPERATIONAL,
+    # What it sent is in the messages.
+    "instagram_comment_sends": OPERATIONAL,
     "instagram_post_containers": OPERATIONAL,
     "publishing_plug_runs": OPERATIONAL,
     "webhook_dead_letters": OPERATIONAL,

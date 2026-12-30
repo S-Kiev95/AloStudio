@@ -20,6 +20,7 @@ account. Delete with the dashboard DELETE endpoint or IG_SMOKE_CLEANUP=1.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import sys
 from pathlib import Path
@@ -30,10 +31,8 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 # Windows consoles default to cp1252 — force UTF-8 so status glyphs print.
-try:
+with contextlib.suppress(Exception):
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-except Exception:  # noqa: BLE001
-    pass
 
 from dotenv import dotenv_values
 

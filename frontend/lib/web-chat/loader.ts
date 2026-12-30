@@ -8,6 +8,8 @@ export type LoaderConfig = {
   title: string;
   color: string;
   ink: string;
+  /** The button as AloStudio's sign: a lit bubble and ring on the night. */
+  neon: boolean;
   side: "right" | "left";
   text: string;
   locale: Locale | "auto";
@@ -130,6 +132,18 @@ export function chatLoader(cfg: LoaderConfig): void {
       font: 700 12px/22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; text-align: center;
     }
     .badge[hidden] { display: none; }
+    .neon .button {
+      border: 2px solid #4f7dff; background: #070b1c; color: #dbe4ff;
+      box-shadow: 0 0 12px rgb(61 107 255 / .6), inset 0 0 12px rgb(61 107 255 / .4), 0 8px 24px rgb(0 0 0 / .28);
+    }
+    .neon svg { filter: drop-shadow(0 0 1.5px #3d6bff) drop-shadow(0 0 5px #3d6bff); }
+    .neon .badge { top: -6px; ${cfg.side}: -6px; }
+    @media (hover: hover) {
+      .neon .button:hover {
+        border-color: #7d9dff;
+        box-shadow: 0 0 20px rgb(61 107 255 / .8), inset 0 0 14px rgb(61 107 255 / .5), 0 12px 30px rgb(0 0 0 / .32);
+      }
+    }
     .panel {
       bottom: 96px; width: 400px; height: min(680px, 100vh - 116px); max-width: calc(100vw - 40px);
       overflow: hidden; border-radius: 18px; background: #fff;
@@ -199,7 +213,7 @@ export function chatLoader(cfg: LoaderConfig): void {
     } catch {
       make("style", "", shadow).textContent = CSS;
     }
-    const root = make("div", `root ${cfg.theme}`, shadow);
+    const root = make("div", `root ${cfg.theme}${cfg.neon ? " neon" : ""}`, shadow);
     root.style.setProperty("--color", cfg.color);
     root.style.setProperty("--ink", cfg.ink);
 

@@ -30,6 +30,7 @@ import { FeatureIndex } from "@/components/public/feature-index";
 import { NetworkRelay } from "@/components/public/network-relay";
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
+import { PublicPage } from "@/components/public/public-page";
 import { VoiceAgentSection } from "@/components/public/voice-agent-section";
 import { buttonVariants } from "@/components/ui/button";
 import { getAuthTokens } from "@/lib/auth/session";
@@ -123,7 +124,7 @@ export default async function Home() {
   }));
 
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <PublicPage>
       <PublicHeader
         active="home"
         locale={locale}
@@ -140,7 +141,8 @@ export default async function Home() {
             <h1 id="hero-title" className="text-center leading-none">
               <NeonWordmark
                 as="span"
-                className="text-[72px] sm:text-[104px] lg:text-[136px]"
+                // At 72px it needs 347px: narrower phones cut its last letter.
+                className="text-[min(72px,20vw)] sm:text-[104px] lg:text-[136px]"
               />
             </h1>
 
@@ -235,7 +237,7 @@ export default async function Home() {
           className="scroll-mt-24 border-t border-glass bg-surface/35 py-20 sm:py-24"
         >
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
+            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
               <div className="max-w-2xl">
                 <h2 id="funciones-title" className={SECTION_TITLE}>
                   {text.features.title}
@@ -244,7 +246,11 @@ export default async function Home() {
                   {text.features.text}
                 </p>
               </div>
-              <NetworkRelay text={text.carousel} className="mx-auto max-w-lg" />
+              <NetworkRelay
+                text={text.relay}
+                networks={text.carousel}
+                className="mx-auto w-full max-w-2xl"
+              />
             </div>
 
             <div className="mt-12 lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
@@ -609,6 +615,6 @@ export default async function Home() {
       </main>
 
       <PublicFooter locale={locale} urlLocale={urlLocale} text={text.chrome} />
-    </div>
+    </PublicPage>
   );
 }

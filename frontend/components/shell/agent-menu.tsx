@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, UserCircle2 } from "lucide-react";
+import { Compass, LogOut, UserCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -12,9 +12,12 @@ import { cn } from "@/lib/utils";
 export function AgentMenu({
   name,
   email,
+  onTour,
 }: {
   name: string;
   email: string;
+  /** Shows the tour of the app again. */
+  onTour: () => void;
 }) {
   const router = useRouter();
   const t = useT();
@@ -81,10 +84,22 @@ export function AgentMenu({
         </div>
         <button
           type="button"
+          onClick={() => {
+            detailsRef.current?.removeAttribute("open");
+            onTour();
+          }}
+          role="menuitem"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm max-sm:py-3 text-fg transition-colors hover:bg-hover-glass"
+        >
+          <Compass className="h-4 w-4 text-fg-muted" aria-hidden />
+          {t("tour.open")}
+        </button>
+        <button
+          type="button"
           onClick={onLogout}
           disabled={loading}
           role="menuitem"
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-danger transition-colors hover:bg-hover-glass disabled:opacity-50"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm max-sm:py-3 text-danger transition-colors hover:bg-hover-glass disabled:opacity-50"
         >
           <LogOut className="h-4 w-4" aria-hidden />
           {t("shell.logout")}

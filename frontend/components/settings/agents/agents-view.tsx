@@ -3,6 +3,7 @@
 import { Mail, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { formatMoney } from "@/components/crm/money";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,17 +18,22 @@ import {
 } from "@/lib/api/account";
 import {
   type AgentRole,
+  type ExtraUserPrice,
+  extraUserPrice,
   ROLE_LABEL,
   useInviteAgent,
   useRemoveAgent,
   useUpdateAgent,
 } from "@/lib/api/agents-admin";
-import { useT } from "@/lib/i18n/provider";
+import { INTL_TAGS } from "@/lib/i18n/config";
+import { useLocale, useT } from "@/lib/i18n/provider";
 import { rich } from "@/lib/i18n/rich";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export function AgentsView({ accountId }: { accountId: string }) {
   const t = useT();
+  const locale = useLocale();
+  const confirm = useConfirm();
   const { data, isLoading, isError } = useAgents(accountId);
   const invite = useInviteAgent(accountId);
 
@@ -38,7 +44,21 @@ export function AgentsView({ accountId }: { accountId: string }) {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [lastInvited, setLastInvited] = useState<string | null>(null);
 
-  async function submitInvite() {
+  function acceptsExtraUser({ included, people, extra_price }: ExtraUserPrice) {
+    const extra = people - included;
+    return confirm({
+      title: t("settingsAgents.extraUserTitle", { included }),
+      message: t("settingsAgents.extraUserConfirm", {
+        people,
+        extra,
+        total: formatMoney(extra * extra_price, "USD", INTL_TAGS[locale]),
+      }),
+      confirmLabel: t("settingsAgents.extraUserAccept"),
+      destructive: false,
+    });
+  }
+
+  async function submitInvite(accept_extra_user?: boolean) {
     setInviteError(null);
     setLastInvited(null);
     if (!email.trim() || !name.trim()) {
@@ -49,6 +69,7 @@ export function AgentsView({ accountId }: { accountId: string }) {
         email: email.trim().toLowerCase(),
         name: name.trim(),
         role,
+        accept_extra_user,
       });
       setLastInvited(email.trim().toLowerCase());
       setEmail("");
@@ -56,6 +77,11 @@ export function AgentsView({ accountId }: { accountId: string }) {
       setRole("agent");
       setShowInvite(false);
     } catch (e) {
+      const price = extraUserPrice(e);
+      if (price) {
+        if (await acceptsExtraUser(price)) await submitInvite(true);
+        return;
+      }
       setInviteError(
         (e as { message?: string })?.message ??
           t("settingsAgents.inviteFailed"),
@@ -134,7 +160,7 @@ export function AgentsView({ accountId }: { accountId: string }) {
                 {t("settingsAgents.inviteNote")}
               </p>
               <div className="flex gap-2">
-                <Button onClick={submitInvite} loading={invite.isPending}>
+                <Button onClick={() => void submitInvite()} loading={invite.isPending}>
                   {t("settingsAgents.sendInvite")}
                 </Button>
                 <Button
@@ -222,9 +248,9 @@ function AgentRow({
   }
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-hover-glass">
+    <li className="flex flex-wrap items-center justify-end gap-3 px-4 py-3 transition-colors hover:bg-hover-glass">
       <Avatar name={agent.name || agent.email || "?"} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-48">
         <p className="truncate text-sm font-medium text-fg">
           {agent.name}
           {agent.confirmed === false ? (
@@ -235,8 +261,8 @@ function AgentRow({
         </p>
         {agent.email ? (
           <p className="flex items-center gap-1 text-xs text-fg-muted">
-            <Mail className="h-3 w-3" aria-hidden />
-            {agent.email}
+            <Mail className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">{agent.email}</span>
           </p>
         ) : null}
         {error ? (

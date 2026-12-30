@@ -24,7 +24,9 @@ import asyncio
 import contextvars
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -87,6 +89,33 @@ def reset_mcp_context(token: contextvars.Token) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Dates without an offset
+# ---------------------------------------------------------------------------
+# The tools' date arguments.
+DATE_ARGUMENTS = frozenset(
+    {"scheduled_for", "scheduled_at", "from", "to", "starts_at", "ends_at", "due_at"}
+)
+
+
+def localize_dates(arguments: dict[str, Any], zone_name: str | None) -> dict[str, Any]:
+    """A date argument without an offset means the local time of whoever
+    asked; the service would read it as UTC and post hours off."""
+    zone = ZoneInfo(zone_name or "UTC")
+    localized = dict(arguments)
+    for key in DATE_ARGUMENTS:
+        raw = localized.get(key)
+        if not isinstance(raw, str):
+            continue
+        try:
+            parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if parsed.tzinfo is None:
+            localized[key] = parsed.replace(tzinfo=zone).isoformat()
+    return localized
+
+
+# ---------------------------------------------------------------------------
 # Pooled session helper — keyed by (event_loop_id, database_url) so production
 # workers reuse one connection pool across all /mcp calls while per-test
 # asyncio loops in pytest never collide across closed loops.
@@ -144,12 +173,14 @@ async def open_mcp_session():
 
 
 __all__ = [
+    "DATE_ARGUMENTS",
     "AuthKind",
     "MCPContext",
     "Scope",
     "bind_mcp_context",
     "current_mcp_context",
     "dispose_mcp_engines",
+    "localize_dates",
     "open_mcp_session",
     "reset_mcp_context",
 ]

@@ -155,10 +155,7 @@ async def start(
         CONVERSATION_STATUS_SNOOZED,
     ):
         raise _refusal(409, "with_a_person")
-    from app.domains.usage.limits import limit_reached
-    from app.domains.usage.models import KIND_AI
-
-    if await limit_reached(session, inbox.account_id, KIND_AI):
+    if not await voice.affordable(session, inbox.account_id):
         raise _refusal(409, "voice_off")
     assert contact.id is not None and inbox.id is not None
     # One at a time per person: two at once would each count the same minutes.

@@ -55,6 +55,7 @@ export const calls = {
     no_hours: "La bandeja no tiene horario de atención cargado.",
     missed_text: "El mensaje puede tener hasta 1.024 caracteres.",
     ai_unavailable: "El agente de voz no está configurado en esta instalación.",
+    voice_unavailable: "El audio no llegó a conectarse con este navegador. La llamada vuelve a sonar para el equipo.",
     ai_mode: "Elegí quién atiende las llamadas.",
     ai_greeting: "El saludo puede tener hasta 500 caracteres.",
     ai_instructions: "Las indicaciones pueden tener hasta 4.000 caracteres.",

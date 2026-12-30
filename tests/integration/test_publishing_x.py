@@ -14,6 +14,7 @@ import httpx
 import pytest
 import respx
 from httpx import ASGITransport, AsyncClient
+from sqlmodel import update
 
 from app.core.config import get_settings
 from app.core.db import get_session
@@ -114,7 +115,7 @@ def test_counts_like_x():
 
 @respx.mock
 async def test_connect_through_the_callback(client, db_session, x_config):
-    owner, _h = await _seed(db_session, "-xc")
+    owner, h = await _seed(db_session, "-xc")
     url = connections.start_connection(owner.account.id, "x")
     assert url.startswith("https://x.com/i/oauth2/authorize?")
     query = parse_qs(urlparse(url).query)
@@ -135,6 +136,7 @@ async def test_connect_through_the_callback(client, db_session, x_config):
     r = await client.get(
         "/api/v1/publishing/oauth/callback",
         params={"code": "CODE", "state": query["state"][0]},
+        headers=h,
     )
     assert r.status_code == 303, r.text
     assert "connected=x" in r.headers["location"]
@@ -235,6 +237,56 @@ async def test_renews_the_access_token_before_publishing(db_session, x_config):
     assert route.calls[0].request.headers["authorization"] == "Bearer NEW"
     stored = await db_session.get(PublishingChannel, channel.id)
     assert stored.credentials["refresh_token"] == "NEWR"
+
+
+@respx.mock
+async def test_uses_the_token_another_post_just_renewed(db_session, x_config):
+    owner, _h = await _seed(db_session, "-xt")
+    channel = await _x(db_session, owner.account, expires_in=timedelta(minutes=-1))
+    publication, target = await _target(db_session, owner.account, channel)
+    renewed = {
+        "access_token": "NEW",
+        "refresh_token": "NEWR",
+        "access_expires_at": (datetime.now(UTC) + timedelta(hours=2)).isoformat(),
+    }
+    await db_session.exec(
+        update(PublishingChannel)
+        .where(PublishingChannel.id == channel.id)
+        .values(credentials=renewed)
+        .execution_options(synchronize_session=False)
+    )
+    # Asking X again with the old refresh token would lose the account.
+    token = respx.post(TOKEN_URL).mock(return_value=httpx.Response(400, json={}))
+    route = respx.post(TWEETS).mock(
+        return_value=httpx.Response(201, json={"data": {"id": "4", "text": ""}})
+    )
+
+    result = await XAdapter().publish(db_session, publication, target)
+
+    assert result.ok, result.error_message
+    assert route.calls[0].request.headers["authorization"] == "Bearer NEW"
+    assert not token.called
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("cut", "retryable"),
+    [
+        (httpx.ReadError, False),
+        (httpx.RemoteProtocolError, False),
+        (httpx.ReadTimeout, False),
+        (httpx.ConnectError, True),
+    ],
+)
+async def test_a_cut_is_retried_only_when_nothing_was_sent(db_session, cut, retryable):
+    owner, _h = await _seed(db_session, f"-xc{cut.__name__}")
+    channel = await _x(db_session, owner.account)
+    respx.post(TWEETS).mock(side_effect=cut("cut"))
+    publication, target = await _target(db_session, owner.account, channel)
+
+    result = await XAdapter().publish(db_session, publication, target)
+
+    assert not result.ok and result.retryable is retryable
 
 
 @respx.mock

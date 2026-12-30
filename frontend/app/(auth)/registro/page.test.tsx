@@ -48,7 +48,7 @@ function renderRegistro() {
   );
 }
 
-function fillAndSubmit() {
+function fillAndSubmit(repeated = "secreto123") {
   fireEvent.change(screen.getByLabelText(/Nombre de la empresa/i), {
     target: { value: "Tienda Sur" },
   });
@@ -58,8 +58,11 @@ function fillAndSubmit() {
   fireEvent.change(screen.getByLabelText(/Email/i), {
     target: { value: "ana@tiendasur.test" },
   });
-  fireEvent.change(screen.getByLabelText(/Contraseña/i, { selector: "input" }), {
+  fireEvent.change(screen.getByLabelText(/^Contraseña/, { selector: "input" }), {
     target: { value: "secreto123" },
+  });
+  fireEvent.change(screen.getByLabelText(/^Repetir contraseña/, { selector: "input" }), {
+    target: { value: repeated },
   });
   fireEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
 }
@@ -88,6 +91,16 @@ describe("RegistroPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reenviar correo" }));
     await waitFor(() => expect(resentTo).toBe("ana@tiendasur.test"));
+    expect(await screen.findByText(/Te volvimos a mandar el correo/)).toBeInTheDocument();
+
+    server.use(
+      http.post("*/api/auth/resend-confirmation", () =>
+        HttpResponse.json({ code: "too_many_requests" }, { status: 429 }),
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Reenviar correo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Se pidió demasiadas veces");
+    expect(screen.queryByText(/Te volvimos a mandar el correo/)).toBeNull();
   });
 
   it("redirige a la cuenta cuando el backend devuelve sesión (instalación dedicada)", async () => {
@@ -133,6 +146,41 @@ describe("RegistroPage", () => {
         "Demasiados registros seguidos. Probá más tarde.",
       ),
     );
+  });
+
+  it("no crea la cuenta si las dos contraseñas no coinciden", async () => {
+    const asked = vi.fn();
+    server.use(http.post("*/api/auth/signup", () => (asked(), HttpResponse.json({}))));
+    renderRegistro();
+    fillAndSubmit("secreto124");
+    expect(await screen.findByText("Las contraseñas no coinciden")).toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("muestra el plan elegido en la landing y lo manda con el registro", async () => {
+    const sent: Array<Record<string, unknown>> = [];
+    server.use(
+      http.get("*/api/v1/billing/plans/public", () =>
+        HttpResponse.json({
+          plans: [{ slug: "pro", name: "Pro", price_usd_cents: 6000, trial_days: 30 }],
+        }),
+      ),
+      http.post("*/api/auth/signup", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ email: "ana@tiendasur.test" });
+      }),
+      http.post("*/api/auth/resend-confirmation", async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    window.history.replaceState(null, "", "/registro?plan=pro");
+    renderRegistro();
+    expect(await screen.findByText(/USD 60 por mes/)).toHaveTextContent("30 días de prueba gratis");
+    fillAndSubmit();
+    fireEvent.click(await screen.findByRole("button", { name: "Reenviar correo" }));
+    await waitFor(() => expect(sent.map((s) => s.plan)).toEqual(["pro", "pro"]));
+    expect(sent[0]).not.toHaveProperty("passwordConfirmation");
   });
 
   it("avisa cuando el registro está cerrado en la instalación", async () => {

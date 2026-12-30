@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,9 @@ export function SubscriptionGate({
   const pathname = usePathname() ?? "";
   const installation = usePublicInstallation();
   const multitenant = Boolean(installation.data?.multitenant);
-  const status = useBillingStatus(accountId, { enabled: multitenant });
+  // Back from paying: Polar's webhook may land a few seconds later.
+  const paid = Boolean(useSearchParams()?.get("checkout_id"));
+  const status = useBillingStatus(accountId, { enabled: multitenant, untilPaid: paid });
 
   const open = ["billing", "data_export"].map((s) => `/accounts/${accountId}/settings/${s}`);
   if (open.some((href) => pathname === href || pathname.startsWith(`${href}/`))) {
@@ -52,7 +54,26 @@ export function SubscriptionGate({
     );
   }
   if (status.data.status === "past_due") return <PastDueBlocked accountId={accountId} />;
+  if (paid) return <Confirming accountId={accountId} />;
   return <ChoosePlan accountId={accountId} />;
+}
+
+/** Not the plans again: choosing one now would charge a second time. */
+function Confirming({ accountId }: { accountId: string }) {
+  const t = useT();
+  return (
+    <div className="mx-auto max-w-xl space-y-2">
+      <p role="status" className="text-fg">
+        {t("billing.confirming")}
+      </p>
+      <Link
+        href={`/accounts/${accountId}/settings/billing`}
+        className="text-sm text-lit underline-offset-2 hover:underline"
+      >
+        {t("billing.title")}
+      </Link>
+    </div>
+  );
 }
 
 /** A renewal charge failed: the account stays open for a few days while
@@ -126,17 +147,27 @@ function PastDueBlocked({ accountId }: { accountId: string }) {
 function ChoosePlan({ accountId }: { accountId: string }) {
   const t = useT();
   const isAdmin = useIsAccountAdmin(accountId);
+  const params = useSearchParams();
+  // Until its payment opens, or can't: then the plans, to choose here.
+  const [wanted, setWanted] = useState(() => params?.get("plan") ?? null);
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <div className="space-y-1">
+      {wanted ? (
+        <p role="status" className="text-fg">
+          {t("billing.choose.going")}
+        </p>
+      ) : null}
+      <div className={wanted ? "hidden" : "space-y-1"}>
         <h2 className="text-xl font-medium text-fg">{t("billing.choose.title")}</h2>
         <p className="text-sm text-fg-muted">
           {isAdmin ? t("billing.choose.subtitle") : t("billing.choose.notAdmin")}
         </p>
       </div>
-      {isAdmin ? <PlanPicker accountId={accountId} /> : null}
-      {isAdmin ? <ExportDataLink accountId={accountId} /> : null}
+      {isAdmin ? (
+        <PlanPicker accountId={accountId} wanted={wanted} onStay={() => setWanted(null)} />
+      ) : null}
+      {isAdmin && !wanted ? <ExportDataLink accountId={accountId} /> : null}
     </div>
   );
 }

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import io
 import logging
+import threading
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -26,6 +27,10 @@ MAX_BYTES = 8 * 1024 * 1024
 # burns the byte budget.
 MAX_EDGE = 1440
 _QUALITY_STEPS = (90, 80, 70, 60, 50)
+# Decoded, an image takes several bytes per pixel however small its file is:
+# up to this many (a poster at print size), and one image at a time.
+MAX_PIXELS = 80_000_000
+_ONE_AT_A_TIME = threading.Lock()
 
 
 class ImageConversionError(ValueError):
@@ -55,7 +60,13 @@ def to_instagram_jpeg(data: bytes) -> bytes:
     image (a video, a PDF, a corrupt upload).
     """
     try:
-        with Image.open(io.BytesIO(data)) as opened:
+        with _ONE_AT_A_TIME, Image.open(io.BytesIO(data)) as opened:
+            # A big JPEG (a phone's photo) is read already reduced, to twice
+            # the final size or more.
+            longest = max(opened.size)
+            opened.draft("RGB", [max(1, side * 2 * MAX_EDGE // longest) for side in opened.size])
+            if opened.width * opened.height > MAX_PIXELS:
+                raise ImageConversionError("too many pixels")
             # Bake in the EXIF rotation phones set instead of rotating pixels.
             im = ImageOps.exif_transpose(opened) or opened
             im = _flatten(im)
@@ -84,4 +95,4 @@ def to_instagram_jpeg(data: bytes) -> bytes:
         raise ImageConversionError(str(exc)) from exc
 
 
-__all__ = ["MAX_BYTES", "MAX_EDGE", "ImageConversionError", "to_instagram_jpeg"]
+__all__ = ["MAX_BYTES", "MAX_EDGE", "MAX_PIXELS", "ImageConversionError", "to_instagram_jpeg"]

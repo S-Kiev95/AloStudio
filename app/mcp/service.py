@@ -19,7 +19,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.domains.accounts.models import Account
 from app.domains.billing.service import has_paid_access
 from app.domains.oauth import service as oauth
-from app.domains.users.models import User
+from app.domains.users.models import AccountUser, User
 from app.mcp.context import MCPContext
 from app.mcp.models import MCP_TOKEN_PREFIX, MCPToken, hash_mcp_token
 
@@ -175,6 +175,13 @@ async def resolve_token(
     # binding so logs / audits get a name to display.
     user: User | None = None
     if row.user_id is not None:
+        member = await session.exec(
+            select(AccountUser.id).where(
+                AccountUser.account_id == account.id, AccountUser.user_id == row.user_id
+            )
+        )
+        if member.first() is None:
+            raise MCPAuthError("user no longer in the account")
         user = await session.get(User, row.user_id)
     if user is None:
         user = User(

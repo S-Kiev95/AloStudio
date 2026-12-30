@@ -31,9 +31,9 @@ vi.mock("next/navigation", () => ({
 }));
 
 const PLANS = [
-  { id: "p_basic", name: "Basic", description: "Redes de Meta", amount: 10,
+  { id: "p_basic", plan: "basic", name: "Basic", description: "Redes de Meta", amount: 10,
     currency: "USD", interval: "month", trial_days: 30 },
-  { id: "p_max", name: "Max", description: null, amount: 50,
+  { id: "p_max", plan: "max", name: "Max", description: null, amount: 50,
     currency: "USD", interval: "month", trial_days: null },
 ];
 
@@ -41,11 +41,8 @@ const CREDITS = {
   balance: 12.5,
   currency: "USD",
   minimum: 5,
-  tiers: [
-    { from: 100, share: 0.75 },
-    { from: 50, share: 0.65 },
-    { from: 5, share: 0.5 },
-  ],
+  share: 0.5,
+  credits_per_ai_usd: 2000,
   purchases: [{ id: 1, paid: 25, credit: 12.5, refunded: false, paid_at: 1_797_000_000 }],
 };
 
@@ -115,6 +112,36 @@ describe("SubscriptionGate", () => {
       "href",
       "/accounts/1/settings/data_export",
     );
+  });
+
+  it("con el plan elegido en la landing va directo a su pago, una sola vez", async () => {
+    const asked: unknown[] = [];
+    server.use(
+      ...handlers(),
+      http.post("*/api/v1/accounts/1/billing/checkout", async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json({ message: "Polar no contesta" }, { status: 422 });
+      }),
+    );
+    searchParams = new URLSearchParams("plan=max");
+    window.history.replaceState(null, "", "/accounts/1?plan=max");
+    renderGate();
+    // Nothing else meanwhile: seen for a second, the plans looked like a step back.
+    expect(await screen.findByRole("status")).toHaveTextContent("Te llevamos a la página de pago");
+    expect(screen.queryByRole("button", { name: "Elegir Max" })).toBeNull();
+    // It could not open: now the plans, to try again.
+    expect(await screen.findByRole("alert")).toHaveTextContent("Polar no contesta");
+    expect(asked).toEqual([{ product_id: "p_max" }]);
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("button", { name: "Elegir Max" })).toBeEnabled();
+  });
+
+  it("al volver del pago espera la confirmación sin ofrecer los planes", async () => {
+    server.use(...handlers());
+    searchParams = new URLSearchParams("checkout_id=co_1");
+    renderGate();
+    expect(await screen.findByRole("status")).toHaveTextContent("Recibimos el pago");
+    expect(screen.queryByRole("button", { name: "Elegir Max" })).toBeNull();
   });
 
   it("a un agente le dice que le pida el plan al admin", async () => {
@@ -205,6 +232,38 @@ describe("BillingView", () => {
     expect(screen.queryByRole("button", { name: "Administrar pago y facturas" })).toBeNull();
   });
 
+  it("con plan dice cuántos usuarios hay y lo que suman los extra", async () => {
+    server.use(
+      ...handlers({
+        billing: {
+          status: "active",
+          has_access: true,
+          plan_name: "Pro",
+          users: { count: 7, included: 5, extra_price: 10 },
+        },
+      }),
+    );
+    renderWith(<BillingView accountId="1" />);
+    expect(
+      await screen.findByText(/^Usuarios: 7 \(5 incluidos y 2 extra, US.{1,3}20,00 por mes\)$/),
+    ).toBeVisible();
+  });
+
+  it("antes de pagar avisa lo que se suma al plan por los usuarios extra", async () => {
+    server.use(
+      ...handlers({
+        billing: {
+          status: "canceled",
+          has_access: false,
+          users: { count: 6, included: 5, extra_price: 10 },
+        },
+      }),
+    );
+    renderWith(<BillingView accountId="1" />);
+    expect(await screen.findByText(/se suman 1 extra, US.{1,3}10,00 por mes/)).toBeVisible();
+    expect(screen.queryByText(/^Usuarios:/)).toBeNull();
+  });
+
   it("en una instalación propia no existe", async () => {
     notFound.mockClear();
     server.use(...handlers({ multitenant: false }));
@@ -255,6 +314,7 @@ describe("BillingView", () => {
           plan_name: "Basic",
           current_period_end: 1_797_000_000,
           cancel_at_period_end: false,
+          credits_per_ai_usd: 2000,
           usage: { cap: 5, spent: 5.5, currency: "USD", credit_balance: 0 },
         },
       }),
@@ -264,13 +324,14 @@ describe("BillingView", () => {
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
     expect(screen.getByRole("alert")).toHaveTextContent(/Llegaste al tope del plan/);
   });
-  it("los créditos muestran el saldo, lo que se recibe y el tramo siguiente", async () => {
+  it("los créditos muestran el saldo, lo que se recibe y el consumo en créditos", async () => {
     server.use(
       ...handlers({
         billing: {
           status: "active",
           has_access: true,
           plan_name: "Basic",
+          credits_per_ai_usd: 2000,
           usage: { cap: 5, spent: 6, currency: "USD", credit_balance: 12.5 },
         },
       }),
@@ -279,10 +340,11 @@ describe("BillingView", () => {
     expect(await screen.findByText("Créditos de IA")).toBeVisible();
     expect(screen.getByText("Pasaste el tope del plan: la IA sigue con tus créditos.")).toBeVisible();
     const input = await screen.findByLabelText("Monto a cargar (USD)");
-    expect(screen.getByText(/Recibís US.{1,3}10,00 de crédito/)).toBeVisible();
-    expect(screen.getByText(/Con US.{1,3}50,00 recibís US.{1,3}32,50/)).toBeVisible();
+    expect(screen.getByText(/12\.000 créditos de 10\.000 créditos/)).toBeVisible();
+    expect(screen.getByText("25.000 créditos")).toBeVisible();
+    expect(screen.getByText("Recibís 20.000 créditos.")).toBeVisible();
     fireEvent.change(input, { target: { value: "100" } });
-    expect(screen.getByText(/Recibís US.{1,3}75,00 de crédito/)).toBeVisible();
+    expect(screen.getByText("Recibís 100.000 créditos.")).toBeVisible();
     fireEvent.change(input, { target: { value: "3" } });
     expect(screen.getByText(/Mínimo US.{1,3}5,00/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Cargar créditos" })).toBeDisabled();

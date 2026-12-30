@@ -23,13 +23,14 @@ import aiosmtplib
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
-from app.core.i18n import CATALOGS, DEFAULT_LOCALE, mail_text, t, user_locale
-from app.domains.conversations.models import Conversation
+from app.core.i18n import CATALOGS, DEFAULT_LOCALE, t, user_locale
+from app.core.mail import action_mail
+from app.domains.conversations.models import Conversation, Message
 from app.domains.notifications.models import (
     Notification,
     notification_type_to_str,
 )
-from app.domains.notifications.service import get_or_create_settings
+from app.domains.notifications.service import get_deliverable, get_or_create_settings
 from app.domains.users.models import User
 
 log = logging.getLogger(__name__)
@@ -45,7 +46,7 @@ def build_notification_email(
     user: User,
     conversation: Conversation | None,
 ) -> EmailMessage:
-    """Compose the plain-text notification email."""
+    """Compose the notification email."""
     settings = get_settings()
     type_str = notification_type_to_str(notification.notification_type)
     display_id = conversation.display_id if conversation is not None else 0
@@ -109,15 +110,18 @@ def build_notification_email(
         if notification.primary_actor_type == "Complaint"
         else f"{base}/conversations/{display_id}"
     )
-    greeting = user.name or user.email or ""
-    msg = EmailMessage()
-    msg["From"] = settings.mail_from
-    msg["To"] = user.email or ""
-    msg["Subject"] = subject
-    msg.set_content(
-        mail_text(locale, name=greeting, body=t(locale, "notif.body", lead=lead, link=link))
+    body = t(locale, "notif.body", lead=lead, link=link)
+    return action_mail(
+        locale,
+        to=user.email or "",
+        subject=subject,
+        name=user.name or user.email or "",
+        body=body,
+        link=link,
+        action=t(locale, "notif.action"),
+        # Its button already says «See it here:».
+        shown="\n\n".join((lead, link, body.rsplit("\n\n", 1)[1])),
     )
-    return msg
 
 
 _THOUSANDS = {"es": ".", "pt": ".", "de": ".", "fr": "\u202f"}
@@ -153,7 +157,7 @@ async def send_notification_email(
     (notification gone, not subscribed, no email address, or a transport
     error — all logged, never raised).
     """
-    notification = await session.get(Notification, notification_id)
+    notification = await get_deliverable(session, notification_id)
     if notification is None:
         return False
 
@@ -176,6 +180,15 @@ async def send_notification_email(
         conversation = await session.get(
             Conversation, notification.primary_actor_id
         )
+        # Our mails can come back as one of these. Telling of it by mail would
+        # bring back another, and never stop; the bell and the push do tell.
+        if notification.secondary_actor_type == "Message":
+            message = await session.get(Message, notification.secondary_actor_id)
+            auto_reply = message is not None and message.auto_reply_email
+        else:
+            auto_reply = conversation is not None and conversation.opened_by_auto_reply
+        if auto_reply:
+            return False
 
     settings = get_settings()
     mail = build_notification_email(

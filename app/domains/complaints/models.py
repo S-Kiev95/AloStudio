@@ -6,6 +6,9 @@ each one in CRM → Reclamos. Two helpers for that person, never a decision:
 what the customer said against their contact card (``identity``) and, in
 the background, whether it seems to fall within the business's rules
 (``assessment``).
+
+For any type of business: what is asked, what identifies a customer and what
+is accepted come from Ajustes → Reclamos, never from an example of one trade.
 """
 
 from __future__ import annotations
@@ -81,8 +84,9 @@ NOTES_MAX = 4000
 ASK_FOR_MAX = 1000
 RULES_MAX = 4000
 REASON_MAX = 1500
-# Said when the business wrote nothing (Ajustes → Reclamos).
-DEFAULT_ID_LABEL = "cédula o número de cliente"
+# Said when the business wrote nothing (Ajustes → Reclamos): anybody has one,
+# whatever the business and the country.
+DEFAULT_ID_LABEL = "documento de identidad o número de cliente"
 
 
 class ComplaintSettings(TimestampMixin, table=True):
@@ -98,8 +102,8 @@ class ComplaintSettings(TimestampMixin, table=True):
     enabled: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, server_default="false")
     )
-    # What identifies the customer besides their full name ("cédula",
-    # "número de pedido"); None: DEFAULT_ID_LABEL.
+    # What identifies the customer besides their full name ("número de
+    # socio", "matrícula del auto"…); None: DEFAULT_ID_LABEL.
     id_label: str | None = Field(
         default=None, sa_column=Column(String(ID_LABEL_MAX), nullable=True)
     )
@@ -108,7 +112,7 @@ class ComplaintSettings(TimestampMixin, table=True):
     id_field: str | None = Field(
         default=None, sa_column=Column(String(ID_FIELD_MAX), nullable=True)
     )
-    # What else the AI asks (the purchase date, the invoice number…).
+    # What else the AI asks (when it happened, where, with whom…).
     ask_for: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     # What the business accepts and its deadlines: what the assessment reads.
     rules: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
@@ -164,7 +168,7 @@ class Complaint(TimestampMixin, table=True):
     )
     subject: str = Field(sa_column=Column(String(SUBJECT_MAX), nullable=False))
     detail: str = Field(sa_column=Column(Text, nullable=False))
-    # What they ask for (a refund, an exchange…), if they said.
+    # What they ask for, if they said.
     request: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
     assessment: str | None = Field(default=None, sa_column=Column(String(16), nullable=True))
     assessment_reason: str | None = Field(default=None, sa_column=Column(Text, nullable=True))

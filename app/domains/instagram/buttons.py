@@ -3,7 +3,8 @@
 Unlike quick replies, which vanish once tapped, these stay in the message:
 Meta's *button template*, a text of up to 640 characters with up to 3
 buttons. A button with a link opens it; one without sends its title back
-as the contact's message (a ``postback`` event).
+as the contact's message (a ``postback`` event). A flow's (F25) carry a
+``payload`` of their own, that names the message they were in.
 
 An outgoing message carries them as ``content_attributes["instagram_buttons"]``:
 ``[{"title": "Ver carreras", "url": "https://..."}, {"title": "Hablar"}]``.
@@ -16,6 +17,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from app.core.errors import ChatwootHTTPException
+from app.domains.flows.graph import read_payload
 
 KEY = "instagram_buttons"
 ANSWER_KEY = "postback"
@@ -54,7 +56,12 @@ def normalize(buttons: Any, *, content: str | None) -> list[dict[str, str]]:
             raise _unprocessable(f"El link de «{title}» tiene que empezar con https://.")
         if any(b["title"].casefold() == title.casefold() for b in clean):
             continue
-        clean.append({"title": title, "url": url} if url else {"title": title})
+        if url:
+            clean.append({"title": title, "url": url})
+        elif read_payload(button.get("payload")):
+            clean.append({"title": title, "payload": button["payload"]})
+        else:
+            clean.append({"title": title})
     if not clean:
         raise _unprocessable("Agregá al menos un botón.")
     if len(clean) > MAX_BUTTONS:
@@ -76,7 +83,8 @@ def for_meta(text: str, buttons: list[dict[str, Any]]) -> dict[str, Any]:
         if url:
             out.append({"type": "web_url", "title": title, "url": url})
         else:
-            out.append({"type": "postback", "title": title, "payload": title[:PAYLOAD_MAX]})
+            payload = str(button.get("payload") or title)[:PAYLOAD_MAX]
+            out.append({"type": "postback", "title": title, "payload": payload})
     return {
         "attachment": {
             "type": "template",

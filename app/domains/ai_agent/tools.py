@@ -135,8 +135,8 @@ _BOOKING_SPECS = [
     ),
     _spec(
         TOOL_BOOK,
-        "Agenda una cita para este cliente en un horario libre. Confirmá antes con el "
-        "cliente el día y la hora.",
+        "Agenda una cita para este cliente en un horario libre. Solo cuando el cliente ya "
+        "eligió el día y la hora: si no, ofrecele los horarios libres y esperá su respuesta.",
         {
             "starts_at": {
                 "type": "string",
@@ -195,16 +195,18 @@ _COMPLAINT_SPEC = _spec(
         },
         "id_value": {
             "type": "string",
-            "description": "El dato que lo identifica (el que pide el negocio), tal como lo dijo.",
+            "description": "El dato que lo identifica (el que pide el negocio), solo: «4», no "
+            "«apartamento 4». Si no lo dio, no registres el reclamo.",
         },
         "subject": {"type": "string", "description": "De qué se queja, en pocas palabras."},
         "detail": {
             "type": "string",
-            "description": "Qué pasó, con las fechas, montos y números que dio el cliente.",
+            "description": "Qué pasó, con sus palabras y con las fechas, los lugares, los nombres "
+            "y los números que dio. Nada que no haya dicho.",
         },
         "request": {
             "type": "string",
-            "description": "Qué pide el cliente (una devolución, un cambio…), si lo dijo.",
+            "description": "Qué solución pide, solo si dijo alguna. Si no, no lo pongas.",
         },
     },
     ["full_name", "id_value", "subject", "detail"],
@@ -240,6 +242,9 @@ class ToolRun:
     complaints: bool = False
     # Who searches the documents, for their record: the chat or the voice AI.
     via: str = VIA_CHAT
+    # What the customer wrote, as the model read it. None on a call: there
+    # it is heard, and the spelling is the model's.
+    said: str | None = None
     # Writes done (live) or proposed (shadow), as lines for people.
     actions: list[str] = field(default_factory=list)
 
@@ -572,11 +577,17 @@ async def _save_contact(session: AsyncSession, run: ToolRun, args: dict[str, Any
     name = " ".join(str(args.get("name") or "").split())[:80]
     # Only what's missing: a name never set (or just the phone), an email.
     if name and (contact.is_unnamed or contact.name == contact.phone_number):
+        if run.said is not None and not (
+            set(re.findall(r"\w+", _folded(name))) <= set(re.findall(r"\w+", _folded(run.said)))
+        ):
+            raise _Refused("El cliente no dijo ese nombre: preguntáselo, no lo inventes.")
         changes["name"] = name
     email = str(args.get("email") or "").strip().lower()[:255]
     if email:
         if not _EMAIL.match(email):
             raise _Refused("El email no es válido.")
+        if run.said is not None and email not in "".join(run.said.lower().split()):
+            raise _Refused("El cliente no dijo ese email: preguntáselo, no lo inventes.")
         if not contact.email:
             taken = (
                 await session.exec(
@@ -752,8 +763,9 @@ async def _register_complaint(session: AsyncSession, run: ToolRun, args: dict[st
         "number": number,
         "already_registered": not new,
         "tell_customer": (
-            f"Su reclamo quedó registrado con el número {number}. Una persona del equipo lo "
-            "revisa y lo contacta. No prometas una solución ni digas si corresponde."
+            f"Decile en su idioma que su reclamo quedó registrado con el número {number} y que una "
+            "persona del equipo lo revisa y lo contacta. No prometas una solución ni digas si "
+            "corresponde."
         ),
     }
 

@@ -25,6 +25,7 @@ export const settingsAutoposts = {
   pause: "Pausar",
   edit: "Editar auto post",
   delete: "Borrar auto post",
+  deleteConfirm: "¿Borrar el auto post \"{name}\"?",
   namePlaceholder: "Ej: Blog de novedades",
   feedUrl: "URL del feed",
   feedEmpty: "El feed no tiene entradas publicadas.",

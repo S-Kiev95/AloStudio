@@ -117,7 +117,9 @@ async def _visitor(db_session) -> Contact:
 
 async def _activity(db_session) -> list[str]:
     rows = await db_session.exec(
-        select(Message.content).where(Message.message_type == MESSAGE_TYPE_ACTIVITY)
+        select(Message.content)
+        .where(Message.message_type == MESSAGE_TYPE_ACTIVITY)
+        .order_by(Message.id)
     )
     return list(rows.all())
 

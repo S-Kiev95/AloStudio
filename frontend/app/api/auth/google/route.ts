@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { GOOGLE_NONCE_COOKIE } from "@/lib/auth/cookies";
+import { readJson } from "@/lib/auth/read-json";
 import { persistSessionFromResponse } from "@/lib/auth/session";
 
 const BACKEND = process.env.BACKEND_INTERNAL_URL ?? "http://localhost:8000";
@@ -25,7 +26,7 @@ export async function GET(): Promise<Response> {
 export async function POST(req: Request): Promise<Response> {
   let payload: unknown;
   try {
-    payload = await req.json();
+    payload = await readJson(req);
   } catch {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }

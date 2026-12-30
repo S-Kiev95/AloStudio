@@ -293,10 +293,10 @@ class ContactMergeAction:
         await reassign_contact(self.session, mergee_id=self.mergee.id, base_id=self.base.id)
 
     async def _merge_owned_rows(self) -> None:
-        """The mergee's appointments, CRM records, surveys, calls, complaints
-        and lifecycle move to the base. Deleting the mergee would otherwise drop
-        them (``ondelete=CASCADE``: appointments, payments, surveys,
-        lifecycle) or leave them without a contact (``SET NULL``: calls,
+        """The mergee's appointments, CRM records, surveys, calls, complaints,
+        flows and lifecycle move to the base. Deleting the mergee would
+        otherwise drop them (``ondelete=CASCADE``: appointments, payments,
+        surveys, flows, lifecycle) or leave them without a contact (``SET NULL``: calls,
         opportunities, activities). Where a contact has at most one (its
         lifecycle stage, its handoff rule), the base's wins, as with its
         attributes; the mergee's goes with it."""
@@ -305,6 +305,7 @@ class ContactMergeAction:
         from app.domains.complaints.models import Complaint
         from app.domains.crm.models import CrmActivity, CrmOpportunity, CrmPayment
         from app.domains.csat.models import CsatSurveyResponse
+        from app.domains.flows.models import FlowRun
         from app.domains.handoff.models import HandoffRule
         from app.domains.lifecycle.models import ContactLifecycle, LifecycleChange
 
@@ -316,6 +317,7 @@ class ContactMergeAction:
             CrmOpportunity,
             CrmPayment,
             CsatSurveyResponse,
+            FlowRun,
             LifecycleChange,
         ):
             await self.session.exec(
@@ -579,6 +581,21 @@ def contact_snapshot(contact: Contact) -> dict[str, Any]:
     return {key: copy.deepcopy(getattr(contact, key)) for key in _EVENT_ATTRIBUTES}
 
 
+async def find_contact(
+    session: AsyncSession, stmt: Any, *, account_id: int, key: str
+) -> Contact | None:
+    """The contact ``stmt`` finds, for a channel that creates it when missing.
+    Somebody new often writes several messages at once and each arrives on
+    its own: the first one creates them, and the others wait here for its
+    commit instead of creating them again."""
+    found = (await session.exec(stmt)).first()
+    if found is None:
+        lock = func.pg_advisory_xact_lock(func.hashtext(f"contact:{account_id}:{key}"))
+        await session.exec(select(lock))
+        found = (await session.exec(stmt)).first()
+    return found
+
+
 async def dispatch_contact_created(session: AsyncSession, contact: Contact) -> None:
     """Mirror Rails' ``after_create_commit :dispatch_create_event``. Every
     path that creates a contact (REST, inbound channels, widget) calls this
@@ -734,6 +751,7 @@ __all__ = [
     "assert_valid_contact_identity",
     "company_name_expr",
     "create_contact",
+    "find_contact",
     "list_companies",
     "normalize_contact_write",
     "update_contact",

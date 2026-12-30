@@ -17,6 +17,7 @@ export const usage = {
   neverSynced: "Todavía no se consultó a Meta este mes.",
   aiTitle: "Inteligencia artificial",
   aiHint: "Estimado con los precios públicos de cada proveedor ({date}). Modelos locales y Free: US$ 0.",
+  aiHintCredits: "En créditos de tu plan. Los modelos locales no gastan créditos.",
   total: "Total",
   messages: "Mensajes",
   billable: "Cobrados",
@@ -62,6 +63,7 @@ export const usage = {
   limitReachedAi: "Se llegó al tope: el agente y las respuestas automáticas quedan apagados hasta el mes que viene o hasta que subas el tope.",
   limitHintWhatsapp: "En la moneda de tu cuenta de WhatsApp. Al llegar, se frenan las plantillas y los envíos masivos; avisamos al 80 % y al 100 %.",
   limitHintAi: "En dólares. Al llegar, se apagan las llamadas a la IA; avisamos al 80 % y al 100 %.",
+  limitHintAiCredits: "En créditos. Al llegar, se apagan las llamadas a la IA; avisamos al 80 % y al 100 %.",
   limitInvalid: "Poné un número mayor o igual a 0.",
   limitFailed: "No se pudo guardar el tope.",
   purposes: {

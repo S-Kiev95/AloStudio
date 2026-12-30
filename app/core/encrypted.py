@@ -2,7 +2,9 @@
 
 ``EncryptedJSON`` (a whole JSONB value), ``EncryptedString`` (a text column)
 and ``EncryptedKeysJSON`` (only some keys of a JSONB value, so the other
-keys can still be searched with SQL) share one scheme.
+keys can still be searched with SQL) share one scheme. ``EncryptedText`` and
+``EncryptedAnyJSON`` are the same for what people write and for a JSON value
+that isn't always a dict (the Agent's chats).
 
 The column still holds JSON, but only ``{"_enc": "<Fernet token>"}``: the
 real value is encrypted with a key derived from ``secret_key`` and a
@@ -32,7 +34,7 @@ from typing import Any
 from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import Dialect
-from sqlalchemy.types import String, TypeDecorator
+from sqlalchemy.types import String, Text, TypeDecorator
 
 from app.core.config import get_settings
 
@@ -125,6 +127,46 @@ class EncryptedString(TypeDecorator[str]):
         return unseal_str(self.purpose, value)
 
 
+class EncryptedText(EncryptedString):
+    """An ``EncryptedString`` for what people write: always encrypted, even
+    when the text itself starts with ``enc:``."""
+
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value: str | None, dialect: Dialect) -> str | None:
+        if not value:
+            return value
+        return STR_PREFIX + fernet_for(self.purpose).encrypt(value.encode()).decode()
+
+
+class EncryptedAnyJSON(TypeDecorator[Any]):
+    """JSONB holding any encrypted value (a list too); None stays None, and
+    so reads a value that no longer decrypts."""
+
+    impl = JSONB
+    cache_ok = True
+
+    def __init__(self, purpose: str) -> None:
+        super().__init__()
+        self.purpose = purpose
+
+    def process_bind_param(self, value: Any, dialect: Dialect) -> Any:
+        if value is None:
+            return None
+        token = fernet_for(self.purpose).encrypt(json.dumps(value, separators=(",", ":")).encode())
+        return {MARKER: token.decode()}
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> Any:
+        if not is_sealed(value):
+            return value
+        try:
+            return json.loads(fernet_for(self.purpose).decrypt(value[MARKER].encode()))
+        except (InvalidToken, ValueError):
+            log.warning("encrypted_json.unreadable purpose=%s", self.purpose)
+            return None
+
+
 def seal_keys(purpose: str, keys: tuple[str, ...], value: dict[str, Any]) -> dict[str, Any]:
     """A copy of ``value`` with the string values under ``keys`` encrypted."""
     out = dict(value)
@@ -168,9 +210,11 @@ class EncryptedKeysJSON(TypeDecorator[dict[str, Any]]):
 __all__ = [
     "MARKER",
     "STR_PREFIX",
+    "EncryptedAnyJSON",
     "EncryptedJSON",
     "EncryptedKeysJSON",
     "EncryptedString",
+    "EncryptedText",
     "fernet_for",
     "is_sealed",
     "seal",

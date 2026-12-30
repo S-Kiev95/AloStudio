@@ -35,7 +35,9 @@ import httpx
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.outbound import guarded_client
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     ChannelConnectionError,
     ConnectedAccount,
     Credentials,
@@ -368,7 +370,8 @@ class LinkedInAdapter(PublishingAdapter):
             "isReshareDisabledByAuthor": False,
         }
         try:
-            async with httpx.AsyncClient(timeout=60.0) as client:
+            # Guarded: a file's link can be one somebody typed.
+            async with guarded_client(timeout=60.0) as client:
                 media = publication.media or []
                 images = [
                     await self._upload_image(client, token, author, m["url"])
@@ -390,7 +393,7 @@ class LinkedInAdapter(PublishingAdapter):
                     resp = await client.post(
                         f"{REST_BASE}/posts", headers=_headers(token), json=body
                     )
-                except httpx.TimeoutException:
+                except MAYBE_SENT:
                     # It may have gone out: retrying could post it twice.
                     return PublishResult(
                         ok=False,

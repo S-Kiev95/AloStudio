@@ -6,7 +6,8 @@ same path the Instagram screen uses — so the post shows up there and the
 comment auto-replies keep working. Scheduling is the publishing domain's
 job, so the post is created without ``scheduled_for`` and published
 right away. The post id is kept in ``target.extra`` so a retry resumes
-the same post instead of creating a second one.
+the same post instead of creating a second one, and asks Meta what became
+of it before sending anything again.
 """
 
 from __future__ import annotations
@@ -111,7 +112,7 @@ class InstagramAdapter(PublishingAdapter):
         target: PublicationTarget,
     ) -> PublishResult:
         from app.domains.instagram import publishing_service as ig
-        from app.domains.instagram.publisher import is_throttle_error
+        from app.domains.instagram.publisher import is_momentary_error
 
         inbox = await channel_inbox(session, target.channel_id)
         if inbox is None:
@@ -159,12 +160,19 @@ class InstagramAdapter(PublishingAdapter):
                 permalink=post.ig_permalink,
                 extra=extra,
             )
+        message = post.error_message or "Instagram no pudo publicar el contenido."
+        momentary = is_momentary_error(post.error_code)
+        if post.error_code == "publish_unconfirmed":
+            message += " Al reintentar se fija primero, para no repetirla."
+        elif momentary:
+            # Meta's text alone reads as if the file were at fault.
+            message = f"Instagram tuvo un error momentáneo: {message}"
         return PublishResult(
             ok=False,
             extra=extra,
             error_code=post.error_code or "publish_failed",
-            error_message=post.error_message or "Instagram no pudo publicar el contenido.",
-            retryable=is_throttle_error(post.error_code),
+            error_message=message,
+            retryable=momentary,
         )
 
     async def delete_post(
@@ -175,8 +183,6 @@ class InstagramAdapter(PublishingAdapter):
         delete; the error says so for Instagram Login ones."""
         from app.domains.instagram import publishing_service as ig
 
-        if not target.external_id:
-            return DeleteResult(ok=True)
         if (
             _post_type(target) == "story"
             and target.published_at is not None
@@ -184,7 +190,7 @@ class InstagramAdapter(PublishingAdapter):
         ):
             return DeleteResult(ok=True)  # Instagram already took it down.
         post_id = (target.extra or {}).get("instagram_post_id")
-        if post_id is None:
+        if post_id is None or not target.external_id:
             return DeleteResult(
                 ok=False,
                 error_message="No se encontró la publicación de Instagram para borrarla.",

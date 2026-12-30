@@ -17,6 +17,7 @@ from sqlmodel import select
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
+from app.core.deps import SIGN_IN_FIRST
 from app.core.oauth_state import sign_oauth_state, verify_oauth_state
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.conversations import models as _conversations  # noqa: F401
@@ -216,7 +217,7 @@ async def test_callback_creates_then_refreshes_the_channel(client, db_session, t
     me = _mock_connect()
 
     r = await client.get(
-        "/api/v1/publishing/oauth/callback", params={"code": "CODE", "state": state}
+        "/api/v1/publishing/oauth/callback", params={"code": "CODE", "state": state}, headers=h
     )
 
     assert r.status_code == 303
@@ -239,7 +240,7 @@ async def test_callback_creates_then_refreshes_the_channel(client, db_session, t
     db_session.add(channel)
     await db_session.flush()
     r = await client.get(
-        "/api/v1/publishing/oauth/callback", params={"code": "CODE2", "state": state}
+        "/api/v1/publishing/oauth/callback", params={"code": "CODE2", "state": state}, headers=h
     )
     assert r.status_code == 303
     rows = (
@@ -260,13 +261,39 @@ async def test_callback_creates_then_refreshes_the_channel(client, db_session, t
 
 
 @respx.mock
+async def test_the_callback_ends_in_the_browser_that_has_the_panel(
+    client, db_session, threads_config, signed_in
+):
+    owner, _h = await _seed(db_session, "-here")
+    other, _h = await _seed(db_session, "-there")
+    state = sign_oauth_state(owner.account.id, flow="publishing:threads")
+    _mock_connect()
+
+    async def come_back() -> dict[str, list[str]]:
+        r = await client.get(
+            "/api/v1/publishing/oauth/callback", params={"code": "CODE", "state": state}
+        )
+        assert r.status_code == 303
+        return parse_qs(urlparse(r.headers["location"]).query)
+
+    assert await come_back() == {"connect_error": [SIGN_IN_FIRST]}
+    await signed_in(client, other.user)
+    assert await come_back() == {"connect_error": [SIGN_IN_FIRST]}
+    assert not respx.calls
+
+    await signed_in(client, owner.user)
+    assert (await come_back())["connected"] == ["threads"]
+
+
+@respx.mock
 async def test_callback_failures_go_back_with_a_message(client, db_session, threads_config):
-    owner, _h = await _seed(db_session, "-cbfail")
+    owner, h = await _seed(db_session, "-cbfail")
     state = sign_oauth_state(owner.account.id, flow="publishing:threads")
 
     r = await client.get(
         "/api/v1/publishing/oauth/callback",
         params={"error": "access_denied", "state": state},
+        headers=h,
     )
     assert r.status_code == 303
     assert "connect_error" in parse_qs(urlparse(r.headers["location"]).query)
@@ -278,7 +305,7 @@ async def test_callback_failures_go_back_with_a_message(client, db_session, thre
         )
     )
     r = await client.get(
-        "/api/v1/publishing/oauth/callback", params={"code": "OLD", "state": state}
+        "/api/v1/publishing/oauth/callback", params={"code": "OLD", "state": state}, headers=h
     )
     message = parse_qs(urlparse(r.headers["location"]).query)["connect_error"][0]
     assert "code used" in message
@@ -365,6 +392,11 @@ async def test_publishes_text(db_session):
         "access_token": ["LONG"],
     }
     assert _form(published.calls[0])["creation_id"] == ["C1"]
+
+    # It is already out: failing to read its link must not send it again.
+    respx.get(url__regex=rf"{API}/M1\?").mock(side_effect=httpx.ReadError("cut"))
+    result = await ThreadsAdapter().publish(db_session, publication, target)
+    assert (result.ok, result.permalink) == (True, None)
 
 
 @respx.mock

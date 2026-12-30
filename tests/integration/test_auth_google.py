@@ -15,9 +15,11 @@ import pytest
 import respx
 from httpx import ASGITransport, AsyncClient
 
+from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.oauth_state import sign_oauth_state
+from app.core.security import verify_password
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.auth.google import TOKEN_URL
 from app.domains.contacts import models as _contacts  # noqa: F401  (mapper)
@@ -131,6 +133,29 @@ async def test_an_invited_user_signs_in(client, db_session, google_config):
     # Google proved the address: the pending invitation counts as confirmed.
     await db_session.refresh(owner.user)
     assert owner.user.confirmed_at is not None
+
+
+@pytest.mark.parametrize("confirmed", [False, True])
+@respx.mock
+async def test_an_address_nobody_had_proved_starts_clean(
+    client, db_session, google_config, confirmed
+):
+    """Anybody can sign up with an address that isn't theirs. Its owner comes
+    in with Google, and nothing of who did opens the account any more."""
+    user = (await _invited(db_session, "docente@escuela.edu.uy", confirmed=confirmed)).user
+    before, user.tokens = create_new_auth_token(user.tokens, uid=user.uid)
+    user.confirmation_token = "of-the-link-mailed-at-signup"
+    db_session.add(user)
+    await db_session.flush()
+    _google_answers(email="docente@escuela.edu.uy")
+
+    assert (await _sign_in(client)).status_code == 200
+
+    # Who had confirmed it keeps their password and their sessions.
+    assert verify_password("Password123!", user.encrypted_password) is confirmed
+    assert (user.confirmation_token is not None) is confirmed
+    resp = await client.get("/api/v1/profile", headers=before.as_response_headers())
+    assert resp.status_code == (200 if confirmed else 401)
 
 
 @respx.mock

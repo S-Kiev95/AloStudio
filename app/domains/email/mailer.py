@@ -38,19 +38,18 @@ the whole 20 s timeout, and the reply used to wait for it (audit of
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import re
-import secrets
 from datetime import UTC, datetime
+from email.headerregistry import BaseHeader, HeaderRegistry, UnstructuredHeader
 from email.message import EmailMessage
+from email.policy import EmailPolicy, Policy
 from email.utils import format_datetime, formataddr
 from typing import TYPE_CHECKING, Any, Literal
 
 import aiosmtplib
-from sqlalchemy import event
-from sqlalchemy.orm import Session
 
+from app.core.after_commit import AfterCommit
 from app.domains.conversations.models import (
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
@@ -76,6 +75,36 @@ EmailReplyOutcome = Literal["sent", "skipped", "failed"]
 # ---------------------------------------------------------------------------
 # Header / Message-ID construction
 # ---------------------------------------------------------------------------
+class _MessageIdsHeader(UnstructuredHeader, BaseHeader):
+    """``In-Reply-To`` and ``References``: every identifier whole, and a new
+    line only between one and the next.
+
+    Python 3.12 takes both for plain text and RFC 2047-encodes a word that
+    doesn't fit on a line. An identifier of 78 characters or more (ours with
+    a long domain, most of Microsoft 365's) left as
+    ``=?utf-8?q?=3Caccount…?=``, which no mail client can match, and the
+    reply lost its thread. Fixed in Python 3.13.12 and 3.14.3 (gh-79986).
+    """
+
+    def fold(self, *, policy: Policy) -> str:
+        lines = [f"{self.name}:"]
+        for message_id in self.split():
+            if len(lines[-1]) + 1 + len(message_id) > (policy.max_line_length or 998):
+                lines.append("")
+            lines[-1] += f" {message_id}"
+        return policy.linesep.join(lines) + policy.linesep
+
+
+_HEADERS = HeaderRegistry()
+_HEADERS.map_to_type("In-Reply-To", _MessageIdsHeader)
+_HEADERS.map_to_type("References", _MessageIdsHeader)
+_MAIL_POLICY = EmailPolicy(header_factory=_HEADERS)
+
+# An identifier that can go out as it came: printable ASCII that fits, with
+# the space before it, in the 998 characters a line may have (RFC 5322 §2.1.1).
+_WRITABLE_ID = re.compile(r"<[!-;=?-~]{1,995}>")
+
+
 def _email_domain(channel: EmailChannel) -> str:
     """Mirror ``channel_email_domain`` — the domain side of the
     channel's email address. Falls back to ``inbound.local`` when the
@@ -104,16 +133,18 @@ def build_in_reply_to(
 ) -> str:
     """Mirror ``in_reply_to_email`` — points at the inbound Message-ID
     we want to thread under, or a synthetic per-conversation root when
-    no inbound exists yet (e.g. an agent-initiated outbound)."""
+    no inbound exists yet (e.g. an agent-initiated outbound) or its
+    Message-ID can't go in a header (an accent, a line break)."""
     if last_incoming is not None:
         # Chatwoot stores inbound message-ids under
         # content_attributes.email.message_id. We do the same in 5b.4.
         ca = last_incoming.content_attributes or {}
         email_meta = ca.get("email") if isinstance(ca, dict) else None
         if isinstance(email_meta, dict):
-            mid = email_meta.get("message_id")
-            if mid:
-                return f"<{mid}>" if not mid.startswith("<") else mid
+            mid = email_meta.get("message_id") or ""
+            writable = _WRITABLE_ID.search(mid if mid.startswith("<") else f"<{mid}>")
+            if writable:
+                return writable[0]
     domain = _email_domain(channel)
     return f"<account/{conversation.account_id}/conversation/{conversation.uuid}@{domain}>"
 
@@ -149,6 +180,13 @@ def build_references(
 # ---------------------------------------------------------------------------
 # Subject
 # ---------------------------------------------------------------------------
+def _one_line(text: Any) -> str:
+    """Text from outside, for a header. Python refuses one with a line break
+    in it and the reply never left: the customer's subject brought it
+    encoded (``=?utf-8?q?Hola=0D=0Achau?=``), and a name can have it too."""
+    return " ".join(str(text or "").split())
+
+
 def build_subject(*, conversation: Conversation, chat_message_count: int) -> str:
     """Mirror ``ConversationReplyMailer#mail_subject``.
 
@@ -161,12 +199,12 @@ def build_subject(*, conversation: Conversation, chat_message_count: int) -> str
         the subject verbatim (no Re: prefix).
     """
     attrs = conversation.additional_attributes or {}
-    subj = attrs.get("mail_subject") if isinstance(attrs, dict) else None
+    subj = _one_line(attrs.get("mail_subject")) if isinstance(attrs, dict) else ""
     if not subj:
         return f"[#{conversation.display_id}] New messages on this conversation"
     if chat_message_count > 1:
         return f"Re: {subj}"
-    return str(subj)
+    return subj
 
 
 # ---------------------------------------------------------------------------
@@ -188,7 +226,7 @@ def _from_address(channel: EmailChannel, *, sender_name: str | None) -> str:
     column lives on the Inbox not the Channel — porting the friendly
     branch first means agents see their own name on outbound.
     """
-    name = sender_name or "Support"
+    name = _one_line(sender_name) or "Support"
     return formataddr((name, channel.email))
 
 
@@ -304,9 +342,9 @@ async def send_email_reply(
     )
     subject = build_subject(conversation=conversation, chat_message_count=chat_message_count)
 
-    mail = EmailMessage()
+    mail = EmailMessage(policy=_MAIL_POLICY)
     mail["From"] = _from_address(channel, sender_name=sender_name)
-    mail["To"] = formataddr((contact.name or "", contact.email or ""))
+    mail["To"] = formataddr((_one_line(contact.name), contact.email or ""))
     mail["Subject"] = subject
     mail["Date"] = format_datetime(datetime.now(UTC))
     mail["Message-ID"] = msg_id_header
@@ -399,53 +437,14 @@ async def send_email_reply(
 # ---------------------------------------------------------------------------
 # Sending from the worker, after commit
 # ---------------------------------------------------------------------------
-# The same contract as the webhooks (``app.domains.webhooks.listener``): a
-# reply waits for the outermost commit, so the worker finds the message,
-# and is dropped when the transaction, or the savepoint it was raised in,
-# rolls back.
 EMAIL_REPLY_MAX_TRIES = 3
 # Between the tries of a reply the server refused or never answered.
 _RETRY_DEFER_SECONDS = (30, 120)
-_PENDING_KEY = "email_replies_after_commit"
-_in_flight: set[asyncio.Task[None]] = set()
 
 
 def send_email_reply_after_commit(session: AsyncSession, *, message_id: int) -> None:
     """Queue the reply to ``message_id`` for the worker once this commits."""
-    sync = session.sync_session
-    transaction = sync.get_nested_transaction() or sync.get_transaction()
-    sync.info.setdefault(_PENDING_KEY, []).append((transaction, message_id))
-
-
-def _within(transaction: Any, closed: Any) -> bool:
-    while transaction is not None:
-        if transaction is closed:
-            return True
-        transaction = transaction.parent
-    return False
-
-
-@event.listens_for(Session, "after_soft_rollback")
-def _drop_rolled_back_replies(session: Session, previous_transaction: Any) -> None:
-    pending = session.info.get(_PENDING_KEY)
-    if pending:
-        session.info[_PENDING_KEY] = [
-            (tx, message_id)
-            for tx, message_id in pending
-            if not _within(tx, previous_transaction)
-        ]
-
-
-@event.listens_for(Session, "after_commit")
-def _enqueue_committed_replies(session: Session) -> None:
-    pending = session.info.pop(_PENDING_KEY, None)
-    if not pending:
-        return
-    task = asyncio.get_running_loop().create_task(
-        _enqueue_all([message_id for _, message_id in pending])
-    )
-    _in_flight.add(task)
-    task.add_done_callback(_in_flight.discard)
+    _replies.add(session, message_id)
 
 
 async def _enqueue_all(message_ids: list[int]) -> None:
@@ -454,6 +453,10 @@ async def _enqueue_all(message_ids: list[int]) -> None:
             await enqueue_email_reply(message_id)
         except Exception:
             log.exception("email.reply.after_commit_failed message_id=%s", message_id)
+
+
+_replies = AfterCommit("email_replies", _enqueue_all)
+wait_for_pending_email_replies = _replies.wait
 
 
 async def enqueue_email_reply(message_id: int) -> None:
@@ -519,19 +522,6 @@ async def send_email_reply_task(ctx: dict[str, Any], message_id: int) -> dict[st
     return {"message_id": message_id, "outcome": outcome}
 
 
-async def wait_for_pending_email_replies() -> None:
-    """Await the post-commit enqueues still running (tests, shutdown)."""
-    if _in_flight:
-        await asyncio.gather(*list(_in_flight), return_exceptions=True)
-
-
-def fresh_message_id_token() -> str:
-    """A short random token suitable for the local-part of a synthetic
-    Message-ID. Used by tests that need a stable Message-ID without
-    actually persisting a Message row."""
-    return secrets.token_hex(8)
-
-
 __all__ = [
     "EMAIL_REPLY_MAX_TRIES",
     "EmailReplyOutcome",
@@ -540,7 +530,6 @@ __all__ = [
     "build_references",
     "build_subject",
     "enqueue_email_reply",
-    "fresh_message_id_token",
     "send_email_reply",
     "send_email_reply_after_commit",
     "send_email_reply_task",

@@ -34,6 +34,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.config import get_settings
 from app.domains.inboxes.models import CHANNEL_TYPE_FACEBOOK, FacebookPage, Inbox
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     DeleteResult,
     MetricsResult,
     PublishingAdapter,
@@ -62,7 +63,8 @@ _PERMISSION_CODES = {10} | set(range(200, 300))
 # ``(#100) … does not exist`` comes with this subcode: the post is gone.
 _MISSING_OBJECT_SUBCODE = 33
 
-_URL_RE = re.compile(r"https?://\S+")
+# The punctuation after a link is the sentence's, not the link's.
+_URL_RE = re.compile(r"https?://(?:\([^\s()]*\)|[^\s()])+(?<![.,;:!?'\"»”\]])")
 _MISSING_PAGE = "La página de Facebook ya no está conectada."
 
 
@@ -203,7 +205,7 @@ class FacebookPageAdapter(PublishingAdapter):
                 permalink = await api.permalink(post_id)
         except _GraphError as exc:
             return exc.result
-        except httpx.TimeoutException as exc:
+        except MAYBE_SENT as exc:
             # The request may have reached Meta: sending it again could
             # publish twice, so this needs a human look, not a retry.
             log.warning(

@@ -604,6 +604,7 @@ async def notify_spend_forecasts(session: AsyncSession, now: datetime | None = N
     month's spend reaches a cap before the month ends (F18). Quiet once the
     spend itself is at 80 %: the cap's own alert speaks from there. Returns
     the notification ids; the caller commits and sends mail and push."""
+    from app.domains.billing.service import ai_amount
     from app.domains.notifications.models import NOTIFICATION_TYPE_USAGE_LIMIT
     from app.domains.notifications.service import create_notification
     from app.domains.usage.limits import ALERT_LEVELS, _admin_ids
@@ -645,8 +646,9 @@ async def notify_spend_forecasts(session: AsyncSession, now: datetime | None = N
         if seen["spent"] >= float(cap.monthly_limit) * min(ALERT_LEVELS) / 100:
             continue
         label = "WhatsApp" if cap.kind == KIND_WHATSAPP else "IA / AI"
+        amount = "{:.2f}".format if cap.kind == KIND_WHATSAPP else ai_amount
         title = (
-            f"{label}: ~{seen['projected']:.2f} / {float(cap.monthly_limit):.2f} "
+            f"{label}: ~{amount(seen['projected'])} / {amount(float(cap.monthly_limit))} "
             f"→ {seen['cap_day']}"
         )
         for user_id in await _admin_ids(session, cap.account_id):

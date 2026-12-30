@@ -45,7 +45,11 @@ from app.domains.conversations.events import (
     CONVERSATION_UPDATED,
     dispatcher,
 )
-from app.domains.conversations.models import CONVERSATION_STATUS_PENDING, Conversation
+from app.domains.conversations.models import (
+    CONVERSATION_STATUS_PENDING,
+    CONVERSATION_STATUS_RESOLVED,
+    Conversation,
+)
 from app.domains.inboxes.models import Inbox, InboxMember
 from app.domains.teams.models import Team, TeamMember
 
@@ -98,11 +102,12 @@ async def _should_run(
 
     v1 branch only: skip when the inbox has auto-assign disabled, or
     when the assignee is already an inbox member. A ``pending``
-    conversation belongs to a bot (Rails checks ``conversation.open?``).
+    conversation belongs to a bot and a resolved one needs nobody (Rails
+    checks ``conversation.open?``).
     """
     if conversation.inbox_id is None:
         return False
-    if conversation.status == CONVERSATION_STATUS_PENDING:
+    if conversation.status in (CONVERSATION_STATUS_PENDING, CONVERSATION_STATUS_RESOLVED):
         return False
     inbox = await session.get(Inbox, conversation.inbox_id)
     if inbox is None or not inbox.enable_auto_assignment:

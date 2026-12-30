@@ -1,6 +1,6 @@
 """Signed OAuth ``state`` — CSRF protection that also carries the account
-(and the flow) through a provider's redirect, whose callback has no
-session to trust."""
+(and the flow) through a provider's redirect, whose callback gets there
+without the panel's headers."""
 
 from __future__ import annotations
 

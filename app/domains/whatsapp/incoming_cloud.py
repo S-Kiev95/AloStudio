@@ -70,6 +70,7 @@ from app.domains.contacts.service import (
     contact_snapshot,
     dispatch_contact_created,
     dispatch_contact_updated,
+    find_contact,
 )
 from app.domains.conversations.ad_referral import (
     parse_whatsapp_referral,
@@ -319,14 +320,15 @@ async def _find_or_create_contact(
     name: str | None,
 ) -> Contact:
     """Resolve a contact by phone — create one if the number is new."""
-    existing = (
-        await session.exec(
-            select(Contact).where(
-                Contact.account_id == account_id,
-                Contact.phone_number == phone_number,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact).where(
+            Contact.account_id == account_id,
+            Contact.phone_number == phone_number,
+        ),
+        account_id=account_id,
+        key=phone_number,
+    )
     if existing is not None:
         # If we have a fresher profile name and the contact's name was
         # the placeholder phone, upgrade it. Mirrors Chatwoot's
@@ -981,6 +983,12 @@ async def _process_value(
             answer = answer_from_message(msg)
             if answer is not None:
                 body, poll_attrs = answer
+        # A tap on any other button or list row of ours (a flow's, F25).
+        tap_attrs: dict[str, Any] | None = None
+        if msg_type == "interactive" and call_attrs is None and poll_attrs is None:
+            from app.domains.whatsapp.buttons import tap_from_message
+
+            tap_attrs = tap_from_message(msg)
         # A finished form (F20): Meta's ``nfm_reply`` with the answers.
         form_attrs: dict[str, Any] | None = None
         if msg_type == "interactive" and call_attrs is None and poll_attrs is None:
@@ -991,7 +999,7 @@ async def _process_value(
             )
             if response is not None:
                 body, form_attrs = response
-        content_attributes = order_attrs or call_attrs or poll_attrs or form_attrs
+        content_attributes = order_attrs or call_attrs or poll_attrs or form_attrs or tap_attrs
         if not (body or media_caption or attachments or content_attributes):
             # Nothing the panel can draw (a poll, a view-once photo, a Flows
             # reply, a file that didn't download): a note says something came.

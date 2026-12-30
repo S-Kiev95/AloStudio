@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlmodel import select
 
 from app.core.auth.devise_token_auth import create_new_auth_token
@@ -168,6 +169,29 @@ async def test_the_voice_model_is_picked_from_a_list(client, db_session):
     assert settings.meta_ai_api_key == "LLM|1|clave"
 
 
+async def test_a_model_without_a_price_is_refused(client, db_session):
+    """Its use would take no credits. The message says which ones work."""
+    _owner, headers = await _seed(db_session, "-model", super_admin=True)
+    url = f"{CONFIGS}/OPENAI_AGENT_MODEL"
+    resp = await client.put(url, headers=headers, json={"value": "gpt-5.5"})
+    assert resp.status_code == 200, resp.text
+    offered = resp.json()["options"]
+    assert {"gpt-6-luna", "gpt-5.5", "gpt-5.4-mini"} <= set(offered)
+
+    # The last one has a price, but it doesn't chat.
+    for model in ("gpt-9", "gpt-5.5-pro", "", "text-embedding-3-small"):
+        resp = await client.put(url, headers=headers, json={"value": model})
+        assert resp.status_code == 422, model
+        message = resp.json()["message"]
+        assert f"«{model}»" in message and ", ".join(offered) in message
+    assert get_settings().openai_agent_model == "gpt-5.5"
+
+    resp = await client.put(
+        f"{CONFIGS}/VOICE_AI_MODEL", headers=headers, json={"value": "gemini-9-live"}
+    )
+    assert resp.status_code == 422
+
+
 async def test_a_port_is_stored_as_a_number(client, db_session):
     _owner, headers = await _seed(db_session, "-port", super_admin=True)
     resp = await client.put(f"{CONFIGS}/SMTP_PORT", headers=headers, json={"value": " 465 "})
@@ -197,6 +221,46 @@ async def test_a_secret_is_never_echoed_back(client, db_session):
     assert shown["value"].startswith("abc")
     assert shown["value"].endswith("89")
     assert "•" in shown["value"]
+
+
+async def test_a_value_is_encrypted_in_the_database(client, db_session):
+    _owner, headers = await _seed(db_session, "-sealed", super_admin=True)
+    secret = "abc123def456ghi789"
+    await client.put(
+        f"{CONFIGS}/META_APP_SECRET", headers=headers, json={"value": secret}
+    )
+
+    stored = (
+        await db_session.exec(
+            text(
+                "SELECT serialized_value FROM installation_configs"
+                " WHERE name = 'META_APP_SECRET'"
+            )
+        )
+    ).scalar_one()
+    assert set(stored) == {"_enc"}
+    assert secret not in stored["_enc"]
+    assert (await service.load_overlay(db_session))["meta_app_secret"] == secret
+
+
+async def test_a_value_that_no_longer_decrypts_leaves_the_environment(
+    client, db_session
+):
+    """``secret_key`` changed: the installation keeps working with what its
+    environment says, instead of with empty keys."""
+    _owner, headers = await _seed(db_session, "-lost", super_admin=True)
+    await client.put(
+        f"{CONFIGS}/META_APP_SECRET", headers=headers, json={"value": "abc123"}
+    )
+    await db_session.exec(
+        text(
+            "UPDATE installation_configs SET serialized_value = '{\"_enc\": \"x\"}'"
+            " WHERE name = 'META_APP_SECRET'"
+        )
+    )
+    db_session.expire_all()
+
+    assert "meta_app_secret" not in await service.load_overlay(db_session)
 
 
 async def test_an_unset_secret_reads_as_empty_not_as_dots(client, db_session):

@@ -52,6 +52,12 @@ _REMOTE_TIMEOUT = httpx.Timeout(45.0, connect=5.0)
 HELP_SLOT = 0
 DECISIONS_SLOT = 1
 
+# gpt-oss thinks before it answers and can't be told not to. The thinking
+# counts toward ``max_tokens``: with room for the answer alone it is cut, and
+# in JSON mode Groq refuses the whole request.
+_THINKS = "gpt-oss"
+_THINKING_ROOM = 1000
+
 
 class LocalLlmError(RuntimeError):
     """``code``: ``unreachable`` | ``timeout`` | ``rate_limited`` |
@@ -146,7 +152,7 @@ async def chat(
         except LocalLlmError as exc:
             last = exc
             if index + 1 < len(found):
-                log.warning("local_llm.fallback from=%s code=%s", _host(provider), exc.code)
+                log.warning("local_llm.fallback from=%s error=%s", _host(provider), exc)
     assert last is not None
     raise last
 
@@ -169,6 +175,9 @@ async def _ask(
     headers = {"Content-Type": "application/json"}
     if provider.hosted:
         headers["Authorization"] = f"Bearer {provider.key}"
+        if _THINKS in provider.model:
+            payload["max_tokens"] = max_tokens + _THINKING_ROOM
+            payload["reasoning_effort"] = "low"
         if json_schema is not None:
             payload["messages"] = _say_json(messages)
             payload["response_format"] = {"type": "json_object"}
@@ -197,7 +206,7 @@ async def _ask(
     if resp.status_code == 429:
         raise LocalLlmError("rate_limited", _host(provider))
     if resp.status_code >= 400:
-        raise LocalLlmError("bad_response", f"HTTP {resp.status_code} {resp.text[:200]}")
+        raise LocalLlmError("bad_response", f"HTTP {resp.status_code} {_error_name(resp)}")
     try:
         data = resp.json()
         content = data["choices"][0]["message"]["content"]
@@ -235,6 +244,17 @@ async def _ask(
         cost=Decimal("0"),
     )
     return content, timings
+
+
+def _error_name(resp: httpx.Response) -> str:
+    """The provider's name for its error (``json_validate_failed``). Not its
+    text, which goes to the log: Groq's quotes what the model was writing,
+    and that is about a customer."""
+    try:
+        error = resp.json()["error"]
+        return str(error.get("code") or error.get("type") or "")[:60]
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return ""
 
 
 def _provider_tag(provider: Provider) -> str:

@@ -1,5 +1,8 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
+import type { PublicPlansCatalog } from "@/lib/billing/public-plans";
+import { clientLocale } from "@/lib/i18n/client-t";
+
 import { apiFetch } from "./fetcher";
 import { usePublicInstallation } from "./installation";
 
@@ -27,8 +30,14 @@ export type BillingStatus = {
   /** Unix seconds: a renewal charge failed and the account stays open
    *  until then, while Polar retries the card. */
   access_until?: number | null;
+  /** Multitenant: AI amounts come in USD and are shown in credits, this
+   *  many a dollar (components/billing/use-ai-credits.ts). */
+  credits_per_ai_usd?: number;
   /** The plan's monthly AI cap and the credit that extends it. */
   usage?: { cap: number; spent: number; currency: string; credit_balance: number };
+  /** The account's people, invited ones too, and the ones its plan
+   *  includes; each one more costs `extra_price` USD a month. */
+  users?: { count: number; included: number; extra_price: number };
   /** What the plan includes: inbox channels and networks (null: all of
    *  them) and WhatsApp calls. The panel dims the rest. */
   allows?: {
@@ -42,6 +51,8 @@ export type BillingStatus = {
 
 export type BillingPlan = {
   id: string;
+  /** Which of the public plans it is (`basic`…). */
+  plan?: string | null;
   name: string;
   description: string | null;
   amount: number | null;
@@ -116,6 +127,26 @@ export function useBillingPlans(accountId: string, enabled = true) {
   });
 }
 
+/** Polar's pages open in the panel's language (it has the seven of them), if
+ *  its organization has «Localized Checkout» on; in English otherwise. */
+export function inOurLanguage(url: string): string {
+  const page = new URL(url);
+  page.searchParams.set("locale", clientLocale());
+  return page.toString();
+}
+
+/** The plan picked on the landing page (`?plan=`), for who has no account yet. */
+export function usePublicPlan(slug: string | null) {
+  return useQuery({
+    queryKey: ["public-plans"],
+    queryFn: () => apiFetch<PublicPlansCatalog>("/api/v1/billing/plans/public"),
+    enabled: slug !== null,
+    staleTime: 5 * 60_000,
+    retry: false,
+    select: (catalog) => catalog.plans.find((p) => p.slug === slug) ?? null,
+  });
+}
+
 /** Polar's payment page for that plan. */
 export async function startCheckout(
   accountId: string,
@@ -125,7 +156,7 @@ export async function startCheckout(
     `${base(accountId)}/checkout`,
     { method: "POST", body: JSON.stringify({ product_id: productId }) },
   );
-  window.location.href = url;
+  window.location.href = inOurLanguage(url);
 }
 
 /** Polar's customer portal: card, invoices, change plan, cancel. */
@@ -133,17 +164,17 @@ export async function openBillingPortal(accountId: string): Promise<void> {
   const { url } = await apiFetch<{ url: string }>(`${base(accountId)}/portal`, {
     method: "POST",
   });
-  window.location.href = url;
+  window.location.href = inOurLanguage(url);
 }
 
-export type CreditTier = { from: number; share: number };
-
 export type BillingCredits = {
+  /** USD of AI, like each purchase's `credit`. */
   balance: number;
   currency: string;
   minimum: number;
-  /** Highest threshold first, as the backend checks them. */
-  tiers: CreditTier[];
+  /** Part of what is paid that buys AI. */
+  share: number;
+  credits_per_ai_usd: number;
   purchases: Array<{ id: number; paid: number; credit: number; refunded: boolean; paid_at: number }>;
 };
 
@@ -162,13 +193,10 @@ export function useBillingCredits(
   });
 }
 
-/** USD of credit an amount buys, with the backend's tiers (0 under the
- *  minimum). In whole cents, half a cent up, exactly as the backend
- *  credits it (``credit_for`` in billing/service.py). */
-export function creditFor(amount: number, tiers: CreditTier[]): number {
-  const cents = Math.round(amount * 100);
-  const tier = tiers.find((t) => cents >= Math.round(t.from * 100));
-  return tier ? Math.round(cents * tier.share) / 100 : 0;
+/** USD of AI an amount buys. In whole cents, half a cent up, exactly as
+ *  the backend credits it (`credit_for` in billing/service.py). */
+export function creditFor(amount: number, share: number): number {
+  return Math.round(Math.round(amount * 100) * share) / 100;
 }
 
 /** Polar's payment page for that much credit (USD, before taxes). */
@@ -177,5 +205,5 @@ export async function startCreditsCheckout(accountId: string, amount: number): P
     method: "POST",
     body: JSON.stringify({ amount }),
   });
-  window.location.href = url;
+  window.location.href = inOurLanguage(url);
 }

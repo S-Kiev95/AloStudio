@@ -17,6 +17,7 @@ import {
 } from "@/components/publications/network-icon";
 import { PublicationErrorAlert } from "@/components/publications/publication-error-alert";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +72,7 @@ function formatPreviewDate(iso: string | null, intlTag: string): string | null {
 export function AutopostsView({ accountId }: { accountId: string }) {
   const intlTag = useIntlTag();
   const t = useT();
+  const confirm = useConfirm();
   const locale = useLocale();
   const isAdmin = useIsAccountAdmin(accountId);
   const autopostsQuery = usePublicationAutoposts(accountId);
@@ -290,6 +292,7 @@ export function AutopostsView({ accountId }: { accountId: string }) {
   }
 
   async function handleDelete(item: Autopost) {
+    if (!(await confirm(t("settingsAutoposts.deleteConfirm", { name: item.name })))) return;
     setPageError(null);
     try {
       await deleteMutation.mutateAsync(item.id);
@@ -401,12 +404,7 @@ export function AutopostsView({ accountId }: { accountId: string }) {
                               ))}
                             </span>
                           ) : (
-                            <span>
-                              {item.channel_ids.length}{" "}
-                              {item.channel_ids.length === 1
-                                ? "canal"
-                                : "canales"}
-                            </span>
+                            <span>{t("settingsAutoposts.someChannels")}</span>
                           )}
                         </div>
                       </div>

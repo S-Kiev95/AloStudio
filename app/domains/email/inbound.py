@@ -33,6 +33,7 @@ broadcast) fire identically.
 from __future__ import annotations
 
 import logging
+import re
 from email.message import EmailMessage
 from email.utils import getaddresses, parseaddr
 from typing import Any
@@ -40,8 +41,13 @@ from typing import Any
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.mail import SYSTEM_MAIL_HEADER
 from app.domains.contacts.models import Contact, ContactInbox
-from app.domains.contacts.service import ContactInboxBuilder, dispatch_contact_created
+from app.domains.contacts.service import (
+    ContactInboxBuilder,
+    dispatch_contact_created,
+    find_contact,
+)
 from app.domains.conversations.models import (
     Message,
 )
@@ -57,6 +63,7 @@ from app.domains.email.threading import (
     ThreadingHeaders,
     extract_message_ids,
     find_conversation_by_thread,
+    own_message_id,
 )
 from app.domains.inboxes.models import EmailChannel, Inbox
 
@@ -76,6 +83,21 @@ def _strip_brackets(value: str | None) -> str | None:
     return v or None
 
 
+def _header_text(mail: EmailMessage, header: str) -> str:
+    """One header as text, without the null characters Postgres refuses.
+
+    Raw when Python can't read it: it refuses the whole header over one name
+    with an encoded line break (``=?utf-8?q?Ana=0D=0A…?=``), and that mail
+    never came in. Its names are still encoded then.
+    """
+    try:
+        text = str(mail.get(header) or "")
+    except Exception:  # noqa: BLE001 — a header that can't be read mustn't lose the mail
+        raw: str = next(v for name, v in mail.raw_items() if name.lower() == header.lower())
+        text = raw.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+    return text.replace("\x00", "")
+
+
 def _from_address(mail: EmailMessage) -> tuple[str | None, str | None]:
     """Return ``(display_name, email)`` from the ``From:`` header.
 
@@ -84,14 +106,13 @@ def _from_address(mail: EmailMessage) -> tuple[str | None, str | None]:
     ``alice@example.com (Alice)``. Returns ``(None, None)`` when the
     header is absent / unparseable.
     """
-    raw = mail.get("From")
-    if not raw:
+    name, addr = parseaddr(_header_text(mail, "From"))
+    if "@" not in addr:
         return None, None
-    name, addr = parseaddr(raw)
-    if not addr or "@" not in addr:
-        return None, None
-    return (name.strip() or None), addr.lower()
-
+    # A raw header's name is still encoded; one already decoded stays as it is.
+    name = mail.policy.header_fetch_parse("Subject", name).replace("\x00", "")
+    name = " ".join(name.split())
+    return (name or None), addr.lower()
 
 
 def _header_addresses(mail: EmailMessage, header: str) -> list[str]:
@@ -101,14 +122,31 @@ def _header_addresses(mail: EmailMessage, header: str) -> list[str]:
     that has to re-parse RFC-2822 to show them will get it wrong on the
     first name containing a comma.
     """
-    raw = mail.get(header)
-    if not raw:
-        return []
     return [
-        addr
-        for _name, addr in getaddresses([str(raw)])
-        if addr and "@" in addr
+        addr for _name, addr in getaddresses([_header_text(mail, header)]) if "@" in addr
     ]
+
+
+def is_system_mail(mail: EmailMessage) -> bool:
+    """One of AloStudio's own, to someone of the team whose address is a
+    connected mailbox. As a chat it would be notified by mail too, and so on."""
+    return SYSTEM_MAIL_HEADER in mail
+
+
+def _is_auto_reply(mail: EmailMessage) -> bool:
+    """A program answering a mail: a bounce, an out-of-office, a receipt.
+
+    ``auto-generated`` alone isn't one: a shop's order or a web form's mail
+    says so, and answers nobody.
+    """
+    kind = re.split(r"[\s;(]", _header_text(mail, "Auto-Submitted").strip().lower())[0]
+    return (
+        kind not in ("", "no", "auto-generated")
+        or _header_text(mail, "X-Autoreply").strip().lower() == "yes"
+        # Every bounce comes without a sender to return it to (RFC 5321).
+        or _header_text(mail, "Return-Path").strip() == "<>"
+        or mail.get_content_type() == "multipart/report"
+    )
 
 
 def _extract_body(mail: EmailMessage) -> str:
@@ -168,14 +206,15 @@ async def _find_or_create_contact(
     by email first, then create. Identifier lookups via custom_attribute
     or phone_number aren't relevant for inbound mail.
     """
-    existing = (
-        await session.exec(
-            select(Contact).where(
-                Contact.account_id == account_id,
-                Contact.email == email,
-            )
-        )
-    ).first()
+    existing = await find_contact(
+        session,
+        select(Contact).where(
+            Contact.account_id == account_id,
+            Contact.email == email,
+        ),
+        account_id=account_id,
+        key=email,
+    )
     if existing is not None:
         return existing
 
@@ -222,9 +261,13 @@ async def process_inbound_email(
     """Convert one inbound mail to a :class:`Message` row.
 
     Returns the inserted message, or ``None`` when the mail should be
-    skipped (no parseable From, duplicate Message-ID we've already
-    ingested, etc).
+    skipped (one of our own, no parseable From, duplicate Message-ID we've
+    already ingested, etc).
     """
+    if is_system_mail(mail):
+        log.info("email.inbound.skip reason=system_mail")
+        return None
+
     sender_name, sender_email = _from_address(mail)
     if not sender_email:
         log.info("email.inbound.skip reason=no_from_address")
@@ -233,8 +276,7 @@ async def process_inbound_email(
     # Idempotency: if we've already ingested this Message-ID skip it.
     # Chatwoot relies on the same check via
     # ``Message.find_by(source_id: ...)``.
-    raw_mid = mail.get("Message-ID")
-    bare_mid = _strip_brackets(raw_mid)
+    bare_mid = own_message_id(mail)
     if bare_mid:
         already = (
             await session.exec(
@@ -263,13 +305,17 @@ async def process_inbound_email(
 
     # 2. Threading lookup.
     headers = ThreadingHeaders(
-        in_reply_to=mail.get("In-Reply-To"),
-        references=mail.get("References"),
-        message_id=raw_mid,
+        in_reply_to=_header_text(mail, "In-Reply-To"),
+        references=_header_text(mail, "References"),
+        message_id=bare_mid,
     )
     conversation = await find_conversation_by_thread(
         session, account_id=channel.account_id, headers=headers
     )
+
+    # On one line: an encoded subject can bring breaks of its own.
+    subject = " ".join(_header_text(mail, "Subject").split())
+    auto_reply = _is_auto_reply(mail)
 
     # 3. New conversation if no thread match.
     if conversation is None:
@@ -278,38 +324,39 @@ async def process_inbound_email(
             contact_inbox=contact_inbox,
             params=ConversationBuilderParams(
                 additional_attributes={
-                    "mail_subject": (mail.get("Subject") or "").strip(),
+                    "mail_subject": subject,
+                    **({"auto_reply": True} if auto_reply else {}),
                 },
             ),
         )
 
     # 4. Create the incoming message + stash threading metadata.
-    body = _extract_body(mail)
+    body = _extract_body(mail).replace("\x00", "")
     # The headers a reader needs to see this as an email rather than a
     # chat line: who it was addressed to, who else got it, and what it
     # was about. Only the message-id was kept before, which is enough to
     # thread and not enough to display.
     content_attrs: dict[str, Any] = {
         "email": {
-            "subject": (mail.get("Subject") or "").strip() or None,
+            "subject": subject or None,
             "from": sender_email,
             "from_name": sender_name or None,
             "to": _header_addresses(mail, "To"),
             "cc": _header_addresses(mail, "Cc"),
-            "date": (mail.get("Date") or "").strip() or None,
+            "date": _header_text(mail, "Date").strip() or None,
         }
     }
+    if auto_reply:
+        content_attrs["email"]["is_auto_reply"] = True
     if bare_mid:
         content_attrs["email"]["message_id"] = bare_mid
         # Persist the chain too — useful for audit + future outbounds
         # that want to extend the References header.
-        ref_ids = extract_message_ids(mail.get("References"))
+        ref_ids = extract_message_ids(headers.references)
         if ref_ids:
             content_attrs["email"]["references"] = ref_ids
-        if mail.get("In-Reply-To"):
-            content_attrs["email"]["in_reply_to"] = _strip_brackets(
-                mail.get("In-Reply-To")
-            )
+        if headers.in_reply_to:
+            content_attrs["email"]["in_reply_to"] = _strip_brackets(headers.in_reply_to)
 
     message = await create_message(
         session,
@@ -331,4 +378,4 @@ async def process_inbound_email(
     return message
 
 
-__all__ = ["process_inbound_email"]
+__all__ = ["is_system_mail", "process_inbound_email"]

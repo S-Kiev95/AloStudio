@@ -605,6 +605,17 @@ class Conversation(TimestampMixin, table=True):
     def priority_str(self) -> str | None:
         return conversation_priority_to_str(self.priority)
 
+    @property
+    def muted(self) -> bool:
+        """Rails' ``muted?``: the team blocked this contact."""
+        return self.contact is not None and bool(self.contact.blocked)
+
+    @property
+    def opened_by_auto_reply(self) -> bool:
+        """A bounce or an out-of-office started it (see
+        :attr:`Message.auto_reply_email`)."""
+        return bool((self.additional_attributes or {}).get("auto_reply"))
+
     def can_reply(self) -> bool:
         """Placeholder for ``Conversations::MessageWindowService#can_reply?``.
 
@@ -766,6 +777,13 @@ class Message(TimestampMixin, table=True):
             "cascade": "all, delete-orphan",
         },
     )
+
+    @property
+    def auto_reply_email(self) -> bool:
+        """Rails' ``auto_reply_email?``: a bounce or an out-of-office. Nothing
+        may answer it, or send a mail because of it, on its own."""
+        email = (self.content_attributes or {}).get("email")
+        return isinstance(email, dict) and bool(email.get("is_auto_reply"))
 
     @property
     def message_type_str(self) -> str:

@@ -55,7 +55,7 @@ PROFILE_VERTICALS = (
     "RESTAURANT",
 )
 _PHOTO_TYPES = ("image/jpeg", "image/png")
-_PHOTO_MAX_BYTES = 5 * 1024 * 1024
+PHOTO_MAX_BYTES = 5 * 1024 * 1024
 _QR_MESSAGE_MAX = 140
 
 
@@ -225,7 +225,7 @@ async def update_profile_photo(
     pnid = _phone_number_id(channel)
     if content_type not in _PHOTO_TYPES:
         raise _unprocessable("La foto tiene que ser JPG o PNG.")
-    if not content or len(content) > _PHOTO_MAX_BYTES:
+    if not content or len(content) > PHOTO_MAX_BYTES:
         raise _unprocessable("La foto pesa hasta 5 MB.")
     handle = await resumable_upload(
         channel,

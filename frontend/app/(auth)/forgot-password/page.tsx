@@ -8,11 +8,13 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { messageFromBody } from "@/lib/api/errors";
 import { errorKey, type ForgotInput, forgotSchema } from "@/lib/auth/schemas";
 import { useT } from "@/lib/i18n/provider";
 
 export default function ForgotPasswordPage() {
-  const [sent, setSent] = useState(false);
+  const [sentTo, setSentTo] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
   const t = useT();
   const {
     register,
@@ -21,12 +23,18 @@ export default function ForgotPasswordPage() {
   } = useForm<ForgotInput>({ resolver: zodResolver(forgotSchema) });
 
   async function onSubmit(values: ForgotInput) {
-    await fetch("/api/auth/forgot-password", {
+    setFormError(null);
+    const res = await fetch("/api/auth/forgot-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(values),
     });
-    setSent(true);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      setFormError(messageFromBody(body, t("apiErrors.requestFailed")));
+      return;
+    }
+    setSentTo(values.email);
   }
 
   return (
@@ -40,13 +48,13 @@ export default function ForgotPasswordPage() {
         </p>
       </div>
 
-      {sent ? (
+      {sentTo ? (
         <div className="space-y-4">
           <p
             role="status"
-            className="rounded-control border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
+            className="break-words rounded-control border border-success/40 bg-success/10 px-3.5 py-2.5 text-sm text-success"
           >
-            {t("auth.forgot.sent")}
+            {t("auth.forgot.sent", { email: sentTo })}
           </p>
           <Link href="/login" className="inline-block text-sm text-info hover:underline">
             {t("auth.forgot.backToLogin")}
@@ -54,6 +62,14 @@ export default function ForgotPasswordPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          {formError ? (
+            <p
+              role="alert"
+              className="rounded-control border border-danger bg-surface-2 px-3.5 py-2.5 text-sm text-danger"
+            >
+              {formError}
+            </p>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="email" required>
               {t("common.email")}

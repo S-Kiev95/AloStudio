@@ -137,7 +137,6 @@ _STORY_WEBHOOK_METRICS = {
 
 _TOKEN_CODES = {"190"}
 _PERMISSION_CODES = {"10"} | {str(c) for c in range(200, 300)}
-_RATE_LIMIT_CODES = {"4", "17", "32", "613", "80001", "80002"}
 
 
 class _InsightsError(Exception):
@@ -149,7 +148,7 @@ class _InsightsError(Exception):
     def is_refusal(self) -> bool:
         """The token, the permission or the rate limit: asking for less
         won't help, unlike a metric this media or account doesn't have."""
-        return self.code in _TOKEN_CODES | _PERMISSION_CODES | _RATE_LIMIT_CODES
+        return self.code in _TOKEN_CODES | _PERMISSION_CODES | graph.RATE_LIMIT_CODES
 
 
 def _value(item: dict[str, Any]) -> int | None:
@@ -202,7 +201,7 @@ def _spanish_error(exc: _InsightsError) -> str:
             "Instagram no dio permiso para leer estadísticas (instagram_manage_insights "
             "o instagram_business_manage_insights)."
         )
-    if exc.code in _RATE_LIMIT_CODES:
+    if exc.code in graph.RATE_LIMIT_CODES:
         return "Instagram limitó las consultas por ahora; se reintenta más tarde."
     return f"Instagram no devolvió estadísticas: {exc}".strip()
 
@@ -324,15 +323,15 @@ async def list_media(
 ) -> tuple[list[dict[str, Any]] | None, str | None]:
     """``(posts, error)``: the account's feed posts and reels published
     since ``since``, newest first, as ``{"id", "kind", "post_type",
-    "published_at"}``. ``GET /{ig-user-id}/media`` pages back until
-    ``since`` (at most ``_MEDIA_PAGES_MAX`` pages)."""
+    "published_at", "caption", "permalink"}``. ``GET /{ig-user-id}/media``
+    pages back until ``since`` (at most ``_MEDIA_PAGES_MAX`` pages)."""
     if not channel.access_token or not channel.instagram_id:
         return None, "La cuenta de Instagram no tiene token."
     posts: list[dict[str, Any]] = []
     with graph.graph_host(await _graph_host_for_channel(session, channel)):
         url: str | None = f"{graph.graph_base()}/{channel.instagram_id}/media"
         params: dict[str, Any] = {
-            "fields": "id,media_type,media_product_type,timestamp",
+            "fields": "id,media_type,media_product_type,timestamp,caption,permalink",
             "limit": _MEDIA_PAGE,
         }
         try:
@@ -361,6 +360,8 @@ async def list_media(
                                 "kind": kind[0],
                                 "post_type": kind[1],
                                 "published_at": published,
+                                "caption": str(item.get("caption") or "").strip(),
+                                "permalink": item.get("permalink"),
                             }
                         )
                     if reached_since:

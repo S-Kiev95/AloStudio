@@ -55,6 +55,7 @@ from app.domains.agents.schemas import (
 )
 from app.domains.agents.service import (
     AgentAlreadyInAccount,
+    LastAdministrator,
     invite_agent,
     remove_account_user,
     update_account_user_role,
@@ -135,7 +136,7 @@ async def create_account(
     if confirm_by_email:
         # No session yet: Chatwoot's web signup answers with the email only,
         # and the sign-in refuses the user until the link is followed.
-        await issue_confirmation_token(session, result.user)
+        await issue_confirmation_token(session, result.user, plan=payload.plan)
         return {"email": result.user.email}
 
     # send_auth_headers: mint new devise-token-auth session for this user.
@@ -216,9 +217,8 @@ async def show_account(
 
 @router.patch("/{account_id}")
 async def update_account(
-    account_id: int,
     payload: AccountUpdateRequest,
-    user: User = Depends(current_user),
+    ctx: AccountContext = Depends(require_admin),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     """``PATCH /api/v1/accounts/:id`` — partial update.
@@ -237,7 +237,7 @@ async def update_account(
     'account_update' implicitly transitions it to 'invite_team'. We
     preserve it verbatim.
     """
-    account = await _find_authorised_account(session, user, account_id)
+    account = ctx.account
 
     # Scalars — only touch what the client sent.
     if payload.name is not None:
@@ -409,6 +409,16 @@ async def _find_account_user(
     return row
 
 
+def _last_administrator() -> ChatwootHTTPException:
+    return ChatwootHTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail={
+            "message": "The account needs at least one administrator",
+            "code": "last_administrator",
+        },
+    )
+
+
 def _ensure_path_matches_ctx(account_id: int, ctx: AccountContext) -> None:
     """Defensive 404 when the URL account_id doesn't match the auth
     context's account (account_context already vouches for the pair —
@@ -443,6 +453,7 @@ async def create_agent(
             email=body.email,
             name=body.name,
             role=body.role,
+            accept_extra_user=payload.accept_extra_user,
         )
     except AgentAlreadyInAccount:
         raise ChatwootHTTPException(
@@ -464,15 +475,18 @@ async def update_agent(
     _ensure_path_matches_ctx(account_id, ctx)
     au, u = await _find_account_user(session, account_id, user_id)
     body = payload.agent
-    u, au = await update_account_user_role(
-        session,
-        account_user=au,
-        name=body.name,
-        role=body.role,
-        availability=None,
-        auto_offline=body.auto_offline,
-        user=u,
-    )
+    try:
+        u, au = await update_account_user_role(
+            session,
+            account_user=au,
+            name=body.name,
+            role=body.role,
+            availability=None,
+            auto_offline=body.auto_offline,
+            user=u,
+        )
+    except LastAdministrator:
+        raise _last_administrator() from None
     return _agent_view(account_id, au, u)
 
 
@@ -490,7 +504,10 @@ async def destroy_agent(
     accounts; orphan sweep is a follow-up worker)."""
     _ensure_path_matches_ctx(account_id, ctx)
     au, _u = await _find_account_user(session, account_id, user_id)
-    await remove_account_user(session, account_user=au)
+    try:
+        await remove_account_user(session, account_user=au)
+    except LastAdministrator:
+        raise _last_administrator() from None
     return {}
 
 

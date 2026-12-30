@@ -207,6 +207,20 @@ async def test_three_minutes_a_day_each(client, db_session, chat):
 
 
 @respx.mock
+async def test_a_call_knows_the_ai_money_left(client, db_session, chat):
+    from app.domains.usage.limits import set_limit
+
+    route = _mock_voice()
+    account_id = chat["inbox"].account_id
+    await set_limit(db_session, account_id, "ai", 0.04)  # not even a minute
+    resp = await _post(client, chat, "calls", sdp=OFFER)
+    assert (resp.status_code, resp.json()["code"]) == (409, "voice_off")
+    await set_limit(db_session, account_id, "ai", 3)
+    assert (await _post(client, chat, "calls", sdp=OFFER)).status_code == 200
+    assert json.loads(route.calls[0].request.content)["max_usd"] == 3
+
+
+@respx.mock
 async def test_a_second_window_takes_over_the_call(client, db_session, chat):
     _mock_voice()
     await _post(client, chat, "calls", sdp=OFFER)

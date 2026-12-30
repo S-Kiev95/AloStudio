@@ -37,7 +37,12 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.domains.billing.models import ACTIVE_STATUSES, AccountSubscription, CreditMonthUsage
-from app.domains.billing.service import credit_left_of, credit_purchases, plan_usage_cap
+from app.domains.billing.service import (
+    ai_amount,
+    credit_left_of,
+    credit_purchases,
+    plan_usage_cap,
+)
 from app.domains.usage.models import (
     KIND_AI,
     KIND_WHATSAPP,
@@ -272,6 +277,27 @@ async def _limit_reached(session: AsyncSession, account_id: int, kind: str) -> b
         return False
 
 
+async def ai_money_left(session: AsyncSession, account_id: int) -> Decimal | None:
+    """USD of AI the account can still spend, under the admin's cap and,
+    on a multitenant install, the plan's plus its credit; None without
+    either. For what costs while it lasts (a voice call). Never raises,
+    like :func:`limit_reached`."""
+    try:
+        cap = await get_limit(session, account_id, KIND_AI)
+        plan_cap = await plan_usage_cap(session, account_id)
+        if cap is None and plan_cap is None:
+            return None
+        spent = await ai_month_spend(session, account_id)
+        left = [] if cap is None else [cap.monthly_limit - spent]
+        if plan_cap is not None:
+            credit = await credit_balance(session, account_id, cap=plan_cap, cap_known=True)
+            left.append(max(plan_cap - spent, Decimal(0)) + credit)
+        return max(min(left), Decimal(0))
+    except Exception:
+        log.exception("usage.limits.left_failed account_id=%s", account_id)
+        return None
+
+
 async def limits_status(session: AsyncSession, account_id: int) -> list[dict[str, Any]]:
     out = []
     for kind in KINDS:
@@ -330,7 +356,10 @@ async def notify_limits(session: AsyncSession) -> list[int]:
         if level <= already:
             continue
         label = "WhatsApp" if cap.kind == KIND_WHATSAPP else "IA / AI"
-        title = f"{label}: {level}% ({spent:.2f} / {cap.monthly_limit:.2f})"
+        amounts = [
+            ai_amount(x) if cap.kind == KIND_AI else f"{x:.2f}" for x in (spent, cap.monthly_limit)
+        ]
+        title = f"{label}: {level}% ({' / '.join(amounts)})"
         for user_id in await _admin_ids(session, cap.account_id):
             notification = await create_notification(
                 session,
@@ -445,7 +474,7 @@ async def _notify_plan_alerts(session: AsyncSession, month: str) -> list[int]:
             level = max((lvl for lvl in ALERT_LEVELS if percent >= lvl), default=0)
             already = sub.cap_notified_level if sub.cap_notified_month == month else 0
             if level > already:
-                title = f"IA / AI ({sub.plan_name or 'plan'}): {level}% ({spent:.2f} / {cap:.2f})"
+                title = f"IA / AI ({sub.plan_name or 'plan'}): {level}% ({ai_amount(spent)} / {ai_amount(cap)})"
                 ids += await _tell_admins(session, sub, title=title, source="plan", level=level)
                 sub.cap_notified_month = month
                 sub.cap_notified_level = level
@@ -460,7 +489,7 @@ async def _notify_plan_alerts(session: AsyncSession, month: str) -> list[int]:
                 sub.credit_notified_level if sub.credit_notified_purchase_id == latest.id else 0
             )
             if level > already:
-                title = f"Créditos de IA / AI credit: {balance:.2f} USD"
+                title = f"Créditos de IA / AI credits: {ai_amount(balance)}"
                 ids += await _tell_admins(session, sub, title=title, source="credit", level=level)
                 sub.credit_notified_purchase_id = latest.id
                 sub.credit_notified_level = level
@@ -474,7 +503,7 @@ async def _notify_plan_alerts(session: AsyncSession, month: str) -> list[int]:
             average = sum(by_day.values(), Decimal(0)) / SPIKE_DAYS
             # A new account has no usual yet: nothing to compare with.
             if average > 0 and today_spent >= max(SPIKE_MIN_USD, average * SPIKE_FACTOR):
-                title = f"IA / AI: {today_spent:.2f} USD (≈ {average:.2f} / día-day)"
+                title = f"IA / AI: {ai_amount(today_spent)} créditos / credits (≈ {ai_amount(average)} / día-day)"
                 ids += await _tell_admins(session, sub, title=title, source="spike", level=0)
                 sub.spike_notified_on = today
         session.add(sub)
@@ -483,6 +512,7 @@ async def _notify_plan_alerts(session: AsyncSession, month: str) -> list[int]:
 
 __all__ = [
     "KINDS",
+    "ai_money_left",
     "ai_month_spend",
     "forget_checks",
     "limit_reached",

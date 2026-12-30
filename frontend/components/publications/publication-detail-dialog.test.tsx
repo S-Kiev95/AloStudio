@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import {
@@ -160,8 +160,8 @@ describe("PublicationDetailDialog", () => {
     expect(link).toHaveAttribute("href", "https://instagram.com/p/capsula");
 
     // Metrics + "actualizado hace…"
-    expect(screen.getByText((1840).toLocaleString())).toBeInTheDocument();
-    expect(screen.getByText((1210).toLocaleString())).toBeInTheDocument();
+    expect(screen.getByText("1.840")).toBeInTheDocument();
+    expect(screen.getByText("1.210")).toBeInTheDocument();
     expect(screen.getByText("96")).toBeInTheDocument();
     expect(screen.getByText(/actualizado hace/i)).toBeInTheDocument();
 
@@ -177,6 +177,42 @@ describe("PublicationDetailDialog", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: /Borrar/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Editar/i })).toBeNull();
+  });
+
+  it("se actualiza solo mientras se está publicando", async () => {
+    // Only the intervals are ours: the network keeps its own clock.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      let reads = 0;
+      let current: Publication = {
+        ...PARTIAL_PUB,
+        state: "publishing",
+        content: "Primera lectura",
+      };
+      server.use(
+        http.get("*/api/v1/accounts/1/publications/501", () => {
+          reads += 1;
+          return HttpResponse.json(current);
+        }),
+      );
+      renderDetail({
+        publication: { ...PARTIAL_PUB, state: "publishing" },
+        isAdmin: true,
+      });
+      expect(await screen.findByText("Primera lectura")).toBeInTheDocument();
+      expect(screen.getByText("Publicando")).toBeInTheDocument();
+
+      current = { ...current, state: "partially_published" };
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(await screen.findByText("Publicada en parte")).toBeInTheDocument();
+      expect(reads).toBe(2);
+
+      // Settled: it isn't asked again.
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(reads).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("habilita Reintentar, Actualizar estadísticas y Borrar para un administrador, y avisa en qué redes se borra", async () => {

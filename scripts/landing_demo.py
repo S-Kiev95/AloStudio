@@ -6,7 +6,8 @@ An account of its own, so no customer's data is within the AI's reach: a
 website chat with an AI that answers in writing and by voice, which always
 has the plans and prices at hand and searches the user guide. Run it again
 after changing the guide or a price: it puts back the guide and the texts
-written here. Conversations and contacts stay.
+written here. Conversations and contacts stay. ``--keep-guide`` updates only
+the texts, while today's guide explains something that isn't sold yet.
 
 What it can spend is limited twice: minutes of voice a day for all the
 visitors (``--minutes``), and dollars of AI a month (``--monthly``), which
@@ -83,9 +84,14 @@ def _usd(cents: float) -> str:
     return f"USD {cents / 100:g}"
 
 
+def _credits(count: float) -> str:
+    return f"{round(count):,} créditos".replace(",", ".")
+
+
 def plans_text() -> str:
     """The plans as the pricing page tells them, from the same catalog."""
     catalog = get_public_plans_catalog()
+    credits = catalog.ai_credits
     lines = ["# Planes y precios de AloStudio", ""]
     for plan in catalog.plans:
         lines += [
@@ -97,28 +103,33 @@ def plans_text() -> str:
             f"- Redes para publicar: {', '.join(plan.publishing_networks)}.",
             f"- Llamadas de WhatsApp e IA de voz: {'sí' if plan.whatsapp_calls else 'no'}.",
             f"- Predicciones: {'sí' if plan.forecasts else 'no'}.",
-            f"- IA incluida por mes: hasta {_usd(plan.ai_usage_cap_usd_cents)} de consumo.",
+            f"- Ayuda de IA al escribir: {'sí' if plan.writing_assist else 'no'}.",
+            f"- IA incluida por mes: {_credits(plan.ai_usage_cap_usd_cents / 100 * credits.per_ai_usd)}"
+            + (f" ({_credits(credits.trial)} durante la prueba gratis)." if plan.trial_days else "."),
             f"- Base de conocimiento: {plan.knowledge.documents} documentos, {plan.knowledge.mb} MB "
             f"y {plan.knowledge.minutes} minutos de audio y video por mes.",
             "",
         ]
     extra = catalog.extra_user
-    credits = catalog.ai_credits
     lines += [
         "## En todos los planes",
         *(f"- {feature}." for feature in catalog.common_features),
         "",
         "## Usuarios extra",
-        extra.note
-        + (
-            f" Cada uno cuesta {_usd(extra.price_usd_cents)} por mes."
-            if extra.price_usd_cents
-            else " El precio del usuario extra todavía no está definido."
-        ),
+        f"{extra.note} Cada uno cuesta {_usd(extra.price_usd_cents)} por mes.",
         "",
         "## Créditos de IA",
         "Cuando se termina la IA incluida en el plan se puede cargar saldo desde "
-        f"USD {credits.minimum_usd:g}. No vence.",
+        f"USD {credits.minimum_usd:g}: cada USD son {_credits(credits.per_usd_paid)}. No vencen. "
+        "Como referencia, una respuesta de la IA en el chat suele gastar menos de 1 crédito y un minuto "
+        "de llamada con la IA, unos 100.",
+        "",
+        "## Mensajes de WhatsApp",
+        "Su costo no está incluido en ningún plan: cada negocio se lo paga directo a Meta, con su "
+        "propio medio de pago. AloStudio no los paga ni los cobra. Meta cobra las plantillas que "
+        "entrega; las respuestas comunes son gratis hasta 1.000 por mes en cada número, y después "
+        "también las cobra. El precio depende del tipo de mensaje y del país de quien lo recibe: el "
+        "enlace a los precios de Meta está en las preguntas de la página «Precios».",
         "",
     ]
     return "\n".join(lines)
@@ -248,6 +259,7 @@ async def main() -> int:
     ask.add_argument("--minutes", type=int, default=15, help="minutos de voz por día (al crearla)")
     ask.add_argument("--monthly", type=Decimal, default=Decimal(20), help="USD de IA por mes (al crearla)")
     ask.add_argument("--publish", action="store_true", help="mostrarlo ya en la landing")
+    ask.add_argument("--keep-guide", action="store_true", help="dejar la guía que ya tiene")
     args = ask.parse_args()
 
     async with get_session_factory()() as session:
@@ -271,7 +283,7 @@ async def main() -> int:
         ).first()
         if limit is None:
             session.add(UsageLimit(account_id=account.id, kind=KIND_AI, monthly_limit=args.monthly))
-        left_behind = await _guide(session, account.id)
+        left_behind = [] if args.keep_guide else await _guide(session, account.id)
         if args.publish:
             await set_value(session, name="LANDING_CHAT_TOKEN", value=widget.website_token)
         account_id, inbox_id, token = account.id, inbox.id, widget.website_token

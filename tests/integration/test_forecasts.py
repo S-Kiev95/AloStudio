@@ -526,7 +526,7 @@ async def test_admins_hear_once_when_the_forecast_heads_past_a_cap(db_session, m
     assert await notify_spend_forecasts(db_session) == []
 
     mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
-    assert "previsión" in mail.get_content() or "forecast" in mail.get_content()
+    assert "previsión" in mail.get_body(("plain",)).get_content() or "forecast" in mail.get_body(("plain",)).get_content()
     assert mail["Subject"].startswith(("Gasto previsto", "Forecast spend"))
     push = json.loads(_push_payload(notification=notification, conversation=None))
     assert push["title"] in ("Vas camino a pasar un tope", "Heading past a spend cap")
@@ -635,7 +635,7 @@ async def test_admins_hear_once_a_day_when_today_is_far_from_the_forecast(
     assert await notify_volume_alerts(db_session, now + timedelta(hours=2)) == []
 
     mail = build_notification_email(notification=notification, user=owner.user, conversation=None)
-    body = mail.get_content()
+    body = mail.get_body(("plain",)).get_content()
     assert str(count) in body and "15" in body and "45" in body
     assert body.count("/reports") == 1
     push = json.loads(_push_payload(notification=notification, conversation=None))

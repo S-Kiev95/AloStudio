@@ -41,6 +41,7 @@ from app.domains.conversations.service import (
 )
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
+from app.workers import scheduler
 from app.workers.scheduler import (
     fire_due_oneoff_campaigns,
     reopen_snoozed_conversations,
@@ -521,3 +522,32 @@ async def test_does_not_touch_open_conversations(db_session):
     fresh = await db_session.get(Conversation, conv.id)
     assert fresh is not None
     assert fresh.status == CONVERSATION_STATUS_OPEN
+
+
+# ---------------------------------------------------------------------------
+# The whole tick
+# ---------------------------------------------------------------------------
+async def test_a_failing_step_leaves_the_rest_running(db_session, monkeypatch):
+    ran: list[str] = []
+
+    def step(name, result=None):
+        async def _run(_session):
+            ran.append(name)
+            if result is None:
+                raise RuntimeError(f"{name} is down")
+            return result
+
+        return _run
+
+    monkeypatch.setattr("app.workers.instagram.fire_due_instagram_posts", step("instagram"))
+    monkeypatch.setattr("app.workers.publishing.fire_due_publications", step("publications", [1, 2]))
+    monkeypatch.setattr(scheduler, "fire_due_oneoff_campaigns", step("campaigns"))
+    monkeypatch.setattr("app.domains.calls.tick.run", step("calls"))
+    monkeypatch.setattr("app.domains.complaints.assessment.assess_pending", step("last", 3))
+
+    done = await scheduler.tick_5min({"engine": db_session.bind})
+
+    # What people scheduled goes out before anything that can take long.
+    assert ran == ["instagram", "publications", "campaigns", "calls", "last"]
+    assert (done["instagram_posts_fired"], done["publications_fired"]) == (0, 2)
+    assert (done["campaigns_fired"], done["calls_closed"], done["complaints_assessed"]) == (0, 0, 3)

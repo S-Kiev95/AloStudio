@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "Hallo {name},",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "Wenn der Button nicht funktioniert, kopiere diese Adresse in deinen Browser:",
     "confirm.subject": "Bestätige deine E-Mail bei AloStudio",
+    "confirm.action": "E-Mail bestätigen",
     "confirm.body": (
         "Um deine E-Mail zu bestätigen und AloStudio zu nutzen, klick hier:\n\n"
         "    {link}\n\n"
         "Wenn du kein Konto erstellt hast, kannst du diese E-Mail ignorieren."
     ),
     "reset.subject": "Wähle dein AloStudio-Passwort",
+    "reset.action": "Passwort wählen",
     "reset.body": (
         "Wir haben eine Anfrage erhalten, ein neues Passwort für dein AloStudio-Konto zu wählen.\n"
         "Klick hier, um es zu wählen:\n\n"
@@ -17,7 +20,19 @@ MESSAGES: dict[str, str] = {
         "Der Link läuft in 6 Stunden ab. Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren:\n"
         "dein Passwort bleibt gleich."
     ),
+    "email_change.subject": "{code} ist dein Code, um deine E-Mail bei AloStudio zu ändern",
+    "email_change.title": "Code zum Bestätigen deiner neuen E-Mail",
+    "email_change.where": "Gib ihn unter „Mein Profil“ ein, wo du die Änderung angefordert hast.",
+    "email_change.note": "Er läuft in {minutes} Minuten ab. Wenn du ihn nicht angefordert hast, kannst du diese E-Mail ignorieren: Es ändert sich nichts.",
+    "email_changed.subject": "Die E-Mail deines AloStudio-Kontos wurde geändert",
+    "email_changed.action": "Zu AloStudio",
+    "email_changed.body": (
+        "Du meldest dich jetzt mit {email} an. Mit dieser Adresse geht es nicht mehr.\n\n"
+        "    {link}\n\n"
+        "Wenn du das nicht warst, sag der Person Bescheid, die das Konto deiner Firma verwaltet."
+    ),
     "invite.subject": "Du wurdest zu {account} bei AloStudio eingeladen",
+    "invite.action": "Einladung annehmen",
     "invite.body": (
         "{inviter} hat dich eingeladen, dem Konto „{account}“ bei AloStudio beizutreten.\n\n"
         "Um dein Konto fertig einzurichten und ein Passwort zu wählen, klick hier:\n\n"
@@ -44,6 +59,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "Eine Aufgabe, für die du verantwortlich bist, ist fällig: {title}.",
     "notif.lead.usage_limit": "Ein monatliches Ausgabenlimit wurde erreicht: {title}. Bei 100 % stoppen WhatsApp-Vorlagen oder die KI bis zum nächsten Monat oder bis du das Limit erhöhst.",
     "notif.lead.default": "Du hast eine neue Benachrichtigung bei AloStudio.",
+    "notif.action": "In AloStudio ansehen",
     "notif.body": (
         "{lead}\n\n"
         "Hier ansehen:\n\n"
@@ -268,6 +284,50 @@ MESSAGES: dict[str, str] = {
     "agent.pending.create_publication.confirm_now": "Jetzt veröffentlichen",
     "agent.args.macro_id": "Makro",
     "agent.args.conversation_ids": "Unterhaltungen",
+    # Gmail for the agent (F24).
+    "agent.tool.gmail_search.done": "Hat in Gmail gesucht",
+    "agent.tool.gmail_search.failed": "Konnte nicht in Gmail suchen",
+    "agent.tool.gmail_read.done": "Hat die E-Mail gelesen",
+    "agent.tool.gmail_read.failed": "Konnte die E-Mail nicht lesen",
+    "agent.tool.gmail_list_labels.done": "Hat die Gmail-Labels angesehen",
+    "agent.tool.gmail_list_labels.failed": "Konnte die Gmail-Labels nicht ansehen",
+    "agent.tool.gmail_send.done": "Hat die E-Mail gesendet",
+    "agent.tool.gmail_send.failed": "Die E-Mail wurde nicht gesendet",
+    "agent.tool.gmail_draft.done": "Hat den Entwurf in Gmail abgelegt",
+    "agent.tool.gmail_draft.failed": "Konnte den Entwurf nicht in Gmail ablegen",
+    "agent.tool.gmail_label.done": "Hat die Labels in Gmail geändert",
+    "agent.tool.gmail_label.failed": "Konnte die Labels in Gmail nicht ändern",
+    "agent.tool.gmail_create_label.done": "Hat das Label in Gmail erstellt",
+    "agent.tool.gmail_create_label.failed": "Konnte das Label in Gmail nicht erstellen",
+    "agent.pending.gmail_send.title": "Diese E-Mail senden",
+    "agent.pending.gmail_send.confirm": "Senden",
+    "agent.pending.gmail_draft.title": "Diesen Entwurf in Gmail ablegen",
+    "agent.pending.gmail_draft.confirm": "Entwurf speichern",
+    "agent.pending.gmail_label.title": "Labels in Gmail ändern",
+    "agent.pending.gmail_label.confirm": "Ändern",
+    "agent.pending.gmail_create_label.title": "Ein Label in Gmail erstellen",
+    "agent.pending.gmail_create_label.confirm": "Erstellen",
+    "agent.pending.approval.title": "Gmail bittet um deine Erlaubnis",
+    "agent.args.to": "An",
+    "agent.args.cc": "Kopie",
+    "agent.args.bcc": "Blindkopie",
+    "agent.args.subject": "Betreff",
+    "agent.args.reply_to": "Antwortet auf",
+    "agent.args.body": "Text",
+    "agent.args.thread": "E-Mail",
+    "agent.args.add": "Hinzufügen",
+    "agent.args.remove": "Entfernen",
+    "agent.gmail.label.INBOX": "Posteingang",
+    "agent.gmail.label.UNREAD": "Ungelesen",
+    "agent.gmail.label.STARRED": "Markiert",
+    "agent.gmail.label.IMPORTANT": "Wichtig",
+    "agent.gmail.error.revoked": "Google akzeptiert die Gmail-Verbindung nicht mehr. Ein Administrator stellt sie unter Einstellungen → Integrationen neu her.",
+    "agent.gmail.error.forbidden": "Der Gmail-Verbindung fehlt eine Berechtigung. Ein Administrator stellt sie unter Einstellungen → Integrationen neu her.",
+    "agent.gmail.error.quota": "Die Gmail-Anfragen für heute sind aufgebraucht. Morgen geht es weiter.",
+    "agent.gmail.error.denied": "Bei Google wurde abgelehnt: Es wurde nichts gemacht.",
+    "agent.gmail.error.blocked": "Der Google-Workspace-Administrator des Unternehmens erlaubt das nicht.",
+    "agent.gmail.error.tool": "Gmail hat die Anfrage nicht angenommen: {detail}",
+    "agent.gmail.error.down": "Gmail hat nicht geantwortet. Versuche es gleich noch einmal.",
     "handoff.activity.contact": "An die zuständige Person dieses Chats übergeben",
     "handoff.activity.label": "Über das Label {label} übergeben",
     "handoff.activity.account": "An die allgemein zuständige Person übergeben",
@@ -284,6 +344,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "Auf dem Screenshot: {text}",
     "agent.free.failed": "Der Free-Modus konnte nicht antworten. Versuche es noch einmal oder nutze Fast.",
     "agent.free.fast_hint": "In Free erkläre ich nur, wie es geht. Wenn ich es erledigen soll, wechsle zu Fast.",
+    "agent.fast.no_credits": "Das KI-Guthaben des Kontos ist für diesen Monat aufgebraucht.",
+    "agent.fast.free_hint": "In der Zwischenzeit kannst du den Free-Modus nutzen.",
     "ai_agent.activity.took": "An die AloStudio-KI übergeben",
     "ai_agent.note.summary": "KI, Zusammenfassung für das Team: {summary}",
     "ai_agent.note.failed": "Die KI konnte nicht antworten und hat die Unterhaltung an das Team übergeben.",
@@ -408,4 +470,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "Die Konversation ging an Meta Business Agent zurück",
     "meta_agent.activity.handed_off": "Meta Business Agent hat die Konversation an das Team übergeben",
     "meta_agent.activity.answering": "Meta Business Agent antwortet wieder in dieser Konversation",
+    "flows.notice": "Automatische Antwort.",
+    "flows.answer_with": "Um fortzufahren, antworten Sie mit {words}",
+    "flows.activity.window": "Der Ablauf „{name}“ wurde nicht fortgesetzt: Seit der letzten Nachricht des Kunden sind 24 Stunden vergangen",
+    "flows.activity.failed": "Der Ablauf „{name}“ wurde abgebrochen: Eine seiner Nachrichten konnte nicht erstellt werden",
 }

@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 
 import { CreditsSection } from "./credits-section";
 import { PlanPicker } from "./plan-picker";
+import { useCreditsText } from "./use-ai-credits";
 
 const STATUS_LABEL: Record<string, MessageKey> = {
   none: "billing.statuses.none",
@@ -137,6 +138,8 @@ function StatusCard({
         : status.status === "trialing"
           ? t("billing.trialEndsOn", { date })
           : t("billing.renewsOn", { date });
+  const users = status.has_access ? status.users : undefined;
+  const extra = users ? users.count - users.included : 0;
   // Polar only has a customer once a checkout went through.
   const hasCustomer = status.status !== "none";
 
@@ -170,7 +173,20 @@ function StatusCard({
           </span>
         </div>
         {period ? <p className="text-sm text-fg-muted">{period}</p> : null}
-        {status.usage && status.has_access ? <PlanUsage usage={status.usage} /> : null}
+        {users ? (
+          <p className="text-sm text-fg-muted">
+            {extra > 0
+              ? t("billing.usersExtra", {
+                  ...users,
+                  extra,
+                  total: formatMoney(extra * users.extra_price, "USD", INTL_TAGS[locale]),
+                })
+              : t("billing.users", users)}
+          </p>
+        ) : null}
+        {status.usage && status.credits_per_ai_usd && status.has_access ? (
+          <PlanUsage usage={status.usage} perUsd={status.credits_per_ai_usd} />
+        ) : null}
         {error ? (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -197,10 +213,15 @@ function StatusCard({
 
 /** The plan's cap on AI spend this month, like the caps in Gastos
  *  (components/usage/limit-editor.tsx). Past it, AI runs on credit. */
-function PlanUsage({ usage }: { usage: NonNullable<BillingStatus["usage"]> }) {
+function PlanUsage({
+  usage,
+  perUsd,
+}: {
+  usage: NonNullable<BillingStatus["usage"]>;
+  perUsd: number;
+}) {
   const t = useT();
-  const locale = useLocale();
-  const tag = INTL_TAGS[locale];
+  const credits = useCreditsText();
   const percent = usage.cap > 0 ? Math.min((usage.spent / usage.cap) * 100, 100) : 100;
   const reached = usage.spent >= usage.cap;
   const onCredits = reached && usage.credit_balance > 0;
@@ -217,8 +238,8 @@ function PlanUsage({ usage }: { usage: NonNullable<BillingStatus["usage"]> }) {
         <span className="font-medium text-fg">{t("billing.usageTitle")}</span>
         <span className="font-numeric tabular-nums text-fg-muted">
           {t("billing.usageOf", {
-            spent: formatMoney(usage.spent, usage.currency, tag),
-            cap: formatMoney(usage.cap, usage.currency, tag),
+            spent: credits(usage.spent, perUsd),
+            cap: credits(usage.cap, perUsd),
           })}{" "}
           <span
             className={cn(

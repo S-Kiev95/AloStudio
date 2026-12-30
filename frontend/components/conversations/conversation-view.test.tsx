@@ -14,6 +14,7 @@ import {
 } from "vitest";
 
 import { useLiveToasts } from "@/components/shell/live-toasts";
+import { PHONE_SCREEN } from "@/lib/phone";
 import { ConversationView } from "./conversation-view";
 
 let mockViewParams = new URLSearchParams();
@@ -545,11 +546,79 @@ describe("ConversationView — notas de cierre (F17)", () => {
   });
 });
 
+describe("ConversationView — un mensaje que está saliendo", () => {
+  // The backend stores it before it goes out, so the thread can bring it
+  // while the send is still waiting for its answer.
+  function chat(answer: () => Promise<Response>) {
+    const thread: object[] = [];
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18/messages", () =>
+        HttpResponse.json({ meta: {}, payload: thread }),
+      ),
+      http.post("*/api/v1/accounts/:accountId/conversations/18/messages", async ({ request }) => {
+        const body = (await request.json()) as { content: string; content_attributes: object };
+        thread.push({
+          id: 301,
+          content: body.content,
+          content_attributes: body.content_attributes,
+          message_type: 1,
+          content_type: "text",
+          status: "sent",
+          created_at: 1_700_000_100,
+          private: false,
+        });
+        return answer();
+      }),
+    );
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ConversationView accountId="1" displayId={18} />
+      </QueryClientProvider>,
+    );
+    return { qc, thread };
+  }
+
+  async function write(text: string) {
+    const box = await screen.findByLabelText("Respuesta");
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.keyDown(box, { key: "Enter" });
+  }
+
+  it("se ve una sola vez aunque el hilo ya lo traiga guardado", async () => {
+    let finish = () => {};
+    const { qc, thread } = chat(async () => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return HttpResponse.json(thread[0]);
+    });
+    await write("Sale el martes");
+    await waitFor(() => expect(thread).toHaveLength(1));
+
+    await qc.refetchQueries({ queryKey: ["messages", "1", 18] });
+    expect(screen.getAllByText("Sale el martes")).toHaveLength(1);
+    expect(screen.getByText("Enviando…")).toBeInTheDocument();
+
+    finish();
+    await waitFor(() => expect(screen.queryByText("Enviando…")).toBeNull());
+    expect(screen.getAllByText("Sale el martes")).toHaveLength(1);
+  });
+
+  it("si la respuesta se perdió pero quedó guardado, no ofrece mandarlo de nuevo", async () => {
+    const { thread } = chat(async () => HttpResponse.error());
+    await write("Sale el martes");
+    await waitFor(() => expect(thread).toHaveLength(1));
+
+    await waitFor(() => expect(screen.queryByText("Enviando…")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Reintentar" })).toBeNull());
+    expect(screen.getAllByText("Sale el martes")).toHaveLength(1);
+  });
+});
+
 describe("ConversationView — en el celular", () => {
   const desktopMatchMedia = window.matchMedia;
   beforeEach(() => {
     window.matchMedia = (query: string) =>
-      ({ ...desktopMatchMedia(query), matches: query === "(max-width: 639px)" }) as MediaQueryList;
+      ({ ...desktopMatchMedia(query), matches: query === PHONE_SCREEN }) as MediaQueryList;
   });
   afterEach(() => {
     window.matchMedia = desktopMatchMedia;
@@ -582,6 +651,25 @@ describe("ConversationView — en el celular", () => {
       "data-collapsed",
       "true",
     );
+  });
+
+  it("en un chat se desplazan los mensajes, no la página; un correo se lee con la página", async () => {
+    const chat = renderView();
+    const message = await screen.findByText("Buen día, quería consultar el estado del pedido");
+    expect(message.closest(".overflow-y-auto")).toHaveClass("basis-0", "max-lg:min-h-40");
+    chat.unmount();
+
+    server.use(
+      http.get("*/api/v1/accounts/:accountId/conversations/18", () =>
+        HttpResponse.json({
+          ...baseConversation,
+          meta: { ...baseConversation.meta, channel: "Channel::Email" },
+        }),
+      ),
+    );
+    renderView();
+    const email = await screen.findByRole("article");
+    expect(email.closest(".overflow-y-auto")).not.toHaveClass("basis-0");
   });
 });
 

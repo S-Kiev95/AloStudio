@@ -1,0 +1,94 @@
+Avisos de licencias
+===================
+
+AloStudio lleva partes portadas o adaptadas de otros proyectos. Estos son sus
+avisos, que hay que conservar donde se entregue una copia del código.
+
+
+1. Con la licencia MIT
+----------------------
+
+Chatwoot, https://github.com/chatwoot/chatwoot
+Copyright (c) 2017-2024 Chatwoot Inc.
+  El modelo de cuentas, canales, contactos y conversaciones, y su API. Esa
+  licencia cubre lo que está fuera de su carpeta «enterprise/».
+
+Krayin CRM, https://github.com/krayin/laravel-crm
+Copyright 2010-2025, Webkul Software
+  Los embudos, las etapas y las oportunidades (app/domains/crm).
+
+fewchat, https://github.com/jasonc00person/fewchat
+Copyright (c) 2026 Jason Cooperson
+  La forma de un flujo: bloques, salidas y uniones (app/domains/flows).
+
+Lobe Icons, https://github.com/lobehub/lobe-icons
+Copyright (c) 2023 LobeHub
+  Los logos de Gemini y Grok (frontend/components/ui/brand-icons.tsx).
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+2. React Bits, con su propia licencia
+-------------------------------------
+
+React Bits, https://reactbits.dev
+Copyright (c) 2026 David Haz
+  Varias animaciones del panel y de la página pública; cada archivo dice cuál.
+  Se pueden usar en un producto, también pago, pero no venderlas ni
+  repartirlas sueltas.
+
+MIT + Commons Clause License Condition v1.0
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, and distribute the Software as part of
+an application, website, or product, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+Commons Clause Restriction
+
+You may use this Software, including for any commercial purpose, so long as
+you do not sell, sublicense, or redistribute the components
+themselves-whether alone, in a bundle, or as a ported version.
+
+The same restriction covers the React Bits tools (Background Studio, Texture
+Lab, Shape Magic, Center Stage, Sound Lab and any tools added later) and the
+sounds in the sound library. You may not sell, sublicense, or redistribute the
+tools or the sounds themselves, or offer the tools or a substantially similar
+copy of them as a hosted service-whether alone, in a bundle, or as a ported
+version.
+
+What you make with the tools is yours to use. You can use exported code,
+images, videos, and audio files in any personal or commercial application,
+website, or product, including paid ones. You may not sell or redistribute the
+exports on their own, either individually or as the product itself, such as a
+sound, texture, background, or template pack.
+
+No Warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -69,6 +69,14 @@ describe("chat.js", () => {
     expect(await (await ask()).text()).toContain("#2563eb");
   });
 
+  it("lights up with AloStudio's own color, and with no other", async () => {
+    answer(200, { ...SETTINGS, color: "#2F5BF0" });
+    expect(await (await ask()).text()).toContain('"neon":true');
+    vi.runAllTimers();
+    answer(200, SETTINGS);
+    expect(await (await ask()).text()).toContain('"neon":false');
+  });
+
   it("breaks nothing on the site when there is no chat or no server", async () => {
     for (const [status, ours] of [
       [500, 503], // Not remembered: the next visit asks again.

@@ -22,6 +22,7 @@ export const settingsPlugs: Strings<typeof es> = {
   noneInChannel: "이 채널에는 설정된 자동 동작이 없습니다.",
   edit: "플러그 편집",
   delete: "플러그 삭제",
+  deleteConfirm: "이 플러그를 삭제할까요?",
   lastRuns: "최근 실행",
   runOk: "성공",
   runFailed: "실패",

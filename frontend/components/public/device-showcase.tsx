@@ -19,7 +19,9 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type * as Three from "three";
 
+import { startTurn } from "@/lib/hooks/use-start-turn";
 import { cn } from "@/lib/utils";
+import { whileCompiling } from "@/lib/webgl";
 
 const MODEL = "/landing/devices.glb";
 const LOGO = "/brand/alostudio-icon-512.png";
@@ -329,6 +331,7 @@ export function DeviceShowcase({ label, className }: { label: string; className?
         { MeshoptDecoder },
         { gsap },
         { createSticker },
+        { environmentFrom },
       ] = await Promise.all([
         import("three"),
         import("three/addons/loaders/GLTFLoader.js"),
@@ -336,21 +339,9 @@ export function DeviceShowcase({ label, className }: { label: string; className?
         import("three/addons/libs/meshopt_decoder.module.js"),
         import("gsap"),
         import("./laptop-sticker"),
+        import("@/lib/three-environment"),
       ]);
       if (disposed) return;
-
-      let renderer: Three.WebGLRenderer;
-      try {
-        renderer = new THREE.WebGLRenderer({
-          canvas,
-          alpha: true,
-          antialias: true,
-          powerPreference: "high-performance",
-        });
-      } catch {
-        setMode("flat");
-        return;
-      }
 
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
@@ -369,7 +360,6 @@ export function DeviceShowcase({ label, className }: { label: string; className?
           loadImage(KEYBOARD).catch(() => null),
         ]);
       } catch {
-        renderer.dispose();
         if (!disposed) setMode("flat");
         return;
       }
@@ -380,10 +370,26 @@ export function DeviceShowcase({ label, className }: { label: string; className?
       const laptopGlass = model.getObjectByName("LaptopScreen") as Three.Mesh | undefined;
       const phoneGlass = model.getObjectByName("PhoneScreen") as Three.Mesh | undefined;
       if (disposed || !laptop || !lid || !phone || !laptopGlass?.isMesh || !phoneGlass?.isMesh) {
-        renderer.dispose();
         if (!disposed) setMode("flat");
         return;
       }
+
+      await startTurn(host);
+      if (disposed) return;
+      let renderer: Three.WebGLRenderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          alpha: true,
+          antialias: true,
+          powerPreference: "high-performance",
+        });
+      } catch {
+        setMode("flat");
+        return;
+      }
+      // Each check waits for the graphics card with the page stopped.
+      renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
 
       const still =
         typeof window.matchMedia === "function" &&
@@ -398,12 +404,19 @@ export function DeviceShowcase({ label, className }: { label: string; className?
 
       const scene = new THREE.Scene();
       const pmrem = new THREE.PMREMGenerator(renderer);
-      const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      const room = studio(THREE);
+      const [{ texture: environment }, { texture: chrome }] = await Promise.all([
+        environmentFrom(renderer, pmrem, new RoomEnvironment(), 0.04),
+        environmentFrom(renderer, pmrem, room, 0.02),
+      ]);
+      disposeScene(room);
+      if (disposed) {
+        pmrem.dispose();
+        renderer.dispose();
+        return;
+      }
       scene.environment = environment;
       scene.environmentIntensity = 0.85;
-      const room = studio(THREE);
-      const chrome = pmrem.fromScene(room, 0.02).texture;
-      disposeScene(room);
       const key = new THREE.DirectionalLight(0xffffff, 1.3);
       key.position.set(-3, 6, 5);
       // A cobalt light from behind picks out the edges, like the page's glow.
@@ -950,18 +963,8 @@ export function DeviceShowcase({ label, className }: { label: string; className?
       frame();
       apply(0, 0);
       sticker.update(0);
-      render();
-      setMode("live");
-      viewport?.observe(host);
-      resizer?.observe(host);
-      window.addEventListener("pointermove", onPointer, { passive: true });
-      if (!still) {
-        canvas.addEventListener("click", onClick);
-        canvas.addEventListener("pointermove", onHover, { passive: true });
-        canvas.addEventListener("pointerleave", onLeave);
-      }
-      document.addEventListener("visibilitychange", sync);
-      sync();
+      // Drawing before the shaders are compiled would freeze the page.
+      await whileCompiling(renderer.compileAsync(scene, camera));
 
       cleanup = () => {
         cancelAnimationFrame(raf);
@@ -995,6 +998,22 @@ export function DeviceShowcase({ label, className }: { label: string; className?
         pmrem.dispose();
         renderer.dispose();
       };
+      if (disposed) {
+        cleanup();
+        return;
+      }
+      render();
+      setMode("live");
+      viewport?.observe(host);
+      resizer?.observe(host);
+      window.addEventListener("pointermove", onPointer, { passive: true });
+      if (!still) {
+        canvas.addEventListener("click", onClick);
+        canvas.addEventListener("pointermove", onHover, { passive: true });
+        canvas.addEventListener("pointerleave", onLeave);
+      }
+      document.addEventListener("visibilitychange", sync);
+      sync();
     };
     void run();
 

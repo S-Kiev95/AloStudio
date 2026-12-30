@@ -201,6 +201,50 @@ async def test_channels_without_adapter_or_to_reconnect(client, db_session, enqu
     assert enqueued == []
 
 
+async def test_an_edit_keeps_what_a_channel_already_had(client, db_session, enqueued):
+    owner, h = await _seed_admin(db_session, "-keep")
+    fb = await _inbox(db_session, owner.account, kind="facebook", suffix="keep")
+    fb_id = await channel_id_of(db_session, fb)
+    ig = await channel_of(
+        db_session, await _inbox(db_session, owner.account, kind="instagram", suffix="keep")
+    )
+    url = f"/api/v1/accounts/{owner.account.id}/publications"
+    created = await client.post(
+        url,
+        headers=h,
+        json={
+            "content": "Promo",
+            "media": [IMAGE],
+            "scheduled_for": _future(),
+            "targets": [
+                {"channel_id": fb_id},
+                {
+                    "channel_id": ig.id,
+                    "settings": {"post_type": "story"},
+                    "content_override": "Solo acá",
+                },
+            ],
+        },
+    )
+    assert created.status_code == 200, created.text
+    ig.status = "reconnect"
+    db_session.add(ig)
+    await db_session.flush()
+
+    r = await client.patch(
+        f"{url}/{created.json()['id']}",
+        headers=h,
+        json={
+            "content": "Promo corregida",
+            "targets": [{"channel_id": fb_id}, {"channel_id": ig.id}],
+        },
+    )
+
+    assert r.status_code == 200, r.text
+    kept = {t["channel"]["id"]: t for t in r.json()["targets"]}[ig.id]
+    assert (kept["settings"], kept["content_override"]) == ({"post_type": "story"}, "Solo acá")
+
+
 async def test_create_scheduled_waits_for_the_scheduler(client, db_session, enqueued):
     owner, h = await _seed_admin(db_session, "-sched")
     fb = await _inbox(db_session, owner.account, kind="facebook", suffix="sched")

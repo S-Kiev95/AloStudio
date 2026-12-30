@@ -50,6 +50,11 @@ async def test_gives_up_after_the_longest_wait() -> None:
         "El correo ya quedó guardado. Un placer ayudarte. Que tengas un buen día.",
         "Perfecto, chau.",
         "Gracias por llamar, hasta luego.",
+        "¡Chau, que estés bien!",
+        "¿Algo más? Bueno, que te vaya muy bien.",
+        "Fue un placer ayudarte.",
+        "Te esperamos el lunes. ¡Buenas noches!",
+        "Gracias por llamar y buen fin de semana.",
     ],
 )
 def test_a_goodbye_ends_the_turn(turn: str) -> None:
@@ -63,6 +68,16 @@ def test_a_goodbye_ends_the_turn(turn: str) -> None:
         "Un placer. ¿Necesitás algo más?",
         "Tenemos el curso de Excel y el de inglés.",
         "",
+        # Halfway through the talk: these cut the call 4 seconds later.
+        "Para anotarte hace falta que tengas la cédula y el comprobante de domicilio.",
+        "Conviene que tengas una buena conexión.",
+        "Es importante que estés al día con la cuota.",
+        "Te lo digo para que estés bien informado.",
+        "Buen día, gracias por llamar. Contame qué necesitás.",
+        "Sí, el martes es un buen día.",
+        "Es un placer ayudarte.",
+        "Podés pagar hasta la próxima clase.",
+        "¡Hola, buenas tardes!",
     ],
 )
 def test_a_question_or_an_answer_is_not_a_goodbye(turn: str) -> None:

@@ -60,7 +60,9 @@ async def load_overlay(session: AsyncSession) -> dict[str, Any]:
     overlay: dict[str, Any] = {}
     for spec in CONFIG_SPECS:
         row = rows.get(spec.name)
-        if row is None:
+        # No value: it no longer decrypts (``secret_key`` changed). The
+        # environment's applies, rather than an empty one.
+        if row is None or "value" not in row.serialized_value:
             continue
         overlay[spec.setting] = _coerce(spec, row.value)
     return overlay
@@ -152,6 +154,16 @@ async def set_value(
         )
 
     coerced = _coerce(spec, value)
+    if spec.options and coerced not in spec.options:
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    f"«{coerced}» no está entre los modelos con precio cargado, así que "
+                    f"no se guardó. Elegí uno de estos: {', '.join(spec.options)}."
+                )
+            },
+        )
     if row is None:
         row = InstallationConfig(
             name=name, serialized_value={"value": coerced}, locked=False

@@ -57,7 +57,7 @@ async def _seed_account(db_session, suffix: str):
     ).perform()
 
 
-async def _seed_conversation(db_session, owner) -> Conversation:
+async def _seed_conversation(db_session, owner, **params) -> Conversation:
     inbox = await InboxBuilder(
         db_session,
         InboxBuilderParams(
@@ -79,7 +79,7 @@ async def _seed_conversation(db_session, owner) -> Conversation:
     return await create_conversation(
         db_session,
         contact_inbox=ci,
-        params=ConversationBuilderParams(),
+        params=ConversationBuilderParams(**params),
     )
 
 
@@ -306,6 +306,35 @@ async def test_listener_ignores_activity_messages(db_session):
     # message_created — the message body would have been the activity
     # text. We assert the label is absent.
     assert "should-not-fire" not in (fresh.cached_label_list or "")
+
+
+async def test_listener_ignores_automatic_mails(db_session):
+    """A rule that writes would answer a bounce or an out-of-office
+    (``ignore_auto_reply_event?`` and ``auto_reply_email?``)."""
+    owner = await _seed_account(db_session, suffix="-auto")
+    for event_name in ("conversation_created", "message_created"):
+        await _make_rule(
+            db_session,
+            account_id=owner.account.id,
+            event_name=event_name,
+            conditions=[],
+            actions=[{"action_name": "change_priority", "action_params": ["high"]}],
+        )
+    conv = await _seed_conversation(
+        db_session, owner, additional_attributes={"auto_reply": True}
+    )
+    await create_message(
+        db_session,
+        conversation=conv,
+        params=MessageBuilderParams(
+            content="Vuelvo el lunes",
+            message_type="incoming",
+            content_attributes={"email": {"is_auto_reply": True}},
+        ),
+        user_id=None,
+    )
+    await db_session.refresh(conv)
+    assert conv.priority is None
 
 
 async def test_listener_skips_inactive_rule(db_session):

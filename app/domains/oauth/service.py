@@ -63,6 +63,8 @@ ALLOWED_DYNAMIC_HTTPS_REDIRECTS: frozenset[str] = frozenset(
         "https://claude.ai/api/mcp/auth_callback",
         "https://claude.com/api/mcp/auth_callback",
         "https://chatgpt.com/connector_platform_oauth_redirect",
+        # xAI doesn't document it: it is the one grok.com/connectors registers.
+        "https://grok.com/connectors-oauth-exchange-code/",
         "https://vscode.dev/redirect",
         "https://insiders.vscode.dev/redirect",
     }
@@ -594,7 +596,12 @@ async def resolve_cimd_app(session: AsyncSession, client_id: str) -> OAuthApplic
         return None
     if not isinstance(doc, dict) or doc.get("client_id") != client_id:
         return None
-    if (doc.get("token_endpoint_auth_method") or "none") != "none":
+    # ChatGPT prefers signed requests and lists every method it can use: a
+    # public client with PKCE ("none") among them, which is what we take.
+    methods = doc.get("token_endpoint_auth_methods_supported")
+    if not isinstance(methods, list):
+        methods = [doc.get("token_endpoint_auth_method") or "none"]
+    if "none" not in methods:
         return None
     try:
         uris = _clean_dynamic_redirect_uris(

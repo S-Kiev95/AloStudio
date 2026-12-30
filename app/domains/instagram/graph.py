@@ -27,6 +27,9 @@ from app.core.config import get_settings
 _DEFAULT_HOST = "graph.facebook.com"
 _INSTAGRAM_HOST = "graph.instagram.com"
 
+# Meta's «too many calls»: of the app, the person, the page or the account.
+RATE_LIMIT_CODES = frozenset({"4", "17", "32", "613", "80001", "80002"})
+
 _host_var: ContextVar[str | None] = ContextVar(
     "ig_graph_host", default=None
 )
@@ -82,6 +85,21 @@ async def fetch_contact_name(
     return data.get("name") or data.get("username") or None
 
 
+async def fetch_follows(*, user_id: str, access_token: str) -> bool:
+    """Whether somebody follows the account. Meta says it once they wrote to
+    it or tapped a button; when it doesn't, no."""
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(
+                f"{graph_base()}/{user_id}",
+                params={"fields": "is_user_follow_business", "access_token": access_token},
+            )
+        data = resp.json() if resp.status_code < 400 else {}
+    except (httpx.HTTPError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("is_user_follow_business") is True
+
+
 def graph_base() -> str:
     """The Graph API base URL for the current task's host."""
     host = _host_var.get() or _DEFAULT_HOST
@@ -98,4 +116,10 @@ def graph_host(host: str | None) -> Iterator[None]:
         _host_var.reset(token)
 
 
-__all__ = ["graph_base", "graph_host", "host_for_login_type"]
+__all__ = [
+    "RATE_LIMIT_CODES",
+    "fetch_follows",
+    "graph_base",
+    "graph_host",
+    "host_for_login_type",
+]

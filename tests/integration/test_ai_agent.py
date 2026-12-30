@@ -224,21 +224,25 @@ async def _member(db_session, owner, inbox, suffix: str):
     return member.user, headers
 
 
-async def _conversation(db_session, owner, inbox):
+async def _conversation(db_session, owner, inbox, **params):
     contact = Contact(account_id=owner.account.id, name="Ana")
     db_session.add(contact)
     await db_session.flush()
     ci = await ContactInboxBuilder(
         session=db_session, contact=contact, inbox=inbox, source_id=f"api-{contact.id}"
     ).perform()
-    return await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
+    return await create_conversation(
+        db_session, contact_inbox=ci, params=ConversationBuilderParams(**params)
+    )
 
 
-async def _incoming(db_session, conv, text: str) -> Message:
+async def _incoming(db_session, conv, text: str, **attrs) -> Message:
     return await create_message(
         db_session,
         conversation=conv,
-        params=MessageBuilderParams(content=text, message_type="incoming"),
+        params=MessageBuilderParams(
+            content=text, message_type="incoming", content_attributes=attrs or None
+        ),
         user_id=None,
     )
 
@@ -438,6 +442,35 @@ async def test_a_resolved_conversation_goes_back_to_the_ai(db_session, queued):
     assert conv.assignee_agent_bot_id == bot.id
 
 
+async def test_an_automatic_mail_is_for_the_team(db_session, queued):
+    """A bounce or an out-of-office: the AI answering it would bring another."""
+    owner, _ = await _seed_user(db_session, "auto")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    bot = await _ai_bot(db_session, owner, inbox)
+    answering = await _conversation(db_session, owner, inbox)
+    closed = await _conversation(db_session, owner, inbox)
+    closed.status = CONVERSATION_STATUS_RESOLVED
+    closed.assignee_agent_bot_id = None
+    db_session.add(closed)
+    await db_session.flush()
+    opened = await _conversation(
+        db_session, owner, inbox, additional_attributes={"auto_reply": True}
+    )
+
+    for conv in (answering, closed, opened):
+        await _incoming(db_session, conv, "Vuelvo el lunes", email={"is_auto_reply": True})
+        await db_session.refresh(conv)
+
+    assert queued == []
+    # The AI still waits for the customer it was talking to.
+    assert (answering.status, answering.assignee_agent_bot_id) == (
+        CONVERSATION_STATUS_PENDING,
+        bot.id,
+    )
+    assert closed.status == opened.status == CONVERSATION_STATUS_OPEN
+    assert closed.assignee_agent_bot_id is opened.assignee_agent_bot_id is None
+
+
 # ---------------------------------------------------------------------------
 # The run, live
 # ---------------------------------------------------------------------------
@@ -509,6 +542,22 @@ async def test_live_handoff_leaves_a_summary_and_goes_to_the_responsible(db_sess
     assert conv.status == CONVERSATION_STATUS_OPEN
     assert conv.assignee_agent_bot_id is None
     assert conv.assignee_id == member.id
+
+
+async def test_what_it_wrote_next_to_the_handoff_reaches_the_customer(db_session, queued, model):
+    owner, _ = await _seed_user(db_session, "beside")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    message = await _incoming(db_session, conv, "Hay olor a gas en mi cocina")
+
+    handoff = _call("hand_off_to_person", {"summary": "Olor a gas en su cocina."})
+    model.replies = [{**handoff, "content": "Salí de ahí y llamá a emergencias."}]
+    reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+
+    assert reply is not None and reply.status == STATUS_HANDOFF
+    sent = [m.content for m in await _messages(db_session, conv) if not m.private]
+    assert sent[-1] == "Salí de ahí y llamá a emergencias."
 
 
 async def test_a_model_failure_hands_off_live(db_session, queued, model):
@@ -1205,6 +1254,35 @@ async def test_crm_tools_fill_only_what_is_missing(db_session, queued, model):
     ]
 
 
+async def test_a_name_or_email_the_customer_never_said_is_refused(db_session, queued, model):
+    _owner, _h, _inbox, _bot, conv = await _held(db_session, "crm-invented", can_update_crm=True)
+    contact = await db_session.get(Contact, conv.contact_id)
+    contact.name, contact.email = "", None
+    db_session.add(contact)
+    await db_session.flush()
+    message = await _incoming(db_session, conv, "Quiero un corte mañana")
+    model.replies = [
+        _call("save_contact_details", {"name": "María"}),
+        _call("save_contact_details", {"email": "maria@example.com"}),
+        {"content": "¿Me decís tu nombre?"},
+    ]
+    await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+    assert "no dijo ese nombre" in model.calls[1][-1]["content"]
+    assert "no dijo ese email" in model.calls[2][-1]["content"]
+    await db_session.refresh(contact)
+    assert not contact.name and contact.email is None
+
+    # Said, with other capitals and without the accent.
+    message = await _incoming(db_session, conv, "soy maria lopez, Maria@Example.com")
+    model.replies = [
+        _call("save_contact_details", {"name": "María López", "email": "maria@example.com"}),
+        {"content": "¡Gracias, María!"},
+    ]
+    await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+    await db_session.refresh(contact)
+    assert (contact.name, contact.email) == ("María López", "maria@example.com")
+
+
 async def test_a_taken_email_is_refused(db_session, queued, model):
     owner, _h, _inbox, _bot, conv = await _held(db_session, "crm-email", can_update_crm=True)
     db_session.add(Contact(account_id=owner.account.id, name="Otra", email="dup@example.com"))
@@ -1385,3 +1463,47 @@ async def test_a_product_said_loosely_is_found_and_a_miss_names_the_products(db_
         await ai_tools._product_named(db_session, account_id, "Curso")
     assert "Taller de Marketing" in str(missed.value)
     assert "Curso de Excel," not in str(missed.value)  # the other account's
+
+
+# ---------------------------------------------------------------------------
+# A blocked contact
+# ---------------------------------------------------------------------------
+async def test_what_a_blocked_contact_writes_is_kept_and_reaches_nobody(db_session, queued):
+    owner, _ = await _seed_user(db_session, "blocked")
+    inbox = await _inbox(db_session, owner)
+    await _member(db_session, owner, inbox, "blocked-m")
+    await _ai_bot(db_session, owner, inbox)
+    answering = await _conversation(db_session, owner, inbox)
+    closed = await _conversation(db_session, owner, inbox)
+    closed.status = CONVERSATION_STATUS_RESOLVED
+    answering.contact.blocked = closed.contact.blocked = True
+    db_session.add_all([closed, answering.contact, closed.contact])
+    await db_session.flush()
+
+    await _incoming(db_session, answering, "¿Seguís ahí?")
+    await _incoming(db_session, closed, "Hola de nuevo")
+
+    assert queued == []
+    assert closed.status == CONVERSATION_STATUS_RESOLVED
+    assert await _contents(db_session, closed.id) == ["Hola de nuevo"]
+
+
+async def test_a_blocked_contacts_new_conversation_starts_closed(db_session, queued):
+    owner, _ = await _seed_user(db_session, "blocked-new")
+    inbox = await _inbox(db_session, owner)
+    await _member(db_session, owner, inbox, "blocked-new-m")
+    await _ai_bot(db_session, owner, inbox)
+    contact = Contact(account_id=owner.account.id, name="Ana", blocked=True)
+    db_session.add(contact)
+    await db_session.flush()
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id="api-blocked"
+    ).perform()
+
+    conv = await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
+
+    assert (conv.status, conv.assignee_agent_bot_id, conv.assignee_id) == (
+        CONVERSATION_STATUS_RESOLVED,
+        None,
+        None,
+    )

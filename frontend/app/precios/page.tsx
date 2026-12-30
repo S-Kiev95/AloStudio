@@ -11,6 +11,7 @@ import Link from "next/link";
 
 import { PlansGrid } from "@/components/public/plans-grid";
 import { PublicFooter, PublicHeader } from "@/components/public/public-chrome";
+import { PublicPage } from "@/components/public/public-page";
 import { buttonVariants } from "@/components/ui/button";
 import {
   type PublicPlansCatalog,
@@ -25,6 +26,7 @@ import { publicAlternates, publicHref } from "@/lib/i18n/public-url";
 import { rich } from "@/lib/i18n/rich";
 import { getLocale, getPublicOrigin, getUrlLocale } from "@/lib/i18n/server";
 import { OPERATOR } from "@/lib/legal/operator";
+import { META_WHATSAPP_RATES_URL } from "@/lib/meta-billing";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -104,10 +106,7 @@ function ComparisonTable({ catalog, locale, text }: SectionProps) {
   const tag = INTL_TAGS[locale];
   const perMonth = text.plans.perMonth;
   const { plans, extra_user } = catalog;
-  const extraPriceText =
-    extra_user.price_usd_cents !== null
-      ? `${formatUsdFromCents(extra_user.price_usd_cents, tag)} ${perMonth}`
-      : text.pricingPage.extra.ask;
+  const extraPriceText = `${formatUsdFromCents(extra_user.price_usd_cents, tag)} ${perMonth}`;
 
   return (
     <section className="border-t border-glass py-16">
@@ -121,198 +120,222 @@ function ComparisonTable({ catalog, locale, text }: SectionProps) {
           </p>
         </div>
 
-        <div className="glass-card mt-8 overflow-x-auto rounded-panel">
-          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-glass bg-surface-2/80 text-fg-muted">
-                <th scope="col" className="px-5 py-3.5 font-medium">
-                  {table.concept}
-                </th>
-                {plans.map((plan) => (
-                  <th
-                    key={plan.slug}
-                    scope="col"
-                    className={cn(
-                      "px-5 py-3.5 font-medium",
-                      plan.highlighted && "text-lit",
-                    )}
-                  >
-                    {plan.name}
+        <div className="glass-card mt-8 rounded-panel">
+          {/* The scroll goes inside: the card's glow sticks out of the card,
+              and would get scrollbars of its own. */}
+          <div className="overflow-x-auto rounded-[inherit]">
+            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-glass bg-surface-2/80 text-fg-muted">
+                  <th scope="col" className="px-5 py-3.5 font-medium">
+                    {table.concept}
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-glass">
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.price}
-                </th>
-                {plans.map((plan) => (
-                  <td
-                    key={plan.slug}
-                    className="px-5 py-3.5 font-numeric font-medium tabular-nums text-fg"
-                  >
-                    {formatUsdFromCents(plan.price_usd_cents, tag)} {perMonth}
-                  </td>
-                ))}
-              </tr>
+                  {plans.map((plan) => (
+                    <th
+                      key={plan.slug}
+                      scope="col"
+                      className={cn(
+                        "px-5 py-3.5 font-medium",
+                        plan.highlighted && "text-lit",
+                      )}
+                    >
+                      {plan.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-glass">
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.price}
+                  </th>
+                  {plans.map((plan) => (
+                    <td
+                      key={plan.slug}
+                      className="px-5 py-3.5 font-numeric font-medium tabular-nums text-fg"
+                    >
+                      {formatUsdFromCents(plan.price_usd_cents, tag)} {perMonth}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.trial}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
-                    {plan.trial_days
-                      ? fill(table.trialDays, { days: plan.trial_days })
-                      : table.noTrial}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.trial}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
+                      {plan.trial_days
+                        ? fill(table.trialDays, {
+                            days: plan.trial_days,
+                            count: formatCount(catalog.ai_credits.trial, tag),
+                          })
+                        : table.noTrial}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.users}
-                </th>
-                {plans.map((plan) => (
-                  <td
-                    key={plan.slug}
-                    className="px-5 py-3.5 font-numeric tabular-nums text-fg"
-                  >
-                    {fill(table.usersCount, { count: plan.included_users })}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.users}
+                  </th>
+                  {plans.map((plan) => (
+                    <td
+                      key={plan.slug}
+                      className="px-5 py-3.5 font-numeric tabular-nums text-fg"
+                    >
+                      {fill(table.usersCount, { count: plan.included_users })}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.extraUser}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
-                    {extraPriceText}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.extraUser}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
+                      {extraPriceText}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.inbox}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
-                    {plan.inbox_channels
-                      .map((channel) => catalogText(text, channel))
-                      .join(", ")}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.inbox}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
+                      {plan.inbox_channels
+                        .map((channel) => catalogText(text, channel))
+                        .join(", ")}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.networks}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
-                    {plan.publishing_networks.join(", ")}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.networks}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5 text-fg-muted">
+                      {plan.publishing_networks.join(", ")}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.calls}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.slug} className="px-5 py-3.5">
-                    <BoolCell enabled={plan.whatsapp_calls} text={table} />
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.calls}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5">
+                      <BoolCell enabled={plan.whatsapp_calls} text={table} />
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.forecasts}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.slug} className="px-5 py-3.5">
-                    <BoolCell enabled={plan.forecasts} text={table} />
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.forecasts}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5">
+                      <BoolCell enabled={plan.forecasts} text={table} />
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.aiCap}
-                </th>
-                {plans.map((plan) => (
-                  <td
-                    key={plan.slug}
-                    className="px-5 py-3.5 font-numeric font-medium tabular-nums text-fg"
-                  >
-                    {formatUsdFromCents(plan.ai_usage_cap_usd_cents, tag)} {perMonth}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {text.plans.writingAssist}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5">
+                      <BoolCell enabled={plan.writing_assist} text={table} />
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.documents}
-                </th>
-                {plans.map((plan) => (
-                  <td
-                    key={plan.slug}
-                    className="px-5 py-3.5 font-numeric tabular-nums text-fg"
-                  >
-                    {fill(table.documentsCount, {
-                      count: formatCount(plan.knowledge.documents, tag),
-                    })}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.aiCap}
+                  </th>
+                  {plans.map((plan) => (
+                    <td
+                      key={plan.slug}
+                      className="px-5 py-3.5 font-numeric font-medium tabular-nums text-fg"
+                    >
+                      {fill(text.pricingPage.credits.count, {
+                        count: formatCount(
+                          (plan.ai_usage_cap_usd_cents / 100) * catalog.ai_credits.per_ai_usd,
+                          tag,
+                        ),
+                      })}{" "}
+                      {perMonth}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.storage}
-                </th>
-                {plans.map((plan) => (
-                  <td
-                    key={plan.slug}
-                    className="px-5 py-3.5 font-numeric tabular-nums text-fg"
-                  >
-                    {formatStorageMb(plan.knowledge.mb, tag)}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.documents}
+                  </th>
+                  {plans.map((plan) => (
+                    <td
+                      key={plan.slug}
+                      className="px-5 py-3.5 font-numeric tabular-nums text-fg"
+                    >
+                      {fill(table.documentsCount, {
+                        count: formatCount(plan.knowledge.documents, tag),
+                      })}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.media}
-                </th>
-                {plans.map((plan) => (
-                  <td
-                    key={plan.slug}
-                    className="px-5 py-3.5 font-numeric tabular-nums text-fg"
-                  >
-                    {fill(table.mediaCount, {
-                      count: formatCount(plan.knowledge.minutes, tag),
-                    })}
-                  </td>
-                ))}
-              </tr>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.storage}
+                  </th>
+                  {plans.map((plan) => (
+                    <td
+                      key={plan.slug}
+                      className="px-5 py-3.5 font-numeric tabular-nums text-fg"
+                    >
+                      {formatStorageMb(plan.knowledge.mb, tag)}
+                    </td>
+                  ))}
+                </tr>
 
-              <tr>
-                <th scope="row" className="px-5 py-3.5 font-medium text-fg">
-                  {table.rest}
-                </th>
-                {plans.map((plan) => (
-                  <td key={plan.slug} className="px-5 py-3.5">
-                    <BoolCell enabled text={table} />
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.media}
+                  </th>
+                  {plans.map((plan) => (
+                    <td
+                      key={plan.slug}
+                      className="px-5 py-3.5 font-numeric tabular-nums text-fg"
+                    >
+                      {fill(table.mediaCount, {
+                        count: formatCount(plan.knowledge.minutes, tag),
+                      })}
+                    </td>
+                  ))}
+                </tr>
+
+                <tr>
+                  <th scope="row" className="px-5 py-3.5 font-medium text-fg">
+                    {table.rest}
+                  </th>
+                  {plans.map((plan) => (
+                    <td key={plan.slug} className="px-5 py-3.5">
+                      <BoolCell enabled text={table} />
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -323,7 +346,6 @@ function AiCreditsSection({ catalog, locale, text }: SectionProps) {
   const { extra, credits } = text.pricingPage;
   const tag = INTL_TAGS[locale];
   const { ai_credits, extra_user } = catalog;
-  const tiers = ai_credits.tiers;
 
   return (
     <section className="border-t border-glass bg-surface/35 py-16">
@@ -349,21 +371,12 @@ function AiCreditsSection({ catalog, locale, text }: SectionProps) {
                 <p className="text-xs uppercase tracking-[0.08em] text-fg-muted">
                   {extra.priceLabel}
                 </p>
-                {extra_user.price_usd_cents !== null ? (
-                  <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-                    {formatUsdFromCents(extra_user.price_usd_cents, tag)}{" "}
-                    <span className="text-sm font-normal text-fg-muted">
-                      {extra.unit}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="mt-1 text-lg font-medium text-fg">
-                    {extra.ask}{" "}
-                    <span className="text-sm font-normal text-fg-muted">
-                      {extra.askNote}
-                    </span>
-                  </p>
-                )}
+                <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
+                  {formatUsdFromCents(extra_user.price_usd_cents, tag)}{" "}
+                  <span className="text-sm font-normal text-fg-muted">
+                    {extra.unit}
+                  </span>
+                </p>
               </div>
             </div>
 
@@ -407,29 +420,18 @@ function AiCreditsSection({ catalog, locale, text }: SectionProps) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-glass">
-                    {tiers.map((tier, index) => {
-                      const next = tiers[index + 1];
-                      const rangeLabel = next
-                        ? fill(credits.range, {
-                            from: tier.from_usd,
-                            to: (next.from_usd - 0.01).toLocaleString(tag, {
-                              minimumFractionDigits: 2,
-                              maximumFractionDigits: 2,
-                            }),
-                          })
-                        : fill(credits.rangeLast, { from: tier.from_usd });
-                      const pct = Math.round(tier.share * 100);
-                      return (
-                        <tr key={tier.from_usd}>
-                          <td className="px-4 py-2.5 font-numeric tabular-nums text-fg">
-                            {rangeLabel}
-                          </td>
-                          <td className="px-4 py-2.5 font-numeric font-medium tabular-nums text-electrode">
-                            {fill(credits.share, { pct })}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {[ai_credits.minimum_usd, 20, 100].map((usd) => (
+                      <tr key={usd}>
+                        <td className="px-4 py-2.5 font-numeric tabular-nums text-fg">
+                          {formatUsdFromCents(usd * 100, tag)}
+                        </td>
+                        <td className="px-4 py-2.5 font-numeric font-medium tabular-nums text-electrode">
+                          {fill(credits.count, {
+                            count: formatCount(usd * ai_credits.per_usd_paid, tag),
+                          })}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -460,7 +462,7 @@ export default async function PreciosPage() {
   const page = text.pricingPage;
 
   return (
-    <div className="min-h-screen overflow-x-clip">
+    <PublicPage>
       <PublicHeader
         active="pricing"
         locale={locale}
@@ -571,7 +573,18 @@ export default async function PreciosPage() {
                     />
                   </summary>
                   <p className="mt-3 border-t border-glass pt-3 text-sm leading-relaxed text-fg-muted">
-                    {item.a}
+                    {rich(item.a, {
+                      rates: (
+                        <a
+                          href={META_WHATSAPP_RATES_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-info hover:underline"
+                        >
+                          {page.whatsappRates}
+                        </a>
+                      ),
+                    })}
                   </p>
                 </details>
               ))}
@@ -602,6 +615,6 @@ export default async function PreciosPage() {
       </main>
 
       <PublicFooter locale={locale} urlLocale={urlLocale} text={text.chrome} />
-    </div>
+    </PublicPage>
   );
 }

@@ -3,13 +3,16 @@
 MESSAGES: dict[str, str] = {
     "mail.greeting": "Hi {name},",
     "mail.signoff": "— AloStudio",
+    "mail.copy_link": "If the button doesn't work, copy this address into your browser:",
     "confirm.subject": "Confirm your email on AloStudio",
+    "confirm.action": "Confirm my email",
     "confirm.body": (
         "To confirm your email and start using AloStudio, click here:\n\n"
         "    {link}\n\n"
         "If you didn't create an account, you can ignore this email."
     ),
     "reset.subject": "Choose your AloStudio password",
+    "reset.action": "Choose a password",
     "reset.body": (
         "We got a request to choose a new password for your AloStudio account.\n"
         "Click here to choose it:\n\n"
@@ -17,7 +20,19 @@ MESSAGES: dict[str, str] = {
         "The link expires in 6 hours. If you didn't ask for it, you can ignore this email:\n"
         "your password doesn't change."
     ),
+    "email_change.subject": "{code} is your code to change your AloStudio email",
+    "email_change.title": "Code to confirm your new email",
+    "email_change.where": "Enter it in My profile, where you asked for the change.",
+    "email_change.note": "It expires in {minutes} minutes. If you didn't ask for it, you can ignore this email: nothing changes.",
+    "email_changed.subject": "The email of your AloStudio account changed",
+    "email_changed.action": "Go to AloStudio",
+    "email_changed.body": (
+        "You now sign in with {email}. This address no longer works to sign in.\n\n"
+        "    {link}\n\n"
+        "If this wasn't you, tell whoever manages your company's account."
+    ),
     "invite.subject": "You were invited to {account} on AloStudio",
+    "invite.action": "Accept the invitation",
     "invite.body": (
         '{inviter} invited you to join the "{account}" account on AloStudio.\n\n'
         "To finish setting up your account and choose a password, click here:\n\n"
@@ -42,6 +57,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.crm_activity_due": "A task you own is due: {title}.",
     "notif.lead.usage_limit": "A monthly spend cap was reached: {title}. At 100 %, WhatsApp templates or the AI stop until next month or until you raise the cap.",
     "notif.lead.default": "You have a new notification on AloStudio.",
+    "notif.action": "See it on AloStudio",
     "notif.body": (
         "{lead}\n\n"
         "See it here:\n\n"
@@ -266,6 +282,50 @@ MESSAGES: dict[str, str] = {
     "agent.pending.create_publication.confirm_now": "Publish now",
     "agent.args.macro_id": "Macro",
     "agent.args.conversation_ids": "Conversations",
+    # Gmail for the agent (F24).
+    "agent.tool.gmail_search.done": "Searched Gmail",
+    "agent.tool.gmail_search.failed": "Couldn't search Gmail",
+    "agent.tool.gmail_read.done": "Read the email",
+    "agent.tool.gmail_read.failed": "Couldn't read the email",
+    "agent.tool.gmail_list_labels.done": "Checked the Gmail labels",
+    "agent.tool.gmail_list_labels.failed": "Couldn't check the Gmail labels",
+    "agent.tool.gmail_send.done": "Sent the email",
+    "agent.tool.gmail_send.failed": "The email wasn't sent",
+    "agent.tool.gmail_draft.done": "Left the draft in Gmail",
+    "agent.tool.gmail_draft.failed": "Couldn't leave the draft in Gmail",
+    "agent.tool.gmail_label.done": "Changed the labels in Gmail",
+    "agent.tool.gmail_label.failed": "Couldn't change the labels in Gmail",
+    "agent.tool.gmail_create_label.done": "Created the label in Gmail",
+    "agent.tool.gmail_create_label.failed": "Couldn't create the label in Gmail",
+    "agent.pending.gmail_send.title": "Send this email",
+    "agent.pending.gmail_send.confirm": "Send",
+    "agent.pending.gmail_draft.title": "Leave this draft in Gmail",
+    "agent.pending.gmail_draft.confirm": "Save draft",
+    "agent.pending.gmail_label.title": "Change the labels in Gmail",
+    "agent.pending.gmail_label.confirm": "Change",
+    "agent.pending.gmail_create_label.title": "Create a label in Gmail",
+    "agent.pending.gmail_create_label.confirm": "Create",
+    "agent.pending.approval.title": "Gmail asks for your permission",
+    "agent.args.to": "To",
+    "agent.args.cc": "Cc",
+    "agent.args.bcc": "Bcc",
+    "agent.args.subject": "Subject",
+    "agent.args.reply_to": "Replies to",
+    "agent.args.body": "Text",
+    "agent.args.thread": "Email",
+    "agent.args.add": "Add",
+    "agent.args.remove": "Remove",
+    "agent.gmail.label.INBOX": "Inbox",
+    "agent.gmail.label.UNREAD": "Unread",
+    "agent.gmail.label.STARRED": "Starred",
+    "agent.gmail.label.IMPORTANT": "Important",
+    "agent.gmail.error.revoked": "Google no longer accepts the Gmail connection. An administrator reconnects it in Settings → Integrations.",
+    "agent.gmail.error.forbidden": "The Gmail connection is missing a permission. An administrator reconnects it in Settings → Integrations.",
+    "agent.gmail.error.quota": "Today's Gmail requests ran out. They come back tomorrow.",
+    "agent.gmail.error.denied": "The answer in Google was no: it wasn't done.",
+    "agent.gmail.error.blocked": "The company's Google Workspace administrator doesn't allow this.",
+    "agent.gmail.error.tool": "Gmail didn't accept the request: {detail}",
+    "agent.gmail.error.down": "Gmail didn't answer. Try again in a moment.",
     "handoff.activity.contact": "Handed off to this chat's responsible",
     "handoff.activity.label": "Handed off by the label {label}",
     "handoff.activity.account": "Handed off to the default responsible",
@@ -282,6 +342,8 @@ MESSAGES: dict[str, str] = {
     "agent.media.seen": "In the screenshot: {text}",
     "agent.free.failed": "Free mode couldn't answer. Try again or use Fast.",
     "agent.free.fast_hint": "In Free I only explain how to do it. If you want me to do it, switch to Fast.",
+    "agent.fast.no_credits": "This account has run out of AI credits for this month.",
+    "agent.fast.free_hint": "In the meantime, you can use Free mode.",
     "ai_agent.activity.took": "Handed off to AloStudio AI",
     "ai_agent.note.summary": "AI, summary for the team: {summary}",
     "ai_agent.note.failed": "The AI could not answer and handed the conversation to the team.",
@@ -406,4 +468,8 @@ MESSAGES: dict[str, str] = {
     "meta_agent.activity.back": "The conversation went back to Meta Business Agent",
     "meta_agent.activity.handed_off": "Meta Business Agent handed the conversation off to the team",
     "meta_agent.activity.answering": "Meta Business Agent is answering the conversation again",
+    "flows.notice": "Automated reply.",
+    "flows.answer_with": "To continue, reply {words}",
+    "flows.activity.window": "The flow “{name}” stopped: 24 hours have passed since the customer's last message",
+    "flows.activity.failed": "The flow “{name}” stopped: one of its messages could not be created",
 }

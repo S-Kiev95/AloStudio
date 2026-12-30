@@ -128,7 +128,7 @@ def _trial_days(product: dict[str, Any]) -> int | None:
 
 
 def _is_subscription_plan(product: dict[str, Any]) -> bool:
-    """Exclude recurring add-ons (like ``kind: extra_user``) from the plan picker."""
+    """Exclude recurring add-ons (another ``kind``) from the plan picker."""
     metadata = product.get("metadata")
     if not isinstance(metadata, dict):
         return True
@@ -143,6 +143,8 @@ async def list_plans() -> list[dict[str, Any]]:
     plans = [
         {
             "id": p.get("id"),
+            # Which of the public plans it is (``basic``…).
+            "plan": (p.get("metadata") or {}).get("plan"),
             "name": p.get("name"),
             "description": p.get("description"),
             "trial_days": _trial_days(p),
@@ -175,9 +177,11 @@ async def create_checkout(
     customer_email: str | None,
     success_url: str,
     amount_cents: int | None = None,
+    units: int | None = None,
     allow_trial: bool = True,
 ) -> str:
     """``amount_cents`` sets the amount of a pay-what-you-want price;
+    ``units``, how many of a price per unit, not to be changed while paying;
     ``allow_trial=False`` leaves out the product's free trial."""
     payload: dict[str, Any] = {
         "products": [product_id],
@@ -188,6 +192,8 @@ async def create_checkout(
     }
     if amount_cents is not None:
         payload["amount"] = amount_cents
+    if units is not None:
+        payload |= {"units": units, "min_units": units, "max_units": units}
     if not allow_trial:
         payload["allow_trial"] = False
     try:
@@ -202,6 +208,24 @@ async def create_checkout(
     if not url:
         raise _unprocessable("Polar no devolvió el enlace de pago.")
     return str(url)
+
+
+async def next_units(subscription_id: str) -> int:
+    """How many units the next invoice is for: the change waiting for it, if
+    there is one, or the current ones."""
+    body = await _call("GET", f"/subscriptions/{subscription_id}")
+    pending = body.get("pending_update") or {}
+    return int(pending.get("units") or body.get("units") or 0)
+
+
+async def set_units(subscription_id: str, units: int, *, from_next_invoice: bool = False) -> None:
+    """More units count from today, and the next invoice brings their share of
+    this period; ``from_next_invoice`` leaves this period as it was."""
+    await _call(
+        "PATCH",
+        f"/subscriptions/{subscription_id}",
+        json={"units": units, "proration_behavior": "next_period" if from_next_invoice else "prorate"},
+    )
 
 
 async def customer_portal_url(*, account_id: int) -> str:
@@ -246,4 +270,12 @@ def verify_signature(
     return False
 
 
-__all__ = ["api_base", "create_checkout", "customer_portal_url", "list_plans", "verify_signature"]
+__all__ = [
+    "api_base",
+    "create_checkout",
+    "customer_portal_url",
+    "list_plans",
+    "next_units",
+    "set_units",
+    "verify_signature",
+]

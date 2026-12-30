@@ -995,3 +995,344 @@ async def test_reset_for_retry_flips_failed_to_pending(db_session):
     # No-op on a non-failed post.
     out2 = await svc.reset_for_retry(db_session, post=out)
     assert out2.state == "pending"
+
+
+# ---------------------------------------------------------------------------
+# Trying again: whatever failed, never the same post twice
+# ---------------------------------------------------------------------------
+def _status(code: str, detail: str | None = None) -> httpx.Response:
+    body = {"status_code": code}
+    if detail:
+        body["status"] = detail
+    return httpx.Response(200, json=body)
+
+
+async def _publish(db_session, post):
+    return await svc.publish_post(db_session, post_id=post.id, sleep_fn=_instant_sleep)
+
+
+async def _retry(db_session, post):
+    await svc.reset_for_retry(db_session, post=post)
+    return await _publish(db_session, post)
+
+
+async def _containers(db_session, post) -> list[tuple[str, str]]:
+    rows = await svc.list_containers(db_session, post_id=post.id)
+    return [(c.ig_container_id, c.status_code) for c in rows]
+
+
+@respx.mock
+async def test_a_file_meta_could_not_fetch_goes_out_on_the_retry(db_session):
+    owner, inbox, channel = await _seed(db_session, "-r9004")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    refused = {
+        "error": {
+            "message": "Only photo or video can be accepted as media type.",
+            "code": 9004,
+            "error_subcode": 2207052,
+        }
+    }
+    respx.post(f"{GRAPH}/{igid}/media").mock(
+        side_effect=[
+            httpx.Response(400, json=refused),
+            httpx.Response(200, json={"id": "R1"}),
+        ]
+    )
+    respx.get(f"{GRAPH}/R1").mock(return_value=_status("FINISHED"))
+    respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        return_value=httpx.Response(200, json={"id": "RM1"})
+    )
+    respx.get(f"{GRAPH}/RM1").mock(return_value=httpx.Response(200, json={}))
+
+    first = await _publish(db_session, post)
+    assert first.state == "failed"
+    assert pub.is_momentary_error(first.error_code)
+
+    assert (await _retry(db_session, post)).ig_media_id == "RM1"
+
+
+@respx.mock
+async def test_the_retry_replaces_a_container_that_failed(db_session):
+    """One row per position: the second attempt used to crash on it."""
+    owner, inbox, channel = await _seed(db_session, "-rrep")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    respx.post(f"{GRAPH}/{igid}/media").mock(
+        side_effect=[
+            httpx.Response(200, json={"id": "R2A"}),
+            httpx.Response(200, json={"id": "R2B"}),
+        ]
+    )
+    respx.get(f"{GRAPH}/R2A").mock(
+        return_value=_status(
+            "ERROR", "Error: Media upload has failed with error code 2207076"
+        )
+    )
+    respx.get(f"{GRAPH}/R2B").mock(return_value=_status("FINISHED"))
+    respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        return_value=httpx.Response(200, json={"id": "RM2"})
+    )
+    respx.get(f"{GRAPH}/RM2").mock(return_value=httpx.Response(200, json={}))
+
+    first = await _publish(db_session, post)
+    # Meta's number for what went wrong, not just "ERROR".
+    assert first.error_code == "2207076"
+    assert "Media upload has failed" in first.error_message
+
+    assert (await _retry(db_session, post)).state == "published"
+    assert await _containers(db_session, post) == [("R2B", "FINISHED")]
+
+
+@respx.mock
+async def test_an_unanswered_publish_is_not_taken_as_a_no(db_session):
+    owner, inbox, channel = await _seed(db_session, "-runk")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    respx.post(f"{GRAPH}/{igid}/media").mock(
+        return_value=httpx.Response(200, json={"id": "R3"})
+    )
+    respx.get(f"{GRAPH}/R3").mock(return_value=_status("FINISHED"))
+    respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        side_effect=httpx.ReadTimeout("")
+    )
+
+    result = await _publish(db_session, post)
+
+    assert result.state == "failed"
+    assert result.error_code == "publish_unconfirmed"
+    assert "no se sabe si salió" in result.error_message
+    assert pub.is_momentary_error(result.error_code)
+
+
+@respx.mock
+async def test_the_retry_finds_out_it_had_gone_out(db_session):
+    owner, inbox, channel = await _seed(db_session, "-rout")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    create = respx.post(f"{GRAPH}/{igid}/media").mock(
+        return_value=httpx.Response(200, json={"id": "R4"})
+    )
+    respx.get(f"{GRAPH}/R4").mock(
+        side_effect=[_status("FINISHED"), _status("PUBLISHED")]
+    )
+    publish = respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        side_effect=httpx.ReadTimeout("")
+    )
+    now = datetime.now(UTC)
+
+    def listed(media_id: str, caption: str, when: datetime) -> dict:
+        return {
+            "id": media_id,
+            "caption": caption,
+            "permalink": f"https://www.instagram.com/p/{media_id}/",
+            "media_type": "IMAGE",
+            "media_product_type": "FEED",
+            "timestamp": when.strftime("%Y-%m-%dT%H:%M:%S+0000"),
+        }
+
+    respx.get(f"{GRAPH}/{igid}/media").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    # The same text again, days later (a weekly post).
+                    listed("LATER", "hello world", now + timedelta(days=7)),
+                    listed("OTHER", "another text", now),
+                    listed("RM4", "hello world", now),
+                    listed("OLD", "hello world", now - timedelta(days=2)),
+                ]
+            },
+        )
+    )
+
+    assert (await _publish(db_session, post)).state == "failed"
+    result = await _retry(db_session, post)
+
+    assert result.state == "published"
+    assert result.ig_media_id == "RM4"
+    assert result.ig_permalink == "https://www.instagram.com/p/RM4/"
+    assert result.published_at is not None
+    # Nothing was sent again.
+    assert create.call_count == 1
+    assert publish.call_count == 1
+
+
+@respx.mock
+async def test_a_post_that_went_out_but_is_not_listed_is_still_published(db_session):
+    """A story is not among the account's posts, and the list may fail."""
+    owner, inbox, channel = await _seed(db_session, "-rlist")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    respx.post(f"{GRAPH}/{igid}/media").mock(
+        return_value=httpx.Response(200, json={"id": "R5"})
+    )
+    respx.get(f"{GRAPH}/R5").mock(
+        side_effect=[_status("FINISHED"), _status("PUBLISHED")]
+    )
+    respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        side_effect=httpx.ReadTimeout("")
+    )
+    respx.get(f"{GRAPH}/{igid}/media").mock(return_value=httpx.Response(500))
+
+    await _publish(db_session, post)
+    result = await _retry(db_session, post)
+
+    assert result.state == "published"
+    assert result.ig_media_id is None
+
+
+@respx.mock
+async def test_the_retry_publishes_the_same_container_if_it_had_not(db_session):
+    """Never a second container while the first can still go out."""
+    owner, inbox, channel = await _seed(db_session, "-rsame")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    create = respx.post(f"{GRAPH}/{igid}/media").mock(
+        return_value=httpx.Response(200, json={"id": "R6"})
+    )
+    respx.get(f"{GRAPH}/R6").mock(return_value=_status("FINISHED"))
+    publish = respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        side_effect=[
+            httpx.ReadTimeout(""),
+            httpx.Response(200, json={"id": "RM6"}),
+        ]
+    )
+    respx.get(f"{GRAPH}/RM6").mock(return_value=httpx.Response(200, json={}))
+
+    await _publish(db_session, post)
+    result = await _retry(db_session, post)
+
+    assert result.ig_media_id == "RM6"
+    assert create.call_count == 1
+    assert publish.call_count == 2
+    assert "creation_id=R6" in publish.calls.last.request.content.decode()
+
+
+@respx.mock
+async def test_nothing_is_sent_again_while_meta_does_not_say(db_session):
+    owner, inbox, channel = await _seed(db_session, "-rwait")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    create = respx.post(f"{GRAPH}/{igid}/media").mock(
+        return_value=httpx.Response(200, json={"id": "R7"})
+    )
+    silence = [httpx.Response(503)] * 5
+    respx.get(f"{GRAPH}/R7").mock(
+        side_effect=[_status("FINISHED"), *silence, *silence, _status("FINISHED")]
+    )
+    publish = respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        side_effect=[
+            httpx.ReadTimeout(""),
+            httpx.Response(200, json={"id": "RM7"}),
+        ]
+    )
+    respx.get(f"{GRAPH}/RM7").mock(return_value=httpx.Response(200, json={}))
+
+    await _publish(db_session, post)
+    for _ in range(2):
+        result = await _retry(db_session, post)
+        assert result.error_code == "publish_unconfirmed"
+        assert publish.call_count == 1
+
+    # Meta answers at last: it had not gone out.
+    assert (await _retry(db_session, post)).ig_media_id == "RM7"
+    assert create.call_count == 1
+
+
+@respx.mock
+async def test_the_retry_starts_again_when_the_container_expired(db_session):
+    owner, inbox, channel = await _seed(db_session, "-rexp")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    respx.post(f"{GRAPH}/{igid}/media").mock(
+        side_effect=[
+            httpx.Response(200, json={"id": "R8A"}),
+            httpx.Response(200, json={"id": "R8B"}),
+        ]
+    )
+    respx.get(f"{GRAPH}/R8A").mock(
+        side_effect=[_status("FINISHED"), _status("EXPIRED")]
+    )
+    respx.get(f"{GRAPH}/R8B").mock(return_value=_status("FINISHED"))
+    respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        side_effect=[
+            httpx.ReadTimeout(""),
+            httpx.Response(200, json={"id": "RM8"}),
+        ]
+    )
+    respx.get(f"{GRAPH}/RM8").mock(return_value=httpx.Response(200, json={}))
+
+    await _publish(db_session, post)
+
+    assert (await _retry(db_session, post)).ig_media_id == "RM8"
+    assert await _containers(db_session, post) == [("R8B", "FINISHED")]
+
+
+@respx.mock
+async def test_the_retry_waits_for_a_video_still_in_process(db_session):
+    """A long video takes Meta more than the poller waits: the next attempt
+    goes on with it instead of uploading it again."""
+    owner, inbox, channel = await _seed(db_session, "-rlong")
+    post = await _make_image_post(db_session, owner, inbox, channel)
+    igid = channel.instagram_id
+    create = respx.post(f"{GRAPH}/{igid}/media").mock(
+        return_value=httpx.Response(200, json={"id": "R9"})
+    )
+    respx.get(f"{GRAPH}/R9").mock(
+        side_effect=[*[_status("IN_PROGRESS")] * 5, _status("FINISHED")]
+    )
+    respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        return_value=httpx.Response(200, json={"id": "RM9"})
+    )
+    respx.get(f"{GRAPH}/RM9").mock(return_value=httpx.Response(200, json={}))
+
+    first = await _publish(db_session, post)
+    assert first.error_code == "timeout"
+    assert pub.is_momentary_error(first.error_code)
+
+    assert (await _retry(db_session, post)).ig_media_id == "RM9"
+    assert create.call_count == 1
+
+
+@respx.mock
+async def test_a_carousel_starts_again_after_a_child_failed(db_session):
+    owner, inbox, channel = await _seed(db_session, "-rcar")
+    post = await _make_carousel_post(
+        db_session,
+        owner,
+        inbox,
+        channel,
+        [
+            {"image_url": "https://cdn.example.com/1.jpg"},
+            {"image_url": "https://cdn.example.com/2.jpg"},
+        ],
+    )
+    igid = channel.instagram_id
+    respx.post(f"{GRAPH}/{igid}/media").mock(
+        side_effect=[
+            httpx.Response(200, json={"id": "K1"}),
+            httpx.Response(503),
+            httpx.Response(200, json={"id": "K2"}),
+            httpx.Response(200, json={"id": "K3"}),
+            httpx.Response(200, json={"id": "K4"}),
+        ]
+    )
+    for cid in ("K1", "K2", "K3", "K4"):
+        respx.get(f"{GRAPH}/{cid}").mock(return_value=_status("FINISHED"))
+    respx.post(f"{GRAPH}/{igid}/media_publish").mock(
+        return_value=httpx.Response(200, json={"id": "KM"})
+    )
+    respx.get(f"{GRAPH}/KM").mock(return_value=httpx.Response(200, json={}))
+
+    first = await _publish(db_session, post)
+    assert first.error_code == "503"
+    assert pub.is_momentary_error(first.error_code)
+
+    assert (await _retry(db_session, post)).ig_media_id == "KM"
+    assert [c for c, _ in await _containers(db_session, post)] == ["K4", "K2", "K3"]
+
+
+@pytest.mark.parametrize("code", ["100", "190", "36000", "2207026", "ERROR", None])
+def test_what_the_same_file_would_fail_again_is_not_momentary(code):
+    assert not pub.is_momentary_error(code)

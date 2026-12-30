@@ -27,10 +27,16 @@ class _FakeSession:
     async def flush(self) -> None:
         pass
 
+    def in_nested_transaction(self) -> bool:
+        return False
+
+    async def commit(self) -> None:
+        pass
+
 
 def _channel() -> SimpleNamespace:
     return SimpleNamespace(
-        id=1, provider_config={"api_key": "tok", "phone_number_id": "PID"}
+        id=1, account_id=1, provider_config={"api_key": "tok", "phone_number_id": "PID"}
     )
 
 
@@ -178,3 +184,4 @@ async def test_upload_error_returns_false():
     )
     assert ok is False
     assert msg.source_id is None
+    assert msg.status_str == "failed"

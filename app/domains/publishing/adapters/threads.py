@@ -36,6 +36,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
 from app.domains.publishing.adapters.base import (
+    MAYBE_SENT,
     ChannelConnectionError,
     ConnectedAccount,
     Credentials,
@@ -233,8 +234,8 @@ class _Threads:
             res = await self._call(
                 "GET", media_id, params={"fields": "permalink"}, doing="publicar"
             )
-        except _ThreadsError:
-            return None
+        except (_ThreadsError, httpx.HTTPError):
+            return None  # The post is already out: a missing link never fails it.
         link = res.get("permalink")
         return link if isinstance(link, str) else None
 
@@ -451,7 +452,7 @@ class ThreadsAdapter(PublishingAdapter):
                 await api.wait_until_ready(container)
                 try:
                     media_id = await api.publish(user_id, container)
-                except httpx.TimeoutException:
+                except MAYBE_SENT:
                     # It may have gone out: retrying could post it twice.
                     return PublishResult(
                         ok=False,

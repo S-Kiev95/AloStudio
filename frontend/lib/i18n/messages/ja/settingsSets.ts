@@ -12,4 +12,5 @@ export const settingsSets: Strings<typeof es> = {
   noChannels: "チャネルなし",
   edit: "セットを編集",
   delete: "セットを削除",
+  deleteConfirm: "セット「{name}」を削除しますか？",
 };

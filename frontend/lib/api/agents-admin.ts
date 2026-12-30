@@ -2,6 +2,7 @@ import type { MessageKey } from "@/lib/i18n/translate";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { Agent } from "./account";
+import { BILLING_KEY } from "./billing";
 import { apiFetch } from "./fetcher";
 
 export type AgentRole = "agent" | "administrator";
@@ -15,12 +16,24 @@ export type InviteAgentInput = {
   email: string;
   name: string;
   role?: AgentRole;
+  /** Yes to paying one more user than the plan includes (F2). */
+  accept_extra_user?: boolean;
 };
 
 export type UpdateAgentInput = {
   name?: string;
   role?: AgentRole;
 };
+
+/** What the API answers past the users the plan includes, until the
+ *  account says yes: how many there would be and the USD each one more
+ *  costs a month. */
+export type ExtraUserPrice = { included: number; people: number; extra_price: number };
+
+export function extraUserPrice(err: unknown): ExtraUserPrice | null {
+  const body = (err as { body?: ExtraUserPrice & { code?: unknown } })?.body;
+  return body?.code === "extra_user_price" ? body : null;
+}
 
 function base(accountId: string): string {
   return `/api/v1/accounts/${accountId}/agents`;
@@ -31,6 +44,7 @@ function invalidate(
   accountId: string,
 ) {
   qc.invalidateQueries({ queryKey: ["agents", accountId] });
+  qc.invalidateQueries({ queryKey: [...BILLING_KEY, accountId], exact: true });
 }
 
 /**
@@ -41,10 +55,10 @@ function invalidate(
 export function useInviteAgent(accountId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: InviteAgentInput) =>
+    mutationFn: ({ accept_extra_user, ...agent }: InviteAgentInput) =>
       apiFetch<Agent & { role: number }>(base(accountId), {
         method: "POST",
-        body: JSON.stringify({ agent: input }),
+        body: JSON.stringify({ agent, accept_extra_user }),
       }),
     onSuccess: () => invalidate(qc, accountId),
   });
