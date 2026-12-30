@@ -6,10 +6,10 @@ ManyChat, compararlo con AloStudio y planear lo que sirva. Le interesaron las
 automatizaciones y la pantalla donde se arman.
 
 **Estado (2026-12-30): la etapa 1, el motor, está en staging desde el
-2026-12-29.** La primera prueba con WhatsApp de verdad encontró una falla, ya
-corregida; falta repetirla. Lo que quedó distinto del plan y lo que corrigió esa
-prueba está en la sección 8, al final de la etapa 1. Las etapas 0 y 2 no
-empezaron.
+2026-12-29.** La primera prueba con WhatsApp de verdad encontró una falla, y con
+la corrección la segunda salió bien. Falta probarla en Instagram. Lo que quedó
+distinto del plan y lo que corrigió esa prueba está en la sección 8, al final de
+la etapa 1. Las etapas 0 y 2 no empezaron.
 
 ## 1. En pocas palabras
 

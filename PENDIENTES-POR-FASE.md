@@ -4219,14 +4219,19 @@ migración `a4c7e0b2d5f8`, respaldo previo
   simulación con toques al azar, el motor viejo perdió 38 mensajes en 81 toques y
   el nuevo ninguno en 329, tampoco con el servidor cortándose en el medio (39
   veces). Detalle en `PLAN.flujos.md`, etapa 1. En main sigue el motor viejo.
+- **Segunda prueba (staging, 2026-12-30), con la corrección:** salió todo. El
+  saludo, la lista, la etiqueta, la nota interna y la espera, cuyo mensaje llegó al
+  minuto y 14 segundos. Cada toque tuvo su respuesta en 1 a 2 segundos.
 
 **Falta:**
 
-- **Terminar esa prueba en staging,** con la corrección puesta: la espera de un
-  minuto, la etiqueta y el horario. «Prueba de flujos» sigue activo en
-  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba
-  ahí, porque esa bandeja no tiene un agente encendido. Después, en una cuenta de
-  Instagram de prueba.
+- **Lo que esa prueba no tocó:** la pregunta por el horario, y dos botones en
+  menos de dos segundos, que es donde fallaba (en la segunda hubo más de diez
+  entre uno y otro). Las dos cosas andan en local, repitiendo la primera prueba con
+  el mismo flujo y los mismos tiempos. «Prueba de flujos» sigue activo en
+  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba ahí,
+  porque esa bandeja no tiene un agente encendido.
+- **Un flujo en una cuenta de Instagram de prueba.**
 - **Etapa 0, la prueba con Meta** (con el OK del dueño y dos cuentas de Instagram
   suyas): si el primer privado a un comentario acepta botones, y si alcanza con
   que toquen uno para saber si te siguen. Mientras tanto, si Instagram rechaza
