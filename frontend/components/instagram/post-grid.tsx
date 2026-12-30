@@ -38,28 +38,33 @@ export function PostGrid({
     return <p className="text-sm text-fg-muted">{t("raffles.postsEmpty")}</p>;
   }
   return (
-    <div className={cn("grid max-h-72 grid-cols-3 gap-2 overflow-y-auto p-1", className)}>
-      {media.data.map((post) => (
-        <button
-          key={post.id}
-          type="button"
-          aria-pressed={value === post.id}
-          aria-label={post.caption?.slice(0, 80) || t("raffles.postNoText")}
-          title={post.caption ?? undefined}
-          onClick={() => onChange(post.id)}
-          className={cn(
-            "relative flex aspect-square items-center justify-center overflow-hidden rounded-md border border-glass bg-field",
-            value === post.id && "ring-2 ring-primary",
-          )}
-        >
-          {post.image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element -- Instagram's CDN, short-lived URLs
-            <img src={post.image_url} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <ImageIcon className="h-6 w-6 text-fg-muted" aria-hidden />
-          )}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className={cn("grid max-h-72 grid-cols-3 gap-2 overflow-y-auto p-1", className)}>
+        {media.data.map((post) => (
+          <button
+            key={post.id}
+            type="button"
+            aria-pressed={value === post.id}
+            aria-label={post.caption?.slice(0, 80) || t("raffles.postNoText")}
+            title={post.caption ?? undefined}
+            onClick={() => onChange(post.id)}
+            className={cn(
+              "relative flex aspect-square items-center justify-center overflow-hidden rounded-md border border-glass bg-field",
+              value === post.id && "ring-2 ring-primary",
+            )}
+          >
+            {post.image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element -- Instagram's CDN, short-lived URLs
+              <img src={post.image_url} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <ImageIcon className="h-6 w-6 text-fg-muted" aria-hidden />
+            )}
+          </button>
+        ))}
+      </div>
+      {value && !media.data.some((post) => post.id === value) ? (
+        <p className="text-xs text-fg-muted">{t("flows.start.postChosen")}</p>
+      ) : null}
+    </>
   );
 }
