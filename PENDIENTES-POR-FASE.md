@@ -4212,11 +4212,13 @@ migración `a4c7e0b2d5f8`, respaldo previo
   escribió «flujo» a TestWhatsapp desde su celular y tocó los tres botones en
   cinco segundos. Anduvieron el saludo, la lista y la nota interna. «Una espera»
   quedó sin respuesta, porque el toque siguiente le borró el lugar.
-  **Corregido** (migración `b5d8f1c3e6a9`): cada botón tocado tiene su respuesta,
-  en orden, y una espera no se pierde si tocan otro. En una simulación con toques
-  al azar, el motor viejo perdió 38 mensajes en 81 toques y el nuevo ninguno en
-  329, tampoco con el servidor cortándose en el medio (39 veces). Detalle en
-  `PLAN.flujos.md`, etapa 1.
+  **Corregido,** en develop y staging desde el 2026-12-30 (merge `fff3b6ee`,
+  migración `b5d8f1c3e6a9`, respaldo previo
+  `~/backups/alostudio-antes-toques-20261230-1637.dump`): cada botón tocado tiene
+  su respuesta, en orden, y una espera no se pierde si tocan otro. En una
+  simulación con toques al azar, el motor viejo perdió 38 mensajes en 81 toques y
+  el nuevo ninguno en 329, tampoco con el servidor cortándose en el medio (39
+  veces). Detalle en `PLAN.flujos.md`, etapa 1. En main sigue el motor viejo.
 
 **Falta:**
 
