@@ -1357,8 +1357,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   hay cómo crear su `ContactInbox` de WhatsApp).
 - **Quién paga los mensajes de WhatsApp (en develop y staging desde el
   2026-12-29, merge `1e93a6ca`; sin migración).** Decisión del dueño: cada
-  cliente se los paga a Meta con su propio medio de pago, y AloStudio nunca. La idea 13 de F17 (saldo recargable) haría que pague AloStudio
-  primero: solo prepaga y con el OK del dueño.
+  cliente se los paga a Meta con su propio medio de pago, y AloStudio nunca. La
+  idea 13 de F17 (saldo recargable) haría que pague AloStudio primero: solo
+  prepaga y con el OK del dueño.
   - **Qué cobra Meta:** las plantillas que entrega y, desde el 2026-10-01,
     también las respuestas comunes que pasan de 1.000 por mes en cada número.
     Sin medio de pago, las plantillas no salen y las respuestas se frenan al
@@ -1383,14 +1384,15 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     rápido contestó bien tres preguntas sobre quién paga y dónde se carga la
     tarjeta. Pasan las 1195 pruebas del panel. Respaldo:
     `~/backups/alostudio-antes-quien-paga-20261230-0138.dump`.
+  - **El chat de la landing también lo dice (en staging desde el 2026-12-29,
+    `6b97219c`):** va en su «Sobre el negocio», al lado de los planes, que de
+    paso quedaron al día (la ayuda de IA al escribir es solo de Max). Contestó
+    bien cuatro preguntas, en español y en inglés. Se actualizó con
+    `scripts/landing_demo.py --keep-guide`, que no cambia la guía que ya tiene.
+    El texto anterior: `~/backups/perfil-demo-landing-antes-20261230-0208.txt`.
   - **Falta:**
     - Ver la pantalla de Meta donde se carga el medio de pago (pide entrar con
       una cuenta).
-    - El chat de la landing contesta con la guía del 2026-12-23: de esto dice
-      solo que Meta cobra cada plantilla. No se corrió `scripts/landing_demo.py`
-      porque sumaría también Gmail por MCP, que todavía no se vende (F24). Su
-      «Sobre el negocio» también quedó viejo: dice que la ayuda de IA al
-      escribir viene en todos los planes, y es solo de Max.
     - Si el cliente cierra la ventana de Meta con la X en la última pantalla, el
       panel no dice nada: tiene que pedirle que la abra otra vez y termine.
     - Abrir la ventana desde `alostudio.sideradev.com`: la última conexión
@@ -3751,7 +3753,8 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   propia con el chat, la IA, la guía de ayuda como documento y los planes en
   «Sobre el negocio» (del mismo catálogo que Precios: buscándolos en un
   documento no llegaba a decir el precio); se vuelve a correr al cambiar la
-  guía o un precio, y después se reinicia el backend. El ajuste de instalación «Chat de la página de inicio»
+  guía o un precio (con `--keep-guide`, cambia solo los textos: así hay que
+  correrlo mientras no se venda Gmail por MCP, F24). El ajuste de instalación «Chat de la página de inicio»
   (`LANDING_CHAT_TOKEN`) lo muestra; vacío, la landing no tiene chat. Topes:
   15 minutos de voz por día y USD 20 de IA por mes.
   En staging desde el 2026-12-22 (cuenta 26, respaldo
@@ -4092,9 +4095,10 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   se leen otra vez con el código nuevo.
 - La cuota de Google es una sola para toda la instalación: 5.000 por día, con
   un tope nuestro de 1.000 por cuenta (`app/core/throttle.py`).
-- La guía de ayuda ya lo explica, pero el chat de la landing usa una copia que
-  solo cambia al correr `scripts/landing_demo.py`. No se corrió a propósito,
-  para que no ofrezca algo que todavía no se vende.
+- La guía de ayuda ya lo explica, pero el chat de la landing usa una copia del
+  2026-12-23, que no lo menciona. Hasta que se venda, `scripts/landing_demo.py`
+  se corre siempre con `--keep-guide`, para que no ofrezca algo que todavía no
+  se vende. El día que se venda, se corre sin eso.
 
 ## F25. Flujos (agente B, rama `feat/flujos-motor`)
 
