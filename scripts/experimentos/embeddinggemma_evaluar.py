@@ -215,15 +215,17 @@ def main(datos_p: str, openai_p: str, gemma_p: str, out_p: str) -> None:
     gm_terms = [(a, gm["doc_terms"][t]) for a, ts in terms.items() for t in ts]
     gm_arts = list(gm["doc_articles"].items())
     hc = res["centro_de_ayuda"]
-    hc["openai_1536_terminos"] = helpcenter(datos, ov, oa_terms, None)
+    if terms:
+        hc["openai_1536_terminos"] = helpcenter(datos, ov, oa_terms, None)
     hc["openai_1536_articulo"] = helpcenter(datos, ov, oa_arts, None)
     for qv in ("q_search", "q_qa"):
         for dim in DIMS:
-            hc[f"gemma_{qv}_terminos_{dim}"] = helpcenter(datos, gm[qv], gm_terms, dim)
             hc[f"gemma_{qv}_articulo_{dim}"] = helpcenter(datos, gm[qv], gm_arts, dim)
-            hc[f"gemma_{qv}_ambos_{dim}"] = helpcenter(
-                datos, gm[qv], gm_terms + gm_arts, dim
-            )
+            if terms:
+                hc[f"gemma_{qv}_terminos_{dim}"] = helpcenter(datos, gm[qv], gm_terms, dim)
+                hc[f"gemma_{qv}_ambos_{dim}"] = helpcenter(
+                    datos, gm[qv], gm_terms + gm_arts, dim
+                )
 
     Path(out_p).write_text(json.dumps(res, ensure_ascii=False, indent=1), encoding="utf-8")
 
