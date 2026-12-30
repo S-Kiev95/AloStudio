@@ -1111,7 +1111,7 @@ pedida desde el 2026-12-10.
 2. ¿Cuándo se paga la auditoría? Propuesta: cuando haya clientes que lo
    quieran, porque se repite cada año.
 
-## F25. Flujos: automatizaciones de varios pasos en un lienzo (para decidir)
+## F25. Flujos: automatizaciones de varios pasos en un lienzo (en marcha)
 
 Pedido del dueño el 2026-12-28, a partir de fewchat, un clon abierto de
 ManyChat. La comparación con AloStudio y el plan completo están en

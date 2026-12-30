@@ -9,7 +9,8 @@ automatizaciones y la pantalla donde se arman.
 2026-12-29.** La primera prueba con WhatsApp de verdad encontró una falla, y con
 la corrección la segunda salió bien. Falta probarla en Instagram. Lo que quedó
 distinto del plan y lo que corrigió esa prueba está en la sección 8, al final de
-la etapa 1. Las etapas 0 y 2 no empezaron.
+la etapa 1. **La pantalla para armarlos, primera parte de la etapa 2, está hecha**
+(rama `feat/flujos-pantalla`). La etapa 0 y las 3 a 5 no empezaron.
 
 ## 1. En pocas palabras
 
@@ -217,6 +218,7 @@ Dónde se engancha, con cambios chicos:
 | `instagram/webhook_changes.py` | Antes de la regla de la publicación | B |
 | `workers/scheduler.py` | Las tareas, y las esperas vencidas una vez por minuto | compartido |
 | `data_export/contents.py` | Las tablas nuevas | A |
+| `uploads/router.py` | Mostrar una imagen subida fuera de un mensaje | compartido |
 
 En el panel: `frontend/components/flows/` y la ruta `/flows`. React Flow
 ([`@xyflow/react`](https://www.npmjs.com/package/@xyflow/react) 13.1.0) son
@@ -294,11 +296,37 @@ y en una cuenta de Instagram de prueba.
 - **Actualizar el servidor a mitad de un flujo** no pierde el mensaje que estaba
   saliendo, y lo que sigue sale apenas vuelve. Antes esperaba hasta 5 minutos.
 
-**Etapa 2. El lienzo (grande).** Lista, lienzo, formularios, vista previa,
-avisos, publicar, pausar, duplicar y borrar, las cinco plantillas y los 7
-idiomas. **Con esto ya se puede usar.**
+**Etapa 2. El lienzo (grande).** En dos partes:
+
+- **Primera, armarlos (hecha el 2026-12-30).** Lista, lienzo, formularios,
+  guardar solo, avisos, publicar, pausar, duplicar y borrar, en los 7 idiomas.
+  **Con esto ya se puede usar.**
+- **Segunda, que sea fácil empezar.** La vista previa del celular, las cinco
+  plantillas, cuántos mensajes manda cada camino, y la ayuda.
 
 *Lista cuando* el dueño arma y publica uno sin ayuda.
+
+**Lo que se decidió al hacer la primera parte (2026-12-30):**
+
+- **Los arman los administradores.** A un operador no le aparecen en el menú.
+- **Se guarda solo, sin pisar a otra persona.** Si dos cambian el mismo flujo a
+  la vez, el segundo ve un aviso y puede abrir la versión del otro. Tampoco se
+  publica un borrador que cambió otra persona sin haberlo visto.
+- **Qué falta corregir y cuánto entra en cada red lo dice el servidor;** la
+  pantalla solo lo muestra. Si Meta cambia un límite, se cambia en un lugar.
+- **Para agregar, el «+» de una salida;** en una línea ya hecha, el «+» mete un
+  bloque en el medio. También se puede arrastrar desde una salida hasta otro
+  bloque, o soltar en un lugar vacío. Borrar un bloque une lo que venía antes con
+  lo que seguía.
+- **Lo que falta crear se crea en otra pestaña** (una etiqueta, un equipo, el
+  horario del canal). Al volver, el flujo ya lo tiene.
+- **Deshacer y rehacer,** también con Ctrl+Z. Con el teclado se elige, se mueve,
+  se agrega, se une y se borra.
+- **En el celular se lee de corrido,** con cada camino debajo de su botón, y se
+  puede publicar o pausar. Para cambiarlo hace falta una pantalla de 768 px de
+  ancho.
+- **Cada bloque se guarda con su lugar en el lienzo.** «Ordenar» los acomoda en
+  columnas.
 
 **Etapa 3. Probar y medir (mediana).** Código de prueba, cifras por bloque con
 la lista de personas, clics en los links (sin contar la vista previa que abre
