@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-29.
+Última actualización: 2026-12-30.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -1009,9 +1009,20 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     agente externo (MCP, API o conector) puede leer datos de YouTube o publicar
     ahí; si, cuando se usa IA, la persona aprueba cada subida o respuesta; y, si
     YouTube queda afuera de eso, pide que lo digan la página principal y la
-    política de privacidad, con los enlaces. El MCP hoy incluye los canales de
-    YouTube (`app/mcp/tools/publishing.py`). Falta que el dueño decida si siguen
-    ahí y, después, contestar ese correo.
+    política de privacidad, con los enlaces. El pedido se cierra solo a los 90
+    días (alrededor del 2027-03-11).
+    **Decidido y hecho el 2026-12-30, en develop y staging:** los agentes
+    externos siguen teniendo YouTube, con la aprobación de una persona. Lo que
+    preparan queda como borrador hasta que un administrador lo programa en el
+    panel, y si después lo cambian vuelve a borrador. Ningún asistente (tampoco
+    el Agente del panel) ni webhook recibe lo que devuelve YouTube: canal,
+    enlaces, errores ni estadísticas. Lo marca `closed_to_outsiders` en el
+    adaptador, así que otra red con la misma regla se suma con una línea. El
+    Agente del panel publica después de que la persona confirma, y la tarjeta
+    ahora muestra el título del video y quién lo puede ver. Lo dicen la portada
+    (en los siete idiomas) y la política de privacidad. **Falta contestar el
+    correo de Google;** si no acepta los borradores, queda sacar YouTube de los
+    agentes externos.
     **Enviada el 2026-12-10:** la revisión del acceso a datos (Centro de
     verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
@@ -1112,8 +1123,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   centro de ayuda (`list_help_centers`, `list_articles`, `create_article`,
   `update_article`), `merge_contacts` y `set_contact_blocked`.
 - Queda abierto para cuando haga falta: crear autoposts y plugs por MCP
-  (hoy solo listar y pausar), portales y categorías del centro de ayuda, y
-  comentarios de YouTube por MCP.
+  (hoy solo listar y pausar), y portales y categorías del centro de ayuda.
+  Los comentarios de YouTube no van a ir por MCP: YouTube no deja abrir sus
+  datos a otros sistemas (2026-12-30).
 - ~~Adjuntos desde la biblioteca de medios (`media_id`) en `send_message`:
   hoy solo URLs públicas.~~ **Hecho en `feat/agentes-externos` (2026-11-28).**
 - **«Traé tu agente» — Etapas 1 y 2 hechas el 2026-11-28 (Carbon, rama
