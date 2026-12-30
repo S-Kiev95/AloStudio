@@ -1355,10 +1355,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   activarlo (como pasa con el 14). Sigue una limitación vieja: el
   envío no le llega a un contacto que nunca le escribió a ese número (no
   hay cómo crear su `ContactInbox` de WhatsApp).
-- **Quién paga los mensajes de WhatsApp (2026-12-29, rama
-  `fix/whatsapp-quien-paga`, sin subir; sin migración).** Decisión del dueño:
-  cada cliente se los paga a Meta con su propio medio de pago, y AloStudio
-  nunca. La idea 13 de F17 (saldo recargable) haría que pague AloStudio
+- **Quién paga los mensajes de WhatsApp (en develop y staging desde el
+  2026-12-29, merge `1e93a6ca`; sin migración).** Decisión del dueño: cada
+  cliente se los paga a Meta con su propio medio de pago, y AloStudio nunca. La idea 13 de F17 (saldo recargable) haría que pague AloStudio
   primero: solo prepaga y con el OK del dueño.
   - **Qué cobra Meta:** las plantillas que entrega y, desde el 2026-10-01,
     también las respuestas comunes que pasan de 1.000 por mes en cada número.
@@ -1377,19 +1376,31 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     2026-10-20 hay una versión 5; antes de pedirla, el panel tiene que leer
     `messaging_account_ids`, que ahí reemplaza a `waba_id`.
   - **Probado en local, con Meta simulado:** conectar un número, y el aviso en
-    los 7 idiomas, en claro, en oscuro y en el teléfono. Pasan las 1193
-    pruebas del panel y las de la ayuda.
+    los 7 idiomas, en claro, en oscuro y en el teléfono.
+  - **Comprobado en staging:** las preguntas del inicio y de `/precios` en los 7
+    idiomas; el aviso, en el panel publicado con datos inventados (Chromium y
+    WebKit, a 360 y 1280 px), y que no sale en otros canales. La ayuda en modo
+    rápido contestó bien tres preguntas sobre quién paga y dónde se carga la
+    tarjeta. Pasan las 1195 pruebas del panel. Respaldo:
+    `~/backups/alostudio-antes-quien-paga-20261230-0138.dump`.
   - **Falta:**
-    - Verlo en staging, y la pantalla de Meta donde se carga el medio de pago
-      (pide entrar con una cuenta).
+    - Ver la pantalla de Meta donde se carga el medio de pago (pide entrar con
+      una cuenta).
+    - El chat de la landing contesta con la guía del 2026-12-23: de esto dice
+      solo que Meta cobra cada plantilla. No se corrió `scripts/landing_demo.py`
+      porque sumaría también Gmail por MCP, que todavía no se vende (F24). Su
+      «Sobre el negocio» también quedó viejo: dice que la ayuda de IA al
+      escribir viene en todos los planes, y es solo de Max.
     - Si el cliente cierra la ventana de Meta con la X en la última pantalla, el
       panel no dice nada: tiene que pedirle que la abra otra vez y termine.
     - Abrir la ventana desde `alostudio.sideradev.com`: la última conexión
       anotada (2026-11-25) es de antes de ese dominio.
     - Los Términos (`frontend/lib/legal/terms.ts`) no dicen quién paga estos
       mensajes: convendría una frase, si el dueño quiere.
-    - Preguntarle a la ayuda, con el modelo de verdad, quién paga los mensajes
-      (sumarlo a `ops/llm/casos_ayuda.json`).
+    - Sumar quién paga los mensajes a `ops/llm/casos_ayuda.json`.
+    - En staging la ayuda gratis no contesta: Ajustes → Instalación apunta al
+      modelo propio, apagado desde fines de noviembre. Para prenderla como en CTC
+      hay que cargar ahí la clave de Groq. El modo rápido sí contesta.
     - En Gastos, «Entrada gratuita (72 h)» quedó vieja: ahora puede durar hasta
       7 días. Y el tope de WhatsApp frena las plantillas pero no las respuestas,
       que ahora también pueden costar.
