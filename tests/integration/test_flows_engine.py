@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 import pytest
 import respx
+from sqlalchemy import update
 from sqlmodel import col, select
 
 from app.core.config import get_settings
@@ -22,6 +23,7 @@ from app.domains.agent_bots.models import AGENT_BOT_TYPE_AI, AgentBot, AgentBotI
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactMergeAction
 from app.domains.conversations.models import (
+    CONVERSATION_STATUS_OPEN,
     MESSAGE_TYPE_ACTIVITY,
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
@@ -558,6 +560,42 @@ async def test_a_tap_while_it_answers_another_waits_its_turn(shop, work, monkeyp
     await work()
     assert shop.texts()[1:] == ["Excel sale 100", "Empieza en marzo", "Inglés sale 200"]
     assert due == []
+    assert await shop.run() == (ENDED, FINISHED)
+
+
+async def test_a_person_takes_it_while_a_message_goes_out(shop, work, ai, monkeypatch):
+    """What was left for the AI is theirs by then."""
+    await _ai_bot(shop)
+    await shop.flow(
+        {"menu": _asks("¿Qué curso?", "Excel", "Otro"), "excel": _text("Excel sale 100")},
+        [("start", "menu"), ("menu.a", "excel")],
+    )
+    await shop.says("precio")
+    await work()
+    from app.domains.conversations import service as conversations
+
+    real = conversations.finish_sends
+    kept: list[Any] = []
+
+    async def and_a_person_takes_it(session: Any) -> list[str]:
+        failed = await real(session)
+        kept.extend(session.identity_map.values())  # Python may not have let go of it yet.
+        await shop.session.exec(
+            update(Conversation).values(
+                assignee_id=shop.owner.user.id,
+                assignee_agent_bot_id=None,
+                status=CONVERSATION_STATUS_OPEN,
+            )
+        )
+        await shop.session.commit()
+        return failed
+
+    await shop.taps("Excel", of=0)
+    await shop.taps("Otro", of=0)
+    monkeypatch.setattr(conversations, "finish_sends", and_a_person_takes_it)
+    await work()
+    assert shop.texts()[1:] == ["Excel sale 100"]
+    assert ai == []
     assert await shop.run() == (ENDED, FINISHED)
 
 
