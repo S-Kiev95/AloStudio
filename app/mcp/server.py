@@ -70,6 +70,10 @@ Guidelines for external assistants:
    template (``send_whatsapp_template``).
 4. A date without an offset (``2027-01-05T18:00:00``) is read in the account's
    own time zone.
+5. On YouTube a person approves every video: a post with a YouTube channel
+   stays a draft until an account administrator reviews and schedules it in
+   AloStudio. What YouTube returns (channel, links, comments, figures) is not
+   available to assistants.
 """
 
 

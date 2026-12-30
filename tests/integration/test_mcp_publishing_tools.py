@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 from collections.abc import AsyncIterator
@@ -20,7 +21,13 @@ from app.domains.accounts.models import Account
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.media_library.models import MediaAsset
-from app.domains.publishing.models import ChannelMetricSnapshot
+from app.domains.publishing import service as svc
+from app.domains.publishing.adapters.youtube import YouTubeAdapter
+from app.domains.publishing.models import (
+    ChannelMetricSnapshot,
+    PublicationSet,
+    PublishingChannel,
+)
 from app.mcp.server import build_server
 from app.mcp.service import create_token
 from tests.integration._publishing import channel_id_of
@@ -248,6 +255,173 @@ async def test_mcp_reports_publishing_analytics(mcp_session):
     (channel,) = report["channels"]
     assert channel["channel"]["inbox_id"] == inbox.id
     assert channel["followers"] == 321
+
+
+async def _youtube_channel(session: AsyncSession, account_id: int) -> PublishingChannel:
+    channel = PublishingChannel(
+        account_id=account_id,
+        network="youtube",
+        name="Canal reservado",
+        username="@reservado",
+        avatar_url="https://yt3.example.com/cara.jpg",
+        external_id="UCreservado",
+        credentials={"access_token": "T", "refresh_token": "R"},
+    )
+    session.add(channel)
+    await session.commit()
+    return channel
+
+
+def _video(channel: PublishingChannel) -> dict:
+    return {
+        "content": "Recorrida por el taller",
+        "media": [{"type": "video", "url": "https://cdn.example.com/taller.mp4"}],
+        "settings": {str(channel.id): {"title": "El taller", "privacy_status": "public"}},
+    }
+
+
+async def test_mcp_a_youtube_video_waits_for_a_person(mcp_session):
+    owner, inbox = await _seed(mcp_session, suffix="-yt")
+    page_id = await channel_id_of(mcp_session, inbox)
+    channel = await _youtube_channel(mcp_session, owner.account.id)
+
+    async def _reload():
+        return await svc.get_publication(
+            mcp_session, account_id=owner.account.id, publication_id=created["id"]
+        )
+
+    async with Client(build_server()) as client:
+        # Without a date it would go out in minutes; and it holds the whole post.
+        created = _body(
+            await client.call_tool(
+                "create_publication",
+                {"channel_ids": [page_id, channel.id], **_video(channel)},
+            )
+        )
+        assert created["state"] == "draft"
+        assert "una persona apruebe" in created["note"]
+        assert created["targets"][1]["settings"]["title"] == "El taller"
+
+        # An administrator approves it in the panel; then the assistant edits it.
+        approve = {"draft": False, "scheduled_for": datetime.now(UTC) + timedelta(days=1)}
+        for change in (
+            {"content": "Otro texto"},
+            {"scheduled_for": (datetime.now(UTC) - timedelta(hours=1)).isoformat()},
+            {"channel_ids": [channel.id]},
+        ):
+            approved = await svc.update_publication(
+                mcp_session, publication=await _reload(), payload=approve
+            )
+            assert approved.state == "scheduled"
+            await mcp_session.commit()
+            edited = _body(
+                await client.call_tool(
+                    "update_publication", {"publication_id": created["id"], **change}
+                )
+            )
+            assert edited["state"] == "draft", change
+
+        # What failed on YouTube isn't sent again either.
+        publication = await _reload()
+        (target,) = (
+            await svc.targets_by_publication(mcp_session, publication_ids=[publication.id])
+        )[publication.id]
+        publication.state = target.state = "failed"
+        mcp_session.add_all([publication, target])
+        await mcp_session.commit()
+        with pytest.raises(Exception, match="una persona"):
+            await client.call_tool("retry_publication", {"publication_id": publication.id})
+    assert (await _reload()).state == "failed"
+
+
+async def test_mcp_shows_nothing_youtube_returned(mcp_session, monkeypatch):
+    owner, _inbox = await _seed(mcp_session, suffix="-ytdata")
+    account_id = owner.account.id
+    channel = await _youtube_channel(mcp_session, account_id)
+    video = _video(channel)
+    options = {**video["settings"][str(channel.id)], "playlist_id": "PLreservado"}
+    publication = await svc.create_publication(
+        mcp_session,
+        account_id=account_id,
+        payload={
+            "content": video["content"],
+            "media": video["media"],
+            "targets": [{"channel_id": channel.id, "settings": options}],
+        },
+    )
+    (target,) = (
+        await svc.targets_by_publication(mcp_session, publication_ids=[publication.id])
+    )[publication.id]
+    publication.state = target.state = "published"
+    publication.published_at = target.published_at = datetime.now(UTC) - timedelta(hours=1)
+    target.external_id = "VIDEOreservado"
+    target.permalink = "https://youtu.be/VIDEOreservado"
+    target.metrics = {"views": 987654}
+    target.metrics_error = "motivo reservado"
+    target.extra = {"warnings": ["aviso reservado"]}
+    mcp_session.add_all(
+        [
+            publication,
+            target,
+            ChannelMetricSnapshot(
+                account_id=account_id,
+                channel_id=channel.id,
+                network="youtube",
+                date=datetime.now(UTC).date(),
+                metrics={"followers": 987654},
+            ),
+            PublicationSet(
+                account_id=account_id,
+                name="Videos",
+                payload={"targets": [{"channel_id": channel.id, "settings": options}]},
+            ),
+        ]
+    )
+    await mcp_session.commit()
+
+    async def _asked(self, session, target):
+        raise AssertionError("YouTube was asked for an assistant")
+
+    monkeypatch.setattr(YouTubeAdapter, "fetch_post_metrics", _asked)
+    one = {"publication_id": publication.id}
+    async with Client(build_server()) as client:
+        seen = [
+            _body(await client.call_tool(name, arguments))
+            for name, arguments in (
+                ("list_publication_channels", {}),
+                ("list_publications", {}),
+                ("show_publication", one),
+                ("refresh_publication_metrics", one),
+                ("list_publication_sets", {}),
+                ("get_publishing_analytics", {}),
+                ("get_publishing_analytics", {"channel_id": channel.id}),
+            )
+        ]
+        # Its errors don't name the channel either.
+        errors = []
+        for status in ("active", "reconnect"):
+            channel.status = status
+            mcp_session.add(channel)
+            await mcp_session.commit()
+            with pytest.raises(Exception, match="YouTube") as refused:
+                await client.call_tool(
+                    "create_publication",
+                    {"channel_ids": [channel.id], "media": video["media"]},
+                )
+            errors.append(str(refused.value))
+        assert "título" in errors[0] and "volver a conectar" in errors[1]
+
+    said = json.dumps([seen, errors])
+    assert "reservado" not in said
+    assert "yt3.example.com" not in said
+    assert "987654" not in said
+    # It does see its own post, and the channel to prepare another one for.
+    channels, _listed, shown, *_rest, summary = seen
+    (target,) = shown["targets"]
+    assert (target["state"], target["settings"]["title"]) == ("published", "El taller")
+    names = {c["id"]: c["name"] for c in channels["channels"]}
+    assert names[channel.id] == "YouTube"
+    assert (summary["totals"]["posts"], summary["channels"]) == (0, [])
 
 
 async def test_mcp_validation_errors_reach_the_agent(mcp_session):

@@ -182,7 +182,7 @@ En Ajustes → Conversions API un administrador elige qué avisarle a Meta cuand
 
 ## Conectar asistentes externos (MCP y Apps OAuth)
 pantallas: ajustes_oauth, ajustes_mcp
-En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Gemini (con Antigravity), Grok o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token".
+En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Gemini (con Antigravity), Grok o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token". En YouTube no publican ni ven datos del canal: lo que preparan queda como borrador en Calendario hasta que un administrador lo programa.
 
 ## Facturación y planes
 pantallas: ajustes_facturacion

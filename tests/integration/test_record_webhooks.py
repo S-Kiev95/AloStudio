@@ -30,6 +30,8 @@ from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.publishing import service as publishing
 from app.domains.publishing.adapters import PublishResult
 from app.domains.publishing.adapters.facebook_page import FacebookPageAdapter
+from app.domains.publishing.adapters.youtube import YouTubeAdapter
+from app.domains.publishing.models import PublishingChannel
 from app.domains.webhooks import listener as webhook_listener
 from app.domains.webhooks.service import create_webhook
 from app.domains.whatsapp import incoming_cloud
@@ -331,3 +333,51 @@ async def test_publication_completed_reports_each_channel(db_session, deliveries
     assert target["network"] == "facebook_page"
     assert target["state"] == "published"
     assert target["permalink"] == "https://fb/1"
+
+
+async def test_publication_completed_leaves_youtube_out(db_session, deliveries, monkeypatch):
+    owner = await _account(db_session, "-yt", events=["publication_completed"])
+    page = (
+        await InboxBuilder(
+            db_session,
+            InboxBuilderParams(
+                account=owner.account,
+                name="Pagina",
+                channel_type="facebook",
+                channel_params={"page_id": "PHOOKYT", "page_access_token": "t"},
+            ),
+        ).perform()
+    ).inbox
+    youtube = PublishingChannel(
+        account_id=owner.account.id, network="youtube", name="Canal", credentials={}
+    )
+    db_session.add(youtube)
+    await db_session.flush()
+    page_channel = await channel_id_of(db_session, page)
+
+    async def _publish(self, session, publication, target):
+        return PublishResult(ok=True, external_id="X1", permalink="https://red.example.com/1")
+
+    monkeypatch.setattr(FacebookPageAdapter, "publish", _publish)
+    monkeypatch.setattr(YouTubeAdapter, "publish", _publish)
+
+    for channel_ids in ([page_channel, youtube.id], [youtube.id]):
+        publication = await publishing.create_publication(
+            db_session,
+            account_id=owner.account.id,
+            payload={
+                "content": "Hola",
+                "media": [{"type": "video", "url": "https://cdn.example.com/a.mp4"}],
+                "targets": [
+                    {"channel_id": channel_id, "settings": {"title": "Video"}}
+                    for channel_id in channel_ids
+                ],
+            },
+        )
+        assert await publishing.start_publishing(db_session, publication_id=publication.id)
+        await publishing.publish_pending_targets(db_session, publication_id=publication.id)
+        await webhook_listener.wait_for_pending_deliveries()
+
+    # The first one, without YouTube; the second went out only there.
+    (body,) = _events(deliveries, "publication_completed")
+    assert [t["channel_id"] for t in body["targets"]] == [page_channel]

@@ -8,6 +8,7 @@ from typing import Any
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.domains.media_library import service as media_library
+from app.domains.publishing.adapters import adapter_for_network, closed_to_outsiders
 from app.domains.publishing.models import (
     Publication,
     PublicationSet,
@@ -69,15 +70,11 @@ def _present_target(target: PublicationTarget, channel: PublishingChannel | None
 
 
 def _supports_comments(network: str) -> bool:
-    from app.domains.publishing.adapters import adapter_for_network
-
     adapter = adapter_for_network(network)
     return bool(adapter and adapter.supports_comments)
 
 
 def _supports_delete(network: str) -> bool:
-    from app.domains.publishing.adapters import adapter_for_network
-
     adapter = adapter_for_network(network)
     return bool(adapter and adapter.supports_delete)
 
@@ -100,6 +97,52 @@ def present_publication(
         "updated_at": _iso(publication.updated_at),
         "targets": [_present_target(t, channels.get(t.channel_id)) for t in targets],
     }
+
+
+# What a target only has because its network returned it.
+_FROM_THE_NETWORK: dict[str, Any] = {
+    "external_id": None,
+    "permalink": None,
+    "error_code": None,
+    "error_message": None,
+    "metrics": {},
+    "metrics_updated_at": None,
+    "metrics_error": None,
+    "warnings": [],
+}
+
+
+def channel_for_outsiders(channel: dict[str, Any]) -> dict[str, Any]:
+    """A presented channel as an assistant sees it. One of a network that is
+    closed to them (``closed_to_outsiders``) is only its id, network and
+    status, enough to prepare a draft for it."""
+    adapter = adapter_for_network(channel["network"])
+    if adapter is None or not adapter.closed_to_outsiders:
+        return channel
+    return {
+        **channel,
+        "name": adapter.label,
+        "username": None,
+        "avatar_url": None,
+        "status_message": None,
+    }
+
+
+def publication_for_outsiders(publication: dict[str, Any]) -> dict[str, Any]:
+    """A presented publication (or set) as an assistant sees it: the targets
+    of a closed network keep what was written here and their state, without
+    what the network returned (the playlist was picked from its list)."""
+    targets = []
+    for target in publication["targets"]:
+        channel = target["channel"]
+        if channel is not None and closed_to_outsiders(channel["network"]):
+            target = {k: _FROM_THE_NETWORK.get(k, v) for k, v in target.items()}
+            target["channel"] = channel_for_outsiders(channel)
+            target["settings"] = {
+                k: v for k, v in target["settings"].items() if k != "playlist_id"
+            }
+        targets.append(target)
+    return {**publication, "targets": targets}
 
 
 async def present_publications(
@@ -232,6 +275,7 @@ async def present_sets(session: AsyncSession, sets: list[PublicationSet]) -> lis
 
 
 __all__ = [
+    "channel_for_outsiders",
     "present_autopost",
     "present_channel",
     "present_one_publication",
@@ -240,4 +284,5 @@ __all__ = [
     "present_publications",
     "present_sets",
     "present_signature",
+    "publication_for_outsiders",
 ]

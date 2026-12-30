@@ -230,6 +230,8 @@ export const es = {
     label: "YouTube, Google y tus datos",
     youtube:
       "Con permiso del dueño del canal, AloStudio sube los videos que el negocio programa en su calendario, lee y responde los comentarios de esos videos y muestra las estadísticas del canal. Nunca actúa sin una acción explícita del negocio.",
+    youtubeAssistants:
+      "Los asistentes externos (Claude, ChatGPT y otros) no publican en YouTube ni reciben datos del canal: lo que preparan queda como borrador y una persona aprueba cada video en AloStudio.",
     calendar:
       "Con Google Calendar, cada usuario puede sincronizar sus citas de la Agenda y sus tareas con fecha desde Ajustes → Mi perfil.",
     title: "Tus datos y control de acceso",

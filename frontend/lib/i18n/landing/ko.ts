@@ -220,6 +220,8 @@ export const ko: LandingText = {
     label: "YouTube, Google, 그리고 내 데이터",
     youtube:
       "채널 소유자의 허락을 받아 AloStudio는 비즈니스가 캘린더에 예약한 동영상을 업로드하고, 해당 동영상의 댓글을 읽고 답하며, 채널 통계를 보여 줍니다. 비즈니스의 명시적인 동작 없이는 절대 작동하지 않습니다.",
+    youtubeAssistants:
+      "외부 어시스턴트(Claude, ChatGPT 등)는 YouTube에 게시하거나 채널 데이터를 받을 수 없습니다. 어시스턴트가 준비한 내용은 초안으로 남고, 모든 동영상은 사람이 AloStudio에서 승인합니다.",
     calendar:
       "Google Calendar를 사용하면 각 사용자가 설정 → 내 프로필에서 예약과 날짜가 있는 할 일을 동기화할 수 있습니다.",
     title: "내 데이터와 접근 관리",

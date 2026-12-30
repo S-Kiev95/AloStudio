@@ -223,6 +223,8 @@ export const pt: LandingText = {
     label: "YouTube, Google e seus dados",
     youtube:
       "Com a permissão do dono do canal, o AloStudio envia os vídeos que o negócio agenda no seu calendário, lê e responde os comentários desses vídeos e mostra as estatísticas do canal. Nunca age sem uma ação explícita do negócio.",
+    youtubeAssistants:
+      "Os assistentes externos (Claude, ChatGPT e outros) não publicam no YouTube nem recebem dados do canal: o que preparam fica como rascunho, e uma pessoa aprova cada vídeo no AloStudio.",
     calendar:
       "Com o Google Calendar, cada usuário pode sincronizar seus compromissos da Agenda e suas tarefas com data em Configurações → Meu perfil.",
     title: "Seus dados e controle de acesso",

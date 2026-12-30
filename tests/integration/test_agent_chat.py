@@ -456,7 +456,9 @@ async def test_a_publication_waits_for_confirmation(client, db_session, openai):
             "content": "¡Hola!",
             # The model's naive "10:00" is the user's local time, not UTC.
             "scheduled_for": utc,
-            "channels": [{"id": channel.id, "name": "Mi Threads", "network": "threads"}],
+            "channels": [
+                {"id": channel.id, "name": "Mi Threads", "network": "threads", "settings": {}}
+            ],
             "media": [],
         },
     }
@@ -485,6 +487,43 @@ async def test_a_publication_waits_for_confirmation(client, db_session, openai):
 
     r = await client.post(f"{base}/threads/{chat['id']}/actions/call_pub/confirm", headers=h)
     assert r.status_code == 409
+
+
+async def test_a_youtube_video_is_approved_on_the_card(client, db_session, openai):
+    owner, h = await _seed(db_session, "-yt")
+    channel = PublishingChannel(
+        account_id=owner.account.id, network="youtube", name="Canal reservado", credentials={}
+    )
+    db_session.add(channel)
+    await db_session.flush()
+    base = f"/api/v1/accounts/{owner.account.id}/agent"
+    options = {"title": "El taller", "privacy_status": "unlisted"}
+    openai.queue(
+        call(
+            "create_publication",
+            {
+                "channel_ids": [channel.id],
+                "media": [{"type": "video", "url": "https://cdn.example.com/a.mp4"}],
+                "scheduled_for": _next_month_at_ten()[0],
+                "settings": {str(channel.id): options},
+            },
+            "call_yt",
+        )
+    )
+
+    chat = (
+        await client.post(f"{base}/threads", headers=h, json={"content": "Subí el video"})
+    ).json()
+    (shown,) = chat["pending_action"]["publication"]["channels"]
+    assert (shown["name"], shown["settings"]) == ("Canal reservado", options)
+
+    # The person already approved it: it is scheduled, not left as a draft.
+    openai.queue(say("Listo."))
+    await client.post(f"{base}/threads/{chat['id']}/actions/call_yt/confirm", headers=h)
+    (publication,) = await _publications(db_session, owner.account.id)
+    assert publication.state == "scheduled"
+    # The model, a third party's, doesn't get the channel's data.
+    assert "reservado" not in json.dumps(openai.requests[-1])
 
 
 async def test_cancelling_shows_the_publication_and_survives_it_being_gone(

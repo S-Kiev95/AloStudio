@@ -461,6 +461,9 @@ export default async function Home() {
                   {text.data.youtube}
                 </p>
                 <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
+                  {text.data.youtubeAssistants}
+                </p>
+                <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
                   {text.data.calendar}
                 </p>
               </article>

@@ -223,6 +223,8 @@ export const en: LandingText = {
     label: "YouTube, Google and your data",
     youtube:
       "With the channel owner's permission, AloStudio uploads the videos the business schedules in its calendar, reads and replies to the comments on those videos and shows the channel's analytics. It never acts without an explicit action from the business.",
+    youtubeAssistants:
+      "Outside assistants (Claude, ChatGPT and others) can't publish to YouTube or receive any of the channel's data: what they prepare stays a draft, and a person approves every video in AloStudio.",
     calendar:
       "With Google Calendar, each user can sync their Agenda appointments and dated tasks from Settings → My profile.",
     title: "Your data and access control",

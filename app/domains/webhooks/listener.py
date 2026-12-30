@@ -236,7 +236,10 @@ def _appointment_webhook_data(appointment: Appointment) -> dict[str, Any]:
 
 async def _publication_webhook_data(
     session: AsyncSession, publication: Publication
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
+    """Without the networks closed to outsiders; ``None`` when it went out
+    only through them."""
+    from app.domains.publishing.adapters import closed_to_outsiders
     from app.domains.publishing.service import channels_by_id, targets_by_publication
 
     targets = (
@@ -244,8 +247,11 @@ async def _publication_webhook_data(
             session, publication_ids=[publication.id]  # type: ignore[list-item]
         )
     ).get(publication.id, [])  # type: ignore[call-overload]
+    shown = [t for t in targets if not closed_to_outsiders(t.network)]
+    if targets and not shown:
+        return None
     channels = await channels_by_id(
-        session, channel_ids=[t.channel_id for t in targets]
+        session, channel_ids=[t.channel_id for t in shown]
     )
     return {
         "account": {"id": publication.account_id},
@@ -270,7 +276,7 @@ async def _publication_webhook_data(
                 "error_message": t.error_message,
                 "published_at": _jsonable(t.published_at),
             }
-            for t in targets
+            for t in shown
         ],
     }
 
@@ -300,7 +306,10 @@ async def _resolve_record_subject(
         publication = payload.get("publication")
         if not isinstance(publication, Publication):
             return None, None
-        data = await _publication_webhook_data(session, publication)
+        shown = await _publication_webhook_data(session, publication)
+        if shown is None:
+            return None, None
+        data = shown
 
     # ``Account#webhook_data`` is ``{id, name}``.
     account = await session.get(Account, data["account"]["id"])

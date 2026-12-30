@@ -682,6 +682,32 @@ describe("Agente — tarjeta de confirmación (confirmar y cancelar)", () => {
     ).toBeInTheDocument();
   });
 
+  it("un video de YouTube se aprueba viendo su título y quién lo puede ver", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/agent/threads/7", () =>
+        HttpResponse.json({
+          ...THREAD_7_PENDING,
+          pending_action: {
+            ...THREAD_7_PENDING.pending_action!,
+            publication: {
+              ...THREAD_7_PENDING.pending_action!.publication,
+              channels: [
+                { id: 5, name: "Mi canal", network: "youtube", settings: { title: "El taller" } },
+              ],
+            },
+          },
+        }),
+      ),
+    );
+
+    renderAgentScreen(7);
+
+    const card = await screen.findByTestId("agent-pending-action-card");
+    expect(within(card).getByText("El taller")).toBeInTheDocument();
+    // Sin elegir, YouTube lo deja privado.
+    expect(within(card).getByText("Privado")).toBeInTheDocument();
+  });
+
   it("cualquier otra acción muestra sus datos con nombres y se confirma igual", async () => {
     server.use(
       http.get("*/api/v1/accounts/1/agent/threads/7", () =>

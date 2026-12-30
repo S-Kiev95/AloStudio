@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "./errors";
 import { apiFetch } from "./fetcher";
-import { invalidatePublications } from "./publications";
+import { invalidatePublications, type TargetSettings } from "./publications";
 
 /** One assistant, two ways to answer: Fast (OpenAI: guides and does,
  *  spends) and Free (the server's local model: only guides, no cost). */
@@ -67,6 +67,8 @@ export type AgentPendingChannel = {
   id: number;
   name: string | null;
   network: string;
+  /** Its options in create_publication (a YouTube video's title…). */
+  settings?: TargetSettings;
 };
 
 export type AgentPendingMedia = {

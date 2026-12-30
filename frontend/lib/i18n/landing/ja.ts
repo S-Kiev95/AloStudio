@@ -220,6 +220,8 @@ export const ja: LandingText = {
     label: "YouTube、Googleとお客様のデータ",
     youtube:
       "チャンネル所有者の許可のもと、AloStudioはビジネスがカレンダーで予約した動画をアップロードし、その動画のコメントを読んで返信し、チャンネルの統計を表示します。ビジネスの明示的な操作なしに動作することはありません。",
+    youtubeAssistants:
+      "外部アシスタント(Claude、ChatGPTなど)がYouTubeに公開したり、チャンネルのデータを受け取ったりすることはありません。用意した内容は下書きとして残り、どの動画も人がAloStudioで承認します。",
     calendar:
       "Google Calendarを使うと、各ユーザーは設定 → プロフィールから、予約と期限付きタスクを同期できます。",
     title: "データとアクセス管理",

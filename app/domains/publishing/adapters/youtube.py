@@ -272,6 +272,8 @@ class YouTubeAdapter(PublishingAdapter):
     network = "youtube"
     label = "YouTube"
     supports_comments = True
+    # YouTube API Services Developer Policies, III.I.15 and III.E.3.d.
+    closed_to_outsiders = True
 
     # -- Connecting ---------------------------------------------------------
     def missing_connection_settings(self) -> list[str]:

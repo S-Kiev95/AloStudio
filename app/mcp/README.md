@@ -163,6 +163,12 @@ MCP instead: `graphify-mcp` is in `.mcp.json` (Claude Code) and
     into the media library (outbound guard, size limits)
   * `get_publishing_analytics(from?, to?, channel_id?)` — read
 
+YouTube doesn't let us open its data or its functions to other software
+(`closed_to_outsiders` in its publishing adapter). What an outside assistant
+prepares for a YouTube channel stays a draft until an account administrator
+schedules it in the panel, and no tool returns what YouTube gave us: channel
+name, links, errors or figures.
+
 ### CRM sales pipeline
 
   * `list_pipelines()`, `list_opportunities(pipeline_id?, contact_id?,
