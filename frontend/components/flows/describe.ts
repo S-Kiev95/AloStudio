@@ -106,9 +106,14 @@ export function problemText(t: Translate, { code, max, word, flow }: FlowProblem
 
 /** Why the server didn't do it. */
 export function refusalText(t: Translate, err: unknown): string {
-  const body = err instanceof ApiError ? (err.body as { code?: string } | null) : null;
-  const otherwise = err instanceof Error ? err.message : "";
-  return known(t, `flows.refused.${body?.code}`, otherwise || t("flows.editor.saveFailed"));
+  // Without an answer there is no connection, or no server.
+  if (!(err instanceof ApiError)) return t("apiErrors.serverUnreachable");
+  return known(t, `flows.refused.${refusalCode(err)}`, err.message);
+}
+
+/** Asked by somebody who isn't an administrator. */
+export function forbidden(err: unknown): boolean {
+  return err instanceof ApiError && [401, 403].includes(err.status);
 }
 
 export function pauseQuestion(t: Translate, name: string) {

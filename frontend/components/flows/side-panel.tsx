@@ -96,10 +96,12 @@ export function FlowSettings({
       </div>
       <section className="space-y-2 border-t border-glass pt-4">
         {toFix.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-fg">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
-            {t("flows.editor.ready")}
-          </p>
+          flow.changed ? (
+            <p className="flex items-center gap-2 text-sm text-fg">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-success" aria-hidden />
+              {t("flows.editor.ready")}
+            </p>
+          ) : null
         ) : (
           <>
             <h3 className="text-xs font-medium text-fg">{t("flows.editor.toFix")}</h3>

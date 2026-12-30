@@ -11,7 +11,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useInboxes } from "@/lib/api/inboxes";
 import { useCreateRaffle } from "@/lib/api/raffles";
 import { useT } from "@/lib/i18n/provider";
-import { cn } from "@/lib/utils";
 
 export const MAX_WINNERS = 10;
 

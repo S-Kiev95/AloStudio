@@ -24,7 +24,7 @@ import type {
 import { useLabels } from "@/lib/api/labels";
 import { useLifecycleSettings } from "@/lib/api/lifecycle";
 import { useTeams } from "@/lib/api/teams";
-import { uploadAttachment } from "@/lib/api/uploads";
+import { uploadAttachment, uploadedFileUrl } from "@/lib/api/uploads";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
@@ -289,6 +289,9 @@ function MessageForm({ accountId, flow, notice, data, onChange, fresh }: FormPro
         {answers !== "none" ? (
           <p className="text-xs text-fg-muted">
             {t(`flows.message.${answers === "options" ? optionsName : "buttons"}Hint`, { max: most })}
+            {answers === "buttons" && limits.links_mix === false
+              ? ` ${t("flows.message.linkAlone")}`
+              : null}
           </p>
         ) : null}
         {items.map((item, i) => (
@@ -406,8 +409,8 @@ function ImageField({
     setUploading(true);
     try {
       onChange((await uploadAttachment(accountId, file)).external_url);
-    } catch (err) {
-      setError((err as Error).message || t("flows.message.imageFailed"));
+    } catch {
+      setError(t("flows.message.imageFailed"));
     } finally {
       setUploading(false);
     }
@@ -431,7 +434,7 @@ function ImageField({
         <div className="relative w-fit">
           {/* eslint-disable-next-line @next/next/no-img-element -- our own storage */}
           <img
-            src={image}
+            src={uploadedFileUrl(accountId, image)}
             alt={t("flows.block.image")}
             className="max-h-40 rounded-md border border-glass object-contain"
           />

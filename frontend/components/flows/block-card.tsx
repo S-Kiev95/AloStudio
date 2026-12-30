@@ -11,6 +11,7 @@ import { AlertTriangle, ExternalLink, Plus } from "lucide-react";
 import { createContext, memo, useContext, useEffect, useRef } from "react";
 
 import type { FlowBlock, FlowProblem } from "@/lib/api/flows";
+import { uploadedFileUrl } from "@/lib/api/uploads";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +21,7 @@ import { ports, WIDTH } from "./graph";
 
 /** What the blocks and the lines need from the canvas. */
 export const CanvasContext = createContext<{
+  accountId: string;
   names: FlowNames;
   /** Asks what goes after an exit, next to `by`. */
   ask: (from: string, port: string, by: Element) => void;
@@ -49,7 +51,7 @@ export type BlockNode = Node<
 export const BlockCard = memo(function BlockCard({ id, data, selected }: NodeProps<BlockNode>) {
   const t = useT();
   const tag = useIntlTag();
-  const { names } = useCanvas();
+  const { accountId, names } = useCanvas();
   const { block, used, lost, problems } = data;
   const exits = ports(block);
   const links = block.kind === "message" ? block.data.buttons.filter((b) => b.url !== undefined) : [];
@@ -109,7 +111,7 @@ export const BlockCard = memo(function BlockCard({ id, data, selected }: NodePro
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element -- our own storage
           <img
-            src={image}
+            src={uploadedFileUrl(accountId, image)}
             alt={t("flows.block.image")}
             className="h-28 w-full rounded-md object-cover"
             draggable={false}

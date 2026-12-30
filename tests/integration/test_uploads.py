@@ -21,6 +21,7 @@ import av
 import httpx
 import numpy as np
 import pytest
+import respx
 from httpx import ASGITransport, AsyncClient
 
 from app.core.auth.devise_token_auth import create_new_auth_token
@@ -96,6 +97,30 @@ async def test_upload_endpoint_requires_auth(client, db_session):
         json={"filename": "x.png"},
     )
     assert resp.status_code == 401, resp.text
+
+
+@respx.mock
+async def test_only_its_account_sees_a_file(client, db_session):
+    owner, hdrs = await _seeded(db_session)
+    acc = owner.account.id
+    photo = object_url(f"accounts/{acc}/uploads/1/foto.png")
+    respx.get(url__startswith=photo).mock(
+        side_effect=[httpx.Response(200, content=b"png"), httpx.Response(404)]
+    )
+
+    async def see(url: str, headers: dict[str, str] = hdrs) -> httpx.Response:
+        return await client.get(
+            f"/api/v1/accounts/{acc}/uploads/blob", params={"url": url}, headers=headers
+        )
+
+    seen = await see(photo)
+    assert (seen.status_code, seen.content) == (200, b"png"), seen.text
+    assert seen.headers["content-type"] == "image/png"
+    assert (await see(photo)).status_code == 404  # no longer there
+    assert (await see(photo, {})).status_code == 401
+    # Another account's, and an address that isn't of our store.
+    for url in (object_url(f"accounts/{acc + 1}/uploads/1/foto.png"), "http://127.0.0.1:8000/health"):
+        assert (await see(url)).status_code == 404
 
 
 async def test_presigned_put_roundtrip_live():

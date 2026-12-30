@@ -26,7 +26,7 @@ import { type Inbox, useInboxes } from "@/lib/api/inboxes";
 import { useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
-import { pauseQuestion, refusalText, startText } from "./describe";
+import { forbidden, pauseQuestion, refusalText, startText } from "./describe";
 import { Field } from "./fields";
 import { FlowStatusChip } from "./status-chip";
 
@@ -37,7 +37,16 @@ export function FlowsView({ accountId }: { accountId: string }) {
   const flows = useFlows(accountId);
   const inboxes = useInboxes(accountId);
   const channels = flowInboxes(inboxes.data);
+  const nowhere = inboxes.isSuccess && channels.length === 0;
   const [creating, setCreating] = useState(false);
+
+  if (forbidden(flows.error)) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageHeader title={t("flows.title")} description={t("flows.adminOnly")} />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -47,7 +56,12 @@ export function FlowsView({ accountId }: { accountId: string }) {
         className="sm:flex-nowrap"
         actions={
           creating || channels.length === 0 ? null : (
-            <Button type="button" size="sm" onClick={() => setCreating(true)}>
+            <Button
+              type="button"
+              size="sm"
+              className="whitespace-nowrap"
+              onClick={() => setCreating(true)}
+            >
               <Plus className="h-4 w-4" aria-hidden />
               {t("flows.new")}
             </Button>
@@ -62,7 +76,7 @@ export function FlowsView({ accountId }: { accountId: string }) {
           onCancel={() => setCreating(false)}
         />
       ) : null}
-      {inboxes.isSuccess && channels.length === 0 ? (
+      {nowhere ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-glass bg-surface p-4">
           <p className="text-sm text-fg">{t("flows.connectFirst")}</p>
           <Link
@@ -74,30 +88,32 @@ export function FlowsView({ accountId }: { accountId: string }) {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-md border border-glass bg-surface">
-        {flows.isPending ? (
-          <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
-        ) : flows.isError ? (
-          <ErrorState
-            bare
-            className="items-center p-8 text-center"
-            message={t("flows.listFailed")}
-          />
-        ) : flows.data.length === 0 ? (
-          <p className="p-8 text-center text-sm text-fg-muted">{t("flows.empty")}</p>
-        ) : (
-          <ul className="divide-y divide-glass">
-            {flows.data.map((flow) => (
-              <FlowRow
-                key={flow.id}
-                accountId={accountId}
-                flow={flow}
-                inbox={inboxes.data?.find((inbox) => inbox.id === flow.inbox_id)}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
+      {nowhere && flows.data?.length === 0 ? null : (
+        <div className="overflow-hidden rounded-md border border-glass bg-surface">
+          {flows.isPending ? (
+            <p className="p-8 text-center text-sm text-fg-muted">{t("common.loading")}</p>
+          ) : flows.isError ? (
+            <ErrorState
+              bare
+              className="items-center p-8 text-center"
+              message={t("flows.listFailed")}
+            />
+          ) : flows.data.length === 0 ? (
+            <p className="p-8 text-center text-sm text-fg-muted">{t("flows.empty")}</p>
+          ) : (
+            <ul className="divide-y divide-glass">
+              {flows.data.map((flow) => (
+                <FlowRow
+                  key={flow.id}
+                  accountId={accountId}
+                  flow={flow}
+                  inbox={inboxes.data?.find((inbox) => inbox.id === flow.inbox_id)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }

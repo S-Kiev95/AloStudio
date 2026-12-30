@@ -99,15 +99,19 @@ export function FlowEditor({
   useEffect(() => {
     const save = () => saver.flush().catch(() => {});
     const onHide = () => void (document.hidden && save());
+    const onBack = () => {
+      setOutcome(null);
+      void save();
+    };
     const onLeave = (event: BeforeUnloadEvent) => {
       if (saver.unsaved()) event.preventDefault();
     };
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("online", save);
+    window.addEventListener("online", onBack);
     window.addEventListener("beforeunload", onLeave);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("online", save);
+      window.removeEventListener("online", onBack);
       window.removeEventListener("beforeunload", onLeave);
       void save().then(() => queries.invalidateQueries({ queryKey: listKey(accountId) }));
     };
@@ -285,6 +289,7 @@ export function FlowEditor({
         <div className="flex min-h-0 flex-1">
           <div className="min-w-0 flex-1">
             <Canvas
+              accountId={accountId}
               graph={graph}
               problems={problems}
               names={names}

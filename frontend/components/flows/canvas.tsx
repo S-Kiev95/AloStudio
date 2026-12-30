@@ -58,6 +58,7 @@ type LineEdge = Edge<Record<string, unknown>, "line">;
 type Selection = ReadonlySet<string>;
 
 export type CanvasProps = {
+  accountId: string;
   graph: FlowGraph;
   problems: ReadonlyMap<string, FlowProblem[]>;
   names: FlowNames;
@@ -95,6 +96,7 @@ export default function Canvas(props: CanvasProps) {
 }
 
 function Drawing({
+  accountId,
   graph,
   problems,
   names,
@@ -206,6 +208,7 @@ function Drawing({
 
   const canvas = useMemo(
     () => ({
+      accountId,
       names,
       ask(from: string, port: string, by: Element) {
         if (!box.current) return;
@@ -216,7 +219,7 @@ function Drawing({
         onChange((now) => disconnect(now, from, port));
       },
     }),
-    [names, onChange],
+    [accountId, names, onChange],
   );
 
   // -- moving around --------------------------------------------------------
