@@ -3171,10 +3171,14 @@ Detalle en `PLAN.i18n.md`.
   ofrece. El worker le pregunta al bot cada 15 segundos quién tocó «Iniciar»
   (`app/domains/notifications/telegram.py`, sin webhook). A quien bloquea el
   bot se lo muestra como no conectado. Migración `c6e9f2a4b7d0`.
-- **Falta:** que el dueño cree el bot con @BotFather y cargue la clave en
-  staging, y probarlo con su Telegram: hasta ahora se probó con un Telegram
-  simulado. Cada instalación lleva su bot: con la misma clave en dos, una le
-  saca los mensajes a la otra. CTC no lo tiene.
+- **Probado en staging con Telegram real (2026-12-30):** el dueño cargó la
+  clave de su bot, su Telegram quedó conectado y le llegó el aviso de una tarea
+  vencida. Todo aviso sale por correo, navegador y Telegram desde un solo lugar
+  (`enqueue_notification`): uno nuevo no se puede olvidar de un medio.
+- **Falta:** los avisos «Te mencionaron» y «Mensaje nuevo donde participás» se
+  pueden marcar en la tabla, pero todavía no los manda nada, por ningún medio:
+  hacerlos o sacarlos de ahí. CTC no tiene Telegram: cada instalación lleva su
+  bot, porque con la misma clave en dos una le saca los mensajes a la otra.
 
 ## F17. Funciones de respond.io
 
