@@ -71,6 +71,7 @@ from app.domains.forecasts.series import (
     seasonal_naive,
     spend_days,
 )
+from app.domains.publishing.adapters import figures_apart
 from app.domains.publishing.models import ChannelMetricSnapshot, PublishingChannel
 from app.domains.usage.models import KIND_AI, KIND_WHATSAPP, UsageRecord
 
@@ -232,8 +233,9 @@ async def _conversation_plans(
 
 
 async def _channel_plans(session: AsyncSession, account_id: int, now: datetime) -> list[_Plan]:
-    """Each social network channel's daily figures. Their days are the ones
-    the analytics chart shows (UTC), and the last two are not known yet."""
+    """Each social network channel's daily figures, where the network lets us
+    predict them. Their days are the ones the analytics chart shows (UTC),
+    and the last two are not known yet."""
     today = now.astimezone(UTC).date()
     last_known = today - timedelta(days=NETWORK_LAG_DAYS)
     channels = (
@@ -246,6 +248,8 @@ async def _channel_plans(session: AsyncSession, account_id: int, now: datetime) 
     plans: list[_Plan] = []
     for channel in channels:
         assert channel.id is not None
+        if figures_apart(channel.network):
+            continue
         snapshots = await channel_snapshots(
             session, channel.id, last_known - timedelta(days=DAILY_HISTORY_MAX_DAYS), last_known
         )

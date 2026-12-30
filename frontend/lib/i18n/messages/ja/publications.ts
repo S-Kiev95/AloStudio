@@ -35,6 +35,7 @@ export const publications: Strings<typeof es> = {
     from: "開始日",
     to: "終了日",
     refreshNote: "投稿の数値は 1 時間ごと、チャネルの数値は 1 日 1 回 (UTC 03:47) 更新されます。",
+    notInTotals: "合計に {networks} は含まれません。規約により、数値を他のネットワークと合算したり、予測に使ったりできないためです。数値は下のチャネル欄にあります。",
     loadFailed: "統計を読み込めませんでした。",
     byChannel: "チャネル別",
     noChannelData: "選択した期間のチャネルデータはありません。",

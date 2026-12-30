@@ -24,7 +24,11 @@ from app.domains.publishing import service as svc
 from app.domains.publishing.adapters import MetricsResult, adapter_for_inbox
 from app.domains.publishing.adapters.facebook_page import FacebookPageAdapter
 from app.domains.publishing.adapters.instagram import InstagramAdapter
-from app.domains.publishing.models import ChannelMetricSnapshot, PublicationTarget
+from app.domains.publishing.models import (
+    ChannelMetricSnapshot,
+    PublicationTarget,
+    PublishingChannel,
+)
 from app.domains.teams import models as _teams  # noqa: F401
 from app.main import app
 from tests.integration._publishing import channel_id_of, channel_of
@@ -492,6 +496,35 @@ async def test_summary_endpoint(client, db_session):
         params={"from": "2025-01-01T00:00:00Z", "to": "2026-10-01T00:00:00Z"},
     )
     assert r.status_code == 422
+
+
+async def test_youtube_is_in_the_totals_only_by_itself(client, db_session):
+    owner, page, _insta, h = await _seed(db_session, "-yt")
+    channel = PublishingChannel(
+        account_id=owner.account.id, network="youtube", name="Canal", credentials={}
+    )
+    db_session.add(channel)
+    await db_session.flush()
+    _a, fb_post = await _published(db_session, owner.account, page, external_id="S1")
+    fb_post.metrics = {"likes": 10, "views": 100}
+    _b, video = await _published(db_session, owner.account, page, external_id="V1")
+    video.channel_id, video.network = channel.id, "youtube"
+    video.metrics = {"likes": 5, "views": 900}
+    db_session.add_all([fb_post, video])
+    await db_session.flush()
+    url = f"/api/v1/accounts/{owner.account.id}/publications/analytics"
+
+    body = (await client.get(url, headers=h)).json()
+    assert body["totals"] == {"posts": 1, "likes": 10, "views": 100}
+    assert body["not_in_totals"] == ["youtube"]
+    # Its own figures are still in its channel and among the best posts.
+    (card,) = [c for c in body["channels"] if c["channel"]["id"] == channel.id]
+    assert card["metrics"] == {"likes": 5, "views": 900}
+    assert video.id in [p["target_id"] for p in body["top_posts"]]
+
+    body = (await client.get(url, headers=h, params={"channel_id": channel.id})).json()
+    assert body["totals"] == {"posts": 1, "likes": 5, "views": 900}
+    assert body["not_in_totals"] == []
 
 
 async def test_refresh_metrics_endpoint_and_presenter(client, db_session, monkeypatch):

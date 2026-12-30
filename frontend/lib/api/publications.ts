@@ -255,6 +255,8 @@ export type Analytics = {
   from: string;
   to: string;
   totals: { posts: number } & Metrics;
+  /** Networks whose rules don't let their figures be added to another's. */
+  not_in_totals?: string[];
   channels: AnalyticsChannel[];
   top_posts: AnalyticsTopPost[];
 };

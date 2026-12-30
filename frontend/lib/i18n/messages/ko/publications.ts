@@ -35,6 +35,7 @@ export const publications: Strings<typeof es> = {
     from: "시작일",
     to: "종료일",
     refreshNote: "게시물 수치는 매시간, 채널 수치는 하루에 한 번(UTC 03:47) 업데이트됩니다.",
+    notInTotals: "합계에는 {networks}이(가) 포함되지 않습니다. 해당 네트워크의 규정상 수치를 다른 네트워크와 합산하거나 예측에 사용할 수 없습니다. 수치는 아래 채널에 있습니다.",
     loadFailed: "통계를 불러오지 못했습니다.",
     byChannel: "채널별",
     noChannelData: "선택한 기간에 채널 데이터가 없습니다.",

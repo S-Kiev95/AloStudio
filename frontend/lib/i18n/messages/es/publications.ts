@@ -32,6 +32,7 @@ export const publications = {
     from: "Desde",
     to: "Hasta",
     refreshNote: "Las cifras de los posts se actualizan cada hora y las de los canales una vez por día (03:47 UTC).",
+    notInTotals: "Los totales no incluyen {networks}: sus reglas no permiten sumar sus cifras con las de otras redes ni hacer previsiones con ellas. Están abajo, en su canal.",
     loadFailed: "No se pudieron cargar las estadísticas.",
     byChannel: "Por canal",
     noChannelData: "Sin datos de canales para el período seleccionado.",

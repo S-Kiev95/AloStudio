@@ -1023,6 +1023,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     (en los siete idiomas) y la política de privacidad. **Falta lo que conteste
     Google;** si no acepta los borradores, queda sacar YouTube de los agentes
     externos.
+    **Sus cifras van aparte (2026-12-30, en develop y staging):** las reglas de
+    YouTube no permiten sumarlas con las de otras redes ni calcular otras a
+    partir de ellas. Se ven en su canal, y no entran en los totales de
+    Estadísticas (una línea en la pantalla lo avisa) ni tienen previsión. Si se
+    filtra por ese canal, o es la única red de la cuenta, los totales son los
+    suyos. Lo marca `figures_apart` en el adaptador.
     **Enviada el 2026-12-10:** la revisión del acceso a datos (Centro de
     verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
@@ -3362,9 +3368,10 @@ Detalle en `PLAN.i18n.md`.
     los días ya conocidos, el panel dice debajo de la gráfica cuántos de los
     últimos 28 cayeron dentro de la banda y el error frente a repetir la
     semana anterior (con 7 días medidos o más).
-  - Cada canal de redes (Instagram, Facebook, Threads, YouTube…) predice su
-    alcance, vistas, cuentas que interactuaron y seguidores ganados por día,
-    con la misma prueba; se ve en la gráfica de cada canal de Estadísticas.
+  - Cada canal de redes (Instagram, Facebook, Threads…) predice su alcance,
+    vistas, cuentas que interactuaron y seguidores ganados por día, con la
+    misma prueba; se ve en la gráfica de cada canal de Estadísticas. YouTube
+    no, por sus reglas (ver F3).
   - Migración `b4d6f8a0c2e5` (`subject`, `track`, `accuracy`).
   - Medido en staging el 2026-11-30 antes de esta etapa (cuenta 1, 8 semanas
     hacia atrás): 91 % de los días dentro de la banda; error 0,95 por día

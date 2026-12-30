@@ -35,6 +35,7 @@ export const publications: Strings<typeof es> = {
     from: "From",
     to: "To",
     refreshNote: "Post figures update every hour and channel figures once a day (03:47 UTC).",
+    notInTotals: "The totals don't include {networks}: its rules don't allow adding its figures to other networks' or making forecasts from them. They are below, in its channel.",
     loadFailed: "Couldn't load the analytics.",
     byChannel: "By channel",
     noChannelData: "No channel data for the selected period.",

@@ -35,6 +35,7 @@ export const publications: Strings<typeof es> = {
     from: "Von",
     to: "Bis",
     refreshNote: "Die Zahlen der Beiträge werden stündlich aktualisiert, die der Kanäle einmal täglich (03:47 UTC).",
+    notInTotals: "Die Summen enthalten {networks} nicht: Laut den Regeln des Netzwerks dürfen seine Zahlen weder mit denen anderer Netzwerke addiert noch für Prognosen genutzt werden. Sie stehen weiter unten beim Kanal.",
     loadFailed: "Die Statistiken konnten nicht geladen werden.",
     byChannel: "Nach Kanal",
     noChannelData: "Keine Kanaldaten im gewählten Zeitraum.",

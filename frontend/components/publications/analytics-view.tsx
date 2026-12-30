@@ -42,7 +42,7 @@ import {
 } from "@/lib/api/publications";
 
 import { ChannelInsights } from "./channel-insights";
-import { ChannelAvatar, channelDisplayName, NetworkIcon } from "./network-icon";
+import { ChannelAvatar, channelDisplayName, NetworkIcon, networkLabel } from "./network-icon";
 import { formatMetricValue } from "./publication-detail-dialog";
 import { PublicationErrorAlert } from "./publication-error-alert";
 import { useIntlTag, useT } from "@/lib/i18n/provider";
@@ -328,6 +328,14 @@ export function PublicationsAnalyticsView({
               );
             })}
           </div>
+
+          {data.not_in_totals?.length ? (
+            <p className="text-xs text-fg-muted">
+              {t("publications.analytics.notInTotals", {
+                networks: data.not_in_totals.map(networkLabel).join(", "),
+              })}
+            </p>
+          ) : null}
 
           {/* Per-channel breakdown & daily series chart */}
           <section className="space-y-3">

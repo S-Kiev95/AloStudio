@@ -140,6 +140,7 @@ describe("PublicationsAnalyticsView", () => {
     expect(
       screen.getByText(/03:47 UTC/),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Los totales no incluyen/)).toBeNull();
 
     // Channel followers + variation + daily bars + top post link
     expect(screen.getByText("4.200")).toBeInTheDocument();
@@ -150,6 +151,16 @@ describe("PublicationsAnalyticsView", () => {
     expect(
       screen.getByRole("link", { name: /Ver publicación/i }),
     ).toHaveAttribute("href", "https://instagram.com/p/primavera");
+  });
+
+  it("avisa qué red quedó fuera de los totales", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/publications/analytics", () =>
+        HttpResponse.json({ ...ANALYTICS_DATA, not_in_totals: ["youtube"] }),
+      ),
+    );
+    renderAnalytics();
+    expect(await screen.findByText(/Los totales no incluyen YouTube:/)).toBeInTheDocument();
   });
 
   it("pide el período como instantes: de la medianoche local de hace 29 días a la de mañana", async () => {

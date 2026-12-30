@@ -178,6 +178,9 @@ class PublishingAdapter(ABC):
     #: and what an outside assistant prepares for it stays a draft until a
     #: person publishes it in the panel.
     closed_to_outsiders: ClassVar[bool] = False
+    #: The network's rules keep its figures to themselves: they aren't added
+    #: to another network's, and nothing is predicted from them.
+    figures_apart: ClassVar[bool] = False
 
     def supports(self, inbox: Inbox) -> bool:
         """Whether this adapter publishes through the inbox (networks that
