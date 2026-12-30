@@ -1004,13 +1004,13 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
     términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
     el mismo día (la pantalla de Google ya dice «AloStudio»).
-    **Google espera una respuesta desde el 2026-12-11** (correo «[Action Needed]
-    OAuth Verification Request Acknowledgement», visto el 29). Pregunta si un
-    agente externo (MCP, API o conector) puede leer datos de YouTube o publicar
-    ahí; si, cuando se usa IA, la persona aprueba cada subida o respuesta; y, si
-    YouTube queda afuera de eso, pide que lo digan la página principal y la
-    política de privacidad, con los enlaces. El pedido se cierra solo a los 90
-    días (alrededor del 2027-03-11).
+    **Google preguntó el 2026-12-11 y se le contestó el 2026-12-30** (correo
+    «[Action Needed] OAuth Verification Request Acknowledgement»). Quería saber
+    si un agente externo (MCP, API o conector) puede leer datos de YouTube o
+    publicar ahí; si, cuando se usa IA, la persona aprueba cada subida o
+    respuesta; y, si YouTube queda afuera de eso, que lo digan la página
+    principal y la política de privacidad, con los enlaces. El pedido se cierra
+    solo a los 90 días (alrededor del 2027-03-11).
     **Decidido y hecho el 2026-12-30, en develop y staging:** los agentes
     externos siguen teniendo YouTube, con la aprobación de una persona. Lo que
     preparan queda como borrador hasta que un administrador lo programa en el
@@ -1020,9 +1020,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     adaptador, así que otra red con la misma regla se suma con una línea. El
     Agente del panel publica después de que la persona confirma, y la tarjeta
     ahora muestra el título del video y quién lo puede ver. Lo dicen la portada
-    (en los siete idiomas) y la política de privacidad. **Falta contestar el
-    correo de Google;** si no acepta los borradores, queda sacar YouTube de los
-    agentes externos.
+    (en los siete idiomas) y la política de privacidad. **Falta lo que conteste
+    Google;** si no acepta los borradores, queda sacar YouTube de los agentes
+    externos.
     **Enviada el 2026-12-10:** la revisión del acceso a datos (Centro de
     verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
