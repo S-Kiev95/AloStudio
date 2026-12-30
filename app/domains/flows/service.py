@@ -183,12 +183,16 @@ async def update_flow(session: AsyncSession, flow: Flow, changes: dict[str, Any]
     ``tag``: the one of the draft this was made from. The panel saves by
     itself, so without it two people drawing the same flow would undo each
     other's work without knowing."""
-    if changes.get("tag") is not None:
-        await get_flow(session, flow.account_id, flow.id, lock=True)  # type: ignore[arg-type]
-        if changes["tag"] != _tag(flow.draft):
-            raise _refuse(
-                "changed_elsewhere", "Alguien más cambió este flujo mientras lo editabas.", 409
-            )
+    await get_flow(session, flow.account_id, flow.id, lock=True)  # type: ignore[arg-type]
+    draft, again = flow.draft, False
+    if changes.get("draft") is not None:
+        draft = _draft(changes["draft"], flow.draft["locale"])
+        # The one it already has: the panel didn't get the first answer.
+        again = draft == flow.draft
+    if changes.get("tag") not in (None, _tag(flow.draft)) and not again:
+        raise _refuse(
+            "changed_elsewhere", "Alguien más cambió este flujo mientras lo editabas.", 409
+        )
     if "name" in changes:
         flow.name = _name(changes["name"])
     if "inbox_id" in changes and changes["inbox_id"] != flow.inbox_id:
@@ -196,8 +200,7 @@ async def update_flow(session: AsyncSession, flow: Flow, changes: dict[str, Any]
             raise _refuse("active", "Pausá el flujo para cambiarlo de canal.")
         flow.inbox_id = await _inbox_id(session, flow.account_id, changes["inbox_id"])
         flow.next_media_id = None
-    if changes.get("draft") is not None:
-        flow.draft = _draft(changes["draft"], flow.draft["locale"])
+    flow.draft = draft
     session.add(flow)
     await session.flush()
 

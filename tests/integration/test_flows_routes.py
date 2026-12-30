@@ -232,6 +232,9 @@ async def test_two_people_drawing_the_same_one(panel, shop):
     assert refused["code"] == "changed_elsewhere"
     now = await panel.ask("GET", f"/{flow['id']}")
     assert (now["name"], now["draft"], now["tag"]) == ("Precios", mine["draft"], mine["tag"])
+    # The same again, from who didn't get the first answer, isn't another's.
+    again = await panel.ask("PATCH", f"/{flow['id']}", draft=_menu("Excel"), tag=flow["tag"])
+    assert (again["draft"], again["tag"]) == (mine["draft"], mine["tag"])
 
     # Who saw the last one goes on, and so does who doesn't say (an API).
     # Publishing it, or another name, isn't another draft.
