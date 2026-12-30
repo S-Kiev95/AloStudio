@@ -7,7 +7,9 @@ somebody deleted, another flow with the same word).
 
 from __future__ import annotations
 
+import hashlib
 import json
+from dataclasses import asdict
 from typing import Any
 
 from sqlalchemy import func, update
@@ -50,9 +52,10 @@ NAME_MAX = 120
 SIZE_MAX = 300_000
 
 
-def _refuse(code: str, message: str, **more: Any) -> ChatwootHTTPException:
+def _refuse(code: str, message: str, status: int = 422, **more: Any) -> ChatwootHTTPException:
     """``code`` is for the panel, that says it in the user's language."""
-    return ChatwootHTTPException(status_code=422, detail={"code": code, "message": message, **more})
+    detail = {"code": code, "message": message, **more}
+    return ChatwootHTTPException(status_code=status, detail=detail)
 
 
 # ---------------------------------------------------------------------------
@@ -83,8 +86,9 @@ async def _live(session: AsyncSession, flow: Flow) -> FlowVersion | None:
 async def list_flows(
     session: AsyncSession, account_id: int, flow_id: int | None = None
 ) -> list[dict[str, Any]]:
-    """The account's, or that one: the last one touched first, with how many
-    times each was started and in how many of them they chose something."""
+    """The account's, or that one: the last one touched first, with what
+    starts it for customers (or would, if it was never published), how many
+    times it was started and in how many of them they chose something."""
     runs = select(func.count(col(FlowRun.id).distinct())).where(FlowRun.flow_id == Flow.id)
     chose = runs.join(FlowStep, col(FlowStep.run_id) == FlowRun.id).where(
         col(FlowStep.parent_id).is_not(None), FlowStep.port != g.NEXT
@@ -109,6 +113,7 @@ async def list_flows(
             "version": flow.version,
             # Something in the draft isn't published yet.
             "changed": flow.draft != published,
+            "start": (g.start_of(published or flow.draft) or {}).get("data"),
             "started": started,
             "answered": answered,
             "created_at": flow.created_at.isoformat(),
@@ -119,8 +124,30 @@ async def list_flows(
 
 
 async def present(session: AsyncSession, flow: Flow) -> dict[str, Any]:
+    """With its draft, the ``tag`` to send with the next one, what to fix in
+    it and how much its network takes (``limits``)."""
     (summary,) = await list_flows(session, flow.account_id, flow.id)
-    return {**summary, "draft": flow.draft, "to_fix": await to_fix(session, flow, flow.draft)}
+    inbox = await session.get(Inbox, flow.inbox_id) if flow.inbox_id else None
+    network = None
+    if inbox is not None and inbox.channel_type in (CHANNEL_TYPE_INSTAGRAM, CHANNEL_TYPE_WHATSAPP):
+        network = engine.network(inbox)
+    return {
+        **summary,
+        "draft": flow.draft,
+        "tag": _tag(flow.draft),
+        "to_fix": await to_fix(session, flow, flow.draft),
+        "network": network,
+        "limits": {
+            **(asdict(g.LIMITS[network]) if network else {}),
+            "notice_room": g.NOTICE_ROOM,
+            "wait": g.WAIT_MAX,
+        },
+    }
+
+
+def _tag(draft: dict[str, Any]) -> str:
+    """The same for the same draft."""
+    return hashlib.sha256(json.dumps(draft, sort_keys=True).encode()).hexdigest()[:16]
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +178,17 @@ async def create_flow(
 
 async def update_flow(session: AsyncSession, flow: Flow, changes: dict[str, Any]) -> None:
     """``changes``: any of ``name``, ``inbox_id`` and ``draft``. Customers
-    get none of it until it is published."""
+    get none of it until it is published.
+
+    ``tag``: the one of the draft this was made from. The panel saves by
+    itself, so without it two people drawing the same flow would undo each
+    other's work without knowing."""
+    if changes.get("tag") is not None:
+        await get_flow(session, flow.account_id, flow.id, lock=True)  # type: ignore[arg-type]
+        if changes["tag"] != _tag(flow.draft):
+            raise _refuse(
+                "changed_elsewhere", "Alguien más cambió este flujo mientras lo editabas.", 409
+            )
     if "name" in changes:
         flow.name = _name(changes["name"])
     if "inbox_id" in changes and changes["inbox_id"] != flow.inbox_id:

@@ -110,6 +110,13 @@ def test_each_reply_button_is_an_exit_and_a_link_is_not():
     assert [g.ports(n) for n in graph["nodes"]] == [("si",), ("next",), ("yes", "no"), ()]
 
 
+def test_a_link_still_to_write_is_not_a_reply_button():
+    empty = {"id": "web", "title": "Web", "url": " "}
+    graph = flow(node("tells", "message", text="Mirá", buttons=[empty]), edges=[])
+    assert g.ports(graph["nodes"][0]) == ("next",)
+    assert with_message(text="Mirá", buttons=[empty]) == ["bad_link"]
+
+
 def test_writing_the_title_of_a_button_is_like_tapping_it():
     graph = flow(
         node(

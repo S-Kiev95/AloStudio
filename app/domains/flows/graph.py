@@ -14,7 +14,7 @@ exits (:func:`ports`), each joined to one block at most:
 
   * ``message``: a text or an image. Each reply button or option is an exit,
     named after its id, and the flow waits for one; without them it goes on
-    through ``next``. A button with a link has no exit;
+    through ``next``. A button with a link, ``url``, has no exit;
   * ``condition``: ``yes`` and ``no``;
   * ``wait`` and ``action``: ``next``.
 
@@ -195,8 +195,10 @@ def _items(value: Any, *, links: bool) -> list[dict[str, str]]:
         if not _ID.match(item_id) or item_id in (NEXT, *(i["id"] for i in out)):
             continue
         item = {"id": item_id, "title": _text(raw.get("title"), 200)}
-        url = _text(raw.get("url"), 2000) if links else ""
-        out.append({**item, "url": url} if url else item)
+        # An empty one is a link too: the one still to write.
+        if links and isinstance(raw.get("url"), str):
+            item["url"] = _text(raw["url"], 2000)
+        out.append(item)
     return out
 
 
@@ -306,7 +308,7 @@ def answers(node: dict[str, Any]) -> list[dict[str, str]]:
     """The buttons and options that bring an answer back, in order."""
     if node["kind"] != MESSAGE:
         return []
-    return [*(b for b in node["data"]["buttons"] if not b.get("url")), *node["data"]["options"]]
+    return [*(b for b in node["data"]["buttons"] if "url" not in b), *node["data"]["options"]]
 
 
 def ports(node: dict[str, Any]) -> tuple[str, ...]:
@@ -489,7 +491,7 @@ def _check_message(node: dict[str, Any], network: str, room: int, say: _Say) -> 
         if any(len(i["title"]) > longest for i in items):
             say(node, "title_too_long", max=longest)
 
-    links = [b["url"] for b in buttons if b.get("url")]
+    links = [b["url"] for b in buttons if "url" in b]
     if not all(is_link(url) for url in links):
         say(node, "bad_link")
     if links and len(buttons) > 1 and not limits.links_mix:
