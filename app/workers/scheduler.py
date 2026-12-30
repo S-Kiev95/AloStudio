@@ -858,14 +858,8 @@ class WorkerSettings:
             cron(guardian_report_task, hour={11}, minute={7}, timeout=300),
             # The owner's questions to the Guardian on Telegram, every 15 s.
             cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120),
-            # Who is connecting their Telegram for the notices, every 15 s. One
-            # at a time (``job_id``): two would answer the same message twice.
-            cron(
-                connect_telegram_task,
-                second={5, 20, 35, 50},
-                timeout=120,
-                job_id="connect_telegram",
-            ),
+            # Who is connecting their Telegram for the notices, every 15 s.
+            cron(connect_telegram_task, second={5, 20, 35, 50}, timeout=120),
             # Instagram Login tokens last 60 days; renew the ones close to expiring.
             cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
             # The Agent's Gmail connections (F24), once a day, early UTC: who
