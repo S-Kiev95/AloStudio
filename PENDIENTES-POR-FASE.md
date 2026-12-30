@@ -1413,7 +1413,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     pasar las 1.000. El precio cambia con el país, así que los textos no lo
     dicen: enlazan a la página de Meta.
   - **Dónde se dice:** en las preguntas del inicio y de `/precios` y en un aviso
-    nuevo del panel, en los 7 idiomas, y en la ayuda del panel.
+    nuevo del panel, en los 7 idiomas, y en la ayuda del panel. Desde el
+    2026-12-30, también en los Términos, en «Servicios de terceros» (rama
+    `fix/terminos-whatsapp-lo-paga-el-cliente`, sin subir).
   - **El aviso al conectar un número** está antes del botón «Conectar WhatsApp»
     y arriba en la bandeja, con enlaces para cargar el medio de pago en Meta, la
     guía y los precios (`whatsapp-payment-notice.tsx`; las direcciones, en
@@ -1444,8 +1446,6 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
       panel no dice nada: tiene que pedirle que la abra otra vez y termine.
     - Abrir la ventana desde `alostudio.sideradev.com`: la última conexión
       anotada (2026-11-25) es de antes de ese dominio.
-    - Los Términos (`frontend/lib/legal/terms.ts`) no dicen quién paga estos
-      mensajes: convendría una frase, si el dueño quiere.
     - Sumar quién paga los mensajes a `ops/llm/casos_ayuda.json`.
     - En staging la ayuda gratis no contesta: Ajustes → Instalación apunta al
       modelo propio, apagado desde fines de noviembre. Para prenderla como en CTC

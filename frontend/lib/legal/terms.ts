@@ -6,7 +6,7 @@
 
 import { OPERATOR, type LegalSection } from "./operator";
 
-export const TERMS_LAST_UPDATED = "10 de diciembre de 2026";
+export const TERMS_LAST_UPDATED = "30 de diciembre de 2026";
 
 export const TERMS_SECTIONS: LegalSection[] = [
   {
@@ -58,6 +58,7 @@ export const TERMS_SECTIONS: LegalSection[] = [
     title: "Servicios de terceros",
     paragraphs: [
       "El servicio depende de plataformas de terceros (Meta, Google, TikTok, LinkedIn, X, proveedores de mensajería, correo e infraestructura). Su disponibilidad, sus límites y sus cambios de política quedan fuera del control de AloStudio, y el uso de esos canales queda sujeto también a sus propios términos.",
+      "Los mensajes de WhatsApp que envía la organización se los cobra Meta, con el medio de pago que la organización cargue en Meta. AloStudio no los paga ni los cobra.",
       "AloStudio usa los Servicios de la API de YouTube. Al conectar un canal de YouTube aceptás también las Condiciones del Servicio de YouTube (https://www.youtube.com/t/terms), y el tratamiento de esos datos por parte de Google se rige por la Política de Privacidad de Google (https://policies.google.com/privacy).",
     ],
   },
