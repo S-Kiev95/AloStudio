@@ -14,7 +14,6 @@ Note on Polar runtime enforcement:
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -32,16 +31,10 @@ from app.domains.billing.service import (
     TRIAL_CAP,
 )
 
-# ---------------------------------------------------------------------------
-# Extra user pricing (configurable in one place)
-# ---------------------------------------------------------------------------
-# The owner decided every plan includes 5 users and extra users are billed
-# per unit/month, with the exact unit price still pending definition.
-# Set an integer in USD cents here (e.g. 400 for USD 4/mes) or via the
-# ``ALOSTUDIO_EXTRA_USER_PRICE_USD_CENTS`` environment variable once defined.
-EXTRA_USER_PRICE_USD_CENTS: int | None = None
-
+# What every plan includes and what each person more costs a month (owner,
+# 2026-12-01 and 2026-12-29). Charged in ``extra_users.py``.
 INCLUDED_USERS_PER_PLAN = 5
+EXTRA_USER_PRICE_USD_CENTS = 1000
 
 META_INBOX_CHANNELS: tuple[str, ...] = (
     "WhatsApp Cloud API",
@@ -234,41 +227,14 @@ AI_CREDITS_PRODUCT: dict[str, Any] = {
     "metadata": {"kind": "ai_credits"},
 }
 
-EXTRA_USER_PRODUCT: dict[str, Any] = {
-    "name": "Usuario extra",
-    "description": (
-        "Usuario adicional (administrador u operador) por encima de los "
-        f"{INCLUDED_USERS_PER_PLAN} incluidos en el plan mensual."
-    ),
-    "currency": "usd",
-    "metadata": {
-        "kind": "extra_user",
-        "included_users_base": INCLUDED_USERS_PER_PLAN,
-    },
-}
-
-
-def resolve_extra_user_price_cents() -> int | None:
-    """Return the configured extra-user unit price in USD cents, or None if not set yet."""
-    raw = os.getenv("ALOSTUDIO_EXTRA_USER_PRICE_USD_CENTS", "").strip()
-    if raw:
-        try:
-            parsed = int(raw)
-        except ValueError:
-            parsed = 0
-        if parsed > 0:
-            return parsed
-    return EXTRA_USER_PRICE_USD_CENTS
-
 
 def get_public_plans_catalog() -> PublicPlansCatalogResponse:
     """Build the read-only public plans catalog DTO."""
-    extra_cents = resolve_extra_user_price_cents()
     return PublicPlansCatalogResponse(
         currency="USD",
         plans=[plan.to_dto() for plan in PLAN_CATALOG],
         extra_user=ExtraUserDTO(
-            price_usd_cents=extra_cents,
+            price_usd_cents=EXTRA_USER_PRICE_USD_CENTS,
             currency="USD",
             interval="month",
             note=(
@@ -295,7 +261,6 @@ __all__ = [
     "ALL_PUBLISHING_NETWORKS",
     "COMMON_PLAN_FEATURES",
     "EXTRA_USER_PRICE_USD_CENTS",
-    "EXTRA_USER_PRODUCT",
     "INCLUDED_USERS_PER_PLAN",
     "META_INBOX_CHANNELS",
     "META_PUBLISHING_NETWORKS",
@@ -303,5 +268,4 @@ __all__ = [
     "KnowledgeLimitsSpec",
     "PlanSpec",
     "get_public_plans_catalog",
-    "resolve_extra_user_price_cents",
 ]

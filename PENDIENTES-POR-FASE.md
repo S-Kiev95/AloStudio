@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-29.
+Última actualización: 2026-12-30.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -99,6 +99,13 @@ el estado y lo que queda.
 > Base en `d3f6b9a2c5e8`; respaldo
 > `~/backups/alostudio-antes-voz-publicaciones-20261228-2116.dump`; el panel
 > anterior, con sus librerías, en `frontend/.next-prev`.
+> **2026-12-29 (con el OK del dueño):** CTC corre `8fb3ca65` en
+> `release/ctc-completo`. A la tarde, el desplazamiento de la Bandeja
+> (`c5ee61fc`); a las 23:02, los arreglos del correo y el chat del Agente en el
+> celular. Sin migración, un minuto de corte. Respaldo
+> `~/backups/alostudio-antes-correo-20261229-2302.dump`; el panel anterior, en
+> `frontend/.next-prev`. Desde ahora, los avisos por correo de los mensajes que
+> entran a su casilla salen de verdad, según lo que cada persona tenga elegido.
 
 ## Reparto entre los dos agentes
 
@@ -268,13 +275,13 @@ anota en esta sección y lo decide el dueño.
 | Fase | Agente | Estado |
 |---|---|---|
 | F1 Respaldos | — | Hecha en CTC |
-| F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). **Landing, `/precios` y script de Polar producción (2026-12-13, hecho por Neon, revisado por A, en develop `c034b93d` y staging):** landing pública en `/`, página `/precios` que lee `GET /api/v1/billing/plans/public` (catálogo único en `app/domains/billing/catalog.py`, coincide con los productos de Polar sandbox), y `ops/polar/sync_polar_products.py` (idempotente, `--dry-run`) con la guía `docs/neon-landing/POLAR-PRODUCCION.md`. Falta (dueño): definir el precio del usuario extra (`EXTRA_USER_PRICE_USD_CENTS`, hoy «A consultar»), correr el script en Polar producción con su token, cargar `POLAR_*` en Ajustes → Instalación y configurar el webhook. La página muestra el correo del operador (`OPERATOR`) como contacto: cambiarlo por el de empresa cuando exista. **Landing mejorada con los logos 3D (2026-12-13, A, en develop `0484cdd5` y staging desde el 2026-12-14; respaldo `~/backups/alostudio-antes-landing-3d-20261214-0149.dump`):** el inicio es una sala a todo el ancho donde los logos 3D de los canales (los mismos `FloatingLogos` del login) rebotan contra el título, los botones, la vista previa del panel y la franja de datos (`data-bounce`); las funciones pasaron de 6 tarjetas iguales a filas con un índice fijo que enciende el módulo que se está leyendo, igual que el menú del panel (`components/public/feature-index.tsx`); «Cómo funciona» es una línea con 4 paradas, el FAQ un solo bloque, los títulos de sección ya no brillan (solo el h1 y el cierre) y la frase en inglés para los verificadores pasó a la sección de datos. El índice usa el estilo del submenú de Ajustes (vidrio enfocado y texto encendido, sin brillo). `/precios` quedó igual: sin etiquetas chicas sobre los títulos y con los títulos de sección apagados. El encabezado público muestra el menú desde 1024 px, sus botones no se parten y entra en celulares de 320 px (debajo de 360 px muestra solo el ícono). `FloatingLogos` (también login y pantallas vacías): no carga con Save-Data, deja de dibujar fuera de pantalla, sella los costados más angostos que un logo, recoloca un logo que el layout dejó encimado o sacó del área, y un logo que no tiene lugar (con 10 px de aire) espera fuera de escena en vez de temblar en una franja angosta; vuelve cuando hay lugar. El disco de respaldo del agujero negro del login (sin WebGL o con Save-Data) ahora sí se anima. |
+| F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). **Landing, `/precios` y script de Polar producción (2026-12-13, hecho por Neon, revisado por A, en develop `c034b93d` y staging):** landing pública en `/`, página `/precios` que lee `GET /api/v1/billing/plans/public` (catálogo único en `app/domains/billing/catalog.py`, coincide con los productos de Polar sandbox), y `ops/polar/sync_polar_products.py` (idempotente, `--dry-run`) con la guía `docs/neon-landing/POLAR-PRODUCCION.md`. Falta (dueño): correr el script en Polar producción con su token, cargar `POLAR_*` en Ajustes → Instalación y configurar el webhook. La página muestra el correo del operador (`OPERATOR`) como contacto: cambiarlo por el de empresa cuando exista. **Landing mejorada con los logos 3D (2026-12-13, A, en develop `0484cdd5` y staging desde el 2026-12-14; respaldo `~/backups/alostudio-antes-landing-3d-20261214-0149.dump`):** el inicio es una sala a todo el ancho donde los logos 3D de los canales (los mismos `FloatingLogos` del login) rebotan contra el título, los botones, la vista previa del panel y la franja de datos (`data-bounce`); las funciones pasaron de 6 tarjetas iguales a filas con un índice fijo que enciende el módulo que se está leyendo, igual que el menú del panel (`components/public/feature-index.tsx`); «Cómo funciona» es una línea con 4 paradas, el FAQ un solo bloque, los títulos de sección ya no brillan (solo el h1 y el cierre) y la frase en inglés para los verificadores pasó a la sección de datos. El índice usa el estilo del submenú de Ajustes (vidrio enfocado y texto encendido, sin brillo). `/precios` quedó igual: sin etiquetas chicas sobre los títulos y con los títulos de sección apagados. El encabezado público muestra el menú desde 1024 px, sus botones no se parten y entra en celulares de 320 px (debajo de 360 px muestra solo el ícono). `FloatingLogos` (también login y pantallas vacías): no carga con Save-Data, deja de dibujar fuera de pantalla, sella los costados más angostos que un logo, recoloca un logo que el layout dejó encimado o sacó del área, y un logo que no tiene lugar (con 10 px de aire) espera fuera de escena en vez de temblar en una franja angosta; vuelve cuando hay lugar. El disco de respaldo del agujero negro del login (sin WebGL o con Save-Data) ahora sí se anima. |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok: el agente A hace el alta (dueño, 2026-12-11). Cuenta de TikTok for Business nueva con el correo de empresa ezequiel@sidera.com (casilla en Hostinger) y paso 1 del registro de desarrollador hecho (política antidiscriminación y términos de desarrollador aceptados); el paso 2 queda en espera: TikTok espera el sitio web de la empresa, y se retoma después de fin de año (dueño, 2026-12-21; página provisoria en sidera.com, anotada a futuro en F3 de `PLAN.fases-futuras.md`) |
 | F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Rutas y páginas legales verificadas el 2026-12-13 en `https://alostudio.sideradev.com` (nginx del VPS de staging): `/mcp` da 401 con `WWW-Authenticate` que apunta a `/.well-known/oauth-protected-resource/mcp`, la metadata RFC 8414 y 9728 responde con ese dominio, el registro dinámico creó un cliente («Prueba F4 (Claude, borrar)», con la vuelta de claude.ai) y `/oauth/authorize` abre; `/privacidad` y `/terminos` ya tienen las secciones de asistentes externos, MCP y OAuth (10/12). En `vmi3426238.tail34088e.ts.net` falta `/oauth/register`, pero los clientes usan el dominio de la metadata. Conectado de verdad el 2026-12-13 desde Claude (conector personalizado «Sideradev MCP» con `https://alostudio.sideradev.com/mcp`, autorizado por el dueño en Demo Co con permiso de escritura): `whoami`, `list_surveys`, `get_survey_stats` y `search_alostudio_help` respondieron con los datos reales. Detalle: la guía de ayuda no tiene una sección de encuestas y formularios (solo encuentra la pantalla Encuestas). Falta enviar a directorios (**más adelante**, dueño 2026-12-01) |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): probados con un chat real el 2026-12-13 (bandeja 1 de staging, celular del dueño): el worker lo mandó al minuto programado y llegó al celular. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en develop y staging (2026-12-09, merge `a6cc28d`): falta ver la pausa con un envío real |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **IA de voz en CTC (la pidió el director, 2026-12-20):** instalada con la IA apagada. Para que entren las llamadas falta, en Meta, pasar «Llamadas con clientes» del enrutamiento a CTC Salto y sumar `calls` al webhook de la app, y la clave de Gemini, con facturación: la cuenta de Google de CTC no tiene nivel gratuito (paso 5 del agente de voz) |
-| F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El `main` de CTC todavía no tiene la tarea que lee el texto de las imágenes: llega con el próximo pase de develop |
+| F8 Búsqueda en conversaciones viejas | A | Hecha para texto (2026-11-13), en develop: palabras y significado, también en CTC (2026-11-13). Notas de voz (2026-11-30) y texto de las imágenes con OCR (2026-12-04) en develop y staging; en CTC el worker de transcripción anda desde el 2026-12-06 (con 2 hilos; a las 01:42 llevaba 4 de las 22 notas, de a 2 cada 2 minutos y sin fallas). El texto de las imágenes también se lee en CTC (visto el 2026-12-29) |
 | F9 EmbeddingGemma | A | Develop pasado a Gemma (2026-11-15); CTC pasado a Gemma el 2026-12-04 (servicio local, sin OpenAI) |
 | F10 Jev y Laya | B | Prendida en CTC (2026-11-20, cuenta 1): clasifica con el modelo Free (Groq, NVIDIA de respaldo) en vez de Jev y pone la prioridad. Falta etiquetar conversaciones (Ajustes → Clasificación → Etiquetar) para medir cuánto acierta: al 2026-12-04 la IA clasificó 72 conversaciones y las personas, ninguna. Laya más adelante, solo con etiquetas de personas |
 | F11 CRM (Krayin) | B | Hecha (2026-11-14): oportunidades, tareas, empresas, origen, catálogo de Meta, foto y Agenda tipo calendario; en CTC desde el 2026-11-13. Después: oportunidad desde la bandeja (2026-12-07), presupuestos con impresión (2026-12-07) y presupuesto como PDF en el chat (2026-12-08), en develop y staging. Etiquetar productos en Instagram y Facebook no se hace: Meta lo exige con tienda y pago dentro de la app, que en Uruguay no existe |
@@ -285,7 +292,7 @@ anota en esta sección y lo decide el dueño.
 | F16 Plugins de e-commerce | — | Idea muy a futuro (2026-11-14), detalle en `PLAN.fases-futuras.md` |
 | F17 Funciones de respond.io | — | Decididas por el dueño (2026-11-16). **En CTC desde el 2026-11-18 (22:27, con respaldo):** llamadas simultáneas (F7), notas de cierre, Conversions API, etapas sin emojis, filtro por etapa, resumen de llamadas con IA y Google Calendar; los que gastan o dependen de terceros siguen apagados hasta prenderlos. Notas de cierre en develop y en staging; Conversions API de Meta en develop y en staging (agente B, 2026-11-17; Meta tiene que aprobar el permiso); etapas del contacto en develop y en staging (2026-11-17). Resumen de llamadas con IA en develop y en staging (2026-11-18, apagado hasta que el superadmin lo prenda). Filtro de contactos por etapa en develop y en staging (2026-11-18). Google Calendar por agente en develop y en staging (2026-11-18): la redirección /google-calendar/callback ya está en el cliente «AloStudio web» del proyecto AloStudio (revisado el 2026-12-01). **Probado con una cuenta real el 2026-12-17** (staging, superadmin conectado desde Mi perfil desde el 2026-11-25): una cita nueva aparece en su Google Calendar con el nombre del contacto y la hora de Montevideo, el cambio de hora se actualiza y al borrarla Google la marca cancelada. Para scripts en el VPS: correrlos desde `~/AloStudio` sin cargar `.env` con la shell (cambia la `SECRET_KEY` y el token no se descifra, lo que marca el vínculo «revoked») y llamar a `installation.apply_overlay` para tener las credenciales de Google del panel. Botón Ayuda con IA local (Qwen3 4B en la VPS, sin OpenAI) en develop y en staging (2026-11-19): 29 de 30 en la evaluación, ~22 s por respuesta; mediciones en ops/llm/README.md. Para CTC: levantar el modelo con ops/llm/levantar.sh (4,5 GB de RAM) y cargar LOCAL_LLM_URL. Agente de IA de clientes y de voz (12 y 6): agente A, rama `feat/agente-ia` (2026-11-17). Falta acordar los workflows y repartir el resto |
 | F18 Predicciones con ML | B | **Etapas 1 a 10 hechas (2026-11-30 a 2026-12-06):** conversaciones por día y por hora con TimesFM 2.5, aciertos y redes, gasto a fin de mes, días fuera de lo normal, resumen en palabras, espera de la primera respuesta, mañana y el fin de semana, y respuestas a campañas; etapas 9 y 10 (2026-12-06): cuánto rinde una publicación nueva y la mejor hora para publicar, con el historial de Instagram. Faltan turnos, Meta Ads y contactos que se enfrían (casi todo espera datos de CTC); detalle abajo |
-| F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. **Paso 7 (2026-12-05, en develop y staging):** las consultas se borran a los 12 meses, y Ajustes → Exportar datos arma un ZIP con una planilla por tabla de la cuenta (y los archivos si se piden), para administradores y también sin plan pago; se descarga 7 días. Probado en staging con y sin archivos (Demo Co: 59 tablas y 179 archivos). Falta: cargar los topes en los productos de Polar producción. Tesseract instalado en staging; en CTC falta al llevarlo. **Más de una base, y la IA busca antes de decir que no (2026-12-18, agente B a pedido del dueño):** ver «F19, más de una base de conocimiento» más abajo. Plan en `PLAN.fases-futuras.md` |
+| F19 Base de conocimiento por cuenta (RAG) | A | **Hecha en develop y staging (pasos 1 a 6, 2026-12-02):** subir documentos (PDF, Word, PowerPoint, Excel, CSV, texto, HTML; imágenes y escaneos con OCR; audios y videos con Whisper, minuto a minuto), leerlos en segundo plano, búsqueda híbrida con los permisos en la consulta (clientes: ninguno / todos / uno; equipo: todos / algunos / administradores), Ajustes → Base de conocimiento con «probar la búsqueda como», la pestaña «Documentos» en la ficha del contacto, el registro de quién consultó cada documento, y el borrado del archivo al borrar el documento o el contacto. La usan la IA de chat y la de voz (como el cliente que habla) y el MCP (como la persona). Topes por plan en la metadata de Polar (Basic 50 docs / 200 MB / 60 min de audio y video al mes, Pro 300 / 1 GB / 300, Max 1000 / 3 GB / 600; sin topes en CTC), uso en Ajustes, lecturas de medios en Gastos y set de preguntas `ops/llm/casos_conocimiento.json`. **Paso 7 (2026-12-05, en develop y staging):** las consultas se borran a los 12 meses, y Ajustes → Exportar datos arma un ZIP con una planilla por tabla de la cuenta (y los archivos si se piden), para administradores y también sin plan pago; se descarga 7 días. Probado en staging con y sin archivos (Demo Co: 59 tablas y 179 archivos). Falta: cargar los topes en los productos de Polar producción. Tesseract instalado en staging y en CTC. **Más de una base, y la IA busca antes de decir que no (2026-12-18, agente B a pedido del dueño):** ver «F19, más de una base de conocimiento» más abajo. Plan en `PLAN.fases-futuras.md` |
 | F20 Encuestas y sorteos | A | Idea del dueño (2026-12-08); la toma el agente A (2026-12-11). **Encuestas con botones en develop y staging (2026-12-12, merge `22cc5ac`, migración `e7a9c1d3f5b7`, respaldo `~/backups/alostudio-antes-encuestas-20261212-0330.dump`):** una pregunta con 2 a 10 opciones que sale en el chat de WhatsApp como botones (hasta 3) o lista (más de 3), botón «Encuesta» en la bandeja, la respuesta de cada contacto guardada (una por encuesta; si contesta de nuevo la reemplaza) y, si se pide, copiada a un atributo del contacto; página Campañas → Encuestas con resultados, quién contestó y exportación CSV/Excel (solo administradores); herramientas MCP `list_polls` y `get_poll_results` (desde el 2026-12-13, `list_surveys` y `get_survey_results`, compartidas con los formularios); en la exportación de datos de la cuenta; migración `e7a9c1d3f5b7`. Probada con Meta real el 2026-12-13 (bandeja 1 de staging, celular del dueño): llegaron los 3 botones, al tocar «Inglés» quedó la respuesta, el mensaje en el chat y el atributo del contacto. **Segunda parte en develop y staging (2026-12-12, merge `6da0503b`, sin migración, respaldo `~/backups/alostudio-antes-encuestas-plantilla-20261212-0349.dump`) Plantilla de prueba para probarla: `prueba_encuesta_cursos` (bandeja 1 de staging, cuenta de prueba de Skiev Dev, MARKETING, es), con botones Excel, Inglés y Programación, los mismos de la encuesta de prueba 1; Meta la aprobó el 2026-12-13. Para mandarla falta la tarjeta vigente en Skiev Dev (Meta frena las plantillas por el error de pago 141006).:** fuera de las 24 h, una campaña de WhatsApp lleva la encuesta en su plantilla si sus botones de respuesta rápida son las opciones (mismo orden); cada botón sale con su payload y el toque queda como respuesta; el formulario de campañas ofrece las encuestas que coinciden o crear una con esos botones; `create_campaign` del MCP acepta `poll_id` y `list_whatsapp_templates` muestra los botones. Falta: probar con Meta real (las plantillas necesitan la tarjeta de Skiev Dev). **Tercera parte en develop y staging (2026-12-12, merge `a702e548`, migración `f8b0d2e4a6c8`, respaldo `~/backups/alostudio-antes-formularios-20261212-1722.dump`):** formularios de WhatsApp (Flows) de una o más páginas, con texto corto y largo, número, correo, teléfono, fecha, una opción y varias opciones (hasta 30 preguntas, 20 por página y 10 páginas); página Campañas → Formularios para armarlos, verlos con la vista previa de Meta y ver lo que mandó cada contacto (exportación CSV/Excel, solo administradores); botón «Formulario» en la bandeja dentro de las 24 h y, fuera, botón de formulario en las plantillas; cada envío queda guardado (no se reemplaza) y, si se pide, una respuesta se copia a un atributo del contacto; Meta publica el formulario la primera vez que se manda (solo con negocios verificados) y al borrarlo lo retira (no se borra mientras una plantilla lo abre o si Meta no lo retira, para no perder lo que manden); lo que Meta crea se guarda en el momento, así un reintento no duplica formularios en Meta; herramientas MCP `list_forms` y `get_form_results` (desde el 2026-12-13, `list_surveys` y `get_survey_results`), y `list_whatsapp_templates` marca las plantillas que abren uno (`opens_form`); en la exportación de datos. Meta real aceptó el JSON de un formulario con los 8 tipos de pregunta (borrador sin errores, borrado enseguida). **Arreglos tras la prueba en staging, en develop y staging (2026-12-13, merge `4bec0b4a`, sin migración, respaldo `~/backups/alostudio-antes-vista-previa-20261213-0643.dump`):** la vista previa no ofrecía ninguna bandeja, porque el listado de bandejas no trae el proveedor de las de WhatsApp: ahora ofrece todas, como el botón del chat, y el backend rechaza las que no son de Cloud. Además, lo que lee el cliente en encuestas y formularios («Ver opciones», «Siguiente», «Enviar» y las etiquetas genéricas) salía en inglés, porque el idioma de cuenta siempre da inglés: ahora va en español, como las llamadas y el agente de IA. Meta ya validó con la bandeja 1 el formulario de prueba de Demo Co («Prueba de formulario», los 8 tipos en 2 páginas), ya en español; el borrador en inglés se borró de Meta. **Probado con Meta real (2026-12-13):** el formulario de prueba de Demo Co se publicó y se mandó en el chat de la bandeja 1; el dueño lo completó desde su celular con los 8 tipos, y la respuesta llegó al chat, a los resultados (con los conteos por opción) y al atributo `email_prueba` del contacto. **Estadísticas en develop y staging desde el 2026-12-13 (sin migración; respaldo previo `~/backups/alostudio-antes-estadisticas-20261213-1753.dump`; con los datos reales de staging, el formulario de prueba da 2 envíos, 2 respondieron y 3 respuestas, y lo que lee el agente ocupa unos 3.400 caracteres):** Probadas en el navegador el 2026-12-13: números, filtros, cruce, las cuatro exportaciones y las dos pestañas, sin errores en la consola. Arreglos en develop y staging desde el 2026-12-13 (respaldo previo `~/backups/alostudio-antes-plurales-20261213-1817.dump`; comprobados en el navegador): los textos con cantidades ahora son «Etiqueta: número» en los 7 idiomas, porque con 1 se leía «1 contactos respondieron» o «1 respuestas distintas», y las fechas de las preguntas de fecha salen como las escribe quien lee («14 set. 2010», no «2010-09-14»); la tabla de desglose las deja como AAAA-MM-DD, igual que el archivo exportado. El botón «Analizar con el agente» se probó el 2026-12-13 con Fast permitido en Demo Co (casilla «Permitir el modo Fast en esta cuenta», en Agente, que gasta en OpenAI; queda tildada): abre el «?» en Fast con la pregunta lista, pero el agente falló para los administradores porque OpenAI acepta hasta 128 herramientas por pedido y con las 3 de estadísticas eran 130 (fallaba desde el despliegue de las estadísticas, a las 17:53). Arreglo en develop y staging desde el 2026-12-13 (respaldo previo `~/backups/alostudio-antes-herramientas-20261213-1855.dump`; probado en el navegador con Fast: el agente llamó a `get_survey_stats` con el formulario y la zona de Uruguay, respondió con los números reales y recomendó pasos, avisando que con pocas respuestas son tentativos; un detalle del modelo: llamó «obligatorias» a preguntas que todos respondieron sin serlo): las 7 herramientas de encuestas y formularios pasan a 3 (`list_surveys`, `get_survey_results`, `get_survey_stats`, que reciben `poll_id` o `form_id`), quedan 126, y la prueba del agente con un administrador falla si le llegan más de 128. cada encuesta y cada formulario abren en la pestaña «Estadísticas», al lado de la de respuestas: embudo por contacto (alcanzados, lo recibieron, lo leyeron, respondieron, faltan, con sus %; quien respondió cuenta como que lo recibió y lo leyó), cuánto tardan (mediana, primera hora, primer día), respuestas y envíos por día, día de la semana × hora en la zona de quien mira, cada origen (chat, Instagram, cada campaña, sin envío registrado) y cada pregunta según su tipo (opciones con su %, números con promedio, mediana, rango y tramos, fechas por mes, textos repetidos y últimos, dominios de correo); filtros de período (todo, 7, 30, 90 días) y de origen; tabla de desglose exportable a CSV y Excel; en los formularios, el cruce de dos preguntas de opciones, también exportable. Solo para administradores (`/stats`, `/stats/export`, `/crosstab`, `/crosstab/export`). El agente las lee con `get_survey_stats` (con `row` y `column`, el cruce; hasta el 2026-12-13 eran `get_poll_stats`, `get_form_stats` y `get_form_crosstab`) y tiene la regla de recomendar con esos números; el botón «Analizar con el agente» abre el «?» en Fast con la pregunta lista (solo si Fast está activo), y puede enlazar las pantallas `encuestas` y `formularios`. La exportación de quién respondió pasó de la cabecera a su pestaña. Cómo se cuenta: una respuesta es del último envío (que no falló) que recibió el contacto antes de responder, así que un recordatorio por chat se lleva las respuestas que llegaron después de él y no la campaña anterior; solo cuentan los envíos desde que se creó la encuesta o el formulario; las plantillas con botón de formulario se reconocen por su nombre en todos los números de esa cuenta de WhatsApp (si se renombra o se borra en Meta, sus envíos viejos dejan de contar); los números se leen con hasta 2 decimales («1.500» es 1500, «1,5» es 1,5) y se descartan los mayores a un billón; los tramos van de «De 18 a 24» para que Excel no los tome como fechas. Al agente le llegan primero los números que importan y la actividad por día, semana o mes según lo largo, y si no pasa la zona horaria usa la del chat. Falta: con la bandeja 14 (negocio Ingenia Labs, sin verificar) solo anda la vista previa, y fuera de las 24 h la plantilla con botón de formulario necesita la tarjeta de Skiev Dev. Después, sorteos (con la opción de que completar una encuesta o un formulario sea una forma de participar, idea del dueño del 2026-12-12; antes, revisar las reglas de Meta y de Uruguay) |
 | F21 Mensajes especiales de Instagram | B | Pedida por el dueño (2026-12-12). Plan en la sección F21. Pasos 1 a 8 hechos (respuestas rápidas, botones dentro del mensaje, tarjetas, formulario web, menú y preguntas de inicio, reacciones, respuestas a historias, «escribiendo»); 1 a 8 en develop y staging y probados con Meta real (2026-12-12/13) |
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
@@ -302,13 +309,15 @@ anota en esta sección y lo decide el dueño.
 - **Migraciones de Alembic:** antes de mezclar, `alembic heads` tiene que
   dar una sola cabeza. Si el otro agente subió una migración, se encadena
   la propia encima (`down_revision`), nunca dos cabezas en `develop`.
-- **`main` es la instalación de CTC.** Solo se mezcla `develop` a `main` y
-  se despliega en CTC cuando el dueño lo pide. Antes de una migración en
+- **CTC corre `release/ctc-completo`, no `main`** (que dejó de correr el
+  2026-12-14), y se despliega ahí cuando el dueño lo pide. `main` no corre en
+  ningún servidor: se iguala a `develop` cuando el dueño lo pide. Antes de una
+  migración en
   CTC, respaldo (`ops/respaldo/respaldar.sh --sin-aviso`). El frontend de CTC
   se compila preferentemente después de las 22:00 (los estilos se rompen
   unos minutos).
-- **`feat/multitenant` no va nunca a `develop` ni a `main`** (instalación
-  multitenant aparte; ver `PLAN.multitenant.md` en esa rama).
+- **El modo multitenant ya está en `develop` y en `main`** (desde el
+  2026-11-25); en CTC sigue apagado. Ver `PLAN.multitenant.md`.
 - **Archivos compartidos** (`app/main.py`, `app/core/config.py`,
   `frontend/lib/api/*`, menús): cambios chicos y en commits propios, para
   que los conflictos sean fáciles.
@@ -743,10 +752,25 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 - **Paso 4:** límites de uso por cuenta en el worker y la API.
 - **Usuarios por plan (decidido 2026-11-30):** cada plan incluye algunos
   usuarios y los extra se cobran por mes, con un precio por unidad en
-  Polar junto al fijo del plan. **El dueño (2026-12-01): cada plan
-  incluye 5 usuarios.** Falta el precio del usuario extra y la
-  implementación; el dueño lo deja para más adelante (2026-12-21), igual que
-  pasar Polar a producción. Detalle en `PLAN.multitenant.md` → «Usuarios por plan».
+  Polar junto al fijo del plan. **El dueño: cada plan incluye 5 usuarios
+  (2026-12-01) y cada uno más cuesta USD 10 por mes (2026-12-29).** Hecho en
+  develop y staging el 2026-12-30, sin migración. Al invitar al sexto, el panel
+  dice el precio y pide el sí; se suma a la próxima factura con la parte del mes
+  que corresponda. Al quitar a alguien, baja desde la factura siguiente.
+  Facturación muestra cuántos hay y cuánto suman los extra. Cuentan los
+  invitados que todavía no entraron; el superadmin, no. Las cuentas sin plan de
+  Polar (manuales, internas) no tienen límite ni cobro.
+  - **En Polar de prueba** los tres planes tienen el precio por usuario
+    (`ops/polar/sync_polar_products.py`) y la suscripción de prueba ya pasó a los
+    precios nuevos. Una comprada con los precios viejos no acepta usuarios extra
+    hasta que se la pasa.
+  - **Probado:** cambios de cantidad y de plan en Polar de prueba, durante la
+    prueba gratis. Falta ver un cobro de verdad con extras, en una suscripción
+    ya activa. Los términos todavía no nombran a los usuarios extra.
+  - **De paso:** en el celular, la lista de operadores muestra el nombre y el
+    correo enteros.
+  Pasar Polar a producción sigue pendiente. Detalle en `PLAN.multitenant.md` →
+  «Usuarios por plan».
 - **Paso 5:** panel interno de cuentas, métricas por cliente, borrado y
   exportación de los datos de una cuenta. La exportación ya está (F19 paso 7,
   Ajustes → Exportar datos).
@@ -870,8 +894,11 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
      cada proceso vuelve a leer la configuración cada 20 s. Video de prueba
      publicado ese día (sale privado). **Auditoría de Direct Post pedida
      el 2026-12-23** (organización «Sidera Dev», menos de 100 cuentas por
-     día, con `tiktok-demo.mp4`); TikTok responde en 2 a 4 semanas y el
-     estado se ve en Manage apps. Hasta entonces, todo sale privado.
+     día, con `tiktok-demo.mp4`); TikTok responde en 2 a 4 semanas (del 6 al 20
+     de enero) y el estado se ve en Manage apps. Hasta entonces, todo sale privado.
+     En staging la misma cuenta de TikTok figura dos veces: la conexión vieja,
+     hecha con la app de prueba, pide reconectar y sobra (cuenta 1); la buena es
+     la de la cuenta 3.
 - **Dominio propio (agente B, 2026-12-09): `alostudio.sideradev.com`.** El
   dueño compró `sideradev.com` en Hostinger (cuenta eviera995) con el plan
   Starter Business Email. El dominio principal va a otra VPS; el subdominio
@@ -977,8 +1004,27 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
     términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
     el mismo día (la pantalla de Google ya dice «AloStudio»).
-    **Enviada el 2026-12-10, sin respuesta al 2026-12-25:** la revisión del
-    acceso a datos (Centro de verificación). Pidió justificar cada permiso sensible
+    **Google espera una respuesta desde el 2026-12-11** (correo «[Action Needed]
+    OAuth Verification Request Acknowledgement», visto el 29). Pregunta si un
+    agente externo (MCP, API o conector) puede leer datos de YouTube o publicar
+    ahí; si, cuando se usa IA, la persona aprueba cada subida o respuesta; y, si
+    YouTube queda afuera de eso, pide que lo digan la página principal y la
+    política de privacidad, con los enlaces. El pedido se cierra solo a los 90
+    días (alrededor del 2027-03-11).
+    **Decidido y hecho el 2026-12-30, en develop y staging:** los agentes
+    externos siguen teniendo YouTube, con la aprobación de una persona. Lo que
+    preparan queda como borrador hasta que un administrador lo programa en el
+    panel, y si después lo cambian vuelve a borrador. Ningún asistente (tampoco
+    el Agente del panel) ni webhook recibe lo que devuelve YouTube: canal,
+    enlaces, errores ni estadísticas. Lo marca `closed_to_outsiders` en el
+    adaptador, así que otra red con la misma regla se suma con una línea. El
+    Agente del panel publica después de que la persona confirma, y la tarjeta
+    ahora muestra el título del video y quién lo puede ver. Lo dicen la portada
+    (en los siete idiomas) y la política de privacidad. **Falta contestar el
+    correo de Google;** si no acepta los borradores, queda sacar YouTube de los
+    agentes externos.
+    **Enviada el 2026-12-10:** la revisión del acceso a datos (Centro de
+    verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
     `yt-analytics.readonly` y `calendar.events`) y un video de demostración en
     YouTube que muestre la pantalla de permisos de Google y el uso de cada uno.
@@ -1077,8 +1123,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
   centro de ayuda (`list_help_centers`, `list_articles`, `create_article`,
   `update_article`), `merge_contacts` y `set_contact_blocked`.
 - Queda abierto para cuando haga falta: crear autoposts y plugs por MCP
-  (hoy solo listar y pausar), portales y categorías del centro de ayuda, y
-  comentarios de YouTube por MCP.
+  (hoy solo listar y pausar), y portales y categorías del centro de ayuda.
+  Los comentarios de YouTube no van a ir por MCP: YouTube no deja abrir sus
+  datos a otros sistemas (2026-12-30).
 - ~~Adjuntos desde la biblioteca de medios (`media_id`) en `send_message`:
   hoy solo URLs públicas.~~ **Hecho en `feat/agentes-externos` (2026-11-28).**
 - **«Traé tu agente» — Etapas 1 y 2 hechas el 2026-11-28 (Carbon, rama
@@ -1355,6 +1402,63 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   activarlo (como pasa con el 14). Sigue una limitación vieja: el
   envío no le llega a un contacto que nunca le escribió a ese número (no
   hay cómo crear su `ContactInbox` de WhatsApp).
+- **Quién paga los mensajes de WhatsApp (en develop y staging desde el
+  2026-12-29, merge `1e93a6ca`; sin migración).** Decisión del dueño: cada
+  cliente se los paga a Meta con su propio medio de pago, y AloStudio nunca. La
+  idea 13 de F17 (saldo recargable) haría que pague AloStudio primero: solo
+  prepaga y con el OK del dueño.
+  - **Qué cobra Meta:** las plantillas que entrega y, desde el 2026-10-01,
+    también las respuestas comunes que pasan de 1.000 por mes en cada número.
+    Sin medio de pago, las plantillas no salen y las respuestas se frenan al
+    pasar las 1.000. El precio cambia con el país, así que los textos no lo
+    dicen: enlazan a la página de Meta.
+  - **Dónde se dice:** en las preguntas del inicio y de `/precios` y en un aviso
+    nuevo del panel, en los 7 idiomas, y en la ayuda del panel.
+  - **El aviso al conectar un número** está antes del botón «Conectar WhatsApp»
+    y arriba en la bandeja, con enlaces para cargar el medio de pago en Meta, la
+    guía y los precios (`whatsapp-payment-notice.tsx`; las direcciones, en
+    `frontend/lib/meta-billing.ts`). Se ve siempre: no se fija si Meta ya lo
+    tiene.
+  - **La ventana de Meta para conectar** corre como la versión 4, que no tiene
+    fecha de retiro. `sessionInfoVersion` no molesta: Meta lo ignora. Desde el
+    2026-10-20 hay una versión 5; antes de pedirla, el panel tiene que leer
+    `messaging_account_ids`, que ahí reemplaza a `waba_id`.
+  - **Probado en local, con Meta simulado:** conectar un número, y el aviso en
+    los 7 idiomas, en claro, en oscuro y en el teléfono.
+  - **Comprobado en staging:** las preguntas del inicio y de `/precios` en los 7
+    idiomas; el aviso, en el panel publicado con datos inventados (Chromium y
+    WebKit, a 360 y 1280 px), y que no sale en otros canales. La ayuda en modo
+    rápido contestó bien tres preguntas sobre quién paga y dónde se carga la
+    tarjeta. Pasan las 1195 pruebas del panel. Respaldo:
+    `~/backups/alostudio-antes-quien-paga-20261230-0138.dump`.
+  - **El chat de la landing también lo dice (en staging desde el 2026-12-29,
+    `6b97219c`):** va en su «Sobre el negocio», al lado de los planes, que de
+    paso quedaron al día (la ayuda de IA al escribir es solo de Max). Contestó
+    bien cuatro preguntas, en español y en inglés. Se actualizó con
+    `scripts/landing_demo.py --keep-guide`, que no cambia la guía que ya tiene.
+    El texto anterior: `~/backups/perfil-demo-landing-antes-20261230-0208.txt`.
+  - **Falta:**
+    - Ver la pantalla de Meta donde se carga el medio de pago (pide entrar con
+      una cuenta).
+    - Si el cliente cierra la ventana de Meta con la X en la última pantalla, el
+      panel no dice nada: tiene que pedirle que la abra otra vez y termine.
+    - Abrir la ventana desde `alostudio.sideradev.com`: la última conexión
+      anotada (2026-11-25) es de antes de ese dominio.
+    - Los Términos (`frontend/lib/legal/terms.ts`) no dicen quién paga estos
+      mensajes: convendría una frase, si el dueño quiere.
+    - Sumar quién paga los mensajes a `ops/llm/casos_ayuda.json`.
+    - En staging la ayuda gratis no contesta: Ajustes → Instalación apunta al
+      modelo propio, apagado desde fines de noviembre. Para prenderla como en CTC
+      hay que cargar ahí la clave de Groq. El modo rápido sí contesta.
+    - En Gastos, «Entrada gratuita (72 h)» quedó vieja: ahora puede durar hasta
+      7 días. Y el tope de WhatsApp frena las plantillas pero no las respuestas,
+      que ahora también pueden costar.
+  - **Visto de paso, sin arreglar:** la ayuda viaja entera en cada pregunta y ya
+    ocupa unos 6.350 tokens. Groq gratis (`gpt-oss-20b`) da 8.000 por minuto y,
+    según reportan otros (Groq no lo aclara), también cuenta los 1.220 que se
+    reservan para contestar: quedan unos 400, cerca de 1.700 letras de ayuda, y
+    desde el 2026-12-24 creció 2.800. En un modelo local como el que levanta
+    `ops/llm/levantar.sh` (6.144 por lugar) ya no entraría.
 
 ## F6. Gastos por uso
 
@@ -1386,8 +1490,8 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     entrada y 60 veces la salida de gpt-6-luna, y la web promete «menos de 1
     crédito» por respuesta. Además razona antes de contestar, que se paga como
     salida: `core/llm.py` solo lo apaga en los gpt-6.
-  - **Falta:** Luna cobra 1,25 veces la entrada que escribe en su caché
-    (`cache_write_tokens`) y la contamos a precio normal.
+  - **Lo que Luna escribe en su caché** (`cache_write_tokens`) cuesta 1,25
+    veces la entrada, y así se cuenta desde el 2026-12-30 (`usage/ai.py`).
 
 - **Para el agente A (2026-12-01, Carbon + Claude, rama `feat/gastos-sidebar`):**
   Gastos pasó a la barra lateral (`/accounts/{id}/costs`, ícono de moneda) con
@@ -3696,7 +3800,8 @@ Plan en `PLAN.fases-futuras.md`: texto, verificación, voz y demo.
   propia con el chat, la IA, la guía de ayuda como documento y los planes en
   «Sobre el negocio» (del mismo catálogo que Precios: buscándolos en un
   documento no llegaba a decir el precio); se vuelve a correr al cambiar la
-  guía o un precio, y después se reinicia el backend. El ajuste de instalación «Chat de la página de inicio»
+  guía o un precio (con `--keep-guide`, cambia solo los textos: así hay que
+  correrlo mientras no se venda Gmail por MCP, F24). El ajuste de instalación «Chat de la página de inicio»
   (`LANDING_CHAT_TOKEN`) lo muestra; vacío, la landing no tiene chat. Topes:
   15 minutos de voz por día y USD 20 de IA por mes.
   En staging desde el 2026-12-22 (cuenta 26, respaldo
@@ -4037,9 +4142,10 @@ mismo día (merge `02ee4f52`, sin migración, respaldo
   se leen otra vez con el código nuevo.
 - La cuota de Google es una sola para toda la instalación: 5.000 por día, con
   un tope nuestro de 1.000 por cuenta (`app/core/throttle.py`).
-- La guía de ayuda ya lo explica, pero el chat de la landing usa una copia que
-  solo cambia al correr `scripts/landing_demo.py`. No se corrió a propósito,
-  para que no ofrezca algo que todavía no se vende.
+- La guía de ayuda ya lo explica, pero el chat de la landing usa una copia del
+  2026-12-23, que no lo menciona. Hasta que se venda, `scripts/landing_demo.py`
+  se corre siempre con `--keep-guide`, para que no ofrezca algo que todavía no
+  se vende. El día que se venda, se corre sin eso.
 
 ## F25. Flujos (agente B, rama `feat/flujos-motor`)
 
@@ -4099,10 +4205,9 @@ administradores).
 
 ## Pendientes sueltos (no son de una fase)
 
-- **Falta un archivo `NOTICE` (visto el 2026-12-28):** el repo no tiene los
-  avisos de copyright de Chatwoot ni de Krayin, de donde se portó código. La
-  licencia MIT pide conservarlos donde se entrega una copia, como en el
-  servidor de un cliente.
+- **Avisos de licencia (`NOTICE`):** en develop y staging desde el 2026-12-29,
+  con los de Chatwoot, Krayin y fewchat, de donde se portó código. A `main` y a
+  CTC llega con la próxima actualización.
 - **Las pruebas corren solas en GitHub (2026-12-28,
   `.github/workflows/pruebas.yml`):** con cada subida a develop o a
   `release/ctc-completo` que cambie algo más que documentos, y en cada pull
@@ -4196,8 +4301,56 @@ administradores).
     idéntico a lo de la versión anterior.
     **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
     llamada de WhatsApp que la IA pase a una persona.
+- **La barra de secciones de la landing (en develop y staging desde el
+  2026-12-29, merge `f4be6eed`):** era lo único con forma de cápsula al lado de
+  botones de 10 px, que es la medida de la guía (`docs/design-neon/DESIGN.md`)
+  para todo lo que se aprieta. El dueño eligió la más liviana de las opciones.
+  - **En la computadora** cada sección es texto sobre la barra, y su fondo
+    aparece al pasar el mouse o con el teclado. Queda puesto solo en la página
+    actual (Precios): antes la última sección tocada seguía marcada aunque se
+    bajara a otra.
+  - **En el celular** el botón del menú y el menú abierto usan las mismas
+    esquinas, también mientras se abre y se cierra. El logo sigue redondo.
+  - **Comprobado** en staging en Chromium y en el motor de Safari, en claro y en
+    oscuro. Sin probar: en un teléfono de verdad.
+  - **En teléfonos muy angostos (merge `30c14165`):** con 320 px (un iPhone con
+    la pantalla ampliada) el botón del menú se encimaba con el idioma en español
+    y en francés. Por debajo de 340 px la barra usa menos margen a los costados y
+    el idioma ocupa menos; por debajo de 320 se esconde el botón del tema. Los
+    textos del menú abierto, que a ese ancho se salían del recuadro, entran.
+    Medido en los siete idiomas, de 280 a 390 px.
+  - **El cartel «AloStudio» de la portada (merge `0e1594cf`):** con letra de
+    72 px necesita 347 px de ancho, y en pantallas más angostas se le cortaba la
+    última letra. Por debajo de 360 px la letra es el 20 % del ancho (64 px en
+    una pantalla de 320); de ahí para arriba no cambia. Siguen el neón, el
+    encendido y las cinco escenas. El dueño lo aprobó viéndolo antes. Con esto,
+    la portada y Precios entran enteras a 320 px.
+- **El desplazamiento de la Bandeja (en develop, staging y CTC desde el
+  2026-12-29; merge `96914913`, en CTC `c5ee61fc`):** los mismos dos defectos que
+  tenía el chat del Agente.
+  - **En el celular y la tableta** un chat largo abría por el primer mensaje: los
+    mensajes estiraban la página (4.600 px con 40 mensajes) y el cuadro para
+    escribir quedaba abajo de todo. Ahora se desplazan en su lugar y abre en lo
+    último. El marco no tiene alto fijo sino un mínimo, la pantalla: si en el
+    cuadro se abre algo alto (una plantilla, las tarjetas de Instagram) crece y
+    se baja con la página. Los correos se leen con la página entera, como antes.
+  - **Con el teléfono girado** los datos de la conversación arrancan cerrados,
+    como parado (`PHONE_SCREEN`): abiertos no dejaban ver ningún mensaje.
+  - **Al escribir varios renglones** no se tapa más el último mensaje (en Safari,
+    hasta 100 px): para medir el texto, el cuadro se encogía un instante y corría
+    los mensajes. Ahora mide sin cambiar de alto (`message-composer.tsx`).
+  - **En una notebook baja (1366 × 640) con los datos abiertos**, seis renglones,
+    una plantilla o las tarjetas dejaban «Enviar» fuera del marco, sin forma de
+    llegar. Ahora esa columna se puede bajar. Sigue habiendo poco lugar para los
+    mensajes: plegando los datos, o estirando el marco, se ven bien.
+  - **Comprobado** con datos simulados en Chromium y en el motor de Safari, en
+    ocho tamaños (celular parado y girado, tableta y PC): abrir, escribir seis
+    renglones, mandar, leer arriba mientras llega un mensaje, abrir desde una
+    búsqueda, plantilla, tarjetas, etiquetas, volver a la lista y el teclado del
+    celular. También con el panel ya instalado en staging y en CTC. Pasan las
+    1184 pruebas del panel. Sin probar: en un teléfono de verdad.
 - **El chat del Agente en el celular y la barra de la PC (en develop y staging
-  desde el 2026-12-27, merge `1afe82ad`):** aparecieron en la prueba de F24,
+  desde el 2026-12-27, merge `1afe82ad`; en CTC desde el 29, `c8e195b9`):** aparecieron en la prueba de F24,
   pero eran de antes.
   - **En el celular** un chat con historia abría por el principio, con la
     tarjeta por confirmar y el cuadro para escribir abajo de todo, porque se
@@ -4224,10 +4377,6 @@ administradores).
     ven los cuatro botones de la pregunta de Google; si alguien subió a leer, el
     teclado no lo mueve; y un chat nuevo se lee desde arriba. Sin probar: con el
     teléfono girado y en un iPhone de verdad.
-  - **La Bandeja tiene los dos defectos del desplazamiento, sin arreglar:** en
-    el celular y la tableta abre por el principio (su marco tiene alto fijo
-    recién desde 1024 px), y en la PC, al escribir 6 renglones, quedan tapados
-    hasta 86 px del último mensaje.
 - **Instagram se reintenta sola si la falla es pasajera (2026-12-26,
   `44b32193`; en develop, staging y CTC):** de 24 publicaciones de diciembre en
   CTC fallaron 2, las dos por algo momentáneo de Instagram, y ninguna se
@@ -4255,7 +4404,7 @@ administradores).
   pasa con la casilla de Gmail que ya estaba. Falta dar de alta una desde el
   formulario. No está en CTC.
 - **Las respuestas por correo ya no salen del hilo (en develop y staging desde el
-  2026-12-28, `be070b4b`, sin migración):** con un identificador de 78 caracteres
+  2026-12-28, `be070b4b`; en CTC desde el 29; sin migración):** con un identificador de 78 caracteres
   o más, Python codificaba `In-Reply-To` y `References`, y el programa de correo
   del cliente no podía unir la respuesta a la conversación. Les pasa a los de
   Microsoft 365 (unos 80) y a los nuestros si el dominio es largo.
@@ -4270,8 +4419,8 @@ administradores).
     las 95 pruebas de integración del correo y las 190 unitarias. Falta verlo en
     un Outlook real, que es el que manda identificadores largos: hasta hoy, en
     staging ningún cliente respondió un correo.
-- **Tres fallas del correo (en develop y staging desde el 2026-12-28, sin
-  migración):** se vieron al arreglar los hilos y venían de antes.
+- **Tres fallas del correo (en develop y staging desde el 2026-12-28; en CTC
+  desde el 29; sin migración):** se vieron al arreglar los hilos y venían de antes.
   - **El aviso en vivo:** la respuesta de un cliente a una conversación que ya
     existía se guardaba sin avisar: no salía el cartel y tardaba hasta 15
     segundos en verse. La conversación llegaba a medio cargar y el aviso fallaba
@@ -4289,12 +4438,13 @@ administradores).
     entraba; ahora entra.
   - **Probado:** con GreenMail y el proceso que lee las casillas. Pasan las 1669
     pruebas que tocan ese código. Falta verlo en el panel.
-  - **Visto de paso, sin arreglar (también pasa en develop):**
-    - Al perderse una llamada, la etiqueta «llamada-perdida» tarda hasta 15
-      segundos en verse: el aviso falla porque el mensaje recién cambiado viene
-      sin su `updated_at` (`MissingGreenlet` en `conversation.updated`).
+  - **La etiqueta «llamada-perdida» no tarda (revisado el 2026-12-29):** acá
+    decía que tardaba hasta 15 segundos, y eso pasa solo en una prueba que deja la
+    conversación abierta en memoria. Al terminar una llamada de verdad, el aviso
+    sale con el cambio. En los registros de staging (desde octubre) y de CTC
+    (desde noviembre) no falló ningún aviso en vivo. No se cambió nada.
 - **Un correo rechazado ya no traba la casilla (en develop y staging desde el
-  2026-12-28, sin migración):**
+  2026-12-28; en CTC desde el 29; sin migración):**
   - **Cada correo por su cuenta:** se guarda solo y recién ahí se marca como
     leído (`fetch_inbox_once` en `email/imap_fetch.py`). El que la base rechaza
     queda sin leer y se prueba otra vez en la vuelta siguiente. Si el proceso se
@@ -4322,8 +4472,8 @@ administradores).
       (`_on_bot_handoff` en `notifications/listener.py`).
     - Dos respuestas de un cliente en la misma vuelta avisan las dos con el mismo
       número de mensajes sin leer.
-- **Un correo automático no genera otro correo (en develop y staging desde el
-  2026-12-29, sin migración):**
+- **Un correo automático no genera otro correo (en develop, staging y CTC desde
+  el 2026-12-29, sin migración):**
   - **Cuáles son:** los rebotes, los «fuera de la oficina» y los acuses de
     lectura (`_is_auto_reply` en `email/inbound.py`). El pedido de una tienda o
     el de un formulario web no cuentan: no le contestan a nadie.
@@ -4522,8 +4672,6 @@ administradores).
   `q`, no matándolo (el 2026-12-03 se perdió la grabación por eso).
 - **Bot de CTC:** las frases que nunca debe decir (`never_say_phrases`)
   siguen sin cargar hasta que el dueño lo confirme con el director.
-- **Capacitación del 11/11:** abrir el PPTX en PowerPoint antes, nunca se
-  probó ahí.
 - **Colores con transparencia** (`bg-x/NN` sobre colores del tema) — **resuelto
   en `feat/neon-ux` (2026-11-23):** canales `--*-rgb` en `frontend/app/globals.css`
   y `rgb(var(--*-rgb) / <alpha-value>)` en `frontend/tailwind.config.ts` (repara
@@ -4645,4 +4793,4 @@ administradores).
       verde**; `npm run lint`, `npx tsc --noEmit` y `npm run build` limpios) y
       capturas antes/después en `docs/neon/capturas/despues-*.png` y
       `docs/design-neon/vidrio-*.png`.
-    - Pendiente de OK del dueño para pushear/mezclar `feat/neon-ux`.
+    - `feat/neon-ux` está entera en develop.

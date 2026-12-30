@@ -223,6 +223,8 @@ export const fr: LandingText = {
     label: "YouTube, Google et vos données",
     youtube:
       "Avec l'autorisation du propriétaire de la chaîne, AloStudio met en ligne les vidéos que l'entreprise programme dans son calendrier, lit les commentaires de ces vidéos, y répond et affiche les statistiques de la chaîne. Il n'agit jamais sans une action explicite de l'entreprise.",
+    youtubeAssistants:
+      "Les assistants externes (Claude, ChatGPT et autres) ne publient pas sur YouTube et ne reçoivent aucune donnée de la chaîne : ce qu'ils préparent reste un brouillon, et une personne approuve chaque vidéo dans AloStudio.",
     calendar:
       "Avec Google Calendar, chaque utilisateur peut synchroniser ses rendez-vous de l'Agenda et ses tâches datées depuis Paramètres → Mon profil.",
     title: "Vos données et le contrôle d'accès",
@@ -269,7 +271,7 @@ export const fr: LandingText = {
       },
       {
         q: "Comment sont facturés l'IA et les messages WhatsApp ?",
-        a: "Chaque offre comprend des crédits d'IA chaque mois (4 000 pour Basic, 12 000 pour Pro et 30 000 pour Max ; 2 000 pendant l'essai gratuit). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Meta vous facture directement les envois de modèles WhatsApp sur votre compte WhatsApp Business ; AloStudio ne vous les refacture jamais et affiche la dépense estimée dans l'écran Dépenses.",
+        a: "Chaque offre comprend des crédits d'IA chaque mois (4 000 pour Basic, 12 000 pour Pro et 30 000 pour Max ; 2 000 pendant l'essai gratuit). S'il vous en faut plus, vous ajoutez des crédits d'IA à partir de USD 5, sans expiration. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : AloStudio ne les paie jamais, ne vous les facture jamais et affiche la dépense estimée dans l'écran Dépenses. Meta facture les modèles distribués ; les réponses ordinaires sont gratuites jusqu'à 1 000 par mois et par numéro, puis elles sont facturées aussi.",
       },
       {
         q: "Puis-je connecter Claude, ChatGPT ou un autre assistant à mon compte ?",
@@ -303,7 +305,6 @@ export const fr: LandingText = {
     callsAndForecasts: "Appels WhatsApp et IA vocale + prédictions par ML",
     hasForecasts: "Inclut les prédictions par ML",
     extraUser: "{amount}/mois par utilisateur supplémentaire",
-    extraUserAsk: "Utilisateurs supplémentaires : nous consulter",
     popular: "Le plus choisi",
     perMonth: "/ mois",
     trial: "{days} jours d'essai gratuit avec {count} crédits d'IA",
@@ -330,8 +331,6 @@ export const fr: LandingText = {
       title: "Utilisateurs supplémentaires à l'unité",
       priceLabel: "Prix par utilisateur supplémentaire",
       unit: "/ utilisateur / mois",
-      ask: "Nous consulter",
-      askNote: "(prix unitaire à confirmer)",
       contact:
         "Besoin d'une installation dédiée ou de plus d'utilisateurs dès le premier jour ? Écrivez-nous à {email}.",
     },
@@ -386,10 +385,11 @@ export const fr: LandingText = {
         a: "Si un renouvellement échoue, le compte garde son accès pendant 7 jours de grâce, le temps que Polar retente le paiement et que nous vous prévenions de mettre à jour votre carte. Passé ce délai, le compte est mis en pause, sans supprimer aucune donnée, jusqu'à régularisation.",
       },
       {
-        q: "Le coût des modèles WhatsApp est-il inclus ?",
-        a: "Non. Quand vous connectez votre numéro via Embedded Signup, Meta vous facture directement les modèles WhatsApp qu'elle distribue. Le plafond de l'offre et les crédits prépayés servent uniquement à l'intelligence artificielle dans AloStudio.",
+        q: "Le coût des messages WhatsApp est-il inclus ?",
+        a: "Non. Vous payez les messages WhatsApp directement à Meta, avec votre propre moyen de paiement : AloStudio ne les paie jamais et ne vous les facture jamais. Meta facture les modèles distribués ; les réponses ordinaires sont gratuites jusqu'à 1 000 par mois et par numéro, puis elles sont facturées aussi. Le prix dépend du pays du destinataire et du type de message : consultez les {rates}. Le plafond de l'offre et les crédits prépayés servent uniquement à l'intelligence artificielle dans AloStudio.",
       },
     ],
+    whatsappRates: "tarifs de Meta",
     ctaTitle: "Prêt à essayer AloStudio avec votre équipe ?",
     ctaText: "Créez votre compte et choisissez votre offre en entrant dans le panneau.",
   },

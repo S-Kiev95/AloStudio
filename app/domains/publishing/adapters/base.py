@@ -173,6 +173,11 @@ class PublishingAdapter(ABC):
     #: (``delete_post``). Elsewhere, deleting a publication only removes it
     #: from AloStudio and the post stays up on the network.
     supports_delete: ClassVar[bool] = False
+    #: The network's rules don't let us give other software its data or a
+    #: way to act on it: assistants and webhooks don't get what it returned,
+    #: and what an outside assistant prepares for it stays a draft until a
+    #: person publishes it in the panel.
+    closed_to_outsiders: ClassVar[bool] = False
 
     def supports(self, inbox: Inbox) -> bool:
         """Whether this adapter publishes through the inbox (networks that

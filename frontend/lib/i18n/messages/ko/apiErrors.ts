@@ -16,6 +16,8 @@ export const apiErrors: Strings<typeof es> = {
   requestFailed: "요청을 처리하는 중 오류가 발생했습니다.",
   subscriptionRequired: "이 계정에는 활성 요금제가 없습니다.",
   planUpgradeRequired: "현재 요금제에는 포함되어 있지 않습니다. 설정 → 결제에서 변경할 수 있습니다.",
+  extraUserFailed:
+    "요금제에 사용자를 추가하지 못했습니다. 설정 → 결제에서 결제 상태와 요금제 종료 예정 여부를 확인하거나 잠시 후 다시 시도해 주세요.",
   requestFailedStatus: "요청이 실패했습니다 ({status}).",
   notFound: "찾으시는 항목을 찾지 못했습니다. 삭제되었을 수 있습니다.",
   validationFailed: "유효하지 않은 데이터가 있습니다. 확인하고 다시 시도하세요.",

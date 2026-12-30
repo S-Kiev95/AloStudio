@@ -27,8 +27,8 @@ from app.domains.billing.models import (
 
 log = logging.getLogger(__name__)
 
-# pg_advisory_xact_lock(key, account_id) while applying a notice.
-_NOTICE_LOCK = 72_041
+# pg_advisory_xact_lock(key, account_id) while changing what an account pays.
+NOTICE_LOCK = 72_041
 
 
 def _parse_dt(value: Any) -> datetime | None:
@@ -77,7 +77,7 @@ async def _apply_subscription(
     if account_id is None:
         raise ValueError("subscription without account (metadata.account_id / customer.external_id)")
     # One at a time per account: Polar sends several together.
-    await session.exec(select(func.pg_advisory_xact_lock(_NOTICE_LOCK, account_id)))
+    await session.exec(select(func.pg_advisory_xact_lock(NOTICE_LOCK, account_id)))
     sub = await subscription_for(session, account_id)
     if sub is None:
         sub = AccountSubscription(account_id=account_id)
@@ -403,7 +403,7 @@ async def plan_usage_cap(session: AsyncSession, account_id: int) -> Decimal | No
 KNOWLEDGE_LIMIT_KEYS = ("knowledge_documents", "knowledge_mb", "knowledge_minutes")
 
 
-def _whole(value: Any) -> int | None:
+def whole_number(value: Any) -> int | None:
     """A cap typed in Polar's metadata: a whole number from 0 up, or None
     for anything else (no cap)."""
     if isinstance(value, bool) or not isinstance(value, int | float | str):
@@ -424,7 +424,7 @@ async def plan_knowledge_limits(session: AsyncSession, account_id: int) -> dict[
     the key missing in the Polar product); 0: not included."""
     features = await _plan_features(session, account_id)
     return {
-        key.removeprefix("knowledge_"): _whole(features.get(key)) if features is not None else None
+        key.removeprefix("knowledge_"): whole_number(features.get(key)) if features is not None else None
         for key in KNOWLEDGE_LIMIT_KEYS
     }
 
@@ -463,6 +463,7 @@ __all__ = [
     "CREDIT_MINIMUM_CENTS",
     "CREDIT_SHARE",
     "KNOWLEDGE_LIMIT_KEYS",
+    "NOTICE_LOCK",
     "PAST_DUE_GRACE",
     "TRIAL_CAP",
     "ai_amount",
@@ -483,4 +484,5 @@ __all__ = [
     "present_subscription",
     "subscription_for",
     "trial_used",
+    "whole_number",
 ]

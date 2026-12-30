@@ -220,6 +220,8 @@ export const ko: LandingText = {
     label: "YouTube, Google, 그리고 내 데이터",
     youtube:
       "채널 소유자의 허락을 받아 AloStudio는 비즈니스가 캘린더에 예약한 동영상을 업로드하고, 해당 동영상의 댓글을 읽고 답하며, 채널 통계를 보여 줍니다. 비즈니스의 명시적인 동작 없이는 절대 작동하지 않습니다.",
+    youtubeAssistants:
+      "외부 어시스턴트(Claude, ChatGPT 등)는 YouTube에 게시하거나 채널 데이터를 받을 수 없습니다. 어시스턴트가 준비한 내용은 초안으로 남고, 모든 동영상은 사람이 AloStudio에서 승인합니다.",
     calendar:
       "Google Calendar를 사용하면 각 사용자가 설정 → 내 프로필에서 예약과 날짜가 있는 할 일을 동기화할 수 있습니다.",
     title: "내 데이터와 접근 관리",
@@ -266,7 +268,7 @@ export const ko: LandingText = {
       },
       {
         q: "AI와 WhatsApp 메시지 요금은 어떻게 청구되나요?",
-        a: "요금제마다 매월 AI 크레딧이 포함됩니다(Basic 4,000, Pro 12,000, Max 30,000, 무료 체험 중에는 2,000). 더 필요하면 만료되지 않는 AI 크레딧을 USD 5부터 충전할 수 있습니다. WhatsApp 템플릿 발송 비용은 Meta가 WhatsApp Business 계정으로 직접 청구합니다. AloStudio는 이를 다시 청구하지 않으며, 비용 화면에 예상 지출을 보여 줍니다.",
+        a: "요금제마다 매월 AI 크레딧이 포함됩니다(Basic 4,000, Pro 12,000, Max 30,000, 무료 체험 중에는 2,000). 더 필요하면 만료되지 않는 AI 크레딧을 USD 5부터 충전할 수 있습니다. WhatsApp 메시지 비용은 본인의 결제 수단으로 Meta에 직접 결제합니다. AloStudio는 이 비용을 대신 내거나 청구하지 않으며, 비용 화면에 예상 지출을 보여 줍니다. Meta는 전달된 템플릿에 요금을 부과합니다. 일반 답장은 번호별로 월 1,000건까지 무료이고, 그 이후에는 요금이 부과됩니다.",
       },
       {
         q: "Claude, ChatGPT 또는 다른 어시스턴트를 내 계정에 연결할 수 있나요?",
@@ -298,7 +300,6 @@ export const ko: LandingText = {
     callsAndForecasts: "WhatsApp 통화와 음성 AI + 머신러닝 예측",
     hasForecasts: "머신러닝 예측 포함",
     extraUser: "추가 사용자 1명당 월 {amount}",
-    extraUserAsk: "추가 사용자: 문의",
     popular: "가장 인기",
     perMonth: "/ 월",
     trial: "{days}일 무료 체험(AI 크레딧 {count} 포함)",
@@ -324,8 +325,6 @@ export const ko: LandingText = {
       title: "사용자 개별 추가",
       priceLabel: "추가 사용자 1명당 가격",
       unit: "/ 사용자 / 월",
-      ask: "문의",
-      askNote: "(개별 가격 확정 예정)",
       contact:
         "전용 설치나 처음부터 더 많은 사용자가 필요하신가요? {email}(으)로 문의해 주세요.",
     },
@@ -380,10 +379,11 @@ export const ko: LandingText = {
         a: "갱신에 실패해도 7일의 유예 기간 동안 계정을 계속 사용할 수 있습니다. 그동안 Polar가 결제를 다시 시도하고, 카드를 업데이트하도록 알려 드립니다. 기간이 지나면 결제가 정리될 때까지 계정이 일시 중지되며 데이터는 삭제되지 않습니다.",
       },
       {
-        q: "WhatsApp 템플릿 비용이 포함되어 있나요?",
-        a: "아니요. Embedded Signup으로 번호를 연결하면 전달된 WhatsApp 템플릿 비용은 Meta가 직접 청구합니다. 요금제 한도와 선불 크레딧은 AloStudio 안의 인공지능 사용에만 쓰입니다.",
+        q: "WhatsApp 메시지 비용이 포함되어 있나요?",
+        a: "아니요. WhatsApp 메시지 비용은 본인의 결제 수단으로 Meta에 직접 결제합니다. AloStudio는 이 비용을 대신 내거나 청구하지 않습니다. Meta는 전달된 템플릿에 요금을 부과합니다. 일반 답장은 번호별로 월 1,000건까지 무료이고, 그 이후에는 요금이 부과됩니다. 요금은 받는 사람의 국가와 메시지 유형에 따라 다릅니다. {rates}을 확인하세요. 요금제 한도와 선불 크레딧은 AloStudio 안의 인공지능 사용에만 쓰입니다.",
       },
     ],
+    whatsappRates: "Meta 요금",
     ctaTitle: "팀과 함께 AloStudio를 사용해 볼 준비가 되셨나요?",
     ctaText: "계정을 만들고 로그인 후 화면에서 요금제를 선택하세요.",
   },

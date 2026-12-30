@@ -55,6 +55,11 @@ def adapter_for_network(network: str) -> PublishingAdapter | None:
     return None
 
 
+def closed_to_outsiders(network: str) -> bool:
+    adapter = adapter_for_network(network)
+    return adapter is not None and adapter.closed_to_outsiders
+
+
 def all_adapters() -> tuple[PublishingAdapter, ...]:
     return _ADAPTERS
 
@@ -87,6 +92,7 @@ __all__ = [
     "adapter_for_network",
     "all_adapters",
     "channel_inbox",
+    "closed_to_outsiders",
     "connectable_adapters",
     "mark_reconnect",
     "target_text",

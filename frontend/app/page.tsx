@@ -141,7 +141,8 @@ export default async function Home() {
             <h1 id="hero-title" className="text-center leading-none">
               <NeonWordmark
                 as="span"
-                className="text-[72px] sm:text-[104px] lg:text-[136px]"
+                // At 72px it needs 347px: narrower phones cut its last letter.
+                className="text-[min(72px,20vw)] sm:text-[104px] lg:text-[136px]"
               />
             </h1>
 
@@ -458,6 +459,9 @@ export default async function Home() {
                 </div>
                 <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
                   {text.data.youtube}
+                </p>
+                <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
+                  {text.data.youtubeAssistants}
                 </p>
                 <p className="max-w-[65ch] text-sm leading-relaxed text-fg-muted sm:text-base">
                   {text.data.calendar}

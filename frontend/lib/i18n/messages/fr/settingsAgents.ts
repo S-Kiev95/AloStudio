@@ -12,6 +12,10 @@ export const settingsAgents: Strings<typeof es> = {
   },
   inviteNote: "La personne recevra un e-mail avec un lien pour définir son mot de passe.",
   sendInvite: "Envoyer l’invitation",
+  extraUserTitle: "Votre forfait inclut {included} utilisateurs",
+  extraUserConfirm:
+    "Avec cette invitation, vous serez {people} : {extra} en plus, {total} par mois. Le montant est ajouté à votre prochaine facture, avec la part de ce mois-ci s’il y a lieu.",
+  extraUserAccept: "Accepter et inviter",
   loadFailed: "Impossible de charger les opérateurs.",
   empty: "Aucun opérateur dans ce compte pour l’instant.",
   roleFailed: "Impossible de changer le rôle.",

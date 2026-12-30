@@ -24,6 +24,7 @@ from app.domains.publishing import service as svc
 from app.domains.publishing.adapters import (
     MetricsResult,
     adapter_for_network,
+    closed_to_outsiders,
     target_text,
 )
 from app.domains.publishing.models import (
@@ -126,10 +127,11 @@ async def refresh_target_metrics(
 
 
 async def refresh_publication_metrics(
-    session: AsyncSession, *, publication: Publication
+    session: AsyncSession, *, publication: Publication, for_outsiders: bool = False
 ) -> None:
     """On demand: refresh every published target of one publication, except
-    those read in the last few minutes (a repeated click costs quota)."""
+    those read in the last few minutes (a repeated click costs quota) and,
+    when an assistant asks, those of a network closed to them."""
     recent = datetime.now(UTC) - REFRESH_COOLDOWN
     targets = (
         await svc.targets_by_publication(
@@ -137,6 +139,8 @@ async def refresh_publication_metrics(
         )
     )[publication.id]  # type: ignore[index]
     for target in targets:
+        if for_outsiders and closed_to_outsiders(target.network):
+            continue
         if target.metrics_updated_at is None or target.metrics_updated_at < recent:
             await refresh_target_metrics(session, target)
 
@@ -283,10 +287,12 @@ async def analytics_summary(
     starts_from: datetime,
     starts_to: datetime,
     channel_id: int | None = None,
+    for_outsiders: bool = False,
 ) -> dict[str, Any]:
     """Totals, per-channel figures and growth, and the best posts of the
     period (posts by publish date, ``from`` inclusive, ``to`` exclusive;
-    channel days that overlap the period, in UTC)."""
+    channel days that overlap the period, in UTC). ``for_outsiders`` leaves
+    out the networks closed to assistants."""
     if starts_to <= starts_from or starts_to - starts_from > MAX_RANGE:
         raise svc._unprocessable("El período debe ir de un momento a otro posterior, hasta un año.")
     first_day = starts_from.astimezone(UTC).date()
@@ -304,6 +310,8 @@ async def analytics_summary(
     if channel_id is not None:
         stmt = stmt.where(PublicationTarget.channel_id == channel_id)
     rows = list((await session.exec(stmt)).all())
+    if for_outsiders:
+        rows = [row for row in rows if not closed_to_outsiders(row[0].network)]
 
     snapshot_stmt = (
         select(ChannelMetricSnapshot)
@@ -319,6 +327,8 @@ async def analytics_summary(
     channels = []
     for channel in await svc.list_channels(session, account_id=account_id):
         if channel_id is not None and channel.id != channel_id:
+            continue
+        if for_outsiders and closed_to_outsiders(channel.network):
             continue
         posts = [t.metrics or {} for t, _ in rows if t.channel_id == channel.id]
         series = [s for s in snapshots if s.channel_id == channel.id]

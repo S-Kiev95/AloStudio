@@ -29,8 +29,8 @@ pantallas: bandeja
 El botón Nota privada, abajo de la caja de texto, cambia a nota interna: solo la ve el equipo, el cliente no. Se ve con borde amarillo. Tocalo de nuevo para volver a responder al cliente.
 
 ## WhatsApp: plantillas y las 24 horas
-pantallas: bandeja
-En WhatsApp se puede escribir libremente hasta 24 horas después del último mensaje del cliente. Pasado ese tiempo solo se puede mandar una plantilla aprobada por Meta, con el botón Plantilla. Meta cobra cada plantilla que entrega.
+pantallas: bandeja, ajustes_bandejas
+En WhatsApp se puede escribir libremente hasta 24 horas después del último mensaje del cliente. Pasado ese tiempo solo se puede mandar una plantilla aprobada por Meta, con el botón Plantilla. Los mensajes de WhatsApp los paga cada negocio directo a Meta, con su propio medio de pago: AloStudio no los paga ni los cobra. Meta cobra las plantillas que entrega; las respuestas comunes son gratis hasta 1.000 por mes en cada número, y después también las cobra. Sin medio de pago, las plantillas no salen y las respuestas se frenan al pasar las 1.000. Para cargarlo, un administrador entra a la bandeja de WhatsApp en Ajustes → Bandejas de entrada y toca "Cargar el medio de pago en Meta".
 
 ## Asignar una conversación
 pantallas: bandeja
@@ -142,7 +142,7 @@ El menú Reportes, a la izquierda (no está dentro de Estadísticas), muestra c�
 
 ## Campañas
 pantallas: campanas
-En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta cobra cada una. Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista. Para frenar una campaña puntual, destildá «Activa»: no sale aunque llegue la fecha y, si ya estaba enviando, se detiene; al activarla de nuevo sigue con los que faltan. Si nunca empezó y pasaron más de 3 días de la fecha, hay que ponerle otra.
+En Campañas, Nueva campaña manda un mensaje a muchos contactos a la vez: a los de las etiquetas elegidas o, sin etiquetas, a todos los que escribieron a la bandeja. En WhatsApp usa plantillas aprobadas por Meta, y Meta le cobra al negocio las que entrega (AloStudio no las paga). Nunca le llega a los contactos bloqueados ni a los que tienen «No recibir campañas» (en la ficha del contacto; se marca solo si escriben BAJA). En Contactos, el filtro «Sin campañas» los lista. Para frenar una campaña puntual, destildá «Activa»: no sale aunque llegue la fecha y, si ya estaba enviando, se detiene; al activarla de nuevo sigue con los que faltan. Si nunca empezó y pasaron más de 3 días de la fecha, hay que ponerle otra.
 
 ## Encuestas y formularios de WhatsApp
 pantallas: encuestas, formularios, campanas
@@ -182,11 +182,12 @@ En Ajustes → Conversions API un administrador elige qué avisarle a Meta cuand
 
 ## Conectar asistentes externos (MCP y Apps OAuth)
 pantallas: ajustes_oauth, ajustes_mcp
-En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Gemini (con Antigravity), Grok o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token".
+En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Gemini (con Antigravity), Grok o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token". En YouTube no publican ni ven datos del canal: lo que preparan queda como borrador en Calendario hasta que un administrador lo programa.
 
 ## Facturación y planes
 pantallas: ajustes_facturacion
 En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago. La IA se cuenta en créditos: cada plan trae una cantidad por mes (4.000 en Basic, 12.000 en Pro y 30.000 en Max; 2.000 durante la prueba gratis) y se pueden cargar más desde USD 5 (cada USD son 1.000 créditos, no vencen). Una respuesta de la IA en el chat suele gastar menos de 1 crédito y un minuto de llamada con la IA, unos 100. Si se terminan durante una llamada, la IA se despide y corta.
+Los tres planes incluyen 5 usuarios, contando administradores, operadores e invitaciones sin aceptar. Cada usuario extra suma USD 10 por mes: el panel lo pregunta antes de mandar la invitación y se cobra con la próxima factura. Al quitar a alguien, deja de cobrarse desde la factura siguiente.
 
 ## Cambiar de cuenta y de tema
 pantallas: inicio

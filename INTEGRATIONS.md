@@ -263,9 +263,10 @@ instructions as they are: language is a reply rule, not a persona change.
 
 ## 3. REST API
 
-Chatwoot v4.13.0-compatible. Auth: `api_access_token` header on
-account routes, devise-token-auth (`access-token` / `client` /
-`uid`) for user routes. Same shape as the Chatwoot OSS docs at
+Chatwoot v4.13.0-compatible, and only for a signed-in person's session
+(devise-token-auth: `access-token` / `client` / `uid`). It takes no API
+tokens: the ones created in Ajustes → API y MCP work with the MCP server
+only. Same shape as the Chatwoot OSS docs at
 <https://www.chatwoot.com/developers/api/> — modulo the deferred
 endpoints listed in [`PLAN.parity-review.md`](PLAN.parity-review.md).
 

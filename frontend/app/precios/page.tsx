@@ -26,6 +26,7 @@ import { publicAlternates, publicHref } from "@/lib/i18n/public-url";
 import { rich } from "@/lib/i18n/rich";
 import { getLocale, getPublicOrigin, getUrlLocale } from "@/lib/i18n/server";
 import { OPERATOR } from "@/lib/legal/operator";
+import { META_WHATSAPP_RATES_URL } from "@/lib/meta-billing";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -105,10 +106,7 @@ function ComparisonTable({ catalog, locale, text }: SectionProps) {
   const tag = INTL_TAGS[locale];
   const perMonth = text.plans.perMonth;
   const { plans, extra_user } = catalog;
-  const extraPriceText =
-    extra_user.price_usd_cents !== null
-      ? `${formatUsdFromCents(extra_user.price_usd_cents, tag)} ${perMonth}`
-      : text.pricingPage.extra.ask;
+  const extraPriceText = `${formatUsdFromCents(extra_user.price_usd_cents, tag)} ${perMonth}`;
 
   return (
     <section className="border-t border-glass py-16">
@@ -373,21 +371,12 @@ function AiCreditsSection({ catalog, locale, text }: SectionProps) {
                 <p className="text-xs uppercase tracking-[0.08em] text-fg-muted">
                   {extra.priceLabel}
                 </p>
-                {extra_user.price_usd_cents !== null ? (
-                  <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-                    {formatUsdFromCents(extra_user.price_usd_cents, tag)}{" "}
-                    <span className="text-sm font-normal text-fg-muted">
-                      {extra.unit}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="mt-1 text-lg font-medium text-fg">
-                    {extra.ask}{" "}
-                    <span className="text-sm font-normal text-fg-muted">
-                      {extra.askNote}
-                    </span>
-                  </p>
-                )}
+                <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
+                  {formatUsdFromCents(extra_user.price_usd_cents, tag)}{" "}
+                  <span className="text-sm font-normal text-fg-muted">
+                    {extra.unit}
+                  </span>
+                </p>
               </div>
             </div>
 
@@ -584,7 +573,18 @@ export default async function PreciosPage() {
                     />
                   </summary>
                   <p className="mt-3 border-t border-glass pt-3 text-sm leading-relaxed text-fg-muted">
-                    {item.a}
+                    {rich(item.a, {
+                      rates: (
+                        <a
+                          href={META_WHATSAPP_RATES_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-info hover:underline"
+                        >
+                          {page.whatsappRates}
+                        </a>
+                      ),
+                    })}
                   </p>
                 </details>
               ))}

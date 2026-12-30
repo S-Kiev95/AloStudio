@@ -453,6 +453,7 @@ async def create_agent(
             email=body.email,
             name=body.name,
             role=body.role,
+            accept_extra_user=payload.accept_extra_user,
         )
     except AgentAlreadyInAccount:
         raise ChatwootHTTPException(

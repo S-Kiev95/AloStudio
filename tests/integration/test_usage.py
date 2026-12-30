@@ -142,7 +142,8 @@ async def test_ai_calls_are_recorded_inside_a_scope_only(db_session):
     assert rows[0].cost == Decimal("0.002865")
 
 
-# A million fresh, a million cached and a million written, as each API says it.
+# A million fresh, a million cached, a million it writes to the cache and a
+# million of answer, as each API says it.
 # The agent almost always has tools, and with them it goes by the second one.
 @pytest.mark.parametrize(
     ("path", "tools", "answer"),
@@ -153,8 +154,11 @@ async def test_ai_calls_are_recorded_inside_a_scope_only(db_session):
             {
                 "choices": [{"message": {"role": "assistant", "content": "hola"}}],
                 "usage": {
-                    "prompt_tokens": 2_000_000,
-                    "prompt_tokens_details": {"cached_tokens": 1_000_000},
+                    "prompt_tokens": 3_000_000,
+                    "prompt_tokens_details": {
+                        "cached_tokens": 1_000_000,
+                        "cache_write_tokens": 1_000_000,
+                    },
                     "completion_tokens": 1_000_000,
                 },
             },
@@ -167,8 +171,11 @@ async def test_ai_calls_are_recorded_inside_a_scope_only(db_session):
                     {"type": "message", "content": [{"type": "output_text", "text": "hola"}]}
                 ],
                 "usage": {
-                    "input_tokens": 2_000_000,
-                    "input_tokens_details": {"cached_tokens": 1_000_000},
+                    "input_tokens": 3_000_000,
+                    "input_tokens_details": {
+                        "cached_tokens": 1_000_000,
+                        "cache_write_tokens": 1_000_000,
+                    },
                     "output_tokens": 1_000_000,
                 },
             },
@@ -180,9 +187,9 @@ async def test_ai_calls_are_recorded_inside_a_scope_only(db_session):
     ("configured", "reported", "recorded", "cost"),
     [
         # Neither has a price: the highest one, instead of a use for free.
-        ("gpt-9", "gpt-9-2027-01-01", "gpt-9", "36.25"),
+        ("gpt-9", "gpt-9-2027-01-01", "gpt-9", "41.25"),
         # OpenAI answers with a name we don't know: what we asked for has a price.
-        ("gpt-6-luna", "gpt-6-luna-next", "gpt-6-luna", "0.61"),
+        ("gpt-6-luna", "gpt-6-luna-next", "gpt-6-luna", "0.735"),
     ],
 )
 async def test_every_model_spends_and_stops_at_the_cap(

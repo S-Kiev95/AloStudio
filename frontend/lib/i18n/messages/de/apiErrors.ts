@@ -16,6 +16,8 @@ export const apiErrors: Strings<typeof es> = {
   requestFailed: "Bei der Verarbeitung der Anfrage ist ein Fehler aufgetreten.",
   subscriptionRequired: "Dieses Konto hat keinen aktiven Tarif.",
   planUpgradeRequired: "Dein Tarif enthält das nicht. Du kannst ihn unter Einstellungen → Abrechnung ändern.",
+  extraUserFailed:
+    "Der Benutzer konnte nicht zu deinem Tarif hinzugefügt werden. Prüfe unter Einstellungen → Abrechnung, ob die Zahlung aktuell ist und der Tarif nicht bald endet, oder versuche es später noch einmal.",
   requestFailedStatus: "Die Anfrage ist fehlgeschlagen ({status}).",
   notFound: "Wir haben nicht gefunden, was du suchst. Vielleicht wurde es gelöscht.",
   validationFailed: "Einige Angaben sind ungültig. Prüf sie und versuch es erneut.",

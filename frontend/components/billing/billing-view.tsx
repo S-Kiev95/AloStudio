@@ -3,6 +3,7 @@
 import { notFound, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { formatMoney } from "@/components/crm/money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { UsageMeter } from "@/components/ui/chart-primitives";
@@ -137,6 +138,8 @@ function StatusCard({
         : status.status === "trialing"
           ? t("billing.trialEndsOn", { date })
           : t("billing.renewsOn", { date });
+  const users = status.has_access ? status.users : undefined;
+  const extra = users ? users.count - users.included : 0;
   // Polar only has a customer once a checkout went through.
   const hasCustomer = status.status !== "none";
 
@@ -170,6 +173,17 @@ function StatusCard({
           </span>
         </div>
         {period ? <p className="text-sm text-fg-muted">{period}</p> : null}
+        {users ? (
+          <p className="text-sm text-fg-muted">
+            {extra > 0
+              ? t("billing.usersExtra", {
+                  ...users,
+                  extra,
+                  total: formatMoney(extra * users.extra_price, "USD", INTL_TAGS[locale]),
+                })
+              : t("billing.users", users)}
+          </p>
+        ) : null}
         {status.usage && status.credits_per_ai_usd && status.has_access ? (
           <PlanUsage usage={status.usage} perUsd={status.credits_per_ai_usd} />
         ) : null}

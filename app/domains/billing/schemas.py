@@ -43,7 +43,7 @@ class PlanCatalogItemDTO(BaseModel):
 class ExtraUserDTO(BaseModel):
     """Extra user pricing policy (per additional seat above included_users)."""
 
-    price_usd_cents: int | None = None
+    price_usd_cents: int = Field(ge=0)
     currency: str = "USD"
     interval: Literal["month"] = "month"
     note: str

@@ -32,6 +32,8 @@ class AgentCreateRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     agent: _AgentCreateBody
+    # Yes to paying one more person than the plan includes (F2).
+    accept_extra_user: bool = False
 
 
 class _AgentUpdateBody(BaseModel):

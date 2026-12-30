@@ -232,6 +232,38 @@ describe("BillingView", () => {
     expect(screen.queryByRole("button", { name: "Administrar pago y facturas" })).toBeNull();
   });
 
+  it("con plan dice cuántos usuarios hay y lo que suman los extra", async () => {
+    server.use(
+      ...handlers({
+        billing: {
+          status: "active",
+          has_access: true,
+          plan_name: "Pro",
+          users: { count: 7, included: 5, extra_price: 10 },
+        },
+      }),
+    );
+    renderWith(<BillingView accountId="1" />);
+    expect(
+      await screen.findByText(/^Usuarios: 7 \(5 incluidos y 2 extra, US.{1,3}20,00 por mes\)$/),
+    ).toBeVisible();
+  });
+
+  it("antes de pagar avisa lo que se suma al plan por los usuarios extra", async () => {
+    server.use(
+      ...handlers({
+        billing: {
+          status: "canceled",
+          has_access: false,
+          users: { count: 6, included: 5, extra_price: 10 },
+        },
+      }),
+    );
+    renderWith(<BillingView accountId="1" />);
+    expect(await screen.findByText(/se suman 1 extra, US.{1,3}10,00 por mes/)).toBeVisible();
+    expect(screen.queryByText(/^Usuarios:/)).toBeNull();
+  });
+
   it("en una instalación propia no existe", async () => {
     notFound.mockClear();
     server.use(...handlers({ multitenant: false }));

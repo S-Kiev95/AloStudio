@@ -97,6 +97,24 @@ export function PendingActionCard({
         </div>
       ) : null}
 
+      {/* YouTube: what the person approves includes the title and who sees it. */}
+      {publication?.channels.map((ch) =>
+        ch.network === "youtube" && ch.settings ? (
+          <dl key={ch.id} className="space-y-1.5 text-sm">
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-fg-muted">{t("publications.youtube.title")}</dt>
+              <dd className="min-w-0 break-words text-fg">{ch.settings.title}</dd>
+            </div>
+            <div className="flex flex-wrap gap-x-2">
+              <dt className="text-fg-muted">{t("publications.youtube.whoCanSee")}</dt>
+              <dd className="text-fg">
+                {t(`publications.youtube.privacy.${ch.settings.privacy_status ?? "private"}`)}
+              </dd>
+            </div>
+          </dl>
+        ) : null,
+      )}
+
       {hasContent ? (
         <div>
           <p

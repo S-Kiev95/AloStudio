@@ -3321,6 +3321,10 @@
     --pn-blur: blur(20px) saturate(1.6);
     --pn-roll: calc(var(--pn-inner) / 2 + 0.7em);
     --pn-item-gap: 3px;
+    /* The corners of the buttons beside it (`rounded-control`), and the bar's
+       around them. */
+    --pn-corner: 10px;
+    --pn-bar-corner: calc(var(--pn-corner) + var(--pn-pad));
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -3425,8 +3429,8 @@
   }
 
   @keyframes pill-nav-unroll {
-    from { clip-path: inset(0 calc(100% - var(--pn-h)) 0 0 round calc(var(--pn-h) / 2)); }
-    to { clip-path: inset(0 round calc(var(--pn-h) / 2)); }
+    from { clip-path: inset(0 calc(100% - var(--pn-h)) 0 0 round var(--pn-bar-corner)); }
+    to { clip-path: inset(0 round var(--pn-bar-corner)); }
   }
 
   @keyframes pill-nav-slot {
@@ -3509,7 +3513,7 @@
     min-width: 0;
     height: var(--pn-h);
     padding: var(--pn-pad);
-    border-radius: 999px;
+    border-radius: var(--pn-bar-corner);
     box-sizing: border-box;
   }
 
@@ -3540,9 +3544,8 @@
     height: 100%;
     padding: 0 var(--pn-x);
     border: 0;
-    border-radius: 999px;
-    background: var(--pn-tile);
-    box-shadow: var(--pn-tile-rim);
+    border-radius: var(--pn-corner);
+    background: none;
     color: var(--pn-strong);
     font-family: inherit;
     font-size: inherit;
@@ -3555,7 +3558,32 @@
     outline: none;
     overflow: hidden;
     isolation: isolate;
-    transition: color 0.25s ease;
+    transition:
+      color 0.25s ease,
+      box-shadow 0.25s ease;
+  }
+
+  /* The glass tile shows on hover and on the current page. At rest the links
+     are text on the bar, so they don't pass for the buttons beside it. */
+  .pill-nav__item::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--pn-tile);
+    box-shadow: var(--pn-tile-rim);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+
+  .pill-nav__slot[data-hover] .pill-nav__item::before,
+  .pill-nav__item[aria-current]::before {
+    opacity: 1;
+  }
+
+  .pill-nav__item[aria-current] {
+    box-shadow: var(--pn-tile-rim);
   }
 
   .pill-nav__item:focus-visible,
@@ -3658,7 +3686,7 @@
     height: var(--pn-h);
     padding: 0;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--pn-corner);
     color: var(--pn-strong);
     cursor: pointer;
     outline: none;
@@ -3710,7 +3738,8 @@
     left: 0;
     z-index: 1;
     padding: calc(var(--pn-h) + 10px) 6px 6px;
-    border-radius: 24px;
+    /* The top corners follow the logo and the button that sit on them. */
+    border-radius: calc(var(--pn-h) / 2) var(--pn-corner) 16px 16px;
     box-sizing: border-box;
   }
 
@@ -3731,7 +3760,7 @@
     height: calc(var(--pn-h) + 2px);
     padding: 0 16px;
     border: 0;
-    border-radius: 18px;
+    border-radius: var(--pn-corner);
     box-sizing: border-box;
     background: none;
     color: var(--pn-strong);
@@ -3744,6 +3773,12 @@
     cursor: pointer;
     outline: none;
     transition: background-color 0.2s ease;
+  }
+
+  /* The menu is as wide as from the logo to its button: on a narrow phone,
+     hardly more than its longest word. */
+  @media (max-width: 374px) {
+    .pill-nav__row { padding: 0 8px; }
   }
 
   .pill-nav__row:hover {
@@ -3781,6 +3816,7 @@
     .pill-nav__fill,
     .pill-nav__line,
     .pill-nav__item,
+    .pill-nav__item::before,
     .pill-nav__row {
       transition: none;
     }

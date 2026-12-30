@@ -13,6 +13,7 @@ import time
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
@@ -24,8 +25,11 @@ from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import clear_settings_overlay, get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.agents.service import invite_agent
+from app.domains.billing.extra_users import count_people, lower_all_extra_users
 from app.domains.billing.models import AccountSubscription, BillingEvent
 from app.domains.billing.polar import verify_signature
+from app.domains.users.models import User
 from app.main import app
 from app.mcp.service import MCPAuthError, create_token, resolve_token
 
@@ -190,6 +194,8 @@ async def test_plans_and_checkout(client, db_session):
     assert sent["products"] == ["prod_pro"]
     assert sent["external_customer_id"] == str(owner.account.id)
     assert sent["metadata"] == {"account_id": str(owner.account.id)}
+    # The people the plan includes, and Polar's page can't change them.
+    assert (sent["units"], sent["min_units"], sent["max_units"]) == (5, 5, 5)
     assert checkout.calls.last.request.headers["Authorization"] == "Bearer polar_oat_test"
 
 
@@ -975,3 +981,139 @@ async def test_an_account_owing_a_renewal_updates_the_card_not_a_new_plan(
         resp = await client.post(f"{base}/checkout", json={"product_id": "prod_basic"}, headers=headers)
         assert resp.status_code == 200
         assert json.loads(checkout.calls.last.request.content)["allow_trial"] is False
+
+
+# --- People past the ones the plan includes ----------------------------------
+
+SUBSCRIPTION = f"{SANDBOX}/subscriptions/sub_team"
+
+
+@pytest.fixture
+async def team_client(multitenant, client, db_session) -> AsyncIterator[AsyncClient]:
+    """As in production, a request that fails leaves nothing behind."""
+
+    async def _override() -> AsyncIterator:
+        async with db_session.begin_nested():
+            yield db_session
+
+    app.dependency_overrides[get_session] = _override
+    with patch("app.core.mail.aiosmtplib.send", new_callable=AsyncMock) as client.mail:
+        yield client
+
+
+async def _team(db_session, suffix: str, people: int, **subscription) -> tuple[int, dict]:
+    """An account with that many people, and then its subscription."""
+    owner, headers = await _owner(db_session, suffix)
+    for n in range(people - 1):
+        await invite_agent(
+            db_session,
+            account=owner.account,
+            inviter=owner.user,
+            email=f"persona{n}{suffix}@billing.example.com",
+            name=f"Persona {n}",
+        )
+    fields = {
+        "provider": "polar",
+        "external_subscription_id": "sub_team",
+        "status": "active",
+        "plan_features": {"included_users": 5},
+        **subscription,
+    }
+    db_session.add(AccountSubscription(account_id=owner.account.id, **fields))
+    await db_session.flush()
+    return owner.account.id, headers
+
+
+NEW_PERSON = {"agent": {"email": "una-mas@billing.example.com", "name": "Una más"}}
+
+
+async def test_one_more_than_the_plan_includes_asks_and_then_charges(team_client, db_session):
+    account_id, headers = await _team(db_session, "-extra", 5)
+    agents = f"/api/v1/accounts/{account_id}/agents"
+    team_client.mail.reset_mock()
+    with respx.mock(assert_all_called=False) as mock:
+        change = mock.patch(SUBSCRIPTION).mock(return_value=httpx.Response(200, json={"units": 6}))
+        asked = await team_client.post(agents, json=NEW_PERSON, headers=headers)
+        assert asked.status_code == 409
+        assert asked.json() | {"message": ""} == {
+            "message": "", "code": "extra_user_price", "included": 5, "people": 6, "extra_price": 10.0,
+        }
+        assert await count_people(db_session, account_id) == 5
+        assert not change.called and not team_client.mail.called
+
+        invited = await team_client.post(agents, json={**NEW_PERSON, "accept_extra_user": True}, headers=headers)
+        assert invited.status_code == 200, invited.text
+        assert json.loads(change.calls.last.request.content) == {"units": 6, "proration_behavior": "prorate"}
+    assert team_client.mail.called
+    status = (await team_client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()
+    assert status["users"] == {"count": 6, "included": 5, "extra_price": 10.0}
+
+
+async def test_nobody_comes_in_when_polar_does_not_take_the_extra_user(team_client, db_session):
+    account_id, headers = await _team(db_session, "-refused", 5)
+    team_client.mail.reset_mock()
+    with respx.mock:
+        respx.patch(SUBSCRIPTION).mock(return_value=httpx.Response(403, json={"detail": "Already canceled"}))
+        resp = await team_client.post(
+            f"/api/v1/accounts/{account_id}/agents", json={**NEW_PERSON, "accept_extra_user": True}, headers=headers
+        )
+    assert (resp.status_code, resp.json()["code"]) == (422, "extra_user_failed")
+    assert await count_people(db_session, account_id) == 5
+    assert not team_client.mail.called
+
+
+async def test_who_leaves_is_not_charged_from_the_next_invoice(team_client, db_session):
+    account_id, headers = await _team(db_session, "-leaves", 7)
+    people = [
+        a["id"]
+        for a in (await team_client.get(f"/api/v1/accounts/{account_id}/agents", headers=headers)).json()
+        if a["email"].startswith("persona")
+    ]
+    with respx.mock(assert_all_called=False) as mock:
+        now = mock.get(SUBSCRIPTION).mock(return_value=httpx.Response(200, json={"units": 7, "pending_update": None}))
+        change = mock.patch(SUBSCRIPTION).mock(return_value=httpx.Response(200, json={"units": 7}))
+        gone = await team_client.delete(f"/api/v1/accounts/{account_id}/agents/{people[0]}", headers=headers)
+        assert gone.status_code == 200
+        assert json.loads(change.calls.last.request.content) == {"units": 6, "proration_behavior": "next_period"}
+
+        # With Polar down the person leaves all the same, and the daily task tells it.
+        now.mock(return_value=httpx.Response(503))
+        gone = await team_client.delete(f"/api/v1/accounts/{account_id}/agents/{people[1]}", headers=headers)
+        assert gone.status_code == 200
+        assert await count_people(db_session, account_id) == 5
+        assert change.call_count == 1
+        now.mock(return_value=httpx.Response(200, json={"units": 7, "pending_update": {"units": 6}}))
+        await lower_all_extra_users(db_session)
+        assert json.loads(change.calls.last.request.content) == {"units": 5, "proration_behavior": "next_period"}
+
+        # Told already, or fewer than the plan includes: nothing to change.
+        now.mock(return_value=httpx.Response(200, json={"units": 7, "pending_update": {"units": 5}}))
+        await team_client.delete(f"/api/v1/accounts/{account_id}/agents/{people[2]}", headers=headers)
+        assert change.call_count == 2
+
+
+async def test_a_plan_given_by_hand_has_no_limit(team_client, db_session):
+    account_id, headers = await _team(db_session, "-manual", 5, provider="manual", external_subscription_id=None)
+    resp = await team_client.post(f"/api/v1/accounts/{account_id}/agents", json=NEW_PERSON, headers=headers)
+    assert resp.status_code == 200, resp.text
+    status = (await team_client.get(f"/api/v1/accounts/{account_id}/billing", headers=headers)).json()
+    assert "users" not in status
+
+
+async def test_paying_again_is_for_the_whole_team_but_who_comes_to_help(team_client, db_session):
+    account_id, headers = await _team(db_session, "-again", 8, status="canceled")
+    helper = (
+        await db_session.exec(select(User).where(User.email == "persona0-again@billing.example.com"))
+    ).one()
+    helper.type = "SuperAdmin"
+    db_session.add(helper)
+    await db_session.flush()
+    with respx.mock:
+        checkout = respx.post(f"{SANDBOX}/checkouts/").mock(
+            return_value=httpx.Response(201, json={"url": "https://sandbox.polar.sh/checkout/team"})
+        )
+        await team_client.post(
+            f"/api/v1/accounts/{account_id}/billing/checkout", json={"product_id": "prod_pro"}, headers=headers
+        )
+    sent = json.loads(checkout.calls.last.request.content)
+    assert (sent["units"], sent["min_units"], sent["max_units"]) == (7, 7, 7)

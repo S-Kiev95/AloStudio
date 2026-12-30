@@ -221,6 +221,10 @@ export function MessageComposer({
       el.style.overflowY = "";
       return;
     }
+    // Measuring shrinks the box for an instant: with the composer's height
+    // held, the messages above don't slide with it.
+    const composer = wrapRef.current;
+    if (composer) composer.style.minHeight = `${composer.offsetHeight}px`;
     el.style.overflowY = "hidden";
     el.style.height = "auto";
     if (el.scrollHeight > 0) {
@@ -231,6 +235,7 @@ export function MessageComposer({
       el.style.overflowY =
         fullHeight > MAX_TEXTAREA_HEIGHT_PX ? "auto" : "hidden";
     }
+    if (composer) composer.style.minHeight = "";
   }, [content]);
 
   useEffect(() => {

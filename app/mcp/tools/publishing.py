@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from tempfile import SpooledTemporaryFile
 from typing import Annotated, Any
@@ -18,13 +19,21 @@ from app.domains.media_library import service as media_svc
 from app.domains.media_library.presenters import present_asset
 from app.domains.publishing import analytics, connections, presets
 from app.domains.publishing import service as svc
-from app.domains.publishing.models import Publication
+from app.domains.publishing.adapters import closed_to_outsiders
+from app.domains.publishing.models import (
+    PUBLICATION_STATE_DRAFT,
+    TARGET_STATE_FAILED,
+    Publication,
+    PublicationTarget,
+)
 from app.domains.publishing.presenters import (
+    channel_for_outsiders,
     present_channel,
     present_one_publication,
     present_publications,
     present_sets,
     present_signature,
+    publication_for_outsiders,
 )
 from app.domains.uploads.service import MAX_UPLOAD_BYTES
 from app.mcp.context import current_mcp_context
@@ -82,17 +91,50 @@ async def _download(url: str, filename: str | None) -> UploadFile:
     return file
 
 
+_WAITS_FOR_APPROVAL = (
+    "Es un borrador, no se publicó: YouTube pide que una persona apruebe cada video. "
+    "Un administrador de la cuenta lo revisa y lo programa en AloStudio → Calendario."
+)
+
+
+def _needs_a_person(networks: Iterable[str]) -> bool:
+    """Whether an outside assistant can't act on one of these networks. The
+    panel's Agent already had the person confirm."""
+    return current_mcp_context().auth_kind != "panel" and any(
+        closed_to_outsiders(network) for network in networks
+    )
+
+
+async def _targets(publication_id: int) -> list[PublicationTarget]:
+    session = current_mcp_context().session
+    return (await svc.targets_by_publication(session, publication_ids=[publication_id]))[
+        publication_id
+    ]
+
+
+async def _present(publication: Publication) -> dict[str, Any]:
+    session = current_mcp_context().session
+    shown = publication_for_outsiders(await present_one_publication(session, publication))
+    if publication.state == PUBLICATION_STATE_DRAFT and _needs_a_person(
+        t["channel"]["network"] for t in shown["targets"]
+    ):
+        shown["note"] = _WAITS_FOR_APPROVAL
+    return shown
+
+
 def register(mcp: FastMCP) -> None:
     @mcp.tool(name="list_publication_channels")
     @requires("read")
     async def list_publication_channels() -> dict[str, Any]:
         """Social channels of the current account that can publish posts
         (use their id as channel_ids in create_publication). A channel with
-        status "reconnect" has to be connected again before it can publish."""
+        status "reconnect" has to be connected again before it can publish.
+        A YouTube channel comes without its name: what YouTube returns
+        (channel, links, errors, figures) is not for assistants, in any tool."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         channels = await svc.list_channels(ctx.session, account_id=ctx.account.id)
-        return {"channels": [present_channel(channel) for channel in channels]}
+        return {"channels": [channel_for_outsiders(present_channel(c)) for c in channels]}
 
     @mcp.tool(name="list_media")
     @requires("read")
@@ -132,7 +174,8 @@ def register(mcp: FastMCP) -> None:
             )
         except ChatwootHTTPException as exc:
             raise _as_value_error(exc) from exc
-        return {"publications": await present_publications(ctx.session, rows)}
+        shown = await present_publications(ctx.session, rows)
+        return {"publications": [publication_for_outsiders(p) for p in shown]}
 
     @mcp.tool(name="create_publication")
     @requires("write", panel_admin=True)
@@ -151,12 +194,21 @@ def register(mcp: FastMCP) -> None:
         channel's options, e.g. ``{"12": {"post_type": "reels"}}``. Without
         ``scheduled_for`` the post goes out on the next scheduler run
         (within about 5 minutes).
+
+        YouTube takes one video; ``content`` is its description and its options
+        are ``title`` (required), ``privacy_status`` ("public", "unlisted" or
+        "private", the default), ``tags`` and ``made_for_kids``. From an outside
+        assistant, a post with a YouTube channel stays a draft (state "draft"),
+        whatever its date, until an account administrator reviews and schedules
+        it in AloStudio → Calendario; create the other networks' post apart if
+        it shouldn't wait.
         """
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         await ensure_plan_allows_publishing_channels(
             ctx.session, account_id=ctx.account.id, channel_ids=channel_ids
         )
+        channels = await svc.channels_by_id(ctx.session, channel_ids=channel_ids)
         per_channel = settings or {}
         try:
             publication = await svc.create_publication(
@@ -169,6 +221,7 @@ def register(mcp: FastMCP) -> None:
                     "scheduled_for": _parse_datetime(
                         scheduled_for, "scheduled_for"
                     ),
+                    "draft": _needs_a_person(c.network for c in channels.values()),
                     "targets": [
                         {
                             "channel_id": channel_id,
@@ -180,7 +233,7 @@ def register(mcp: FastMCP) -> None:
             )
         except ChatwootHTTPException as exc:
             raise _as_value_error(exc) from exc
-        return await present_one_publication(ctx.session, publication)
+        return await _present(publication)
 
     @mcp.tool(name="get_publishing_analytics")
     @requires("read")
@@ -191,7 +244,8 @@ def register(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """Results of published posts in a period (default: last 30 days):
         totals, per-channel figures and follower growth, and the best posts.
-        Post figures are refreshed hourly, channel figures daily."""
+        Post figures are refreshed hourly, channel figures daily. YouTube is
+        left out: its figures are only in AloStudio → Estadísticas."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         until = _parse_datetime(to, "to") or datetime.now(UTC)
@@ -207,6 +261,7 @@ def register(mcp: FastMCP) -> None:
                 starts_from=since,
                 starts_to=until,
                 channel_id=channel_id,
+                for_outsiders=True,
             )
         except ChatwootHTTPException as exc:
             raise _as_value_error(exc) from exc
@@ -231,9 +286,7 @@ def register(mcp: FastMCP) -> None:
     async def show_publication(publication_id: int) -> dict[str, Any]:
         """One publication with each channel's state, result, link and
         error (if it failed)."""
-        ctx = current_mcp_context()
-        publication = await _publication(publication_id)
-        return await present_one_publication(ctx.session, publication)
+        return await _present(await _publication(publication_id))
 
     @mcp.tool(name="update_publication")
     @requires("write", panel_admin=True)
@@ -246,7 +299,9 @@ def register(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """Change a draft or scheduled publication: text, media (same shape
         as create_publication), date (ISO 8601) or channels. Fields left out
-        stay as they are. A date in the past sends it now."""
+        stay as they are. A date in the past sends it now. With a YouTube
+        channel, an outside assistant's change makes it a draft again, for an
+        account administrator to approve."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         publication = await _publication(publication_id, for_update=True)
@@ -270,26 +325,39 @@ def register(mcp: FastMCP) -> None:
             payload["targets"] = [{"channel_id": cid} for cid in channel_ids]
         if not payload:
             raise ValueError("nothing to update")
+        if channel_ids is not None:
+            channels = await svc.channels_by_id(ctx.session, channel_ids=channel_ids)
+            networks = [c.network for c in channels.values()]
+        else:
+            networks = [t.network for t in await _targets(publication_id)]
+        if _needs_a_person(networks):
+            payload["draft"] = True
         updated = await svc.update_publication(
             ctx.session, publication=publication, payload=payload
         )
         await svc.publish_now_if_due(ctx.session, updated)
-        return await present_one_publication(ctx.session, updated)
+        return await _present(updated)
 
     @mcp.tool(name="retry_publication")
     @requires("write", panel_admin=True)
     async def retry_publication(publication_id: int) -> dict[str, Any]:
         """Send again the channels that failed in a publication (the ones
-        already published stay). It goes out right away."""
+        already published stay). It goes out right away. A video that failed on
+        YouTube is sent again by a person, in AloStudio → Calendario."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         publication = await _publication(publication_id, for_update=True)
         await ensure_plan_allows_publication(
             ctx.session, account_id=ctx.account.id, publication=publication
         )
+        failed = [t for t in await _targets(publication_id) if t.state == TARGET_STATE_FAILED]
+        if _needs_a_person(t.network for t in failed):
+            raise ValueError(
+                "Un video de YouTube lo vuelve a enviar una persona, en AloStudio → Calendario."
+            )
         updated = await svc.retry_publication(ctx.session, publication=publication)
         await svc.publish_now_if_due(ctx.session, updated)
-        return await present_one_publication(ctx.session, updated)
+        return await _present(updated)
 
     @mcp.tool(name="upload_media")
     @requires("write")
@@ -316,8 +384,10 @@ def register(mcp: FastMCP) -> None:
         to save the networks' quota)."""
         ctx = current_mcp_context()
         publication = await _publication(publication_id)
-        await analytics.refresh_publication_metrics(ctx.session, publication=publication)
-        return await present_one_publication(ctx.session, publication)
+        await analytics.refresh_publication_metrics(
+            ctx.session, publication=publication, for_outsiders=True
+        )
+        return await _present(publication)
 
     @mcp.tool(name="list_publishing_networks")
     @requires("read")
@@ -350,7 +420,8 @@ def register(mcp: FastMCP) -> None:
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         rows = await presets.list_sets(ctx.session, account_id=ctx.account.id)
-        return {"sets": await present_sets(ctx.session, rows)}
+        shown = await present_sets(ctx.session, rows)
+        return {"sets": [publication_for_outsiders(s) for s in shown]}
 
     @mcp.tool(name="cancel_publication")
     @requires("write", panel_admin=True)

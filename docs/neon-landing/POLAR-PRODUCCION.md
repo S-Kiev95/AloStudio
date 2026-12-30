@@ -1,6 +1,6 @@
 # Pasar Polar a producción (F2 y F19)
 
-Guía paso a paso para que el dueño pase el cobro de AloStudio multitenant de **Polar sandbox** a **Polar producción**, con los planes Basic, Pro, Max, los topes de IA y Base de conocimiento (F19), los créditos de IA y el producto de usuario extra.
+Guía paso a paso para que el dueño pase el cobro de AloStudio multitenant de **Polar sandbox** a **Polar producción**, con los planes Basic, Pro, Max, los topes de IA y Base de conocimiento (F19), los créditos de IA y los usuarios extra.
 
 > **Importante:** AloStudio lee los planes y sus topes directamente desde los productos activos de tu organización de Polar (en particular su `metadata`). Los IDs de sandbox no existen en producción: al crear los productos nuevos en producción, todos los IDs cambian.
 
@@ -13,6 +13,7 @@ Guía paso a paso para que el dueño pase el cobro de AloStudio multitenant de *
 3. En **Settings → Subscriptions** de la organización de producción:
    - Activá **Prevent trial abuse** (evita que una misma persona/tarjeta repita los 30 días gratis abriendo cuentas nuevas).
    - Dejá **desactivado** *Allow multiple subscriptions* (una suscripción activa por cuenta).
+   - En el portal del cliente, dejá **desactivado** *Allow unit changes*: la cantidad de usuarios la lleva AloStudio.
 4. En **Settings → Developers → Organization Access Tokens**, creá un token nuevo (ej. `alostudio-prod`) con permisos sobre:
    - `products:read`, `products:write`
    - `checkouts:read`, `checkouts:write`
@@ -28,13 +29,14 @@ Guía paso a paso para que el dueño pase el cobro de AloStudio multitenant de *
 
 El script [`ops/polar/sync_polar_products.py`](../../ops/polar/sync_polar_products.py) toma los precios y metadatos de la fuente única [`app/domains/billing/catalog.py`](../../app/domains/billing/catalog.py) y asegura que Polar tenga exactamente las claves que lee `app/domains/billing/service.py`:
 
+Cada plan lleva dos precios: el fijo de la tabla y uno por usuario (`unit_based`), gratis hasta los 5 incluidos y USD 10/mes por cada uno más. El importe sale de `EXTRA_USER_PRICE_USD_CENTS`, en el mismo catálogo.
+
 | Producto | Precio | Prueba gratis | Metadata clave que carga el script |
 |---|---|---|---|
 | **Basic** | USD 30/mes | 30 días | `kind=plan`, `plan=basic`, `channels=meta`, `whatsapp_calls=false`, `forecasts=false`, `writing_assist=false`, `usage_cap_usd_cents=200`, `included_users=5`, `knowledge_documents=50`, `knowledge_mb=200`, `knowledge_minutes=60` |
 | **Pro** | USD 60/mes | 30 días | `kind=plan`, `plan=pro`, `channels=all`, `whatsapp_calls=false`, `forecasts=true`, `writing_assist=false`, `usage_cap_usd_cents=600`, `included_users=5`, `knowledge_documents=300`, `knowledge_mb=1024`, `knowledge_minutes=300` |
 | **Max** | USD 120/mes | Sin prueba | `kind=plan`, `plan=max`, `channels=all`, `whatsapp_calls=true`, `forecasts=true`, `writing_assist=true`, `usage_cap_usd_cents=1500`, `included_users=5`, `knowledge_documents=1000`, `knowledge_mb=3072`, `knowledge_minutes=600` |
 | **Créditos de IA** | Monto libre desde USD 5 (sugerido USD 20, pago único) | — | `kind=ai_credits` |
-| **Usuario extra** | Por unidad / mes (`unit_based`) | — | `kind=extra_user`, `included_users_base=5` (solo se crea si pasás `--extra-user-price-usd`) |
 
 ### Paso 2.1 — Simular sin tocar nada (`--dry-run`)
 
@@ -52,8 +54,6 @@ POLAR_ACCESS_TOKEN="polar_oat_TU_TOKEN_DE_PRODUCCION" \
   uv run python ops/polar/sync_polar_products.py --server production --dry-run
 ```
 
-Si ya definiste el precio del usuario extra (por ejemplo USD 4/mes), agregá `--extra-user-price-usd 4`. Si todavía no está definido, el script crea/actualiza Basic, Pro, Max y Créditos de IA y salta `Usuario extra` avisándote cómo correrlo después.
-
 ### Paso 2.2 — Aplicar en producción
 
 Cuando el `--dry-run` se vea exacto, sacá la bandera `--dry-run`:
@@ -64,10 +64,6 @@ POLAR_ACCESS_TOKEN="polar_oat_TU_TOKEN_DE_PRODUCCION" \
 ```
 
 El script es **idempotente**: si lo corrés de nuevo no duplica productos ni archiva precios existentes que coincidan; solo aplica `PATCH` si cambió algún metadato, texto o precio. Al terminar imprime el `product_id` y los `price_ids` de cada producto (usá `--json` si querés guardarlos en un archivo fuera del repo).
-
-> **Recordatorio cuando definas el precio del usuario extra:**
-> 1. Actualizá `EXTRA_USER_PRICE_USD_CENTS` en `app/domains/billing/catalog.py` (o definí la variable de entorno `ALOSTUDIO_EXTRA_USER_PRICE_USD_CENTS` en el servidor).
-> 2. Volvé a correr el script con `--extra-user-price-usd <monto>` para crear/actualizar el producto `Usuario extra` en Polar producción.
 
 ---
 
@@ -100,7 +96,7 @@ Ingresá a tu instalación multitenant de AloStudio con tu usuario **superadmini
 5. Verificá que el servidor tenga `MULTITENANT=true` en el entorno del backend (es una variable de despliegue, no se edita desde el panel).
 
 > **¿Hace falta cargar los `product_id` a mano en AloStudio?**
-> No para los planes ni para los créditos: AloStudio consulta `GET /v1/products/` de tu organización de Polar en producción, filtra los productos no-plan (`kind: extra_user`, `kind: ai_credits`) y reconoce los créditos por `metadata.kind == "ai_credits"`. Guardá igual los IDs impresos por el script en tu documentación interna operativa para auditoría y soporte.
+> No para los planes ni para los créditos: AloStudio consulta `GET /v1/products/` de tu organización de Polar en producción, filtra los productos no-plan (`kind: ai_credits`) y reconoce los créditos por `metadata.kind == "ai_credits"`. Guardá igual los IDs impresos por el script en tu documentación interna operativa para auditoría y soporte.
 
 ---
 
@@ -109,7 +105,7 @@ Ingresá a tu instalación multitenant de AloStudio con tu usuario **superadmini
 Antes de abrir el registro público a clientes, hacé una prueba real punta a punta con una cuenta de prueba en producción:
 
 1. Creá una cuenta nueva desde `/registro`, confirmá el correo e iniciá sesión.
-2. Verificá que aparezca la pantalla **Elegí un plan** mostrando **Basic (USD 30/mes, 30 días gratis)**, **Pro (USD 60/mes, 30 días gratis)** y **Max (USD 120/mes, sin prueba)** — y que **no** aparezca `Usuario extra` ni `Créditos de IA` como plan.
+2. Verificá que aparezca la pantalla **Elegí un plan** mostrando **Basic (USD 30/mes, 30 días gratis)**, **Pro (USD 60/mes, 30 días gratis)** y **Max (USD 120/mes, sin prueba)** — y que **no** aparezca `Créditos de IA` como plan.
 3. **Prueba de suscripción con prueba gratis (USD 0 hoy):**
    - Elegí **Basic** y completá el checkout de Polar con tu tarjeta real (cobra USD 0 hoy por los 30 días de prueba).
    - Al volver a `/accounts/<id>/settings/billing?checkout_id=...`, confirmá en pocos segundos que la cuenta pasa a **En prueba gratis**, se abre el panel y aparece la barra de consumo de IA de 2.000 créditos (los de la prueba gratis).

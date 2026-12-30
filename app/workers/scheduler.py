@@ -727,6 +727,7 @@ class WorkerSettings:
         from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
         from app.workers.data_export import export_account_task
         from app.workers.email_poll import fetch_imap_inboxes_task
+        from app.workers.extra_users import lower_extra_users_task
         from app.workers.flows import run_due_flows_task
         from app.workers.forecasts import (
             FORECASTS_JOB_TIMEOUT_SECONDS,
@@ -856,6 +857,9 @@ class WorkerSettings:
             # The Agent's Gmail connections (F24), once a day, early UTC: who
             # took the access away in Google, and what to forget for it.
             cron(check_gmail_links_task, hour={6}, minute={33}, timeout=300),
+            # The people each paid plan is charged for (F2), once a day: who
+            # left while Polar couldn't be told.
+            cron(lower_extra_users_task, hour={6}, minute={43}, timeout=300),
         ]
 
 

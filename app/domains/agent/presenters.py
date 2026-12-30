@@ -242,6 +242,7 @@ async def _present_pending(
         }
     scheduled_for = _parse_datetime(arguments.get("scheduled_for"))
     content = arguments.get("content")
+    settings = arguments.get("settings") or {}
     return {
         "id": row.tool_call_id,
         "tool": "create_publication",
@@ -256,7 +257,12 @@ async def _present_pending(
             "id": None,
             "content": content if isinstance(content, str) else None,
             "scheduled_for": _iso(scheduled_for.astimezone(UTC)) if scheduled_for else None,
-            "channels": await _channels(session, ctx, arguments.get("channel_ids")),
+            # With its options: a video's title and who can see it are part of
+            # what the person approves.
+            "channels": [
+                {**channel, "settings": settings.get(str(channel["id"])) or {}}
+                for channel in await _channels(session, ctx, arguments.get("channel_ids"))
+            ],
             "media": await _media(session, ctx, arguments.get("media")),
         },
     }

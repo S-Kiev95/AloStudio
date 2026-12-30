@@ -12,6 +12,10 @@ export const settingsAgents: Strings<typeof es> = {
   },
   inviteNote: "パスワードを設定するためのリンクがメールで届きます。",
   sendInvite: "招待を送信",
+  extraUserTitle: "ご利用のプランにはユーザー{included}人分が含まれています",
+  extraUserConfirm:
+    "この招待で{people}人になります。追加は{extra}人、月額 {total} です。次回の請求書に、今月分の日割りがあればあわせて加算されます。",
+  extraUserAccept: "同意して招待",
   loadFailed: "オペレーターを読み込めませんでした。",
   empty: "このアカウントにはまだオペレーターがいません。",
   roleFailed: "役割を変更できませんでした。",

@@ -239,7 +239,7 @@ async def _build_targets(
         if before is None:
             if channel.status != CHANNEL_STATUS_ACTIVE:
                 raise _unprocessable(
-                    f"Hay que volver a conectar el canal {channel.name} antes de publicar en él"
+                    f"Hay que volver a conectar el canal {_name_in_errors(channel)} antes de publicar en él"
                 )
             if not await plan_allows_network(session, account_id, channel.network):
                 raise plan_upgrade_required()
@@ -260,6 +260,14 @@ async def _build_targets(
     return targets, channels
 
 
+def _name_in_errors(channel: PublishingChannel) -> str | None:
+    """Errors reach assistants too (``closed_to_outsiders``)."""
+    adapter = adapter_for_network(channel.network)
+    if adapter is not None and adapter.closed_to_outsiders:
+        return adapter.label
+    return channel.name
+
+
 def _validate_targets(
     publication: Publication,
     targets: list[PublicationTarget],
@@ -271,7 +279,7 @@ def _validate_targets(
         if adapter is None:
             continue
         channel = channels.get(target.channel_id)
-        name = (channel.name if channel else None) or target.network
+        name = (_name_in_errors(channel) if channel else None) or target.network
         errors.extend(
             f"{name}: {problem}"
             for problem in adapter.validate(publication, target)
