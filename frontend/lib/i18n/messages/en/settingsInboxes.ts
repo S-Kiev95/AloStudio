@@ -29,7 +29,7 @@ export const settingsInboxes: Strings<typeof es> = {
     sdkFailed: "Meta's SDK could not be loaded.",
     connectFailed: "WhatsApp could not be connected.",
     cancelled: "You canceled the connection.",
-    unfinished: "One step is missing: open Meta's window again and, on the last screen, tap “Finish” instead of closing it.",
+    unfinished: "There's one step left: open Meta's window again and, on the last screen, tap “Finish” instead of closing it.",
     noNumber: "Meta didn't send the number's details. Open its window again, choose the number and tap “Finish” on the last screen.",
     metaFailed: "The connection with Meta could not be completed.",
     supportData: "Details for Meta's support",

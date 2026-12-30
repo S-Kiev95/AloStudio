@@ -30,7 +30,18 @@ vi.mock("next/navigation", () => ({
 }));
 
 const ENDPOINT = "*/api/v1/accounts/1/whatsapp/embedded_signup";
-const server = setupServer();
+// Every test starts with the installation ready to connect.
+const server = setupServer(
+  http.get(ENDPOINT, () =>
+    HttpResponse.json({
+      ready: true,
+      missing: [],
+      app_id: "111",
+      config_id: "cfg-1",
+      graph_api_version: "v23.0",
+    }),
+  ),
+);
 
 beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
 beforeEach(() => {
@@ -81,15 +92,6 @@ async function clickConnect() {
 async function openMetaWindow() {
   const posted: unknown[] = [];
   server.use(
-    http.get(ENDPOINT, () =>
-      HttpResponse.json({
-        ready: true,
-        missing: [],
-        app_id: "111",
-        config_id: "cfg-1",
-        graph_api_version: "v23.0",
-      }),
-    ),
     http.post(ENDPOINT, async ({ request }) => {
       posted.push(await request.json());
       return HttpResponse.json({ created: true, inbox: { id: 44 } });
