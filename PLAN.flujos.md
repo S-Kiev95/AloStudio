@@ -5,9 +5,11 @@ Pedido del dueño (2026-12-28): mirar
 ManyChat, compararlo con AloStudio y planear lo que sirva. Le interesaron las
 automatizaciones y la pantalla donde se arman.
 
-**Estado (2026-12-29): la etapa 1, el motor, está programada y probada en
-local.** Falta correr un flujo entero en staging. Lo que quedó distinto del plan
-está al final de la sección 8. Las etapas 0 y 2 no empezaron.
+**Estado (2026-12-30): la etapa 1, el motor, está en staging desde el
+2026-12-29.** La primera prueba con WhatsApp de verdad encontró una falla, ya
+corregida; falta repetirla. Lo que quedó distinto del plan y lo que corrigió esa
+prueba está en la sección 8, al final de la etapa 1. Las etapas 0 y 2 no
+empezaron.
 
 ## 1. En pocas palabras
 
@@ -155,11 +157,14 @@ seguidores. En los 7 idiomas.
    últimas 24 horas. Con un comentario se sabe de quién es recién cuando salió el
    privado: ese primer mensaje sale igual, y ahí el flujo se corta.
 2. **Mientras el flujo espera un toque, la IA no contesta.** Si el cliente toca
-   un botón, sigue el flujo. Si escribe otra cosa, el flujo termina y ese
-   mensaje lo contesta la IA, o el equipo si no hay IA.
-3. **Un flujo a la vez por conversación.** Un botón tocado dos veces seguidas
-   cuenta una; pasado un minuto vuelve a servir, así el menú se puede usar otra
-   vez.
+   un botón, sigue el flujo. Si escribe otra cosa, esa pregunta queda cerrada y
+   el mensaje lo contesta la IA, o el equipo si no hay IA. El flujo termina ahí,
+   salvo que tenga una espera corriendo.
+3. **Un flujo a la vez por conversación.** Dentro de él, cada botón que toquen
+   tiene su respuesta, en orden, aunque los toquen seguidos. Una espera sigue
+   corriendo aunque toquen otro botón, salvo que diga que se corta si el cliente
+   escribe: tocar también cuenta. Un botón tocado dos veces seguidas cuenta una;
+   pasado un minuto vuelve a servir, así el menú se puede usar otra vez.
 4. **Una palabra clave arranca un solo flujo por bandeja.** Al publicar se
    avisa si otro ya la usa.
 5. **Las reglas de hoy siguen igual.** Si un flujo toma un comentario, la regla
@@ -196,7 +201,7 @@ Tablas, todas con `account_id`:
 |---|---|
 | `flows` | Nombre, bandeja, estado y el borrador (JSON) |
 | `flow_versions` | Cada versión publicada, que no se toca más: quien va por la mitad termina con la suya |
-| `flow_runs` | Una persona en un flujo: en qué bloque está, qué espera y hasta cuándo |
+| `flow_runs` | Una persona en un flujo: qué le queda por hacer (`pending`), qué espera y hasta cuándo |
 | `flow_steps` | Cada bloque que corrió: mensaje, botón tocado, clic. De acá salen las cifras |
 | `instagram_comment_sends` | La cola: cada respuesta a un comentario, cuántas veces se intentó y cuándo le toca |
 
@@ -206,7 +211,7 @@ Dónde se engancha, con cambios chicos:
 |---|---|---|
 | `conversations/listeners.py` | Al lado de «BAJA»: si el flujo contestó, la IA no corre | compartido |
 | `whatsapp/incoming_cloud.py` | Leer el toque de un botón de flujo, junto al de las encuestas | A |
-| `ai_agent/service.py` | `answer_last`: cuando un flujo termina y el cliente escribió último, contesta la IA | A |
+| `core/after_commit.py` | Si se corta quien esperaba un envío, el envío termina igual | compartido |
 | `contacts/service.py` | Al unir dos contactos, sus flujos van con el que queda | compartido |
 | `instagram/incoming.py` | Reconocer esos botones como nuestros | B |
 | `instagram/webhook_changes.py` | Antes de la regla de la publicación | B |
@@ -273,6 +278,21 @@ y en una cuenta de Instagram de prueba.
 - **«La próxima publicación» se averigua con el primer comentario,** porque
   Instagram no avisa cuando se publica. Es la primera que salió después de
   publicar el flujo, aunque haya otras más nuevas.
+
+**Lo que corrigió la primera prueba en staging (2026-12-30):**
+
+- **Ningún toque sin respuesta.** El recorrido tenía un solo lugar para «lo que
+  sigue», y cada toque borraba el anterior: de tres botones tocados en cinco
+  segundos, uno quedó sin contestar. Tampoco sobrevivía una espera si tocaban
+  otro botón, y en el ejemplo de arriba el «¿Pudiste verlo?» no salía si después
+  de «Precios» tocaban «Horarios». Ahora lleva una lista y la cumple en orden.
+- **Lo que el cliente escribe responde al último mensaje.** Si entre la pregunta
+  y su respuesta salió otro mensaje del flujo, escribir el nombre de una opción
+  ya no la elige: lo contesta la IA. Tocar el botón sí sirve.
+- **Un camino que termina sin decir nada lo contesta la IA,** aunque en el medio
+  haya salido la respuesta de otro botón.
+- **Actualizar el servidor a mitad de un flujo** no pierde el mensaje que estaba
+  saliendo, y lo que sigue sale apenas vuelve. Antes esperaba hasta 5 minutos.
 
 **Etapa 2. El lienzo (grande).** Lista, lienzo, formularios, vista previa,
 avisos, publicar, pausar, duplicar y borrar, las cinco plantillas y los 7

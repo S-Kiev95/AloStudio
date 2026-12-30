@@ -4170,9 +4170,9 @@ etapas y lo que se decidió están en `PLAN.flujos.md`.
 
 **Etapa 1, el motor: en develop y staging desde el 2026-12-29** (merge `70333554`,
 migración `a4c7e0b2d5f8`, respaldo previo
-`~/backups/alostudio-antes-flujos-20261229-1747.dump`). No está en main ni en CTC.
-No tiene pantalla: un flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo
-administradores).
+`~/backups/alostudio-antes-flujos-20261229-1747.dump`), y en main desde el
+2026-12-30. No está en CTC. No tiene pantalla: un flujo se crea por la API
+(`/api/v1/accounts/{id}/flows`, solo administradores).
 
 - **Qué hace:** un mensaje con una palabra, el primero de alguien, cualquiera, o
   un comentario de Instagram arranca un flujo. El flujo manda mensajes con
@@ -4189,27 +4189,35 @@ administradores).
   cuenta.
 - **En la bandeja,** cada mensaje de un flujo dice «Flujo: nombre».
 - **Tablas:** `flows`, `flow_versions`, `flow_runs`, `flow_steps` e
-  `instagram_comment_sends`, migración `a4c7e0b2d5f8`.
-- **Cambios en código del agente A:** `ai_agent/service.py` (`answer_last`: al
-  terminar un flujo contesta la IA si el cliente escribió último),
-  `whatsapp/incoming_cloud.py` (lee el toque de un botón de flujo) y
-  `data_export/contents.py`.
+  `instagram_comment_sends`, migraciones `a4c7e0b2d5f8` y `b5d8f1c3e6a9`.
+- **Cambios en código del agente A:** `whatsapp/incoming_cloud.py` (lee el toque
+  de un botón de flujo) y `data_export/contents.py`.
 - **En código compartido:** `conversations/listeners.py` (el flujo va antes que
   la IA), `conversations/service.py` (manda los botones por WhatsApp),
   `contacts/service.py` (al unir contactos), `automation/actions.py`
   (`can_be_assigned`) y `workers/scheduler.py`: dos tareas nuevas por minuto, y
   `send_comment_autoreply_task` ya no existe, la reemplaza
-  `send_comment_answer_task`.
+  `send_comment_answer_task`. Y `core/after_commit.py`: si se corta quien
+  esperaba un envío (una actualización del servidor), el envío termina igual.
 - **`NOTICE`,** nuevo: los avisos de licencia de los proyectos de donde se portó
   código.
-- **Probado en local:** las 3.615 pruebas del servidor (114 son de los flujos) y
-  las 241 del panel que toca el cambio. **Con Meta real, todavía nada.**
+- **Probado en local:** las 3.747 pruebas del servidor (125 son de los flujos) y
+  las 241 del panel que toca el cambio.
+- **Primera prueba con WhatsApp de verdad (staging, 2026-12-30):** el dueño le
+  escribió «flujo» a TestWhatsapp desde su celular y tocó los tres botones en
+  cinco segundos. Anduvieron el saludo, la lista y la nota interna. «Una espera»
+  quedó sin respuesta, porque el toque siguiente le borró el lugar.
+  **Corregido** (migración `b5d8f1c3e6a9`): cada botón tocado tiene su respuesta,
+  en orden, y una espera no se pierde si tocan otro. En una simulación con toques
+  al azar, el motor viejo perdió 38 mensajes en 81 toques y el nuevo ninguno en
+  329, tampoco con el servidor cortándose en el medio (39 veces). Detalle en
+  `PLAN.flujos.md`, etapa 1.
 
 **Falta:**
 
-- Correr un flujo entero en staging. En TestWhatsapp está activo «Prueba de
-  flujos»: arranca con la palabra «flujo» y pasa por botones, lista, horario,
-  etiqueta, nota interna y una espera de un minuto. El paso a la IA no se prueba
+- **Terminar esa prueba en staging,** con la corrección puesta: la espera de un
+  minuto, la etiqueta y el horario. «Prueba de flujos» sigue activo en
+  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba
   ahí, porque esa bandeja no tiene un agente encendido. Después, en una cuenta de
   Instagram de prueba.
 - **Etapa 0, la prueba con Meta** (con el OK del dueño y dos cuentas de Instagram
@@ -4221,8 +4229,8 @@ administradores).
 ## Pendientes sueltos (no son de una fase)
 
 - **Avisos de licencia (`NOTICE`):** en develop y staging desde el 2026-12-29,
-  con los de Chatwoot, Krayin y fewchat, de donde se portó código. A `main` y a
-  CTC llega con la próxima actualización.
+  con los de Chatwoot, Krayin y fewchat, de donde se portó código. En main desde
+  el 2026-12-30; a CTC llega con la próxima actualización.
 - **Las pruebas corren solas en GitHub (2026-12-28,
   `.github/workflows/pruebas.yml`):** con cada subida a develop o a
   `release/ctc-completo` que cambie algo más que documentos, y en cada pull
