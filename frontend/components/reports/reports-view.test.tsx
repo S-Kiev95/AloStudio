@@ -54,6 +54,13 @@ const server = setupServer(
       { value: 14, timestamp: 1_700_086_400 },
     ]),
   ),
+  // These two cards ask on their own; one that fails adds its «Reintentar».
+  http.get("*/closing_notes/report", () =>
+    HttpResponse.json({ days: 30, total: 0, categories: [] }),
+  ),
+  http.get("*/lifecycle/report", () =>
+    HttpResponse.json({ days: 30, enabled: false, stages: [] }),
+  ),
   // Breakdown section (default scope = agent) + agent-name lookup.
   http.get("*/agents", () =>
     HttpResponse.json([{ id: 2, name: "Demo Admin" }]),
