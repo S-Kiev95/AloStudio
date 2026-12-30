@@ -96,7 +96,7 @@ export const flows = {
   start: {
     on: "Arranca cuando",
     keyword: "Escriben una palabra",
-    keywordHint: "Alcanza con que el mensaje la tenga. Las mayúsculas y los tildes no importan.",
+    keywordHint: "Alcanza con que el mensaje la tenga. Las mayúsculas y las tildes no importan.",
     first_message: "Escriben por primera vez",
     first_messageHint: "El primer mensaje de cada persona en este canal.",
     any_message: "Llega cualquier mensaje",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { FlowBlock, FlowGraph, FlowLimits, FlowMessage } from "@/lib/api/flows";
+import type { FlowBlock, FlowGraph, FlowMessage } from "@/lib/api/flows";
 
 import {
   type History,
@@ -21,37 +21,7 @@ import {
   textRoom,
   tidy,
 } from "./graph";
-
-const place = { x: 0, y: 0 };
-
-function message(id: string, data: Partial<FlowMessage> = {}, at = place): FlowBlock {
-  return {
-    id,
-    kind: "message",
-    ...at,
-    data: { text: id, image: "", buttons: [], options: [], ...data },
-  };
-}
-
-const start: FlowBlock = {
-  id: "start",
-  kind: "start",
-  ...place,
-  data: { on: "keyword", words: ["hola"], post: "", public_replies: [] },
-};
-
-/** `lines`: "from.port>to". */
-function graph(nodes: FlowBlock[], ...lines: string[]): FlowGraph {
-  return {
-    nodes: [start, ...nodes],
-    edges: lines.map((line) => {
-      const [, from, port, to] = line.match(/^(\w+)\.(\w+)>(\w+)$/) ?? [];
-      return { from: from!, port: port!, to: to! };
-    }),
-    notice: false,
-    locale: "es",
-  };
-}
+import { graph, LIMITS, message } from "./test-flow";
 
 const lines = (g: FlowGraph) => g.edges.map((e) => `${e.from}.${e.port}>${e.to}`).sort();
 const buttons = (...ids: string[]) => ids.map((id) => ({ id, title: id }));
@@ -81,7 +51,13 @@ describe("los botones y sus salidas", () => {
   });
 
   it("pasar a la IA no tiene salida", () => {
-    const action: FlowBlock = { id: "a", kind: "action", ...place, data: { do: "add_label", value: "" } };
+    const action: FlowBlock = {
+      id: "a",
+      kind: "action",
+      x: 0,
+      y: 0,
+      data: { do: "add_label", value: "" },
+    };
     const g = graph([action, message("z")], "a.next>z");
     expect(lines(setData(g, action, { do: "hand_to_ai", value: "" }))).toEqual([]);
   });
@@ -212,28 +188,23 @@ describe("deshacer", () => {
 });
 
 describe("el largo del texto", () => {
-  const limits: FlowLimits = {
-    text: 1000,
-    text_with_image: 900,
-    text_with_options: 800,
-    text_with_buttons: 640,
-    notice_room: 40,
-    wait: 1380,
-  };
-  const says = (data: Partial<FlowMessage>) =>
-    (message("m", data) as Extract<FlowBlock, { kind: "message" }>).data;
+  const { whatsapp, instagram } = LIMITS;
+  const says = (data: Partial<FlowMessage>) => message("m", data).data;
 
   it("depende de lo que va con él y del aviso", () => {
-    expect(textRoom(says({ text: " hola " }), "whatsapp", limits, false)).toEqual({ used: 4, max: 1000 });
-    expect(textRoom(says({ image: "x" }), "whatsapp", limits, true)?.max).toBe(860);
-    expect(textRoom(says({ options: buttons("a") }), "whatsapp", limits, false)?.max).toBe(800);
-    expect(textRoom(says({ text: "x" }), null, limits, false)).toBeNull();
+    expect(textRoom(says({ text: " hola " }), "whatsapp", whatsapp, false)).toEqual({
+      used: 4,
+      max: 4096,
+    });
+    expect(textRoom(says({ image: "x" }), "whatsapp", whatsapp, true)?.max).toBe(984);
+    expect(textRoom(says({ options: buttons("a") }), "instagram", instagram, false)?.max).toBe(1000);
+    expect(textRoom(says({ text: "x" }), null, whatsapp, false)).toBeNull();
   });
 
   it("Instagram cuenta bytes, salvo con botones", () => {
-    expect(textRoom(says({ text: "añ😀" }), "instagram", limits, false)?.used).toBe(7);
+    expect(textRoom(says({ text: "añ😀" }), "instagram", instagram, false)?.used).toBe(7);
     expect(
-      textRoom(says({ text: "añ😀", buttons: buttons("a") }), "instagram", limits, false),
+      textRoom(says({ text: "añ😀", buttons: buttons("a") }), "instagram", instagram, false),
     ).toEqual({ used: 3, max: 640 });
   });
 });
