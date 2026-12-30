@@ -4208,9 +4208,12 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
     el idioma ocupa menos; por debajo de 320 se esconde el botón del tema. Los
     textos del menú abierto, que a ese ancho se salían del recuadro, entran.
     Medido en los siete idiomas, de 280 a 390 px.
-  - **Visto, de antes:** por debajo de 347 px de ancho, al cartel «AloStudio» de
-    la portada se le corta la última letra. El resto de la portada y Precios
-    entran bien a 320 px.
+  - **El cartel «AloStudio» de la portada (merge `0e1594cf`):** con letra de
+    72 px necesita 347 px de ancho, y en pantallas más angostas se le cortaba la
+    última letra. Por debajo de 360 px la letra es el 20 % del ancho (64 px en
+    una pantalla de 320); de ahí para arriba no cambia. Siguen el neón, el
+    encendido y las cinco escenas. El dueño lo aprobó viéndolo antes. Con esto,
+    la portada y Precios entran enteras a 320 px.
 - **El desplazamiento de la Bandeja (en develop, staging y CTC desde el
   2026-12-29; merge `96914913`, en CTC `c5ee61fc`):** los mismos dos defectos que
   tenía el chat del Agente.
