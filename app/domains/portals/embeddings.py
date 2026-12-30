@@ -68,6 +68,10 @@ _MAX_TITLE = 500
 
 # Under the embeddings service's per-input limit (20 000).
 _GEMMA_MAX_CHARS = 16_000
+# The local model reads one article at a time (1.4 s in staging, up to 10 s on
+# a small server) and «Reindexar búsqueda» asks for ten at once: in the usual
+# 15 s the last ones were left out.
+_GEMMA_SECONDS = 120.0
 
 
 def _title_and_body(article: Article) -> tuple[str, str]:
@@ -146,6 +150,7 @@ async def reindex_article_gemma(session: AsyncSession, *, article_id: int) -> in
             (body or title)[:_GEMMA_MAX_CHARS],
             task=TASK_DOCUMENT,
             title=title,
+            seconds=_GEMMA_SECONDS,
         )
     except LlmError as exc:
         log.warning(

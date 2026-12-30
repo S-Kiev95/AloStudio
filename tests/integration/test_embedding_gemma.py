@@ -429,8 +429,9 @@ async def test_help_center_indexes_and_searches_with_the_local_model(
 
     by_title = {title: slot for slot, title in ((0, "Nota privada"), (3, "Adjuntar archivos"))}
 
-    async def _embed(text: str, *, task: str, title=None) -> list[float]:
+    async def _embed(text: str, *, task: str, title=None, seconds=None) -> list[float]:
         if task == "document":
+            assert seconds > get_settings().embeddings_service_timeout
             return _gemma(by_title[title])
         assert task == "query"
         return _gemma(3, near=0.2)

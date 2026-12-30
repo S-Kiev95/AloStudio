@@ -127,12 +127,12 @@ async def embed_gemma(
 
 
 async def embed_gemma_one(
-    text: str, *, task: str, title: str | None = None
+    text: str, *, task: str, title: str | None = None, seconds: float | None = None
 ) -> list[float]:
     """Single-text convenience; ``[]`` for blank input."""
     if not text or not text.strip():
         return []
-    return (await embed_gemma([text], task=task, titles=[title]))[0]
+    return (await embed_gemma([text], task=task, titles=[title], seconds=seconds))[0]
 
 
 __all__ = [
