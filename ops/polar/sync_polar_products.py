@@ -4,11 +4,9 @@
 Lee los planes, topes de IA y topes de Base de conocimiento desde la fuente
 única ``app.domains.billing.catalog`` y crea o actualiza de forma idempotente:
 
-  - Planes recurrentes mensuales: Basic, Pro y Max (con metadata de topes F2/F19).
+  - Planes recurrentes mensuales: Basic, Pro y Max (con metadata de topes F2/F19),
+    con su precio fijo y otro por usuario, gratis hasta los incluidos.
   - Producto de pago único «Créditos de IA» (``kind: ai_credits``).
-  - Producto recurrente por unidad «Usuario extra» (``kind: extra_user``), si
-    se pasa el precio por unidad (``--extra-user-price-usd`` o
-    ``ALOSTUDIO_EXTRA_USER_PRICE_USD_CENTS``).
 
 Uso:
   # Ver qué haría sin tocar Polar (incluso sin token):
@@ -17,9 +15,8 @@ Uso:
   # Ver el diff real contra Polar producción sin modificar nada:
   POLAR_ACCESS_TOKEN=polar_oat_... uv run python ops/polar/sync_polar_products.py --dry-run
 
-  # Aplicar en Polar producción (con precio de usuario extra opcional):
-  POLAR_ACCESS_TOKEN=polar_oat_... uv run python ops/polar/sync_polar_products.py \\
-      --server production --extra-user-price-usd 4
+  # Aplicar en Polar producción:
+  POLAR_ACCESS_TOKEN=polar_oat_... uv run python ops/polar/sync_polar_products.py --server production
 """
 
 from __future__ import annotations
@@ -29,7 +26,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -43,15 +40,25 @@ if str(REPO_ROOT) not in sys.path:
 
 from app.domains.billing.catalog import (  # noqa: E402
     AI_CREDITS_PRODUCT,
-    EXTRA_USER_PRODUCT,
+    EXTRA_USER_PRICE_USD_CENTS,
     PLAN_CATALOG,
     PlanSpec,
-    resolve_extra_user_price_cents,
 )
 
 POLAR_API_BASES: dict[str, str] = {
     "production": "https://api.polar.sh/v1",
     "sandbox": "https://sandbox-api.polar.sh/v1",
+}
+
+# Cómo nombra Polar a cada usuario en el pago y en las facturas.
+USER_LABEL: dict[str, dict[str, str]] = {
+    "en": {"=1": "user", "other": "users"},
+    "es": {"=1": "usuario", "other": "usuarios"},
+    "pt": {"=1": "usuário", "other": "usuários"},
+    "fr": {"=1": "utilisateur", "other": "utilisateurs"},
+    "de": {"=1": "Benutzer", "other": "Benutzer"},
+    "ja": {"other": "ユーザー"},
+    "ko": {"other": "사용자"},
 }
 
 
@@ -66,7 +73,7 @@ class DesiredProduct:
     trial_interval: str | None
     trial_interval_count: int | None
     metadata: dict[str, str | int | bool]
-    price: dict[str, Any]
+    prices: tuple[dict[str, Any], ...]
     fallback_name_match: bool = False
 
 
@@ -74,21 +81,11 @@ class DesiredProduct:
 class SyncResult:
     key: str
     name: str
-    action: str  # CREATE | UPDATE | UNCHANGED | SKIPPED
+    action: str  # CREATE | UPDATE | UNCHANGED
     product_id: str | None
     price_ids: tuple[str, ...]
     reason: str = ""
     payload: dict[str, Any] | None = None
-
-
-def parse_usd_to_cents(raw: str) -> int:
-    try:
-        dec = Decimal(raw.strip())
-    except InvalidOperation as exc:
-        raise ValueError(f"Monto USD inválido: {raw!r}") from exc
-    if not dec.is_finite() or dec <= 0:
-        raise ValueError(f"El monto USD debe ser mayor a 0: {raw!r}")
-    return int((dec * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def _plan_to_desired(plan: PlanSpec) -> DesiredProduct:
@@ -102,16 +99,30 @@ def _plan_to_desired(plan: PlanSpec) -> DesiredProduct:
         trial_interval="day" if plan.trial_days else None,
         trial_interval_count=plan.trial_days,
         metadata=plan.to_polar_metadata(),
-        price={
-            "amount_type": "fixed",
-            "price_amount": plan.price_usd_cents,
-            "price_currency": "usd",
-        },
+        prices=(
+            {
+                "amount_type": "fixed",
+                "price_amount": plan.price_usd_cents,
+                "price_currency": "usd",
+            },
+            {
+                "amount_type": "unit_based",
+                "price_currency": "usd",
+                "unit_label": USER_LABEL,
+                "tiers": {
+                    "type": "graduated",
+                    "tiers": [
+                        {"bound": plan.included_users, "unit_amount": 0},
+                        {"bound": None, "unit_amount": EXTRA_USER_PRICE_USD_CENTS},
+                    ],
+                },
+            },
+        ),
         fallback_name_match=True,
     )
 
 
-def build_desired_products(*, extra_user_price_cents: int | None) -> list[DesiredProduct]:
+def build_desired_products() -> list[DesiredProduct]:
     desired = [_plan_to_desired(plan) for plan in PLAN_CATALOG]
     desired.append(
         DesiredProduct(
@@ -124,33 +135,16 @@ def build_desired_products(*, extra_user_price_cents: int | None) -> list[Desire
             trial_interval=None,
             trial_interval_count=None,
             metadata=dict(AI_CREDITS_PRODUCT["metadata"]),
-            price={
-                "amount_type": "custom",
-                "price_currency": str(AI_CREDITS_PRODUCT["currency"]),
-                "minimum_amount": int(AI_CREDITS_PRODUCT["minimum_amount_cents"]),
-                "preset_amount": int(AI_CREDITS_PRODUCT["preset_amount_cents"]),
-            },
+            prices=(
+                {
+                    "amount_type": "custom",
+                    "price_currency": str(AI_CREDITS_PRODUCT["currency"]),
+                    "minimum_amount": int(AI_CREDITS_PRODUCT["minimum_amount_cents"]),
+                    "preset_amount": int(AI_CREDITS_PRODUCT["preset_amount_cents"]),
+                },
+            ),
         )
     )
-    if extra_user_price_cents is not None:
-        desired.append(
-            DesiredProduct(
-                key="addon:extra_user",
-                match_field="kind",
-                match_value="extra_user",
-                name=str(EXTRA_USER_PRODUCT["name"]),
-                description=str(EXTRA_USER_PRODUCT["description"]),
-                recurring_interval="month",
-                trial_interval=None,
-                trial_interval_count=None,
-                metadata=dict(EXTRA_USER_PRODUCT["metadata"]),
-                price={
-                    "amount_type": "unit_based",
-                    "unit_amount": extra_user_price_cents,
-                    "price_currency": str(EXTRA_USER_PRODUCT["currency"]),
-                },
-            )
-        )
     return desired
 
 
@@ -159,7 +153,7 @@ def _create_payload(spec: DesiredProduct) -> dict[str, Any]:
         "name": spec.name,
         "description": spec.description,
         "metadata": dict(spec.metadata),
-        "prices": [dict(spec.price)],
+        "prices": [dict(price) for price in spec.prices],
     }
     if spec.recurring_interval is not None:
         payload["recurring_interval"] = spec.recurring_interval
@@ -195,6 +189,12 @@ def _active_prices(product: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
+def _tiers(price: dict[str, Any]) -> list[tuple[int | None, Decimal]]:
+    """Polar devuelve los importes de los tramos como texto."""
+    tiers = (price.get("tiers") or {}).get("tiers") or []
+    return [(t["bound"], Decimal(str(t["unit_amount"]))) for t in tiers]
+
+
 def _price_matches(existing_price: dict[str, Any], desired_price: dict[str, Any]) -> bool:
     if existing_price.get("amount_type") != desired_price.get("amount_type"):
         return False
@@ -211,7 +211,10 @@ def _price_matches(existing_price: dict[str, Any], desired_price: dict[str, Any]
             and existing_price.get("preset_amount") == desired_price.get("preset_amount")
         )
     if amount_type == "unit_based":
-        return existing_price.get("unit_amount") == desired_price.get("unit_amount")
+        return (
+            _tiers(existing_price) == _tiers(desired_price)
+            and existing_price.get("unit_label") == desired_price["unit_label"]
+        )
     return False
 
 
@@ -255,8 +258,8 @@ def _build_update_payload(
             changes.append("trial")
 
     active_prices = _active_prices(existing)
-    matching_price = next((p for p in active_prices if _price_matches(p, spec.price)), None)
-    if matching_price is None:
+    matching = [next((p for p in active_prices if _price_matches(p, price)), None) for price in spec.prices]
+    if None in matching:
         changes.append("prices")
 
     if not changes:
@@ -271,11 +274,14 @@ def _build_update_payload(
         payload["trial_interval"] = spec.trial_interval
         payload["trial_interval_count"] = spec.trial_interval_count
 
-    if matching_price is not None and matching_price.get("id"):
-        # Conservar los precios activos actuales por ID para no archivarlos.
-        payload["prices"] = [{"id": str(p["id"])} for p in active_prices if p.get("id")]
+    # Los precios que siguen iguales van por ID, para no archivarlos.
+    if None in matching:
+        payload["prices"] = [
+            {"id": str(found["id"])} if found else dict(price)
+            for found, price in zip(matching, spec.prices, strict=True)
+        ]
     else:
-        payload["prices"] = [dict(spec.price)]
+        payload["prices"] = [{"id": str(p["id"])} for p in active_prices if p.get("id")]
     return payload, changes
 
 
@@ -308,13 +314,12 @@ def sync_products(
     server: str,
     token: str | None,
     dry_run: bool,
-    extra_user_price_cents: int | None,
     client: httpx.Client | None = None,
 ) -> list[SyncResult]:
     if server not in POLAR_API_BASES:
         raise ValueError(f"Entorno inválido: {server!r}. Usá 'production' o 'sandbox'.")
 
-    desired = build_desired_products(extra_user_price_cents=extra_user_price_cents)
+    desired = build_desired_products()
     results: list[SyncResult] = []
 
     if not token and not dry_run:
@@ -418,21 +423,6 @@ def sync_products(
         if owned_client is not None:
             owned_client.close()
 
-    if extra_user_price_cents is None:
-        results.append(
-            SyncResult(
-                key="addon:extra_user",
-                name=str(EXTRA_USER_PRODUCT["name"]),
-                action="SKIPPED",
-                product_id=None,
-                price_ids=(),
-                reason=(
-                    "Precio de usuario extra aún no definido. Volvé a correr con "
-                    "--extra-user-price-usd <monto> cuando lo definas."
-                ),
-            )
-        )
-
     return results
 
 
@@ -487,11 +477,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Muestra lo que haría sin crear ni actualizar nada en Polar.",
     )
     parser.add_argument(
-        "--extra-user-price-usd",
-        default=None,
-        help="Precio mensual por usuario extra en USD (ej. 4 o 4.50). Si se omite, se salta ese producto.",
-    )
-    parser.add_argument(
         "--json",
         action="store_true",
         dest="as_json",
@@ -504,21 +489,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    extra_cents = resolve_extra_user_price_cents()
-    if args.extra_user_price_usd is not None:
-        try:
-            extra_cents = parse_usd_to_cents(args.extra_user_price_usd)
-        except ValueError as exc:
-            print(f"Error: {exc}", file=sys.stderr)
-            return 2
-
     token = os.getenv("POLAR_ACCESS_TOKEN", "").strip() or None
     try:
         results = sync_products(
             server=args.server,
             token=token,
             dry_run=args.dry_run,
-            extra_user_price_cents=extra_cents,
         )
     except (RuntimeError, ValueError, httpx.HTTPError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

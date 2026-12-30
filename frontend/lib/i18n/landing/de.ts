@@ -302,7 +302,6 @@ export const de: LandingText = {
     callsAndForecasts: "WhatsApp-Anrufe und Sprach-KI + ML-Prognosen",
     hasForecasts: "Mit ML-Prognosen",
     extraUser: "{amount}/Monat pro zusätzlichem Benutzer",
-    extraUserAsk: "Zusätzliche Benutzer: auf Anfrage",
     popular: "Am beliebtesten",
     perMonth: "/ Monat",
     trial: "{days} Tage kostenlos testen mit {count} KI-Credits",
@@ -329,8 +328,6 @@ export const de: LandingText = {
       title: "Zusätzliche Benutzer einzeln",
       priceLabel: "Preis pro zusätzlichem Benutzer",
       unit: "/ Benutzer / Monat",
-      ask: "Auf Anfrage",
-      askNote: "(Einzelpreis wird noch bestätigt)",
       contact:
         "Brauchst du eine eigene Installation oder von Anfang an mehr Benutzer? Schreib uns an {email}.",
     },

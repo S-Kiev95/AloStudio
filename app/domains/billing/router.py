@@ -28,7 +28,8 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_membership, require_billing_admin
 from app.core.errors import ChatwootHTTPException
 from app.domains.billing import polar
-from app.domains.billing.catalog import get_public_plans_catalog
+from app.domains.billing.catalog import INCLUDED_USERS_PER_PLAN, get_public_plans_catalog
+from app.domains.billing.extra_users import count_people, people_in_plan
 from app.domains.billing.schemas import PublicPlansCatalogResponse
 from app.domains.billing.service import (
     CREDIT_MINIMUM_CENTS,
@@ -83,6 +84,9 @@ async def billing_status(
     assert ctx.account.id is not None
     out = present_subscription(await subscription_for(session, ctx.account.id))
     out["allows"] = await plan_allows(session, ctx.account.id)
+    users = await people_in_plan(session, ctx.account.id)
+    if users is not None:
+        out["users"] = users
     if get_settings().multitenant:
         # Amounts of AI go in USD; the panel shows them in credits.
         out["credits_per_ai_usd"] = CREDITS_PER_AI_USD
@@ -183,6 +187,7 @@ async def billing_checkout(
         product_id=body.product_id,
         customer_email=ctx.user.email,
         success_url=f"{base}/accounts/{ctx.account.id}?checkout_id={{CHECKOUT_ID}}",
+        units=max(await count_people(session, ctx.account.id), INCLUDED_USERS_PER_PLAN),
         allow_trial=not await trial_used(session, ctx.account.id),
     )
     return {"url": url}

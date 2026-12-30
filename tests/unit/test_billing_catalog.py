@@ -12,7 +12,6 @@ from app.domains.billing import polar
 from app.domains.billing.catalog import (
     INCLUDED_USERS_PER_PLAN,
     PLAN_CATALOG,
-    get_public_plans_catalog,
 )
 from app.domains.billing.service import CREDIT_MINIMUM_CENTS, KNOWLEDGE_LIMIT_KEYS
 from app.main import app
@@ -80,14 +79,6 @@ def test_polar_metadata_contains_every_key_read_by_billing_service() -> None:
             assert isinstance(meta[key], int) and meta[key] > 0
 
 
-def test_extra_user_price_can_be_configured_in_one_place(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("ALOSTUDIO_EXTRA_USER_PRICE_USD_CENTS", raising=False)
-    assert get_public_plans_catalog().extra_user.price_usd_cents is None
-
-    monkeypatch.setenv("ALOSTUDIO_EXTRA_USER_PRICE_USD_CENTS", "400")
-    assert get_public_plans_catalog().extra_user.price_usd_cents == 400
-
-
 @pytest.mark.asyncio
 async def test_public_plans_endpoint_is_anonymous_and_returns_catalog() -> None:
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
@@ -105,7 +96,7 @@ async def test_public_plans_endpoint_is_anonymous_and_returns_catalog() -> None:
     # The AI help while writing comes with Max, so it isn't among what all have.
     assert [p["writing_assist"] for p in body["plans"]] == [False, False, True]
     assert not any("al escribir" in feature for feature in body["common_features"])
-    assert body["extra_user"]["currency"] == "USD"
+    assert (body["extra_user"]["price_usd_cents"], body["extra_user"]["currency"]) == (1000, "USD")
 
 
 def test_polar_api_base_supports_production_and_sandbox(monkeypatch: pytest.MonkeyPatch) -> None:

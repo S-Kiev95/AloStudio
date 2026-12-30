@@ -142,12 +142,9 @@ function PlanHighlights({
  */
 export function PlansGrid({ catalog, locale, text, mode = "full" }: PlansGridProps) {
   const tag = INTL_TAGS[locale];
-  const extraPriceLabel =
-    catalog.extra_user.price_usd_cents !== null
-      ? fill(text.plans.extraUser, {
-          amount: formatUsdFromCents(catalog.extra_user.price_usd_cents, tag),
-        })
-      : text.plans.extraUserAsk;
+  const extraPriceLabel = fill(text.plans.extraUser, {
+    amount: formatUsdFromCents(catalog.extra_user.price_usd_cents, tag),
+  });
 
   return (
     <div className="grid gap-5 md:grid-cols-3 md:gap-4 lg:gap-5">

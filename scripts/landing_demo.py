@@ -116,12 +116,7 @@ def plans_text() -> str:
         *(f"- {feature}." for feature in catalog.common_features),
         "",
         "## Usuarios extra",
-        extra.note
-        + (
-            f" Cada uno cuesta {_usd(extra.price_usd_cents)} por mes."
-            if extra.price_usd_cents
-            else " El precio del usuario extra todavía no está definido."
-        ),
+        f"{extra.note} Cada uno cuesta {_usd(extra.price_usd_cents)} por mes.",
         "",
         "## Créditos de IA",
         "Cuando se termina la IA incluida en el plan se puede cargar saldo desde "

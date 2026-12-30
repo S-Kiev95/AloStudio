@@ -298,7 +298,6 @@ export const ko: LandingText = {
     callsAndForecasts: "WhatsApp 통화와 음성 AI + 머신러닝 예측",
     hasForecasts: "머신러닝 예측 포함",
     extraUser: "추가 사용자 1명당 월 {amount}",
-    extraUserAsk: "추가 사용자: 문의",
     popular: "가장 인기",
     perMonth: "/ 월",
     trial: "{days}일 무료 체험(AI 크레딧 {count} 포함)",
@@ -324,8 +323,6 @@ export const ko: LandingText = {
       title: "사용자 개별 추가",
       priceLabel: "추가 사용자 1명당 가격",
       unit: "/ 사용자 / 월",
-      ask: "문의",
-      askNote: "(개별 가격 확정 예정)",
       contact:
         "전용 설치나 처음부터 더 많은 사용자가 필요하신가요? {email}(으)로 문의해 주세요.",
     },

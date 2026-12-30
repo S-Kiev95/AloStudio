@@ -106,10 +106,7 @@ function ComparisonTable({ catalog, locale, text }: SectionProps) {
   const tag = INTL_TAGS[locale];
   const perMonth = text.plans.perMonth;
   const { plans, extra_user } = catalog;
-  const extraPriceText =
-    extra_user.price_usd_cents !== null
-      ? `${formatUsdFromCents(extra_user.price_usd_cents, tag)} ${perMonth}`
-      : text.pricingPage.extra.ask;
+  const extraPriceText = `${formatUsdFromCents(extra_user.price_usd_cents, tag)} ${perMonth}`;
 
   return (
     <section className="border-t border-glass py-16">
@@ -374,21 +371,12 @@ function AiCreditsSection({ catalog, locale, text }: SectionProps) {
                 <p className="text-xs uppercase tracking-[0.08em] text-fg-muted">
                   {extra.priceLabel}
                 </p>
-                {extra_user.price_usd_cents !== null ? (
-                  <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
-                    {formatUsdFromCents(extra_user.price_usd_cents, tag)}{" "}
-                    <span className="text-sm font-normal text-fg-muted">
-                      {extra.unit}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="mt-1 text-lg font-medium text-fg">
-                    {extra.ask}{" "}
-                    <span className="text-sm font-normal text-fg-muted">
-                      {extra.askNote}
-                    </span>
-                  </p>
-                )}
+                <p className="mt-1 font-numeric text-2xl font-semibold tabular-nums text-fg">
+                  {formatUsdFromCents(extra_user.price_usd_cents, tag)}{" "}
+                  <span className="text-sm font-normal text-fg-muted">
+                    {extra.unit}
+                  </span>
+                </p>
               </div>
             </div>
 

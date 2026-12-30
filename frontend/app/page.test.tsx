@@ -99,7 +99,7 @@ const SAMPLE_CATALOG: PublicPlansCatalog = {
     },
   ],
   extra_user: {
-    price_usd_cents: null,
+    price_usd_cents: 1000,
     currency: "USD",
     interval: "month",
     note: "5 usuarios incluidos por plan.",

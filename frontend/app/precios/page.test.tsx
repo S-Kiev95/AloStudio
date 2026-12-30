@@ -139,7 +139,7 @@ const CATALOG: PublicPlansCatalog = {
     },
   ],
   extra_user: {
-    price_usd_cents: null,
+    price_usd_cents: 1000,
     currency: "USD",
     interval: "month",
     note: "Cada plan incluye 5 usuarios.",
@@ -191,9 +191,6 @@ describe("Página de precios (/precios)", () => {
     expect(screen.getByText("3 GB")).toBeInTheDocument();
     expect(screen.getByText("600 min / mes")).toBeInTheDocument();
 
-    // Usuario extra sin precio definido -> "A consultar"
-    expect(screen.getAllByText(/A consultar/i).length).toBeGreaterThan(0);
-
     // Créditos de IA
     expect(screen.getByText("5.000 créditos")).toBeInTheDocument();
     expect(screen.getByText("100.000 créditos")).toBeInTheDocument();
@@ -224,7 +221,7 @@ describe("Página de precios (/precios)", () => {
     expect(within(cards[0]!).getByRole("heading", { name: "Max" })).toBeInTheDocument();
   });
 
-  it("muestra el precio del usuario extra cuando viene configurado desde el backend", async () => {
+  it("muestra el precio del usuario extra que manda el servidor", async () => {
     getPublicPlans.mockResolvedValue({
       ...CATALOG,
       extra_user: { ...CATALOG.extra_user, price_usd_cents: 400 },

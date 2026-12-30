@@ -302,7 +302,6 @@ export const pt: LandingText = {
     callsAndForecasts: "Ligações do WhatsApp e IA de voz + previsões com ML",
     hasForecasts: "Inclui previsões com ML",
     extraUser: "{amount}/mês por usuário extra",
-    extraUserAsk: "Usuários extras: sob consulta",
     popular: "Mais escolhido",
     perMonth: "/ mês",
     trial: "{days} dias de teste grátis com {count} créditos de IA",
@@ -329,8 +328,6 @@ export const pt: LandingText = {
       title: "Usuários adicionais por unidade",
       priceLabel: "Preço por usuário extra",
       unit: "/ usuário / mês",
-      ask: "Sob consulta",
-      askNote: "(preço por unidade a confirmar)",
       contact:
         "Precisa de uma instalação dedicada ou de mais usuários desde o primeiro dia? Escreva para {email}.",
     },

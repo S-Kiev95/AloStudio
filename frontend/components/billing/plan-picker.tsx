@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorState } from "@/components/ui/error-state";
 import { ApiError } from "@/lib/api/errors";
-import { type BillingPlan, startCheckout, useBillingPlans } from "@/lib/api/billing";
+import {
+  type BillingPlan,
+  startCheckout,
+  useBillingPlans,
+  useBillingStatus,
+} from "@/lib/api/billing";
 import { INTL_TAGS } from "@/lib/i18n/config";
 import { useLocale, useT } from "@/lib/i18n/provider";
 
@@ -26,7 +31,10 @@ export function PlanPicker({
   onStay?: () => void;
 }) {
   const t = useT();
+  const locale = useLocale();
   const plans = useBillingPlans(accountId);
+  const users = useBillingStatus(accountId).data?.users;
+  const extra = users ? users.count - users.included : 0;
   const [starting, setStarting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,6 +108,15 @@ export function PlanPicker({
       {starting ? (
         <p role="status" className="text-sm text-fg">
           {t("billing.choose.going")}
+        </p>
+      ) : null}
+      {users && extra > 0 ? (
+        <p className="text-sm text-fg">
+          {t("billing.plans.extraUsers", {
+            count: users.count,
+            extra,
+            total: formatMoney(extra * users.extra_price, "USD", INTL_TAGS[locale]),
+          })}
         </p>
       ) : null}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

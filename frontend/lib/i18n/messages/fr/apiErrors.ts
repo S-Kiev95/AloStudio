@@ -16,6 +16,8 @@ export const apiErrors: Strings<typeof es> = {
   requestFailed: "Une erreur s’est produite lors du traitement de la demande.",
   subscriptionRequired: "Ce compte n’a pas de forfait actif.",
   planUpgradeRequired: "Votre forfait n’inclut pas cela. Vous pouvez le changer dans Paramètres → Facturation.",
+  extraUserFailed:
+    "Impossible d’ajouter l’utilisateur à votre forfait. Vérifiez dans Paramètres → Facturation que le paiement est à jour et que le forfait ne va pas se terminer, ou réessayez dans un moment.",
   requestFailedStatus: "La demande a échoué ({status}).",
   notFound: "Nous n’avons pas trouvé ce que vous cherchez. Il a peut-être été supprimé.",
   validationFailed: "Certaines données ne sont pas valides. Vérifiez-les et réessayez.",

@@ -49,6 +49,7 @@ const WORDING_BY_CODE: Record<string, MessageKey> = {
   last_administrator: "apiErrors.lastAdministrator",
   subscription_required: "apiErrors.subscriptionRequired",
   plan_upgrade_required: "apiErrors.planUpgradeRequired",
+  extra_user_failed: "apiErrors.extraUserFailed",
   too_many_attempts: "apiErrors.tooManyAttempts",
   too_many_requests: "apiErrors.tooManyRequests",
   not_found: "apiErrors.notFound",

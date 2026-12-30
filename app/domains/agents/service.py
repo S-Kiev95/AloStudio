@@ -44,6 +44,7 @@ from app.domains.auth.password_reset import (
     _digest_token,
     _new_raw_token,
 )
+from app.domains.billing.extra_users import lower_extra_users, pay_extra_users
 from app.domains.conversations.models import Conversation, ConversationParticipant
 from app.domains.inboxes.models import Inbox, InboxMember
 from app.domains.notifications.models import NotificationSetting
@@ -86,6 +87,7 @@ async def invite_agent(
     role: str = "agent",
     availability: int | None = None,
     auto_offline: bool | None = None,
+    accept_extra_user: bool = False,
 ) -> tuple[User, AccountUser, str]:
     """Invite an agent to ``account``. Returns ``(user, account_user, raw_token)``.
 
@@ -159,6 +161,7 @@ async def invite_agent(
     account_user = AccountUser(**au_kwargs)
     session.add(account_user)
     await session.flush()
+    await pay_extra_users(session, account.id, accepted=accept_extra_user)
 
     # 4. Fire-and-forget the email.
     await _send_invitation_email(
@@ -245,6 +248,7 @@ async def remove_account_user(
         await session.exec(stmt)  # type: ignore[call-overload]
     await session.delete(account_user)
     await session.flush()
+    await lower_extra_users(session, account_id)
 
 
 async def _keep_an_administrator(session: AsyncSession, account_user: AccountUser) -> None:

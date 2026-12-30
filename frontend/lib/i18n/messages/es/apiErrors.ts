@@ -13,6 +13,8 @@ export const apiErrors = {
   requestFailed: "Ocurrió un error al procesar la solicitud.",
   subscriptionRequired: "Esta cuenta no tiene un plan activo.",
   planUpgradeRequired: "Tu plan no incluye esto. Podés cambiarlo en Ajustes → Facturación.",
+  extraUserFailed:
+    "No se pudo sumar el usuario a tu plan. Revisá en Ajustes → Facturación que el pago esté al día y que el plan no esté por terminar, o probá de nuevo en un rato.",
   requestFailedStatus: "La solicitud falló ({status}).",
   notFound: "No encontramos lo que buscás. Puede que lo hayan borrado.",
   validationFailed: "Hay datos que no son válidos. Revisalos y probá de nuevo.",

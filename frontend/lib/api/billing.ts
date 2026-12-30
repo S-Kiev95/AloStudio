@@ -35,6 +35,9 @@ export type BillingStatus = {
   credits_per_ai_usd?: number;
   /** The plan's monthly AI cap and the credit that extends it. */
   usage?: { cap: number; spent: number; currency: string; credit_balance: number };
+  /** The account's people, invited ones too, and the ones its plan
+   *  includes; each one more costs `extra_price` USD a month. */
+  users?: { count: number; included: number; extra_price: number };
   /** What the plan includes: inbox channels and networks (null: all of
    *  them) and WhatsApp calls. The panel dims the rest. */
   allows?: {

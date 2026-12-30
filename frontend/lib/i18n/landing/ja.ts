@@ -298,7 +298,6 @@ export const ja: LandingText = {
     callsAndForecasts: "WhatsApp通話と音声AI + 機械学習による予測",
     hasForecasts: "機械学習による予測付き",
     extraUser: "追加ユーザー1人あたり月{amount}",
-    extraUserAsk: "追加ユーザー:お問い合わせください",
     popular: "一番人気",
     perMonth: "/ 月",
     trial: "{days}日間無料(AIクレジット{count}付き)",
@@ -324,8 +323,6 @@ export const ja: LandingText = {
       title: "ユーザーの追加(1人単位)",
       priceLabel: "追加ユーザー1人あたりの料金",
       unit: "/ ユーザー / 月",
-      ask: "お問い合わせ",
-      askNote: "(単価は確定前です)",
       contact:
         "専用環境や、初日から多くのユーザーが必要ですか?{email} までご連絡ください。",
     },

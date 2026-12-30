@@ -310,7 +310,6 @@ export const es = {
     callsAndForecasts: "Llamadas de WhatsApp e IA de voz + predicciones con ML",
     hasForecasts: "Incluye predicciones con ML",
     extraUser: "{amount}/mes por usuario extra",
-    extraUserAsk: "Usuarios extra: a consultar",
     popular: "Más elegido",
     perMonth: "/ mes",
     trial: "{days} días de prueba gratis con {count} créditos de IA",
@@ -337,8 +336,6 @@ export const es = {
       title: "Usuarios adicionales por unidad",
       priceLabel: "Precio por usuario extra",
       unit: "/ usuario / mes",
-      ask: "A consultar",
-      askNote: "(precio por unidad a confirmar)",
       contact:
         "¿Necesitás una instalación dedicada o más usuarios desde el día uno? Escribinos a {email}.",
     },

@@ -34,7 +34,7 @@ export type PublicPlanItem = {
 };
 
 export type PublicExtraUser = {
-  price_usd_cents: number | null;
+  price_usd_cents: number;
   currency: string;
   interval: "month";
   note: string;

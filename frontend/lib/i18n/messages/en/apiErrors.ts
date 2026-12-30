@@ -16,6 +16,8 @@ export const apiErrors: Strings<typeof es> = {
   requestFailed: "Something went wrong processing the request.",
   subscriptionRequired: "This account has no active plan.",
   planUpgradeRequired: "Your plan doesn't include this. You can change it in Settings → Billing.",
+  extraUserFailed:
+    "Couldn't add the user to your plan. Check in Settings → Billing that the payment is up to date and the plan isn't about to end, or try again in a while.",
   requestFailedStatus: "The request failed ({status}).",
   notFound: "We couldn't find what you're looking for. It may have been deleted.",
   validationFailed: "Some data isn't valid. Check it and try again.",

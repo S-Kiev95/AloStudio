@@ -18,7 +18,6 @@ def test_dry_run_offline_emits_all_expected_metadata_keys_without_http() -> None
         server="production",
         token=None,
         dry_run=True,
-        extra_user_price_cents=None,
     )
     by_key = {r.key: r for r in results}
     assert set(by_key) == {
@@ -26,9 +25,7 @@ def test_dry_run_offline_emits_all_expected_metadata_keys_without_http() -> None
         "plan:pro",
         "plan:max",
         "addon:ai_credits",
-        "addon:extra_user",
     }
-    assert by_key["addon:extra_user"].action == "SKIPPED"
 
     for slug, expected_kb in (
         ("basic", (50, 200, 60)),
@@ -42,6 +39,12 @@ def test_dry_run_offline_emits_all_expected_metadata_keys_without_http() -> None
         for key, value in zip(KNOWLEDGE_LIMIT_KEYS, expected_kb, strict=True):
             assert meta[key] == value
         assert meta["included_users"] == 5
+        # The people it includes cost nothing and each one more, USD 10.
+        assert [price["amount_type"] for price in item.payload["prices"]] == ["fixed", "unit_based"]
+        assert item.payload["prices"][1]["tiers"] == {
+            "type": "graduated",
+            "tiers": [{"bound": 5, "unit_amount": 0}, {"bound": None, "unit_amount": 1000}],
+        }
 
     credits_payload = by_key["addon:ai_credits"].payload
     assert credits_payload is not None
@@ -54,24 +57,34 @@ def test_sync_is_idempotent_creates_then_noops_and_updates_metadata() -> None:
     store: list[dict] = []
     counter = {"n": 0}
 
+    def save_prices(prices: list[dict], before: list[dict]) -> list[dict]:
+        """As Polar: the ones that come by id stay, a new one gets its id and
+        the amounts of its tiers come back as text."""
+        saved = []
+        for price in prices:
+            if "id" in price:
+                saved.append(next(p for p in before if p["id"] == price["id"]))
+                continue
+            counter["n"] += 1
+            for tier in price.get("tiers", {}).get("tiers", []):
+                tier["unit_amount"] = str(tier["unit_amount"])
+            saved.append({**price, "id": f"price_{counter['n']}", "is_archived": False})
+        return saved
+
     def handle_get(_request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"items": list(store), "pagination": {"max_page": 1}})
 
     def handle_post(request: httpx.Request) -> httpx.Response:
-        counter["n"] += 1
         body = json.loads(request.content)
         created = {
-            "id": f"prod_{counter['n']}",
+            "id": f"prod_{len(store) + 1}",
             "name": body["name"],
             "description": body["description"],
             "recurring_interval": body.get("recurring_interval"),
             "trial_interval": body.get("trial_interval"),
             "trial_interval_count": body.get("trial_interval_count"),
             "metadata": body["metadata"],
-            "prices": [
-                {**p, "id": f"price_{counter['n']}", "is_archived": False}
-                for p in body["prices"]
-            ],
+            "prices": save_prices(body["prices"], []),
         }
         store.append(created)
         return httpx.Response(201, json=created)
@@ -83,6 +96,7 @@ def test_sync_is_idempotent_creates_then_noops_and_updates_metadata() -> None:
         target["name"] = body.get("name", target["name"])
         target["description"] = body.get("description", target["description"])
         target["metadata"] = body.get("metadata", target["metadata"])
+        target["prices"] = save_prices(body.get("prices", []), target["prices"])
         if "trial_interval" in body:
             target["trial_interval"] = body["trial_interval"]
             target["trial_interval_count"] = body["trial_interval_count"]
@@ -94,27 +108,25 @@ def test_sync_is_idempotent_creates_then_noops_and_updates_metadata() -> None:
         mock.patch(url__regex=rf"^{PROD_BASE}/products/prod_\d+$").mock(side_effect=handle_patch)
 
         with httpx.Client(base_url=PROD_BASE) as client:
-            # 1) First run creates Basic, Pro, Max, AI Credits, and Extra User (USD 4)
+            # 1) First run creates Basic, Pro, Max and AI Credits
             first = sync_mod.sync_products(
                 server="production",
                 token="polar_oat_test",
                 dry_run=False,
-                extra_user_price_cents=400,
                 client=client,
             )
-            assert [r.action for r in first] == ["CREATE"] * 5
-            assert len(store) == 5
+            assert [r.action for r in first] == ["CREATE"] * 4
+            assert len(store) == 4
 
             # 2) Second run is a clean no-op (no duplicates!)
             second = sync_mod.sync_products(
                 server="production",
                 token="polar_oat_test",
                 dry_run=False,
-                extra_user_price_cents=400,
                 client=client,
             )
-            assert [r.action for r in second] == ["UNCHANGED"] * 5
-            assert len(store) == 5
+            assert [r.action for r in second] == ["UNCHANGED"] * 4
+            assert len(store) == 4
 
             # 3) If metadata drifts on Basic, dry-run reports UPDATE without patching
             store[0]["metadata"]["knowledge_documents"] = 10
@@ -122,7 +134,6 @@ def test_sync_is_idempotent_creates_then_noops_and_updates_metadata() -> None:
                 server="production",
                 token="polar_oat_test",
                 dry_run=True,
-                extra_user_price_cents=400,
                 client=client,
             )
             assert dry[0].action == "UPDATE"
@@ -133,9 +144,22 @@ def test_sync_is_idempotent_creates_then_noops_and_updates_metadata() -> None:
                 server="production",
                 token="polar_oat_test",
                 dry_run=False,
-                extra_user_price_cents=400,
                 client=client,
             )
             assert third[0].action == "UPDATE"
             assert store[0]["metadata"]["knowledge_documents"] == 50
             assert store[0]["prices"][0]["id"] == "price_1"
+
+            # 5) A plan that only had its fixed price gets the one per user,
+            # and the fixed one stays: people are already paying it
+            fixed = store[1]["prices"].pop(0)
+            store[1]["prices"] = [fixed]
+            fourth = sync_mod.sync_products(
+                server="production",
+                token="polar_oat_test",
+                dry_run=False,
+                client=client,
+            )
+            assert [r.action for r in fourth] == ["UNCHANGED", "UPDATE", "UNCHANGED", "UNCHANGED"]
+            assert [p["amount_type"] for p in store[1]["prices"]] == ["fixed", "unit_based"]
+            assert store[1]["prices"][0]["id"] == fixed["id"]
