@@ -419,6 +419,8 @@ MESSAGES: dict[str, str] = {
     "notif.subject.publication_approval": "Uma publicação espera sua aprovação: {title}",
     "notif.lead.publication_approval": "Um assistente deixou pronta a publicação “{title}”, que inclui o YouTube. Lá uma pessoa precisa aprovar cada vídeo: revise e agende em Calendário. Até lá ela não sai em nenhuma rede.",
     "push.title.publication_approval": "Uma publicação espera sua aprovação",
+    "notif.telegram.connected": "Pronto: seus avisos do AloStudio vão chegar aqui. Escolha quais em Configurações → Notificações.",
+    "notif.telegram.how": "Este bot só envia os avisos do AloStudio. Para conectá-lo, abra Configurações → Notificações no AloStudio e toque em «Conectar Telegram». Cada link funciona uma única vez e dura 15 minutos.",
     "push.title.whatsapp_number_health_quality_down": "A qualidade do número caiu",
     "push.title.whatsapp_number_health_quality_up": "A qualidade do número melhorou",
     "push.title.whatsapp_number_health_limit_down": "O limite diário do WhatsApp caiu",

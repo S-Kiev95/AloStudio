@@ -223,6 +223,15 @@ class NotificationSetting(TimestampMixin, table=True):
     whatsapp_number: str | None = Field(
         default=None, sa_column=Column(String, nullable=True)
     )
+    # The person's own chat with the notices bot (``telegram.py``); empty
+    # until they connect it.
+    telegram_subscriptions: list[str] = Field(
+        default_factory=list,
+        sa_column=Column(JSON, nullable=False, server_default="[]"),
+    )
+    telegram_chat_id: str | None = Field(
+        default=None, sa_column=Column(String, nullable=True)
+    )
 
 
 # ---------------------------------------------------------------------------

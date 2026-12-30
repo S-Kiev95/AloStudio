@@ -566,6 +566,9 @@ class WorkerSettings:
         )
         from app.domains.notifications.mailer import send_notification_email_task
         from app.domains.notifications.push import send_notification_push_task
+        from app.domains.notifications.telegram import (
+            send_notification_telegram_task,
+        )
         from app.domains.notifications.whatsapp import (
             send_notification_whatsapp_task,
         )
@@ -650,9 +653,11 @@ class WorkerSettings:
             # server that failed it.
             func(send_email_reply_task, max_tries=EMAIL_REPLY_MAX_TRIES),
             # Enqueued on-demand by the NotificationListener when an in-app
-            # notification is created and the recipient wants it by email / push.
+            # notification is created and the recipient wants it by email,
+            # push or Telegram.
             send_notification_email_task,
             send_notification_push_task,
+            send_notification_telegram_task,
             # Enqueued only for bot handoffs, when the recipient opted into
             # the WhatsApp notice.
             send_notification_whatsapp_task,
@@ -723,6 +728,7 @@ class WorkerSettings:
         from arq.connections import RedisSettings
         from arq.cron import cron
 
+        from app.domains.notifications.telegram import connect_telegram_task
         from app.workers.contact_avatars import refresh_stale_avatars_task
         from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
         from app.workers.data_export import export_account_task
@@ -852,6 +858,14 @@ class WorkerSettings:
             cron(guardian_report_task, hour={11}, minute={7}, timeout=300),
             # The owner's questions to the Guardian on Telegram, every 15 s.
             cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120),
+            # Who is connecting their Telegram for the notices, every 15 s. One
+            # at a time (``job_id``): two would answer the same message twice.
+            cron(
+                connect_telegram_task,
+                second={5, 20, 35, 50},
+                timeout=120,
+                job_id="connect_telegram",
+            ),
             # Instagram Login tokens last 60 days; renew the ones close to expiring.
             cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
             # The Agent's Gmail connections (F24), once a day, early UTC: who

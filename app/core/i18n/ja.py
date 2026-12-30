@@ -417,6 +417,8 @@ MESSAGES: dict[str, str] = {
     "notif.subject.publication_approval": "承認待ちの投稿があります: {title}",
     "notif.lead.publication_approval": "アシスタントが投稿「{title}」を用意しました。YouTube を含むため、動画は人が承認する必要があります。カレンダーで確認して予約してください。それまではどのネットワークにも公開されません。",
     "push.title.publication_approval": "承認待ちの投稿があります",
+    "notif.telegram.connected": "完了しました。AloStudioの通知はここに届きます。どの通知を受け取るかは 設定 → 通知 で選べます。",
+    "notif.telegram.how": "このボットはAloStudioの通知だけを送ります。接続するには、AloStudioの 設定 → 通知 を開いて「Telegramを接続」を押してください。リンクは一度だけ、15分間有効です。",
     "push.title.whatsapp_number_health_quality_down": "番号の品質が下がりました",
     "push.title.whatsapp_number_health_quality_up": "番号の品質が上がりました",
     "push.title.whatsapp_number_health_limit_down": "WhatsAppの1日の上限が下がりました",

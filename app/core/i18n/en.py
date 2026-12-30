@@ -417,6 +417,8 @@ MESSAGES: dict[str, str] = {
     "notif.subject.publication_approval": "A post awaits your approval: {title}",
     "notif.lead.publication_approval": "An assistant prepared the post “{title}”, which includes YouTube. A person has to approve every video there: review it and schedule it in Calendar. Until then it doesn't go out on any network.",
     "push.title.publication_approval": "A post awaits your approval",
+    "notif.telegram.connected": "Done: your AloStudio notifications will arrive here. Choose which ones in Settings → Notifications.",
+    "notif.telegram.how": "This bot only sends AloStudio notifications. To connect it, open Settings → Notifications in AloStudio and press “Connect Telegram”. Each link works once and lasts 15 minutes.",
     "push.title.whatsapp_number_health_quality_down": "Number quality dropped",
     "push.title.whatsapp_number_health_quality_up": "Number quality improved",
     "push.title.whatsapp_number_health_limit_down": "Daily WhatsApp limit lowered",

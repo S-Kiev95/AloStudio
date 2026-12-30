@@ -68,6 +68,10 @@ export type NotificationSettings = {
   selected_whatsapp_flags: NotificationType[];
   /** Digits only, with country code (e.g. 59899123456). */
   whatsapp_number: string | null;
+  selected_telegram_flags: NotificationType[];
+  /** The installation has a bot for the notices. */
+  telegram_available: boolean;
+  telegram_connected: boolean;
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
@@ -299,12 +303,16 @@ export function useDeleteNotification(accountId: string) {
 /** ----------------------------------------------------------------------- */
 /* Settings                                                                  */
 /** ----------------------------------------------------------------------- */
-export function useNotificationSettings(accountId: string) {
+export function useNotificationSettings(
+  accountId: string,
+  refetchInterval: number | false = false,
+) {
   return useQuery({
     queryKey: ["notification_settings", accountId],
     queryFn: () =>
       apiFetch<NotificationSettings>(settingsBase(accountId)),
     staleTime: 5 * 60_000,
+    refetchInterval,
   });
 }
 
@@ -316,10 +324,33 @@ export function useUpdateNotificationSettings(accountId: string) {
       selected_push_flags?: NotificationType[];
       selected_whatsapp_flags?: NotificationType[];
       whatsapp_number?: string;
+      selected_telegram_flags?: NotificationType[];
     }) =>
       apiFetch<NotificationSettings>(settingsBase(accountId), {
         method: "PATCH",
         body: JSON.stringify(patch),
+      }),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: ["notification_settings", accountId] }),
+  });
+}
+
+/** The link that connects this person's Telegram: one use, fifteen minutes. */
+export function useConnectTelegram(accountId: string) {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ url: string }>(`${settingsBase(accountId)}/telegram`, {
+        method: "POST",
+      }),
+  });
+}
+
+export function useDisconnectTelegram(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<NotificationSettings>(`${settingsBase(accountId)}/telegram`, {
+        method: "DELETE",
       }),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: ["notification_settings", accountId] }),

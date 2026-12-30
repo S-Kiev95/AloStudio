@@ -170,7 +170,7 @@ En Ajustes → Mi perfil cambiás tu nombre, tu foto y el idioma de la interfaz.
 
 ## Notificaciones
 pantallas: ajustes_notificaciones, notificaciones
-La campanita de arriba muestra todas las notificaciones. En Ajustes → Notificaciones elegís cuáles te llegan por correo o en la app.
+La campanita de arriba muestra todas las notificaciones. En Ajustes → Notificaciones elegís cuáles te llegan por correo o en la app. Si ahí ves Telegram, tocá "Conectar Telegram" y elegís también cuáles te llegan a tu Telegram.
 
 ## Publicaciones en redes
 pantallas: calendario, agente, medios, estadisticas

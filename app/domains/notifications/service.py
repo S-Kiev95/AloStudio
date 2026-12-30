@@ -159,6 +159,7 @@ async def update_settings(
     whatsapp: list[str] | None = None,
     whatsapp_number: str | None = None,
     clear_whatsapp_number: bool = False,
+    telegram: list[str] | None = None,
 ) -> NotificationSetting:
     if email is not None:
         settings.email_subscriptions = email
@@ -168,6 +169,8 @@ async def update_settings(
         settings.whatsapp_subscriptions = whatsapp
     if whatsapp_number is not None or clear_whatsapp_number:
         settings.whatsapp_number = whatsapp_number
+    if telegram is not None:
+        settings.telegram_subscriptions = telegram
     session.add(settings)
     await session.flush()
     return settings

@@ -64,6 +64,7 @@ from app.domains.notifications.models import (
 from app.domains.notifications.presenters import present_notification
 from app.domains.notifications.push import enqueue_notification_push
 from app.domains.notifications.service import create_notification, get_deliverable
+from app.domains.notifications.telegram import enqueue_notification_telegram
 from app.domains.notifications.whatsapp import enqueue_notification_whatsapp
 from app.domains.users.models import (
     ACCOUNT_USER_ROLE_ADMINISTRATOR,
@@ -240,12 +241,13 @@ def _performer_id(payload: dict[str, Any]) -> int | None:
 
 async def _announce(items: list[tuple[int, str | None, dict[str, Any]]]) -> None:
     for notification_id, token, payload in items:
-        # Email + web-push side-effects — best-effort ARQ enqueues that run
+        # Email, web-push and Telegram — best-effort ARQ enqueues that run
         # regardless of whether the recipient has a live cable connection for
         # the badge (each send task re-checks the user's own subscription
         # preference).
         await enqueue_notification_email(notification_id)
         await enqueue_notification_push(notification_id)
+        await enqueue_notification_telegram(notification_id)
         if not token:
             continue
         try:
