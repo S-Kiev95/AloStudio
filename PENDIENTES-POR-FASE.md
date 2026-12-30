@@ -3162,8 +3162,19 @@ Detalle en `PLAN.i18n.md`.
 
 ## F15. Canal de aviso por agente
 
-- Esperar lo que prefieren los agentes de CTC (Sofía lo consulta el
-  2026-11-11). Telegram con un bot propio sería la opción gratis.
+- **Telegram, hecho el 2026-12-30, en develop y staging:** en Ajustes →
+  Notificaciones cada persona conecta su Telegram con un enlace que sirve una
+  sola vez, y elige cuáles le llegan ahí, como con el correo. No tiene costo
+  por mensaje. Salen de un bot propio de la instalación, distinto del que
+  manda las alertas de los servidores (`NOTICES_TELEGRAM_BOT_TOKEN`, en
+  Instalación → «Avisos por Telegram»); sin esa clave la pantalla no lo
+  ofrece. El worker le pregunta al bot cada 15 segundos quién tocó «Iniciar»
+  (`app/domains/notifications/telegram.py`, sin webhook). A quien bloquea el
+  bot se lo muestra como no conectado. Migración `c6e9f2a4b7d0`.
+- **Falta:** que el dueño cree el bot con @BotFather y cargue la clave en
+  staging, y probarlo con su Telegram: hasta ahora se probó con un Telegram
+  simulado. Cada instalación lleva su bot: con la misma clave en dos, una le
+  saca los mensajes a la otra. CTC no lo tiene.
 
 ## F17. Funciones de respond.io
 
