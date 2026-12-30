@@ -1,8 +1,7 @@
 """Minimal async OpenAI client: embeddings and the agent chat.
 
   * :func:`embed_texts` — a vector per text, for the Help-Center search.
-  * :func:`embed_text` — a single text, for the Instagram auto-replies. Ports
-    ``Captain::Llm::EmbeddingService#get_embedding``.
+  * :func:`embed_text` — a single one, for the Instagram auto-replies.
   * :func:`chat_completion` — one step of the agent chat
     (``app.domains.agent``) with function calling.
 
@@ -50,39 +49,6 @@ def _auth_headers() -> dict[str, str]:
     }
 
 
-async def embed_text(text: str) -> list[float]:
-    """Return the embedding vector for ``text`` (``[]`` for blank input).
-
-    Mirrors ``EmbeddingService#get_embedding`` — blank content short-
-    circuits to an empty vector so callers can skip the row entirely.
-    """
-    if not text or not text.strip():
-        return []
-    await _check_budget()
-    settings = get_settings()
-    payload = {
-        "model": settings.openai_embedding_model,
-        "input": text,
-        "dimensions": EMBEDDING_DIM,
-    }
-    try:
-        async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
-            resp = await client.post(
-                f"{settings.openai_base_url.rstrip('/')}/v1/embeddings",
-                headers=_auth_headers(),
-                json=payload,
-            )
-            resp.raise_for_status()
-            data = resp.json()
-        _record(settings.openai_embedding_model, data)
-        vector = data["data"][0]["embedding"]
-        if not isinstance(vector, list):
-            raise LlmError("embedding response had no vector")
-        return [float(x) for x in vector]
-    except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
-        raise LlmError(f"embedding failed: {exc}") from exc
-
-
 async def embed_texts(texts: list[str]) -> list[list[float]]:
     """A vector per text, in the same order, in a single request. OpenAI
     refuses a blank text and one over 8 191 tokens."""
@@ -109,6 +75,11 @@ async def embed_texts(texts: list[str]) -> list[list[float]]:
     if len(vectors) != len(texts):
         raise LlmError(f"embedding returned {len(vectors)} vectors for {len(texts)} texts")
     return vectors
+
+
+async def embed_text(text: str) -> list[float]:
+    """The vector of a single text; OpenAI refuses a blank one."""
+    return (await embed_texts([text.strip()]))[0]
 
 
 async def chat_completion(

@@ -2238,9 +2238,10 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
   vector por cada sección. El artículo correcto sale primero el 86 % de las
   veces (antes, el 81 %), con la mejora en los artículos largos, y guardar
   cuesta unas 500 veces menos (`docs/experimentos/busqueda-articulos.md`).
-  - **Falta en staging:** «Reindexar búsqueda» una vez en cada portal con
-    artículos. No es urgente: los vectores viejos siguen sirviendo. En CTC no
-    hay nada que rehacer, porque no tiene clave de OpenAI.
+  - **No hay nada que reindexar:** staging no tiene ningún portal (visto el
+    2026-12-30) y CTC no tiene clave de OpenAI. Donde haya artículos indexados
+    de antes, se rehacen con «Reindexar búsqueda»; mientras tanto siguen
+    sirviendo.
   - **Falta medir el modelo local**, con el que leen CTC y las cuentas de staging
     que se pasaron en noviembre: sigue con un solo vector por artículo y puede
     fallar en los largos.
