@@ -8,9 +8,12 @@ import { testFlow } from "./test-flow";
 
 /** A server that answers when told to, so what goes on its way can be seen. */
 function open() {
-  const said: { state: SaveState[]; asked: [string, FlowChanges?][] } = { state: [], asked: [] };
+  const said: { state: SaveState[]; asked: [string, (FlowChanges | string)?][] } = {
+    state: [],
+    asked: [],
+  };
   const answers: { ok: (tag: string) => void; fail: (err: Error) => void }[] = [];
-  const ask = (what: string) => (body?: FlowChanges) =>
+  const ask = (what: string) => (body?: FlowChanges | string) =>
     new Promise<Flow>((resolve, reject) => {
       said.asked.push(body ? [what, body] : [what]);
       answers.push({ ok: (tag) => resolve(testFlow("whatsapp", { tag })), fail: reject });
@@ -102,6 +105,21 @@ describe("autosave", () => {
     expect(saver.unsaved()).toBe(false);
   });
 
+  it("tampoco si se entera al publicar o al volver a mirar", async () => {
+    for (const what of ["publish", "read"] as const) {
+      const { saver, said, answer } = open();
+      const done = saver.run(what).catch(() => {});
+      await vi.advanceTimersByTimeAsync(0);
+      // The draft that was read isn't the last one saved here.
+      await answer(what === "publish" ? refused(409, "changed_elsewhere") : "t9");
+      await done;
+      expect(said.state).toEqual(["conflict"]);
+      saver.change({ name: "B" });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(said.asked).toHaveLength(1);
+    }
+  });
+
   it("publica después de guardar, y no publica si no pudo guardar", async () => {
     const { saver, said, answer } = open();
     saver.change({ name: "A" });
@@ -109,7 +127,7 @@ describe("autosave", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(said.asked.map(([what]) => what)).toEqual(["save"]);
     await answer("t2");
-    expect(said.asked.map(([what]) => what)).toEqual(["save", "publish"]);
+    expect(said.asked[1]).toEqual(["publish", "t2"]);
     await answer("t2");
     await expect(published).resolves.toMatchObject({ tag: "t2" });
 

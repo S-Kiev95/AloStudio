@@ -36,7 +36,7 @@ export const flows = {
     saving: "Guardando…",
     saved: "Guardado",
     saveFailed: "No se pudo guardar",
-    conflict: "Alguien más cambió este flujo mientras lo editabas, y tus últimos cambios no se guardaron.",
+    conflict: "Alguien más cambió este flujo mientras lo tenías abierto: lo que cambies acá ya no se guarda.",
     reload: "Ver su versión",
     undo: "Deshacer",
     redo: "Rehacer",

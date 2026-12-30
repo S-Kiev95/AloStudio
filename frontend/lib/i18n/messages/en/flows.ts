@@ -36,7 +36,7 @@ export const flows = {
     saved: "Saved",
     saveFailed: "Couldn't save",
     conflict:
-      "Someone else changed this flow while you were editing it, and your latest changes weren't saved.",
+      "Someone else changed this flow while you had it open: what you change here is no longer saved.",
     reload: "See their version",
     undo: "Undo",
     redo: "Redo",

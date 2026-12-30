@@ -36,7 +36,7 @@ export const flows = {
     saved: "Salvo",
     saveFailed: "Não foi possível salvar",
     conflict:
-      "Outra pessoa alterou este fluxo enquanto você editava, e suas últimas alterações não foram salvas.",
+      "Outra pessoa alterou este fluxo enquanto ele estava aberto aqui: o que você mudar aqui não é mais salvo.",
     reload: "Ver a versão dela",
     undo: "Desfazer",
     redo: "Refazer",

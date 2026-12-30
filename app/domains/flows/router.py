@@ -11,7 +11,8 @@
   or ``draft``. With the ``tag`` of the draft it was made from, 409 when
   somebody saved another meanwhile.
 * ``POST   /api/v1/accounts/{id}/flows/{flow_id}/publish`` — the draft is
-  what customers get; 422 with ``to_fix`` when it can't be.
+  what customers get; 422 with ``to_fix`` when it can't be. It takes the
+  ``tag`` too.
 * ``POST   /api/v1/accounts/{id}/flows/{flow_id}/pause`` and ``/resume``.
 * ``DELETE /api/v1/accounts/{id}/flows/{flow_id}``.
 """
@@ -49,6 +50,12 @@ class UpdateFlowBody(BaseModel):
     name: str | None = None
     inbox_id: int | None = None
     draft: dict[str, Any] | None = None
+    tag: str | None = None
+
+
+class PublishFlowBody(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
     tag: str | None = None
 
 
@@ -95,8 +102,11 @@ async def update_flow_endpoint(
 
 
 @router.post("/{flow_id}/publish")
-async def publish_flow_endpoint(flow: TheFlow, ctx: Admin, session: Session) -> dict[str, Any]:
-    return await _saved(session, await svc.publish(session, flow, ctx.user))
+async def publish_flow_endpoint(
+    flow: TheFlow, ctx: Admin, session: Session, payload: PublishFlowBody | None = None
+) -> dict[str, Any]:
+    tag = payload.tag if payload else None
+    return await _saved(session, await svc.publish(session, flow, ctx.user, tag))
 
 
 @router.post("/{flow_id}/pause")

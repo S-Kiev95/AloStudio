@@ -13,7 +13,7 @@ type Changes = Omit<FlowChanges, "tag">;
 
 const PAUSE_MS = 800;
 
-export type Autosave = ReturnType<typeof autosave>;
+const changedElsewhere = (err: unknown) => refusalCode(err) === "changed_elsewhere";
 
 export function autosave(
   calls: ReturnType<typeof flowCalls>,
@@ -34,10 +34,9 @@ export function autosave(
     return turn;
   }
 
-  function take(flow: Flow): Flow {
-    tag = flow.tag;
-    tell.flow(flow);
-    return flow;
+  function stop() {
+    stopped = true;
+    tell.state("conflict");
   }
 
   async function save(): Promise<void> {
@@ -45,17 +44,33 @@ export function autosave(
     while (!stopped && (sent || waiting)) {
       if (!sent) [sent, waiting] = [waiting, null];
       try {
-        take(await calls.save({ ...sent, tag }));
+        const flow = await calls.save({ ...sent, tag });
+        tag = flow.tag;
+        tell.flow(flow);
         sent = null;
       } catch (err) {
         if (err instanceof ApiError && err.status < 500) {
           [waiting, sent] = [{ ...sent, ...waiting }, null];
         }
-        stopped = refusalCode(err) === "changed_elsewhere";
-        tell.state(stopped ? "conflict" : "failed");
+        if (changedElsewhere(err)) stop();
+        else tell.state("failed");
         throw err;
       }
       if (!waiting) tell.state("saved");
+    }
+  }
+
+  async function run(what: "publish" | "pause" | "resume" | "read"): Promise<Flow> {
+    await save();
+    try {
+      const flow = await (what === "publish" ? calls.publish(tag) : calls[what]());
+      // Only saving changes the draft from here.
+      if (flow.tag !== tag) stop();
+      tell.flow(flow);
+      return flow;
+    } catch (err) {
+      if (changedElsewhere(err)) stop();
+      throw err;
     }
   }
 
@@ -74,11 +89,7 @@ export function autosave(
     /** What is left to save, now. */
     flush,
     /** That, once everything is saved. */
-    run: (what: "publish" | "pause" | "resume" | "read"): Promise<Flow> =>
-      inLine(async () => {
-        await save();
-        return take(await calls[what]());
-      }),
+    run: (what: Parameters<typeof run>[0]): Promise<Flow> => inLine(() => run(what)),
     unsaved: () => !stopped && Boolean(sent ?? waiting),
   };
 }

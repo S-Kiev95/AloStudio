@@ -36,7 +36,7 @@ export const flows = {
     saved: "Gespeichert",
     saveFailed: "Speichern nicht möglich",
     conflict:
-      "Jemand anderes hat diesen Ablauf geändert, während du daran gearbeitet hast, und deine letzten Änderungen wurden nicht gespeichert.",
+      "Jemand anderes hat diesen Ablauf geändert, während du ihn offen hattest. Was du hier änderst, wird nicht mehr gespeichert.",
     reload: "Andere Version ansehen",
     undo: "Rückgängig",
     redo: "Wiederholen",

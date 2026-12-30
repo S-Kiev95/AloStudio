@@ -70,6 +70,15 @@ const write = (text: string) =>
  *  it doesn't reach the server of the next one. */
 const allSaved = () => screen.findByText("Guardado");
 
+/** Another tab, and back. */
+function turnTabs() {
+  const hidden = vi.spyOn(document, "hidden", "get");
+  for (const away of [true, false]) {
+    hidden.mockReturnValue(away);
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+  }
+}
+
 describe("FlowView", () => {
   beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
   beforeEach(() => {
@@ -152,6 +161,38 @@ describe("FlowView", () => {
     fireEvent.click(await button("Ver su versión"));
     expect(await block("Mensaje: Lo suyo")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("al volver a la pestaña dice si alguien más lo cambió", async () => {
+    open();
+    await block("Mensaje: Hola");
+    flow = { ...flow, draft: graph([message("m", { text: "Lo suyo" })], "start.next>m"), tag: "t9" };
+    turnTabs();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Alguien más cambió este flujo");
+    fireEvent.click(await button("Ver su versión"));
+    expect(await block("Mensaje: Lo suyo")).toBeInTheDocument();
+  });
+
+  it("al volver de Ajustes está lo que se creó ahí", async () => {
+    let labels: object[] = [];
+    server.use(http.get("*/accounts/1/labels", () => HttpResponse.json({ payload: labels })));
+    const action = { id: "a", kind: "action", x: 0, y: 0 } as const;
+    flow = testFlow("whatsapp", {
+      draft: graph([{ ...action, data: { do: "add_label", value: "vip" } }], "start.next>a"),
+      to_fix: [{ node: "a", code: "gone" }],
+    });
+    open();
+    fireEvent.click(await block("Acción: Pone la etiqueta «vip»"));
+    expect(await screen.findByRole("link", { name: "Ir a Ajustes" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByText("Lo que habías elegido ya no existe.")).toBeInTheDocument();
+
+    labels = [{ id: 7, title: "vip" }];
+    flow = { ...flow, to_fix: [] };
+    turnTabs();
+    // On the same block, where it was left.
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Ir a Ajustes" })).toBeNull());
+    await waitFor(() => expect(screen.queryByText("Lo que habías elegido ya no existe.")).toBeNull());
+    expect(screen.getByRole("combobox", { name: "Etiqueta" })).toHaveValue("vip");
   });
 
   it("sin conexión lo dice, y guarda cuando vuelve", async () => {

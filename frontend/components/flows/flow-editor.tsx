@@ -37,6 +37,8 @@ const Canvas = dynamic(() => import("./canvas"), { ssr: false });
 /** Where the canvas and a form fit side by side. */
 const WIDE = "(min-width: 768px)";
 const NONE: ReadonlySet<string> = new Set();
+/** What the blocks pick from, made in the settings. */
+const LISTS = ["labels", "lifecycle", "agents", "teams", "inboxes"];
 
 /** Draws a flow. What changes is saved by itself; customers get it when it
  *  is published. */
@@ -98,7 +100,13 @@ export function FlowEditor({
   // when the connection is back.
   useEffect(() => {
     const save = () => saver.flush().catch(() => {});
-    const onHide = () => void (document.hidden && save());
+    // Back from the settings, in another tab, it has what was made there and
+    // no longer asks for it. Or somebody else changed the flow meanwhile.
+    const onTab = () => {
+      if (document.hidden) return void save();
+      for (const list of LISTS) void queries.invalidateQueries({ queryKey: [list, accountId] });
+      void saver.run("read").catch(() => {});
+    };
     const onBack = () => {
       setOutcome(null);
       void save();
@@ -106,11 +114,11 @@ export function FlowEditor({
     const onLeave = (event: BeforeUnloadEvent) => {
       if (saver.unsaved()) event.preventDefault();
     };
-    document.addEventListener("visibilitychange", onHide);
+    document.addEventListener("visibilitychange", onTab);
     window.addEventListener("online", onBack);
     window.addEventListener("beforeunload", onLeave);
     return () => {
-      document.removeEventListener("visibilitychange", onHide);
+      document.removeEventListener("visibilitychange", onTab);
       window.removeEventListener("online", onBack);
       window.removeEventListener("beforeunload", onLeave);
       void save().then(() => queries.invalidateQueries({ queryKey: listKey(accountId) }));

@@ -37,7 +37,7 @@ export const flows = {
     saved: "Enregistré",
     saveFailed: "Enregistrement impossible",
     conflict:
-      "Quelqu’un d’autre a modifié ce parcours pendant que vous y travailliez, et vos dernières modifications n’ont pas été enregistrées.",
+      "Quelqu’un d’autre a modifié ce parcours pendant qu’il était ouvert ici : ce que vous changez ici n’est plus enregistré.",
     reload: "Voir sa version",
     undo: "Annuler",
     redo: "Rétablir",

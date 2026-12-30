@@ -132,7 +132,8 @@ export type FlowSummary = {
 
 export type Flow = FlowSummary & {
   draft: FlowGraph;
-  /** Goes back with the next draft, so two people don't undo each other. */
+  /** Which draft that is. It goes back with the next one, and to publish it,
+   *  so two people don't undo each other. */
   tag: string;
   to_fix: FlowProblem[];
   network: FlowNetwork | null;
@@ -173,12 +174,13 @@ export function useFlow(accountId: string, flowId: number) {
 /** One change at a time, for the editor, which orders them itself. */
 export function flowCalls(accountId: string, flowId: number) {
   const url = `${base(accountId)}/${flowId}`;
-  const post = (what: string) => apiFetch<Flow>(`${url}/${what}`, { method: "POST" });
+  const post = (what: string, body?: object) =>
+    apiFetch<Flow>(`${url}/${what}`, { method: "POST", body: body && JSON.stringify(body) });
   return {
     read: () => apiFetch<Flow>(url),
     save: (changes: FlowChanges) =>
       apiFetch<Flow>(url, { method: "PATCH", body: JSON.stringify(changes) }),
-    publish: () => post("publish"),
+    publish: (tag: string) => post("publish", { tag }),
     pause: () => post("pause"),
     resume: () => post("resume"),
   };

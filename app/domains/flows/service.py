@@ -189,10 +189,8 @@ async def update_flow(session: AsyncSession, flow: Flow, changes: dict[str, Any]
         draft = _draft(changes["draft"], flow.draft["locale"])
         # The one it already has: the panel didn't get the first answer.
         again = draft == flow.draft
-    if changes.get("tag") not in (None, _tag(flow.draft)) and not again:
-        raise _refuse(
-            "changed_elsewhere", "Alguien más cambió este flujo mientras lo editabas.", 409
-        )
+    if not again:
+        _not_changed(flow, changes.get("tag"))
     if "name" in changes:
         flow.name = _name(changes["name"])
     if "inbox_id" in changes and changes["inbox_id"] != flow.inbox_id:
@@ -203,6 +201,14 @@ async def update_flow(session: AsyncSession, flow: Flow, changes: dict[str, Any]
     flow.draft = draft
     session.add(flow)
     await session.flush()
+
+
+def _not_changed(flow: Flow, tag: str | None) -> None:
+    """Its draft is still the one with that ``tag``, when they say one."""
+    if tag not in (None, _tag(flow.draft)):
+        raise _refuse(
+            "changed_elsewhere", "Alguien más cambió este flujo mientras lo editabas.", 409
+        )
 
 
 def _name(value: Any) -> str:
@@ -329,9 +335,13 @@ async def _check(session: AsyncSession, flow: Flow, graph: dict[str, Any]) -> No
         raise _refuse("to_fix", "Hay cosas para corregir antes de publicar el flujo.", to_fix=found)
 
 
-async def publish(session: AsyncSession, flow: Flow, user: User) -> Flow:
+async def publish(session: AsyncSession, flow: Flow, user: User, tag: str | None = None) -> Flow:
     """The draft is what customers get from now on. Whoever is half way
-    through finishes the one they started."""
+    through finishes the one they started.
+
+    ``tag``: the one of the draft they are looking at, so nobody publishes
+    what somebody else drew without having seen it."""
+    _not_changed(flow, tag)
     graph = flow.draft
     await _check(session, flow, graph)
     post = await comments.post_to_keep(session, flow, await _live(session, flow))

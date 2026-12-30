@@ -243,7 +243,15 @@ async def test_two_people_drawing_the_same_one(panel, shop):
     assert renamed["tag"] == published["tag"] == mine["tag"]
     after = await panel.ask("PATCH", f"/{flow['id']}", draft=_menu("Word"), tag=mine["tag"])
     assert after["draft"]["nodes"][1]["data"]["buttons"][0]["title"] == "Word"
-    await panel.ask("PATCH", f"/{flow['id']}", draft=_draft())
+    last = await panel.ask("PATCH", f"/{flow['id']}", draft=_draft())
+
+    # Nobody publishes a draft they haven't seen.
+    refused = await panel.ask("POST", f"/{flow['id']}/publish", 409, tag=after["tag"])
+    assert refused["code"] == "changed_elsewhere"
+    now = await panel.ask("GET", f"/{flow['id']}")
+    assert (now["version"], now["changed"]) == (published["version"], True)
+    now = await panel.ask("POST", f"/{flow['id']}/publish", tag=last["tag"])
+    assert (now["version"], now["changed"]) == (published["version"] + 1, False)
 
 
 async def test_how_much_its_network_takes(panel, insta_panel):
