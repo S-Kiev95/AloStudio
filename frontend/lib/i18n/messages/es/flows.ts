@@ -30,6 +30,7 @@ export const flows = {
   pauseConfirm:
     "¿Pausar «{name}»? Deja de contestar. A quien iba por la mitad no le llega lo que faltaba.",
   quoted: "«{text}»",
+  more: "{count} más",
   editor: {
     name: "Nombre del flujo",
     saving: "Guardando…",

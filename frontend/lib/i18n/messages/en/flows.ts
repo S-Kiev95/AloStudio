@@ -29,6 +29,7 @@ export const flows = {
     "Delete “{name}”? It stops replying and the count of how many times it started is lost. The messages it sent stay in the conversations.",
   pauseConfirm: "Pause “{name}”? It stops replying. Anyone halfway through won't get the rest.",
   quoted: "“{text}”",
+  more: "{count} more",
   editor: {
     name: "Flow name",
     saving: "Saving…",

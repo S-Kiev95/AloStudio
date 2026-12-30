@@ -29,6 +29,7 @@ export const flows = {
     "Excluir “{name}”? Ele deixa de responder e se perde a contagem de quantas vezes começou. As mensagens que enviou ficam nas conversas.",
   pauseConfirm: "Pausar “{name}”? Ele deixa de responder. Quem estava no meio não recebe o que faltava.",
   quoted: "“{text}”",
+  more: "mais {count}",
   editor: {
     name: "Nome do fluxo",
     saving: "Salvando…",

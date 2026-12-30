@@ -29,6 +29,7 @@ export const flows = {
     "„{name}“ löschen? Er antwortet nicht mehr und die Zahl der Starts geht verloren. Die gesendeten Nachrichten bleiben in den Unterhaltungen.",
   pauseConfirm: "„{name}“ pausieren? Er antwortet nicht mehr. Wer mittendrin war, bekommt den Rest nicht.",
   quoted: "„{text}“",
+  more: "{count} weitere",
   editor: {
     name: "Name des Ablaufs",
     saving: "Wird gespeichert…",

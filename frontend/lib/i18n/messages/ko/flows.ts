@@ -30,6 +30,7 @@ export const flows = {
   pauseConfirm:
     "“{name}” 플로우를 일시 중지할까요? 더 이상 답장하지 않습니다. 진행 중이던 사람에게는 나머지가 전송되지 않습니다.",
   quoted: "“{text}”",
+  more: "그 외 {count}개",
   editor: {
     name: "플로우 이름",
     saving: "저장 중…",

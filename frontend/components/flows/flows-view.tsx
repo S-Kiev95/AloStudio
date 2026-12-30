@@ -23,7 +23,7 @@ import {
   useSwitchFlow,
 } from "@/lib/api/flows";
 import { type Inbox, useInboxes } from "@/lib/api/inboxes";
-import { useT } from "@/lib/i18n/provider";
+import { useIntlTag, useT } from "@/lib/i18n/provider";
 import { cn } from "@/lib/utils";
 
 import { forbidden, pauseQuestion, refusalText, startText } from "./describe";
@@ -205,6 +205,7 @@ function FlowRow({
   inbox: Inbox | undefined;
 }) {
   const t = useT();
+  const tag = useIntlTag();
   const confirm = useConfirm();
   const turn = useSwitchFlow(accountId);
   const duplicate = useDuplicateFlow(accountId);
@@ -243,7 +244,7 @@ function FlowRow({
           <FlowStatusChip status={flow.status} />
         </span>
         {flow.start ? (
-          <span className="block truncate text-xs text-fg-muted">{startText(t, flow.start)}</span>
+          <span className="block truncate text-xs text-fg-muted">{startText(t, tag, flow.start)}</span>
         ) : null}
         <span className="block text-xs tabular-nums text-fg-muted">
           {countsText(t, flow)}

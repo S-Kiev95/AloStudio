@@ -29,6 +29,7 @@ export const flows = {
     "「{name}」を削除しますか？返信しなくなり、開始した回数の記録も消えます。送信済みのメッセージは会話に残ります。",
   pauseConfirm: "「{name}」を一時停止しますか？返信しなくなります。途中だった相手には続きが届きません。",
   quoted: "「{text}」",
+  more: "ほか{count}件",
   editor: {
     name: "フローの名前",
     saving: "保存中…",

@@ -14,23 +14,26 @@ export type FlowNames = {
 
 const quoted = (t: Translate, text: string) => t("flows.quoted", { text: text || "…" });
 
-/** «precio», «curso» +2 */
-function wordList(t: Translate, words: string[], most = 3): string {
+/** «precio», «curso», «taller» o 2 más. `tag`, here and below: the `Intl` one. */
+function wordList(t: Translate, tag: string, words: string[], most = 3): string {
   const shown = (words.length > 0 ? words : [""]).slice(0, most).map((word) => quoted(t, word));
   const more = words.length - most;
-  return more > 0 ? `${shown.join(", ")} +${more}` : shown.join(", ");
+  return new Intl.ListFormat(tag, { type: "disjunction" }).format(
+    more > 0 ? [...shown, t("flows.more", { count: more })] : shown,
+  );
 }
 
-export function startText(t: Translate, start: FlowStart): string {
-  if (start.on === "keyword") return t("flows.start.sayWords", { words: wordList(t, start.words) });
+export function startText(t: Translate, tag: string, start: FlowStart): string {
+  const words = wordList(t, tag, start.words);
+  if (start.on === "keyword") return t("flows.start.sayWords", { words });
   if (start.on !== "comment") return t(`flows.start.says.${start.on}`);
   const post = start.post === "any" || start.post === "next" ? start.post : null;
   const text = t(`flows.start.says.${post ?? (start.post ? "one" : "none")}`);
   if (start.words.length === 0) return text;
-  return `${text} ${t("flows.start.andSay", { words: wordList(t, start.words) })}`;
+  return `${text} ${t("flows.start.andSay", { words })}`;
 }
 
-/** "2 horas", "1 hora 30 minutos". `tag`: the `Intl` one. */
+/** "2 horas", "1 hora 30 minutos". */
 export function waitTime(tag: string, minutes: number): string {
   const unit = (amount: number, name: "hour" | "minute") =>
     new Intl.NumberFormat(tag, { style: "unit", unit: name, unitDisplay: "long" }).format(amount);
@@ -43,7 +46,7 @@ export function waitTime(tag: string, minutes: number): string {
 export function blockText(t: Translate, tag: string, names: FlowNames, block: FlowBlock): string {
   switch (block.kind) {
     case "start":
-      return startText(t, block.data);
+      return startText(t, tag, block.data);
     case "message":
       return block.data.text || t(block.data.image ? "flows.block.image" : "flows.block.emptyMessage");
     case "wait":
@@ -52,7 +55,7 @@ export function blockText(t: Translate, tag: string, names: FlowNames, block: Fl
       const { test, value, words } = block.data;
       const what =
         test === "words"
-          ? wordList(t, words)
+          ? wordList(t, tag, words)
           : quoted(t, test === "stage" ? (names.stages.get(value) ?? value) : value);
       return t(`flows.condition.asks.${test}`, { value: what });
     }

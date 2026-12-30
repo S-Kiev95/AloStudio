@@ -30,6 +30,7 @@ export const flows = {
   pauseConfirm:
     "Mettre « {name} » en pause ? Il ne répond plus. Les personnes en cours de route ne reçoivent pas la suite.",
   quoted: "« {text} »",
+  more: "{count} de plus",
   editor: {
     name: "Nom du parcours",
     saving: "Enregistrement…",
