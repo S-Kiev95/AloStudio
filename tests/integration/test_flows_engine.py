@@ -408,6 +408,11 @@ async def _later(shop: Shop, hours: float) -> None:
             row.created_at -= back
             if getattr(row, "resume_at", None) is not None:
                 row.resume_at -= back
+            if isinstance(row, FlowRun):
+                row.pending = [
+                    {**each, "at": (datetime.fromisoformat(each["at"]) - back).isoformat()}
+                    for each in row.pending
+                ]
             shop.session.add(row)
     await shop.session.commit()
 
@@ -494,6 +499,65 @@ async def test_the_menu_works_again_and_a_double_tap_counts_once(shop, work):
     await work()
     assert shop.texts()[1:] == ["Excel sale 100", "Inglés sale 200", "Excel sale 100"]
     assert len(await shop.runs()) == 1
+
+
+async def test_every_button_gets_its_answer_however_fast(shop, work, ai):
+    await _ai_bot(shop)
+    await shop.flow(
+        {
+            "menu": _asks("¿Qué curso?", "Excel", "Inglés", "Otro"),
+            "excel": _text("Excel sale 100"),
+            "more": _text("Empieza en marzo"),
+            "ingles": _asks("¿De qué nivel?", "Básico", "Avanzado"),
+        },
+        [("start", "menu"), ("menu.a", "excel"), ("excel", "more"), ("menu.b", "ingles")],
+    )
+    await shop.says("precio")
+    await work()
+    # The worker gets to them when they tapped the three.
+    await shop.taps("Inglés", of=0)
+    await shop.taps("Excel", of=0)
+    other = await shop.taps("Otro", of=0)
+    await work()
+    assert shop.texts()[1:] == ["¿De qué nivel?", "Excel sale 100", "Empieza en marzo"]
+    # The one that leads nowhere is the AI's, and it was the last.
+    assert ai == [other.id]
+    assert [(r.status, r.reason) for r in await shop.runs()] == [(ENDED, FINISHED)]
+
+
+async def test_a_tap_while_it_answers_another_waits_its_turn(shop, work, monkeypatch):
+    """The worker has the run, half way through a path of two messages."""
+    await shop.flow(
+        {
+            "menu": _asks("¿Qué curso?", "Excel", "Inglés"),
+            "excel": _text("Excel sale 100"),
+            "more": _text("Empieza en marzo"),
+            "ingles": _text("Inglés sale 200"),
+        },
+        [("start", "menu"), ("menu.a", "excel"), ("excel", "more"), ("menu.b", "ingles")],
+    )
+    await shop.says("precio")
+    await work()
+    from app.domains.conversations import service as conversations
+
+    real = conversations.finish_sends
+    due: list[int] = []
+
+    async def and_then_a_tap(session: Any) -> list[str]:
+        failed = await real(session)
+        monkeypatch.setattr(conversations, "finish_sends", real)
+        await shop.taps("Inglés", of=0)
+        await shop.session.commit()
+        # No other worker takes it: it would get ahead of this one.
+        due.extend(await engine.due(session, 10))
+        return failed
+
+    await shop.taps("Excel", of=0)
+    monkeypatch.setattr(conversations, "finish_sends", and_then_a_tap)
+    await work()
+    assert shop.texts()[1:] == ["Excel sale 100", "Empieza en marzo", "Inglés sale 200"]
+    assert due == []
+    assert await shop.run() == (ENDED, FINISHED)
 
 
 async def test_another_word_changes_flows(shop, work):
@@ -718,6 +782,125 @@ async def test_a_wait_that_ends_if_they_write(shop, work):
     await work()
     await shop.says("Ya compré, gracias")
     assert await shop.run() == (ENDED, OTHER)
+
+
+async def _follow_up(shop: Shop, work: Any, **wait: Any) -> None:
+    """A menu: a link they are asked about an hour later, and the hours."""
+    await shop.flow(
+        {
+            "menu": _asks("¿Qué necesitás?", "Precios", "Horarios"),
+            "link": _text("x.uy/precios"),
+            "rest": (g.WAIT, {"minutes": 60, **wait}),
+            "seen": _text("¿Pudiste verlo?"),
+            "hours": _asks("¿De qué local?", "Centro", "Cordón"),
+            "centro": _text("De 9 a 18"),
+        },
+        [
+            ("start", "menu"),
+            ("menu.a", "link"),
+            ("link", "rest"),
+            ("rest", "seen"),
+            ("menu.b", "hours"),
+            ("hours.a", "centro"),
+        ],
+    )
+    await shop.says("precio")
+    await work()
+    await shop.taps("Precios", of=0)
+    await work()
+    assert await shop.run() == (SLEEPING, None)
+
+
+async def test_a_wait_goes_on_whatever_they_tap(shop, work):
+    await _follow_up(shop, work)
+    await shop.taps("Horarios", of=0)
+    await work()
+    # It asks something, and the time of the other keeps running.
+    assert await shop.run() == (WAITING, None)
+    await shop.says("centro")
+    await work()
+    assert await shop.run() == (SLEEPING, None)
+    await _later(shop, 1.1)
+    await work()
+    assert shop.texts()[2:] == ["¿De qué local?", "De 9 a 18", "¿Pudiste verlo?"]
+    assert await shop.run() == (ENDED, FINISHED)
+
+
+async def test_a_wait_goes_on_whatever_they_write(shop, work, ai):
+    await _ai_bot(shop)
+    await _follow_up(shop, work)
+    await shop.taps("Horarios", of=0)
+    await work()
+
+    message = await shop.says("¿Tienen estacionamiento?")
+
+    # The AI answers it, and whatever comes next: the question is over.
+    assert await shop.run() == (SLEEPING, None)
+    late = await shop.says("centro")
+    assert ai == [message.id, late.id]
+    await _later(shop, 1.1)
+    await work()
+    assert shop.texts()[2:] == ["¿De qué local?", "¿Pudiste verlo?"]
+
+
+async def test_after_a_wait_they_answer_its_message(shop, work, ai):
+    """What they write answers the last message, not the question before it.
+    The buttons of that one still work."""
+    await _ai_bot(shop)
+    await _follow_up(shop, work)
+    await shop.taps("Horarios", of=0)
+    await work()
+    await _later(shop, 1.1)
+    await work()
+    message = await shop.says("centro")
+    assert ai == [message.id]
+    await shop.taps("Centro", of=2)
+    await work()
+    assert shop.texts()[2:] == ["¿De qué local?", "¿Pudiste verlo?", "De 9 a 18"]
+
+
+async def test_a_tap_too_ends_a_wait_that_ends_if_they_write(shop, work):
+    await _follow_up(shop, work, stop_if_writes=True)
+    await shop.taps("Horarios", of=0)
+    await work()
+    await _later(shop, 1.1)
+    assert await work() == 0
+    assert shop.texts()[2:] == ["¿De qué local?"]
+    assert await shop.run() == (WAITING, None)
+
+
+async def test_the_same_wait_again_starts_over(shop, work):
+    await _follow_up(shop, work)
+    await _later(shop, 0.5)
+    await shop.taps("Precios", of=0)
+    await work()
+    await _later(shop, 0.6)
+    assert await work() == 0
+    await _later(shop, 0.5)
+    await work()
+    assert shop.texts()[1:] == ["x.uy/precios", "x.uy/precios", "¿Pudiste verlo?"]
+
+
+async def test_what_an_ended_one_had_left_doesnt_come_back(shop, work):
+    await _follow_up(shop, work)
+    await shop.flow({"hi": _text("¡Hola!")}, [("start", "hi")], words=("hola",))
+    await shop.says("hola")
+    await work()
+    assert [r.reason for r in await shop.runs()] == [REPLACED, FINISHED]
+    await shop.taps("Horarios", of=0)
+    await work()
+    await _later(shop, 1.1)
+    assert await work() == 0
+    assert shop.texts()[2:] == ["¡Hola!", "¿De qué local?"]
+
+
+async def test_a_wait_for_nothing_doesnt_wait(shop, work, ai):
+    await _ai_bot(shop)
+    await shop.flow({"rest": (g.WAIT, {"minutes": 60})}, [("start", "rest")])
+    message = await shop.says("precio")
+    await work()
+    assert await shop.run() == (ENDED, FINISHED)
+    assert ai == [message.id]
 
 
 async def test_nothing_goes_out_past_the_24_hours(shop, work):

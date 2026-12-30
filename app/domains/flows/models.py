@@ -6,14 +6,15 @@ the version that answers customers. Publishing keeps the draft as a
 finishes the one they started.
 
 A :class:`FlowRun` is one person in one flow; at most one of a conversation is
-under way. ``status`` says what it waits for, and ``resume_at`` from when a
-worker can take it:
+under way. ``pending`` is what it has left to do, one thing after the other:
+each button they tapped, and what comes after each wait. ``status`` says what
+it waits for, and ``resume_at`` from when a worker can take it:
 
   * ``running``: it has something to do. ``resume_at`` is the moment it was
     queued and, while a worker has it, when that worker counts as dead;
-  * ``sleeping``: in a wait block, until ``resume_at``;
   * ``waiting``: for the customer to answer (or, after a comment, for
-    Instagram to take the message). No ``resume_at``;
+    Instagram to take the message). With a wait under way too, until its time;
+  * ``sleeping``: only for the time of a wait;
   * ``ended``, with the ``reason``.
 
 A :class:`FlowStep` is one block that ran. A tap is another, that names the
@@ -142,8 +143,14 @@ class FlowRun(TimestampMixin, table=True):
     comment_id: int | None = _ref("instagram_comments.id", ondelete="SET NULL", nullable=True)
     status: str = Field(sa_column=Column(String(10), nullable=False))
     reason: str | None = Field(default=None, sa_column=Column(String(10), nullable=True))
-    # The block to run, or the one whose answer or time it waits for.
+    # What they can answer in their own words: the last message, if it asks.
     node_id: str | None = Field(default=None, sa_column=Column(String(32), nullable=True))
+    # The exits to follow, in order: ``node`` and ``port``, ``at`` (from
+    # when), ``unless_they_write`` and ``unanswered`` (the customer's message
+    # it comes from, until it says something).
+    pending: list[dict[str, Any]] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default="[]")
+    )
     resume_at: datetime | None = Field(
         default=None, sa_column=Column(DateTime(timezone=True), nullable=True)
     )
