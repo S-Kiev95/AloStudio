@@ -219,7 +219,7 @@ groups:
         noDataState: OK
         execErrState: Error
         labels: { gravedad: aviso }
-        annotations: { summary: "El certificado HTTPS vence en {{ humanize $values.A.Value }} días." }
+        annotations: { summary: "El certificado HTTPS de {{ $labels.instance }} vence en {{ humanize $values.A.Value }} días." }
         data:
           - refId: A
             relativeTimeRange: { from: 600, to: 0 }
@@ -227,7 +227,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: '(min(probe_ssl_earliest_cert_expiry{parte="publico"}) - time()) / 86400'
+              expr: '(probe_ssl_earliest_cert_expiry - time()) / 86400'
           - refId: C
             datasourceUid: __expr__
             model:

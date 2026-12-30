@@ -4,6 +4,9 @@
 #
 #   ssh -t <usuario>@<servidor> bash AloStudio/ops/observabilidad/cargar-telegram.sh
 #
+# Si la observabilidad es de root (CTC), entrar como root y dar la ruta
+# completa del script.
+#
 # Pide el token (no se ve al escribirlo), lo prueba, espera un mensaje tuyo
 # al bot para saber a qué chat escribir, manda uno de prueba y reinicia
 # Grafana para que las alertas salgan por ahí.
@@ -11,8 +14,12 @@
 set -Eeuo pipefail
 umask 077
 
-ENV="${OBSERVABILIDAD_ENV:-$HOME/observabilidad/.env}"
+# Docker sabe en qué carpeta se instaló.
+INSTALADA=$(docker inspect observabilidad-grafana-1 \
+  --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}')
+ENV="${OBSERVABILIDAD_ENV:-$INSTALADA/.env}"
 [ -f "$ENV" ] || { echo "No encuentro $ENV"; exit 1; }
+[ -w "$ENV" ] || { echo "No puedo escribir en $ENV: corré el script como root."; exit 1; }
 
 api() { # api <método> [curl args...]: sin poner el token en la línea de comandos
   local metodo=$1; shift
@@ -71,16 +78,21 @@ poner TELEGRAM_BOT_TOKEN "$TOKEN"
 poner TELEGRAM_CHAT_ID "$CHAT"
 chmod 600 "$ENV"
 # El informe diario del Guardián sale del backend de AloStudio.
-APP_ENV="${ALOSTUDIO_ENV:-$HOME/AloStudio/.env}"
+APP_ENV="${ALOSTUDIO_ENV:-$(cd "$(dirname "$0")/../.." && pwd)/.env}"
 if [ -f "$APP_ENV" ]; then
   ENV="$APP_ENV" poner GUARDIAN_TELEGRAM_BOT_TOKEN "$TOKEN"
   ENV="$APP_ENV" poner GUARDIAN_TELEGRAM_CHAT_ID "$CHAT"
-  systemctl --user restart alostudio-worker 2> /dev/null || true
+  # Los servicios son del usuario de AloStudio, aunque el script corra como root.
+  systemctl --user -M "$(stat -c %U "$APP_ENV")@" restart alostudio-worker ||
+    echo "  No pude reiniciar alostudio-worker: reinicialo para que salga el informe diario."
 fi
 
 api sendMessage --data-urlencode "chat_id=$CHAT" \
   --data-urlencode "text=Vigilante de AloStudio conectado. Por acá llegan las alertas y el informe diario." > /dev/null
 echo "  Mensaje de prueba enviado."
 
-(cd "$(dirname "$ENV")" && docker compose up -d --force-recreate grafana > /dev/null 2>&1)
+cd "$(dirname "$ENV")"
+# Sin este archivo Grafana no manda nada. Con 644, porque lo lee otro usuario.
+install -m 644 grafana/telegram.yml grafana/provisioning/alerting/telegram.yml
+docker compose up -d --force-recreate grafana > /dev/null 2>&1
 echo "Listo: Grafana reiniciado con el bot. Revisá que te haya llegado el mensaje."
