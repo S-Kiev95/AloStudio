@@ -48,13 +48,15 @@ class AfterCommit:
 
     async def wait(self, session: AsyncSession | None = None) -> None:
         """Until what this session's last commit started is done; without a
-        session, everything of this one still running (tests)."""
+        session, everything of this one still running (tests). Whoever waits
+        can be cancelled (a worker that stops), and the work goes on."""
         if session is None:
             tasks = list(self._in_flight)
         else:
             task = session.sync_session.info.pop(f"{self._key}_task", None)
             tasks = [] if task is None else [task]
-        await asyncio.gather(*tasks, return_exceptions=True)
+        if tasks:
+            await asyncio.wait(tasks)
 
     def _drop_rolled_back(self, session: Session, previous_transaction: Any) -> None:
         pending = session.info.get(self._key)

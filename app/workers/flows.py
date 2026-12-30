@@ -6,6 +6,7 @@ saved. The ones whose wait is over are taken every minute.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from functools import partial
 from typing import Any
@@ -32,6 +33,11 @@ async def run_flow_task(ctx: dict[str, Any], run_id: int) -> None:
     async with sessions(ctx)() as session:
         try:
             await engine.advance(session, run_id)
+        except asyncio.CancelledError:
+            # The worker is stopping (an update): the next one runs it again.
+            await session.rollback()
+            await engine.let_go(session, run_id)
+            raise
         except Exception:
             log.exception("flows.run_failed run=%s", run_id)
             await session.rollback()

@@ -3,6 +3,7 @@ Instagram: what starts it, how it goes on, what ends it. Graph mocked."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -62,7 +63,7 @@ from app.domains.lifecycle.service import contact_stage, save_settings, stages_o
 from app.domains.teams.models import Team
 from app.domains.whatsapp.incoming_cloud import process_cloud_webhook
 from app.domains.working_hours.models import WorkingHour
-from app.workers.flows import run_due_flows_task
+from app.workers.flows import run_due_flows_task, run_flow_task
 
 pytestmark = pytest.mark.integration
 
@@ -1090,6 +1091,37 @@ async def test_one_worker_at_a_time_and_a_dead_one_is_replaced(shop, work, db_se
     await db_session.commit()
     assert await work() == 1
     assert len(shop.sent) == 1
+
+
+async def test_a_worker_that_stops_half_way(shop, work, meta):
+    """An update of the server: what was going out goes out, and the next
+    worker goes on at once."""
+    await shop.flow({"one": _text("Uno"), "two": _text("Dos")}, [("start", "one"), ("one", "two")])
+    going_out = asyncio.Event()
+
+    async def slowly(request: httpx.Request) -> httpx.Response:
+        going_out.set()
+        await asyncio.sleep(0.05)
+        return shop.answers(request)
+
+    meta.post(url__regex=r"https://graph\.facebook\.com/[^/]+/PNFLOW/messages").mock(
+        side_effect=slowly
+    )
+    await shop.says("precio")
+    run_id = (await shop.runs())[0].id
+    await shop.session.commit()
+
+    job = asyncio.create_task(run_flow_task({}, run_id))
+    await going_out.wait()
+    job.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await job
+    await wait_for_pending_sends()
+    assert shop.texts() == ["Uno"]
+
+    assert await work() == 1
+    assert shop.texts() == ["Uno", "Dos"]
+    assert await shop.run() == (ENDED, FINISHED)
 
 
 async def test_blocks_that_never_end_are_cut(shop, work, monkeypatch):

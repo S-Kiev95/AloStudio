@@ -529,6 +529,17 @@ async def advance(session: AsyncSession, run_id: int) -> None:
         lease = await _block(session, run_id, lease)
 
 
+async def let_go(session: AsyncSession, run_id: int) -> None:
+    """Its worker stops half way: another one can take it already."""
+    await session.exec(
+        update(FlowRun)
+        .where(col(FlowRun.id) == run_id, FlowRun.status == RUNNING)
+        .values(resume_at=_now())
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+
+
 async def give_up(session: AsyncSession, run_id: int) -> None:
     """It crashed: the flow ends there."""
     run, _ = await _hold(session, run_id)
@@ -895,6 +906,7 @@ __all__ = [
     "give_up",
     "graph_of",
     "is_free",
+    "let_go",
     "live_versions",
     "locked",
     "network",
