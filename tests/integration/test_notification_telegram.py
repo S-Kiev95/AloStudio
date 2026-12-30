@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -20,13 +21,15 @@ from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
-from app.domains.notifications import telegram
+from app.domains.crm.activities import remind_due_activities, save_activity
+from app.domains.notifications import mailer, push, telegram
 from app.domains.notifications.models import (
     NOTIFICATION_TYPE_COMPLAINT_CREATED,
     NOTIFICATION_TYPE_CONVERSATION_MENTION,
 )
 from app.domains.notifications.service import create_notification, get_or_create_settings
 from app.main import app
+from app.workers import scheduler
 
 pytestmark = pytest.mark.integration
 
@@ -190,6 +193,29 @@ async def _complaint(db_session, suffix: str, **picked):
         meta={"title": "R-5 Llegó roto"},
     )
     return setting, notification
+
+
+async def test_what_the_scheduler_announces_goes_out_every_way(db_session, monkeypatch):
+    """Not only the chats' notices: a task that fell due, for one."""
+    owner, _, _ = await _seed_user(db_session, "-due")
+    past = datetime(2026, 1, 1, tzinfo=UTC).isoformat()
+    await save_activity(
+        db_session,
+        account_id=owner.account.id,
+        activity=None,
+        payload={"title": "Llamar", "due_at": past, "owner_id": owner.user.id},
+    )
+    ways: set[str] = set()
+    for way, module in (("email", mailer), ("push", push), ("telegram", telegram)):
+
+        async def _queue(notification_id: int, way: str = way) -> None:
+            ways.add(way)
+
+        monkeypatch.setattr(module, f"enqueue_notification_{way}", _queue)
+
+    await scheduler._notify(db_session, remind_due_activities)
+
+    assert ways == {"email", "push", "telegram"}
 
 
 @respx.mock

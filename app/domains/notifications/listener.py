@@ -53,7 +53,6 @@ from app.domains.conversations.models import (
     Message,
 )
 from app.domains.inboxes.models import InboxMember
-from app.domains.notifications.mailer import enqueue_notification_email
 from app.domains.notifications.models import (
     NOTIFICATION_TYPE_ASSIGNED_CONVERSATION_NEW_MESSAGE,
     NOTIFICATION_TYPE_CONVERSATION_ASSIGNMENT,
@@ -62,9 +61,11 @@ from app.domains.notifications.models import (
     Notification,
 )
 from app.domains.notifications.presenters import present_notification
-from app.domains.notifications.push import enqueue_notification_push
-from app.domains.notifications.service import create_notification, get_deliverable
-from app.domains.notifications.telegram import enqueue_notification_telegram
+from app.domains.notifications.service import (
+    create_notification,
+    enqueue_notification,
+    get_deliverable,
+)
 from app.domains.notifications.whatsapp import enqueue_notification_whatsapp
 from app.domains.users.models import (
     ACCOUNT_USER_ROLE_ADMINISTRATOR,
@@ -245,9 +246,7 @@ async def _announce(items: list[tuple[int, str | None, dict[str, Any]]]) -> None
         # regardless of whether the recipient has a live cable connection for
         # the badge (each send task re-checks the user's own subscription
         # preference).
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
-        await enqueue_notification_telegram(notification_id)
+        await enqueue_notification(notification_id)
         if not token:
             continue
         try:

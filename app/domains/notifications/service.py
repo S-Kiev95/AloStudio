@@ -210,6 +210,18 @@ async def create_notification(
     return row
 
 
+async def enqueue_notification(notification_id: int) -> None:
+    """Queue every way out of the app for a notice already committed: each
+    job reads it back and sends it only if the person picked it."""
+    from app.domains.notifications.mailer import enqueue_notification_email
+    from app.domains.notifications.push import enqueue_notification_push
+    from app.domains.notifications.telegram import enqueue_notification_telegram
+
+    await enqueue_notification_email(notification_id)
+    await enqueue_notification_push(notification_id)
+    await enqueue_notification_telegram(notification_id)
+
+
 async def get_deliverable(session: AsyncSession, notification_id: int) -> Notification | None:
     """The notice to send, or ``None`` if it is gone or the person is no
     longer in the account."""
@@ -230,6 +242,7 @@ __all__ = [
     "count_for_user",
     "create_notification",
     "destroy",
+    "enqueue_notification",
     "get_deliverable",
     "get_or_create_settings",
     "list_notifications",

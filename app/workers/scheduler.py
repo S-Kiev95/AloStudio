@@ -322,16 +322,14 @@ async def reopen_snoozed_conversations(session: AsyncSession) -> int:
 async def _notify(
     session: AsyncSession, find: Callable[[AsyncSession], Awaitable[list[int]]]
 ) -> int:
-    """Save the notifications ``find`` writes, then queue their mail and
-    push: those jobs read the row back."""
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
+    """Save the notifications ``find`` writes, then queue how they go
+    out: those jobs read the row back."""
+    from app.domains.notifications.service import enqueue_notification
 
     notification_ids = await find(session)
     await session.commit()
     for notification_id in notification_ids:
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
+        await enqueue_notification(notification_id)
     return len(notification_ids)
 
 
@@ -461,10 +459,9 @@ async def sync_whatsapp_costs_task(ctx: dict[str, Any]) -> dict[str, int]:
 
 async def check_whatsapp_numbers_task(ctx: dict[str, Any]) -> dict[str, int]:
     """Quality, daily limit and send health of each WhatsApp number on
-    Meta (F5), hourly. Administrators hear what got worse or recovered;
-    the mail and push go out once the notifications are committed."""
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
+    Meta (F5), hourly. Administrators hear what got worse or recovered,
+    once the notifications are committed."""
+    from app.domains.notifications.service import enqueue_notification
     from app.domains.whatsapp.number_health import refresh_all
 
     engine = _engine_from_ctx(ctx)
@@ -478,8 +475,7 @@ async def check_whatsapp_numbers_task(ctx: dict[str, Any]) -> dict[str, int]:
         alerts = await refresh_all(session)
         await session.commit()
     for notification_id in alerts:
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
+        await enqueue_notification(notification_id)
     log.info("scheduler.whatsapp_numbers.done alerts=%s", len(alerts))
     return {"whatsapp_number_alerts": len(alerts)}
 

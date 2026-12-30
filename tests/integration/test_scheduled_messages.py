@@ -568,16 +568,12 @@ async def test_the_worker_task_sends_them_and_announces_the_failed(
     stuck_row.updated_at = datetime.now(UTC) - svc.STALE - timedelta(minutes=1)
     db_session.add(stuck_row)
     await db_session.flush()
-    announced: list[tuple[str, int]] = []
+    announced: list[int] = []
 
-    async def _mail(notification_id: int) -> None:
-        announced.append(("mail", notification_id))
+    async def _announce(notification_id: int) -> None:
+        announced.append(notification_id)
 
-    async def _push(notification_id: int) -> None:
-        announced.append(("push", notification_id))
-
-    monkeypatch.setattr("app.domains.notifications.mailer.enqueue_notification_email", _mail)
-    monkeypatch.setattr("app.domains.notifications.push.enqueue_notification_push", _push)
+    monkeypatch.setattr("app.domains.notifications.service.enqueue_notification", _announce)
 
     # The worker's task on the test's connection, in a savepoint.
     connection = db_session.bind
@@ -610,7 +606,7 @@ async def test_the_worker_task_sends_them_and_announces_the_failed(
 
     # Each announced as soon as it failed: the stuck one first.
     stuck, closed = await _notification(stuck_world), await _notification(closed_world)
-    assert announced == [("mail", stuck), ("push", stuck), ("mail", closed), ("push", closed)]
+    assert announced == [stuck, closed]
     assert outbound == [{"content": "Te escribo por tu turno", "template": None}]
 
 
