@@ -1,26 +1,24 @@
-"""Help-Center article embedding indexing + semantic search.
+"""Help-Center search by meaning.
 
-Ports the enterprise ``Enterprise::Concerns::Article`` embedding path:
+  * :func:`reindex_article` — cut the article into sections and store a
+    vector per section. Runs in the worker (:func:`enqueue_reindex_article`
+    → :func:`reindex_article_task`): saving never waits for OpenAI.
+  * :func:`vector_search` — embed what the visitor typed and return the
+    articles with the closest section.
 
-  * :func:`reindex_article` — expand an article into search terms
-    (``gpt-4o``), embed each, and replace the article's stored embeddings.
-    Enqueued off the article create/update path via
-    :func:`enqueue_reindex_article` → :func:`reindex_article_task` (ARQ),
-    so the request never blocks on OpenAI.
-  * :func:`vector_search` — embed the query and return the articles whose
-    term embeddings are the nearest cosine neighbours, honouring the same
-    portal/locale/category/status filters as the ILIKE path.
+With no OpenAI key the functions no-op and callers stay on plain text
+(ILIKE).
 
-All of this is gated on ``settings.openai_api_key`` (via
-:func:`app.core.llm.embedding_search_enabled`); with no key configured the
-functions no-op and callers stay on ILIKE search.
+A vector stands for one topic, so a long article needs several: with a
+single one, the first result was right in 47 % of the questions answered in
+the middle of a long article, against 91 % with one per section
+(docs/experimentos/busqueda-articulos.md).
 
 The local model (EmbeddingGemma 2, F9) indexes next to it: one
 ``model="gemma"`` row per article, embedding the whole article
-(``title: … | text: …``) into ``embedding_gemma`` — measured, that finds
-articles better than the generated terms and needs no gpt-4o call. While
-both providers are configured every reindex writes both; which one a
-search reads is decided per account (:mod:`app.core.embeddings`).
+(``title: … | text: …``) into ``embedding_gemma``. While both providers are
+configured every reindex writes both; which one a search reads is decided
+per account (:mod:`app.core.embeddings`).
 """
 
 from __future__ import annotations
@@ -28,7 +26,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from sqlmodel import select
+from sqlmodel import col, func, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -44,9 +42,8 @@ from app.core.embeddings import (
 )
 from app.core.llm import (
     LlmError,
-    embed_text,
+    embed_texts,
     embedding_search_enabled,
-    generate_search_terms,
 )
 from app.domains.portals.models import (
     ARTICLE_STATUS_PUBLISHED,
@@ -59,14 +56,41 @@ from app.domains.usage.ai import ai_usage
 
 log = logging.getLogger(__name__)
 
-# How many nearest term-embeddings to scan before de-duplicating down to
-# distinct articles. Chatwoot limits to 5 embeddings; we scan a few more so
-# a single article's terms can't crowd out the result set.
-_NEIGHBOUR_SCAN = 50
+# What an article is found by: a change here means reindexing it.
+INDEXED_FIELDS = ("title", "description", "content")
 
-# Under the embeddings service's per-input limits (20 000 / 500 chars).
+# Longest section, in characters. From 300 to 700 they find equally well and
+# 1 000 is already worse.
+_SECTION_CHARS = 500
+# Some 100 000 characters: past that, an article is indexed by its beginning.
+_MAX_SECTIONS = 200
+_MAX_TITLE = 500
+
+# Under the embeddings service's per-input limit (20 000).
 _GEMMA_MAX_CHARS = 16_000
-_GEMMA_MAX_TITLE = 500
+
+
+def _title_and_body(article: Article) -> tuple[str, str]:
+    body = "\n\n".join(
+        part.strip()
+        for part in (article.description, article.content)
+        if part and part.strip()
+    )
+    return (article.title or "").strip()[:_MAX_TITLE], body
+
+
+def _sections(body: str) -> list[str]:
+    """``body`` cut at every Markdown heading, and at a line break (or in the
+    middle of a very long line) where a section gets too long."""
+    sections = [""]
+    for line in body.splitlines(keepends=True):
+        for start in range(0, len(line), _SECTION_CHARS):
+            piece = line[start : start + _SECTION_CHARS]
+            too_long = len(sections[-1]) + len(piece) > _SECTION_CHARS
+            if sections[-1].strip() and (line.startswith("#") or too_long):
+                sections.append("")
+            sections[-1] += piece
+    return [section.strip() for section in sections if section.strip()]
 
 
 async def reindex_article(session: AsyncSession, *, article_id: int) -> int:
@@ -114,19 +138,14 @@ async def reindex_article_gemma(session: AsyncSession, *, article_id: int) -> in
     article = await session.get(Article, article_id)
     if article is None:
         return 0
-    title = (article.title or "").strip()
-    body = "\n\n".join(
-        part.strip()
-        for part in (article.description, article.content)
-        if part and part.strip()
-    )
+    title, body = _title_and_body(article)
     try:
         # The model reads ~8k tokens and the service refuses more than 20k
         # characters; the start of an article is what describes it.
         vector = await embed_gemma_one(
             (body or title)[:_GEMMA_MAX_CHARS],
             task=TASK_DOCUMENT,
-            title=title[:_GEMMA_MAX_TITLE],
+            title=title,
         )
     except LlmError as exc:
         log.warning(
@@ -152,80 +171,35 @@ async def reindex_article_gemma(session: AsyncSession, *, article_id: int) -> in
 
 
 async def _reindex_article_openai(session: AsyncSession, *, article_id: int) -> int:
-    """Regenerate an article's OpenAI term embeddings (gpt-4o terms)."""
+    """A row per section, each embedded under the article's title: a section
+    on its own often doesn't say what it is about. Returns the rows written,
+    0 when the article is gone or OpenAI failed (old rows kept)."""
     article = await session.get(Article, article_id)
     if article is None:
         return 0
-
-    with ai_usage(session, article.account_id, "help_center"):
-        return await _reindex_article_openai_terms(session, article=article)
-
-
-async def _reindex_article_openai_terms(session: AsyncSession, *, article: Article) -> int:
-    article_id = article.id
+    title, body = _title_and_body(article)
+    texts = [f"{title}\n\n{section}" for section in _sections(body)[:_MAX_SECTIONS]]
+    texts = texts or [title]
     try:
-        terms = await generate_search_terms(
-            title=article.title or "",
-            description=article.description,
-            content=article.content,
-        )
+        with ai_usage(session, article.account_id, "help_center"):
+            vectors = await embed_texts(texts)
     except LlmError as exc:
         log.warning(
-            "portals.embeddings.terms_failed article_id=%s err=%s",
-            article_id,
-            exc,
+            "portals.embeddings.openai_failed article_id=%s err=%s", article_id, exc
         )
         return 0
-
-    # Embed first; only swap the stored rows once we have new vectors, so a
-    # mid-way OpenAI error can't leave the article un-searchable.
-    new_rows: list[ArticleEmbedding] = []
-    for term in terms:
-        try:
-            vector = await embed_text(term)
-        except LlmError as exc:
-            log.warning(
-                "portals.embeddings.embed_failed article_id=%s err=%s",
-                article_id,
-                exc,
-            )
-            return 0
-        if not vector:
-            continue
-        new_rows.append(
-            ArticleEmbedding(
-                article_id=article_id,
-                term=term,
-                model=MODEL_OPENAI,
-                embedding=vector,
-            )
-        )
-
     await _replace_rows(
-        session, article_id=article_id, model=MODEL_OPENAI, new_rows=new_rows
+        session,
+        article_id=article_id,
+        model=MODEL_OPENAI,
+        new_rows=[
+            ArticleEmbedding(
+                article_id=article_id, term=text, model=MODEL_OPENAI, embedding=vector
+            )
+            for text, vector in zip(texts, vectors, strict=True)
+        ],
     )
-    return len(new_rows)
-
-
-async def _candidate_article_ids(
-    session: AsyncSession,
-    *,
-    portal_id: int,
-    locale: str | None,
-    category_slug: str | None,
-    status: int,
-) -> list[int]:
-    stmt = select(Article.id).where(
-        Article.portal_id == portal_id,
-        Article.status == status,
-    )
-    if locale is not None:
-        stmt = stmt.where(Article.locale == locale)
-    if category_slug is not None:
-        stmt = stmt.join(
-            Category, Category.id == Article.category_id
-        ).where(Category.slug == category_slug)
-    return [i for i in (await session.exec(stmt)).all() if i is not None]
+    return len(texts)
 
 
 async def vector_search(
@@ -239,63 +213,56 @@ async def vector_search(
     limit: int = 5,
     model: str = MODEL_OPENAI,
 ) -> list[Article]:
-    """Return up to ``limit`` articles by cosine nearest-neighbour on their
-    ``model`` embeddings, ordered most-relevant first.
+    """Up to ``limit`` articles of the portal, the closest in meaning first.
+    An article is as close as its closest section.
 
-    Raises :class:`~app.core.llm.LlmError` if the query embedding call
-    fails — the public router catches it and falls back to ILIKE.
+    Raises :class:`~app.core.llm.LlmError` when ``query`` can't be embedded:
+    callers fall back to plain text.
     """
-    candidate_ids = await _candidate_article_ids(
-        session,
-        portal_id=portal_id,
-        locale=locale,
-        category_slug=category_slug,
-        status=status,
+    column = col(
+        ArticleEmbedding.embedding_gemma
+        if model == MODEL_GEMMA
+        else ArticleEmbedding.embedding
     )
-    if not candidate_ids:
+    indexed = (
+        select(Article)
+        .join(ArticleEmbedding, col(ArticleEmbedding.article_id) == Article.id)
+        .where(
+            Article.portal_id == portal_id,
+            Article.status == status,
+            column.is_not(None),
+        )
+    )
+    if locale is not None:
+        indexed = indexed.where(Article.locale == locale)
+    if category_slug is not None:
+        indexed = indexed.join(
+            Category, col(Category.id) == Article.category_id
+        ).where(Category.slug == category_slug)
+
+    # Nothing to compare with: don't pay for the query's vector.
+    if not (await session.exec(select(indexed.exists()))).one():
         return []
 
     if model == MODEL_GEMMA:
         query_vector = await embed_gemma_one(query, task=TASK_QUERY)
-        column = ArticleEmbedding.embedding_gemma
     else:
         portal = await session.get(Portal, portal_id)
         with ai_usage(session, portal.account_id if portal else None, "help_center"):
-            query_vector = await embed_text(query)
-        column = ArticleEmbedding.embedding
-    if not query_vector:
-        return []
+            [query_vector] = await embed_texts([query])
 
-    distance = column.cosine_distance(query_vector)
-    rows = (
-        await session.exec(
-            select(ArticleEmbedding.article_id)
-            .where(
-                ArticleEmbedding.article_id.in_(candidate_ids),  # type: ignore[attr-defined]
-                column.is_not(None),
+    # Every section of the portal is compared. An index over the whole table
+    # would look at the closest rows of every account and filter afterwards.
+    closest = func.min(column.cosine_distance(query_vector))  # type: ignore[attr-defined]
+    return list(
+        (
+            await session.exec(
+                indexed.group_by(col(Article.id))
+                .order_by(closest, col(Article.id))
+                .limit(limit)
             )
-            .order_by(distance)
-            .limit(_NEIGHBOUR_SCAN)
-        )
-    ).all()
-
-    # De-dup to distinct articles, preserving nearest-first order.
-    ordered_ids: list[int] = []
-    for aid in rows:
-        if aid is not None and aid not in ordered_ids:
-            ordered_ids.append(aid)
-        if len(ordered_ids) >= limit:
-            break
-    if not ordered_ids:
-        return []
-
-    articles = (
-        await session.exec(
-            select(Article).where(Article.id.in_(ordered_ids))
-        )
-    ).all()
-    by_id = {a.id: a for a in articles}
-    return [by_id[i] for i in ordered_ids if i in by_id]
+        ).all()
+    )
 
 
 async def log_shadow_search(
@@ -436,6 +403,7 @@ async def reindex_article_task(
 
 
 __all__ = [
+    "INDEXED_FIELDS",
     "enqueue_reindex_article",
     "enqueue_reindex_portal",
     "log_shadow_search",

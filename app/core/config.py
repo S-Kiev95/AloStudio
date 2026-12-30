@@ -78,19 +78,16 @@ class Settings(BaseSettings):
     slack_client_id: str | None = None
     linear_client_id: str | None = None
 
-    # --- OpenAI (Help Center embedding search — Captain-style)
+    # --- OpenAI (Help Center search by meaning, the agents)
     # When ``openai_api_key`` is set, Help-Center article search switches
-    # from ILIKE to semantic vector search: on save an article is expanded
-    # into search terms by the chat model, each term is embedded, and the
-    # public search embeds the query and does cosine nearest-neighbour.
+    # from ILIKE to search by meaning: on save, each section of the article
+    # is embedded, and a search looks for the sections closest to the query.
     # Empty key → the feature is off and search falls back to ILIKE.
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com"
     # 1536-dim; must match the ``vector(1536)`` column. Mirrors Chatwoot's
     # ``LlmConstants::DEFAULT_EMBEDDING_MODEL``.
     openai_embedding_model: str = "text-embedding-3-small"
-    # Chat model used to expand an article into diverse search terms.
-    openai_chat_model: str = "gpt-4o"
     # Model behind the agent chat (``app.domains.agent``): it calls the
     # publishing MCP tools, so it has to be good at function calling.
     openai_agent_model: str = "gpt-5.4-mini"

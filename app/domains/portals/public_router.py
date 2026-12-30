@@ -89,9 +89,8 @@ async def index_articles(
     category slug, or a free-text ``query``. Drafts + archived articles
     never surface here.
 
-    When OpenAI embedding search is enabled and a ``query`` is present,
-    ``query`` runs a semantic cosine nearest-neighbour search over the
-    articles' term embeddings (Chatwoot's enterprise ``vector_search``).
+    With an embedding model configured, ``query`` is searched by meaning
+    (:func:`~app.domains.portals.embeddings.vector_search`).
     It falls back to an ILIKE over title/description/content
     (``Article.text_search``) when the feature is off, when the embedding
     call fails, or when nothing is indexed yet (no semantic hits) — so a

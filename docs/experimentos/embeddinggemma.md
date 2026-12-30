@@ -394,6 +394,11 @@ Con todas las cuentas en Gemma y unas semanas sin volver atrás:
 
 ## Cómo repetir la medición
 
+> La app ya no genera términos con gpt-4o: guarda un vector por sección del
+> artículo ([busqueda-articulos.md](busqueda-articulos.md)). El paso 1 toma los
+> términos del `openai.json` de esta corrida; sin ese archivo, la comparación
+> saltea las filas de términos.
+
 En el VPS, desde un entorno aparte con
 `torch` (CPU), `torchvision`, `pillow`, `sentence-transformers>=6.1`,
 `transformers`, `numpy` y `psutil`:

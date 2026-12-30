@@ -16,6 +16,15 @@ describe("Términos del servicio", () => {
     }
   });
 
+  it("dice que los mensajes de WhatsApp los cobra Meta y no AloStudio", () => {
+    render(<TerminosPage />);
+    expect(
+      screen.getByText(
+        /mensajes de WhatsApp .* se los cobra Meta.*AloStudio no los paga ni los cobra/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("enlaza a la política de privacidad y a la eliminación de datos", () => {
     render(<TerminosPage />);
     expect(

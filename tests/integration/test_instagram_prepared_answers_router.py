@@ -18,16 +18,20 @@ could not help.
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+import respx
+from httpx import ASGITransport, AsyncClient, Response
 
 from app.core.auth.devise_token_auth import create_new_auth_token
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.instagram import autoreply_router as router_mod
+from app.domains.instagram.autoreply_models import InstagramCommentReply
 from app.domains.instagram.models import InstagramPost
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.main import app
@@ -152,6 +156,30 @@ async def test_an_answer_saved_with_a_provider_is_indexed(
     owner, headers, _posts = await _seed(db_session, "-indexed")
     resp = await _create(client, owner, headers, trigger="hacen envíos?")
     assert resp.json()["indexed"] is True
+
+
+@pytest.mark.parametrize(
+    ("answer", "stored"),
+    [
+        (Response(200, json={"data": [{"embedding": [0.5] * 1536}]}), [0.5] * 1536),
+        (Response(500), None),
+    ],
+)
+@respx.mock
+async def test_an_answer_is_saved_whatever_openai_says(
+    client, db_session, monkeypatch, answer, stored
+):
+    monkeypatch.setattr(router_mod, "embedding_search_enabled", lambda: True)
+    monkeypatch.setattr(get_settings(), "openai_base_url", "https://openai.test")
+    openai = respx.post("https://openai.test/v1/embeddings").mock(return_value=answer)
+    owner, headers, _posts = await _seed(db_session, "-http")
+
+    resp = await _create(client, owner, headers, trigger=" hacen envíos? ")
+    assert resp.status_code == 200, resp.text
+    assert json.loads(openai.calls.last.request.content)["input"] == ["hacen envíos?"]
+    row = await db_session.get(InstagramCommentReply, resp.json()["id"])
+    await db_session.refresh(row)
+    assert (None if row.embedding is None else list(row.embedding)) == stored
 
 
 async def test_re_saving_an_unindexed_answer_retries_the_embedding(
