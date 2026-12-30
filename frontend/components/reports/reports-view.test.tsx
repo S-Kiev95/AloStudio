@@ -40,6 +40,14 @@ const server = setupServer(
   http.get("*/reports/conversation_traffic", () =>
     HttpResponse.json({ timezone_offset: 0, data: [] }),
   ),
+  http.get("*/reports/bot_metrics", () =>
+    HttpResponse.json({
+      conversation_count: 31,
+      message_count: 214,
+      resolution_rate: 61,
+      handoff_rate: 22,
+    }),
+  ),
   http.get("*/reports", () =>
     HttpResponse.json([
       { value: 10, timestamp: 1_700_000_000 },
