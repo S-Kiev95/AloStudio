@@ -373,9 +373,17 @@ anota en esta sección y lo decide el dueño.
   `SENTRY_DSN` agregado al `.env` de AloStudio en CTC (probado con el código
   real: llegó a GlitchTip); el backend y el worker lo toman en el próximo
   reinicio o despliegue nocturno.
-- **Falta (dueño), solo en CTC:** cargar la clave del bot de Telegram en el
-  `.env` de observabilidad; mientras tanto, sus alertas solo se ven en Grafana.
-  En staging está desde el 2026-12-11.
+- **Alertas por Telegram (2026-12-30, en staging):** llegan al mismo chat que el
+  informe diario (probado con una de prueba, el aviso y su cierre).
+  `cargar-telegram.sh` ahora busca la carpeta instalada, deja el contacto
+  donde Grafana lo lee y reinicia AloStudio con la cuenta que lo corre.
+- **Un servidor vigila al otro (2026-12-30):** con `OTRO_ALOSTUDIO_URL` en su
+  `.env`, staging mira también si la página de CTC responde y cuándo vence su
+  certificado: si se cae entero, no puede avisar por sí mismo. Al revés (CTC
+  mirando staging) falta.
+- **Falta, solo en CTC:** llevar el `cargar-telegram.sh` nuevo y que el dueño
+  cargue ahí la clave del bot (como root); mientras tanto, sus alertas solo se
+  ven en Grafana.
 - **Hecho (rama `feat/vigilante-errores-panel`):** errores del panel a
   GlitchTip. El navegador nunca ve el DSN: el panel manda lo que se rompió
   (pantallas de error, errores sin atrapar y promesas caídas) a
@@ -1017,7 +1025,10 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     panel, y si después lo cambian vuelve a borrador. Ningún asistente (tampoco
     el Agente del panel) ni webhook recibe lo que devuelve YouTube: canal,
     enlaces, errores ni estadísticas. Lo marca `closed_to_outsiders` en el
-    adaptador, así que otra red con la misma regla se suma con una línea. El
+    adaptador, así que otra red con la misma regla se suma con una línea.
+    Cuando un asistente deja una, a cada administrador le llega un aviso que la
+    abre en Calendario (tipo `publication_approval` = 17; quien ya eligió qué
+    avisos quiere lo ve en la campana y prende correo o push si los quiere). El
     Agente del panel publica después de que la persona confirma, y la tarjeta
     ahora muestra el título del video y quién lo puede ver. Lo dicen la portada
     (en los siete idiomas) y la política de privacidad. **Falta lo que conteste
@@ -1097,6 +1108,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     desarrolladores individuales. El formulario no se mandó; si vence el plazo,
     en marzo se vuelve a pedir desde la misma app «AloStudio Pages». Mientras
     tanto la publicación en el perfil personal sigue andando con la app actual.
+    **Cuánto dura la conexión (leído en su documentación el 2026-12-30):** 60
+    días, y con la app actual hay que reconectar a mano. La renovación
+    automática es para los socios aprobados del Marketing Developer Platform:
+    dura un año desde que la persona autorizó y después hay que volver a
+    entrar. No aclara si alcanza con Community Management: preguntarlo al
+    mandar el pedido. AloStudio ya la usa si LinkedIn la da.
     **Falta (antes del 2026-12-31, 21 días):** completar el formulario de
     LinkedIn (enlace «Access request form» en Products de la app). Pide nombre
     legal y dirección registrada de una empresa activa (lo verifican), sitio
@@ -1458,9 +1475,6 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     - En staging la ayuda gratis no contesta: Ajustes → Instalación apunta al
       modelo propio, apagado desde fines de noviembre. Para prenderla como en CTC
       hay que cargar ahí la clave de Groq. El modo rápido sí contesta.
-    - En Gastos, «Entrada gratuita (72 h)» quedó vieja: ahora puede durar hasta
-      7 días. Y el tope de WhatsApp frena las plantillas pero no las respuestas,
-      que ahora también pueden costar.
   - **Visto de paso, sin arreglar:** la ayuda viaja entera en cada pregunta y ya
     ocupa unos 6.350 tokens. Groq gratis (`gpt-oss-20b`) da 8.000 por minuto y,
     según reportan otros (Groq no lo aclara), también cuenta los 1.220 que se
@@ -1534,11 +1548,24 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   Gasto del mes de WhatsApp = lo que Meta reportó + lo cobrado que Meta
   todavía no reportó (mensajes × costo promedio por categoría). Al llegar:
   no salen plantillas (campañas, agente, botón Plantilla; el mensaje queda
-  fallido con el motivo) y la IA no se llama (`LlmError`); las respuestas
-  dentro de las 24 h siguen saliendo. Aviso a los administradores al 80 % y
+  fallido con el motivo) ni respuestas que Meta cobra, y la IA no se llama
+  (`LlmError`). Aviso a los administradores al 80 % y
   al 100 % (una vez por mes y nivel; tipo de aviso `usage_limit` = 11, en la
   app, correo y push), revisado en el tick de 5 minutos. Tabla
   `usage_limits`, lógica en `app/domains/usage/limits.py`.
+  - **Las respuestas (2026-12-30, en develop y staging):** cada número tiene
+    1.000 gratis por mes, y Meta marca las que cobra como `service` /
+    `regular`: con el tope alcanzado, desde ahí no salen. A quien llegó por un
+    anuncio se le sigue contestando, que es gratis (las primeras 24 h y la
+    ventana de hasta 7 días que abre esa respuesta). Si por el tope la IA no
+    puede contestar, no gasta créditos y pasa la conversación al equipo con el
+    motivo. Hasta que Meta informa el primer costo de las respuestas (al día
+    siguiente), cuentan como 0 para el tope. Los avisos que el equipo recibe
+    por WhatsApp no pasan por el tope. Probado con datos de prueba: todavía
+    ningún número pasó las 1.000. Respaldo:
+    `~/backups/alostudio-antes-avisos-topes-20261230-2041.dump`.
+  - **Falta en CTC (visto el 2026-12-30):** traer los montos de Meta; en Gastos
+    se ven los mensajes, sin su costo.
 - En CTC desde el 2026-11-15 (lo pasó el agente B con el resto de
   develop). Pendiente: Meta Business Agent (CTC lo usa) se cobra
   aparte y tiene su propia API (Business Agent Usage Insights); desde el
@@ -2258,9 +2285,10 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
   - **Falta medir el modelo local**, con el que leen CTC y las cuentas de staging
     que se pasaron en noviembre: sigue con un solo vector por artículo y puede
     fallar en los largos.
-  - **El agente de IA** busca siempre en los vectores de OpenAI, aunque la cuenta
-    lea con el modelo local, y de cada artículo lee solo los primeros 1.500
-    caracteres.
+  - **La IA de clientes (2026-12-30, en develop y staging)** lee enteros los
+    artículos que encuentra y los busca con el modelo de cada cuenta. Si juntos
+    pasan las 12.000 letras, los cortos van enteros y los largos se reparten el
+    resto. En staging no hay artículos cargados: falta verlo con uno real.
 
 ## F10. Jev y Laya
 
