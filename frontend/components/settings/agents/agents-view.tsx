@@ -248,9 +248,9 @@ function AgentRow({
   }
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-hover-glass">
+    <li className="flex flex-wrap items-center justify-end gap-3 px-4 py-3 transition-colors hover:bg-hover-glass">
       <Avatar name={agent.name || agent.email || "?"} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-48">
         <p className="truncate text-sm font-medium text-fg">
           {agent.name}
           {agent.confirmed === false ? (
@@ -261,8 +261,8 @@ function AgentRow({
         </p>
         {agent.email ? (
           <p className="flex items-center gap-1 text-xs text-fg-muted">
-            <Mail className="h-3 w-3" aria-hidden />
-            {agent.email}
+            <Mail className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">{agent.email}</span>
           </p>
         ) : null}
         {error ? (
