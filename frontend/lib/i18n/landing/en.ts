@@ -269,7 +269,7 @@ export const en: LandingText = {
       },
       {
         q: "How are AI and WhatsApp messages charged?",
-        a: "Each plan comes with AI credits every month (4,000 on Basic, 12,000 on Pro and 30,000 on Max; 2,000 during the free trial). If you need more, you can add AI credits from USD 5 that don't expire. Meta bills WhatsApp template messages directly to your WhatsApp Business account; AloStudio never charges you for them again and shows you the estimated spend on the Costs screen.",
+        a: "Each plan comes with AI credits every month (4,000 on Basic, 12,000 on Pro and 30,000 on Max; 2,000 during the free trial). If you need more, you can add AI credits from USD 5 that don't expire. You pay Meta directly for WhatsApp messages, with your own payment method: AloStudio never pays for them or charges you for them, and shows you the estimated spend on the Costs screen. Meta charges for the templates it delivers; regular replies are free up to 1,000 per month on each number, and after that it charges for them too.",
       },
       {
         q: "Can I connect Claude, ChatGPT or another assistant to my account?",
@@ -383,10 +383,11 @@ export const en: LandingText = {
         a: "If a renewal fails, the account keeps its access for a 7-day grace period while Polar retries the charge and we let you know so you can update your card. After that, the account is paused, without deleting any data, until the payment is settled.",
       },
       {
-        q: "Is the cost of WhatsApp templates included?",
-        a: "No. When you connect your number through Embedded Signup, Meta bills you directly for the WhatsApp templates it delivers. The plan's cap and the prepaid credits are used only for artificial intelligence inside AloStudio.",
+        q: "Is the cost of WhatsApp messages included?",
+        a: "No. You pay Meta directly for WhatsApp messages, with your own payment method: AloStudio never pays for them or charges you for them. Meta charges for the templates it delivers; regular replies are free up to 1,000 per month on each number, and after that it charges for them too. The price depends on the recipient's country and the type of message: see {rates}. The plan's cap and the prepaid credits are used only for artificial intelligence inside AloStudio.",
       },
     ],
+    whatsappRates: "Meta's prices",
     ctaTitle: "Ready to try AloStudio with your team?",
     ctaText: "Create your account and choose your plan when you enter the panel.",
   },

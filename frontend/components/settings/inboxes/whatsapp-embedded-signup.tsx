@@ -13,6 +13,8 @@ import {
   useWhatsappEmbeddedSignup,
 } from "@/lib/api/inboxes";
 
+import { WhatsappPaymentNotice } from "./whatsapp-payment-notice";
+
 const SDK_URL = "https://connect.facebook.net/es_LA/sdk.js";
 const ALLOWED_ORIGINS = new Set([
   "https://www.facebook.com",
@@ -292,16 +294,21 @@ export function WhatsappEmbeddedSignup({
         <p className="text-xs text-fg-muted">
           {t("settingsInboxes.embedded.coexistenceLimits")}
         </p>
-        <Button
-          type="button"
-          disabled={!ready || busy}
-          loading={busy}
-          onClick={() => void start()}
-        >
-          <WhatsApp mono className="h-4 w-4" aria-hidden />
-          {busy ? t("settingsInboxes.embedded.connecting") : t("settingsInboxes.embedded.connect")}
-        </Button>
       </div>
+
+      <div className="rounded-control border border-glass bg-surface-2 p-4">
+        <WhatsappPaymentNotice />
+      </div>
+
+      <Button
+        type="button"
+        disabled={!ready || busy}
+        loading={busy}
+        onClick={() => void start()}
+      >
+        <WhatsApp mono className="h-4 w-4" aria-hidden />
+        {busy ? t("settingsInboxes.embedded.connecting") : t("settingsInboxes.embedded.connect")}
+      </Button>
 
       {showManualHint ? (
         <p className="border-t border-glass pt-3 text-xs text-fg-muted">

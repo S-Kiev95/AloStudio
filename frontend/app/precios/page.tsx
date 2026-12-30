@@ -26,6 +26,7 @@ import { publicAlternates, publicHref } from "@/lib/i18n/public-url";
 import { rich } from "@/lib/i18n/rich";
 import { getLocale, getPublicOrigin, getUrlLocale } from "@/lib/i18n/server";
 import { OPERATOR } from "@/lib/legal/operator";
+import { META_WHATSAPP_RATES_URL } from "@/lib/meta-billing";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -584,7 +585,18 @@ export default async function PreciosPage() {
                     />
                   </summary>
                   <p className="mt-3 border-t border-glass pt-3 text-sm leading-relaxed text-fg-muted">
-                    {item.a}
+                    {rich(item.a, {
+                      rates: (
+                        <a
+                          href={META_WHATSAPP_RATES_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-info hover:underline"
+                        >
+                          {page.whatsappRates}
+                        </a>
+                      ),
+                    })}
                   </p>
                 </details>
               ))}
