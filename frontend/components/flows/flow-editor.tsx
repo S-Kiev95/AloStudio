@@ -219,7 +219,7 @@ export function FlowEditor({
             className="h-9 w-64 min-w-0 shrink rounded-control border border-transparent bg-transparent px-2 text-sm font-medium text-fg hover:border-glass focus:border-neon focus:outline-none"
           />
         ) : (
-          <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{name}</h2>
+          <h2 className="min-w-0 grow basis-[55%] truncate text-sm font-medium text-fg">{name}</h2>
         )}
         <FlowStatusChip status={flow.status} />
         {wide ? <SaveMark state={saving} onRetry={() => void saver.flush().catch(() => {})} /> : null}
