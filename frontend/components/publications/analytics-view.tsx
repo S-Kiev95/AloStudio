@@ -52,6 +52,13 @@ import type { MessageKey } from "@/lib/i18n/translate";
 type PeriodOption = 7 | 30 | 90 | "custom";
 type SeriesMetric = "reach" | "views" | "follows" | "accounts_engaged";
 
+const SERIES_METRICS: { value: SeriesMetric; label: MessageKey }[] = [
+  { value: "reach", label: "publications.metrics.reach" },
+  { value: "views", label: "publications.metrics.views" },
+  { value: "accounts_engaged", label: "publications.analytics.accountsEngaged" },
+  { value: "follows", label: "publications.analytics.followsGained" },
+];
+
 const PERIOD_OPTIONS: { value: PeriodOption; label: MessageKey }[] = [
   { value: 7, label: "reports.range.d7" },
   { value: 30, label: "reports.range.d30" },
@@ -440,7 +447,10 @@ function ChannelAnalyticsCard({
 }) {
   const intlTag = useIntlTag();
   const t = useT();
-  const [seriesMetric, setSeriesMetric] = useState<SeriesMetric>("reach");
+  const [picked, setPicked] = useState<SeriesMetric>("reach");
+  // Only what the network reports: drawn as zeros, a missing figure would look real.
+  const reported = SERIES_METRICS.filter((m) => entry.series.some((pt) => pt[m.value] != null));
+  const seriesMetric = (reported.find((m) => m.value === picked) ?? reported[0])?.value ?? picked;
   const name = channelDisplayName(entry.channel);
   const forecastRow = channelForecastOf(forecasts, entry.channel.id, seriesMetric);
   const forecast = useMemo(() => chartPoints(forecastRow), [forecastRow]);
@@ -503,41 +513,25 @@ function ChannelAnalyticsCard({
       <div className="space-y-3 border-t border-glass pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium text-fg-muted">{t("publications.analytics.dailyTrend")}</p>
-          <SegmentedControl
-            ariaLabel={t("publications.analytics.dailySeriesOf", { name })}
-            size="sm"
-            value={seriesMetric}
-            onValueChange={setSeriesMetric}
-            options={[
-              { value: "reach" as SeriesMetric, label: t("publications.metrics.reach") },
-              { value: "views" as SeriesMetric, label: t("publications.metrics.views") },
-              // Only for networks that report them.
-              ...(entry.series.some((pt) => pt.accounts_engaged != null)
-                ? [
-                    {
-                      value: "accounts_engaged" as SeriesMetric,
-                      label: t("publications.analytics.accountsEngaged"),
-                    },
-                  ]
-                : []),
-              ...(entry.series.some((pt) => pt.follows != null)
-                ? [
-                    {
-                      value: "follows" as SeriesMetric,
-                      label: t("publications.analytics.followsGained"),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+          {reported.length ? (
+            <SegmentedControl
+              ariaLabel={t("publications.analytics.dailySeriesOf", { name })}
+              size="sm"
+              value={seriesMetric}
+              onValueChange={setPicked}
+              options={reported.map((m) => ({ value: m.value, label: t(m.label) }))}
+            />
+          ) : null}
         </div>
 
         <MetricChart
-          data={entry.series.map((pt) => ({
+          data={entry.series.flatMap((pt) => {
+            const value = pt[seriesMetric];
             // Local midnight: the chart labels the timestamp in local time.
-            timestamp: (localDay(pt.date)?.getTime() ?? 0) / 1000,
-            value: pt[seriesMetric] ?? 0,
-          }))}
+            return value == null
+              ? []
+              : [{ timestamp: (localDay(pt.date)?.getTime() ?? 0) / 1000, value }];
+          })}
           formatValue={(v) => v.toLocaleString(intlTag)}
           forecast={forecast}
         />

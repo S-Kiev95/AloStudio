@@ -1028,7 +1028,9 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     partir de ellas. Se ven en su canal, y no entran en los totales de
     Estadísticas (una línea en la pantalla lo avisa) ni tienen previsión. Si se
     filtra por ese canal, o es la única red de la cuenta, los totales son los
-    suyos. Lo marca `figures_apart` en el adaptador.
+    suyos. Lo marca `figures_apart` en el adaptador. Además, la gráfica de cada
+    canal muestra solo los datos que su red informa: ya no dibuja en 0 el
+    alcance de YouTube y Threads, ni los últimos días que la red todavía no dio.
     **Enviada el 2026-12-10:** la revisión del acceso a datos (Centro de
     verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
