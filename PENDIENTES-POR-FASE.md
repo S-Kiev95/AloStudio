@@ -298,7 +298,7 @@ anota en esta sección y lo decide el dueño.
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
 | F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores también está en develop y staging, desde el 2026-12-27 (merge `70fa8a26`). Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
-| F25 Flujos | B | **Etapa 1, el motor, en develop desde el 2026-12-29.** Automatizaciones de varios pasos para WhatsApp e Instagram; todavía no tienen pantalla. Detalle en la sección F25 y en `PLAN.flujos.md` |
+| F25 Flujos | B | **Etapa 1, el motor, en develop y staging desde el 2026-12-29.** Automatizaciones de varios pasos para WhatsApp e Instagram; todavía no tienen pantalla. Detalle en la sección F25 y en `PLAN.flujos.md` |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -4173,8 +4173,11 @@ El dueño, sobre [fewchat](https://github.com/jasonc00person/fewchat): «hay
 algo util que podamos integrar, y en caso afirmativo haz un plan». El plan, las
 etapas y lo que se decidió están en `PLAN.flujos.md`.
 
-**Etapa 1, el motor: en develop desde el 2026-12-29.** No tiene pantalla: un
-flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
+**Etapa 1, el motor: en develop y staging desde el 2026-12-29** (merge `70333554`,
+migración `a4c7e0b2d5f8`, respaldo previo
+`~/backups/alostudio-antes-flujos-20261229-1747.dump`), y en main desde el
+2026-12-30. No está en CTC. No tiene pantalla: un flujo se crea por la API
+(`/api/v1/accounts/{id}/flows`, solo administradores).
 
 - **Qué hace:** un mensaje con una palabra, el primero de alguien, cualquiera, o
   un comentario de Instagram arranca un flujo. El flujo manda mensajes con
@@ -4191,25 +4194,36 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
   cuenta.
 - **En la bandeja,** cada mensaje de un flujo dice «Flujo: nombre».
 - **Tablas:** `flows`, `flow_versions`, `flow_runs`, `flow_steps` e
-  `instagram_comment_sends`, migración `a4c7e0b2d5f8`.
-- **Cambios en código del agente A:** `ai_agent/service.py` (`answer_last`: al
-  terminar un flujo contesta la IA si el cliente escribió último),
-  `whatsapp/incoming_cloud.py` (lee el toque de un botón de flujo) y
-  `data_export/contents.py`.
+  `instagram_comment_sends`, migraciones `a4c7e0b2d5f8` y `b5d8f1c3e6a9`.
+- **Cambios en código del agente A:** `whatsapp/incoming_cloud.py` (lee el toque
+  de un botón de flujo) y `data_export/contents.py`.
 - **En código compartido:** `conversations/listeners.py` (el flujo va antes que
   la IA), `conversations/service.py` (manda los botones por WhatsApp),
   `contacts/service.py` (al unir contactos), `automation/actions.py`
   (`can_be_assigned`) y `workers/scheduler.py`: dos tareas nuevas por minuto, y
   `send_comment_autoreply_task` ya no existe, la reemplaza
-  `send_comment_answer_task`.
+  `send_comment_answer_task`. Y `core/after_commit.py`: si se corta quien
+  esperaba un envío (una actualización del servidor), el envío termina igual.
 - **`NOTICE`,** nuevo: los avisos de licencia de los proyectos de donde se portó
   código.
-- **Probado en local:** las 3.615 pruebas del servidor (114 son de los flujos) y
-  las 241 del panel que toca el cambio. **Con Meta real, todavía nada.**
+- **Probado en local:** las 3.747 pruebas del servidor (125 son de los flujos) y
+  las 241 del panel que toca el cambio.
+- **Primera prueba con WhatsApp de verdad (staging, 2026-12-30):** el dueño le
+  escribió «flujo» a TestWhatsapp desde su celular y tocó los tres botones en
+  cinco segundos. Anduvieron el saludo, la lista y la nota interna. «Una espera»
+  quedó sin respuesta, porque el toque siguiente le borró el lugar.
+  **Corregido** (migración `b5d8f1c3e6a9`): cada botón tocado tiene su respuesta,
+  en orden, y una espera no se pierde si tocan otro. En una simulación con toques
+  al azar, el motor viejo perdió 38 mensajes en 81 toques y el nuevo ninguno en
+  329, tampoco con el servidor cortándose en el medio (39 veces). Detalle en
+  `PLAN.flujos.md`, etapa 1.
 
 **Falta:**
 
-- Correr un flujo entero en staging, en TestWhatsapp y en una cuenta de
+- **Terminar esa prueba en staging,** con la corrección puesta: la espera de un
+  minuto, la etiqueta y el horario. «Prueba de flujos» sigue activo en
+  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba
+  ahí, porque esa bandeja no tiene un agente encendido. Después, en una cuenta de
   Instagram de prueba.
 - **Etapa 0, la prueba con Meta** (con el OK del dueño y dos cuentas de Instagram
   suyas): si el primer privado a un comentario acepta botones, y si alcanza con
@@ -4220,8 +4234,8 @@ flujo se crea por la API (`/api/v1/accounts/{id}/flows`, solo administradores).
 ## Pendientes sueltos (no son de una fase)
 
 - **Avisos de licencia (`NOTICE`):** en develop y staging desde el 2026-12-29,
-  con los de Chatwoot, Krayin y fewchat, de donde se portó código. A `main` y a
-  CTC llega con la próxima actualización.
+  con los de Chatwoot, Krayin y fewchat, de donde se portó código. En main desde
+  el 2026-12-30; a CTC llega con la próxima actualización.
 - **Las pruebas corren solas en GitHub (2026-12-28,
   `.github/workflows/pruebas.yml`):** con cada subida a develop o a
   `release/ctc-completo` que cambie algo más que documentos, y en cada pull

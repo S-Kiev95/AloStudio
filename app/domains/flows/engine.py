@@ -4,9 +4,12 @@ What a message does to them is decided as it is saved
 (:func:`on_message_created`): it starts one, goes on with the one that was
 waiting for it, or ends it. The blocks run afterwards in a worker
 (:func:`advance`), one at a time and each in a transaction that also saves
-where the flow is. So a worker that dies never sends a message twice, and what
-happens meanwhile (a tap, somebody of the team writing) counts from the next
-block on.
+where the flow is. So a worker that dies never sends a message twice, and
+somebody of the team who writes meanwhile stops it before the next block.
+
+A run follows one path at a time, to its end: every button gets its answer, in
+the order they were tapped. A wait doesn't hold the others back, and goes on
+whatever they tap.
 
 Both lock the conversation first and the run after it: whoever writes a
 message already holds the conversation.
@@ -120,9 +123,12 @@ async def _take(session: AsyncSession, message: Message) -> bool:
         answered = await _answered(session, conversation, message, run)
         if answered is not None:
             return await _go_on(session, conversation, message, run, *answered)
-    if run is not None and (run.status == WAITING or await _gives_up(session, run)):
-        await end(session, run, OTHER)
-        run = None
+    if run is not None:
+        _they_wrote(run)
+        if run.status != RUNNING:
+            await _rest(session, run, OTHER)
+        if run.status == ENDED:
+            run = None
     if not free:
         return False
     version = await _starts(session, conversation, message, busy=run is not None)
@@ -130,7 +136,7 @@ async def _take(session: AsyncSession, message: Message) -> bool:
         return False
     if run is not None:
         await end(session, run, REPLACED)
-    start = g.start_of(version.graph)
+    start, now = g.start_of(version.graph), _now()
     assert start is not None  # Published with one.
     started = FlowRun(
         account_id=conversation.account_id,
@@ -139,9 +145,9 @@ async def _take(session: AsyncSession, message: Message) -> bool:
         contact_id=conversation.contact_id,
         conversation_id=conversation.id,
         status=RUNNING,
-        node_id=g.after(version.graph, start["id"], g.NEXT),
-        resume_at=_now(),
+        resume_at=now,
     )
+    _put(started, start["id"], g.NEXT, now, unanswered=message.id)
     await _queue(session, started)
     return True
 
@@ -225,7 +231,7 @@ async def _answered(
         if step is None or not await _still_good(session, conversation, step, tapped[1]):
             return None
         return step, tapped[1]
-    if run is None or run.status != WAITING:
+    if run is None or run.node_id is None:
         return None
     node = g.find(await graph_of(session, run), run.node_id)
     if node is None:
@@ -276,8 +282,8 @@ async def _go_on(
     step: FlowStep,
     port: str,
 ) -> bool:
-    """The flow takes that exit: from where it was, or again when it had
-    ended or went another way."""
+    """The flow takes that exit, after the ones it already had to follow. If
+    it had ended, from there."""
     run = await locked(session, step.run_id)
     if run is None:
         return False
@@ -294,6 +300,8 @@ async def _go_on(
         return True
     if active is not None and active.id != run.id:
         await end(session, active, REPLACED)
+    if run.status == ENDED:
+        run.pending = []  # What it had left ended with it.
     session.add(
         FlowStep(
             account_id=run.account_id,
@@ -305,18 +313,13 @@ async def _go_on(
         )
     )
     run.contact_id, run.conversation_id = conversation.contact_id, conversation.id
-    run.status, run.reason, run.steps, run.resume_at = RUNNING, None, 0, _now()
-    run.node_id = g.after(await graph_of(session, run), step.node_id, port)
+    _they_wrote(run)
+    _put(run, step.node_id, port, _now(), unanswered=message.id)
+    run.steps = 0
+    if run.status != RUNNING:  # Else whoever has it gets to this one too.
+        run.status, run.reason, run.resume_at = RUNNING, None, _now()
     await _queue(session, run)
     return True
-
-
-async def _gives_up(session: AsyncSession, run: FlowRun) -> bool:
-    """In a wait that ends if the customer writes."""
-    if run.status != SLEEPING:
-        return False
-    node = g.find(await graph_of(session, run), run.node_id)
-    return node is not None and node["data"].get("stop_if_writes") is True
 
 
 # -- starting ---------------------------------------------------------------
@@ -437,6 +440,65 @@ async def _queue(session: AsyncSession, run: FlowRun) -> None:
     enqueue_after_commit(session, run.id)  # type: ignore[arg-type]
 
 
+# -- what it has left to do -------------------------------------------------
+def _at(path: dict[str, Any]) -> datetime:
+    return datetime.fromisoformat(path["at"])
+
+
+def _is_due(run: FlowRun) -> bool:
+    return bool(run.pending) and _at(run.pending[0]) <= _now()
+
+
+def _put(
+    run: FlowRun,
+    node_id: str,
+    port: str,
+    at: datetime,
+    *,
+    unanswered: int | None = None,
+    unless_they_write: bool = False,
+) -> None:
+    """Follow that exit, from ``at`` on. If it already had to (the same wait,
+    that they got to again), only the new one counts."""
+    others = [each for each in run.pending if (each["node"], each["port"]) != (node_id, port)]
+    path = {
+        "node": node_id,
+        "port": port,
+        "at": at.isoformat(),
+        "unanswered": unanswered,
+        "unless_they_write": unless_they_write,
+    }
+    run.pending = sorted([*others, path], key=_at)
+
+
+def _they_wrote(run: FlowRun) -> None:
+    """The question is over, and so are the waits that end if they write."""
+    run.node_id = None
+    run.pending = [each for each in run.pending if not each["unless_they_write"]]
+
+
+async def _for_the_ai(session: AsyncSession, paths: list[dict[str, Any]]) -> None:
+    """These ended without a word: the AI answers what the customer wrote,
+    like a message that just came in."""
+    unanswered = [path["unanswered"] for path in paths if path["unanswered"]]
+    message = await session.get(Message, max(unanswered)) if unanswered else None
+    if message is not None:
+        # Somebody of the team can have taken it since the last block read it.
+        await session.get(Conversation, message.conversation_id, populate_existing=True)
+        await ai.on_message_created(session, message)
+
+
+async def _rest(session: AsyncSession, run: FlowRun, reason: str = FINISHED) -> None:
+    """Nothing to do for now: it waits for an answer, for the time of what
+    is pending, or for both. Without either, it ends."""
+    if run.node_id is None and not run.pending:
+        return await end(session, run, reason)
+    run.status = SLEEPING if run.node_id is None else WAITING
+    run.resume_at = _at(run.pending[0]) if run.pending else None
+    session.add(run)
+    await session.flush()
+
+
 # ---------------------------------------------------------------------------
 # Running it
 # ---------------------------------------------------------------------------
@@ -458,7 +520,7 @@ async def advance(session: AsyncSession, run_id: int) -> None:
     taken = await session.exec(
         update(FlowRun)
         .where(col(FlowRun.id) == run_id, col(FlowRun.resume_at) <= _now())
-        .values(resume_at=lease)
+        .values(status=RUNNING, resume_at=lease)
         .returning(col(FlowRun.id))
         .execution_options(synchronize_session=False)
     )
@@ -469,71 +531,90 @@ async def advance(session: AsyncSession, run_id: int) -> None:
         lease = await _block(session, run_id, lease)
 
 
+async def let_go(session: AsyncSession, run_id: int) -> None:
+    """Its worker stops half way: another one can take it already."""
+    await session.exec(
+        update(FlowRun)
+        .where(col(FlowRun.id) == run_id, col(FlowRun.status) == RUNNING)
+        .values(resume_at=_now())
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+
+
 async def give_up(session: AsyncSession, run_id: int) -> None:
     """It crashed: the flow ends there."""
-    run, conversation = await _hold(session, run_id)
-    if run is not None and conversation is not None and run.status != ENDED:
-        await _finish(session, run, conversation, FAILED)
+    run = await _hold(session, run_id)
+    if run is not None and run.status != ENDED:
+        await _finish(session, run, FAILED)
     await session.commit()
 
 
 async def _hold(
     session: AsyncSession, run_id: int, lease: datetime | None = None
-) -> tuple[FlowRun | None, Conversation | None]:
-    """The run and its conversation as they are now, for this transaction.
-    With a ``lease``, only if it still is this worker's."""
-    where = (
-        await session.exec(select(FlowRun.conversation_id).where(FlowRun.id == run_id))
-    ).first()
-    conversation = (
+) -> FlowRun | None:
+    """The run as it is now, held with its conversation for this
+    transaction. With a ``lease``, only if it still is this worker's."""
+    await session.exec(
+        select(Conversation.id)
+        .join(FlowRun, col(FlowRun.conversation_id) == Conversation.id)
+        .where(FlowRun.id == run_id)
+        .with_for_update(of=Conversation)
+    )
+    run = await locked(session, run_id)
+    return None if run is None or (lease is not None and run.resume_at != lease) else run
+
+
+async def _conversation(session: AsyncSession, run: FlowRun) -> Conversation:
+    """As it is now. It brings along all it is related to, some fifty
+    queries: only for the blocks that need it."""
+    return (
         await session.exec(
             select(Conversation)
-            .where(Conversation.id == where)
-            .with_for_update(of=Conversation)
+            .where(Conversation.id == run.conversation_id)
             .execution_options(populate_existing=True)
         )
-    ).first()
-    run = await locked(session, run_id)
-    if run is None or (lease is not None and run.resume_at != lease):
-        return None, None
-    return run, conversation
+    ).one()
 
 
 async def _block(session: AsyncSession, run_id: int, lease: datetime) -> datetime | None:
     """One block. The lease to go on with; None when there is nothing else
     to do for now."""
-    run, conversation = await _hold(session, run_id, lease)
-    if run is None or conversation is None:
+    run = await _hold(session, run_id, lease)
+    if run is None:
         await session.commit()
         return None
-    graph = await graph_of(session, run)
-    if run.status == SLEEPING:  # Its wait is over.
-        run.status, run.node_id = RUNNING, g.after(graph, str(run.node_id), g.NEXT)
-    node = g.find(graph, run.node_id)
-    if node is None:
-        return await _finish(session, run, conversation, FINISHED)
+    if not _is_due(run):
+        return await _save(session, run)
+    graph, path = await graph_of(session, run), run.pending[0]
+    node = g.find(graph, g.after(graph, path["node"], path["port"]))
+    if node is None:  # That path ends here.
+        run.pending = run.pending[1:]
+        await _for_the_ai(session, [path])
+        return await _save(session, run)
     if run.steps >= MAX_STEPS:
-        return await _finish(session, run, conversation, STEPS)
+        return await _finish(session, run, STEPS)
     run.steps += 1
     session.add(run)
     await session.flush()
     if node["kind"] == g.MESSAGE:
-        return await _say(session, run, conversation, graph, node)
+        return await _say(session, run, graph, node)
 
-    port, data = g.NEXT, node["data"]
+    port, data, unanswered = g.NEXT, node["data"], path["unanswered"]
     if node["kind"] == g.CONDITION:
+        conversation = await _conversation(session, run)
         if data["test"] == g.TEST_FOLLOWS:
             # Nobody waits for the conversation while Instagram answers.
             follows = await _follows(session, conversation)
-            run, conversation = await _hold(session, run_id, lease)
-            if run is None or conversation is None:
+            run = await _hold(session, run_id, lease)
+            if run is None:
                 await session.commit()
                 return None
         else:
             follows = await _holds(session, conversation, data)
         port = g.YES if follows else g.NO
     elif node["kind"] == g.ACTION:
-        await _act(session, conversation, data)
+        await _act(session, await _conversation(session, run), data)
     session.add(
         FlowStep(
             account_id=run.account_id,
@@ -542,21 +623,29 @@ async def _block(session: AsyncSession, run_id: int, lease: datetime) -> datetim
             port=port if node["kind"] == g.CONDITION else None,
         )
     )
-    following = g.after(graph, node["id"], port)
-    if following is None:
-        return await _finish(session, run, conversation, FINISHED)
-    if node["kind"] == g.WAIT:
-        run.status = SLEEPING
-        run.resume_at = _now() + timedelta(minutes=data["minutes"])
-        session.add(run)
+    # By what it is: a tap can have changed the list while Instagram answered.
+    run.pending = [each for each in run.pending if each != path]
+    if node["kind"] == g.WAIT and g.after(graph, node["id"], port) is not None:
         if await _on_their_own(session, run):
-            await ai.answer_last(session, conversation)
-        await session.commit()
-        return None
-    run.node_id, run.resume_at = following, _now() + LEASE
-    session.add(run)
+            await _for_the_ai(session, [path])
+            unanswered = None
+        until, stops = _now() + timedelta(minutes=data["minutes"]), data["stop_if_writes"]
+        _put(run, node["id"], port, until, unanswered=unanswered, unless_they_write=stops)
+    else:
+        _put(run, node["id"], port, _at(path), unanswered=unanswered)
+    return await _save(session, run)
+
+
+async def _save(session: AsyncSession, run: FlowRun) -> datetime | None:
+    """The lease to go on with, if there is something to do already."""
+    lease = _now() + LEASE if _is_due(run) else None
+    if lease is None:
+        await _rest(session, run)
+    else:
+        run.resume_at = lease
+        session.add(run)
     await session.commit()
-    return run.resume_at
+    return lease
 
 
 async def _on_their_own(session: AsyncSession, run: FlowRun) -> bool:
@@ -574,13 +663,11 @@ async def _on_their_own(session: AsyncSession, run: FlowRun) -> bool:
     return last is not None and last[0] is not None and last[1] == g.NEXT
 
 
-async def _finish(
-    session: AsyncSession, run: FlowRun, conversation: Conversation, reason: str
-) -> datetime | None:
-    """The end, so no lease. If the customer wrote last, the AI answers."""
+async def _finish(session: AsyncSession, run: FlowRun, reason: str) -> datetime | None:
+    """The end of all of it, so no lease."""
     await end(session, run, reason)
     if reason != WINDOW:  # Past it nothing goes out.
-        await ai.answer_last(session, conversation)
+        await _for_the_ai(session, run.pending)
     await session.commit()
     return None
 
@@ -593,11 +680,7 @@ async def _tell(session: AsyncSession, conversation: Conversation, key: str, flo
 
 # -- a message --------------------------------------------------------------
 async def _say(
-    session: AsyncSession,
-    run: FlowRun,
-    conversation: Conversation,
-    graph: dict[str, Any],
-    node: dict[str, Any],
+    session: AsyncSession, run: FlowRun, graph: dict[str, Any], node: dict[str, Any]
 ) -> datetime | None:
     from app.domains.conversations.service import (
         create_message,
@@ -605,14 +688,14 @@ async def _say(
         whatsapp_window_closes_at,
     )
 
-    flow = await session.get(Flow, run.flow_id)
+    conversation, flow = await _conversation(session, run), await session.get(Flow, run.flow_id)
     assert flow is not None
     if not await is_free(session, conversation):
-        return await _finish(session, run, conversation, OTHER)
+        return await _finish(session, run, OTHER)
     closes = await whatsapp_window_closes_at(session, conversation)  # Instagram's is the same.
     if closes is None or closes <= _now():
         await _tell(session, conversation, "flows.activity.window", flow)
-        return await _finish(session, run, conversation, WINDOW)
+        return await _finish(session, run, WINDOW)
     said_before = (
         await session.exec(
             select(FlowStep.id).where(
@@ -644,29 +727,28 @@ async def _say(
         log.warning("flows.message_refused run=%s node=%s err=%s", run.id, node["id"], exc.detail)
         await session.refresh(conversation)
         await _tell(session, conversation, "flows.activity.failed", flow)
-        return await _finish(session, run, conversation, FAILED)
+        return await _finish(session, run, FAILED)
     step.message_id = message.id
     session.add(step)
-    asks = bool(g.answers(node))
-    if asks:
-        run.status, run.resume_at = WAITING, None
+    path, run.pending = run.pending[0], run.pending[1:]
+    if g.answers(node):
+        run.node_id = node["id"]
     else:
-        run.node_id = g.after(graph, node["id"], g.NEXT)
-        run.resume_at = _now() + LEASE
+        run.node_id = None
+        _put(run, node["id"], g.NEXT, _at(path))
+    lease, run_id = _now() + LEASE, run.id
+    run.resume_at = lease
     session.add(run)
-    lease, run_id = run.resume_at, run.id
     await session.flush()
     # It goes out now, once saved, and nothing else runs until it did.
     failed = await finish_sends(session)
-    await session.commit()
     if failed:
         # The message says why, in the conversation.
-        now, _ = await _hold(session, run_id)  # type: ignore[arg-type]
+        now = await _hold(session, run_id)  # type: ignore[arg-type]
         if now is not None and now.status != ENDED:
             await end(session, now, FAILED)
-        await session.commit()
-        return None
-    return None if asks else lease
+    await session.commit()
+    return None if failed else lease
 
 
 def network(inbox: Inbox | None) -> str:
@@ -828,6 +910,7 @@ __all__ = [
     "give_up",
     "graph_of",
     "is_free",
+    "let_go",
     "live_versions",
     "locked",
     "network",
