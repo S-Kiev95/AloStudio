@@ -327,6 +327,42 @@ describe("El constructor por bloques", () => {
 });
 
 describe("Plantillas personales, firmas y diseño con IA", () => {
+  it("la vista previa muestra la foto que lleva el correo", async () => {
+    const photo = "https://panel.example.com/public/email-assets/foto.jpg";
+    server.use(
+      http.get("*/api/v1/profile", () =>
+        HttpResponse.json({
+          data: {
+            id: 1,
+            name: "Ana",
+            email: "ana@example.com",
+            avatar_url: "/api/backend/api/v1/users/1/avatar?v=abc",
+            accounts: [{ id: 1, role: 1 }],
+          },
+        }),
+      ),
+      http.get("*/email_signatures/personal", () =>
+        HttpResponse.json({
+          scope: "personal",
+          signature_html: "",
+          signature_text: "",
+          signature_design: null,
+          photo_url: photo,
+        }),
+      ),
+      http.get(TEMPLATES, () =>
+        HttpResponse.json({
+          payload: [{ ...bienvenida, template_html: "{{foto}}{{contenido}}" }],
+        }),
+      ),
+    );
+    renderView();
+    fireEvent.click(await screen.findByText("Bienvenida"));
+
+    const preview = await screen.findByTitle("Vista previa");
+    await waitFor(() => expect(preview.getAttribute("srcdoc")).toContain(`src="${photo}"`));
+  });
+
   it("gestiona plantillas personales y permite marcar una por defecto", async () => {
     let patchBody: Record<string, unknown> | null = null;
     const personal = {

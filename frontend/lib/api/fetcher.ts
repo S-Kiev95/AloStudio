@@ -22,7 +22,8 @@ export async function apiFetch<T>(
   const res = await fetch(`${BASE}${url}`, {
     ...options,
     headers: {
-      "Content-Type": "application/json",
+      // A file goes as a form, and the browser says where each part ends.
+      ...(options?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
       ...(options?.headers ?? {}),
     },
   });

@@ -2,6 +2,7 @@
 
 import { Mail, User as UserIcon } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,8 +11,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useProfile, useUpdateProfile } from "@/lib/api/profile";
-import { uploadAttachment } from "@/lib/api/uploads";
+import { useProfile, useUpdateProfile, useUploadProfilePhoto } from "@/lib/api/profile";
 import { useT } from "@/lib/i18n/provider";
 
 import { EmailCard } from "./email-card";
@@ -21,6 +21,8 @@ import { LanguageCard } from "./language-card";
 export function ProfileView() {
   const profile = useProfile();
   const update = useUpdateProfile();
+  const uploadPhoto = useUploadProfilePhoto();
+  const router = useRouter();
   const t = useT();
 
   const [name, setName] = useState("");
@@ -34,8 +36,7 @@ export function ProfileView() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Avatar upload presigns against an account-scoped route; the profile
-  // itself is user-level, so borrow the user's (first) account id.
+  // The email signature belongs to an account: the first one, from here.
   const accountId = profile.data?.account_id ?? profile.data?.accounts?.[0]?.id;
 
   // Hydrate the form when the profile loads.
@@ -53,15 +54,16 @@ export function ProfileView() {
   async function onPickAvatar(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file || accountId === undefined) return;
+    if (!file) return;
     setError(null);
     setSaved(false);
     setUploadingAvatar(true);
     try {
-      const up = await uploadAttachment(String(accountId), file);
-      await update.mutateAsync({ avatar_url: up.external_url });
-      setAvatarUrl(up.external_url);
+      const changed = await uploadPhoto.mutateAsync(file);
+      setAvatarUrl(changed.avatar_url ?? null);
       setSaved(true);
+      // Their button in the top bar comes from the server.
+      router.refresh();
     } catch (err) {
       setError(
         (err as { message?: string })?.message ?? t("profile.uploadFailed"),
@@ -77,6 +79,7 @@ export function ProfileView() {
     try {
       await update.mutateAsync({ avatar_url: "" });
       setAvatarUrl(null);
+      router.refresh();
     } catch (err) {
       setError(
         (err as { message?: string })?.message ?? t("profile.removeFailed"),
@@ -162,7 +165,6 @@ export function ProfileView() {
                     size="sm"
                     onClick={() => fileRef.current?.click()}
                     loading={uploadingAvatar}
-                    disabled={accountId === undefined}
                   >
                     {t("profile.changePhoto")}
                   </Button>

@@ -54,6 +54,60 @@ function message(overrides: Partial<Message>): Message {
   };
 }
 
+describe("MessageBubble — quién lo escribió", () => {
+  const photo = "/api/backend/api/v1/users/3/avatar?v=abc";
+
+  it("la persona del equipo sale con su nombre y su foto", () => {
+    const { container } = render(
+      <MessageBubble
+        message={message({
+          content: "Hola",
+          message_type: 1,
+          sender: { id: 3, name: "Ana Rodríguez", type: "user", thumbnail: photo },
+        })}
+      />,
+    );
+    expect(screen.getByText(/^Ana Rodríguez · /)).toBeInTheDocument();
+    expect(container.querySelector("img")).toHaveAttribute("src", photo);
+  });
+
+  it("sin foto, o si escribe el contacto, sale solo el nombre", () => {
+    const { container } = render(
+      <>
+        <MessageBubble
+          message={message({
+            content: "Hola",
+            message_type: 1,
+            sender: { id: 3, name: "Ana Rodríguez", type: "user", thumbnail: "" },
+          })}
+        />
+        <MessageBubble
+          message={message({
+            content: "Buenas",
+            sender: { id: 8, name: "Lucía Pereira", type: "contact", thumbnail: photo },
+          })}
+        />
+      </>,
+    );
+    expect(screen.getByText(/^Ana Rodríguez · /)).toBeInTheDocument();
+    expect(screen.getByText(/^Lucía Pereira · /)).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("lo que escribió la IA se sigue marcando al volver a abrir el hilo", () => {
+    render(
+      <MessageBubble
+        message={message({
+          content: "Hola",
+          message_type: 1,
+          sender: { id: 1, name: "Alo", type: "agent_bot" },
+        })}
+      />,
+    );
+    expect(screen.getByText(/^Alo · IA · /)).toBeInTheDocument();
+  });
+});
+
 const FILE_URL = "/api/backend/api/v1/accounts/1/attachments/5";
 
 describe("MessageBubble — cada tipo de mensaje", () => {

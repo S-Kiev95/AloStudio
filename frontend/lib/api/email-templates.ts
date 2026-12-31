@@ -28,6 +28,8 @@ export type EmailSignature = {
   signature_text: string;
   signature_design: BlockDocument | null;
   fallback_text: string;
+  /** What ``{{foto}}`` shows in the emails they send (the personal one). */
+  photo_url?: string;
   created_at: string | null;
   updated_at: string | null;
 };

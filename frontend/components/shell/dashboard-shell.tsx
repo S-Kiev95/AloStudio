@@ -184,7 +184,12 @@ export function DashboardShell({
                   accounts={profile.accounts}
                 />
               </div>
-              <AgentMenu name={profile.name} email={profile.email} onTour={startTour} />
+              <AgentMenu
+                name={profile.name}
+                email={profile.email}
+                avatarUrl={profile.avatarUrl}
+                onTour={startTour}
+              />
             </div>
           </header>
 

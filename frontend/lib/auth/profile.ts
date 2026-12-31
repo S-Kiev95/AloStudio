@@ -18,6 +18,7 @@ export type Profile = {
   name: string;
   email: string;
   availableName: string | null;
+  avatarUrl: string | null;
   pubsubToken: string | null;
   activeAccountId: number | null;
   accounts: ProfileAccount[];
@@ -47,6 +48,7 @@ export async function getProfile(): Promise<Profile | null> {
       name: data.name ?? "",
       email: data.email ?? "",
       availableName: data.available_name ?? null,
+      avatarUrl: data.avatar_url || null,
       pubsubToken: data.pubsub_token ?? null,
       activeAccountId: data.account_id ?? null,
       locale:

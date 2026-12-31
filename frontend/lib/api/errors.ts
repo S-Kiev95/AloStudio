@@ -66,6 +66,7 @@ const WORDING_BY_CODE: Record<string, MessageKey> = {
   email_taken: "apiErrors.emailTaken",
   wrong_password: "apiErrors.wrongPassword",
   wrong_code: "apiErrors.wrongCode",
+  picture_unreadable: "apiErrors.pictureUnreadable",
   blank: "apiErrors.blank",
   taken: "apiErrors.taken",
   invalid_domain: "apiErrors.invalidDomain",

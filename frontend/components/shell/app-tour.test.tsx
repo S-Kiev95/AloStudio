@@ -37,6 +37,7 @@ const profile = (over: { tourPending?: boolean; role?: string; name?: string } =
   name: over.name ?? "Sofía Costa",
   email: "sofia@example.com",
   availableName: null,
+  avatarUrl: null,
   pubsubToken: null,
   activeAccountId: 1,
   locale: "es",

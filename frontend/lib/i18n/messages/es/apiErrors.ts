@@ -30,6 +30,7 @@ export const apiErrors = {
   emailTaken: "Ese email ya está en uso.",
   wrongPassword: "La contraseña actual no es correcta.",
   wrongCode: "El código no es correcto o ya venció.",
+  pictureUnreadable: "No pudimos leer la foto. Probá con un JPG o un PNG.",
   blank: "Falta completar: {field}.",
   taken: "Ya hay otro con ese valor en {field}.",
   invalidDomain: "«{domain}» no es la dirección de una web.",

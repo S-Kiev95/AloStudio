@@ -33,6 +33,7 @@ export const apiErrors: Strings<typeof es> = {
   emailTaken: "That email is already in use.",
   wrongPassword: "The current password isn't right.",
   wrongCode: "The code isn't right, or it has expired.",
+  pictureUnreadable: "We couldn't read the photo. Try a JPG or a PNG.",
   blank: "Missing: {field}.",
   taken: "There's already another one with that {field}.",
   invalidDomain: "“{domain}” isn't a website address.",
