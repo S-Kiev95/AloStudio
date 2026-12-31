@@ -274,10 +274,12 @@ async def test_without_a_zone_the_days_are_the_installations(db_session, monkeyp
 # --- Social network channels and accuracy -----------------------------------
 
 
-async def _channel_with_days(db_session, account_id: int, days: int, today: date):
+async def _channel_with_days(
+    db_session, account_id: int, days: int, today: date, network: str = "instagram"
+):
     channel = PublishingChannel(
         account_id=account_id,
-        network="instagram",
+        network=network,
         name="Mi Instagram",
         external_id="1789",
         credentials={"access_token": "LONG"},
@@ -289,7 +291,7 @@ async def _channel_with_days(db_session, account_id: int, days: int, today: date
             ChannelMetricSnapshot(
                 account_id=account_id,
                 channel_id=channel.id,
-                network="instagram",
+                network=network,
                 date=today - timedelta(days=d),
                 # Reach every day; a spike in the week the baseline repeats.
                 metrics={"reach": 60 if d == 20 else 30, "views": 50, "followers": 900},
@@ -329,6 +331,17 @@ async def test_a_channel_gets_its_reach_and_views_predicted(client, db_session, 
     assert first == int(datetime.combine(yesterday, datetime.min.time(), UTC).timestamp())
     # A day of conversations isn't in the way.
     assert METRIC_CONVERSATIONS_DAILY not in body["forecasts"]
+
+
+async def test_nothing_is_predicted_from_youtubes_figures(db_session):
+    owner, _headers, _ci = await _seed(db_session, "-yt")
+    account_id = owner.account.id
+    today = datetime.now(UTC).date()
+    await _channel_with_days(db_session, account_id, 35, today, network="youtube")
+    model = _FakeModel(30.0)
+    await compute_all(db_session, account_ids=[account_id], runner=model)
+    assert model.asked == []
+    assert await _rows(db_session, account_id) == {}
 
 
 async def test_the_forecasts_keep_score(db_session):

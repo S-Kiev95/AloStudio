@@ -140,6 +140,7 @@ describe("PublicationsAnalyticsView", () => {
     expect(
       screen.getByText(/03:47 UTC/),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Los totales no incluyen/)).toBeNull();
 
     // Channel followers + variation + daily bars + top post link
     expect(screen.getByText("4.200")).toBeInTheDocument();
@@ -150,6 +151,44 @@ describe("PublicationsAnalyticsView", () => {
     expect(
       screen.getByRole("link", { name: /Ver publicación/i }),
     ).toHaveAttribute("href", "https://instagram.com/p/primavera");
+  });
+
+  it("avisa qué red quedó fuera de los totales", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/publications/analytics", () =>
+        HttpResponse.json({ ...ANALYTICS_DATA, not_in_totals: ["youtube"] }),
+      ),
+    );
+    renderAnalytics();
+    expect(await screen.findByText(/Los totales no incluyen YouTube:/)).toBeInTheDocument();
+  });
+
+  it("dibuja en cada canal solo lo que su red informó", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/publications/analytics", () =>
+        HttpResponse.json({
+          ...ANALYTICS_DATA,
+          channels: [
+            {
+              ...ANALYTICS_DATA.channels[0],
+              // Like YouTube: no reach, and the last day's views not known yet.
+              series: [
+                { date: "2026-10-26", followers: 610, views: 40 },
+                { date: "2026-10-27", followers: 612, views: 55 },
+                { date: "2026-10-28", followers: 612 },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    const { container } = renderAnalytics();
+    expect(await screen.findByRole("button", { name: "Vistas" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.queryByRole("button", { name: "Alcance" })).toBeNull();
+    expect(container.querySelector("[data-readout]")).toHaveTextContent(/27 oct/);
   });
 
   it("pide el período como instantes: de la medianoche local de hace 29 días a la de mañana", async () => {

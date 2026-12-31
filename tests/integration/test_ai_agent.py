@@ -577,6 +577,37 @@ async def test_a_model_failure_hands_off_live(db_session, queued, model):
     assert any(m.private and "no pudo responder" in (m.content or "") for m in await _messages(db_session, conv))
 
 
+async def test_the_whatsapp_cap_hands_the_chat_to_the_team(db_session, queued, model):
+    from app.domains.usage.limits import set_limit
+    from app.domains.usage.models import UsageRecord
+
+    owner, _ = await _seed_user(db_session, "wacap")
+    inbox = await _inbox(db_session, owner, auto_assign=False)
+    await _ai_bot(db_session, owner, inbox)
+    conv = await _conversation(db_session, owner, inbox)
+    message = await _incoming(db_session, conv, "Hola")
+    db_session.add(
+        UsageRecord(
+            account_id=owner.account.id,
+            kind="whatsapp",
+            occurred_at=datetime.now(UTC),
+            inbox_id=inbox.id,
+            category="service",
+            pricing_type="regular",
+        )
+    )
+    await set_limit(db_session, owner.account.id, "whatsapp", 0)
+
+    model.replies = []  # its answer couldn't go out: the model isn't called
+    reply = await ai.answer(db_session, conversation_id=conv.id, message_id=message.id)
+
+    assert reply is not None and reply.status == STATUS_FAILED
+    await db_session.refresh(conv)
+    assert conv.status == CONVERSATION_STATUS_OPEN
+    notes = [m.content or "" for m in await _messages(db_session, conv) if m.private]
+    assert any("tope mensual" in n for n in notes)
+
+
 async def test_another_bot_answering_back_stops_the_ai(db_session, queued, model, monkeypatch):
     # The test writes faster than two real bots: the flooding cap isn't
     # what's under test.
@@ -1441,6 +1472,38 @@ async def test_the_ai_sees_the_products_however_it_searches(db_session, queued, 
     await db_session.flush()
     total, names = await search("zumba")
     assert (total, len(names), names[0]) == (33, 20, "Zumba")
+
+
+async def test_the_ai_reads_the_help_articles_whole(db_session, queued, model, monkeypatch):
+    from app.core.embeddings import MODEL_GEMMA, READ_MODEL_KEY
+    from app.domains.portals.models import Article, Portal
+
+    owner, _h, _ib, bot, conv = await _held(db_session, "articles")
+    owner.account.internal_attributes = {READ_MODEL_KEY: MODEL_GEMMA}
+    db_session.add(owner.account)
+    db_session.add(Portal(account_id=owner.account.id, name="Ayuda", slug="ayuda-articles"))
+    await db_session.flush()
+    run = ai_tools.ToolRun(conversation=conv, config=parse_config(bot.bot_config), live=True)
+    read_with: list[str] = []
+
+    async def read(**lengths: int) -> dict[str, int]:
+        async def closest(session, *, portal_id, query, limit, model):
+            read_with.append(model)
+            return [Article(title=t, content="x" * n) for t, n in lengths.items()]
+
+        monkeypatch.setattr("app.domains.portals.embeddings.vector_search", closest)
+        result = await ai_tools.run_tool(db_session, run, "search_help_center", {"query": "envíos"})
+        return {a["title"]: len(a["content"]) for a in result["articles"]}
+
+    assert await read(largo=5000, corto=900) == {"corto": 900, "largo": 5000}
+    # With the vectors the account reads with, not always OpenAI's.
+    assert read_with == [MODEL_GEMMA]
+    # Too much text together: the short one whole, the others the same.
+    assert await read(enorme=30_000, largo=9000, corto=900) == {
+        "corto": 900,
+        "largo": 5550,
+        "enorme": 5550,
+    }
 
 
 async def test_a_product_said_loosely_is_found_and_a_miss_names_the_products(db_session):

@@ -373,9 +373,17 @@ anota en esta sección y lo decide el dueño.
   `SENTRY_DSN` agregado al `.env` de AloStudio en CTC (probado con el código
   real: llegó a GlitchTip); el backend y el worker lo toman en el próximo
   reinicio o despliegue nocturno.
-- **Falta (dueño), solo en CTC:** cargar la clave del bot de Telegram en el
-  `.env` de observabilidad; mientras tanto, sus alertas solo se ven en Grafana.
-  En staging está desde el 2026-12-11.
+- **Alertas por Telegram (2026-12-30, en staging):** llegan al mismo chat que el
+  informe diario (probado con una de prueba, el aviso y su cierre).
+  `cargar-telegram.sh` ahora busca la carpeta instalada, deja el contacto
+  donde Grafana lo lee y reinicia AloStudio con la cuenta que lo corre.
+- **Un servidor vigila al otro (2026-12-30):** con `OTRO_ALOSTUDIO_URL` en su
+  `.env`, staging mira también si la página de CTC responde y cuándo vence su
+  certificado: si se cae entero, no puede avisar por sí mismo. Al revés (CTC
+  mirando staging) falta.
+- **Falta, solo en CTC:** llevar el `cargar-telegram.sh` nuevo y que el dueño
+  cargue ahí la clave del bot (como root); mientras tanto, sus alertas solo se
+  ven en Grafana.
 - **Hecho (rama `feat/vigilante-errores-panel`):** errores del panel a
   GlitchTip. El navegador nunca ve el DSN: el panel manda lo que se rompió
   (pantallas de error, errores sin atrapar y promesas caídas) a
@@ -1004,25 +1012,36 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     suma «Datos obtenidos a través de Google y YouTube» con Uso Limitado; los
     términos remiten a las condiciones de YouTube. **Marca verificada y publicada**
     el mismo día (la pantalla de Google ya dice «AloStudio»).
-    **Google espera una respuesta desde el 2026-12-11** (correo «[Action Needed]
-    OAuth Verification Request Acknowledgement», visto el 29). Pregunta si un
-    agente externo (MCP, API o conector) puede leer datos de YouTube o publicar
-    ahí; si, cuando se usa IA, la persona aprueba cada subida o respuesta; y, si
-    YouTube queda afuera de eso, pide que lo digan la página principal y la
-    política de privacidad, con los enlaces. El pedido se cierra solo a los 90
-    días (alrededor del 2027-03-11).
+    **Google preguntó el 2026-12-11 y se le contestó el 2026-12-30** (correo
+    «[Action Needed] OAuth Verification Request Acknowledgement»). Quería saber
+    si un agente externo (MCP, API o conector) puede leer datos de YouTube o
+    publicar ahí; si, cuando se usa IA, la persona aprueba cada subida o
+    respuesta; y, si YouTube queda afuera de eso, que lo digan la página
+    principal y la política de privacidad, con los enlaces. El pedido se cierra
+    solo a los 90 días (alrededor del 2027-03-11).
     **Decidido y hecho el 2026-12-30, en develop y staging:** los agentes
     externos siguen teniendo YouTube, con la aprobación de una persona. Lo que
     preparan queda como borrador hasta que un administrador lo programa en el
     panel, y si después lo cambian vuelve a borrador. Ningún asistente (tampoco
     el Agente del panel) ni webhook recibe lo que devuelve YouTube: canal,
     enlaces, errores ni estadísticas. Lo marca `closed_to_outsiders` en el
-    adaptador, así que otra red con la misma regla se suma con una línea. El
+    adaptador, así que otra red con la misma regla se suma con una línea.
+    Cuando un asistente deja una, a cada administrador le llega un aviso que la
+    abre en Calendario (tipo `publication_approval` = 17; quien ya eligió qué
+    avisos quiere lo ve en la campana y prende correo o push si los quiere). El
     Agente del panel publica después de que la persona confirma, y la tarjeta
     ahora muestra el título del video y quién lo puede ver. Lo dicen la portada
-    (en los siete idiomas) y la política de privacidad. **Falta contestar el
-    correo de Google;** si no acepta los borradores, queda sacar YouTube de los
-    agentes externos.
+    (en los siete idiomas) y la política de privacidad. **Falta lo que conteste
+    Google;** si no acepta los borradores, queda sacar YouTube de los agentes
+    externos.
+    **Sus cifras van aparte (2026-12-30, en develop y staging):** las reglas de
+    YouTube no permiten sumarlas con las de otras redes ni calcular otras a
+    partir de ellas. Se ven en su canal, y no entran en los totales de
+    Estadísticas (una línea en la pantalla lo avisa) ni tienen previsión. Si se
+    filtra por ese canal, o es la única red de la cuenta, los totales son los
+    suyos. Lo marca `figures_apart` en el adaptador. Además, la gráfica de cada
+    canal muestra solo los datos que su red informa: ya no dibuja en 0 el
+    alcance de YouTube y Threads, ni los últimos días que la red todavía no dio.
     **Enviada el 2026-12-10:** la revisión del acceso a datos (Centro de
     verificación). Pidió justificar cada permiso sensible
     (`youtube.upload`, `youtube.readonly`, `youtube.force-ssl`,
@@ -1089,6 +1108,12 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     desarrolladores individuales. El formulario no se mandó; si vence el plazo,
     en marzo se vuelve a pedir desde la misma app «AloStudio Pages». Mientras
     tanto la publicación en el perfil personal sigue andando con la app actual.
+    **Cuánto dura la conexión (leído en su documentación el 2026-12-30):** 60
+    días, y con la app actual hay que reconectar a mano. La renovación
+    automática es para los socios aprobados del Marketing Developer Platform:
+    dura un año desde que la persona autorizó y después hay que volver a
+    entrar. No aclara si alcanza con Community Management: preguntarlo al
+    mandar el pedido. AloStudio ya la usa si LinkedIn la da.
     **Falta (antes del 2026-12-31, 21 días):** completar el formulario de
     LinkedIn (enlace «Access request form» en Products de la app). Pide nombre
     legal y dirección registrada de una empresa activa (lo verifican), sitio
@@ -1450,9 +1475,6 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     - En staging la ayuda gratis no contesta: Ajustes → Instalación apunta al
       modelo propio, apagado desde fines de noviembre. Para prenderla como en CTC
       hay que cargar ahí la clave de Groq. El modo rápido sí contesta.
-    - En Gastos, «Entrada gratuita (72 h)» quedó vieja: ahora puede durar hasta
-      7 días. Y el tope de WhatsApp frena las plantillas pero no las respuestas,
-      que ahora también pueden costar.
   - **Visto de paso, sin arreglar:** la ayuda viaja entera en cada pregunta y ya
     ocupa unos 6.350 tokens. Groq gratis (`gpt-oss-20b`) da 8.000 por minuto y,
     según reportan otros (Groq no lo aclara), también cuenta los 1.220 que se
@@ -1526,11 +1548,24 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
   Gasto del mes de WhatsApp = lo que Meta reportó + lo cobrado que Meta
   todavía no reportó (mensajes × costo promedio por categoría). Al llegar:
   no salen plantillas (campañas, agente, botón Plantilla; el mensaje queda
-  fallido con el motivo) y la IA no se llama (`LlmError`); las respuestas
-  dentro de las 24 h siguen saliendo. Aviso a los administradores al 80 % y
+  fallido con el motivo) ni respuestas que Meta cobra, y la IA no se llama
+  (`LlmError`). Aviso a los administradores al 80 % y
   al 100 % (una vez por mes y nivel; tipo de aviso `usage_limit` = 11, en la
   app, correo y push), revisado en el tick de 5 minutos. Tabla
   `usage_limits`, lógica en `app/domains/usage/limits.py`.
+  - **Las respuestas (2026-12-30, en develop y staging):** cada número tiene
+    1.000 gratis por mes, y Meta marca las que cobra como `service` /
+    `regular`: con el tope alcanzado, desde ahí no salen. A quien llegó por un
+    anuncio se le sigue contestando, que es gratis (las primeras 24 h y la
+    ventana de hasta 7 días que abre esa respuesta). Si por el tope la IA no
+    puede contestar, no gasta créditos y pasa la conversación al equipo con el
+    motivo. Hasta que Meta informa el primer costo de las respuestas (al día
+    siguiente), cuentan como 0 para el tope. Los avisos que el equipo recibe
+    por WhatsApp no pasan por el tope. Probado con datos de prueba: todavía
+    ningún número pasó las 1.000. Respaldo:
+    `~/backups/alostudio-antes-avisos-topes-20261230-2041.dump`.
+  - **Falta en CTC (visto el 2026-12-30):** traer los montos de Meta; en Gastos
+    se ven los mensajes, sin su costo.
 - En CTC desde el 2026-11-15 (lo pasó el agente B con el resto de
   develop). Pendiente: Meta Business Agent (CTC lo usa) se cobra
   aparte y tiene su propia API (Business Agent Usage Insights); desde el
@@ -2252,9 +2287,10 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
     está adentro de un artículo largo, acierta 7 de 16 y OpenAI las 16; en los
     temas cortos, los dos 13 de 16. Sigue con un solo vector por artículo. Con él
     leen CTC y las cuentas de staging que se pasaron en noviembre.
-  - **El agente de IA** busca siempre en los vectores de OpenAI, aunque la cuenta
-    lea con el modelo local, y de cada artículo lee solo los primeros 1.500
-    caracteres.
+  - **La IA de clientes (2026-12-30, en develop y staging)** lee enteros los
+    artículos que encuentra y los busca con el modelo de cada cuenta. Si juntos
+    pasan las 12.000 letras, los cortos van enteros y los largos se reparten el
+    resto. En staging no hay artículos cargados: falta verlo con uno real.
 
 ## F10. Jev y Laya
 
@@ -3128,8 +3164,26 @@ Detalle en `PLAN.i18n.md`.
 
 ## F15. Canal de aviso por agente
 
-- Esperar lo que prefieren los agentes de CTC (Sofía lo consulta el
-  2026-11-11). Telegram con un bot propio sería la opción gratis.
+- **Telegram, hecho el 2026-12-30, en develop y staging:** en Ajustes →
+  Notificaciones cada persona conecta su Telegram con un enlace que sirve una
+  sola vez, y elige cuáles le llegan ahí, como con el correo. No tiene costo
+  por mensaje. Salen de un bot propio de la instalación, distinto del que
+  manda las alertas de los servidores (`NOTICES_TELEGRAM_BOT_TOKEN`, en
+  Instalación → «Avisos por Telegram»); sin esa clave la pantalla no lo
+  ofrece. El worker le pregunta al bot cada 15 segundos quién tocó «Iniciar»
+  (`app/domains/notifications/telegram.py`, sin webhook). A quien bloquea el
+  bot se lo muestra como no conectado. Migración `c6e9f2a4b7d0`.
+- **Probado en staging con Telegram real (2026-12-30):** el dueño cargó la
+  clave de su bot, su Telegram quedó conectado y le llegó el aviso de una tarea
+  vencida. Todo aviso sale por correo, navegador y Telegram desde un solo lugar
+  (`enqueue_notification`): uno nuevo no se puede olvidar de un medio.
+- **«Mensaje nuevo donde participás» (2026-12-30):** le llega a quien esté en
+  «Participantes» de la conversación, aunque nadie la tenga asignada; si además
+  la tiene asignada, recibe solo el aviso del asignado. Probado en staging con
+  un mensaje del chat web. «Te mencionaron» se sacó de la tabla hasta que haya
+  menciones.
+- **CTC no tiene Telegram:** cada instalación lleva su bot, porque con la misma
+  clave en dos una le saca los mensajes a la otra.
 
 ## F17. Funciones de respond.io
 
@@ -3364,9 +3418,10 @@ Detalle en `PLAN.i18n.md`.
     los días ya conocidos, el panel dice debajo de la gráfica cuántos de los
     últimos 28 cayeron dentro de la banda y el error frente a repetir la
     semana anterior (con 7 días medidos o más).
-  - Cada canal de redes (Instagram, Facebook, Threads, YouTube…) predice su
-    alcance, vistas, cuentas que interactuaron y seguidores ganados por día,
-    con la misma prueba; se ve en la gráfica de cada canal de Estadísticas.
+  - Cada canal de redes (Instagram, Facebook, Threads…) predice su alcance,
+    vistas, cuentas que interactuaron y seguidores ganados por día, con la
+    misma prueba; se ve en la gráfica de cada canal de Estadísticas. YouTube
+    no, por sus reglas (ver F3).
   - Migración `b4d6f8a0c2e5` (`subject`, `track`, `accuracy`).
   - Medido en staging el 2026-11-30 antes de esta etapa (cuenta 1, 8 semanas
     hacia atrás): 91 % de los días dentro de la banda; error 0,95 por día

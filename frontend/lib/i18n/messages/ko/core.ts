@@ -85,6 +85,7 @@ export const core: Strings<typeof es> = {
       scheduled_message_failed: "예약 메시지가 전송되지 않았습니다",
       whatsapp_number_health: "WhatsApp 번호 상태가 바뀌었습니다",
       complaint_created: "검토할 새 불만 접수",
+      publication_approval: "승인을 기다리는 게시물",
       whatsapp_number_health_quality_down: "WhatsApp 번호 품질이 떨어졌습니다",
       whatsapp_number_health_quality_up: "WhatsApp 번호 품질이 좋아졌습니다",
       whatsapp_number_health_limit_down: "Meta가 WhatsApp 일일 한도를 낮췄습니다",

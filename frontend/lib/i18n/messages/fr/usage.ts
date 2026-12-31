@@ -62,9 +62,9 @@ export const usage: Strings<typeof es> = {
   limitSave: "Enregistrer",
   limitCancel: "Annuler",
   limitOf: "{spent} sur {limit} ({percent} %)",
-  limitReachedWhatsapp: "Plafond atteint : plus de modèles ni d'envois groupés jusqu'au mois prochain ou jusqu'à ce que vous augmentiez le plafond. Les réponses sous 24 h partent toujours.",
+  limitReachedWhatsapp: "Plafond atteint : plus de modèles, d'envois groupés ni de réponses facturées jusqu'au mois prochain ou jusqu'à ce que vous augmentiez le plafond. Les réponses gratuites partent toujours.",
   limitReachedAi: "Plafond atteint : l'agent et les réponses automatiques sont coupés jusqu'au mois prochain ou jusqu'à ce que vous augmentiez le plafond.",
-  limitHintWhatsapp: "Dans la devise de votre compte WhatsApp. Une fois atteint, les modèles et envois groupés s'arrêtent ; nous prévenons à 80 % et 100 %.",
+  limitHintWhatsapp: "Dans la devise de votre compte WhatsApp. Une fois atteint, les modèles, les envois groupés et les réponses facturées s'arrêtent (chaque numéro a 1 000 réponses gratuites par mois) ; nous prévenons à 80 % et 100 %.",
   limitHintAi: "En dollars. Une fois atteint, les appels à l'IA s'arrêtent ; nous prévenons à 80 % et 100 %.",
   limitHintAiCredits: "En crédits. Une fois atteint, les appels à l'IA s'arrêtent ; nous prévenons à 80 % et 100 %.",
   limitInvalid: "Saisissez un nombre supérieur ou égal à 0.",
@@ -97,7 +97,7 @@ export const usage: Strings<typeof es> = {
   pricingTypes: {
     REGULAR: "Facturés",
     FREE_CUSTOMER_SERVICE: "Fenêtre 24 h (gratuit)",
-    FREE_ENTRY_POINT: "Point d’entrée gratuit (72 h)",
+    FREE_ENTRY_POINT: "Point d’entrée gratuit (jusqu’à 7 jours)",
   },
   categories: {
     MARKETING: "Marketing",

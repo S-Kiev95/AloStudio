@@ -13,7 +13,9 @@ Subscribes to these dispatcher events (three from Phase v2.5):
   * ``message.created``      → ``assigned_conversation_new_message``
     for the conversation's assignee when the message is incoming
     AND the assignee isn't the sender (defensive — Contact senders
-    can never match an assignee, but the check costs nothing).
+    can never match an assignee, but the check costs nothing), and
+    ``participating_conversation_new_message`` for everyone else who
+    participates in the conversation.
   * Neither ``conversation.created`` nor ``message.created`` notifies
     anybody when the team blocked the contact.
   * ``conversation.bot_handoff`` → ``conversation_bot_handoff`` (AloStudio)
@@ -52,18 +54,22 @@ from app.domains.conversations.models import (
     Conversation,
     Message,
 )
+from app.domains.conversations.participants import list_participant_users
 from app.domains.inboxes.models import InboxMember
-from app.domains.notifications.mailer import enqueue_notification_email
 from app.domains.notifications.models import (
     NOTIFICATION_TYPE_ASSIGNED_CONVERSATION_NEW_MESSAGE,
     NOTIFICATION_TYPE_CONVERSATION_ASSIGNMENT,
     NOTIFICATION_TYPE_CONVERSATION_BOT_HANDOFF,
     NOTIFICATION_TYPE_CONVERSATION_CREATION,
+    NOTIFICATION_TYPE_PARTICIPATING_CONVERSATION_NEW_MESSAGE,
     Notification,
 )
 from app.domains.notifications.presenters import present_notification
-from app.domains.notifications.push import enqueue_notification_push
-from app.domains.notifications.service import create_notification, get_deliverable
+from app.domains.notifications.service import (
+    create_notification,
+    enqueue_notification,
+    get_deliverable,
+)
 from app.domains.notifications.whatsapp import enqueue_notification_whatsapp
 from app.domains.users.models import (
     ACCOUNT_USER_ROLE_ADMINISTRATOR,
@@ -182,24 +188,31 @@ async def _on_message_created(
     conversation = message.conversation
     if not isinstance(conversation, Conversation) or conversation.muted:
         return
-    assignee_id = conversation.assignee_id
-    if assignee_id is None:
-        return
-    # Defensive: contact senders won't match an assignee anyway, but
+    # Once each: an assignee who participates too hears of it as theirs.
+    types = {
+        user.id: NOTIFICATION_TYPE_PARTICIPATING_CONVERSATION_NEW_MESSAGE
+        for user in await list_participant_users(
+            session, conversation_id=conversation.id  # type: ignore[arg-type]
+        )
+    }
+    if conversation.assignee_id is not None:
+        types[conversation.assignee_id] = NOTIFICATION_TYPE_ASSIGNED_CONVERSATION_NEW_MESSAGE
+    # Defensive: contact senders won't match any of them anyway, but
     # the explicit check keeps the rule visible.
-    if message.sender_type == "User" and message.sender_id == assignee_id:
-        return
-    notification = await create_notification(
-        session,
-        account_id=conversation.account_id,
-        user_id=assignee_id,
-        notification_type=NOTIFICATION_TYPE_ASSIGNED_CONVERSATION_NEW_MESSAGE,
-        primary_actor_type="Conversation",
-        primary_actor_id=conversation.id,  # type: ignore[arg-type]
-        secondary_actor_type="Message",
-        secondary_actor_id=message.id,
-    )
-    await _broadcast_created(session, notification, conversation)
+    if message.sender_type == "User":
+        types.pop(message.sender_id, None)
+    for user_id, notification_type in types.items():
+        notification = await create_notification(
+            session,
+            account_id=conversation.account_id,
+            user_id=user_id,  # type: ignore[arg-type]
+            notification_type=notification_type,
+            primary_actor_type="Conversation",
+            primary_actor_id=conversation.id,  # type: ignore[arg-type]
+            secondary_actor_type="Message",
+            secondary_actor_id=message.id,
+        )
+        await _broadcast_created(session, notification, conversation)
 
 
 # ---------------------------------------------------------------------------
@@ -240,12 +253,11 @@ def _performer_id(payload: dict[str, Any]) -> int | None:
 
 async def _announce(items: list[tuple[int, str | None, dict[str, Any]]]) -> None:
     for notification_id, token, payload in items:
-        # Email + web-push side-effects — best-effort ARQ enqueues that run
+        # Email, web-push and Telegram — best-effort ARQ enqueues that run
         # regardless of whether the recipient has a live cable connection for
         # the badge (each send task re-checks the user's own subscription
         # preference).
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
+        await enqueue_notification(notification_id)
         if not token:
             continue
         try:
@@ -263,7 +275,7 @@ _announcements = AfterCommit("notifications", _announce)
 async def _broadcast_created(
     session: AsyncSession,
     notification: Notification,
-    conversation: Conversation,
+    conversation: Conversation | None = None,
 ) -> None:
     """Push a ``notification.created`` event to the recipient's cable
     channel so the dashboard bell badge updates live.

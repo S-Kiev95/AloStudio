@@ -42,6 +42,7 @@ MESSAGES: dict[str, str] = {
     "notif.subject.conversation_creation": "Nouvelle conversation #{n}",
     "notif.subject.conversation_assignment": "La conversation #{n} vous a été attribuée",
     "notif.subject.assigned_conversation_new_message": "Nouveau message dans la conversation #{n}",
+    "notif.subject.participating_conversation_new_message": "Nouveau message dans la conversation #{n}",
     "notif.subject.conversation_bot_handoff": "La conversation #{n} a besoin d’une personne",
     "notif.subject.crm_activity_due": "La tâche « {title} » est échue",
     "notif.subject.usage_limit": "Plafond de dépenses : {title}",
@@ -53,13 +54,14 @@ MESSAGES: dict[str, str] = {
     "notif.lead.assigned_conversation_new_message": (
         "Vous avez reçu un nouveau message dans une conversation qui vous est attribuée."
     ),
+    "notif.lead.participating_conversation_new_message": "Un nouveau message est arrivé dans une conversation à laquelle vous participez.",
     "notif.lead.conversation_bot_handoff": (
         "Le bot a transféré une conversation à l’équipe : quelqu’un doit y répondre."
     ),
     "notif.lead.crm_activity_due": "Une tâche dont vous êtes responsable est échue : {title}.",
     "notif.lead.usage_limit": (
         "Un plafond de dépenses mensuel a été atteint : {title}. À 100 %, les "
-        "modèles WhatsApp ou l'IA s'arrêtent jusqu'au mois prochain ou jusqu'à "
+        "messages WhatsApp facturés ou l'IA s'arrêtent jusqu'au mois prochain ou jusqu'à "
         "ce que vous augmentiez le plafond."
     ),
     "notif.lead.default": "Vous avez une nouvelle notification sur AloStudio.",
@@ -354,6 +356,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "IA, résumé pour l'équipe : {summary}",
     "ai_agent.note.failed": "L'IA n'a pas pu répondre et a transmis la conversation à l'équipe.",
     "ai_agent.note.loop": "L'IA a cessé de répondre : elle a répondu {count} fois en {minutes} minutes et l'autre côté est peut-être un autre bot. Vérifiez la conversation avant de la lui rendre.",
+    "ai_agent.note.whatsapp_cap": "L'IA n'a pas répondu : le plafond mensuel de dépenses WhatsApp est atteint et Meta facture cette réponse. Pour continuer à répondre, relevez le plafond dans Dépenses.",
     "ai_agent.activity.released": "Une personne a répondu : l'IA cesse de répondre dans cette conversation",
     "ai_agent.done": "L'IA a fait : {action}",
     "ai_agent.action.book": "Rendez-vous « {title} » le {when}",
@@ -419,6 +422,11 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "Nouvelle réclamation {title}",
     "notif.lead.complaint_created": "L’IA a pris la réclamation {title}. Examinez-la dans CRM → Réclamations : qui la personne dit être, si cela correspond à sa fiche et ce qu’elle demande.",
     "push.title.complaint_created": "Nouvelle réclamation",
+    "notif.subject.publication_approval": "Une publication attend votre approbation : {title}",
+    "notif.lead.publication_approval": "Un assistant a préparé la publication « {title} », qui inclut YouTube. Une personne doit y approuver chaque vidéo : examinez-la et programmez-la dans Calendrier. D’ici là, elle ne part sur aucun réseau.",
+    "push.title.publication_approval": "Une publication attend votre approbation",
+    "notif.telegram.connected": "C'est fait : vos notifications AloStudio arriveront ici. Choisissez lesquelles dans Paramètres → Notifications.",
+    "notif.telegram.how": "Ce bot n'envoie que les notifications d'AloStudio. Pour le connecter, ouvrez Paramètres → Notifications dans AloStudio et appuyez sur « Connecter Telegram ». Chaque lien ne sert qu'une fois et dure 15 minutes.",
     "push.title.whatsapp_number_health_quality_down": "La qualité du numéro a baissé",
     "push.title.whatsapp_number_health_quality_up": "La qualité du numéro s'est améliorée",
     "push.title.whatsapp_number_health_limit_down": "Limite quotidienne WhatsApp réduite",

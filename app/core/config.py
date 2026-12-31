@@ -163,6 +163,10 @@ class Settings(BaseSettings):
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = "mailto:ops@alostudio.local"
+    # The bot that takes each person's notices to their Telegram: its own,
+    # not the Guardian's below. Empty: Ajustes → Notificaciones doesn't
+    # offer it.
+    notices_telegram_bot_token: str = ""
 
     # --- storage
     storage_backend: Literal["s3", "local"] = "s3"

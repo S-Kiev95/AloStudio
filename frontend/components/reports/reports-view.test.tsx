@@ -40,11 +40,26 @@ const server = setupServer(
   http.get("*/reports/conversation_traffic", () =>
     HttpResponse.json({ timezone_offset: 0, data: [] }),
   ),
+  http.get("*/reports/bot_metrics", () =>
+    HttpResponse.json({
+      conversation_count: 31,
+      message_count: 214,
+      resolution_rate: 61,
+      handoff_rate: 22,
+    }),
+  ),
   http.get("*/reports", () =>
     HttpResponse.json([
       { value: 10, timestamp: 1_700_000_000 },
       { value: 14, timestamp: 1_700_086_400 },
     ]),
+  ),
+  // These two cards ask on their own; one that fails adds its «Reintentar».
+  http.get("*/closing_notes/report", () =>
+    HttpResponse.json({ days: 30, total: 0, categories: [] }),
+  ),
+  http.get("*/lifecycle/report", () =>
+    HttpResponse.json({ days: 30, enabled: false, stages: [] }),
   ),
   // Breakdown section (default scope = agent) + agent-name lookup.
   http.get("*/agents", () =>

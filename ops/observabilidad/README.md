@@ -45,6 +45,12 @@ Están en `grafana/provisioning/alerting/reglas.yml`: AloStudio no responde
 memoria < 10 %, procesador > 90 % por 15 min, cola de tareas > 100, ráfaga
 de 5xx, muchos errores de Python, certificado por vencer y ataques por SSH.
 
-**Telegram:** crear un bot con @BotFather, poner `TELEGRAM_BOT_TOKEN` y
-`TELEGRAM_CHAT_ID` en el `.env` del servidor y correr `./instalar.sh`. Sin eso,
-las alertas solo se ven en Grafana.
+**Telegram:** crear un bot con @BotFather y correr
+`ops/observabilidad/cargar-telegram.sh` en el servidor (en CTC, como root): pide
+el token sin mostrarlo, manda un mensaje de prueba y prende las alertas. Sin
+eso, las alertas solo se ven en Grafana.
+
+**Vigilar el otro servidor:** un servidor caído entero no puede avisar por sí
+mismo. Con la dirección pública del otro en `OTRO_ALOSTUDIO_URL` (en el `.env`,
+y `./instalar.sh` de nuevo), este avisa si su página deja de responder o si su
+certificado está por vencer.

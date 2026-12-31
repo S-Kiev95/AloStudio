@@ -322,16 +322,14 @@ async def reopen_snoozed_conversations(session: AsyncSession) -> int:
 async def _notify(
     session: AsyncSession, find: Callable[[AsyncSession], Awaitable[list[int]]]
 ) -> int:
-    """Save the notifications ``find`` writes, then queue their mail and
-    push: those jobs read the row back."""
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
+    """Save the notifications ``find`` writes, then queue how they go
+    out: those jobs read the row back."""
+    from app.domains.notifications.service import enqueue_notification
 
     notification_ids = await find(session)
     await session.commit()
     for notification_id in notification_ids:
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
+        await enqueue_notification(notification_id)
     return len(notification_ids)
 
 
@@ -461,10 +459,9 @@ async def sync_whatsapp_costs_task(ctx: dict[str, Any]) -> dict[str, int]:
 
 async def check_whatsapp_numbers_task(ctx: dict[str, Any]) -> dict[str, int]:
     """Quality, daily limit and send health of each WhatsApp number on
-    Meta (F5), hourly. Administrators hear what got worse or recovered;
-    the mail and push go out once the notifications are committed."""
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
+    Meta (F5), hourly. Administrators hear what got worse or recovered,
+    once the notifications are committed."""
+    from app.domains.notifications.service import enqueue_notification
     from app.domains.whatsapp.number_health import refresh_all
 
     engine = _engine_from_ctx(ctx)
@@ -478,8 +475,7 @@ async def check_whatsapp_numbers_task(ctx: dict[str, Any]) -> dict[str, int]:
         alerts = await refresh_all(session)
         await session.commit()
     for notification_id in alerts:
-        await enqueue_notification_email(notification_id)
-        await enqueue_notification_push(notification_id)
+        await enqueue_notification(notification_id)
     log.info("scheduler.whatsapp_numbers.done alerts=%s", len(alerts))
     return {"whatsapp_number_alerts": len(alerts)}
 
@@ -566,6 +562,9 @@ class WorkerSettings:
         )
         from app.domains.notifications.mailer import send_notification_email_task
         from app.domains.notifications.push import send_notification_push_task
+        from app.domains.notifications.telegram import (
+            send_notification_telegram_task,
+        )
         from app.domains.notifications.whatsapp import (
             send_notification_whatsapp_task,
         )
@@ -650,9 +649,11 @@ class WorkerSettings:
             # server that failed it.
             func(send_email_reply_task, max_tries=EMAIL_REPLY_MAX_TRIES),
             # Enqueued on-demand by the NotificationListener when an in-app
-            # notification is created and the recipient wants it by email / push.
+            # notification is created and the recipient wants it by email,
+            # push or Telegram.
             send_notification_email_task,
             send_notification_push_task,
+            send_notification_telegram_task,
             # Enqueued only for bot handoffs, when the recipient opted into
             # the WhatsApp notice.
             send_notification_whatsapp_task,
@@ -723,6 +724,7 @@ class WorkerSettings:
         from arq.connections import RedisSettings
         from arq.cron import cron
 
+        from app.domains.notifications.telegram import connect_telegram_task
         from app.workers.contact_avatars import refresh_stale_avatars_task
         from app.workers.data_export import JOB_TIMEOUT_SECONDS as EXPORT_TIMEOUT
         from app.workers.data_export import export_account_task
@@ -852,6 +854,8 @@ class WorkerSettings:
             cron(guardian_report_task, hour={11}, minute={7}, timeout=300),
             # The owner's questions to the Guardian on Telegram, every 15 s.
             cron(guardian_telegram_task, second={0, 15, 30, 45}, timeout=120),
+            # Who is connecting their Telegram for the notices, every 15 s.
+            cron(connect_telegram_task, second={5, 20, 35, 50}, timeout=120),
             # Instagram Login tokens last 60 days; renew the ones close to expiring.
             cron(refresh_instagram_tokens_task, hour={6}, minute={23}, timeout=300),
             # The Agent's Gmail connections (F24), once a day, early UTC: who

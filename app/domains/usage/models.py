@@ -111,8 +111,9 @@ class WhatsappCostDay(SQLModel, table=True):
 
 class UsageLimit(TimestampMixin, table=True):
     """A monthly spend cap an administrator set for one kind of usage.
-    Reaching it stops what costs (WhatsApp templates, AI calls) until the
-    month ends or the cap goes up; admins are told at 80 % and 100 %."""
+    Reaching it stops what costs (WhatsApp templates and charged replies, AI
+    calls) until the month ends or the cap goes up; admins are told at 80 %
+    and 100 %."""
 
     __tablename__ = "usage_limits"
     __table_args__ = (UniqueConstraint("account_id", "kind", name="uniq_usage_limits_kind"),)

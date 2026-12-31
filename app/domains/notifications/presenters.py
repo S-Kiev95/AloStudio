@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.config import get_settings
 from app.domains.conversations.models import (
     Conversation,
     conversation_priority_to_str,
@@ -114,6 +115,8 @@ def present_notification_settings(s: NotificationSetting) -> dict[str, Any]:
     The Rails frontend reads ``selected_email_flags`` /
     ``selected_push_flags`` as arrays of type-name strings.
     """
+    # Without the installation's bot, the dashboard doesn't offer Telegram.
+    bot = bool(get_settings().notices_telegram_bot_token)
     return {
         "id": s.id,
         "account_id": s.account_id,
@@ -122,6 +125,9 @@ def present_notification_settings(s: NotificationSetting) -> dict[str, Any]:
         "selected_push_flags": list(s.push_subscriptions or []),
         "selected_whatsapp_flags": list(s.whatsapp_subscriptions or []),
         "whatsapp_number": s.whatsapp_number,
+        "selected_telegram_flags": list(s.telegram_subscriptions or []),
+        "telegram_available": bot,
+        "telegram_connected": bot and bool(s.telegram_chat_id),
     }
 
 

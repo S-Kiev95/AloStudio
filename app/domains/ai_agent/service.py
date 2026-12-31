@@ -75,6 +75,7 @@ from app.domains.conversations.models import (
 from app.domains.inboxes.models import CHANNEL_TYPE_WEB_WIDGET
 from app.domains.instagram import typing as instagram_typing
 from app.domains.usage.ai import ai_usage
+from app.domains.usage.limits import whatsapp_stopped
 from app.domains.usage.models import UsageRecord
 
 log = logging.getLogger(__name__)
@@ -397,6 +398,10 @@ async def answer(session: AsyncSession, *, conversation_id: int, message_id: int
             count=LOOP_ANSWERS,
             minutes=int(LOOP_WINDOW.total_seconds() // 60),
         )
+        return await _finish_failed(session, conversation, reply, note=note)
+    if await whatsapp_stopped(session, conversation):
+        # Its answer wouldn't go out: no model call, and the team hears why.
+        note = t(DEFAULT_LOCALE, "ai_agent.note.whatsapp_cap")
         return await _finish_failed(session, conversation, reply, note=note)
     # What the tools write is undone if the answer doesn't go out (the
     # model fails, or the run went stale): no booking the customer never

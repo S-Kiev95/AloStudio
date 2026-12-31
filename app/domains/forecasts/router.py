@@ -6,7 +6,8 @@ include forecasts; the panel then shows only the past.
 
 ``forecasts`` are the account's own (its conversations), by metric;
 ``channels`` each social network channel's, by channel id and figure
-(``reach``, ``views``, ``accounts_engaged``, ``follows``); ``spend``, for
+(``reach``, ``views``, ``accounts_engaged``, ``follows``), none for a
+network whose rules don't allow it (``figures_apart``); ``spend``, for
 administrators only (like the Costs page), where the month's WhatsApp and
 AI spend is heading against its cap.
 

@@ -755,7 +755,7 @@ async def test_one_refused_mail_takes_no_other_with_it(db_session, poll, monkeyp
     async def _mail(notification_id: int) -> None:
         mailed.append(notification_id)
 
-    monkeypatch.setattr("app.domains.notifications.listener.enqueue_notification_email", _mail)
+    monkeypatch.setattr("app.domains.notifications.mailer.enqueue_notification_email", _mail)
     for n, words in enumerate(("Antes", "No entra", "Luego")):
         await _arrives(f"Subject: {words}", f"Message-ID: <{n}@external.example.com>", body=words)
 
@@ -899,7 +899,7 @@ async def test_an_automatic_reply_brings_no_mail_of_ours(db_session, poll, monke
     async def _queue(notification_id: int) -> None:
         notices.append(notification_id)
 
-    monkeypatch.setattr("app.domains.notifications.listener.enqueue_notification_email", _queue)
+    monkeypatch.setattr("app.domains.notifications.mailer.enqueue_notification_email", _queue)
 
     async def _round() -> tuple[int, int]:
         """How many notices the mail brought, and how many go out by mail."""

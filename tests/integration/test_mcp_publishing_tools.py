@@ -13,6 +13,7 @@ import pytest
 from fastmcp import Client
 from sqlalchemy import NullPool, delete
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
@@ -21,6 +22,9 @@ from app.domains.accounts.models import Account
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.media_library.models import MediaAsset
+from app.domains.notifications.mailer import build_notification_email
+from app.domains.notifications.models import Notification
+from app.domains.notifications.push import _push_payload
 from app.domains.publishing import service as svc
 from app.domains.publishing.adapters.youtube import YouTubeAdapter
 from app.domains.publishing.models import (
@@ -290,6 +294,15 @@ async def test_mcp_a_youtube_video_waits_for_a_person(mcp_session):
             mcp_session, account_id=owner.account.id, publication_id=created["id"]
         )
 
+    async def _notices() -> list[Notification]:
+        return list(
+            (
+                await mcp_session.exec(
+                    select(Notification).where(Notification.account_id == owner.account.id)
+                )
+            ).all()
+        )
+
     async with Client(build_server()) as client:
         # Without a date it would go out in minutes; and it holds the whole post.
         created = _body(
@@ -301,6 +314,22 @@ async def test_mcp_a_youtube_video_waits_for_a_person(mcp_session):
         assert created["state"] == "draft"
         assert "una persona apruebe" in created["note"]
         assert created["targets"][1]["settings"]["title"] == "El taller"
+        # The administrator hears about it, with a link that opens the post.
+        (notice,) = await _notices()
+        assert (notice.user_id, notice.meta) == (owner.user.id, {"title": "El taller"})
+        opens = f"/accounts/{owner.account.id}/publications?publication={created['id']}"
+        mail = build_notification_email(
+            notification=notice, user=owner.user, conversation=None
+        )
+        assert "El taller" in mail["Subject"]
+        assert opens in mail.get_body(("plain",)).get_content()
+        push = json.loads(_push_payload(notification=notice, conversation=None))
+        assert push["body"] == "El taller" and push["url"].endswith(opens)
+        # Changed before anybody approved it: it was already waiting.
+        await client.call_tool(
+            "update_publication", {"publication_id": created["id"], "content": "Corregido"}
+        )
+        assert len(await _notices()) == 1
 
         # An administrator approves it in the panel; then the assistant edits it.
         approve = {"draft": False, "scheduled_for": datetime.now(UTC) + timedelta(days=1)}
@@ -320,6 +349,7 @@ async def test_mcp_a_youtube_video_waits_for_a_person(mcp_session):
                 )
             )
             assert edited["state"] == "draft", change
+        assert len(await _notices()) == 1 + 3
 
         # What failed on YouTube isn't sent again either.
         publication = await _reload()

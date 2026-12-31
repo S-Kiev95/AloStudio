@@ -163,18 +163,14 @@ def exports(monkeypatch, store) -> Any:
     async def no_queue(export_id: int) -> None:
         return None
 
-    async def mail(notification_id: int) -> None:
-        sent.append(("mail", notification_id))
-
-    async def push(notification_id: int) -> None:
-        sent.append(("push", notification_id))
+    async def announce(notification_id: int) -> None:
+        sent.append(notification_id)
 
     monkeypatch.setattr(svc, "_store", fake_store)
     monkeypatch.setattr("app.core.storage.object_url", lambda key: f"http://minio.test/{key}")
     monkeypatch.setattr("app.domains.media_library.service.delete_object", fake_delete)
     monkeypatch.setattr("app.workers.data_export.enqueue_export", no_queue)
-    monkeypatch.setattr("app.domains.notifications.mailer.enqueue_notification_email", mail)
-    monkeypatch.setattr("app.domains.notifications.push.enqueue_notification_push", push)
+    monkeypatch.setattr("app.domains.notifications.service.enqueue_notification", announce)
     monkeypatch.setattr(get_settings(), "allow_private_outbound_urls", True)
 
     def serve(request: httpx.Request) -> httpx.Response:
@@ -308,7 +304,7 @@ async def test_an_administrator_exports_the_account(client, db_session, world, e
     ).all()
     assert (note.user_id, note.primary_actor_type, note.primary_actor_id) == (owner.user.id, "DataExport", asked["id"])
     assert note.meta == {"title": shown["filename"], "status": STATUS_READY}
-    assert exports["sent"] == [("mail", note.id), ("push", note.id)]
+    assert exports["sent"] == [note.id]
 
     r = await client.get(f"{base}/{asked['id']}/download", headers=admin_h)
     assert r.status_code == 200, r.text

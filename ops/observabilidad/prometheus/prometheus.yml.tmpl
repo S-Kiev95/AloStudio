@@ -32,6 +32,8 @@ scrape_configs:
         labels: { parte: panel }
       - targets: ["${ALOSTUDIO_PUBLIC_URL}/login"]
         labels: { parte: publico }
+      - targets: ["${OTRO_ALOSTUDIO_URL}/login"]
+        labels: { parte: otro servidor }
     relabel_configs:
       - source_labels: [__address__]
         target_label: __param_target

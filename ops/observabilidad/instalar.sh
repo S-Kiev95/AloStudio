@@ -27,7 +27,9 @@ set -a
 set +a
 
 mkdir -p generado
-envsubst '${SERVIDOR} ${ALOSTUDIO_PUBLIC_URL}' < prometheus/prometheus.yml.tmpl > generado/prometheus.yml
+# Sin OTRO_ALOSTUDIO_URL queda ["/login"]: esas dos líneas se sacan.
+envsubst '${SERVIDOR} ${ALOSTUDIO_PUBLIC_URL} ${OTRO_ALOSTUDIO_URL}' < prometheus/prometheus.yml.tmpl |
+  sed '/\["\/login"\]/,+1d' > generado/prometheus.yml
 
 # Telegram solo si están las dos variables.
 if [ -n "${TELEGRAM_BOT_TOKEN:-}" ] && [ -n "${TELEGRAM_CHAT_ID:-}" ]; then
@@ -51,6 +53,8 @@ SQL
 echo "Usuario monitor de Postgres: listo."
 
 docker compose up -d --remove-orphans
+# Los dos leen su configuración al arrancar, y un archivo cambiado no los reinicia.
+docker compose restart prometheus grafana
 
 # GlitchTip: administrador, organización y proyecto; la DSN queda en .env.
 echo -n "Esperando a GlitchTip"

@@ -371,18 +371,16 @@ async def register(
 
 
 # ---------------------------------------------------------------------------
-# Telling the team (after the commit: the mail and the push read the row)
+# Telling the team (after the commit: what goes out reads the row)
 # ---------------------------------------------------------------------------
 async def _announce(items: list[dict[str, Any]]) -> None:
     from app.core.realtime import get_broadcaster
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
+    from app.domains.notifications.service import enqueue_notification
 
     for item in items:
         try:
             for notification_id in item.get("notifications", []):
-                await enqueue_notification_email(notification_id)
-                await enqueue_notification_push(notification_id)
+                await enqueue_notification(notification_id)
             live = item.get("live") or []
             if live:
                 broadcaster = await get_broadcaster()
