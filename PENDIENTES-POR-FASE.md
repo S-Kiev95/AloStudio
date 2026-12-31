@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-30.
+Última actualización: 2026-12-31.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -281,7 +281,7 @@ anota en esta sección y lo decide el dueño.
 | F1 Respaldos | — | Hecha en CTC |
 | F2 Multitenant | A | En `develop` (2026-11-25): registro, planes y cobro con Polar sandbox, créditos de IA, Embedded Signup con coexistencia por QR. Pago rechazado probado y pantalla de bloqueo arreglada (2026-12-04). Coexistencia probada con el número del dueño en staging (bandeja 14, desde el 2026-11-25; revisado el 2026-12-05): historial y contactos al 100 %, 314 mensajes entrantes y 247 respuestas desde el celular en 11 días, y la IA responde desde ese número. Respuesta de una persona desde el panel probada el 2026-12-05 (#464, mensaje entregado, sin error). Desde el 2026-12-06 lo que se manda desde el celular (fotos, videos, documentos, contactos, reacciones, ediciones y borrados) se ve en la conversación (`99e0cb1`). **Landing, `/precios` y script de Polar producción (2026-12-13, hecho por Neon, revisado por A, en develop `c034b93d` y staging):** landing pública en `/`, página `/precios` que lee `GET /api/v1/billing/plans/public` (catálogo único en `app/domains/billing/catalog.py`, coincide con los productos de Polar sandbox), y `ops/polar/sync_polar_products.py` (idempotente, `--dry-run`) con la guía `docs/neon-landing/POLAR-PRODUCCION.md`. Falta (dueño): correr el script en Polar producción con su token, cargar `POLAR_*` en Ajustes → Instalación y configurar el webhook. La página muestra el correo del operador (`OPERATOR`) como contacto: cambiarlo por el de empresa cuando exista. **Landing mejorada con los logos 3D (2026-12-13, A, en develop `0484cdd5` y staging desde el 2026-12-14; respaldo `~/backups/alostudio-antes-landing-3d-20261214-0149.dump`):** el inicio es una sala a todo el ancho donde los logos 3D de los canales (los mismos `FloatingLogos` del login) rebotan contra el título, los botones, la vista previa del panel y la franja de datos (`data-bounce`); las funciones pasaron de 6 tarjetas iguales a filas con un índice fijo que enciende el módulo que se está leyendo, igual que el menú del panel (`components/public/feature-index.tsx`); «Cómo funciona» es una línea con 4 paradas, el FAQ un solo bloque, los títulos de sección ya no brillan (solo el h1 y el cierre) y la frase en inglés para los verificadores pasó a la sección de datos. El índice usa el estilo del submenú de Ajustes (vidrio enfocado y texto encendido, sin brillo). `/precios` quedó igual: sin etiquetas chicas sobre los títulos y con los títulos de sección apagados. El encabezado público muestra el menú desde 1024 px, sus botones no se parten y entra en celulares de 320 px (debajo de 360 px muestra solo el ícono). `FloatingLogos` (también login y pantallas vacías): no carga con Save-Data, deja de dibujar fuera de pantalla, sella los costados más angostos que un logo, recoloca un logo que el layout dejó encimado o sacó del área, y un logo que no tiene lugar (con 10 px de aire) espera fuera de escena en vez de temblar en una franja angosta; vuelve cuando hay lugar. El disco de respaldo del agujero negro del login (sin WebGL o con Save-Data) ahora sí se anima. |
 | F3 Redes que faltan | B | YouTube en develop (2026-11-21): subir videos con el cliente de Google de Calendar. API y URL de retorno de staging ya activadas en el proyecto «AloStudio» de Google Cloud y probado con el canal del dueño (2026-11-26, publicar y comentarios). Falta la verificación de Google y la auditoría de la API para subir videos públicos, y, si CTC lo quiere, lo mismo en su proyecto `ctcsalto`. TikTok: el agente A hace el alta (dueño, 2026-12-11). Cuenta de TikTok for Business nueva con el correo de empresa ezequiel@sidera.com (casilla en Hostinger) y paso 1 del registro de desarrollador hecho (política antidiscriminación y términos de desarrollador aceptados); el paso 2 queda en espera: TikTok espera el sitio web de la empresa, y se retoma después de fin de año (dueño, 2026-12-21; página provisoria en sidera.com, anotada a futuro en F3 de `PLAN.fases-futuras.md`) |
-| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Rutas y páginas legales verificadas el 2026-12-13 en `https://alostudio.sideradev.com` (nginx del VPS de staging): `/mcp` da 401 con `WWW-Authenticate` que apunta a `/.well-known/oauth-protected-resource/mcp`, la metadata RFC 8414 y 9728 responde con ese dominio, el registro dinámico creó un cliente («Prueba F4 (Claude, borrar)», con la vuelta de claude.ai) y `/oauth/authorize` abre; `/privacidad` y `/terminos` ya tienen las secciones de asistentes externos, MCP y OAuth (10/12). En `vmi3426238.tail34088e.ts.net` falta `/oauth/register`, pero los clientes usan el dominio de la metadata. Conectado de verdad el 2026-12-13 desde Claude (conector personalizado «Sideradev MCP» con `https://alostudio.sideradev.com/mcp`, autorizado por el dueño en Demo Co con permiso de escritura): `whoami`, `list_surveys`, `get_survey_stats` y `search_alostudio_help` respondieron con los datos reales. Detalle: la guía de ayuda no tiene una sección de encuestas y formularios (solo encuentra la pantalla Encuestas). Falta enviar a directorios (**más adelante**, dueño 2026-12-01) |
+| F4 Herramientas MCP | A / Carbon | Base hecha en `develop` (2026-11-11). **«Traé tu agente» Etapas 1 y 2 en `develop` y staging desde el 2026-11-29 (Carbon + revisión):** OAuth RFC 7591 + CIMD + puertos locales, ayuda en MCP, seguridad/scopes/auditoría/rate limit, Cobranzas/Empresas/Etapas/Origen/notas de cierre/`media_id`, modo borrador, rol visible «Operador» en 7 idiomas y paquete `docs/conector/`. Rutas y páginas legales verificadas el 2026-12-13 en `https://alostudio.sideradev.com` (nginx del VPS de staging): `/mcp` da 401 con `WWW-Authenticate` que apunta a `/.well-known/oauth-protected-resource/mcp`, la metadata RFC 8414 y 9728 responde con ese dominio, el registro dinámico creó un cliente («Prueba F4 (Claude, borrar)», con la vuelta de claude.ai) y `/oauth/authorize` abre; `/privacidad` y `/terminos` ya tienen las secciones de asistentes externos, MCP y OAuth (10/12). En `vmi3426238.tail34088e.ts.net` falta `/oauth/register`, pero los clientes usan el dominio de la metadata. Conectado de verdad el 2026-12-13 desde Claude (conector personalizado «Sideradev MCP» con `https://alostudio.sideradev.com/mcp`, autorizado por el dueño en Demo Co con permiso de escritura): `whoami`, `list_surveys`, `get_survey_stats` y `search_alostudio_help` respondieron con los datos reales. Detalle: la guía de ayuda no tiene una sección de encuestas y formularios (solo encuentra la pantalla Encuestas). **Desde el 2026-12-31, en `develop` y staging:** lo repetido no se hace dos veces, webhooks completos y `llms.txt` (en la sección F4). Falta enviar a directorios (**más adelante**, dueño 2026-12-01) |
 | F5 WhatsApp (plantillas, envíos, número, perfil, QR, catálogo) | A | En CTC (2026-11-14, con el catálogo; falta conectar el catálogo de CTC en Meta: **por ahora no**, dueño 2026-12-01). Mensajes programados en una conversación en develop y staging (2026-12-07, merge `d120a82`): probados con un chat real el 2026-12-13 (bandeja 1 de staging, celular del dueño): el worker lo mandó al minuto programado y llegó al celular. Plantillas con imagen, video o documento en el encabezado en develop y staging (2026-12-08, merge `c8bbf0d`): falta probarlas con Meta real. Aviso de calidad del número y ritmo de los envíos masivos según el límite diario en develop y staging (2026-12-08, merge `f7ae07a`, migración `8c5228f8a7a4`): la lectura del número ya se probó con Meta real; falta un envío que llene el límite. «Bloqueado» más claro, sin errores de llamadas y con los envíos masivos en pausa mientras dure, en develop y staging (2026-12-09, merge `a6cc28d`): falta ver la pausa con un envío real |
 | F6 Gastos por uso | A | En CTC (2026-11-15, pasó con el resto de develop): WhatsApp (costo de Meta) e IA |
 | F7 Llamadas y voz | B | En CTC (2026-11-15): recibir llamadas (probado con Meta real), grabación y transcripción que habilita el operador, y llamar desde AloStudio con permiso del cliente (probado con Meta real en staging el 2026-11-16). Llamadas simultáneas (suenan solo los libres; la perdida avisa al cliente y queda para devolver) en develop y en staging (2026-11-16). **IA de voz en CTC (la pidió el director, 2026-12-20):** instalada con la IA apagada. Para que entren las llamadas falta, en Meta, pasar «Llamadas con clientes» del enrutamiento a CTC Salto y sumar `calls` al webhook de la app, y la clave de Gemini, con facturación: la cuenta de Google de CTC no tiene nivel gratuito (paso 5 del agente de voz) |
@@ -1221,6 +1221,42 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
     filtrado por bandeja `user_scoped` del Agente A junto a `app/mcp/scopes.py`.
     **Hecho el 2026-11-30:** una sola cabeza y `user_scoped` junto a los
     alcances de Carbon.
+
+### Mejoras para agentes externos (agente A, 2026-12-31)
+
+Pedido del dueño: que un agente conectado no repita operaciones si entra en
+un bucle, que se entere sin preguntar a cada rato y que encuentre un
+`llms.txt`. En `develop` y staging desde el 2026-12-31 (`0d4a930d` a
+`faf1d227`); CTC no lo tiene.
+
+- **Lo repetido no se hace dos veces:** la misma llamada del conector que
+  crea, envía, publica o responde, con los mismos datos y el mismo token, se
+  hace una sola vez; repetida dentro de los 10 minutos devuelve la primera
+  respuesta con `repeated_call` (`app/core/throttle.py`, `is_adding_tool` en
+  `app/mcp/scopes.py`). Si falló, se puede pedir de nuevo enseguida. No lo
+  frena un agente que cambia el texto en cada vuelta (ahí queda el tope de 15
+  cambios por minuto), y un mensaje que el canal aceptó y rechazó después
+  cuenta como hecho. El Agente del panel no pasa por acá: confirma una persona.
+- **Webhooks:** avisan también cuando un mensaje se entregó, se leyó o falló
+  (`message_updated`) y cuando termina una campaña (`campaign_completed`). El
+  de una bandeja recibe lo de esa bandeja, más contactos, citas y
+  publicaciones. Si un envío falla cinco veces en media hora, se avisa a los
+  administradores, como mucho una vez por día (`webhook_failed` = 18,
+  migración `d7f0a3b5c8e1`). Salieron de la lista cinco eventos que nunca se
+  mandaban; nadie los usaba. Los agrega un administrador en Ajustes →
+  Webhooks: `create_webhook` pide un token de administración, porque un
+  webhook copia todos los mensajes a otra dirección.
+- **Página pública:** `/llms.txt`, `/sitemap.xml` y `robots.txt` que señala el
+  mapa. `0d4a930d` no va a CTC, que no tiene landing.
+- **Probado en staging el mismo día:** con el conector real, la misma empresa
+  pedida dos veces quedó una; cada webhook recibió solo lo de su bandeja; un
+  «leído» que llegó dos veces avisó una; una campaña sin destinatarios avisó
+  al terminar; y un webhook que falló los cinco intentos con dos eventos dejó
+  un solo aviso, en la campanita y por correo.
+- **Falta:** ver un «entregado» real de WhatsApp (los números de staging están
+  frenados por el medio de pago). Y ni los webhooks ni `list_messages` traen lo
+  que dice una nota de voz o una imagen: solo lo encuentra `search_messages`.
+- **Un CLI, por ahora no:** el conector ya hace lo mismo y sin instalar nada.
 
 ### «Pasar a la AI todo» (agente A, 2026-12-20)
 
@@ -2175,8 +2211,9 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
   `attachments.meta.transcribed_text` (lo muestra el panel debajo del audio)
   y a `messages.transcript` (migración `d6e8f0a2b4c6`, con sus dos índices),
   que leen el buscador (marca «Nota de voz») y los vectores de significado.
-  Avisa al panel con `message.updated`; webhooks, automatizaciones y bots no
-  reciben ese evento. Operación y medición: `docs/operacion/transcripcion.md`.
+  Avisa al panel con `message.updated` y, desde el 2026-12-31, a los webhooks
+  (`message_updated`, sin el texto); automatizaciones y bots no lo reciben.
+  Operación y medición: `docs/operacion/transcripcion.md`.
   **Para CTC:** migración, `uv sync --no-dev --inexact --group
   transcription`, la unidad y `TRANSCRIPTION_THREADS=2` o 3 (4 núcleos).
 - **Audios: faster-whisper medido en staging el 2026-11-29** (pedido del
