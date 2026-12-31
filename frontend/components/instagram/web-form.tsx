@@ -4,6 +4,7 @@ import { CheckCircle2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useT } from "@/lib/i18n/provider";
 
 export type PublicQuestion = {
@@ -34,28 +35,26 @@ const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "/api/backend";
  *  questions send the options' positions, like WhatsApp does. */
 export function WebForm({ token, form }: { token: string; form: PublicForm }) {
   const t = useT();
-  const [answers, setAnswers] = useState<Record<string, string | number | number[]>>({});
+  const hydrated = useHydrated();
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
 
-  function set(key: string, value: string | number | number[]) {
-    setAnswers((a) => ({ ...a, [key]: value }));
-  }
-
-  function toggle(key: string, index: number) {
-    const now = Array.isArray(answers[key]) ? (answers[key] as number[]) : [];
-    set(key, now.includes(index) ? now.filter((i) => i !== index) : [...now, index]);
-  }
-
-  async function submit(e: FormEvent) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    // Read from the fields: on a slow phone, some of it was written before
+    // the page was ready.
+    const fields = new FormData(e.currentTarget);
+    const answers: Record<string, string | number | number[]> = {};
+    for (const { key, type } of form.questions) {
+      const given = fields.getAll(`q-${key}`).map(String);
+      if (!given[0]) continue;
+      if (type === "multi") answers[key] = given.map(Number);
+      else answers[key] = type === "choice" ? Number(given[0]) : given[0];
+    }
     const missing = form.questions.find(
-      (q) =>
-        q.type === "multi" &&
-        q.required &&
-        !(Array.isArray(answers[q.key]) && (answers[q.key] as number[]).length),
+      (q) => q.type === "multi" && q.required && !(q.key in answers),
     );
     if (missing) {
       setError(t("instagram.webForm.missing", { label: missing.label }));
@@ -93,6 +92,7 @@ export function WebForm({ token, form }: { token: string; form: PublicForm }) {
 
   return (
     <form
+      method="post"
       onSubmit={(e) => void submit(e)}
       aria-label={form.title}
       className="space-y-5 rounded-lg border border-glass bg-surface-2 p-5"
@@ -121,13 +121,8 @@ export function WebForm({ token, form }: { token: string; form: PublicForm }) {
                   <input
                     type={q.type === "choice" ? "radio" : "checkbox"}
                     name={id}
+                    value={i}
                     required={q.type === "choice" && q.required}
-                    checked={
-                      q.type === "choice"
-                        ? answers[q.key] === i
-                        : Array.isArray(answers[q.key]) && (answers[q.key] as number[]).includes(i)
-                    }
-                    onChange={() => (q.type === "choice" ? set(q.key, i) : toggle(q.key, i))}
                   />
                   {option}
                 </label>
@@ -137,8 +132,9 @@ export function WebForm({ token, form }: { token: string; form: PublicForm }) {
         }
         const common = {
           id,
+          name: id,
           required: q.required,
-          value: String(answers[q.key] ?? ""),
+          maxLength: 1000,
           className:
             "w-full rounded-control border border-glass bg-field px-3 py-2 text-sm text-fg outline-none focus:border-neon",
         };
@@ -149,14 +145,9 @@ export function WebForm({ token, form }: { token: string; form: PublicForm }) {
             </label>
             {help}
             {q.type === "long_text" ? (
-              <textarea {...common} rows={4} maxLength={1000} onChange={(e) => set(q.key, e.target.value)} />
+              <textarea {...common} rows={4} />
             ) : (
-              <input
-                {...common}
-                type={INPUT_TYPE[q.type] ?? "text"}
-                maxLength={1000}
-                onChange={(e) => set(q.key, e.target.value)}
-              />
+              <input {...common} type={INPUT_TYPE[q.type] ?? "text"} />
             )}
           </div>
         );
@@ -167,7 +158,7 @@ export function WebForm({ token, form }: { token: string; form: PublicForm }) {
           {error}
         </p>
       ) : null}
-      <Button type="submit" loading={sending} className="w-full">
+      <Button type="submit" disabled={!hydrated} loading={sending} className="w-full">
         {t("instagram.webForm.send")}
       </Button>
     </form>
