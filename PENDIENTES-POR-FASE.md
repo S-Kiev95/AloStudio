@@ -4452,6 +4452,13 @@ por la API (`/api/v1/accounts/{id}/flows`), solo los administradores.
     idéntico a lo de la versión anterior.
     **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
     llamada de WhatsApp que la IA pase a una persona.
+- **Los formularios de entrada esperan a que la página esté lista (en develop y
+  staging desde el 2026-12-30, merge `6ed998da`).** Iniciar sesión, registro,
+  olvidé mi contraseña, contraseña nueva y el formulario público `/f/<token>`
+  prenden su botón recién cuando la página terminó de cargar, y lo escrito antes
+  no se pierde. Un formulario nuevo que salga ya dibujado del servidor lleva las
+  dos cosas: el botón con `useHydrated` (`frontend/lib/hooks/use-hydrated.ts`) y
+  `method="post"`. Prueba: `frontend/app/forms-before-ready.test.tsx`.
 - **La barra de secciones de la landing (en develop y staging desde el
   2026-12-29, merge `f4be6eed`):** era lo único con forma de cápsula al lado de
   botones de 10 px, que es la medida de la guía (`docs/design-neon/DESIGN.md`)
