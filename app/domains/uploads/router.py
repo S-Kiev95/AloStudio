@@ -12,13 +12,19 @@ public widget surface can reuse it verbatim.
 from __future__ import annotations
 
 import asyncio
+import mimetypes
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+import httpx
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
+from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core.db import get_session
 from app.core.deps import AccountContext, account_context
 from app.core.errors import ChatwootHTTPException
+from app.core.storage import serve_file, signed_read_url, stored_key
 from app.domains.uploads.audio import FORMATS, MAX_BYTES, VoiceNoteError, to_voice_note
 from app.domains.uploads.email_assets_router import email_asset_url
 from app.domains.uploads.images import (
@@ -75,6 +81,34 @@ async def upload_blob(
         content_type=file.content_type,
         data=file,
     )
+
+
+@router.get("/blob")
+async def read_blob(
+    url: str,
+    request: Request,
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """The file uploaded as ``url`` (its ``file_url``), for a page that shows
+    it outside a message: the browser may not reach the object store."""
+    assert ctx.account.id is not None
+    not_found = ChatwootHTTPException(
+        status_code=404, detail={"error": "Resource could not be found"}
+    )
+    if stored_key(url) is None:
+        raise not_found
+    try:
+        response = await serve_file(
+            signed_read_url(url, account_id=ctx.account.id),
+            part=request.headers.get("range"),
+            content_type=mimetypes.guess_type(url)[0],
+        )
+    except httpx.HTTPError as exc:
+        raise not_found from exc
+    # The connection goes back to the pool: the file can take minutes.
+    await session.commit()
+    return response
 
 
 @router.post("/voice_note")

@@ -19,6 +19,7 @@ export const core = {
     crm: "CRM",
     instagram: "Instagram",
     whatsapp: "WhatsApp",
+    flows: "Flujos",
     helpCenter: "Centro de ayuda",
     campaigns: "Campañas",
     reports: "Reportes",

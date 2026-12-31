@@ -66,6 +66,7 @@ describe("Every section lights its menu item", () => {
     ["polls", "campaigns"],
     ["forms", "campaigns"],
     ["raffles", "campaigns"],
+    ["flows/3", "flows"],
   ])("%s", (path, key) => {
     expect(activeNavItemKey(`/accounts/1/${path}`, "1")).toBe(key);
   });
@@ -84,6 +85,7 @@ describe("Navigation and CRM tabs", () => {
       "CRM",
       "Instagram",
       "WhatsApp",
+      "Flujos",
       "Centro de ayuda",
       "Campañas",
       "Reportes",
@@ -92,7 +94,7 @@ describe("Navigation and CRM tabs", () => {
     ]);
   });
 
-  it("muestra Gastos con ícono de moneda solo a administradores y activa /costs", () => {
+  it("muestra Gastos (con ícono de moneda) y Flujos solo a administradores, y activa /costs", () => {
     expect(activeNavItemKey("/accounts/1/costs", "1")).toBe("costs");
 
     mockPathname = "/accounts/1/costs";
@@ -106,6 +108,7 @@ describe("Navigation and CRM tabs", () => {
     expect(costsLink).toHaveAttribute("href", "/accounts/1/costs");
     expect(costsLink).toHaveAttribute("aria-current", "page");
     expect(costsLink.querySelector("svg[data-icon-name='coin']")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Flujos" })).toHaveAttribute("href", "/accounts/1/flows");
     unmount();
 
     render(
@@ -114,6 +117,7 @@ describe("Navigation and CRM tabs", () => {
       </DashboardShell>,
     );
     expect(screen.queryByRole("link", { name: "Gastos" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Flujos" })).toBeNull();
   });
 
   it("renders Agente link and activates it on /agent and /agent/[threadId]", () => {

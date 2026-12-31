@@ -210,6 +210,60 @@ async def test_what_isnt_sent_stays(panel, shop):
     assert (await panel.ask("GET", f"/{flow['id']}"))["name"] == "Otro"
 
 
+async def test_the_list_says_what_starts_each_one_for_customers(panel, shop):
+    flow = await panel.draw(_draft())
+    assert flow["start"]["words"] == ["precio"]
+    await panel.publish(flow)
+    await panel.ask("PATCH", f"/{flow['id']}", draft=_draft(words=["curso"]))
+    (listed,) = (await panel.ask("GET"))["payload"]
+    assert (listed["start"]["on"], listed["start"]["words"]) == (g.ON_KEYWORD, ["precio"])
+    await panel.publish(flow)
+    (listed,) = (await panel.ask("GET"))["payload"]
+    assert listed["start"]["words"] == ["curso"]
+
+
+async def test_two_people_drawing_the_same_one(panel, shop):
+    flow = await panel.draw(_draft())
+    mine = await panel.ask("PATCH", f"/{flow['id']}", draft=_menu("Excel"), tag=flow["tag"])
+    assert mine["tag"] != flow["tag"]
+    refused = await panel.ask(
+        "PATCH", f"/{flow['id']}", 409, name="Otro", draft=_menu("Word"), tag=flow["tag"]
+    )
+    assert refused["code"] == "changed_elsewhere"
+    now = await panel.ask("GET", f"/{flow['id']}")
+    assert (now["name"], now["draft"], now["tag"]) == ("Precios", mine["draft"], mine["tag"])
+    # The same again, from who didn't get the first answer, isn't another's.
+    again = await panel.ask("PATCH", f"/{flow['id']}", draft=_menu("Excel"), tag=flow["tag"])
+    assert (again["draft"], again["tag"]) == (mine["draft"], mine["tag"])
+
+    # Who saw the last one goes on, and so does who doesn't say (an API).
+    # Publishing it, or another name, isn't another draft.
+    renamed = await panel.ask("PATCH", f"/{flow['id']}", name="Otro")
+    published = await panel.publish(flow)
+    assert renamed["tag"] == published["tag"] == mine["tag"]
+    after = await panel.ask("PATCH", f"/{flow['id']}", draft=_menu("Word"), tag=mine["tag"])
+    assert after["draft"]["nodes"][1]["data"]["buttons"][0]["title"] == "Word"
+    last = await panel.ask("PATCH", f"/{flow['id']}", draft=_draft())
+
+    # Nobody publishes a draft they haven't seen.
+    refused = await panel.ask("POST", f"/{flow['id']}/publish", 409, tag=after["tag"])
+    assert refused["code"] == "changed_elsewhere"
+    now = await panel.ask("GET", f"/{flow['id']}")
+    assert (now["version"], now["changed"]) == (published["version"], True)
+    now = await panel.ask("POST", f"/{flow['id']}/publish", tag=last["tag"])
+    assert (now["version"], now["changed"]) == (published["version"] + 1, False)
+
+
+async def test_how_much_its_network_takes(panel, insta_panel):
+    flow = await panel.draw(_draft())
+    assert (flow["network"], flow["limits"]["option_title"]) == (g.WHATSAPP, 24)
+    flow = await insta_panel.draw(_draft())
+    assert (flow["network"], flow["limits"]["option_title"]) == (g.INSTAGRAM, 20)
+    flow = await panel.ask("POST", name="Sin canal")
+    assert flow["network"] is None
+    assert flow["limits"] == {"notice_room": g.NOTICE_ROOM, "wait": g.WAIT_MAX}
+
+
 # ---------------------------------------------------------------------------
 # What it doesn't take
 # ---------------------------------------------------------------------------

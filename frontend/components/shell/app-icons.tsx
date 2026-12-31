@@ -410,6 +410,17 @@ export const MessagesIcon: AppIconComponent = (props) => (
   </AppSvg>
 );
 
+/** Blocks joined by a line: the flows. */
+export const FlowIcon: AppIconComponent = (props) => (
+  <AppSvg name="flow" {...props}>
+    <g fill="currentColor" fillOpacity={0.2}>
+      <rect x="3.5" y="4" width="8" height="6" rx="1.8" />
+      <rect x="12.5" y="14" width="8" height="6" rx="1.8" />
+    </g>
+    <path d="M7.5 10v4.5A2.5 2.5 0 0 0 10 17h2.5" />
+  </AppSvg>
+);
+
 /** Instagram's own logo, in the text color so the sidebar's neon applies, and
  *  a little smaller: it fills its whole box, unlike the rest of the set. */
 export const InstagramNavIcon: AppIconComponent = ({

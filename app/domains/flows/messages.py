@@ -37,7 +37,7 @@ def attributes(node: dict[str, Any], network: str, *, step_id: int, locale: str)
 def _carrying(items: list[dict[str, str]], step_id: int) -> list[dict[str, str]]:
     return [
         {"title": i["title"], "url": i["url"]}
-        if i.get("url")
+        if "url" in i
         else {"title": i["title"], "payload": g.payload(step_id, i["id"])}
         for i in items
     ]
@@ -73,7 +73,7 @@ def for_comment(text: str, attrs: dict[str, Any]) -> dict[str, Any]:
 def without_buttons(node: dict[str, Any], text: str, locale: str) -> str:
     """The same message when Instagram refuses its buttons: the links in the
     text, and the words to answer with."""
-    links = [f"{b['title']}: {b['url']}" for b in node["data"]["buttons"] if b.get("url")]
+    links = [f"{b['title']}: {b['url']}" for b in node["data"]["buttons"] if "url" in b]
     words = " / ".join(f"«{a['title']}»" for a in g.answers(node))
     answer = [t(locale, "flows.answer_with", words=words)] if words else []
     return "\n\n".join([text, *links, *answer])

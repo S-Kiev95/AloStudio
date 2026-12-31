@@ -45,6 +45,12 @@ export async function uploadAttachment(
   return { external_url: data.file_url, file_type: mimeToFileType(file.type) };
 }
 
+/** Where the browser sees a file of {@link uploadAttachment}: the address it
+ *  was kept under is only for our servers. */
+export function uploadedFileUrl(accountId: string, url: string): string {
+  return `${API_BASE}/api/v1/accounts/${accountId}/uploads/blob?url=${encodeURIComponent(url)}`;
+}
+
 /** WhatsApp shows a voice note only from Ogg; M4A plays everywhere else. */
 export type VoiceNoteExtension = "ogg" | "m4a";
 

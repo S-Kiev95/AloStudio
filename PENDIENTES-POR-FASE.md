@@ -298,7 +298,7 @@ anota en esta sección y lo decide el dueño.
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
 | F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores también está en develop y staging, desde el 2026-12-27 (merge `70fa8a26`). Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
-| F25 Flujos | B | **Etapa 1, el motor, en develop y staging desde el 2026-12-29.** Automatizaciones de varios pasos para WhatsApp e Instagram; todavía no tienen pantalla. Detalle en la sección F25 y en `PLAN.flujos.md` |
+| F25 Flujos | B | **El motor, en develop y staging desde el 2026-12-29; la pantalla para armarlos, hecha el 2026-12-30** (rama `feat/flujos-pantalla`). Automatizaciones de varios pasos para WhatsApp e Instagram. Faltan la vista previa del celular, las plantillas y probarlos en Instagram. Detalle en la sección F25 y en `PLAN.flujos.md` |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -2282,9 +2282,11 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
     a uno, se le piden diez juntos y a los últimos no les alcanzaban los 15 s de
     espera (visto en staging con nueve). Ahora espera 120. CTC todavía tiene lo
     de antes: conviene llevárselo antes de reindexar ahí.
-  - **Falta medir el modelo local**, con el que leen CTC y las cuentas de staging
-    que se pasaron en noviembre: sigue con un solo vector por artículo y puede
-    fallar en los largos.
+  - **El modelo local falla en los artículos largos** (medido en staging el
+    2026-12-30, con 18 artículos de prueba ya borrados y 32 preguntas). Si el dato
+    está adentro de un artículo largo, acierta 7 de 16 y OpenAI las 16; en los
+    temas cortos, los dos 13 de 16. Sigue con un solo vector por artículo. Con él
+    leen CTC y las cuentas de staging que se pasaron en noviembre.
   - **La IA de clientes (2026-12-30, en develop y staging)** lee enteros los
     artículos que encuentra y los busca con el modelo de cada cuenta. Si juntos
     pasan las 12.000 letras, los cortos van enteros y los largos se reparten el
@@ -4231,8 +4233,8 @@ etapas y lo que se decidió están en `PLAN.flujos.md`.
 **Etapa 1, el motor: en develop y staging desde el 2026-12-29** (merge `70333554`,
 migración `a4c7e0b2d5f8`, respaldo previo
 `~/backups/alostudio-antes-flujos-20261229-1747.dump`), y en main desde el
-2026-12-30. No está en CTC. No tiene pantalla: un flujo se crea por la API
-(`/api/v1/accounts/{id}/flows`, solo administradores).
+2026-12-30. No está en CTC. Un flujo se arma en el panel (etapa 2, más abajo) o
+por la API (`/api/v1/accounts/{id}/flows`), solo los administradores.
 
 - **Qué hace:** un mensaje con una palabra, el primero de alguien, cualquiera, o
   un comentario de Instagram arranca un flujo. El flujo manda mensajes con
@@ -4267,27 +4269,76 @@ migración `a4c7e0b2d5f8`, respaldo previo
   escribió «flujo» a TestWhatsapp desde su celular y tocó los tres botones en
   cinco segundos. Anduvieron el saludo, la lista y la nota interna. «Una espera»
   quedó sin respuesta, porque el toque siguiente le borró el lugar.
-  **Corregido** (migración `b5d8f1c3e6a9`): cada botón tocado tiene su respuesta,
-  en orden, y una espera no se pierde si tocan otro. En una simulación con toques
-  al azar, el motor viejo perdió 38 mensajes en 81 toques y el nuevo ninguno en
-  329, tampoco con el servidor cortándose en el medio (39 veces). Detalle en
-  `PLAN.flujos.md`, etapa 1.
+  **Corregido,** en develop y staging desde el 2026-12-30 (merge `fff3b6ee`,
+  migración `b5d8f1c3e6a9`, respaldo previo
+  `~/backups/alostudio-antes-toques-20261230-1637.dump`): cada botón tocado tiene
+  su respuesta, en orden, y una espera no se pierde si tocan otro. En una
+  simulación con toques al azar, el motor viejo perdió 38 mensajes en 81 toques y
+  el nuevo ninguno en 329, tampoco con el servidor cortándose en el medio (39
+  veces). Detalle en `PLAN.flujos.md`, etapa 1. En main sigue el motor viejo.
+- **Segunda prueba (staging, 2026-12-30), con la corrección:** salió todo. El
+  saludo, la lista, la etiqueta, la nota interna y la espera, cuyo mensaje llegó al
+  minuto y 14 segundos. Cada toque tuvo su respuesta en 1 a 2 segundos.
+
+**Etapa 2, la pantalla, primera parte: hecha el 2026-12-30** (rama
+`feat/flujos-pantalla`, sin migración). El panel suma una librería, React Flow
+(`@xyflow/react`, licencia MIT).
+
+- **Dónde está:** Menú → Flujos, solo para administradores, en los 7 idiomas.
+- **La lista** muestra el canal de cada flujo, qué lo arranca, cuántas veces
+  arrancó, en cuántas tocaron algo y si tiene cambios sin publicar. Ahí mismo se
+  enciende, se pausa, se duplica o se borra.
+- **El editor** es un lienzo con los bloques y sus líneas, y al costado el
+  formulario del bloque elegido. Se guarda solo; a los clientes les llega recién
+  al publicar. Si falta corregir algo lo dice y lleva hasta el bloque. Tiene
+  deshacer, rehacer y «Ordenar», y se puede usar con el teclado.
+- **Si dos personas cambian el mismo flujo,** la segunda ve un aviso y no pisa lo
+  de la primera. Tampoco se publica un borrador que cambió otra persona sin
+  haberlo visto.
+- **En el celular** se lee de corrido y se puede publicar o pausar. Para
+  cambiarlo hace falta una pantalla de 768 px de ancho.
+- **Si el mensaje de un flujo no sale** (Meta lo rechaza, o lo frena el tope
+  mensual de WhatsApp), contesta la IA. Antes el cliente quedaba sin respuesta. Si
+  fue por el tope, la conversación pasa al equipo con el motivo.
+- **En la API de los flujos:** cada uno trae cuánto entra en su red y la marca
+  (`tag`) de su borrador. Guardar o publicar con una marca vieja da 409; sin
+  marca, todo sigue como antes.
+- **Ruta nueva,** `GET /api/v1/accounts/{id}/uploads/blob?url=`: muestra un
+  archivo subido fuera de un mensaje, a cualquiera de la cuenta. El navegador no
+  llega al depósito de archivos.
+- **En código compartido:** `uploads/router.py`, `lib/api/uploads.ts`, el menú
+  (`components/shell/`) y el formulario de sorteos, que ahora comparte con los
+  flujos la grilla de publicaciones (`components/instagram/post-grid.tsx`).
+- **Probado en local**, con lo que entró a develop hasta el 2026-12-30 incluido:
+  las 3.768 pruebas del servidor y las 1.277 del panel.
+  A mano, en la versión compilada, un flujo de diez bloques armado desde cero y
+  publicado; en claro y oscuro, de 390 a 1440 px de ancho, sin conexión, y con dos
+  personas a la vez.
 
 **Falta:**
 
-- **Terminar esa prueba en staging,** con la corrección puesta: la espera de un
-  minuto, la etiqueta y el horario. «Prueba de flujos» sigue activo en
-  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba
-  ahí, porque esa bandeja no tiene un agente encendido. Después, en una cuenta de
-  Instagram de prueba.
+- **Probar la pantalla en staging:** armar un flujo ahí, publicarlo y escribirle a
+  TestWhatsapp desde un celular.
+
+- **Lo que esa prueba no tocó:** la pregunta por el horario, y dos botones en
+  menos de dos segundos, que es donde fallaba (en la segunda hubo más de diez
+  entre uno y otro). Las dos cosas andan en local, repitiendo la primera prueba con
+  el mismo flujo y los mismos tiempos. «Prueba de flujos» sigue activo en
+  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba ahí,
+  porque esa bandeja no tiene un agente encendido.
+- **Un flujo en una cuenta de Instagram de prueba.**
 - **Etapa 0, la prueba con Meta** (con el OK del dueño y dos cuentas de Instagram
   suyas): si el primer privado a un comentario acepta botones, y si alcanza con
   que toquen uno para saber si te siguen. Mientras tanto, si Instagram rechaza
   los botones sale el mismo mensaje con las opciones escritas.
-- **Etapa 2, la pantalla** para armarlos.
+- **Etapa 2, segunda parte:** la vista previa del celular, las cinco plantillas,
+  cuántos mensajes manda cada camino, y la ayuda.
 
 ## Pendientes sueltos (no son de una fase)
 
+- **La Ayuda en modo Free invita a cambiar a Fast aunque no queden créditos**
+  (visto el 2026-12-28): solo mira si la cuenta permite Fast
+  (`agent.free.fast_hint`, en `app/domains/agent/service.py`).
 - **Avisos de licencia (`NOTICE`):** en develop y staging desde el 2026-12-29,
   con los de Chatwoot, Krayin y fewchat, de donde se portó código. En main desde
   el 2026-12-30; a CTC llega con la próxima actualización.

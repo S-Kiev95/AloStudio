@@ -21,6 +21,7 @@ export const core: Strings<typeof es> = {
     crm: "CRM",
     instagram: "Instagram",
     whatsapp: "WhatsApp",
+    flows: "Abläufe",
     helpCenter: "Hilfecenter",
     campaigns: "Kampagnen",
     reports: "Berichte",

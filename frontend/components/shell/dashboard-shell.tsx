@@ -111,7 +111,7 @@ export function DashboardShell({
     currentAccount?.role === 1 || currentAccount?.role === "administrator";
   const hiddenNavKeys: string[] = [];
   if (!hasWhatsapp) hiddenNavKeys.push("whatsapp");
-  if (!isAdmin) hiddenNavKeys.push("costs");
+  if (!isAdmin) hiddenNavKeys.push("costs", "flows");
   const signTitle = customSign ?? t(resolveDefaultSign(pathname, accountId));
   const homeHref = navHref(accountId, "");
 

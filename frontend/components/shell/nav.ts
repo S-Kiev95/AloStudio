@@ -10,6 +10,7 @@ import {
   BookIcon,
   CalendarIcon,
   CoinIcon,
+  FlowIcon,
   HomeIcon,
   InboxIcon,
   InstagramNavIcon,
@@ -89,6 +90,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   { key: "instagram", color: "pink", label: "nav.instagram", icon: InstagramNavIcon, segment: "instagram" },
   { key: "whatsapp", color: "green", label: "nav.whatsapp", icon: WhatsappNavIcon, segment: "whatsapp" },
+  { key: "flows", color: "purple", label: "nav.flows", icon: FlowIcon, segment: "flows" },
   {
     key: "help-center", color: "teal",
     label: "nav.helpCenter",
@@ -123,6 +125,7 @@ export const NAV_GROUPS: NavGroup[] = [
       "crm",
       "instagram",
       "whatsapp",
+      "flows",
       "help-center",
       "campaigns",
       "reports",

@@ -1,18 +1,16 @@
 "use client";
 
-import { ImageIcon } from "lucide-react";
 import { useState } from "react";
 
+import { PostGrid } from "@/components/instagram/post-grid";
 import { Button } from "@/components/ui/button";
-import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useInboxes } from "@/lib/api/inboxes";
-import { useCreateRaffle, useRaffleMedia } from "@/lib/api/raffles";
+import { useCreateRaffle } from "@/lib/api/raffles";
 import { useT } from "@/lib/i18n/provider";
-import { cn } from "@/lib/utils";
 
 export const MAX_WINNERS = 10;
 
@@ -32,7 +30,6 @@ export function RaffleForm({
   const instagram = (inboxes.data ?? []).filter((i) => i.channel_type === "Channel::Instagram");
   const [pickedInbox, setPickedInbox] = useState<number | null>(null);
   const inboxId = pickedInbox ?? instagram[0]?.id ?? null;
-  const media = useRaffleMedia(accountId, inboxId);
   const create = useCreateRaffle(accountId);
 
   const [mediaId, setMediaId] = useState<string | null>(null);
@@ -111,41 +108,13 @@ export function RaffleForm({
 
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-medium text-fg">{t("raffles.post")}</legend>
-        {media.isError ? (
-          <ErrorState
-            bare
-            className="items-start"
-            message={(media.error as Error).message || t("raffles.postsFailed")}
-          />
-        ) : media.isSuccess && media.data.length === 0 ? (
-          <p className="text-sm text-fg-muted">{t("raffles.postsEmpty")}</p>
-        ) : !media.isSuccess ? (
-          <p className="text-sm text-fg-muted">{t("common.loading")}</p>
-        ) : (
-          <div className="grid max-h-72 grid-cols-3 gap-2 overflow-y-auto p-1 sm:grid-cols-5">
-            {media.data.map((post) => (
-              <button
-                key={post.id}
-                type="button"
-                aria-pressed={mediaId === post.id}
-                aria-label={post.caption?.slice(0, 80) || t("raffles.postNoText")}
-                title={post.caption ?? undefined}
-                onClick={() => setMediaId(post.id)}
-                className={cn(
-                  "relative flex aspect-square items-center justify-center overflow-hidden rounded-md border border-glass bg-field",
-                  mediaId === post.id && "ring-2 ring-primary",
-                )}
-              >
-                {post.image_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- Instagram's CDN, short-lived URLs
-                  <img src={post.image_url} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <ImageIcon className="h-6 w-6 text-fg-muted" aria-hidden />
-                )}
-              </button>
-            ))}
-          </div>
-        )}
+        <PostGrid
+          accountId={accountId}
+          inboxId={inboxId}
+          value={mediaId}
+          onChange={setMediaId}
+          className="sm:grid-cols-5"
+        />
       </fieldset>
 
       <div className="space-y-1.5">
