@@ -42,6 +42,7 @@ MESSAGES: dict[str, str] = {
     "notif.subject.conversation_creation": "새 대화 #{n}",
     "notif.subject.conversation_assignment": "대화 #{n}이(가) 배정되었습니다",
     "notif.subject.assigned_conversation_new_message": "대화 #{n}에 새 메시지",
+    "notif.subject.participating_conversation_new_message": "대화 #{n}에 새 메시지",
     "notif.subject.conversation_bot_handoff": "대화 #{n}에 사람의 응대가 필요합니다",
     "notif.subject.crm_activity_due": "\"{title}\" 작업의 기한이 되었습니다",
     "notif.subject.usage_limit": "지출 한도: {title}",
@@ -49,6 +50,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.conversation_creation": "내가 속한 받은편지함에 새 대화가 생성되었습니다.",
     "notif.lead.conversation_assignment": "대화가 배정되었습니다.",
     "notif.lead.assigned_conversation_new_message": "나에게 배정된 대화에 새 메시지가 도착했습니다.",
+    "notif.lead.participating_conversation_new_message": "참여 중인 대화에 새 메시지가 도착했습니다.",
     "notif.lead.conversation_bot_handoff": (
         "봇이 대화를 팀에 넘겼습니다. 누군가 답장해야 합니다."
     ),

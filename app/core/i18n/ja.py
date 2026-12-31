@@ -42,6 +42,7 @@ MESSAGES: dict[str, str] = {
     "notif.subject.conversation_creation": "新しい会話 #{n}",
     "notif.subject.conversation_assignment": "会話 #{n} が割り当てられました",
     "notif.subject.assigned_conversation_new_message": "会話 #{n} に新しいメッセージ",
+    "notif.subject.participating_conversation_new_message": "会話 #{n} に新しいメッセージ",
     "notif.subject.conversation_bot_handoff": "会話 #{n} に担当者の対応が必要です",
     "notif.subject.crm_activity_due": "タスク「{title}」の期限が来ました",
     "notif.subject.usage_limit": "支出上限: {title}",
@@ -51,6 +52,7 @@ MESSAGES: dict[str, str] = {
     "notif.lead.assigned_conversation_new_message": (
         "あなたに割り当てられた会話に新しいメッセージが届きました。"
     ),
+    "notif.lead.participating_conversation_new_message": "参加中の会話に新しいメッセージが届きました。",
     "notif.lead.conversation_bot_handoff": (
         "ボットが会話をチームに引き継ぎました。誰かが返信する必要があります。"
     ),

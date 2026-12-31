@@ -41,7 +41,7 @@ function show(telegram: { telegram_available: boolean; telegram_connected: boole
     account_id: 1,
     user_id: 7,
     selected_email_flags: [],
-    selected_push_flags: ["conversation_mention"],
+    selected_push_flags: ["participating_conversation_new_message"],
     selected_whatsapp_flags: [],
     whatsapp_number: null,
     selected_telegram_flags: [],
@@ -55,7 +55,8 @@ function show(telegram: { telegram_available: boolean; telegram_connected: boole
   );
 }
 
-const MENTION = "Telegram — Te mencionaron";
+const BY_EMAIL = "Email — Mensaje nuevo donde participás";
+const BY_TELEGRAM = "Telegram — Mensaje nuevo donde participás";
 
 describe("NotificationsSettingsView", () => {
   it("no ofrece Telegram si la instalación no tiene el bot", async () => {
@@ -66,31 +67,31 @@ describe("NotificationsSettingsView", () => {
 
   it("conecta Telegram con el enlace y no pierde lo que estaba sin guardar", async () => {
     show({ telegram_available: true, telegram_connected: false });
-    fireEvent.click(await screen.findByRole("checkbox", { name: "Email — Te mencionaron" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: BY_EMAIL }));
 
     fireEvent.click(screen.getByRole("button", { name: "Conectar Telegram" }));
     const link = await screen.findByRole("link", { name: "Abrir Telegram" });
     expect(link).toHaveAttribute("href", "https://t.me/avisos_bot?start=abc");
     expect(link).toHaveFocus();
-    expect(screen.queryByRole("checkbox", { name: MENTION })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: BY_TELEGRAM })).not.toBeInTheDocument();
 
     // They pressed «Iniciar» in Telegram: it shows here on its own.
     settings = {
       ...settings,
       telegram_connected: true,
-      selected_telegram_flags: ["conversation_mention"],
+      selected_telegram_flags: ["participating_conversation_new_message"],
     };
     expect(
-      await screen.findByRole("checkbox", { name: MENTION }, { timeout: 5_000 }),
+      await screen.findByRole("checkbox", { name: BY_TELEGRAM }, { timeout: 5_000 }),
     ).toBeChecked();
-    expect(screen.getByRole("checkbox", { name: "Email — Te mencionaron" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: BY_EMAIL })).toBeChecked();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: MENTION }));
+    fireEvent.click(screen.getByRole("checkbox", { name: BY_TELEGRAM }));
     fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() =>
       expect(saved).toEqual({
-        selected_email_flags: ["conversation_mention"],
-        selected_push_flags: ["conversation_mention"],
+        selected_email_flags: ["participating_conversation_new_message"],
+        selected_push_flags: ["participating_conversation_new_message"],
         selected_telegram_flags: [],
       }),
     );
@@ -98,6 +99,6 @@ describe("NotificationsSettingsView", () => {
     // Undone, the used link isn't offered again.
     fireEvent.click(screen.getByRole("button", { name: "Desconectar" }));
     await screen.findByRole("button", { name: "Conectar Telegram" });
-    expect(screen.queryByRole("checkbox", { name: MENTION })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: BY_TELEGRAM })).not.toBeInTheDocument();
   }, 10_000);
 });

@@ -94,6 +94,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   publication_approval: "notifications.types.publication_approval",
 };
 
+/** The ones to choose from: nothing sends mentions or SLA ones yet. */
 export const NOTIFICATION_TYPES: NotificationType[] = [
   "conversation_creation",
   "conversation_bot_handoff",
@@ -101,7 +102,6 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "publication_approval",
   "conversation_assignment",
   "assigned_conversation_new_message",
-  "conversation_mention",
   "participating_conversation_new_message",
   "crm_activity_due",
   "usage_limit",
