@@ -298,7 +298,7 @@ anota en esta sección y lo decide el dueño.
 | F22 Chat para la web del cliente | A | Idea del dueño (2026-12-16). Paso 1, chat de texto, y paso 2, verificar al visitante con un código: en develop y staging desde el 2026-12-17. Probados ahí el mismo día con una sesión del panel y la IA real. También en el motor de Safari. El correo con el código le llegó al dueño (2026-12-22). Paso 3, voz con Gemini (solo verificados, 3 minutos por día): en develop y staging desde el 2026-12-21, probada con llamadas reales. Después, demo en la landing. Detalle en la sección F22 |
 | F23 Vivos | — | A futuro (dueño, 2026-12-22): transmitir una vez a varias plataformas pide un servidor de video. Lo hecho para YouTube quedó en la rama `feat/vivos-youtube`, fuera de develop y staging. Detalle en `PLAN.fases-futuras.md` |
 | F24 Gmail por MCP (Pro y Max) | — | **En develop y staging, a prueba, desde el 2026-12-26** (merge `dc41a9e6`, migración `ce7aa026807c`, respaldo `~/backups/alostudio-antes-gmail-mcp-20261226-1515.dump`); no está en CTC ni en main. El Agente del panel busca y lee en el Gmail de la empresa y, si alguien lo confirma, manda, deja borradores y pone etiquetas. Para Pro y Max, y para todo el equipo (decisiones del dueño, 2026-12-26). **Probada con el Gmail del dueño el 2026-12-26:** encontró un correo de 2024 y mandó dos, cada uno después de confirmarlo. Los arreglos que salieron de esa prueba también están en develop y staging (merge `02ee4f52`). Sumarla a Pro también está en develop y staging (merge `1d01a553`), sin prender en el Polar de prueba. Abrirla a los operadores también está en develop y staging, desde el 2026-12-27 (merge `70fa8a26`). Venderla pide una verificación y una auditoría por año. Basic conecta Gmail por IMAP y SMTP, ya en develop y staging. Detalle en la sección F24 |
-| F25 Flujos | B | **El motor, en develop y staging desde el 2026-12-29; la pantalla para armarlos, hecha el 2026-12-30** (rama `feat/flujos-pantalla`). Automatizaciones de varios pasos para WhatsApp e Instagram. Faltan la vista previa del celular, las plantillas y probarlos en Instagram. Detalle en la sección F25 y en `PLAN.flujos.md` |
+| F25 Flujos | B | **El motor, en develop y staging desde el 2026-12-29; la pantalla para armarlos, desde el 2026-12-30.** Automatizaciones de varios pasos para WhatsApp e Instagram. Faltan la vista previa del celular, las plantillas y probarlos en Instagram. Detalle en la sección F25 y en `PLAN.flujos.md` |
 | F3 YouTube, dos cosas sueltas | A | Volver a conectar en staging el canal de YouTube, que venció (visto el 2026-12-22); y comprobar si los videos siguen quedando privados (YouTube dice que no desde el 2026-11-02) para corregir ese aviso del editor |
 
 ### Reglas para no pisarse
@@ -4297,9 +4297,10 @@ por la API (`/api/v1/accounts/{id}/flows`), solo los administradores.
   saludo, la lista, la etiqueta, la nota interna y la espera, cuyo mensaje llegó al
   minuto y 14 segundos. Cada toque tuvo su respuesta en 1 a 2 segundos.
 
-**Etapa 2, la pantalla, primera parte: hecha el 2026-12-30** (rama
-`feat/flujos-pantalla`, sin migración). El panel suma una librería, React Flow
-(`@xyflow/react`, licencia MIT).
+**Etapa 2, la pantalla, primera parte: en develop y staging desde el 2026-12-30**
+(merge `867d6aaf`, sin migración, respaldo previo
+`~/backups/alostudio-antes-pantalla-flujos-20261231-0307.dump`). No está en main
+ni en CTC. El panel suma una librería, React Flow (`@xyflow/react`, licencia MIT).
 
 - **Dónde está:** Menú → Flujos, solo para administradores, en los 7 idiomas.
 - **La lista** muestra el canal de cada flujo, qué lo arranca, cuántas veces
@@ -4331,18 +4332,21 @@ por la API (`/api/v1/accounts/{id}/flows`), solo los administradores.
   A mano, en la versión compilada, un flujo de diez bloques armado desde cero y
   publicado; en claro y oscuro, de 390 a 1440 px de ancho, sin conexión, y con dos
   personas a la vez.
+- **Probado en staging por el dueño (2026-12-30):** armó desde cero «Prueba 2», un
+  mensaje con tres botones y una respuesta para cada uno, lo publicó y le escribió
+  a TestWhatsapp desde su celular. Llegaron el mensaje con los botones y la
+  respuesta de los dos que tocó. El primero salió a los 5 segundos, y las
+  respuestas a los 2 y 3 segundos de cada toque.
 
 **Falta:**
 
-- **Probar la pantalla en staging:** armar un flujo ahí, publicarlo y escribirle a
-  TestWhatsapp desde un celular.
-
-- **Lo que esa prueba no tocó:** la pregunta por el horario, y dos botones en
-  menos de dos segundos, que es donde fallaba (en la segunda hubo más de diez
-  entre uno y otro). Las dos cosas andan en local, repitiendo la primera prueba con
-  el mismo flujo y los mismos tiempos. «Prueba de flujos» sigue activo en
-  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba ahí,
-  porque esa bandeja no tiene un agente encendido.
+- **Lo que las pruebas en staging no tocaron:** la pregunta por el horario, y dos
+  botones en menos de dos segundos, que es donde fallaba la primera (después
+  hubo siempre más de diez entre uno y otro). Las dos cosas andan en local,
+  repitiendo la primera prueba con el mismo flujo y los mismos tiempos. En
+  TestWhatsapp siguen activos «Prueba de flujos», que arranca con la palabra
+  «flujo», y «Prueba 2», con «prueba». El paso a la IA no se prueba ahí, porque
+  esa bandeja no tiene un agente encendido.
 - **Un flujo en una cuenta de Instagram de prueba.**
 - **Etapa 0, la prueba con Meta** (con el OK del dueño y dos cuentas de Instagram
   suyas): si el primer privado a un comentario acepta botones, y si alcanza con

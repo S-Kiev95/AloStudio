@@ -9,8 +9,9 @@ automatizaciones y la pantalla donde se arman.
 2026-12-29.** La primera prueba con WhatsApp de verdad encontró una falla, y con
 la corrección la segunda salió bien. Falta probarla en Instagram. Lo que quedó
 distinto del plan y lo que corrigió esa prueba está en la sección 8, al final de
-la etapa 1. **La pantalla para armarlos, primera parte de la etapa 2, está hecha**
-(rama `feat/flujos-pantalla`). La etapa 0 y las 3 a 5 no empezaron.
+la etapa 1. **La pantalla para armarlos, primera parte de la etapa 2, está en
+staging desde el 2026-12-30,** y el dueño armó y probó ahí un flujo desde cero.
+La etapa 0 y las 3 a 5 no empezaron.
 
 ## 1. En pocas palabras
 
