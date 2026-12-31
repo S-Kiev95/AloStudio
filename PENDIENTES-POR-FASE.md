@@ -106,6 +106,10 @@ el estado y lo que queda.
 > `~/backups/alostudio-antes-correo-20261229-2302.dump`; el panel anterior, en
 > `frontend/.next-prev`. Desde ahora, los avisos por correo de los mensajes que
 > entran a su casilla salen de verdad, según lo que cada persona tenga elegido.
+> **2026-12-31, a la medianoche (con el OK del dueño):** CTC corre `79dca326`
+> en `release/ctc-completo`: los formularios de entrada esperan a que la página
+> esté lista (el detalle, en «Pendientes sueltos»). Solo el panel, sin migración
+> ni reinicio del servidor; el anterior quedó en `frontend/.next-prev`.
 
 ## Reparto entre los dos agentes
 
@@ -4410,6 +4414,9 @@ ni en CTC. El panel suma una librería, React Flow (`@xyflow/react`, licencia MI
     archivo de 200 MB, que se guardó, se leyó entero y se borró.
   - **El panel se actualiza con `ops/frontend-deploy.sh`, también en CTC.** Guarda
     los archivos de la versión que estaba en uso, para quien lo tenga abierto.
+    En CTC, con `NODE_OPTIONS=--max-old-space-size=3072` adelante: Node toma
+    ahí un límite de 2 GB y la revisión de estilo lo usa casi todo. El 2026-12-29
+    la compilación se cortó por eso, sin tocar el panel que estaba en uso.
 - **Revisión de voz y publicaciones (2026-12-28; en develop, staging y CTC,
   merge `efb72599`, migración `d3f6b9a2c5e8`, que va antes de reiniciar).**
   Respaldo en staging
@@ -4458,12 +4465,21 @@ ni en CTC. El panel suma una librería, React Flow (`@xyflow/react`, licencia MI
     **Falta verlo con cuentas reales:** conectar una red de punta a punta, y una
     llamada de WhatsApp que la IA pase a una persona.
 - **Los formularios de entrada esperan a que la página esté lista (en develop y
-  staging desde el 2026-12-30, merge `6ed998da`).** Iniciar sesión, registro,
-  olvidé mi contraseña, contraseña nueva y el formulario público `/f/<token>`
-  prenden su botón recién cuando la página terminó de cargar, y lo escrito antes
-  no se pierde. Un formulario nuevo que salga ya dibujado del servidor lleva las
-  dos cosas: el botón con `useHydrated` (`frontend/lib/hooks/use-hydrated.ts`) y
-  `method="post"`. Prueba: `frontend/app/forms-before-ready.test.tsx`.
+  staging desde el 2026-12-30, merge `6ed998da`; en CTC desde el 2026-12-31,
+  `79dca326`).** En iniciar sesión, registro, olvidé mi contraseña, contraseña
+  nueva y el formulario público `/f/<token>`, apretar Enter con la página a
+  medio cargar mandaba el formulario por fuera de React, con lo escrito en la
+  dirección. Ahora el botón se prende recién cuando la página terminó de
+  cargar, y lo escrito antes no se pierde ni sale en la dirección.
+  - **Un formulario nuevo que salga ya dibujado del servidor lleva las dos
+    cosas:** el botón con `useHydrated` (`frontend/lib/hooks/use-hydrated.ts`) y
+    `method="post"`, sin `encType` (con `multipart/form-data` Next contesta 404).
+    Los de adentro del panel aparecen con React ya listo y no lo necesitan.
+  - **Comprobado** con el código de la página frenado, en Chromium y en el motor
+    de Safari, compilado y en los dos servidores (`/f/<token>` no se miró en CTC,
+    que no tiene formularios creados). En los registros de los dos servidores no
+    había ningún caso. Firefox no se probó.
+    Prueba: `frontend/app/forms-before-ready.test.tsx`.
 - **La barra de secciones de la landing (en develop y staging desde el
   2026-12-29, merge `f4be6eed`):** era lo único con forma de cápsula al lado de
   botones de 10 px, que es la medida de la guía (`docs/design-neon/DESIGN.md`)
