@@ -1227,7 +1227,7 @@ manual, Polar sandbox conectado). Detalle en `PLAN.multitenant.md`.
 Pedido del dueño: que un agente conectado no repita operaciones si entra en
 un bucle, que se entere sin preguntar a cada rato y que encuentre un
 `llms.txt`. En `develop` y staging desde el 2026-12-31 (`0d4a930d` a
-`faf1d227`); CTC no lo tiene.
+`faf1d227`, y `09c1da69`); CTC no lo tiene.
 
 - **Lo repetido no se hace dos veces:** la misma llamada del conector que
   crea, envía, publica o responde, con los mismos datos y el mismo token, se
@@ -1246,16 +1246,27 @@ un bucle, que se entere sin preguntar a cada rato y que encuentre un
   mandaban; nadie los usaba. Los agrega un administrador en Ajustes →
   Webhooks: `create_webhook` pide un token de administración, porque un
   webhook copia todos los mensajes a otra dirección.
+- **Archivos y lo que dicen los audios** (`09c1da69`): los mensajes de los
+  webhooks, de los bots y del conector traen `attachments`: tipo, nombre y un
+  enlace firmado que se abre sin sesión durante una hora
+  (`present_attachment_outside`, como el del chat de la web). Un audio llega
+  con `transcribed_text` vacío, y sus palabras van en el `message_updated` que
+  sale al transcribirlo, a los pocos minutos; los bots no reciben ese segundo
+  aviso. El texto leído en una imagen no viaja: lo encuentra
+  `search_messages`. El Agente del panel lee hasta 12.000 letras por consulta:
+  en un chat con muchos audios le entran menos mensajes por vez (en staging,
+  de 32 a 12 en el peor caso).
 - **Página pública:** `/llms.txt`, `/sitemap.xml` y `robots.txt` que señala el
   mapa. `0d4a930d` no va a CTC, que no tiene landing.
 - **Probado en staging el mismo día:** con el conector real, la misma empresa
   pedida dos veces quedó una; cada webhook recibió solo lo de su bandeja; un
   «leído» que llegó dos veces avisó una; una campaña sin destinatarios avisó
   al terminar; y un webhook que falló los cinco intentos con dos eventos dejó
-  un solo aviso, en la campanita y por correo.
+  un solo aviso, en la campanita y por correo. Una nota de voz inventada llegó
+  con su archivo y, a los dos minutos y medio, con la frase exacta; el enlace
+  abrió desde afuera, y alterado dio 404.
 - **Falta:** ver un «entregado» real de WhatsApp (los números de staging están
-  frenados por el medio de pago). Y ni los webhooks ni `list_messages` traen lo
-  que dice una nota de voz o una imagen: solo lo encuentra `search_messages`.
+  frenados por el medio de pago).
 - **Un CLI, por ahora no:** el conector ya hace lo mismo y sin instalar nada.
 
 ### «Pasar a la AI todo» (agente A, 2026-12-20)
@@ -2212,7 +2223,8 @@ bajo su barra (`a45ee8d`). Visto en staging con datos reales el 2026-12-10
   y a `messages.transcript` (migración `d6e8f0a2b4c6`, con sus dos índices),
   que leen el buscador (marca «Nota de voz») y los vectores de significado.
   Avisa al panel con `message.updated` y, desde el 2026-12-31, a los webhooks
-  (`message_updated`, sin el texto); automatizaciones y bots no lo reciben.
+  (`message_updated`, con el texto en `attachments`); automatizaciones y
+  bots no lo reciben.
   Operación y medición: `docs/operacion/transcripcion.md`.
   **Para CTC:** migración, `uv sync --no-dev --inexact --group
   transcription`, la unidad y `TRANSCRIPTION_THREADS=2` o 3 (4 núcleos).
