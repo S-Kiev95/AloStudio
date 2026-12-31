@@ -51,7 +51,7 @@ from app.core.security import NewPassword, verify_password
 from app.core.storage import presigned_put_url, serve_file
 from app.domains.uploads.images import ImageConversionError
 from app.domains.uploads.service import MAX_IMAGE_BYTES, check_upload_size
-from app.domains.users.avatar import avatar_key, avatar_link, store_avatar
+from app.domains.users.avatar import avatar_key, is_avatar_link, store_avatar
 from app.domains.users.models import AccessToken, AccountUser, User
 from app.domains.users.presenters import present_auth_response
 from app.domains.users.service import (
@@ -204,8 +204,8 @@ async def update_profile(
         user.job_title = attrs.job_title or None
     if attrs.message_signature is not None:
         user.message_signature = attrs.message_signature
-    # The link of the photo they have, sent back as it was given, is no change.
-    if attrs.avatar_url is not None and attrs.avatar_url != avatar_link(user):
+    # The link we gave for their photo, sent back, is no change.
+    if attrs.avatar_url is not None and not is_avatar_link(user, attrs.avatar_url):
         # Empty string clears the avatar (the presenter maps None → "").
         user.avatar_url = attrs.avatar_url or None
     if attrs.ui_settings is not None:
@@ -263,6 +263,7 @@ async def show_avatar(
             presigned_put_url(key, method="GET"),
             part=None,
             content_type=mimetypes.guess_type(key)[0],
+            only="image/",
         )
     except httpx.HTTPError as exc:
         raise not_found from exc

@@ -169,6 +169,11 @@ async def test_only_whoever_shares_an_account_sees_it(client, db_session, person
     store.mock(return_value=httpx.Response(404))
     assert (await client.get(photo, headers=ana.headers)).status_code == 404
 
+    # Nor a file that is not a picture.
+    stored = await _keep(db_session, ana, f"accounts/{ana.account_id}/uploads/1/planilla.csv")
+    respx.get(url__startswith=stored).mock(return_value=httpx.Response(200, content=b"x"))
+    assert (await client.get(photo, headers=ana.headers)).status_code == 404
+
 
 @respx.mock
 async def test_a_photo_saved_before_is_seen_in_every_account_of_the_person(
@@ -265,11 +270,13 @@ async def test_a_new_photo_has_a_new_link_and_the_same_link_changes_nothing(
         kept = await _keep(db_session, ana, f"users/{ana.user.id}/avatar/{n}.jpg")
         profile = (await client.get("/api/v1/profile", headers=ana.headers)).json()["data"]
         links.append(profile["avatar_url"])
-        # A client that saves the whole profile sends it back as it came.
-        await client.put(
-            "/api/v1/profile",
-            headers=ana.headers,
-            json={"profile": {"name": "Ana", "avatar_url": profile["avatar_url"]}},
-        )
-        assert ana.user.avatar_url == kept
+        # A client that saves the whole profile sends it back as it came, or
+        # as it was when it was read.
+        for link in links:
+            await client.put(
+                "/api/v1/profile",
+                headers=ana.headers,
+                json={"profile": {"name": "Ana", "avatar_url": link}},
+            )
+            assert ana.user.avatar_url == kept
     assert links[0] != links[1]

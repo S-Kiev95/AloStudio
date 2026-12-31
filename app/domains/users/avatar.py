@@ -25,12 +25,21 @@ from app.domains.users.models import AccountUser, User
 MAX_EDGE = 512
 
 
+def _route(user: User) -> str:
+    return f"/api/backend/api/v1/users/{user.id}/avatar"
+
+
 def avatar_link(user: User) -> str:
     """What a browser with a session opens; ``""`` without a photo."""
     url = user.avatar_url or ""
     if stored_key(url) is None:  # none, or one from elsewhere
         return url
-    return f"/api/backend/api/v1/users/{user.id}/avatar?v={url_version(url)}"
+    return f"{_route(user)}?v={url_version(url)}"
+
+
+def is_avatar_link(user: User, url: str) -> bool:
+    """Whether ``url`` is what :func:`avatar_link` gave, now or before."""
+    return url.partition("?")[0] == _route(user)
 
 
 async def _account_ids(session: AsyncSession, user_id: int | None) -> set[int | None]:
@@ -86,4 +95,4 @@ async def store_avatar(user: User, data: bytes) -> None:
     user.avatar_url = await store_file(key, jpeg, content_type="image/jpeg")
 
 
-__all__ = ["avatar_key", "avatar_link", "public_avatar_url", "store_avatar"]
+__all__ = ["avatar_key", "avatar_link", "is_avatar_link", "public_avatar_url", "store_avatar"]

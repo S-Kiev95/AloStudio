@@ -231,12 +231,14 @@ async def serve_file(
     content_type: str | None = None,
     filename: str | None = None,
     cache: str = "private, max-age=3600",
+    only: str = "",
 ) -> Response:
     """Hand out the file at ``url`` from our own origin, as it arrives.
 
     ``part`` is the request's ``Range``: a player asks for one to move along
-    an audio or a video, and Safari plays neither without it. Raises
-    ``httpx.HTTPError`` when the file can't be read.
+    an audio or a video, and Safari plays neither without it. ``only`` is how
+    its type has to begin (``image/``). Raises ``httpx.HTTPError`` when the
+    file can't be read or isn't of that type.
     """
     # Guarded: the URL can come from a widget visitor or an unverified
     # webhook, and whoever asks gets the body. As it is ("identity"), so its
@@ -265,6 +267,10 @@ async def serve_file(
             await client.aclose()
 
     content_type = content_type or resp.headers.get("content-type") or "application/octet-stream"
+    if not content_type.startswith(only):
+        await resp.aclose()
+        await client.aclose()
+        raise BlockedDestination(f"the file is not {only}*", request=resp.request)
     headers = serving_headers(content_type, filename=filename, cache=cache)
     if "content-encoding" not in resp.headers:
         for name in ("Accept-Ranges", "Content-Length", "Content-Range"):
