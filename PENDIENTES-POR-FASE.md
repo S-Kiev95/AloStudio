@@ -4332,18 +4332,21 @@ ni en CTC. El panel suma una librería, React Flow (`@xyflow/react`, licencia MI
   A mano, en la versión compilada, un flujo de diez bloques armado desde cero y
   publicado; en claro y oscuro, de 390 a 1440 px de ancho, sin conexión, y con dos
   personas a la vez.
+- **Probado en staging por el dueño (2026-12-30):** armó desde cero «Prueba 2», un
+  mensaje con tres botones y una respuesta para cada uno, lo publicó y le escribió
+  a TestWhatsapp desde su celular. Llegaron el mensaje con los botones y la
+  respuesta de los dos que tocó. El primero salió a los 5 segundos, y las
+  respuestas a los 2 y 3 segundos de cada toque.
 
 **Falta:**
 
-- **Probar la pantalla en staging:** armar un flujo ahí, publicarlo y escribirle a
-  TestWhatsapp desde un celular.
-
-- **Lo que esa prueba no tocó:** la pregunta por el horario, y dos botones en
-  menos de dos segundos, que es donde fallaba (en la segunda hubo más de diez
-  entre uno y otro). Las dos cosas andan en local, repitiendo la primera prueba con
-  el mismo flujo y los mismos tiempos. «Prueba de flujos» sigue activo en
-  TestWhatsapp y arranca con la palabra «flujo». El paso a la IA no se prueba ahí,
-  porque esa bandeja no tiene un agente encendido.
+- **Lo que las pruebas en staging no tocaron:** la pregunta por el horario, y dos
+  botones en menos de dos segundos, que es donde fallaba la primera (después
+  hubo siempre más de diez entre uno y otro). Las dos cosas andan en local,
+  repitiendo la primera prueba con el mismo flujo y los mismos tiempos. En
+  TestWhatsapp siguen activos «Prueba de flujos», que arranca con la palabra
+  «flujo», y «Prueba 2», con «prueba». El paso a la IA no se prueba ahí, porque
+  esa bandeja no tiene un agente encendido.
 - **Un flujo en una cuenta de Instagram de prueba.**
 - **Etapa 0, la prueba con Meta** (con el OK del dueño y dos cuentas de Instagram
   suyas): si el primer privado a un comentario acepta botones, y si alcanza con
