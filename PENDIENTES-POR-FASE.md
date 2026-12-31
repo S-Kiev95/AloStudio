@@ -4297,6 +4297,9 @@ por la API (`/api/v1/accounts/{id}/flows`), solo los administradores.
   haberlo visto.
 - **En el celular** se lee de corrido y se puede publicar o pausar. Para
   cambiarlo hace falta una pantalla de 768 px de ancho.
+- **Si el mensaje de un flujo no sale** (Meta lo rechaza, o lo frena el tope
+  mensual de WhatsApp), contesta la IA. Antes el cliente quedaba sin respuesta. Si
+  fue por el tope, la conversación pasa al equipo con el motivo.
 - **En la API de los flujos:** cada uno trae cuánto entra en su red y la marca
   (`tag`) de su borrador. Guardar o publicar con una marca vieja da 409; sin
   marca, todo sigue como antes.
@@ -4306,7 +4309,8 @@ por la API (`/api/v1/accounts/{id}/flows`), solo los administradores.
 - **En código compartido:** `uploads/router.py`, `lib/api/uploads.ts`, el menú
   (`components/shell/`) y el formulario de sorteos, que ahora comparte con los
   flujos la grilla de publicaciones (`components/instagram/post-grid.tsx`).
-- **Probado en local:** las 3.736 pruebas del servidor y las 1.272 del panel.
+- **Probado en local**, con lo que entró a develop hasta el 2026-12-30 incluido:
+  las 3.768 pruebas del servidor y las 1.277 del panel.
   A mano, en la versión compilada, un flujo de diez bloques armado desde cero y
   publicado; en claro y oscuro, de 390 a 1440 px de ancho, sin conexión, y con dos
   personas a la vez.
