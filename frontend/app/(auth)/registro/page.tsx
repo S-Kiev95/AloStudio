@@ -14,6 +14,7 @@ import { messageFromBody } from "@/lib/api/errors";
 import { usePublicInstallation } from "@/lib/api/installation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { signupError } from "@/lib/auth/signup-error";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useT } from "@/lib/i18n/provider";
 import { errorKey, type SignupInput, signupSchema } from "@/lib/auth/schemas";
 
@@ -21,6 +22,7 @@ export default function RegistroPage() {
   const t = useT();
   const router = useRouter();
   const installation = usePublicInstallation();
+  const hydrated = useHydrated();
   const [formError, setFormError] = useState<string | null>(null);
   const [signupClosed, setSignupClosed] = useState(false);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export default function RegistroPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {formError ? (
           <p
             role="alert"
@@ -277,7 +279,7 @@ export default function RegistroPage() {
           ) : null}
         </div>
 
-        <Button type="submit" className="w-full" loading={isSubmitting}>
+        <Button type="submit" className="w-full" disabled={!hydrated} loading={isSubmitting}>
           {t("auth.signup.submit")}
         </Button>
 

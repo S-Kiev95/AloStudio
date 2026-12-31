@@ -15,6 +15,7 @@ import { messageFromBody } from "@/lib/api/errors";
 import { usePublicInstallation } from "@/lib/api/installation";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { errorKey, type LoginInput, loginSchema } from "@/lib/auth/schemas";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useT } from "@/lib/i18n/provider";
 
 export default function LoginPage() {
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const installation = usePublicInstallation();
   const t = useT();
   const singularity = useAuthSingularity();
+  const hydrated = useHydrated();
   const [formError, setFormError] = useState<string | null>(null);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [entering, setEntering] = useState(false);
@@ -119,7 +121,7 @@ export default function LoginPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {formError ? (
           <p
             role="alert"
@@ -172,6 +174,7 @@ export default function LoginPage() {
           <Button
             type="submit"
             className="w-full"
+            disabled={!hydrated}
             loading={isSubmitting || entering}
           >
             {entering ? t("auth.login.entering") : t("auth.login.submit")}

@@ -10,11 +10,13 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { errorKey, type ResetInput, resetSchema } from "@/lib/auth/schemas";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useT } from "@/lib/i18n/provider";
 
 export function ResetForm({ token }: { token: string }) {
   const router = useRouter();
   const t = useT();
+  const hydrated = useHydrated();
   const [formError, setFormError] = useState<string | null>(null);
   const [linkExpired, setLinkExpired] = useState(false);
   const {
@@ -53,7 +55,7 @@ export function ResetForm({ token }: { token: string }) {
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+    <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
       {formError ? (
         <p
           role="alert"
@@ -102,7 +104,7 @@ export function ResetForm({ token }: { token: string }) {
           </p>
         ) : null}
       </div>
-      <Button type="submit" className="w-full" loading={isSubmitting}>
+      <Button type="submit" className="w-full" disabled={!hydrated} loading={isSubmitting}>
         {t("auth.reset.submit")}
       </Button>
     </form>
