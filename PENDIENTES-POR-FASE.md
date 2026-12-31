@@ -3161,9 +3161,10 @@ Detalle en `PLAN.i18n.md`.
   no se hizo (opcional en el plan, apagado por defecto).
 - Al borrar un contacto, su foto queda en MinIO (clave fija por contacto,
   pesa pocos KB). Borrarla junto con el contacto si llega a importar.
-- **Foto de cada persona y logo del centro de ayuda (2026-12-30, en develop;
-  falta desplegarlo en staging):** se subían bien y se veían rotos, porque el
-  panel mostraba la dirección interna de MinIO. Ahora la foto se sube por
+- **Foto de cada persona y logo del centro de ayuda (en develop y staging
+  desde el 2026-12-30, merge `a51357cf`, sin migración; no está en main ni en
+  CTC):** se subían bien y se veían rotos, porque el panel mostraba la
+  dirección interna de MinIO. Ahora la foto se sube por
   `POST /profile/avatar`, que la guarda chica y sin los datos del teléfono, y
   se ve por `GET /users/{id}/avatar`, solo para quien comparte una cuenta con
   esa persona. Se ve en el perfil, en el botón de arriba, en Operadores y en
