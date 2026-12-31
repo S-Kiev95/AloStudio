@@ -10,12 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { messageFromBody } from "@/lib/api/errors";
 import { errorKey, type ForgotInput, forgotSchema } from "@/lib/auth/schemas";
+import { useHydrated } from "@/lib/hooks/use-hydrated";
 import { useT } from "@/lib/i18n/provider";
 
 export default function ForgotPasswordPage() {
   const [sentTo, setSentTo] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const t = useT();
+  const hydrated = useHydrated();
   const {
     register,
     handleSubmit,
@@ -61,7 +63,7 @@ export default function ForgotPasswordPage() {
           </Link>
         </div>
       ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           {formError ? (
             <p
               role="alert"
@@ -88,7 +90,7 @@ export default function ForgotPasswordPage() {
               </p>
             ) : null}
           </div>
-          <Button type="submit" className="w-full" loading={isSubmitting}>
+          <Button type="submit" className="w-full" disabled={!hydrated} loading={isSubmitting}>
             {t("auth.forgot.submit")}
           </Button>
           <Link
