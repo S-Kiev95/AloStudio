@@ -492,6 +492,81 @@ async def test_limits_endpoint_and_template_stops_at_the_cap(client, db_session)
     assert "tope mensual" in msg.content_attributes["external_error"]
 
 
+async def test_only_the_replies_meta_charges_stop_at_the_cap(db_session):
+    from datetime import UTC, datetime, timedelta
+
+    from app.domains.conversations.models import MESSAGE_STATUS_FAILED
+    from app.domains.conversations.service import MessageBuilderParams, create_message
+    from app.domains.usage.limits import set_limit
+
+    owner, inbox, _, _ = await _seed(db_session, "-capreply")
+    await _spend_whatsapp(db_session, owner, inbox, "9.50")
+    await set_limit(db_session, owner.account.id, "whatsapp", 5)
+    contact = Contact(account_id=owner.account.id, name="Ana", phone_number="+59899555001")
+    db_session.add(contact)
+    await db_session.flush()
+    ci = await ContactInboxBuilder(
+        session=db_session, contact=contact, inbox=inbox, source_id="+59899555001"
+    ).perform()
+    conv = await create_conversation(db_session, contact_inbox=ci, params=ConversationBuilderParams())
+    now = datetime.now(UTC)
+
+    async def _reply(wamid: str) -> Message:
+        with respx.mock(assert_all_called=False) as mock:
+            mock.post(url__regex=r"https://graph\.facebook\.com/.*/messages").mock(
+                return_value=httpx.Response(200, json={"messages": [{"id": wamid}]})
+            )
+            return await create_message(
+                db_session,
+                conversation=conv,
+                params=MessageBuilderParams(content="Hola", message_type="outgoing"),
+                user_id=owner.user.id,
+            )
+
+    async def _priced(wamid: str, category: str, pricing_type: str, when: datetime) -> None:
+        db_session.add(
+            UsageRecord(
+                account_id=owner.account.id,
+                kind=KIND_WHATSAPP,
+                occurred_at=when,
+                inbox_id=inbox.id,
+                category=category,
+                pricing_type=pricing_type,
+                source_id=wamid,
+            )
+        )
+        await db_session.flush()
+
+    # One of the number's free replies of the month.
+    free = await _reply("wamid.free")
+    assert free.source_id == "wamid.free"
+    await _priced("wamid.free", "service", "free_customer_service", now - timedelta(seconds=3))
+    assert (await _reply("wamid.free2")).source_id == "wamid.free2"
+
+    # They ran out: Meta charges from here on.
+    await _priced("wamid.other", "service", "regular", now - timedelta(seconds=2))
+    stopped = await _reply("wamid.no")
+    assert (stopped.status, stopped.source_id) == (MESSAGE_STATUS_FAILED, None)
+    assert "tope mensual" in stopped.content_attributes["external_error"]
+
+    # Not with somebody who has just come from an ad, nor in the free
+    # days that reply opens.
+    conv.ad_source, conv.ad_captured_at = "ad", now
+    await db_session.flush()
+    assert (await _reply("wamid.ad")).source_id == "wamid.ad"
+    conv.ad_captured_at = now - timedelta(days=3)
+    await db_session.flush()
+    assert (await _reply("wamid.no2")).status == MESSAGE_STATUS_FAILED
+    await _priced("wamid.ad", "referral_conversion", "free_entry_point", now)
+    assert (await _reply("wamid.ad2")).source_id == "wamid.ad2"
+
+    # Without a cap everything goes out.
+    await _priced("wamid.ad2", "service", "regular", now + timedelta(seconds=1))
+    assert (await _reply("wamid.no3")).status == MESSAGE_STATUS_FAILED
+    await set_limit(db_session, owner.account.id, "whatsapp", None)
+    assert (await _reply("wamid.paid")).source_id == "wamid.paid"
+
+
 async def test_ai_stops_at_the_cap(db_session):
     from app.domains.usage.ai import record_ai_call
     from app.domains.usage.limits import set_limit

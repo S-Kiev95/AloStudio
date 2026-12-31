@@ -12,6 +12,9 @@ Route map:
   * ``DELETE /api/v1/accounts/{id}/notifications/{nid}``         — dismiss
   * ``GET    /api/v1/accounts/{id}/notification_settings``       — per-user
   * ``PATCH  /api/v1/accounts/{id}/notification_settings``
+  * ``POST   /api/v1/accounts/{id}/notification_settings/telegram`` — link to
+    connect their Telegram
+  * ``DELETE /api/v1/accounts/{id}/notification_settings/telegram``
 
 Auth: agent OR admin (any account member) — notifications are
 per-user. Chatwoot's controller has no role guard either.
@@ -21,6 +24,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
+import httpx
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import lazyload
 from sqlmodel import select
@@ -46,6 +50,7 @@ from app.domains.notifications.service import (
     mark_read,
     update_settings,
 )
+from app.domains.notifications.telegram import connect_url
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/notifications",
@@ -219,7 +224,41 @@ async def update_settings_endpoint(
         whatsapp=payload.selected_whatsapp_flags,
         whatsapp_number=payload.whatsapp_number or None,
         clear_whatsapp_number=payload.whatsapp_number == "",
+        telegram=payload.selected_telegram_flags,
     )
+    return present_notification_settings(settings)
+
+
+@settings_router.post("/telegram")
+async def connect_telegram(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, str]:
+    assert ctx.account.id is not None and ctx.user.id is not None
+    settings = await get_or_create_settings(
+        session, account_id=ctx.account.id, user_id=ctx.user.id
+    )
+    try:
+        return {"url": await connect_url(settings)}
+    except httpx.HTTPError as exc:
+        # No bot, one with a wrong key, or Telegram is down.
+        raise ChatwootHTTPException(
+            status_code=422,
+            detail={"message": "No se pudo hablar con el bot de avisos de Telegram."},
+        ) from exc
+
+
+@settings_router.delete("/telegram")
+async def disconnect_telegram(
+    ctx: Annotated[AccountContext, Depends(account_context)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    assert ctx.account.id is not None and ctx.user.id is not None
+    settings = await get_or_create_settings(
+        session, account_id=ctx.account.id, user_id=ctx.user.id
+    )
+    settings.telegram_chat_id = None
+    session.add(settings)
     return present_notification_settings(settings)
 
 

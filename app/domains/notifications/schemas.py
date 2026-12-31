@@ -20,6 +20,7 @@ class NotificationSettingsUpdate(BaseModel):
     selected_push_flags: list[str] | None = None
     selected_whatsapp_flags: list[str] | None = None
     whatsapp_number: str | None = None
+    selected_telegram_flags: list[str] | None = None
 
     @field_validator("whatsapp_number")
     @classmethod

@@ -15,3 +15,12 @@ from app.workers.scheduler import WorkerSettings
 def test_a_job_that_folds_bursts_can_run_again_right_after(name: str) -> None:
     jobs = {f.name: f for f in WorkerSettings._functions() if isinstance(f, Function)}
     assert jobs[name].keep_result_s == 0
+
+
+def test_what_runs_more_than_once_a_minute_has_no_fixed_id() -> None:
+    """ARQ holds a cron's id for a minute after each run: with a fixed one, the
+    runs in between would be skipped."""
+    WorkerSettings.configure()
+    often = [c for c in WorkerSettings.cron_jobs if isinstance(c.second, set)]
+    assert often
+    assert not [c.name for c in often if c.job_id]

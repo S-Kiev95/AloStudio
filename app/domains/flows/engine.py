@@ -743,10 +743,12 @@ async def _say(
     # It goes out now, once saved, and nothing else runs until it did.
     failed = await finish_sends(session)
     if failed:
-        # The message says why, in the conversation.
+        # The message says why, in the conversation. They got nothing, so
+        # what they wrote still needs an answer.
         now = await _hold(session, run_id)  # type: ignore[arg-type]
         if now is not None and now.status != ENDED:
-            await end(session, now, FAILED)
+            now.pending = [path, *now.pending]
+            return await _finish(session, now, FAILED)
     await session.commit()
     return None if failed else lease
 

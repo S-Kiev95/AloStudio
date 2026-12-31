@@ -584,6 +584,34 @@ async def publish_now_if_due(
     await session.refresh(publication)
 
 
+async def ask_for_approval(session: AsyncSession, publication: Publication) -> None:
+    """Tells the administrators that a post waits for one of them: what an
+    outside assistant prepares for a network closed to it
+    (``closed_to_outsiders``) stays a draft."""
+    from app.domains.notifications.listener import _account_admin_ids, _broadcast_created
+    from app.domains.notifications.models import NOTIFICATION_TYPE_PUBLICATION_APPROVAL
+    from app.domains.notifications.service import create_notification
+
+    assert publication.id is not None
+    targets = (await targets_by_publication(session, publication_ids=[publication.id]))[
+        publication.id
+    ]
+    titles = [t.settings["title"] for t in targets if (t.settings or {}).get("title")]
+    title = titles[0] if titles else publication.content or ""
+    for user_id in await _account_admin_ids(session, publication.account_id):
+        notification = await create_notification(
+            session,
+            account_id=publication.account_id,
+            user_id=user_id,
+            notification_type=NOTIFICATION_TYPE_PUBLICATION_APPROVAL,
+            primary_actor_type="Publication",
+            primary_actor_id=publication.id,
+            # On one line: it goes in the mail's subject.
+            meta={"title": " ".join(str(title).split())[:200]},
+        )
+        await _broadcast_created(session, notification)
+
+
 async def due_publication_ids(
     session: AsyncSession, *, now: datetime | None = None
 ) -> list[int]:
@@ -825,6 +853,7 @@ async def _dispatch_completed(session: AsyncSession, publication: Publication) -
 
 
 __all__ = [
+    "ask_for_approval",
     "create_publication",
     "delete_publication",
     "due_publication_ids",

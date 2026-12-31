@@ -62,9 +62,9 @@ export const usage: Strings<typeof es> = {
   limitSave: "Salvar",
   limitCancel: "Cancelar",
   limitOf: "{spent} de {limit} ({percent} %)",
-  limitReachedWhatsapp: "Limite atingido: não saem modelos nem envios em massa até o próximo mês ou até você aumentar o limite. As respostas dentro de 24 h continuam saindo.",
+  limitReachedWhatsapp: "Limite atingido: não saem modelos, envios em massa nem respostas cobradas até o próximo mês ou até você aumentar o limite. As respostas grátis continuam saindo.",
   limitReachedAi: "Limite atingido: o agente e as respostas automáticas ficam desligados até o próximo mês ou até você aumentar o limite.",
-  limitHintWhatsapp: "Na moeda da sua conta do WhatsApp. Ao atingir, param os modelos e os envios em massa; avisamos em 80 % e 100 %.",
+  limitHintWhatsapp: "Na moeda da sua conta do WhatsApp. Ao atingir, param os modelos, os envios em massa e as respostas cobradas (cada número tem 1.000 grátis por mês); avisamos em 80 % e 100 %.",
   limitHintAi: "Em dólares. Ao atingir, param as chamadas à IA; avisamos em 80 % e 100 %.",
   limitHintAiCredits: "Em créditos. Ao atingir, param as chamadas à IA; avisamos em 80 % e 100 %.",
   limitInvalid: "Digite um número maior ou igual a 0.",
@@ -97,7 +97,7 @@ export const usage: Strings<typeof es> = {
   pricingTypes: {
     REGULAR: "Cobradas",
     FREE_CUSTOMER_SERVICE: "Janela de 24 h (grátis)",
-    FREE_ENTRY_POINT: "Entrada grátis (72 h)",
+    FREE_ENTRY_POINT: "Entrada grátis (até 7 dias)",
   },
   categories: {
     MARKETING: "Marketing",

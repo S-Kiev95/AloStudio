@@ -25,6 +25,7 @@ from app.domains.conversations.models import (
     MESSAGE_TYPE_INCOMING,
     Message,
 )
+from app.domains.conversations.participants import add_participants
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
@@ -37,6 +38,7 @@ from app.domains.notifications.models import (
     NOTIFICATION_TYPE_ASSIGNED_CONVERSATION_NEW_MESSAGE,
     NOTIFICATION_TYPE_CONVERSATION_ASSIGNMENT,
     NOTIFICATION_TYPE_CONVERSATION_CREATION,
+    NOTIFICATION_TYPE_PARTICIPATING_CONVERSATION_NEW_MESSAGE,
     Notification,
 )
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
@@ -324,6 +326,57 @@ async def test_message_created_notifies_assignee_only_on_incoming(
     assert len(rows) == 1
     assert rows[0].secondary_actor_type == "Message"
     assert rows[0].secondary_actor_id == incoming.id
+
+
+async def test_message_created_notifies_who_participates_once(client, db_session):
+    owner, _ = await _seed_user(db_session, "-mp-o")
+    assignee, _ = await _seed_user(db_session, "-mp-a")
+    await _add_member(db_session, owner.account, assignee.user)
+    inbox = await _make_inbox_with_member(db_session, owner, assignee.user)
+    conv, contact = await _make_conversation(
+        db_session, owner, inbox, assignee_id=assignee.user.id
+    )
+    await add_participants(
+        db_session, conversation=conv, user_ids=[owner.user.id, assignee.user.id]
+    )
+
+    async def _who_hears() -> list[tuple[int, int]]:
+        incoming = Message(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            conversation_id=conv.id,
+            message_type=MESSAGE_TYPE_INCOMING,
+            content="hola",
+            sender_type="Contact",
+            sender_id=contact.id,
+        )
+        db_session.add(incoming)
+        await db_session.flush()
+        incoming.conversation = conv  # type: ignore[assignment]
+        await broadcast_event(db_session, ev.MESSAGE_CREATED, message=incoming)
+        rows = await db_session.exec(
+            select(Notification.user_id, Notification.notification_type)
+            .where(
+                Notification.secondary_actor_type == "Message",
+                Notification.secondary_actor_id == incoming.id,
+            )
+            .order_by(Notification.user_id)
+        )
+        return [tuple(row) for row in rows.all()]
+
+    assert await _who_hears() == [
+        (owner.user.id, NOTIFICATION_TYPE_PARTICIPATING_CONVERSATION_NEW_MESSAGE),
+        (assignee.user.id, NOTIFICATION_TYPE_ASSIGNED_CONVERSATION_NEW_MESSAGE),
+    ]
+
+    # Nobody has it assigned: the ones who participate hear of it all the same.
+    conv.assignee_id = None
+    db_session.add(conv)
+    await db_session.flush()
+    assert await _who_hears() == [
+        (owner.user.id, NOTIFICATION_TYPE_PARTICIPATING_CONVERSATION_NEW_MESSAGE),
+        (assignee.user.id, NOTIFICATION_TYPE_PARTICIPATING_CONVERSATION_NEW_MESSAGE),
+    ]
 
 
 # ---------------------------------------------------------------------------

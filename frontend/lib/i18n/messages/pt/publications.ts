@@ -35,6 +35,7 @@ export const publications: Strings<typeof es> = {
     from: "De",
     to: "Até",
     refreshNote: "Os números dos posts são atualizados a cada hora e os dos canais uma vez por dia (03:47 UTC).",
+    notInTotals: "Os totais não incluem {networks}: suas regras não permitem somar seus números aos de outras redes nem fazer previsões com eles. Eles estão abaixo, no canal.",
     loadFailed: "Não foi possível carregar as estatísticas.",
     byChannel: "Por canal",
     noChannelData: "Sem dados de canais no período selecionado.",

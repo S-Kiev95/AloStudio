@@ -5,7 +5,7 @@ Each one gets its own session: one that fails, or a conversation another
 process changed meanwhile, never touches the rest. Each is taken before it
 is sent, so overlapping runs never send one twice; the ones a stopped run
 left half way fail first. A WhatsApp text whose 24 h window closed does not
-go out; its author gets a notification at once, by mail and push too if
+go out; its author gets a notification at once, also outside the app if
 they chose so.
 """
 
@@ -27,15 +27,12 @@ JOB_TIMEOUT_SECONDS = svc.JOB_TIMEOUT_SECONDS
 
 
 async def _announce(notification_id: int | None) -> None:
-    """The failure's mail and push, right away: a run cut short by its
-    timeout doesn't lose the ones already failed."""
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
+    """The failure's notice, right away: a run cut short by its timeout
+    doesn't lose the ones already failed."""
+    from app.domains.notifications.service import enqueue_notification
 
-    if notification_id is None:
-        return
-    await enqueue_notification_email(notification_id)
-    await enqueue_notification_push(notification_id)
+    if notification_id is not None:
+        await enqueue_notification(notification_id)
 
 
 async def send_scheduled_messages_task(ctx: dict[str, Any]) -> dict[str, Any]:

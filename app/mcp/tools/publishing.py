@@ -209,6 +209,7 @@ def register(mcp: FastMCP) -> None:
             ctx.session, account_id=ctx.account.id, channel_ids=channel_ids
         )
         channels = await svc.channels_by_id(ctx.session, channel_ids=channel_ids)
+        waits = _needs_a_person(c.network for c in channels.values())
         per_channel = settings or {}
         try:
             publication = await svc.create_publication(
@@ -221,7 +222,7 @@ def register(mcp: FastMCP) -> None:
                     "scheduled_for": _parse_datetime(
                         scheduled_for, "scheduled_for"
                     ),
-                    "draft": _needs_a_person(c.network for c in channels.values()),
+                    "draft": waits,
                     "targets": [
                         {
                             "channel_id": channel_id,
@@ -233,6 +234,8 @@ def register(mcp: FastMCP) -> None:
             )
         except ChatwootHTTPException as exc:
             raise _as_value_error(exc) from exc
+        if waits:
+            await svc.ask_for_approval(ctx.session, publication)
         return await _present(publication)
 
     @mcp.tool(name="get_publishing_analytics")
@@ -330,11 +333,15 @@ def register(mcp: FastMCP) -> None:
             networks = [c.network for c in channels.values()]
         else:
             networks = [t.network for t in await _targets(publication_id)]
-        if _needs_a_person(networks):
+        waits = _needs_a_person(networks)
+        if waits:
             payload["draft"] = True
+        was_draft = publication.state == PUBLICATION_STATE_DRAFT
         updated = await svc.update_publication(
             ctx.session, publication=publication, payload=payload
         )
+        if waits and not was_draft:
+            await svc.ask_for_approval(ctx.session, updated)
         await svc.publish_now_if_due(ctx.session, updated)
         return await _present(updated)
 

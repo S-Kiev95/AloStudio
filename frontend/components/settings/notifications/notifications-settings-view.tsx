@@ -15,13 +15,14 @@ import { cn } from "@/lib/utils";
 
 import { PushToggle } from "./push-toggle";
 import { SoundToggle } from "./sound-toggle";
+import { TelegramNotice } from "./telegram-notice";
 import { WhatsappNotice } from "./whatsapp-notice";
 import { useT } from "@/lib/i18n/provider";
 
 /**
- * Per-user notification preferences. Two checkbox columns (email / push)
- * × N notification types; toggling persists on save via
- * ``PATCH /notification_settings``.
+ * Per-user notification preferences. A checkbox column for each way (email,
+ * push and, once connected, Telegram) × N notification types; toggling
+ * persists on save via ``PATCH /notification_settings``.
  */
 export function NotificationsSettingsView({
   accountId,
@@ -34,14 +35,26 @@ export function NotificationsSettingsView({
 
   const [email, setEmail] = useState<Set<NotificationType>>(new Set());
   const [push, setPush] = useState<Set<NotificationType>>(new Set());
+  const [telegram, setTelegram] = useState<Set<NotificationType>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => {
-    if (!settings.data) return;
-    setEmail(new Set(settings.data.selected_email_flags));
-    setPush(new Set(settings.data.selected_push_flags));
-  }, [settings.data]);
+  // One by one: connecting Telegram half way keeps the boxes not saved yet.
+  const current = settings.data;
+  useEffect(() => setEmail(new Set(current?.selected_email_flags)), [current?.selected_email_flags]);
+  useEffect(() => setPush(new Set(current?.selected_push_flags)), [current?.selected_push_flags]);
+  useEffect(
+    () => setTelegram(new Set(current?.selected_telegram_flags)),
+    [current?.selected_telegram_flags],
+  );
+
+  const columns = [
+    { title: t("common.email"), label: "settingsNotif.emailFor", set: email, setSet: setEmail },
+    { title: t("settingsNotif.inApp"), label: "settingsNotif.inAppFor", set: push, setSet: setPush },
+    ...(current?.telegram_connected
+      ? [{ title: "Telegram", label: "settingsNotif.telegramFor" as const, set: telegram, setSet: setTelegram }]
+      : []),
+  ] as const;
 
   function toggle(
     set: Set<NotificationType>,
@@ -62,6 +75,7 @@ export function NotificationsSettingsView({
       await update.mutateAsync({
         selected_email_flags: Array.from(email),
         selected_push_flags: Array.from(push),
+        ...(current?.telegram_connected && { selected_telegram_flags: Array.from(telegram) }),
       });
       setSaved(true);
     } catch (e) {
@@ -92,6 +106,17 @@ export function NotificationsSettingsView({
         </CardContent>
       </Card>
 
+      {current?.telegram_available ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Telegram</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TelegramNotice accountId={accountId} settings={current} />
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle>{t("settingsNotif.preferences")}</CardTitle>
@@ -116,19 +141,21 @@ export function NotificationsSettingsView({
                 <p className="text-sm text-success">{t("settingsNotif.saved")}</p>
               ) : null}
 
-              <div className="overflow-hidden rounded-md border border-glass">
+              <div className="overflow-x-auto rounded-md border border-glass">
                 <table className="w-full text-sm">
                   <thead className="bg-surface-2 text-[11px] uppercase tracking-[0.08em] text-fg-muted">
                     <tr>
-                      <th className="px-3 py-2.5 text-left font-medium">
+                      <th className="px-2 py-2.5 text-left font-medium sm:px-3">
                         {t("settingsNotif.event")}
                       </th>
-                      <th className="w-20 px-3 py-2.5 text-center font-medium">
-                        {t("common.email")}
-                      </th>
-                      <th className="w-20 px-3 py-2.5 text-center font-medium">
-                        {t("settingsNotif.inApp")}
-                      </th>
+                      {columns.map(({ title }) => (
+                        <th
+                          key={title}
+                          className="px-1 py-2.5 text-center font-medium tracking-normal sm:w-20 sm:px-3 sm:tracking-[0.08em]"
+                        >
+                          {title}
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -140,31 +167,22 @@ export function NotificationsSettingsView({
                           "hover:bg-hover-glass",
                         )}
                       >
-                        <td className="px-3 py-2.5 text-fg">
+                        <td className="px-2 py-2.5 text-fg sm:px-3">
                           {t(`notifications.types.${type}`)}
                         </td>
-                        <td className="px-3 py-2.5 text-center">
-                          <label className="inline-flex cursor-pointer items-center">
-                            <input
-                              type="checkbox"
-                              aria-label={t("settingsNotif.emailFor", { type: t(`notifications.types.${type}`) })}
-                              checked={email.has(type)}
-                              onChange={() => toggle(email, setEmail, type)}
-                              className="h-4 w-4 cursor-pointer rounded border-glass accent-neon"
-                            />
-                          </label>
-                        </td>
-                        <td className="px-3 py-2.5 text-center">
-                          <label className="inline-flex cursor-pointer items-center">
-                            <input
-                              type="checkbox"
-                              aria-label={t("settingsNotif.inAppFor", { type: t(`notifications.types.${type}`) })}
-                              checked={push.has(type)}
-                              onChange={() => toggle(push, setPush, type)}
-                              className="h-4 w-4 cursor-pointer rounded border-glass accent-neon"
-                            />
-                          </label>
-                        </td>
+                        {columns.map(({ title, label, set, setSet }) => (
+                          <td key={title} className="px-1 py-2.5 text-center sm:px-3">
+                            <label className="inline-flex cursor-pointer items-center">
+                              <input
+                                type="checkbox"
+                                aria-label={t(label, { type: t(`notifications.types.${type}`) })}
+                                checked={set.has(type)}
+                                onChange={() => toggle(set, setSet, type)}
+                                className="h-4 w-4 cursor-pointer rounded border-glass accent-neon"
+                              />
+                            </label>
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>

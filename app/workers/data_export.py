@@ -24,8 +24,7 @@ JOB_TIMEOUT_SECONDS = svc.JOB_TIMEOUT_SECONDS
 
 
 async def export_account_task(ctx: dict[str, Any], export_id: int | None = None) -> dict[str, Any]:
-    from app.domains.notifications.mailer import enqueue_notification_email
-    from app.domains.notifications.push import enqueue_notification_push
+    from app.domains.notifications.service import enqueue_notification
 
     engine = ctx.get("engine") or create_async_engine(get_settings().database_url, pool_pre_ping=True)
     sessionmaker = async_sessionmaker(
@@ -42,8 +41,7 @@ async def export_account_task(ctx: dict[str, Any], export_id: int | None = None)
             status, notification_id = await svc.process(session, one)
             done[str(one)] = status
             if notification_id is not None:
-                await enqueue_notification_email(notification_id)
-                await enqueue_notification_push(notification_id)
+                await enqueue_notification(notification_id)
     return {"exports": done, "stale": stale, "expired": len(gone)}
 
 

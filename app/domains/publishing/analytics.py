@@ -25,6 +25,7 @@ from app.domains.publishing.adapters import (
     MetricsResult,
     adapter_for_network,
     closed_to_outsiders,
+    figures_apart,
     target_text,
 )
 from app.domains.publishing.models import (
@@ -291,8 +292,10 @@ async def analytics_summary(
 ) -> dict[str, Any]:
     """Totals, per-channel figures and growth, and the best posts of the
     period (posts by publish date, ``from`` inclusive, ``to`` exclusive;
-    channel days that overlap the period, in UTC). ``for_outsiders`` leaves
-    out the networks closed to assistants."""
+    channel days that overlap the period, in UTC). ``not_in_totals`` names
+    the networks whose figures can't be added to another's; one of those is
+    in the totals only by itself. ``for_outsiders`` leaves out the networks
+    closed to assistants."""
     if starts_to <= starts_from or starts_to - starts_from > MAX_RANGE:
         raise svc._unprocessable("El período debe ir de un momento a otro posterior, hasta un año.")
     first_day = starts_from.astimezone(UTC).date()
@@ -373,13 +376,17 @@ async def analytics_summary(
 
     presented = {c["channel"]["id"]: c["channel"] for c in channels}
     best = sorted(rows, key=lambda r: _interactions(r[0].metrics or {}), reverse=True)
+    networks = {c["channel"]["network"] for c in channels} | {t.network for t, _ in rows}
+    apart = sorted(n for n in networks if len(networks) > 1 and figures_apart(n))
+    added_up = [t.metrics or {} for t, _ in rows if t.network not in apart]
     return {
         "from": starts_from.isoformat(),
         "to": starts_to.isoformat(),
         "totals": {
-            "posts": len(rows),
-            **_sum([t.metrics or {} for t, _ in rows], METRIC_KEYS),
+            "posts": len(added_up),
+            **_sum(added_up, METRIC_KEYS),
         },
+        "not_in_totals": apart,
         "channels": channels,
         "top_posts": [
             {

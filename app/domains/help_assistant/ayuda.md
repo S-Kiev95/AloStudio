@@ -170,11 +170,11 @@ En Ajustes → Mi perfil cambiás tu nombre, tu foto y el idioma de la interfaz.
 
 ## Notificaciones
 pantallas: ajustes_notificaciones, notificaciones
-La campanita de arriba muestra todas las notificaciones. En Ajustes → Notificaciones elegís cuáles te llegan por correo o en la app.
+La campanita de arriba muestra todas las notificaciones. En Ajustes → Notificaciones elegís cuáles te llegan por correo o en la app. Si ahí ves Telegram, tocá "Conectar Telegram" y elegís también cuáles te llegan a tu Telegram.
 
 ## Publicaciones en redes
 pantallas: calendario, agente, medios, estadisticas
-Calendario programa publicaciones en las redes conectadas. Agente es un chat con IA que ayuda a escribirlas y programarlas. Medios guarda imágenes y videos, y Estadísticas muestra cómo les fue.
+Calendario programa publicaciones en las redes conectadas. Agente es un chat con IA que ayuda a escribirlas y programarlas. Medios guarda imágenes y videos, y Estadísticas muestra cómo les fue. Los totales y las previsiones de Estadísticas no incluyen YouTube, porque sus reglas no lo permiten: sus cifras están en esa misma pantalla, en su canal.
 
 ## Conversions API de Meta
 pantallas: ajustes_conversions

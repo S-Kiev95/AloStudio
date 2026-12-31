@@ -35,6 +35,7 @@ export const publications: Strings<typeof es> = {
     from: "Du",
     to: "Au",
     refreshNote: "Les chiffres des publications sont mis à jour toutes les heures et ceux des canaux une fois par jour (03:47 UTC).",
+    notInTotals: "Les totaux n'incluent pas {networks} : ses règles ne permettent ni d'additionner ses chiffres à ceux d'autres réseaux ni d'en tirer des prévisions. Ils figurent plus bas, dans son canal.",
     loadFailed: "Impossible de charger les statistiques.",
     byChannel: "Par canal",
     noChannelData: "Aucune donnée de canal sur la période choisie.",

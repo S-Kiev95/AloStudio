@@ -24,6 +24,7 @@ from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactMergeAction
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_OPEN,
+    CONVERSATION_STATUS_PENDING,
     MESSAGE_TYPE_ACTIVITY,
     MESSAGE_TYPE_INCOMING,
     MESSAGE_TYPE_OUTGOING,
@@ -1085,12 +1086,47 @@ async def test_actions_only_leave_the_answer_to_the_ai(shop, work, ai):
 # ---------------------------------------------------------------------------
 # When something breaks
 # ---------------------------------------------------------------------------
-async def test_a_message_that_didnt_go_out_ends_it(shop, work):
+async def test_a_message_that_didnt_go_out_ends_it(shop, work, ai):
+    await _ai_bot(shop)
     await _menu(shop)
     shop.refuse = True
-    await shop.says("precio")
+    message = await shop.says("precio")
     await work()
     assert await shop.run() == (ENDED, FAILED)
+    # They got nothing: the AI answers them.
+    assert ai == [message.id]
+
+
+async def test_the_cap_on_whatsapp_leaves_it_to_the_team(shop, work, ai, db_session):
+    from app.domains.ai_agent.service import answer
+    from app.domains.usage.limits import set_limit
+    from app.domains.usage.models import UsageRecord
+
+    await _ai_bot(shop)
+    await _menu(shop)
+    await shop.says("precio")
+    await work()
+    db_session.add(  # The free ones of the month ran out: Meta charges the next.
+        UsageRecord(
+            account_id=shop.account_id,
+            kind="whatsapp",
+            occurred_at=datetime.now(UTC),
+            inbox_id=shop.inbox_id,
+            category="service",
+            pricing_type="regular",
+        )
+    )
+    await set_limit(db_session, shop.account_id, "whatsapp", 0)
+    await db_session.commit()
+    tap = await shop.taps("Excel")
+    await work()
+    assert shop.texts() == ["¿Qué curso?"]
+    assert await shop.run() == (ENDED, FAILED)
+    # The AI's wouldn't go out either.
+    assert ai == [tap.id]
+    assert (await shop.conversation()).status == CONVERSATION_STATUS_PENDING
+    await answer(db_session, conversation_id=tap.conversation_id, message_id=tap.id)
+    assert (await shop.conversation()).status == CONVERSATION_STATUS_OPEN
 
 
 async def test_one_that_breaks_ends_there_and_the_rest_go_on(shop, work, monkeypatch, ai):

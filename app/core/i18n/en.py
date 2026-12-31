@@ -42,6 +42,7 @@ MESSAGES: dict[str, str] = {
     "notif.subject.conversation_creation": "New conversation #{n}",
     "notif.subject.conversation_assignment": "Conversation #{n} was assigned to you",
     "notif.subject.assigned_conversation_new_message": "New message in conversation #{n}",
+    "notif.subject.participating_conversation_new_message": "New message in conversation #{n}",
     "notif.subject.conversation_bot_handoff": "Conversation #{n} needs a person",
     "notif.subject.crm_activity_due": "The task \"{title}\" is due",
     "notif.subject.usage_limit": "Spend cap: {title}",
@@ -51,11 +52,12 @@ MESSAGES: dict[str, str] = {
     "notif.lead.assigned_conversation_new_message": (
         "You got a new message in a conversation assigned to you."
     ),
+    "notif.lead.participating_conversation_new_message": "There's a new message in a conversation you're participating in.",
     "notif.lead.conversation_bot_handoff": (
         "The bot handed a conversation to the team: someone needs to reply."
     ),
     "notif.lead.crm_activity_due": "A task you own is due: {title}.",
-    "notif.lead.usage_limit": "A monthly spend cap was reached: {title}. At 100 %, WhatsApp templates or the AI stop until next month or until you raise the cap.",
+    "notif.lead.usage_limit": "A monthly spend cap was reached: {title}. At 100 %, the WhatsApp messages that are charged or the AI stop until next month or until you raise the cap.",
     "notif.lead.default": "You have a new notification on AloStudio.",
     "notif.action": "See it on AloStudio",
     "notif.body": (
@@ -348,6 +350,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "AI, summary for the team: {summary}",
     "ai_agent.note.failed": "The AI could not answer and handed the conversation to the team.",
     "ai_agent.note.loop": "The AI stopped answering: it replied {count} times in {minutes} minutes and the other side may be another bot. Check the conversation before handing it back.",
+    "ai_agent.note.whatsapp_cap": "The AI didn't answer: the monthly WhatsApp spend cap was reached and Meta charges for this reply. To keep answering, raise the cap in Spend.",
     "ai_agent.activity.released": "A person replied: the AI stops answering in this conversation",
     "ai_agent.done": "The AI did: {action}",
     "ai_agent.action.book": "Appointment “{title}” on {when}",
@@ -413,6 +416,11 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "New complaint {title}",
     "notif.lead.complaint_created": "The AI took complaint {title}. Review it in CRM → Complaints: who they said they are, whether it matches their contact card and what they ask for.",
     "push.title.complaint_created": "New complaint",
+    "notif.subject.publication_approval": "A post awaits your approval: {title}",
+    "notif.lead.publication_approval": "An assistant prepared the post “{title}”, which includes YouTube. A person has to approve every video there: review it and schedule it in Calendar. Until then it doesn't go out on any network.",
+    "push.title.publication_approval": "A post awaits your approval",
+    "notif.telegram.connected": "Done: your AloStudio notifications will arrive here. Choose which ones in Settings → Notifications.",
+    "notif.telegram.how": "This bot only sends AloStudio notifications. To connect it, open Settings → Notifications in AloStudio and press “Connect Telegram”. Each link works once and lasts 15 minutes.",
     "push.title.whatsapp_number_health_quality_down": "Number quality dropped",
     "push.title.whatsapp_number_health_quality_up": "Number quality improved",
     "push.title.whatsapp_number_health_limit_down": "Daily WhatsApp limit lowered",

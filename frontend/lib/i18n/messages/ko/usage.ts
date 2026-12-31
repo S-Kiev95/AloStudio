@@ -62,9 +62,9 @@ export const usage: Strings<typeof es> = {
   limitSave: "저장",
   limitCancel: "취소",
   limitOf: "{limit} 중 {spent} ({percent}%)",
-  limitReachedWhatsapp: "한도 도달: 다음 달까지 또는 한도를 올릴 때까지 템플릿과 대량 발송이 나가지 않습니다. 24시간 이내 답장은 계속 나갑니다.",
+  limitReachedWhatsapp: "한도 도달: 다음 달까지 또는 한도를 올릴 때까지 템플릿, 대량 발송, 요금이 부과되는 답장이 나가지 않습니다. 무료 답장은 계속 나갑니다.",
   limitReachedAi: "한도 도달: 다음 달까지 또는 한도를 올릴 때까지 에이전트와 자동 답장이 꺼집니다.",
-  limitHintWhatsapp: "WhatsApp 계정 통화 기준. 도달하면 템플릿과 대량 발송이 멈추고, 80%와 100%에서 알려 드립니다.",
+  limitHintWhatsapp: "WhatsApp 계정 통화 기준. 도달하면 템플릿, 대량 발송, 요금이 부과되는 답장이 멈추고(무료 답장은 번호마다 매달 1,000건), 80%와 100%에서 알려 드립니다.",
   limitHintAi: "미국 달러 기준. 도달하면 AI 호출이 멈추고, 80%와 100%에서 알려 드립니다.",
   limitHintAiCredits: "크레딧 기준. 도달하면 AI 호출이 멈추고, 80%와 100%에서 알려 드립니다.",
   limitInvalid: "0 이상의 숫자를 입력하세요.",
@@ -97,7 +97,7 @@ export const usage: Strings<typeof es> = {
   pricingTypes: {
     REGULAR: "청구됨",
     FREE_CUSTOMER_SERVICE: "24시간 창 (무료)",
-    FREE_ENTRY_POINT: "무료 진입 (72시간)",
+    FREE_ENTRY_POINT: "무료 진입 (최대 7일)",
   },
   categories: {
     MARKETING: "마케팅",

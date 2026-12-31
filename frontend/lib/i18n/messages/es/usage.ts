@@ -59,9 +59,9 @@ export const usage = {
   limitSave: "Guardar",
   limitCancel: "Cancelar",
   limitOf: "{spent} de {limit} ({percent} %)",
-  limitReachedWhatsapp: "Se llegó al tope: no salen plantillas ni envíos masivos hasta el mes que viene o hasta que subas el tope. Las respuestas dentro de las 24 h siguen saliendo.",
+  limitReachedWhatsapp: "Se llegó al tope: no salen plantillas, envíos masivos ni respuestas que se cobran hasta el mes que viene o hasta que subas el tope. Las respuestas gratis siguen saliendo.",
   limitReachedAi: "Se llegó al tope: el agente y las respuestas automáticas quedan apagados hasta el mes que viene o hasta que subas el tope.",
-  limitHintWhatsapp: "En la moneda de tu cuenta de WhatsApp. Al llegar, se frenan las plantillas y los envíos masivos; avisamos al 80 % y al 100 %.",
+  limitHintWhatsapp: "En la moneda de tu cuenta de WhatsApp. Al llegar, se frenan las plantillas, los envíos masivos y las respuestas que se cobran (cada número tiene 1.000 gratis por mes); avisamos al 80 % y al 100 %.",
   limitHintAi: "En dólares. Al llegar, se apagan las llamadas a la IA; avisamos al 80 % y al 100 %.",
   limitHintAiCredits: "En créditos. Al llegar, se apagan las llamadas a la IA; avisamos al 80 % y al 100 %.",
   limitInvalid: "Poné un número mayor o igual a 0.",
@@ -94,7 +94,7 @@ export const usage = {
   pricingTypes: {
     REGULAR: "Cobrados",
     FREE_CUSTOMER_SERVICE: "Ventana de 24 h (gratis)",
-    FREE_ENTRY_POINT: "Entrada gratuita (72 h)",
+    FREE_ENTRY_POINT: "Entrada gratuita (hasta 7 días)",
   },
   categories: {
     MARKETING: "Marketing",

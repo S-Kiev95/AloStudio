@@ -22,7 +22,8 @@ export type NotificationType =
   | "data_export"
   | "scheduled_message_failed"
   | "whatsapp_number_health"
-  | "complaint_created";
+  | "complaint_created"
+  | "publication_approval";
 
 export type NotificationActor = {
   id: number;
@@ -67,6 +68,10 @@ export type NotificationSettings = {
   selected_whatsapp_flags: NotificationType[];
   /** Digits only, with country code (e.g. 59899123456). */
   whatsapp_number: string | null;
+  selected_telegram_flags: NotificationType[];
+  /** The installation has a bot for the notices. */
+  telegram_available: boolean;
+  telegram_connected: boolean;
 };
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
@@ -86,15 +91,17 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   scheduled_message_failed: "notifications.types.scheduled_message_failed",
   whatsapp_number_health: "notifications.types.whatsapp_number_health",
   complaint_created: "notifications.types.complaint_created",
+  publication_approval: "notifications.types.publication_approval",
 };
 
+/** The ones to choose from: nothing sends mentions or SLA ones yet. */
 export const NOTIFICATION_TYPES: NotificationType[] = [
   "conversation_creation",
   "conversation_bot_handoff",
   "complaint_created",
+  "publication_approval",
   "conversation_assignment",
   "assigned_conversation_new_message",
-  "conversation_mention",
   "participating_conversation_new_message",
   "crm_activity_due",
   "usage_limit",
@@ -162,8 +169,15 @@ export function notificationDetail(
   if (n.primary_actor_type === "DataExport") {
     return typeof n.meta?.title === "string" && n.meta.title ? n.meta.title : null;
   }
-  // F5: the WhatsApp number's inbox name; a complaint's code and subject.
-  const shown = ["CrmActivity", "UsageLimit", "AccountSubscription", "Inbox", "Complaint"];
+  // F5: the WhatsApp number's inbox name; a complaint's code and subject; a post's title.
+  const shown = [
+    "CrmActivity",
+    "UsageLimit",
+    "AccountSubscription",
+    "Inbox",
+    "Complaint",
+    "Publication",
+  ];
   return shown.includes(n.primary_actor_type ?? "") && typeof n.meta?.title === "string"
     ? n.meta.title
     : null;
@@ -193,6 +207,10 @@ export function notificationHref(
   // A complaint the AI took, to review it in CRM → Reclamos.
   if (n.primary_actor_type === "Complaint" && n.primary_actor_id != null) {
     return `/accounts/${accountId}/complaints/${n.primary_actor_id}`;
+  }
+  // A post an assistant left for a person to approve, open in Calendario.
+  if (n.primary_actor_type === "Publication" && n.primary_actor_id != null) {
+    return `/accounts/${accountId}/publications?publication=${n.primary_actor_id}`;
   }
   return n.primary_actor?.display_id != null
     ? `/accounts/${accountId}/conversations/${n.primary_actor.display_id}`
@@ -285,12 +303,16 @@ export function useDeleteNotification(accountId: string) {
 /** ----------------------------------------------------------------------- */
 /* Settings                                                                  */
 /** ----------------------------------------------------------------------- */
-export function useNotificationSettings(accountId: string) {
+export function useNotificationSettings(
+  accountId: string,
+  refetchInterval: number | false = false,
+) {
   return useQuery({
     queryKey: ["notification_settings", accountId],
     queryFn: () =>
       apiFetch<NotificationSettings>(settingsBase(accountId)),
     staleTime: 5 * 60_000,
+    refetchInterval,
   });
 }
 
@@ -302,10 +324,33 @@ export function useUpdateNotificationSettings(accountId: string) {
       selected_push_flags?: NotificationType[];
       selected_whatsapp_flags?: NotificationType[];
       whatsapp_number?: string;
+      selected_telegram_flags?: NotificationType[];
     }) =>
       apiFetch<NotificationSettings>(settingsBase(accountId), {
         method: "PATCH",
         body: JSON.stringify(patch),
+      }),
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: ["notification_settings", accountId] }),
+  });
+}
+
+/** The link that connects this person's Telegram: one use, fifteen minutes. */
+export function useConnectTelegram(accountId: string) {
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<{ url: string }>(`${settingsBase(accountId)}/telegram`, {
+        method: "POST",
+      }),
+  });
+}
+
+export function useDisconnectTelegram(accountId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<NotificationSettings>(`${settingsBase(accountId)}/telegram`, {
+        method: "DELETE",
       }),
     onSuccess: () =>
       qc.invalidateQueries({ queryKey: ["notification_settings", accountId] }),

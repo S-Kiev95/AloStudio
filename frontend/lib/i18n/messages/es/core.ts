@@ -83,6 +83,7 @@ export const core = {
       scheduled_message_failed: "No salió un mensaje programado",
       whatsapp_number_health: "Cambió el estado de un número de WhatsApp",
       complaint_created: "Nuevo reclamo para revisar",
+      publication_approval: "Una publicación espera tu aprobación",
       whatsapp_number_health_quality_down: "Bajó la calidad de un número de WhatsApp",
       whatsapp_number_health_quality_up: "Mejoró la calidad de un número de WhatsApp",
       whatsapp_number_health_limit_down: "Meta bajó tu límite diario de WhatsApp",

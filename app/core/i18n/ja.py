@@ -42,6 +42,7 @@ MESSAGES: dict[str, str] = {
     "notif.subject.conversation_creation": "新しい会話 #{n}",
     "notif.subject.conversation_assignment": "会話 #{n} が割り当てられました",
     "notif.subject.assigned_conversation_new_message": "会話 #{n} に新しいメッセージ",
+    "notif.subject.participating_conversation_new_message": "会話 #{n} に新しいメッセージ",
     "notif.subject.conversation_bot_handoff": "会話 #{n} に担当者の対応が必要です",
     "notif.subject.crm_activity_due": "タスク「{title}」の期限が来ました",
     "notif.subject.usage_limit": "支出上限: {title}",
@@ -51,11 +52,12 @@ MESSAGES: dict[str, str] = {
     "notif.lead.assigned_conversation_new_message": (
         "あなたに割り当てられた会話に新しいメッセージが届きました。"
     ),
+    "notif.lead.participating_conversation_new_message": "参加中の会話に新しいメッセージが届きました。",
     "notif.lead.conversation_bot_handoff": (
         "ボットが会話をチームに引き継ぎました。誰かが返信する必要があります。"
     ),
     "notif.lead.crm_activity_due": "担当しているタスクの期限が来ました: {title}。",
-    "notif.lead.usage_limit": "月間の支出上限に達しました: {title}。100% になると、翌月または上限を引き上げるまで WhatsApp テンプレートまたは AI が停止します。",
+    "notif.lead.usage_limit": "月間の支出上限に達しました: {title}。100% になると、翌月または上限を引き上げるまで、有料の WhatsApp メッセージまたは AI が停止します。",
     "notif.lead.default": "AloStudio に新しい通知があります。",
     "notif.action": "AloStudio で見る",
     "notif.body": (
@@ -348,6 +350,7 @@ MESSAGES: dict[str, str] = {
     "ai_agent.note.summary": "AI、チーム向けの要約: {summary}",
     "ai_agent.note.failed": "AIが応答できなかったため、会話をチームに引き継ぎました。",
     "ai_agent.note.loop": "AIは応答を停止しました: {minutes}分間に{count}回返信しており、相手も別のボットの可能性があります。戻す前に会話を確認してください。",
+    "ai_agent.note.whatsapp_cap": "AIは返信しませんでした: WhatsApp の月間支出上限に達しており、この返信には Meta の料金がかかります。返信を続けるには、支出で上限を引き上げてください。",
     "ai_agent.activity.released": "担当者が返信したため、この会話ではAIは応答しません",
     "ai_agent.done": "AIが実行: {action}",
     "ai_agent.action.book": "予約「{title}」{when}",
@@ -413,6 +416,11 @@ MESSAGES: dict[str, str] = {
     "notif.subject.complaint_created": "新しい苦情 {title}",
     "notif.lead.complaint_created": "AIが苦情 {title} を受け付けました。CRM → 苦情で、名乗った人物、連絡先カードとの一致、要望を確認してください。",
     "push.title.complaint_created": "新しい苦情",
+    "notif.subject.publication_approval": "承認待ちの投稿があります: {title}",
+    "notif.lead.publication_approval": "アシスタントが投稿「{title}」を用意しました。YouTube を含むため、動画は人が承認する必要があります。カレンダーで確認して予約してください。それまではどのネットワークにも公開されません。",
+    "push.title.publication_approval": "承認待ちの投稿があります",
+    "notif.telegram.connected": "完了しました。AloStudioの通知はここに届きます。どの通知を受け取るかは 設定 → 通知 で選べます。",
+    "notif.telegram.how": "このボットはAloStudioの通知だけを送ります。接続するには、AloStudioの 設定 → 通知 を開いて「Telegramを接続」を押してください。リンクは一度だけ、15分間有効です。",
     "push.title.whatsapp_number_health_quality_down": "番号の品質が下がりました",
     "push.title.whatsapp_number_health_quality_up": "番号の品質が上がりました",
     "push.title.whatsapp_number_health_limit_down": "WhatsAppの1日の上限が下がりました",

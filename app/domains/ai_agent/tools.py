@@ -51,8 +51,7 @@ TOOL_OPPORTUNITY = "create_opportunity"
 TOOL_KNOWLEDGE = "search_knowledge"
 TOOL_COMPLAINT = "register_complaint"
 
-RESULT_LIMIT = 6000
-ARTICLE_TEXT_LIMIT = 1500
+RESULT_LIMIT = 12_000
 # Free times: how far ahead, how many at once, and the least notice.
 BOOKING_DAYS = 14
 FREE_TIMES_MAX = 8
@@ -316,6 +315,7 @@ async def _act(session: AsyncSession, run: ToolRun, action: str) -> None:
 # Knowledge
 # ---------------------------------------------------------------------------
 async def _search_help_center(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:
+    from app.core.embeddings import account_read_model
     from app.domains.portals.embeddings import vector_search
     from app.domains.portals.models import ARTICLE_STATUS_PUBLISHED, Article, Portal
 
@@ -331,10 +331,11 @@ async def _search_help_center(session: AsyncSession, run: ToolRun, args: dict[st
         ).all()
     )
     found: list[Article] = []
+    model = await account_read_model(session, account_id)
     try:
         # Billed as "help_center" (vector_search's own scope).
         for portal_id in portal_ids:
-            found += await vector_search(session, portal_id=portal_id, query=query, limit=3)  # type: ignore[arg-type]
+            found += await vector_search(session, portal_id=portal_id, query=query, limit=3, model=model)  # type: ignore[arg-type]
     except llm.LlmError as exc:
         log.info("ai_agent: help center embedding failed, plain search: %s", exc)
         found = []
@@ -354,12 +355,16 @@ async def _search_help_center(session: AsyncSession, run: ToolRun, args: dict[st
                 )
             ).all()
         )
-    return {
-        "articles": [
-            {"title": a.title, "content": (a.content or a.description or "")[:ARTICLE_TEXT_LIMIT]}
-            for a in found[:5]
-        ]
-    }
+    # Whole if they fit in the result together; if not, an equal share of the
+    # room each, and what the short ones leave goes to the longer ones.
+    found = sorted(found[:5], key=lambda a: len(a.content or a.description or ""))
+    articles: list[dict[str, Any]] = []
+    left = RESULT_LIMIT
+    for i, article in enumerate(found):
+        text = (article.content or article.description or "")[: left // (len(found) - i)]
+        left -= len(text)
+        articles.append({"title": article.title, "content": text})
+    return {"articles": articles}
 
 
 async def _products(session: AsyncSession, run: ToolRun, args: dict[str, Any]) -> dict[str, Any]:

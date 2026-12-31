@@ -48,6 +48,7 @@ BRAND_GROUP = "Marca"
 ACCESS_GROUP = "Acceso"
 PUBLISHING_GROUP = "Redes para publicar"
 MAIL_GROUP = "Correo saliente"
+TELEGRAM_GROUP = "Avisos por Telegram"
 AI_GROUP = "Inteligencia artificial"
 BILLING_GROUP = "Cobros (Polar)"
 CALLS_GROUP = "Llamadas"
@@ -217,6 +218,21 @@ CONFIG_SPECS: tuple[ConfigSpec, ...] = (
             '<tucorreo@gmail.com>". Con Gmail tiene que ser la misma cuenta.'
         ),
         group=MAIL_GROUP,
+    ),
+    # --- Each person's notices on their Telegram ------------------------
+    ConfigSpec(
+        name="NOTICES_TELEGRAM_BOT_TOKEN",
+        setting="notices_telegram_bot_token",
+        title="Clave del bot de avisos",
+        description=(
+            "Con ella, cada persona puede recibir sus avisos en su Telegram "
+            "(Ajustes → Notificaciones). Se crea gratis escribiéndole /newbot a "
+            "@BotFather en Telegram, que contesta con la clave. Tiene que ser un "
+            "bot solo para esto y solo de esta instalación."
+        ),
+        group=TELEGRAM_GROUP,
+        kind="password",
+        secret=True,
     ),
     # --- Publishing networks -------------------------------------------
     ConfigSpec(

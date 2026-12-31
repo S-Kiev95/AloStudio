@@ -62,9 +62,9 @@ export const usage: Strings<typeof es> = {
   limitSave: "Save",
   limitCancel: "Cancel",
   limitOf: "{spent} of {limit} ({percent} %)",
-  limitReachedWhatsapp: "Cap reached: no templates or mass sends until next month or until you raise the cap. Replies within 24 h still go out.",
+  limitReachedWhatsapp: "Cap reached: no templates, mass sends or charged replies until next month or until you raise the cap. Free replies still go out.",
   limitReachedAi: "Cap reached: the agent and auto-replies are off until next month or until you raise the cap.",
-  limitHintWhatsapp: "In your WhatsApp account's currency. When reached, templates and mass sends stop; we warn at 80 % and 100 %.",
+  limitHintWhatsapp: "In your WhatsApp account's currency. When reached, templates, mass sends and charged replies stop (each number has 1,000 free replies a month); we warn at 80 % and 100 %.",
   limitHintAi: "In US dollars. When reached, AI calls stop; we warn at 80 % and 100 %.",
   limitHintAiCredits: "In credits. When reached, AI calls stop; we warn at 80 % and 100 %.",
   limitInvalid: "Enter a number of 0 or more.",
@@ -97,7 +97,7 @@ export const usage: Strings<typeof es> = {
   pricingTypes: {
     REGULAR: "Charged",
     FREE_CUSTOMER_SERVICE: "24 h window (free)",
-    FREE_ENTRY_POINT: "Free entry point (72 h)",
+    FREE_ENTRY_POINT: "Free entry point (up to 7 days)",
   },
   categories: {
     MARKETING: "Marketing",

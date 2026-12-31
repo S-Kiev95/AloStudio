@@ -1612,6 +1612,19 @@ async def _maybe_send_outbound_whatsapp(
         "template_params"
     )
 
+    from app.domains.usage.limits import whatsapp_stopped
+
+    if await whatsapp_stopped(session, conversation, template=bool(template_params)):
+        # Over the month's WhatsApp spend cap (F6): it isn't sent; the
+        # message shows why.
+        attrs = dict(message.content_attributes or {})
+        attrs["external_error"] = "Se llegó al tope mensual de gasto de WhatsApp (Gastos)."
+        message.content_attributes = attrs
+        message.status = MESSAGE_STATUS_FAILED
+        session.add(message)
+        await session.flush()
+        return
+
     # On a number answered by Meta Business Agent, an agent's reply first
     # takes the conversation from the AI so both never answer at once.
     # Campaigns, automations and bots don't take it.
@@ -1730,21 +1743,6 @@ async def _maybe_send_outbound_whatsapp(
                 return
 
         if template_params:
-            from app.domains.usage.limits import limit_reached
-
-            if await limit_reached(session, message.account_id, "whatsapp"):
-                # Over the month's WhatsApp spend cap (F6): the template
-                # isn't sent; the message shows why.
-                attrs = dict(message.content_attributes or {})
-                attrs["external_error"] = (
-                    "Se llegó al tope mensual de gasto de WhatsApp (Gastos)."
-                )
-                message.content_attributes = attrs
-                message.status = MESSAGE_STATUS_FAILED
-                session.add(message)
-                await session.flush()
-                return
-
             from app.domains.whatsapp.template_processor import (
                 process_template_params,
             )
