@@ -17,22 +17,13 @@ controller. Doing assembly here keeps the call sites (router.py) simple.
 from __future__ import annotations
 
 from app.domains.accounts.models import Account
+from app.domains.users.avatar import avatar_link
 from app.domains.users.models import (
     ACCOUNT_USER_ROLE_ADMINISTRATOR,
     AccessToken,
     AccountUser,
     User,
 )
-
-
-def _avatar_url(user: User) -> str:
-    """Port of Rails ``Avatarable#avatar_url``.
-
-    Returns the user's uploaded avatar URL (our MinIO/S3 pipeline) when set.
-    Chatwoot additionally falls back to a Gravatar URL built from the email;
-    we don't (no Gravatar dependency) — an unset avatar returns ``""``.
-    """
-    return user.avatar_url or ""
 
 
 def _available_name(user: User) -> str:
@@ -73,7 +64,7 @@ def present_signup_response(
             "role": _resolve_active_role(user.id, account.id, account_users),
             "inviter_id": _resolve_active_inviter(user.id, account.id, account_users),
             "confirmed": user.confirmed_at is not None,
-            "avatar_url": _avatar_url(user),
+            "avatar_url": avatar_link(user),
             "access_token": access_token.token,
             "accounts": [
                 {
@@ -109,7 +100,7 @@ def present_auth_response(
         "access_token": access_token.token,
         "account_id": active_au.account_id if active_au else None,
         "available_name": _available_name(user),
-        "avatar_url": _avatar_url(user),
+        "avatar_url": avatar_link(user),
         "confirmed": user.confirmed_at is not None,
         "display_name": user.display_name,
         "job_title": user.job_title,

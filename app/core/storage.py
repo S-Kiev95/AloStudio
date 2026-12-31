@@ -157,10 +157,20 @@ def stored_key(stored_url: str) -> str | None:
     return unquote(stored_url[len(marker) :])
 
 
+def url_version(stored_url: str) -> str:
+    """Changes with the file: the ``?v=`` of a link that is otherwise always
+    the same, so a browser doesn't keep showing the one before."""
+    return hashlib.sha256(stored_url.encode("utf-8")).hexdigest()[:12]
+
+
+def is_inside(key: str, folder: str) -> bool:
+    return key.startswith(f"{folder}/") and ".." not in key.split("/")
+
+
 def belongs_to(key: str, account_id: int) -> bool:
     """Whether ``key`` is a file of the account: all of them are kept under
     ``accounts/{account_id}/``."""
-    return key.startswith(f"accounts/{account_id}/") and ".." not in key.split("/")
+    return is_inside(key, f"accounts/{account_id}")
 
 
 def signed_read_url(stored_url: str, *, account_id: int, expires: int = 3600) -> str:
@@ -267,10 +277,12 @@ async def serve_file(
 
 __all__ = [
     "belongs_to",
+    "is_inside",
     "object_url",
     "presigned_put_url",
     "serve_file",
     "serving_headers",
     "signed_read_url",
     "stored_key",
+    "url_version",
 ]

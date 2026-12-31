@@ -61,11 +61,11 @@ from app.domains.agents.service import (
     update_account_user_role,
 )
 from app.domains.auth.confirmation import issue_confirmation_token
+from app.domains.users.avatar import avatar_link
 from app.domains.users.models import AccountUser, User
 from app.domains.users.presenters import (
     _availability_status,
     _available_name,
-    _avatar_url,
     present_signup_response,
 )
 
@@ -375,7 +375,7 @@ def _agent_view(account_id: int, au: AccountUser, u: User) -> dict:
         "available_name": _available_name(u),
         "name": u.name,
         "role": au.role,
-        "thumbnail": _avatar_url(u),
+        "thumbnail": avatar_link(u),
         # Permissions are not in the jbuilder partial but useful to match
         # frontend expectations — Chatwoot emits them from the User model
         # via the enterprise prepend. Keep out for strict parity.

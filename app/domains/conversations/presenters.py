@@ -30,7 +30,6 @@ Quirks the presenter reproduces deliberately (NOT bugs):
   the contact_inbox is absent (``destroy``'d), the key emits ``nil``.
 
 Phase 4a-only placeholders (noted inline):
-  * ``avatar_url`` → empty string (Avatarable concern arrives Phase 6+).
   * agent ``availability_status`` → ``"offline"`` (needs live presence).
   * ``cached_label_list_array`` / ``labels`` → empty list until Phase 6
     wires Labels.
@@ -61,6 +60,7 @@ from app.domains.conversations.models import (
     file_type_to_str,
     message_status_to_str,
 )
+from app.domains.users.avatar import avatar_link
 
 if TYPE_CHECKING:
     from app.domains.contacts.models import Contact
@@ -113,14 +113,15 @@ def _contact_push_event_data(contact: Contact) -> dict[str, Any]:
 
 def _user_push_event_data(user: User) -> dict[str, Any]:
     """Mirror of ``User#push_event_data``."""
+    photo = avatar_link(user)
     return {
         "id": user.id,
         "name": user.name,
         "available_name": user.display_name or user.name,
-        "avatar_url": "",  # Avatarable concern, Phase 6+
+        "avatar_url": photo,
         "type": "user",
         "availability_status": "offline",  # live presence, Phase 4b+
-        "thumbnail": "",
+        "thumbnail": photo,
     }
 
 

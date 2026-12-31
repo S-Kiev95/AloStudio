@@ -23,7 +23,19 @@ deferred — each requires a dedicated slice in Phase 1.x or later.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+import mimetypes
+
+import httpx
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import lazyload, selectinload
 from sqlmodel import select
@@ -36,6 +48,10 @@ from app.core.deps import current_user
 from app.core.email_code import email_proved
 from app.core.errors import ChatwootHTTPException, too_many_requests
 from app.core.security import NewPassword, verify_password
+from app.core.storage import presigned_put_url, serve_file
+from app.domains.uploads.images import ImageConversionError
+from app.domains.uploads.service import MAX_IMAGE_BYTES, check_upload_size
+from app.domains.users.avatar import avatar_key, avatar_link, store_avatar
 from app.domains.users.models import AccessToken, AccountUser, User
 from app.domains.users.presenters import present_auth_response
 from app.domains.users.service import (
@@ -46,6 +62,7 @@ from app.domains.users.service import (
 )
 
 router = APIRouter(prefix="/api/v1/profile", tags=["profile"])
+avatars_router = APIRouter(prefix="/api/v1/users", tags=["profile"])
 
 
 class _ProfileAttrs(BaseModel):
@@ -187,7 +204,8 @@ async def update_profile(
         user.job_title = attrs.job_title or None
     if attrs.message_signature is not None:
         user.message_signature = attrs.message_signature
-    if attrs.avatar_url is not None:
+    # The link of the photo they have, sent back as it was given, is no change.
+    if attrs.avatar_url is not None and attrs.avatar_url != avatar_link(user):
         # Empty string clears the avatar (the presenter maps None → "").
         user.avatar_url = attrs.avatar_url or None
     if attrs.ui_settings is not None:
@@ -206,6 +224,51 @@ async def update_profile(
     await session.flush()
 
     return await _render_user(session, user)
+
+
+@router.post("/avatar")
+async def upload_avatar(
+    file: UploadFile = File(),
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> dict:
+    """Set their photo. Removing it is ``PUT`` with an empty ``avatar_url``."""
+    check_upload_size(file, limit=MAX_IMAGE_BYTES)
+    try:
+        await store_avatar(user, await file.read())
+    except ImageConversionError as exc:
+        raise _invalid("The picture could not be read", "picture_unreadable") from exc
+    session.add(user)
+    await session.flush()
+    return await _render_user(session, user)
+
+
+@avatars_router.get("/{user_id}/avatar")
+async def show_avatar(
+    user_id: int,
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Somebody's photo, for them and for whoever shares an account with
+    them. ``avatar_url`` and ``thumbnail`` link here."""
+    not_found = ChatwootHTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={"error": "Resource could not be found"},
+    )
+    key = await avatar_key(session, user_id=user_id, viewer_id=user.id)
+    if key is None:
+        raise not_found
+    try:
+        response = await serve_file(
+            presigned_put_url(key, method="GET"),
+            part=None,
+            content_type=mimetypes.guess_type(key)[0],
+        )
+    except httpx.HTTPError as exc:
+        raise not_found from exc
+    # The connection goes back to the pool before the file is sent.
+    await session.commit()
+    return response
 
 
 @router.post("/email")
