@@ -437,7 +437,7 @@ describe("KnowledgeSettingsView", () => {
     fireEvent.change(await screen.findByLabelText("Archivo"), { target: { files: [file] } });
     fireEvent.click(screen.getByRole("button", { name: "Subir" }));
     expect(await screen.findByRole("button", { name: "General 0" })).toBeInTheDocument();
-    expect(screen.getByText(/Subido\. Se está leyendo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Subido\. Se está leyendo/)).toBeInTheDocument();
   });
 
   it("tries the search as another user", async () => {
