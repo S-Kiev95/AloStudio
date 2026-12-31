@@ -4,6 +4,8 @@ import type { ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { WebForm } from "@/components/instagram/web-form";
+
 import ForgotPasswordPage from "./(auth)/forgot-password/page";
 import LoginPage from "./(auth)/login/page";
 import RegistroPage from "./(auth)/registro/page";
@@ -18,6 +20,8 @@ type Case = {
   ui: ReactElement;
   /** What the person writes, by field. */
   typed: Record<string, string>;
+  /** The option they pick, if there are any. */
+  picked?: string;
   sends: { to: string; body: unknown };
 };
 
@@ -67,9 +71,32 @@ const CASES: Case[] = [
       body: { token: "tok", password: PASSWORD, passwordConfirmation: PASSWORD },
     },
   },
+  {
+    page: "/f/[token]",
+    ui: (
+      <WebForm
+        token="tok"
+        form={{
+          title: "Turnos",
+          intro: null,
+          questions: [
+            { key: "a", type: "text", label: "Nombre", help: null, required: true, options: [] },
+            { key: "b", type: "email", label: "Correo", help: null, required: true, options: [] },
+            { key: "c", type: "choice", label: "Horario", help: null, required: false, options: ["Mañana", "Tarde"] },
+          ],
+        }}
+      />
+    ),
+    typed: { "q-a": "Ana Pérez", "q-b": EMAIL },
+    picked: "Tarde",
+    sends: {
+      to: "/public/forms/tok",
+      body: { answers: { a: "Ana Pérez", b: EMAIL, c: 1 } },
+    },
+  },
 ];
 
-describe.each(CASES)("$page, antes de que la página esté lista", ({ ui, typed, sends }) => {
+describe.each(CASES)("$page, antes de que la página esté lista", ({ ui, typed, picked, sends }) => {
   const sent: Array<{ to: string; body: unknown }> = [];
   let container: HTMLElement;
   let page: ReactElement;
@@ -102,6 +129,8 @@ describe.each(CASES)("$page, antes de que la página esté lista", ({ ui, typed,
   it("lo ya escrito sigue ahí y es lo que se manda", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     for (const [name, value] of Object.entries(typed)) field(name).value = value;
+    const option = [...form().querySelectorAll("label")].find((l) => l.textContent === picked);
+    option?.click();
 
     render(page, { container, hydrate: true });
 
