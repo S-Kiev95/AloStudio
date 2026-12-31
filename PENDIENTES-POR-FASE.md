@@ -3175,10 +3175,13 @@ Detalle en `PLAN.i18n.md`.
   clave de su bot, su Telegram quedó conectado y le llegó el aviso de una tarea
   vencida. Todo aviso sale por correo, navegador y Telegram desde un solo lugar
   (`enqueue_notification`): uno nuevo no se puede olvidar de un medio.
-- **Falta:** los avisos «Te mencionaron» y «Mensaje nuevo donde participás» se
-  pueden marcar en la tabla, pero todavía no los manda nada, por ningún medio:
-  hacerlos o sacarlos de ahí. CTC no tiene Telegram: cada instalación lleva su
-  bot, porque con la misma clave en dos una le saca los mensajes a la otra.
+- **«Mensaje nuevo donde participás» (2026-12-30):** le llega a quien esté en
+  «Participantes» de la conversación, aunque nadie la tenga asignada; si además
+  la tiene asignada, recibe solo el aviso del asignado. Probado en staging con
+  un mensaje del chat web. «Te mencionaron» se sacó de la tabla hasta que haya
+  menciones.
+- **CTC no tiene Telegram:** cada instalación lleva su bot, porque con la misma
+  clave en dos una le saca los mensajes a la otra.
 
 ## F17. Funciones de respond.io
 
