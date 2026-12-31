@@ -87,8 +87,9 @@ Guidelines for external assistants:
    once. Repeated within 10 minutes it does nothing and gives the first answer
    back, with ``repeated_call``. So retrying after a cut connection is safe; to
    do it twice on purpose, change its arguments.
-7. To hear when something happens instead of asking again and again, an
-   administrator's assistant can register a webhook (``create_webhook``).
+7. To hear when something happens instead of asking again and again, use a
+   webhook: an administrator adds it in AloStudio (Ajustes → Webhooks).
+   ``create_webhook`` works only with an ``admin`` token.
 """
 
 _REPEATED = (

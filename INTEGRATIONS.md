@@ -95,7 +95,7 @@ async with Client("http://alostudio.example/mcp", auth=BearerAuth(token)) as c:
 AloStudio POSTs events to two kinds of receivers:
 
 * **Account webhooks** — `Settings → Webhooks → New`, or the MCP's
-  `create_webhook`. Subscribe to any combination of:
+  `create_webhook` with an `admin` token. Subscribe to any combination of:
 
   | Event | When |
   |---|---|
@@ -186,6 +186,10 @@ Plus event-specific fields:
 `message_updated`, with the same body. WhatsApp tells all of them, Messenger
 `delivered` and `read`, Instagram `read`; a send refused at once is told on every
 channel.
+
+The body doesn't carry the attachments nor what a voice note says: an audio
+arrives with `content` null. The MCP's `search_messages` finds its words once
+transcribed.
 
 #### `conversation_*` events
 

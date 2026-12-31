@@ -25,7 +25,7 @@ ${chrome.about}
 Para conectar un agente o una automatización:
 
 - Conexión: servidor MCP en ${origin}/mcp, con OAuth 2.0. La persona inicia sesión y aprueba el acceso; el agente trabaja con su usuario y sus permisos. Para n8n o scripts, un administrador crea un token en Ajustes → API y MCP.
-- Avisos en lugar de consultas repetidas: webhooks firmados, desde Ajustes → Webhooks o con la herramienta create_webhook. Avisan de mensajes (y si se entregaron o fallaron), conversaciones, contactos y citas, y cuando termina una publicación o una campaña.
+- Avisos en lugar de consultas repetidas: webhooks firmados, que un administrador agrega en Ajustes → Webhooks. Avisan de mensajes (y si se entregaron o fallaron), conversaciones, contactos y citas, y cuando termina una publicación o una campaña.
 - Reintentos: la misma llamada que crea o envía algo, repetida a los pocos minutos, no se hace dos veces y devuelve la primera respuesta.
 - Borradores: lo que un agente le contesta a un cliente queda para que una persona lo revise y lo mande, salvo que la cuenta lo cambie.
 
