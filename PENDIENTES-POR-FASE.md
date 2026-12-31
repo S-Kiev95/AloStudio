@@ -3123,6 +3123,25 @@ Detalle en `PLAN.i18n.md`.
   no se hizo (opcional en el plan, apagado por defecto).
 - Al borrar un contacto, su foto queda en MinIO (clave fija por contacto,
   pesa pocos KB). Borrarla junto con el contacto si llega a importar.
+- **Foto de cada persona y logo del centro de ayuda (2026-12-30, rama
+  `fix/fotos-y-logos`, espera el OK del dueño para subir; sale de
+  `feat/flujos-pantalla`, que tiene que estar antes en develop):** se subían
+  bien y se veían rotos, porque el panel mostraba la dirección interna de
+  MinIO. Ahora la foto se sube por `POST /profile/avatar`, que la guarda
+  chica y sin los datos del teléfono, y se ve por `GET /users/{id}/avatar`,
+  solo para quien comparte una cuenta con esa persona. Se ve en el perfil,
+  en el botón de arriba, en Operadores y en cada mensaje del equipo, que
+  además ahora dice quién lo escribió al volver a abrir el hilo. El logo se
+  ve sin sesión por `GET /hc/{slug}/logo`. Anda con lo que ya estaba
+  guardado.
+  - La foto subida antes de este cambio se ve en el panel, pero no sale en
+    la firma de los correos hasta que la persona la suba de nuevo.
+  - La página pública se renueva cada 5 minutos: un logo nuevo puede tardar
+    eso en verse.
+  - Siguen con iniciales: el reporte por bandeja, las actividades y los
+    responsables del CRM, y el detalle de un reclamo.
+  - Al cambiar o quitar una foto o un logo, el archivo anterior queda en
+    MinIO. Los correos ya enviados siguen mostrando la foto que llevaban.
 
 ## F15. Canal de aviso por agente
 
