@@ -33,6 +33,7 @@ export const apiErrors: Strings<typeof es> = {
   emailTaken: "이미 사용 중인 이메일입니다.",
   wrongPassword: "현재 비밀번호가 올바르지 않습니다.",
   wrongCode: "코드가 올바르지 않거나 만료되었습니다.",
+  pictureUnreadable: "사진을 읽지 못했습니다. JPG나 PNG로 다시 시도해 주세요.",
   blank: "입력 필요: {field}.",
   taken: "{field} 값이 같은 항목이 이미 있습니다.",
   invalidDomain: "‘{domain}’은(는) 웹사이트 주소가 아닙니다.",

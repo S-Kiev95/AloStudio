@@ -24,7 +24,7 @@ const agents = [
     role: 1, // administrator
     confirmed: true,
     available_name: "Ada",
-    thumbnail: "",
+    thumbnail: "/api/backend/api/v1/users/10/avatar?v=abc",
     availability_status: "offline",
     auto_offline: true,
   },
@@ -64,6 +64,11 @@ describe("AgentsView", () => {
     expect(await screen.findByText("Bob Pending")).toBeInTheDocument();
     expect(screen.getByText("ada@example.com")).toBeInTheDocument();
     expect(screen.getByText("Pendiente")).toBeInTheDocument();
+    // Each one's photo, or their initials.
+    const [ada, bob] = screen.getAllByRole("listitem");
+    expect(ada.querySelector("img")).toHaveAttribute("src", agents[0].thumbnail);
+    expect(bob.querySelector("img")).toBeNull();
+    expect(bob).toHaveTextContent("BP");
     // The role selects show the current role per row.
     const selects = screen.getAllByRole("combobox", { name: /rol/i });
     expect(selects).toHaveLength(2);

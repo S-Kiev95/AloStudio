@@ -263,7 +263,9 @@ def present_agent(
     Pass ``None`` when there is no membership row; the payload falls
     back to agent (0), as Rails' safe-nav did.
     """
-    from app.domains.users.models import _AVAIL_INT_TO_STR  # local to avoid cycle
+    # local to avoid cycle
+    from app.domains.users.avatar import avatar_link
+    from app.domains.users.models import _AVAIL_INT_TO_STR
 
     body: dict[str, Any] = {
         "id": user.id,
@@ -278,7 +280,7 @@ def present_agent(
         "available_name": user.display_name or user.name,
         "name": user.name,
         "role": account_user_role if account_user_role is not None else 0,
-        "thumbnail": getattr(user, "avatar_url", None) or "",
+        "thumbnail": avatar_link(user),
     }
     if user.custom_attributes:
         body["custom_attributes"] = user.custom_attributes

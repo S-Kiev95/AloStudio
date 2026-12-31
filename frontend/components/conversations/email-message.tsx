@@ -58,7 +58,7 @@ export function EmailMessage({
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-start gap-3 p-3 text-left"
       >
-        <Avatar name={author} size="sm" />
+        <Avatar name={author} src={outgoing ? message.sender?.thumbnail : undefined} size="sm" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span className="text-sm font-medium text-fg">{author}</span>

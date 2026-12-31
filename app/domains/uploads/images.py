@@ -53,25 +53,27 @@ def _flatten(im: Image.Image) -> Image.Image:
     return im.convert("RGB")
 
 
-def to_instagram_jpeg(data: bytes) -> bytes:
-    """Return ``data`` as a JPEG within Instagram's limits.
+def to_instagram_jpeg(data: bytes, *, max_edge: int | None = None) -> bytes:
+    """Return ``data`` as a JPEG within Instagram's limits, or no bigger than
+    ``max_edge`` pixels when it is for something else.
 
     Raises :class:`ImageConversionError` if the bytes aren't a decodable
     image (a video, a PDF, a corrupt upload).
     """
+    max_edge = max_edge or MAX_EDGE
     try:
         with _ONE_AT_A_TIME, Image.open(io.BytesIO(data)) as opened:
             # A big JPEG (a phone's photo) is read already reduced, to twice
             # the final size or more.
             longest = max(opened.size)
-            opened.draft("RGB", [max(1, side * 2 * MAX_EDGE // longest) for side in opened.size])
+            opened.draft("RGB", [max(1, side * 2 * max_edge // longest) for side in opened.size])
             if opened.width * opened.height > MAX_PIXELS:
                 raise ImageConversionError("too many pixels")
             # Bake in the EXIF rotation phones set instead of rotating pixels.
             im = ImageOps.exif_transpose(opened) or opened
             im = _flatten(im)
-            if max(im.size) > MAX_EDGE:
-                im.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
+            if max(im.size) > max_edge:
+                im.thumbnail((max_edge, max_edge), Image.Resampling.LANCZOS)
 
             for quality in _QUALITY_STEPS:
                 buf = io.BytesIO()

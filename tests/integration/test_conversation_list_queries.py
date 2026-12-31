@@ -29,12 +29,14 @@ from app.domains.contacts.models import Contact, ContactInbox
 from app.domains.conversations.finder import conversation_finder
 from app.domains.conversations.models import (
     MESSAGE_TYPE_INCOMING,
+    MESSAGE_TYPE_OUTGOING,
     Conversation,
     Message,
 )
 from app.domains.conversations.presenters import present_conversations_index
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
+from app.domains.users.models import User
 from app.main import app
 
 pytestmark = pytest.mark.integration
@@ -224,10 +226,7 @@ async def test_the_page_shows_what_the_whole_history_shows(db_session):
     from datetime import UTC, datetime, timedelta
 
     from app.domains.conversations.finder import _list_loaders
-    from app.domains.conversations.models import (
-        MESSAGE_TYPE_ACTIVITY,
-        MESSAGE_TYPE_OUTGOING,
-    )
+    from app.domains.conversations.models import MESSAGE_TYPE_ACTIVITY
     from app.domains.conversations.presenters import present_conversation
 
     owner = await _seed(db_session, conversations=4, messages_each=0)
@@ -335,15 +334,28 @@ async def test_the_message_list_costs_a_bounded_number_of_queries(
             )
         )
     ).first()
+    # Each one by a different person: finding out who wrote them is one query.
+    people = [User(name=f"Persona {i}", uid=f"p{i}@qcount.example.com") for i in range(20)]
+    db_session.add_all(people)
+    await db_session.flush()
+    messages = (
+        await db_session.exec(select(Message).where(Message.conversation_id == conv.id))
+    ).all()
+    for message, person in zip(messages, people, strict=True):
+        message.message_type = MESSAGE_TYPE_OUTGOING
+        message.sender_type, message.sender_id = "User", person.id
+        db_session.add(message)
+    await db_session.flush()
+    account_id, display_id = owner.account.id, conv.display_id
+    db_session.expunge_all()
 
     counter.total = 0
     resp = await client.get(
-        f"/api/v1/accounts/{owner.account.id}/conversations/"
-        f"{conv.display_id}/messages",
+        f"/api/v1/accounts/{account_id}/conversations/{display_id}/messages",
         headers=headers.as_response_headers(),
     )
     assert resp.status_code == 200, resp.text
-    assert len(resp.json()["payload"]) == 20
+    assert len({m["sender"]["name"] for m in resp.json()["payload"]}) == 20
 
     print(f"\n  los mensajes costaron {counter.total} consultas para 20 filas")
     assert counter.total <= MAX_QUERIES, (

@@ -78,6 +78,8 @@ type ViewTab = "organization" | "personal" | "signatures";
 export function EmailTemplatesView({ accountId }: { accountId: string }) {
   const t = useT();
   const profile = useProfile();
+  // Whoever gets the email has no session: their photo has another link there.
+  const photoUrl = useEmailSignature(accountId, "personal").data?.photo_url;
 
   const targetAccountId = Number(accountId);
   const membership = profile.data?.accounts?.find(
@@ -104,9 +106,9 @@ export function EmailTemplatesView({ accountId }: { accountId: string }) {
       jobTitle: p.job_title ?? undefined,
       email: p.email,
       phone,
-      avatarUrl: p.avatar_url ?? undefined,
+      avatarUrl: photoUrl,
     };
-  }, [profile.data]);
+  }, [profile.data, photoUrl]);
 
   return (
     <div className="space-y-6">

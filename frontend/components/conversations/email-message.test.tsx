@@ -106,6 +106,19 @@ describe("EmailMessage", () => {
     expect(screen.getByText("Ana Rodríguez")).toBeInTheDocument();
   });
 
+  it("shows the photo of the one who wrote from here", () => {
+    const sender = { id: 3, name: "Ana Rodríguez", thumbnail: "/api/backend/foto" };
+    const { container, unmount } = renderMsg({
+      message_type: 1,
+      content_attributes: {},
+      sender,
+    });
+    expect(container.querySelector("img")).toHaveAttribute("src", sender.thumbnail);
+    unmount();
+    // The contact of the thread may not be who wrote this one: "Alice Waters".
+    expect(renderMsg({ sender }).container.querySelector("img")).toBeNull();
+  });
+
   it("says so when a message has no body", () => {
     renderMsg({ content: null });
     expect(screen.getByText("(sin texto)")).toBeInTheDocument();

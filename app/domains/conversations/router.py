@@ -95,6 +95,7 @@ from app.domains.conversations.service import (
     MessageBuilderParams,
     _AttachmentSpec,
     _parse_label_csv,
+    attach_resolved_senders,
     create_conversation,
     create_message,
     mute_conversation_with_activity,
@@ -1197,10 +1198,9 @@ async def index_messages(
         ),
     )
     if around is not None:
-        return present_messages_index(
-            await _messages_around(session, conversation_id=conv.id, message_id=around),
-            conversation=conv,
-        )
+        rows = await _messages_around(session, conversation_id=conv.id, message_id=around)
+        await attach_resolved_senders(session, messages=rows, conversation=conv)
+        return present_messages_index(rows, conversation=conv)
 
     filters = [Message.conversation_id == conv.id]
     if before is not None:
@@ -1221,12 +1221,13 @@ async def index_messages(
         # ``message.conversation`` is not listed on purpose: it is a
         # many-to-one to the row ``_load_conversation_by_display_id``
         # already put in the identity map, which SQLAlchemy resolves
-        # without a query. ``_resolved_sender`` is a plain attribute the
-        # service attaches, not a relationship.
+        # without a query. Who wrote each one is not a relationship either:
+        # ``attach_resolved_senders`` finds them all at once.
         .options(lazyload("*"), selectinload(Message.attachments))
     )
     rows = list((await session.exec(stmt)).all())
     rows.reverse()  # Rails returns oldest-first in the payload.
+    await attach_resolved_senders(session, messages=rows, conversation=conv)
     return present_messages_index(rows, conversation=conv)
 
 

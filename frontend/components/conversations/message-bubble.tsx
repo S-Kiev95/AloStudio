@@ -29,6 +29,7 @@ import {
 import { clockTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { useLocale, useT } from "@/lib/i18n/provider";
+import { Avatar } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   CallPermissionNote,
@@ -640,7 +641,9 @@ export function MessageBubble({
   const time = clockTime(message.created_at, locale);
   // Written by AloStudio's AI (agente-ia, 2b), the only bot that sends
   // as itself (webhook bots reply through the API).
-  const fromBot = message.sender_type === "AgentBot";
+  const fromBot = message.sender_type === "AgentBot" || message.sender?.type === "agent_bot";
+  // The contact's is at the top of the conversation.
+  const photo = outgoing ? message.sender?.thumbnail : undefined;
   const edited = message.content_attributes?.edited === true;
   const scheduled = Boolean(message.content_attributes?.scheduled_message_id);
   const flow = message.content_attributes?.flow;
@@ -773,8 +776,10 @@ export function MessageBubble({
             className={cn(
               "mt-1 font-numeric text-[11px] tabular-nums text-fg-muted",
               outgoing ? "text-right" : "text-left",
+              photo && "flex items-center gap-1.5",
             )}
           >
+            {photo ? <Avatar name={author ?? ""} src={photo} size="xs" /> : null}
             {caption}
           </span>
         ) : null)}

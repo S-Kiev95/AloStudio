@@ -94,24 +94,11 @@ async def _pieces(file: UploadFile) -> AsyncIterator[bytes]:
         yield piece
 
 
-async def store_upload_blob(
-    account_id: int,
-    *,
-    filename: str | None,
-    content_type: str | None,
-    data: bytes | UploadFile,
-) -> dict[str, Any]:
-    """Store ``data`` server-side and return ``{key, file_url}``.
-
-    Unlike :func:`presign_upload` (browser → object store directly), this
-    takes the bytes through our API — the only workable path when the object
-    store is internal-only and unreachable from the browser. An
-    ``UploadFile`` goes in pieces: it is never whole in memory.
-    """
-    key = (
-        f"accounts/{account_id}/uploads/"
-        f"{uuid4().hex}/{safe_filename(filename)}"
-    )
+async def store_file(
+    key: str, data: bytes | UploadFile, *, content_type: str | None
+) -> str:
+    """Store ``data`` as ``key`` and return its ``file_url``. An
+    ``UploadFile`` goes in pieces: it is never whole in memory."""
     put_url = presigned_put_url(key, expires=UPLOAD_TTL_SECONDS)
     whole = isinstance(data, bytes)
     async with httpx.AsyncClient(timeout=_PUT_TIMEOUT) as client:
@@ -124,7 +111,27 @@ async def store_upload_blob(
             },
         )
         resp.raise_for_status()
-    return {"key": key, "file_url": object_url(key)}
+    return object_url(key)
+
+
+async def store_upload_blob(
+    account_id: int,
+    *,
+    filename: str | None,
+    content_type: str | None,
+    data: bytes | UploadFile,
+) -> dict[str, Any]:
+    """Store ``data`` server-side and return ``{key, file_url}``.
+
+    Unlike :func:`presign_upload` (browser → object store directly), this
+    takes the bytes through our API — the only workable path when the object
+    store is internal-only and unreachable from the browser.
+    """
+    key = (
+        f"accounts/{account_id}/uploads/"
+        f"{uuid4().hex}/{safe_filename(filename)}"
+    )
+    return {"key": key, "file_url": await store_file(key, data, content_type=content_type)}
 
 
 __all__ = [
@@ -136,6 +143,7 @@ __all__ = [
     "looks_like_video",
     "presign_upload",
     "safe_filename",
+    "store_file",
     "store_upload_blob",
     "video_filename",
 ]

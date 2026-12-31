@@ -42,6 +42,7 @@ Deferred explicitly:
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
@@ -52,7 +53,8 @@ if TYPE_CHECKING:  # pragma: no cover
     from app.domains.users.models import User
 
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import select
+from sqlalchemy.orm import lazyload
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.after_commit import AfterCommit
@@ -1324,6 +1326,39 @@ async def _attach_resolved_sender(
     message._resolved_sender = None
 
 
+async def attach_resolved_senders(
+    session: AsyncSession, *, messages: Sequence[Message], conversation: Conversation
+) -> None:
+    """:func:`_attach_resolved_sender` for a page of messages, in at most one
+    query per kind of sender. The conversation comes with its contact and its
+    assignee, who wrote most of them."""
+    from app.domains.agent_bots.models import AgentBot
+    from app.domains.contacts.models import Contact
+    from app.domains.users.models import User
+
+    senders: dict[tuple[str | None, int | None], Any] = {
+        (SENDER_TYPE_CONTACT, conversation.contact_id): conversation.contact,
+        (SENDER_TYPE_USER, conversation.assignee_id): conversation.assignee,
+    }
+    for kind, model in (
+        (SENDER_TYPE_CONTACT, Contact),
+        (SENDER_TYPE_USER, User),
+        (SENDER_TYPE_AGENT_BOT, AgentBot),
+    ):
+        missing = {
+            m.sender_id
+            for m in messages
+            if m.sender_type == kind and (kind, m.sender_id) not in senders
+        }
+        if missing:
+            rows = await session.exec(
+                select(model).where(col(model.id).in_(missing)).options(lazyload("*"))
+            )
+            senders |= {(kind, row.id): row for row in rows.all()}
+    for message in messages:
+        message._resolved_sender = senders.get((message.sender_type, message.sender_id))
+
+
 async def _apply_message_post_create(
     session: AsyncSession, *, message: Message, conversation: Conversation
 ) -> None:
@@ -2384,6 +2419,7 @@ __all__ = [
     "ConversationBuilderParams",
     "MessageBuilderParams",
     "_AttachmentSpec",
+    "attach_resolved_senders",
     "bot_handoff",
     "create_conversation",
     "create_message",

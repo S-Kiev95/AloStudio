@@ -42,12 +42,35 @@ const PROFILE = {
   name: "Sofía Costa",
   email: "sofia@ctc.edu.uy",
   availableName: "Sofía Costa",
+  avatarUrl: null,
   pubsubToken: null,
   activeAccountId: 1,
   locale: "es",
   tourPending: false,
   accounts: [{ id: 1, name: "Instituto CTC", role: "administrator" }],
 };
+
+describe("DashboardShell — el botón de la persona", () => {
+  it("muestra su foto, o sus iniciales si no tiene", () => {
+    const shell = (avatarUrl: string | null) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <DashboardShell accountId="1" profile={{ ...PROFILE, avatarUrl }}>
+          <div>Contenido</div>
+        </DashboardShell>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(shell(null));
+    const button = () => screen.getByLabelText("Menú de usuario");
+    expect(button()).toHaveTextContent("SC");
+    expect(button().querySelector("img")).toBeNull();
+
+    rerender(shell("/api/backend/api/v1/users/1/avatar?v=abc"));
+    expect(button().querySelector("img")).toHaveAttribute(
+      "src",
+      "/api/backend/api/v1/users/1/avatar?v=abc",
+    );
+  });
+});
 
 describe("DashboardShell — barra superior móvil y cajón", () => {
   it("mantiene el cartel neón sin recorte max-lg:truncate y cierra el cajón con Escape", () => {

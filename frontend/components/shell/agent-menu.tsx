@@ -4,6 +4,7 @@ import { Compass, LogOut, UserCircle2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { Avatar } from "@/components/ui/avatar";
 import { useDismissOnOutsideAndEscape } from "@/lib/hooks/use-dismiss";
 import { useT } from "@/lib/i18n/provider";
 import { animatePopoverIn } from "@/lib/motion/neon-motion";
@@ -12,10 +13,12 @@ import { cn } from "@/lib/utils";
 export function AgentMenu({
   name,
   email,
+  avatarUrl,
   onTour,
 }: {
   name: string;
   email: string;
+  avatarUrl: string | null;
   /** Shows the tour of the app again. */
   onTour: () => void;
 }) {
@@ -66,9 +69,13 @@ export function AgentMenu({
         )}
         aria-label={t("shell.userMenu")}
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-focused text-xs font-medium text-lit ring-1 ring-inset ring-glass">
-          {initials}
-        </span>
+        {avatarUrl ? (
+          <Avatar name={name} src={avatarUrl} size="sm" />
+        ) : (
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-focused text-xs font-medium text-lit ring-1 ring-inset ring-glass">
+            {initials}
+          </span>
+        )}
       </summary>
       <div
         ref={menuRef}

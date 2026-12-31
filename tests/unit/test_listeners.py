@@ -132,7 +132,7 @@ async def test_broadcast_includes_performer_when_set() -> None:
     if Current.user.present?``.
     """
     bc = _RecBroadcaster()
-    performer = SimpleNamespace(id=99, name="Alice", display_name="Alice A.")
+    performer = SimpleNamespace(id=99, name="Alice", display_name="Alice A.", avatar_url=None)
     listener = ActionCableListener(session=None, broadcaster=bc, performer=performer)  # type: ignore[arg-type]
 
     await listener._broadcast(

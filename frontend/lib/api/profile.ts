@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ROLE_ADMINISTRATOR } from "./account";
 import { apiFetch } from "./fetcher";
+import { validateMediaFile } from "./media";
 
 /**
  * Client-side hooks over the ``/api/v1/profile`` endpoints. The
@@ -84,6 +85,26 @@ export function useUpdateProfile() {
       const res = await apiFetch<ProfileResponse>("/api/v1/profile", {
         method: "PUT",
         body: JSON.stringify({ profile: input }),
+      });
+      return res.data;
+    },
+    onSuccess: () => invalidate(qc),
+  });
+}
+
+/** ``POST /api/v1/profile/avatar`` — the photo they picked. Removing it is an
+ *  update with an empty ``avatar_url``. */
+export function useUploadProfilePhoto() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (file: File) => {
+      const problem = validateMediaFile(file);
+      if (problem) throw new Error(problem);
+      const body = new FormData();
+      body.append("file", file, file.name);
+      const res = await apiFetch<ProfileResponse>("/api/v1/profile/avatar", {
+        method: "POST",
+        body,
       });
       return res.data;
     },

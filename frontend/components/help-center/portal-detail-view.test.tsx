@@ -26,6 +26,8 @@ function portal(allowedLocales: string[]) {
     homepage_link: null,
     page_title: null,
     header_text: null,
+    logo: "http://minio:9000/files/accounts/1/uploads/1/logo.png",
+    logo_url: "/api/backend/api/v1/accounts/1/uploads/blob?url=logo",
     config: { allowed_locales: allowedLocales },
     archived: false,
   };
@@ -63,6 +65,16 @@ function wrap(ui: React.ReactElement) {
   });
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
+
+describe("PortalDetailView logo", () => {
+  it("shows it through the panel, not from where it is kept", async () => {
+    wrap(<PortalDetailView accountId="1" slug="test-portal" />);
+    expect(await screen.findByAltText("Test Portal")).toHaveAttribute(
+      "src",
+      "/api/backend/api/v1/accounts/1/uploads/blob?url=logo",
+    );
+  });
+});
 
 describe("PortalDetailView locale picker", () => {
   it("filters articles by the picked portal locale", async () => {

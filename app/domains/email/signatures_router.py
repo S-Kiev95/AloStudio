@@ -18,6 +18,7 @@ from app.core.db import get_session
 from app.core.deps import AccountContext, account_context, require_admin
 from app.domains.email import signatures_service as svc
 from app.domains.email.models import EmailSignature
+from app.domains.users.avatar import public_avatar_url
 
 router = APIRouter(
     prefix="/api/v1/accounts/{account_id}/email_signatures",
@@ -32,8 +33,9 @@ class SignatureUpsert(BaseModel):
 
 
 def present_signature(
-    row: EmailSignature | None, *, scope: str, fallback_text: str = ""
+    row: EmailSignature | None, *, scope: str, fallback_text: str = "", photo_url: str = ""
 ) -> dict[str, Any]:
+    """``photo_url`` is what ``{{foto}}`` shows in the emails they send."""
     if row is None:
         return {
             "id": None,
@@ -42,6 +44,7 @@ def present_signature(
             "signature_text": "",
             "signature_design": None,
             "fallback_text": fallback_text,
+            "photo_url": photo_url,
             "created_at": None,
             "updated_at": None,
         }
@@ -52,6 +55,7 @@ def present_signature(
         "signature_text": row.signature_text,
         "signature_design": row.signature_design,
         "fallback_text": fallback_text,
+        "photo_url": photo_url,
         "created_at": row.created_at.isoformat() if row.created_at else None,
         "updated_at": row.updated_at.isoformat() if row.updated_at else None,
     }
@@ -98,6 +102,7 @@ async def show_personal_signature(
         row,
         scope="personal",
         fallback_text=(ctx.user.message_signature or ""),
+        photo_url=public_avatar_url(ctx.user),
     )
 
 
@@ -122,6 +127,7 @@ async def update_personal_signature(
         row,
         scope="personal",
         fallback_text=(ctx.user.message_signature or ""),
+        photo_url=public_avatar_url(ctx.user),
     )
 
 

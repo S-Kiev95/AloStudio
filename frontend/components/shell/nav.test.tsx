@@ -44,6 +44,7 @@ const MOCK_PROFILE: Profile = {
   id: 1,
   name: "Ada Lovelace",
   availableName: "Ada Lovelace",
+  avatarUrl: null,
   email: "ada@example.com",
   pubsubToken: "tok",
   activeAccountId: 1,

@@ -157,10 +157,20 @@ def stored_key(stored_url: str) -> str | None:
     return unquote(stored_url[len(marker) :])
 
 
+def url_version(stored_url: str) -> str:
+    """Changes with the file: the ``?v=`` of a link that is otherwise always
+    the same, so a browser doesn't keep showing the one before."""
+    return hashlib.sha256(stored_url.encode("utf-8")).hexdigest()[:12]
+
+
+def is_inside(key: str, folder: str) -> bool:
+    return key.startswith(f"{folder}/") and ".." not in key.split("/")
+
+
 def belongs_to(key: str, account_id: int) -> bool:
     """Whether ``key`` is a file of the account: all of them are kept under
     ``accounts/{account_id}/``."""
-    return key.startswith(f"accounts/{account_id}/") and ".." not in key.split("/")
+    return is_inside(key, f"accounts/{account_id}")
 
 
 def signed_read_url(stored_url: str, *, account_id: int, expires: int = 3600) -> str:
@@ -221,12 +231,14 @@ async def serve_file(
     content_type: str | None = None,
     filename: str | None = None,
     cache: str = "private, max-age=3600",
+    only: str = "",
 ) -> Response:
     """Hand out the file at ``url`` from our own origin, as it arrives.
 
     ``part`` is the request's ``Range``: a player asks for one to move along
-    an audio or a video, and Safari plays neither without it. Raises
-    ``httpx.HTTPError`` when the file can't be read.
+    an audio or a video, and Safari plays neither without it. ``only`` is how
+    its type has to begin (``image/``). Raises ``httpx.HTTPError`` when the
+    file can't be read or isn't of that type.
     """
     # Guarded: the URL can come from a widget visitor or an unverified
     # webhook, and whoever asks gets the body. As it is ("identity"), so its
@@ -255,6 +267,10 @@ async def serve_file(
             await client.aclose()
 
     content_type = content_type or resp.headers.get("content-type") or "application/octet-stream"
+    if not content_type.startswith(only):
+        await resp.aclose()
+        await client.aclose()
+        raise BlockedDestination(f"the file is not {only}*", request=resp.request)
     headers = serving_headers(content_type, filename=filename, cache=cache)
     if "content-encoding" not in resp.headers:
         for name in ("Accept-Ranges", "Content-Length", "Content-Range"):
@@ -267,10 +283,12 @@ async def serve_file(
 
 __all__ = [
     "belongs_to",
+    "is_inside",
     "object_url",
     "presigned_put_url",
     "serve_file",
     "serving_headers",
     "signed_read_url",
     "stored_key",
+    "url_version",
 ]

@@ -9,12 +9,16 @@ Anchors:
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from urllib.parse import unquote, urlparse
 
+import httpx
 import pytest
+import respx
 from httpx import ASGITransport, AsyncClient
 
 from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
+from app.core.storage import object_url
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.main import app
@@ -108,6 +112,77 @@ async def test_show_portal_404_when_archived(client, db_session):
     )
     resp = await client.get(f"/hc/{slug}")
     assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Logo
+# ---------------------------------------------------------------------------
+async def _set_logo(client, owner, headers, slug, logo: str, **more) -> dict:
+    saved = await client.patch(
+        f"/api/v1/accounts/{owner.account.id}/portals/{slug}",
+        json={"portal": {"logo": logo, **more}},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    return saved.json()
+
+
+@respx.mock
+async def test_the_logo_is_seen_without_a_session(client, db_session):
+    owner, headers, slug = await _seed_admin_and_portal(db_session, client, "-lg")
+    stored = object_url(f"accounts/{owner.account.id}/uploads/1/logo.webp")
+    respx.get(url__startswith=stored).mock(
+        return_value=httpx.Response(200, content=b"logo", headers={"content-type": "image/webp"})
+    )
+    saved = await _set_logo(client, owner, headers, slug, stored)
+
+    public = await client.get(f"/hc/{slug}")
+    link = public.json()["logo"]
+    assert urlparse(stored).netloc not in unquote(public.text)
+    assert link.startswith(f"/api/backend/hc/{slug}/logo?v=")
+    shown = await client.get(link.removeprefix("/api/backend"))
+    assert (shown.status_code, shown.content) == (200, b"logo")
+    assert shown.headers["content-type"] == "image/webp"
+    assert shown.headers["cache-control"].startswith("public")
+
+    # The form sends back what was saved; the panel shows the other one.
+    assert saved["logo"] == stored
+    in_panel = saved["logo_url"].removeprefix("/api/backend")
+    assert (await client.get(in_panel, headers=headers)).content == b"logo"
+    assert (await client.get(in_panel)).status_code == 401
+
+    # Another logo, another link: browsers keep the one they have.
+    await _set_logo(client, owner, headers, slug, stored.replace("/1/", "/2/"))
+    assert (await client.get(f"/hc/{slug}")).json()["logo"] != link
+
+
+@respx.mock
+async def test_nothing_but_the_logo_comes_out_of_a_portal(client, db_session):
+    owner, headers, slug = await _seed_admin_and_portal(db_session, client, "-lx")
+    acc = owner.account.id
+    store = respx.get(url__startswith=object_url(""))
+    store.mock(return_value=httpx.Response(200, content=b"x"))
+    url = f"/hc/{slug}/logo"
+
+    assert (await client.get(url)).status_code == 404  # none yet
+    for logo in (
+        object_url(f"accounts/{acc + 1}/uploads/1/logo.png"),
+        object_url(f"accounts/{acc}/../{acc + 1}/uploads/1/logo.png"),
+        "https://cdn.example.com/logo.png",
+    ):
+        await _set_logo(client, owner, headers, slug, logo)
+        assert (await client.get(url)).status_code == 404, logo
+    assert (await client.get(f"/hc/{slug}")).json()["logo"] == "https://cdn.example.com/logo.png"
+    assert not store.called
+
+    logo = object_url(f"accounts/{acc}/uploads/1/planilla.csv")
+    await _set_logo(client, owner, headers, slug, logo)
+    assert (await client.get(url)).status_code == 404
+    logo = object_url(f"accounts/{acc}/uploads/1/logo.png")
+    await _set_logo(client, owner, headers, slug, logo)
+    assert (await client.get(url)).status_code == 200
+    await _set_logo(client, owner, headers, slug, logo, archived=True)
+    assert (await client.get(url)).status_code == 404
 
 
 # ---------------------------------------------------------------------------

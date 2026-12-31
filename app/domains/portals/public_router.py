@@ -8,6 +8,7 @@ Ported from:
 Route map:
 
   * ``GET /hc/<slug>``                         — portal detail (404 if archived)
+  * ``GET /hc/<slug>/logo``                    — its logo, and no other file
   * ``GET /hc/<slug>/articles[?locale=]``      — published articles only
   * ``GET /hc/<slug>/categories[?locale=]``    — categories listing
 
@@ -21,9 +22,12 @@ surface on the public side (drafts + archived stay hidden).
 
 from __future__ import annotations
 
+import mimetypes
 from typing import Annotated, Any
 
+import httpx
 from fastapi import APIRouter, Depends, Path, Query
+from fastapi.responses import Response
 from sqlmodel import or_, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -31,6 +35,7 @@ from app.core.db import get_session
 from app.core.embeddings import account_read_model, provider_enabled
 from app.core.errors import ChatwootHTTPException
 from app.core.llm import LlmError
+from app.core.storage import serve_file, signed_read_url, stored_key
 from app.domains.portals.embeddings import log_shadow_search, vector_search
 from app.domains.portals.models import (
     ARTICLE_STATUS_PUBLISHED,
@@ -41,7 +46,7 @@ from app.domains.portals.models import (
 from app.domains.portals.presenters import (
     present_article,
     present_category,
-    present_portal,
+    present_public_portal,
 )
 
 public_router = APIRouter(prefix="/hc", tags=["public-help-center"])
@@ -74,7 +79,37 @@ async def show_portal(
 ) -> dict[str, Any]:
     """``GET /hc/<slug>`` — the portal detail page payload."""
     portal = await _resolve_portal(session, slug)
-    return present_portal(portal)
+    return present_public_portal(portal)
+
+
+@public_router.get("/{slug}/logo")
+async def show_logo(
+    slug: Annotated[str, Path()],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """``GET /hc/<slug>/logo`` — the logo of a portal, which is where its
+    ``logo`` links. An address from elsewhere is linked as it is, not fetched."""
+    portal = await _resolve_portal(session, slug)
+    logo = portal.logo or ""
+    not_found = ChatwootHTTPException(
+        status_code=404, detail={"error": "Resource could not be found"}
+    )
+    if stored_key(logo) is None:
+        raise not_found
+    try:
+        response = await serve_file(
+            signed_read_url(logo, account_id=portal.account_id),
+            part=None,
+            content_type=mimetypes.guess_type(logo)[0],
+            # The link changes with the logo.
+            cache="public, max-age=86400",
+            only="image/",
+        )
+    except httpx.HTTPError as exc:
+        raise not_found from exc
+    # The connection goes back to the pool before the file is sent.
+    await session.commit()
+    return response
 
 
 @public_router.get("/{slug}/articles")

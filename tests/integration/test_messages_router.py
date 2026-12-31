@@ -23,6 +23,7 @@ from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.db import get_session
 from app.core.storage import object_url
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.agent_bots.models import AgentBot
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.models import (
@@ -193,6 +194,52 @@ async def test_messages_index_returns_created_messages(client, seeded):
     # Oldest-first in the payload (Rails reverses in the jbuilder).
     assert payload[0]["content"] == "msg 0"
     assert payload[-1]["content"] == "msg 2"
+
+
+async def test_messages_index_says_who_wrote_each_one(client, seeded, db_session):
+    """The thread shows their name and their photo. Nothing is left in the
+    session from writing them, as when a request really comes."""
+    owner, agent_side, inbox, contact, _, conv, admin_h = seeded
+    bot = AgentBot(account_id=owner.account.id, name="Luna")
+    agent = agent_side.user
+    agent.avatar_url = object_url(f"users/{agent.id}/avatar/1.jpg")
+    db_session.add_all([bot, agent])
+    await db_session.flush()
+    written = {
+        text: Message(
+            account_id=owner.account.id,
+            inbox_id=inbox.id,
+            conversation_id=conv.id,
+            message_type=0 if kind == "Contact" else 1,
+            sender_type=kind,
+            sender_id=sender_id,
+            content=text,
+        )
+        for text, kind, sender_id in (
+            ("hola", "Contact", contact.id),
+            ("soy la IA", "AgentBot", bot.id),
+            ("te ayudo", "User", agent.id),
+            ("desde el teléfono", None, None),
+        )
+    }
+    db_session.add_all(written.values())
+    await db_session.flush()
+    url = (
+        f"/api/v1/accounts/{owner.account.id}/conversations/{conv.display_id}/messages"
+    )
+    middle, agent_id, contact_id = written["te ayudo"].id, agent.id, contact.id
+    db_session.expunge_all()
+
+    for query in ("", f"?around={middle}"):
+        payload = (await client.get(url + query, headers=admin_h)).json()["payload"]
+        senders = {m["content"]: m.get("sender") for m in payload}
+        assert senders["hola"]["id"] == contact_id
+        assert (senders["soy la IA"]["name"], senders["soy la IA"]["type"]) == ("Luna", "agent_bot")
+        assert senders["te ayudo"]["name"] == "Agent Beta"
+        assert senders["te ayudo"]["thumbnail"].startswith(
+            f"/api/backend/api/v1/users/{agent_id}/avatar?v="
+        )
+        assert senders["desde el teléfono"] is None
 
 
 async def test_messages_index_before_cursor(client, seeded, db_session):

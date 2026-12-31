@@ -17,12 +17,17 @@ export async function PortalHeader({ portal }: { portal: Portal }) {
           href={`/hc/${portal.slug}`}
           className="flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold text-white"
-            style={{ backgroundColor: accent }}
-          >
-            {portal.name.slice(0, 1).toUpperCase()}
-          </span>
+          {portal.logo_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={portal.logo_url} alt="" className="h-9 max-w-40 shrink-0 object-contain" />
+          ) : (
+            <span
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-semibold text-white"
+              style={{ backgroundColor: accent }}
+            >
+              {portal.name.slice(0, 1).toUpperCase()}
+            </span>
+          )}
           <span className="font-semibold text-fg">{portal.name}</span>
         </Link>
         {portal.homepage_link ? (

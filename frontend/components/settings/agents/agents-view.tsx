@@ -249,7 +249,7 @@ function AgentRow({
 
   return (
     <li className="flex flex-wrap items-center justify-end gap-3 px-4 py-3 transition-colors hover:bg-hover-glass">
-      <Avatar name={agent.name || agent.email || "?"} />
+      <Avatar name={agent.name || agent.email || "?"} src={agent.thumbnail} />
       <div className="min-w-0 flex-1 basis-48">
         <p className="truncate text-sm font-medium text-fg">
           {agent.name}

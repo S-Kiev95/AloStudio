@@ -147,6 +147,7 @@ from app.domains.uploads.public_router import (
 )
 from app.domains.uploads.router import router as uploads_router
 from app.domains.usage.router import router as usage_router
+from app.domains.users.router import avatars_router
 from app.domains.users.router import router as profile_router
 from app.domains.web_widget.router import router as web_widget_router
 from app.domains.webhooks.router import router as outbound_webhooks_router
@@ -265,6 +266,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_google_router)
     app.include_router(resend_confirmation_router)
     app.include_router(profile_router)
+    app.include_router(avatars_router)
     app.include_router(inboxes_router)
     app.include_router(inbox_members_router)
     app.include_router(teams_router)
