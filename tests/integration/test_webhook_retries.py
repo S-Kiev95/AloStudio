@@ -20,7 +20,7 @@ Anchors:
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -247,6 +247,8 @@ async def test_arq_task_writes_dead_letter_row_when_exhausted(db_session):
     assert dl.last_status_code == 500
     assert dl.attempts == MAX_ATTEMPTS
     assert dl.body["content"] == "x"
+    # Whatever the server's own time zone.
+    assert abs(dl.last_attempted_at - datetime.now(UTC)) < timedelta(minutes=5)
 
 
 @respx.mock

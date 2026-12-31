@@ -227,7 +227,7 @@ async def write_dead_letter(
         last_status_code=outcome.status_code,
         last_error=outcome.error,
         attempts=attempts,
-        last_attempted_at=datetime.now(UTC).replace(tzinfo=None),
+        last_attempted_at=datetime.now(UTC),
     )
     session.add(row)
     await session.flush()
