@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from app.core.models_registry import import_all_models
+from app.core.storage import object_url
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.appointments import service as appointments
 from app.domains.appointments.importer import import_postiz_crm
@@ -26,11 +27,13 @@ from app.domains.contacts.service import (
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
+    _AttachmentSpec,
     create_conversation,
     create_message,
     mute_conversation_with_activity,
     unmute_conversation_with_activity,
 )
+from app.domains.conversations.transcription import save_transcript
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.publishing import service as publishing
 from app.domains.publishing.adapters import PublishResult
@@ -435,6 +438,47 @@ async def test_a_sent_message_tells_when_it_arrives_or_is_refused(db_session, de
         (message.id, "failed"),
     ]
     assert bodies[-1]["content_attributes"]["external_error"] == "131026: Undeliverable"
+
+
+async def test_a_voice_note_brings_its_file_and_then_its_words(db_session, deliveries):
+    owner = await _account(db_session, "-vn", events=["message_created", "message_updated"])
+    text = await _sent(db_session, owner, await _seed_inbox(db_session, owner), "texto")
+    note = await create_message(
+        db_session,
+        conversation=text.conversation,
+        params=MessageBuilderParams(
+            content=None,
+            message_type="incoming",
+            attachments=[
+                _AttachmentSpec(
+                    file_type="audio",
+                    external_url=object_url(f"accounts/{owner.account.id}/nota.ogg"),
+                    extension="ogg",
+                )
+            ],
+        ),
+        user_id=None,
+    )
+    await _commit(db_session)
+    await save_transcript(
+        db_session,
+        note.attachments[0],
+        text="Quiero anotarme",
+        language="es",
+        seconds=3,
+        model="whisper",
+    )
+    await _commit(db_session)
+
+    plain, arrived = _events(deliveries, "message_created")
+    assert "attachments" not in plain
+    (file,) = arrived["attachments"]
+    assert (file["file_type"], file["extension"], file["transcribed_text"]) == ("audio", "ogg", "")
+    # Whoever gets the event has no session: the link opens on its own.
+    assert f"/public/attachments/{note.attachments[0].id}?exp=" in file["data_url"]
+    (heard,) = _events(deliveries, "message_updated")
+    assert heard["id"] == note.id
+    assert [a["transcribed_text"] for a in heard["attachments"]] == ["Quiero anotarme"]
 
 
 async def test_an_inbox_webhook_leaves_out_the_other_inboxes(db_session, deliveries):

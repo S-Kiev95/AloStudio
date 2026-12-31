@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.config import get_settings
+from app.core.storage import object_url
 from app.domains.accounts.models import Account
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.contacts.models import Contact
@@ -19,6 +20,7 @@ from app.domains.contacts.service import ContactInboxBuilder
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
+    _AttachmentSpec,
     create_conversation,
     create_message,
 )
@@ -212,6 +214,37 @@ async def test_show_message(mcp_session):
         body = _body(result)
         assert body["content"] == "probe"
         assert body["message_type"] == "incoming"
+
+
+async def test_messages_say_what_files_came_and_what_an_audio_says(mcp_session):
+    owner, token, conv = await _seed(mcp_session, suffix="-fi")
+    msg = await create_message(
+        mcp_session,
+        conversation=conv,
+        params=MessageBuilderParams(
+            content=None,
+            message_type="incoming",
+            attachments=[
+                _AttachmentSpec(
+                    file_type="audio",
+                    external_url=object_url(f"accounts/{owner.account.id}/nota.ogg"),
+                    meta={"transcribed_text": "Quiero anotarme"},
+                )
+            ],
+        ),
+        user_id=None,
+    )
+    await mcp_session.commit()
+    os.environ["MCP_BEARER_TOKEN"] = token
+
+    async with Client(build_server()) as client:
+        listed = _body(await client.call_tool("list_messages", {"conversation_id": conv.id}))
+        one = _body(await client.call_tool("show_message", {"message_id": msg.id}))
+        chat = _body(await client.call_tool("show_conversation", {"conversation_id": conv.id}))
+    for shown in (listed["messages"][0], one, chat["messages"][0]):
+        (file,) = shown["attachments"]
+        assert (file["file_type"], file["transcribed_text"]) == ("audio", "Quiero anotarme")
+        assert f"/public/attachments/{file['id']}?exp=" in file["data_url"]
 
 
 # ---------------------------------------------------------------------------

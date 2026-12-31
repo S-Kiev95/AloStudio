@@ -186,7 +186,7 @@ En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Gemini (con Antigrav
 
 ## Avisar a otro sistema (webhooks)
 pantallas: ajustes_webhooks
-En Ajustes → Webhooks un administrador carga la dirección de otro sistema (n8n, un agente propio) y elige qué eventos le manda AloStudio apenas pasan: mensajes, conversaciones, contactos, citas, publicaciones y campañas terminadas. Si ese sistema no los recibe, avisa a los administradores.
+En Ajustes → Webhooks un administrador carga la dirección de otro sistema (n8n, un agente propio) y elige qué eventos le manda AloStudio apenas pasan: mensajes (con sus archivos y lo que dicen los audios), conversaciones, contactos, citas, publicaciones y campañas terminadas. Si ese sistema no los recibe, avisa a los administradores.
 
 ## Facturación y planes
 pantallas: ajustes_facturacion

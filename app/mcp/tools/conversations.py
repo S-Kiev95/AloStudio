@@ -38,6 +38,7 @@ from app.domains.conversations.models import (
     conversation_status_to_str,
     message_type_to_str,
 )
+from app.domains.conversations.presenters import present_attachment_outside
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     MessageBuilderParams,
@@ -122,6 +123,7 @@ def _present_msg(msg: Message) -> dict[str, Any]:
     return {
         "id": msg.id,
         "content": msg.content,
+        "attachments": [present_attachment_outside(a) for a in msg.attachments],
         "message_type": message_type_to_str(msg.message_type),
         "private": bool(msg.private),
         "sender_type": msg.sender_type,
@@ -237,7 +239,8 @@ def register(mcp: FastMCP) -> None:
         conversation_id: int,
         message_tail: int = 10,
     ) -> dict[str, Any]:
-        """Read one conversation plus the N most recent messages.
+        """Read one conversation plus the N most recent messages, with their
+        files as in ``list_messages``.
 
         ``message_tail`` capped at 50."""
         conv = await _find_conversation(conversation_id)

@@ -51,6 +51,7 @@ from app.domains.conversations.models import (
     message_status_to_str,
     message_type_to_str,
 )
+from app.domains.conversations.presenters import present_attachment_outside
 from app.domains.webhooks.models import RECEIVER_KIND_AGENT_BOT
 
 
@@ -326,6 +327,8 @@ def _build_message_webhook_body(
         else None,
         "conversation": _conversation_webhook_data(conversation),
     }
+    if message.attachments:
+        body["attachments"] = [present_attachment_outside(a) for a in message.attachments]
     if event_id is not None:
         body["event_id"] = event_id
     return body

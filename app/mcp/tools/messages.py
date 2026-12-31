@@ -33,6 +33,7 @@ from app.domains.conversations.models import (
     message_status_to_str,
     message_type_to_str,
 )
+from app.domains.conversations.presenters import present_attachment_outside
 from app.domains.conversations.service import (
     MessageBuilderParams,
     _AttachmentSpec,
@@ -88,6 +89,7 @@ def _present(msg: Message) -> dict[str, Any]:
         "id": msg.id,
         "conversation_id": msg.conversation_id,
         "content": msg.content,
+        "attachments": [present_attachment_outside(a) for a in msg.attachments],
         "message_type": message_type_to_str(msg.message_type),
         "private": bool(msg.private),
         "status": message_status_to_str(msg.status),
@@ -245,6 +247,11 @@ def register(mcp: FastMCP) -> None:
 
         Pass ``before_id`` to walk backward — for fetching a chunk
         older than the previous batch. Limit capped at 200.
+
+        ``attachments`` are the files that came with it: the link in
+        ``data_url`` opens without signing in, for one hour, and an audio
+        says its words in ``transcribed_text`` (empty until it is
+        transcribed).
         """
         conv = await _find_conv(conversation_id)
         ctx = current_mcp_context()
@@ -339,6 +346,8 @@ def register(mcp: FastMCP) -> None:
         ``attachments``: ``[{"media_id": id}]`` from ``list_media`` or
         ``[{"url": "https://…", "file_type": "image"}]`` (``image``, ``audio``,
         ``video`` or ``file``), public URLs; the text goes as the caption.
+        The ``data_url`` of a received file expires: to send that image or
+        video on, copy it first with ``upload_media``.
         When the account has draft mode enabled, outgoing customer replies are
         saved as a draft in the inbox for one-click human approval. On WhatsApp,
         outside the 24 h window use send_whatsapp_template instead."""

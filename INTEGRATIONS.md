@@ -187,9 +187,32 @@ Plus event-specific fields:
 `delivered` and `read`, Instagram `read`; a send refused at once is told on every
 channel.
 
-The body doesn't carry the attachments nor what a voice note says: an audio
-arrives with `content` null. The MCP's `search_messages` finds its words once
-transcribed.
+`attachments` is there only when the message came with files:
+
+```json
+"attachments": [
+  {
+    "id": 880,
+    "message_id": 4219,
+    "account_id": 7,
+    "file_type": "audio",
+    "extension": "ogg",
+    "fallback_title": null,
+    "data_url": "https://<host>/public/attachments/880?exp=…&sig=…",
+    "thumb_url": "",
+    "transcribed_text": ""
+  }
+]
+```
+
+`data_url` opens without signing in and lasts one hour, longer than the retries:
+download the file when the event arrives, and guard the link as you would the
+file. The MCP's `show_message` gives a new one.
+
+An audio arrives with `content` null and `transcribed_text` empty; its words
+come later, in the `message_updated` sent once it is transcribed (AgentBots
+don't get that event). What an image says isn't in the body: the MCP's
+`search_messages` finds it.
 
 #### `conversation_*` events
 

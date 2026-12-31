@@ -175,8 +175,8 @@ def register(mcp: FastMCP) -> None:
     ) -> dict[str, Any]:
         """Have AloStudio call ``url`` (public https) when something happens,
         instead of asking for it again and again. ``subscriptions``, any of:
-        message_created, message_updated (edited, or its ``status`` is now
-        delivered, read or failed), conversation_created,
+        message_created, message_updated (edited, its audio transcribed, or
+        its ``status`` now delivered, read or failed), conversation_created,
         conversation_updated, conversation_status_changed, contact_created,
         contact_updated, appointment_created, appointment_updated,
         publication_completed, campaign_completed. ``inbox_id`` leaves out the

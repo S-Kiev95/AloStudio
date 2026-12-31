@@ -29,7 +29,10 @@ from app.domains.conversations.models import (
     FILE_TYPE_STORY_MENTION,
     FILE_TYPE_VIDEO,
 )
-from app.domains.conversations.presenters import present_attachment_push_event
+from app.domains.conversations.presenters import (
+    present_attachment_outside,
+    present_attachment_push_event,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -134,3 +137,20 @@ def test_an_external_url_passes_through_unchanged():
 def test_non_blob_types_keep_their_exact_shape(file_type, keys):
     out = present_attachment_push_event(_attachment(file_type=file_type))
     assert out.keys() == BASE_KEYS | keys
+
+
+def test_outside_the_panel_a_stored_file_gets_a_signed_link():
+    out = present_attachment_outside(_attachment())
+    link, _, query = out.pop("data_url").partition("?")
+    assert link.endswith("/public/attachments/15")
+    assert "exp=" in query and "sig=" in query
+    # The rest is what the panel gets.
+    own = present_attachment_push_event(_attachment())
+    del own["data_url"]
+    assert out == own
+
+
+def test_outside_the_panel_a_link_that_is_not_ours_stays():
+    url = "https://maps.example.com/?q=-31.38,-57.96"
+    out = present_attachment_outside(_attachment(external_url=url, file_type=FILE_TYPE_LOCATION))
+    assert out["data_url"] == url

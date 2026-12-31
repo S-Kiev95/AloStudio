@@ -46,8 +46,10 @@ once: repeated within 10 minutes it returns the first answer with
 
 ### Messages — read + write
 
-  * `list_messages(conversation_id, before_id?, limit=50)` — read
-  * `show_message(message_id)` — read
+  * `list_messages(conversation_id, before_id?, limit=50)` — read;
+    `attachments` bring a link that opens for one hour and, for an audio,
+    its `transcribed_text`
+  * `show_message(message_id)` — read, the same for one message
   * `send_message(conversation_id, content?, private=false, attachments?)`
     — write; `attachments: [{"url": "https://…", "file_type": "image"}]`
   * `list_whatsapp_templates(inbox_id)` — read, approved ones only, with

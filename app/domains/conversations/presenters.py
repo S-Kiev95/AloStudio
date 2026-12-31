@@ -253,6 +253,18 @@ def present_attachment_push_event(att: Attachment) -> dict[str, Any]:
     return {**_attachment_base_data(att), **_attachment_metadata(att)}
 
 
+def present_attachment_outside(att: Attachment) -> dict[str, Any]:
+    """:func:`present_attachment_push_event` for whoever has no panel session
+    (a webhook, a bot, an assistant): the link to a stored file is signed
+    instead, and lasts an hour."""
+    from app.domains.conversations.attachments_router import public_attachment_url
+
+    data = present_attachment_push_event(att)
+    if att.id is not None and (att.external_url or "").startswith(object_url("")):
+        data["data_url"] = public_attachment_url(att.id)
+    return data
+
+
 # ---------------------------------------------------------------------------
 # Message
 # ---------------------------------------------------------------------------
@@ -700,6 +712,7 @@ def present_message_create(
 
 
 __all__ = [
+    "present_attachment_outside",
     "present_attachment_push_event",
     "present_conversation",
     "present_conversation_create",
