@@ -48,6 +48,7 @@ from app.domains.conversations.models import (
     Message,
     conversation_priority_to_str,
     conversation_status_to_str,
+    message_status_to_str,
     message_type_to_str,
 )
 from app.domains.webhooks.models import RECEIVER_KIND_AGENT_BOT
@@ -316,6 +317,7 @@ def _build_message_webhook_body(
         "sender_type": _resolve_sender_type(message),
         "sender_id": message.sender_id,
         "private": bool(message.private),
+        "status": message_status_to_str(message.status),
         "source_id": message.source_id,
         "content_attributes": message.content_attributes or {},
         "additional_attributes": message.additional_attributes or {},

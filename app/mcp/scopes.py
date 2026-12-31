@@ -119,6 +119,17 @@ _EXPLICIT_READ_TOOLS = frozenset(
     }
 )
 
+# Asked for twice, these do it twice: a second message, a second payment. The
+# other writes leave things as they already were.
+_ADDING_PREFIXES = ("create_", "send_", "post_", "reply_")
+_EXPLICIT_ADDING_TOOLS = frozenset(
+    {
+        "add_private_note",
+        "execute_macro",
+        "upload_media",
+    }
+)
+
 _CHANNEL_TYPE_TO_PLAN_SLUG: dict[str, str] = {
     "Channel::Whatsapp": "whatsapp",
     "Channel::FacebookPage": "facebook",
@@ -160,6 +171,10 @@ def is_read_tool(tool_name: str) -> bool:
 
 def is_write_tool(tool_name: str) -> bool:
     return not is_read_tool(tool_name)
+
+
+def is_adding_tool(tool_name: str) -> bool:
+    return tool_name in _EXPLICIT_ADDING_TOOLS or tool_name.startswith(_ADDING_PREFIXES)
 
 
 def required_scope_for_tool(tool_name: str) -> str:
@@ -310,6 +325,7 @@ __all__ = [
     "ensure_plan_allows_publication",
     "ensure_plan_allows_publishing_channels",
     "external_agents_settings",
+    "is_adding_tool",
     "is_read_tool",
     "is_write_tool",
     "required_scope_for_tool",

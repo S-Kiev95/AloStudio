@@ -110,6 +110,8 @@ def build_notification_email(
         if notification.primary_actor_type == "Complaint"
         else f"{base}/publications?publication={notification.primary_actor_id}"
         if notification.primary_actor_type == "Publication"
+        else f"{base}/settings/webhooks"
+        if notification.primary_actor_type == "Webhook"
         else f"{base}/conversations/{display_id}"
     )
     body = t(locale, "notif.body", lead=lead, link=link)

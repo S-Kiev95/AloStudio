@@ -53,6 +53,7 @@ from app.domains.webhooks.models import (
     RECEIVER_KIND_WEBHOOK,
     WebhookDeadLetter,
 )
+from app.domains.webhooks.service import tell_admins_it_fails
 
 log = logging.getLogger(__name__)
 
@@ -239,6 +240,14 @@ async def write_dead_letter(
         attempts,
         outcome.status_code,
     )
+    if receiver_kind == RECEIVER_KIND_WEBHOOK and receiver_id is not None:
+        try:
+            async with session.begin_nested():
+                await tell_admins_it_fails(
+                    session, webhook_id=receiver_id, status_code=outcome.status_code
+                )
+        except Exception:  # the record of what was lost stays anyway
+            log.exception("webhook.dead_letter.notice_failed receiver_id=%s", receiver_id)
     return row
 
 

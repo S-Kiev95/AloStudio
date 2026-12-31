@@ -7,6 +7,7 @@ export const settingsWebhooks: Strings<typeof es> = {
   saveFailed: "Der Webhook konnte nicht gespeichert werden.",
   url: "URL",
   inboxOptional: "Posteingang (optional)",
+  inboxHint: "Wenn du einen auswählst, kommen Nachrichten, Unterhaltungen und Kampagnen der anderen nicht an. Kontakte, Termine und Beiträge kommen immer an: Sie gehören zum ganzen Konto.",
   events: "Abonnierte Ereignisse",
   create: "Webhook erstellen",
   new: "Neuer Webhook",

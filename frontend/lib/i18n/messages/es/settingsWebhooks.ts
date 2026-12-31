@@ -4,6 +4,7 @@ export const settingsWebhooks = {
   saveFailed: "No se pudo guardar el webhook.",
   url: "URL",
   inboxOptional: "Bandeja (opcional)",
+  inboxHint: "Si elegís una, no llegan los mensajes, las conversaciones ni las campañas de las demás. Los contactos, las citas y las publicaciones llegan siempre: son de toda la cuenta.",
   events: "Eventos suscritos",
   create: "Crear webhook",
   new: "Nuevo webhook",

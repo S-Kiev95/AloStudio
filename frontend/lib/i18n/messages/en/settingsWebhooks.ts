@@ -7,6 +7,7 @@ export const settingsWebhooks: Strings<typeof es> = {
   saveFailed: "Couldn't save the webhook.",
   url: "URL",
   inboxOptional: "Inbox (optional)",
+  inboxHint: "If you pick one, messages, conversations and campaigns from the others don't arrive. Contacts, appointments and posts always do: they belong to the whole account.",
   events: "Subscribed events",
   create: "Create webhook",
   new: "New webhook",

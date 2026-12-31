@@ -78,6 +78,7 @@ from app.domains.conversations.ad_referral import (
     parse_messenger_referral,
     stamp_conversation,
 )
+from app.domains.conversations.events import MESSAGE_STATUS_CHANGED, dispatcher
 from app.domains.conversations.models import (
     MESSAGE_STATUS_READ,
     MESSAGE_TYPE_OUTGOING,
@@ -431,9 +432,12 @@ async def _process_read_event(
     ).first()
     if msg is None:
         return []
+    changed = msg.status != MESSAGE_STATUS_READ
     msg.status = MESSAGE_STATUS_READ
     session.add(msg)
     await session.flush()
+    if changed:
+        await dispatcher.dispatch(session, MESSAGE_STATUS_CHANGED, message=msg)
     return [msg]
 
 

@@ -19,10 +19,15 @@ from app.domains.appointments import service as appointments
 from app.domains.appointments.importer import import_postiz_crm
 from app.domains.contacts.service import (
     ContactIdentifyAction,
+    ContactInboxBuilder,
     create_contact,
     update_contact,
 )
 from app.domains.conversations.service import (
+    ConversationBuilderParams,
+    MessageBuilderParams,
+    create_conversation,
+    create_message,
     mute_conversation_with_activity,
     unmute_conversation_with_activity,
 )
@@ -35,7 +40,9 @@ from app.domains.publishing.models import PublishingChannel
 from app.domains.webhooks import listener as webhook_listener
 from app.domains.webhooks.service import create_webhook
 from app.domains.whatsapp import incoming_cloud
+from app.workers.scheduler import fire_due_oneoff_campaigns
 from tests.integration._publishing import channel_id_of
+from tests.integration.test_scheduler import _make_campaign, _seed_inbox
 
 import_all_models()
 
@@ -381,3 +388,97 @@ async def test_publication_completed_leaves_youtube_out(db_session, deliveries, 
     # The first one, without YouTube; the second went out only there.
     (body,) = _events(deliveries, "publication_completed")
     assert [t["channel_id"] for t in body["targets"]] == [page_channel]
+
+
+async def _sent(db_session, owner, inbox, source_id: str):
+    """A message of the team in a new conversation of ``inbox``."""
+    contact = await create_contact(
+        db_session, account_id=owner.account.id, payload={"name": source_id}
+    )
+    conversation = await create_conversation(
+        db_session,
+        contact_inbox=await ContactInboxBuilder(
+            session=db_session, contact=contact, inbox=inbox
+        ).perform(),
+        params=ConversationBuilderParams(),
+    )
+    message = await create_message(
+        db_session,
+        conversation=conversation,
+        params=MessageBuilderParams(content="Hola", message_type="outgoing", source_id=source_id),
+        user_id=None,
+    )
+    await _commit(db_session)
+    return message
+
+
+async def test_a_sent_message_tells_when_it_arrives_or_is_refused(db_session, deliveries):
+    owner = await _account(db_session, "-st", events=["message_updated"])
+    message = await _sent(db_session, owner, await _seed_inbox(db_session, owner), "wamid.1")
+
+    # Meta repeats itself, and its first "sent" says nothing new.
+    for status in ("sent", "delivered", "delivered", "read"):
+        await incoming_cloud._process_status(
+            db_session, account_id=owner.account.id, status={"id": "wamid.1", "status": status}
+        )
+    await incoming_cloud._process_status(
+        db_session,
+        account_id=owner.account.id,
+        status={"id": "wamid.1", "status": "failed", "errors": [{"code": 131026, "title": "Undeliverable"}]},
+    )
+    await _commit(db_session)
+
+    bodies = _events(deliveries, "message_updated")
+    assert [(b["id"], b["status"]) for b in bodies] == [
+        (message.id, "delivered"),
+        (message.id, "read"),
+        (message.id, "failed"),
+    ]
+    assert bodies[-1]["content_attributes"]["external_error"] == "131026: Undeliverable"
+
+
+async def test_an_inbox_webhook_leaves_out_the_other_inboxes(db_session, deliveries):
+    owner = await _account(db_session, "-ib", events=["message_created"])
+    mine = await _seed_inbox(db_session, owner)
+    other = await _seed_inbox(db_session, owner)
+    hook = await create_webhook(
+        db_session,
+        account_id=owner.account.id,
+        payload={
+            "url": "https://hooks.example.com/bandeja",
+            "subscriptions": ["message_created", "contact_created"],
+            "inbox_id": mine.id,
+        },
+    )
+    here = await _sent(db_session, owner, mine, "aca")
+    there = await _sent(db_session, owner, other, "alla")
+
+    of_hook = [d["body"] for d in deliveries if d["receiver_id"] == hook.id]
+    assert [b["id"] for b in of_hook if b["event"] == "message_created"] == [here.id]
+    # A contact belongs to no inbox.
+    assert len([b for b in of_hook if b["event"] == "contact_created"]) == 2
+    everywhere = [d["body"]["id"] for d in deliveries if d["receiver_id"] != hook.id]
+    assert everywhere == [here.id, there.id]
+
+
+async def test_a_finished_campaign_is_told_once(db_session, deliveries):
+    owner = await _account(db_session, "-cp", events=["campaign_completed"])
+    inbox = await _seed_inbox(db_session, owner)
+    contact = await create_contact(
+        db_session, account_id=owner.account.id, payload={"name": "Ana", "email": "ana@example.com"}
+    )
+    campaign = _make_campaign(
+        owner, inbox, scheduled_at=datetime.now(UTC) - timedelta(minutes=5), display_id=7
+    )
+    campaign.audience = [{"type": "Contact", "id": contact.id}]
+    db_session.add(campaign)
+    await _commit(db_session)
+
+    assert await fire_due_oneoff_campaigns(db_session) == 1
+    assert await fire_due_oneoff_campaigns(db_session) == 0
+    await webhook_listener.wait_for_pending_deliveries()
+
+    (body,) = _events(deliveries, "campaign_completed")
+    assert (body["id"], body["inbox_id"], body["title"]) == (7, inbox.id, "Test")
+    assert (body["total"], body["sent"]) == (1, 1)
+    assert body["account"]["name"] == owner.account.name

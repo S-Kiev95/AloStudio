@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import re
 import secrets
+from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import select
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
@@ -106,7 +109,7 @@ async def _require_inbox_in_account(
 ) -> None:
     """422 unless ``inbox_id`` is an inbox of ``account_id``: a webhook
     tied to another account's inbox would show its name, and get its
-    events once inbox webhooks are delivered."""
+    events."""
     if inbox_id is None:
         return
     from app.domains.inboxes.models import Inbox
@@ -204,18 +207,64 @@ async def destroy_webhook(session: AsyncSession, *, webhook: Webhook) -> None:
 
 
 async def webhooks_subscribed_to(
-    session: AsyncSession, *, account_id: int, event_name: str
+    session: AsyncSession, *, account_id: int, event_name: str, inbox_id: int | None
 ) -> list[Webhook]:
-    """Return every account-type webhook on the account whose
-    ``subscriptions`` includes the given event name. Inbox-scoped
-    webhooks join later when their feature lands."""
+    """The account's webhooks whose ``subscriptions`` include the event. One
+    tied to an inbox leaves out what happens in the others; what belongs to
+    no inbox (a contact, an appointment, a post) reaches it too."""
     stmt = select(Webhook).where(
         Webhook.account_id == account_id,
-        Webhook.webhook_type == WEBHOOK_TYPE_ACCOUNT,
         # Postgres JSONB ? operator — element existence check.
         Webhook.subscriptions.op("?")(event_name),
     )
+    if inbox_id is not None:
+        stmt = stmt.where(
+            or_(col(Webhook.inbox_id).is_(None), col(Webhook.inbox_id) == inbox_id)
+        )
     return list((await session.exec(stmt)).all())
+
+
+async def tell_admins_it_fails(
+    session: AsyncSession, *, webhook_id: int, status_code: int | None
+) -> None:
+    """The webhook didn't take an event after every retry: the account's
+    administrators hear it, once a day at most."""
+    from app.domains.notifications.listener import _account_admin_ids, _broadcast_created
+    from app.domains.notifications.models import (
+        NOTIFICATION_TYPE_WEBHOOK_FAILED,
+        Notification,
+    )
+    from app.domains.notifications.service import create_notification
+
+    # Locked: many deliveries that fail at once tell it once.
+    webhook = await session.get(Webhook, webhook_id, with_for_update=True)
+    if webhook is None:  # deleted while it was being retried
+        return
+    yesterday = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=1)
+    told = await session.exec(
+        select(Notification.id).where(
+            Notification.notification_type == NOTIFICATION_TYPE_WEBHOOK_FAILED,
+            Notification.primary_actor_id == webhook_id,
+            col(Notification.last_activity_at) > yesterday,
+        )
+    )
+    if told.first() is not None:
+        return
+    # Never the whole address: it can carry a key.
+    title = webhook.name or urlsplit(webhook.url).hostname or ""
+    if status_code:
+        title = f"{title} (HTTP {status_code})"
+    for user_id in await _account_admin_ids(session, webhook.account_id):
+        notification = await create_notification(
+            session,
+            account_id=webhook.account_id,
+            user_id=user_id,
+            notification_type=NOTIFICATION_TYPE_WEBHOOK_FAILED,
+            primary_actor_type="Webhook",
+            primary_actor_id=webhook_id,
+            meta={"title": title},
+        )
+        await _broadcast_created(session, notification)
 
 
 __all__ = [
@@ -223,6 +272,7 @@ __all__ = [
     "destroy_webhook",
     "fetch_webhook",
     "list_webhooks",
+    "tell_admins_it_fails",
     "update_webhook",
     "webhooks_subscribed_to",
 ]

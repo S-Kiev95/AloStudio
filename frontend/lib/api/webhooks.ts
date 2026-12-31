@@ -7,18 +7,14 @@ export const WEBHOOK_EVENTS = [
   "conversation_created",
   "conversation_updated",
   "conversation_status_changed",
-  "conversation_typing_on",
-  "conversation_typing_off",
   "message_created",
   "message_updated",
   "contact_created",
   "contact_updated",
-  "inbox_created",
-  "inbox_updated",
-  "webwidget_triggered",
   "appointment_created",
   "appointment_updated",
   "publication_completed",
+  "campaign_completed",
 ] as const;
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
 

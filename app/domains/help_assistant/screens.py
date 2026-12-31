@@ -82,6 +82,7 @@ SCREENS: dict[str, Screen] = {
     "ajustes_integraciones": Screen("Ajustes → Integraciones", "settings/integrations", admin=True),
     "ajustes_mcp": Screen("Ajustes → API y MCP", "settings/mcp_tokens", admin=True),
     "ajustes_oauth": Screen("Ajustes → Apps OAuth", "settings/oauth_apps"),
+    "ajustes_webhooks": Screen("Ajustes → Webhooks", "settings/webhooks", admin=True),
     "ajustes_facturacion": Screen("Ajustes → Facturación", "settings/billing", admin=True),
     "ajustes_csat": Screen("Ajustes → CSAT", "settings/csat", admin=True),
     "ajustes_instalacion": Screen("Ajustes → Instalación", "settings/installation", admin=True),

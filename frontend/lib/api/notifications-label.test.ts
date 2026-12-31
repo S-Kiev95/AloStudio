@@ -80,6 +80,20 @@ describe("a post waiting for approval", () => {
   });
 });
 
+describe("a webhook that fails", () => {
+  it("names it and leads to Ajustes → Webhooks", () => {
+    const failed = {
+      notification_type: "webhook_failed" as const,
+      primary_actor_type: "Webhook",
+      primary_actor_id: 3,
+      meta: { title: "n8n (HTTP 503)" },
+    };
+    expect(notificationLabelKey(failed)).toBe("notifications.types.webhook_failed");
+    expect(notificationDetail(failed)).toBe("n8n (HTTP 503)");
+    expect(notificationHref(failed, "7")).toBe("/accounts/7/settings/webhooks");
+  });
+});
+
 describe("the WhatsApp number's health (F5)", () => {
   const blocked = {
     notification_type: "whatsapp_number_health" as const,

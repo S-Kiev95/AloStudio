@@ -36,6 +36,7 @@ from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
 from app.domains.media_library import service as media_svc
 from app.domains.publishing import service as pub_svc
 from app.domains.teams.models import Team
+from app.domains.webhooks.models import ALLOWED_WEBHOOK_EVENTS
 from app.mcp.server import build_server
 from app.mcp.service import create_token
 from tests.integration._publishing import channel_id_of
@@ -153,6 +154,11 @@ async def test_lookups_list_only_this_account(mcp_session):
     assert canned["canned_responses"][0]["short_code"] == "hola"
 
 
+async def test_create_webhook_names_every_event():
+    tool = await build_server().get_tool("create_webhook")
+    assert [e for e in ALLOWED_WEBHOOK_EVENTS if e not in (tool.description or "")] == []
+
+
 async def test_create_label_reports_a_duplicate_clearly(mcp_session):
     owner = await _account(mcp_session, "-label")
     await _use_token(mcp_session, owner)
@@ -160,7 +166,7 @@ async def test_create_label_reports_a_duplicate_clearly(mcp_session):
         created = _body(await client.call_tool("create_label", {"title": "urgente"}))
         assert created["title"] == "urgente"
         with pytest.raises(ToolError) as exc:
-            await client.call_tool("create_label", {"title": "urgente"})
+            await client.call_tool("create_label", {"title": "urgente", "color": "#ff0000"})
     # The service's own message, not "422: {...}".
     assert "422" not in str(exc.value)
 
@@ -456,7 +462,9 @@ async def test_upload_media_copies_a_public_file(mcp_session, monkeypatch):
                 await client.call_tool("upload_media", {"url": "http://files.example.com/x.png"})
             monkeypatch.setattr("app.mcp.tools.publishing.MAX_UPLOAD_BYTES", 4)
             with pytest.raises(ToolError):
-                await client.call_tool("upload_media", {"url": "https://files.example.com/clip.mp4"})
+                await client.call_tool(
+                    "upload_media", {"url": "https://files.example.com/clip.mp4", "filename": "otro.mp4"}
+                )
 
     assert asset["kind"] == "image"
     assert (video["kind"], video["size_bytes"]) == ("video", 5)

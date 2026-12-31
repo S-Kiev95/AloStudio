@@ -7,6 +7,7 @@ export const settingsWebhooks: Strings<typeof es> = {
   saveFailed: "웹훅을 저장하지 못했습니다.",
   url: "URL",
   inboxOptional: "받은편지함 (선택)",
+  inboxHint: "하나를 선택하면 다른 받은편지함의 메시지, 대화, 캠페인은 오지 않습니다. 연락처, 예약, 게시물은 계정 전체에 속하므로 항상 옵니다.",
   events: "구독한 이벤트",
   create: "웹훅 만들기",
   new: "새 웹훅",

@@ -12,6 +12,10 @@ this page names the main ones). Permission scope per token: `read` <
 `write` < `admin`. A service error (422 with a message) reaches the
 client as that message, through `requires`.
 
+The same call that adds something (`is_adding_tool` in `scopes.py`) is done
+once: repeated within 10 minutes it returns the first answer with
+`repeated_call` (`AuthMiddleware`, `claim_mcp_call`).
+
 ### Health (`whoami`) — read
 
   * `whoami()` → returns the resolved account + scope. First call

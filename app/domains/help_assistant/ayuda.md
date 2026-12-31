@@ -184,6 +184,10 @@ En Ajustes → Conversions API un administrador elige qué avisarle a Meta cuand
 pantallas: ajustes_oauth, ajustes_mcp
 En Ajustes → Apps OAuth conectás Claude, ChatGPT, Codex, Gemini (con Antigravity), Grok o Copilot con tu usuario y revocás permisos en "Apps aprobadas". Los tokens de servidor o automatización (n8n, scripts) los crea un administrador en Ajustes → API y MCP con "Nuevo token". En YouTube no publican ni ven datos del canal: lo que preparan queda como borrador en Calendario hasta que un administrador lo programa.
 
+## Avisar a otro sistema (webhooks)
+pantallas: ajustes_webhooks
+En Ajustes → Webhooks un administrador carga la dirección de otro sistema (n8n, un agente propio) y elige qué eventos le manda AloStudio apenas pasan: mensajes, conversaciones, contactos, citas, publicaciones y campañas terminadas. Si ese sistema no los recibe, avisa a los administradores.
+
 ## Facturación y planes
 pantallas: ajustes_facturacion
 En Ajustes → Facturación un administrador revisa el plan activo (Basic, Pro o Max), cambia de plan, carga créditos de IA o actualiza el medio de pago. La IA se cuenta en créditos: cada plan trae una cantidad por mes (4.000 en Basic, 12.000 en Pro y 30.000 en Max; 2.000 durante la prueba gratis) y se pueden cargar más desde USD 5 (cada USD son 1.000 créditos, no vencen). Una respuesta de la IA en el chat suele gastar menos de 1 crédito y un minuto de llamada con la IA, unos 100. Si se terminan durante una llamada, la IA se despide y corta.

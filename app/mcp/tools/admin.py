@@ -173,10 +173,16 @@ def register(mcp: FastMCP) -> None:
         name: str | None = None,
         inbox_id: int | None = None,
     ) -> dict[str, Any]:
-        """Send the account's events to ``url`` (public https).
-        ``subscriptions``: event names such as message_created,
-        conversation_created, conversation_status_changed. Each delivery
-        is signed with the webhook's secret."""
+        """Have AloStudio call ``url`` (public https) when something happens,
+        instead of asking for it again and again. ``subscriptions``, any of:
+        message_created, message_updated (edited, or its ``status`` is now
+        delivered, read or failed), conversation_created,
+        conversation_updated, conversation_status_changed, contact_created,
+        contact_updated, appointment_created, appointment_updated,
+        publication_completed, campaign_completed. ``inbox_id`` leaves out the
+        messages, conversations and campaigns of the other inboxes. Each
+        delivery is signed with the webhook's secret and tried 5 times in half
+        an hour; ``event_id`` is the same in all of them."""
         ctx = current_mcp_context()
         assert ctx.account.id is not None
         inbox = await _inbox(inbox_id) if inbox_id is not None else None

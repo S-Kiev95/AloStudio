@@ -20,6 +20,8 @@ doesn't fail siblings or the request cycle.
 Phase 8.3 scope:
   * conversation_created / conversation_updated / conversation_status_changed
   * message_created
+  * message_updated — edited, reacted to, transcribed, or its delivery
+    ``status`` changed.
   * Activity messages are skipped (mirrors ``webhook_sendable?``).
   * contact_created / contact_updated (``Contact#webhook_data``). Unlike
     Rails, whose ``changed_attributes`` always carries ``updated_at``, an
@@ -30,16 +32,11 @@ ISO 8601 strings:
   * appointment_created / appointment_updated
   * publication_completed — once every channel of a publication is
     settled, with the per-channel result.
+  * campaign_completed — once a one-off campaign reached its audience.
 
 Every event is delivered after the commit, like Rails' ``after_*_commit``
 callbacks; ``changed_attributes`` uses Rails' ``extract_changed_attributes``
 shape for every event.
-
-Deferred:
-  * inbox_created / inbox_updated — not yet dispatched as ``INBOX_*``.
-  * conversation_typing_on / off — needs the typing payload. Not
-    parity-critical for v4.13.0 webhook receivers.
-  * webwidget_triggered / message_updated.
 """
 
 from __future__ import annotations
@@ -60,6 +57,7 @@ from app.domains.agent_bots.listener import (
     extract_changed_attributes,
 )
 from app.domains.appointments.models import Appointment
+from app.domains.campaigns.models import Campaign
 from app.domains.contacts.models import Contact
 from app.domains.conversations import events as ev
 from app.domains.conversations.models import Conversation, Message
@@ -76,11 +74,14 @@ _EVENT_MAP: dict[str, str] = {
     ev.CONVERSATION_UPDATED: "conversation_updated",
     ev.CONVERSATION_STATUS_CHANGED: "conversation_status_changed",
     ev.MESSAGE_CREATED: "message_created",
+    ev.MESSAGE_UPDATED: "message_updated",
+    ev.MESSAGE_STATUS_CHANGED: "message_updated",
     ev.CONTACT_CREATED: "contact_created",
     ev.CONTACT_UPDATED: "contact_updated",
     ev.APPOINTMENT_CREATED: "appointment_created",
     ev.APPOINTMENT_UPDATED: "appointment_updated",
     ev.PUBLICATION_COMPLETED: "publication_completed",
+    ev.CAMPAIGN_COMPLETED: "campaign_completed",
 }
 
 # Events whose subject is a record rather than a conversation/message.
@@ -91,6 +92,7 @@ _RECORD_EVENTS = frozenset(
         "appointment_created",
         "appointment_updated",
         "publication_completed",
+        "campaign_completed",
     }
 )
 
@@ -103,16 +105,16 @@ async def fan_out_to_webhooks(
         return
 
     if subscribed_name in _RECORD_EVENTS:
-        account_id, builder = await _resolve_record_subject(
+        account_id, inbox_id, builder = await _resolve_record_subject(
             session, subscribed_name, payload
         )
     else:
-        account_id, builder = _resolve_subject(subscribed_name, payload)
+        account_id, inbox_id, builder = _resolve_subject(subscribed_name, payload)
     if account_id is None or builder is None:
         return
 
     webhooks = await webhooks_subscribed_to(
-        session, account_id=account_id, event_name=subscribed_name
+        session, account_id=account_id, event_name=subscribed_name, inbox_id=inbox_id
     )
     if not webhooks:
         return
@@ -158,20 +160,21 @@ wait_for_pending_deliveries = _deliveries.wait
 # without re-walking the payload for each receiver.
 def _resolve_subject(
     subscribed_name: str, payload: dict[str, Any]
-) -> tuple[int | None, Any]:
-    """Build (account_id, body_builder(event_id) → dict) for the event.
+) -> tuple[int | None, int | None, Any]:
+    """Build (account_id, inbox_id, body_builder(event_id) → dict) for the
+    event.
 
-    Returns ``(None, None)`` when the payload doesn't carry the
-    expected subject (defensive — listeners must never raise)."""
-    if subscribed_name == "message_created":
+    All ``None`` when the payload doesn't carry the expected subject
+    (defensive — listeners must never raise)."""
+    if subscribed_name in ("message_created", "message_updated"):
         message = payload.get("message")
         if not isinstance(message, Message):
-            return None, None
+            return None, None, None
         if not _is_webhook_sendable(message):
-            return None, None
+            return None, None, None
         conversation = message.conversation
         if not isinstance(conversation, Conversation):
-            return None, None
+            return None, None, None
 
         def _build(*, event_id: str) -> dict[str, Any]:
             return _build_message_webhook_body(
@@ -181,12 +184,12 @@ def _resolve_subject(
                 event_id=event_id,
             )
 
-        return conversation.account_id, _build
+        return conversation.account_id, conversation.inbox_id, _build
 
     # Conversation-level events.
     conversation = payload.get("conversation")
     if not isinstance(conversation, Conversation):
-        return None, None
+        return None, None, None
     changed_attributes = payload.get("changed_attributes")
 
     def _build_conv(*, event_id: str) -> dict[str, Any]:
@@ -197,7 +200,7 @@ def _resolve_subject(
             event_id=event_id,
         )
 
-    return conversation.account_id, _build_conv
+    return conversation.account_id, conversation.inbox_id, _build_conv
 
 
 def _contact_webhook_data(contact: Contact) -> dict[str, Any]:
@@ -231,6 +234,20 @@ def _appointment_webhook_data(appointment: Appointment) -> dict[str, Any]:
         "status": appointment.status,
         "notes": appointment.notes,
         "created_by_id": appointment.created_by_id,
+    }
+
+
+def _campaign_webhook_data(campaign: Campaign) -> dict[str, Any]:
+    progress = campaign.progress or {}
+    return {
+        "account": {"id": campaign.account_id},
+        # The number the panel, the API and the MCP know it by.
+        "id": campaign.display_id,
+        "inbox_id": campaign.inbox_id,
+        "title": campaign.title,
+        "scheduled_at": _jsonable(campaign.scheduled_at),
+        "total": progress.get("total"),
+        "sent": progress.get("sent"),
     }
 
 
@@ -283,32 +300,38 @@ async def _publication_webhook_data(
 
 async def _resolve_record_subject(
     session: AsyncSession, subscribed_name: str, payload: dict[str, Any]
-) -> tuple[int | None, Any]:
-    """(account_id, body_builder) for contact / appointment / publication
-    events. ``(None, None)`` when the payload lacks its subject, or for an
-    update with no change the webhook exposes."""
+) -> tuple[int | None, int | None, Any]:
+    """(account_id, inbox_id, body_builder) for contact / appointment /
+    publication / campaign events; only a campaign belongs to an inbox. All
+    ``None`` when the payload lacks its subject, or for an update with no
+    change the webhook exposes."""
     changed = extract_changed_attributes(payload.get("changed_attributes"))
     if subscribed_name.endswith("_updated") and changed is None:
-        return None, None
+        return None, None, None
 
     data: dict[str, Any]
     if subscribed_name.startswith("contact_"):
         contact = payload.get("contact")
         if not isinstance(contact, Contact):
-            return None, None
+            return None, None, None
         data = _contact_webhook_data(contact)
     elif subscribed_name.startswith("appointment_"):
         appointment = payload.get("appointment")
         if not isinstance(appointment, Appointment):
-            return None, None
+            return None, None, None
         data = _appointment_webhook_data(appointment)
+    elif subscribed_name == "campaign_completed":
+        campaign = payload.get("campaign")
+        if not isinstance(campaign, Campaign):
+            return None, None, None
+        data = _campaign_webhook_data(campaign)
     else:
         publication = payload.get("publication")
         if not isinstance(publication, Publication):
-            return None, None
+            return None, None, None
         shown = await _publication_webhook_data(session, publication)
         if shown is None:
-            return None, None
+            return None, None, None
         data = shown
 
     # ``Account#webhook_data`` is ``{id, name}``.
@@ -323,7 +346,7 @@ async def _resolve_record_subject(
         body["event_id"] = event_id
         return body
 
-    return data["account"]["id"], _build
+    return data["account"]["id"], data.get("inbox_id"), _build
 
 
 __all__ = ["fan_out_to_webhooks", "wait_for_pending_deliveries"]

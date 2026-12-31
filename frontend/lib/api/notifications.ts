@@ -23,7 +23,8 @@ export type NotificationType =
   | "scheduled_message_failed"
   | "whatsapp_number_health"
   | "complaint_created"
-  | "publication_approval";
+  | "publication_approval"
+  | "webhook_failed";
 
 export type NotificationActor = {
   id: number;
@@ -92,6 +93,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, MessageKey> = {
   whatsapp_number_health: "notifications.types.whatsapp_number_health",
   complaint_created: "notifications.types.complaint_created",
   publication_approval: "notifications.types.publication_approval",
+  webhook_failed: "notifications.types.webhook_failed",
 };
 
 /** The ones to choose from: nothing sends mentions or SLA ones yet. */
@@ -109,6 +111,7 @@ export const NOTIFICATION_TYPES: NotificationType[] = [
   "data_export",
   "scheduled_message_failed",
   "whatsapp_number_health",
+  "webhook_failed",
 ];
 
 /** F5: what changed on the WhatsApp number (``meta.kind``). */
@@ -169,7 +172,8 @@ export function notificationDetail(
   if (n.primary_actor_type === "DataExport") {
     return typeof n.meta?.title === "string" && n.meta.title ? n.meta.title : null;
   }
-  // F5: the WhatsApp number's inbox name; a complaint's code and subject; a post's title.
+  // F5: the WhatsApp number's inbox name; a complaint's code and subject; a post's
+  // title; a webhook's name.
   const shown = [
     "CrmActivity",
     "UsageLimit",
@@ -177,6 +181,7 @@ export function notificationDetail(
     "Inbox",
     "Complaint",
     "Publication",
+    "Webhook",
   ];
   return shown.includes(n.primary_actor_type ?? "") && typeof n.meta?.title === "string"
     ? n.meta.title
@@ -212,6 +217,8 @@ export function notificationHref(
   if (n.primary_actor_type === "Publication" && n.primary_actor_id != null) {
     return `/accounts/${accountId}/publications?publication=${n.primary_actor_id}`;
   }
+  // A webhook that fails, to fix its address.
+  if (n.primary_actor_type === "Webhook") return `/accounts/${accountId}/settings/webhooks`;
   return n.primary_actor?.display_id != null
     ? `/accounts/${accountId}/conversations/${n.primary_actor.display_id}`
     : undefined;

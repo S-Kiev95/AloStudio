@@ -9,9 +9,8 @@ listener (see :mod:`app.domains.webhooks.listener`) POSTs the standard
 Chatwoot webhook envelope to every Webhook whose ``subscriptions``
 includes the dispatcher event name.
 
-``webhook_type`` distinguishes account-wide webhooks (the only kind
-Phase 8 reads from) from inbox-scoped ones (defer to follow-up — the
-schema column is preserved for parity).
+``webhook_type`` says whether it is tied to an inbox (``inbox_id``); such a
+webhook leaves out what happens in the other inboxes.
 """
 
 from __future__ import annotations
@@ -44,8 +43,9 @@ RECEIVER_KIND_AGENT_BOT = "agent_bot"
 WEBHOOK_TYPE_ACCOUNT = 0
 WEBHOOK_TYPE_INBOX = 1
 
-# Mirrors ``Webhook::ALLOWED_WEBHOOK_EVENTS`` (v4.13.0), plus AloStudio's
-# own events at the end (CRM agenda and publishing; not in Chatwoot).
+# Chatwoot's ``Webhook::ALLOWED_WEBHOOK_EVENTS`` (v4.13.0) less the ones nothing
+# here sends (typing, inbox_*, webwidget_triggered), plus AloStudio's own at the
+# end.
 ALLOWED_WEBHOOK_EVENTS: tuple[str, ...] = (
     "conversation_status_changed",
     "conversation_updated",
@@ -54,14 +54,10 @@ ALLOWED_WEBHOOK_EVENTS: tuple[str, ...] = (
     "contact_updated",
     "message_created",
     "message_updated",
-    "webwidget_triggered",
-    "inbox_created",
-    "inbox_updated",
-    "conversation_typing_on",
-    "conversation_typing_off",
     "appointment_created",
     "appointment_updated",
     "publication_completed",
+    "campaign_completed",
 )
 
 

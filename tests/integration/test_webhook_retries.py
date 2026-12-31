@@ -20,6 +20,8 @@ Anchors:
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import httpx
 import pytest
 import respx
@@ -36,12 +38,14 @@ from app.domains.conversations.service import (
     create_message,
 )
 from app.domains.inboxes.service import InboxBuilder, InboxBuilderParams
+from app.domains.notifications.models import NOTIFICATION_TYPE_WEBHOOK_FAILED, Notification
 from app.domains.teams import models as _teams  # noqa: F401  (mapper)
 from app.domains.webhooks.models import (
     RECEIVER_KIND_AGENT_BOT,
     RECEIVER_KIND_WEBHOOK,
     WebhookDeadLetter,
 )
+from app.domains.webhooks.service import create_webhook
 from app.workers.deliver_webhook import (
     BACKOFF_SECONDS,
     MAX_ATTEMPTS,
@@ -420,3 +424,68 @@ def test_delivery_outcome_shape():
     assert out.status_code == 502
     assert out.error == "bad gateway"
     assert out.next_backoff_seconds == 30
+
+
+@respx.mock
+async def test_the_admins_hear_once_a_day_that_a_webhook_fails(db_session):
+    owner = await AccountBuilder(
+        db_session,
+        AccountBuilderParams(
+            email="told@v29.example.com",
+            account_name="Told Acct",
+            user_full_name="Told Admin",
+            user_password="Password123!",
+            confirmed=True,
+        ),
+    ).perform()
+    hook = await create_webhook(
+        db_session,
+        account_id=owner.account.id,
+        payload={
+            "url": "https://hook.example.com/told?key=clave-del-receptor",
+            "subscriptions": ["message_created"],
+        },
+    )
+    await db_session.commit()
+    respx.post(url__startswith="https://hook.example.com/told").mock(return_value=httpx.Response(503))
+
+    async def _exhaust(receiver_id: int | None) -> None:
+        await deliver_webhook_task(
+            {"job_try": MAX_ATTEMPTS, "engine": db_session.bind},
+            account_id=owner.account.id,
+            receiver_kind=RECEIVER_KIND_WEBHOOK,
+            receiver_id=receiver_id,
+            url=hook.url,
+            event_name="message_created",
+            body={"event": "message_created"},
+            secret="s",
+        )
+
+    async def _told() -> list[Notification]:
+        rows = await db_session.exec(
+            select(Notification)
+            .where(Notification.notification_type == NOTIFICATION_TYPE_WEBHOOK_FAILED)
+            .where(Notification.account_id == owner.account.id)
+            .order_by(Notification.id)
+        )
+        return list(rows.all())
+
+    await _exhaust(hook.id)
+    await _exhaust(hook.id)
+    (notice,) = await _told()
+    assert (notice.user_id, notice.primary_actor_id) == (owner.user.id, hook.id)
+    # Its host, not the key in its address.
+    assert notice.meta == {"title": "hook.example.com (HTTP 503)"}
+
+    # A day later it still fails: again. One deleted meanwhile tells nobody.
+    notice.last_activity_at -= timedelta(days=1, minutes=1)
+    db_session.add(notice)
+    await db_session.commit()
+    await _exhaust(hook.id)
+    await _exhaust(hook.id + 1000)
+    assert len(await _told()) == 2
+    # Every event lost is kept, told or not.
+    lost = await db_session.exec(
+        select(WebhookDeadLetter).where(WebhookDeadLetter.account_id == owner.account.id)
+    )
+    assert len(lost.all()) == 4

@@ -76,7 +76,11 @@ from app.domains.conversations.ad_referral import (
     parse_whatsapp_referral,
     stamp_conversation,
 )
-from app.domains.conversations.events import MESSAGE_UPDATED, dispatcher
+from app.domains.conversations.events import (
+    MESSAGE_STATUS_CHANGED,
+    MESSAGE_UPDATED,
+    dispatcher,
+)
 from app.domains.conversations.message_embeddings import MessageEmbedding
 from app.domains.conversations.models import (
     MESSAGE_STATUS_DELIVERED,
@@ -414,6 +418,7 @@ async def _process_status(
     new_status = _STATUS_MAP.get(str(status.get("status") or ""))
     if new_status is None:
         return None
+    changed = msg.status != new_status
     msg.status = new_status
     if new_status == MESSAGE_STATUS_FAILED:
         errors = status.get("errors") or []
@@ -426,6 +431,8 @@ async def _process_status(
             msg.content_attributes = ca
     session.add(msg)
     await session.flush()
+    if changed:
+        await dispatcher.dispatch(session, MESSAGE_STATUS_CHANGED, message=msg)
     if new_status == MESSAGE_STATUS_FAILED:
         errors = status.get("errors") or []
         if errors and isinstance(errors[0], dict):

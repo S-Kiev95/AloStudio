@@ -84,6 +84,7 @@ export const core = {
       whatsapp_number_health: "Cambió el estado de un número de WhatsApp",
       complaint_created: "Nuevo reclamo para revisar",
       publication_approval: "Una publicación espera tu aprobación",
+      webhook_failed: "Un webhook no recibe los eventos",
       whatsapp_number_health_quality_down: "Bajó la calidad de un número de WhatsApp",
       whatsapp_number_health_quality_up: "Mejoró la calidad de un número de WhatsApp",
       whatsapp_number_health_limit_down: "Meta bajó tu límite diario de WhatsApp",

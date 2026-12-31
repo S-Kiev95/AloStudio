@@ -110,6 +110,11 @@ def _push_payload(
             f"{base}/accounts/{notification.account_id}"
             f"/publications?publication={notification.primary_actor_id}"
         )
+    elif notification.primary_actor_type == "Webhook":
+        # A webhook that fails: its name, and where to fix its address.
+        body = str((notification.meta or {}).get("title", ""))
+        base = get_settings().app_base_url.rstrip("/")
+        url = f"{base}/accounts/{notification.account_id}/settings/webhooks"
     elif notification.primary_actor_type == "Inbox":
         # F5: the WhatsApp number, and its tab in WhatsApp.
         body = str((notification.meta or {}).get("title", ""))

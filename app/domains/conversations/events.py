@@ -67,6 +67,11 @@ CONTACT_UPDATED = "contact.updated"
 APPOINTMENT_CREATED = "appointment.created"
 APPOINTMENT_UPDATED = "appointment.updated"
 PUBLICATION_COMPLETED = "publication.completed"
+CAMPAIGN_COMPLETED = "campaign.completed"
+# The channel says a sent message was delivered, read or refused. Not
+# ``message.updated``: the panels refetch on it, and a mass send brings
+# thousands of these.
+MESSAGE_STATUS_CHANGED = "message.status_changed"
 
 
 @dataclass
@@ -128,6 +133,7 @@ __all__ = [
     "APPOINTMENT_CREATED",
     "APPOINTMENT_UPDATED",
     "ASSIGNEE_CHANGED",
+    "CAMPAIGN_COMPLETED",
     "CONTACT_CREATED",
     "CONTACT_UPDATED",
     "CONVERSATION_BOT_HANDOFF",
@@ -143,6 +149,7 @@ __all__ = [
     "CONVERSATION_UPDATED",
     "FIRST_REPLY_CREATED",
     "MESSAGE_CREATED",
+    "MESSAGE_STATUS_CHANGED",
     "MESSAGE_UPDATED",
     "PUBLICATION_COMPLETED",
     "REPLY_CREATED",

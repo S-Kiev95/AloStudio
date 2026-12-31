@@ -106,6 +106,7 @@ export function WebhookForm({
         <Label htmlFor="wh-inbox">{t("settingsWebhooks.inboxOptional")}</Label>
         <select
           id="wh-inbox"
+          aria-describedby="wh-inbox-hint"
           className={selectClassName()}
           value={inboxId}
           onChange={(e) => setInboxId(e.target.value)}
@@ -117,6 +118,9 @@ export function WebhookForm({
             </option>
           ))}
         </select>
+        <p id="wh-inbox-hint" className="text-xs text-fg-muted">
+          {t("settingsWebhooks.inboxHint")}
+        </p>
       </div>
 
       <div className="space-y-1.5">

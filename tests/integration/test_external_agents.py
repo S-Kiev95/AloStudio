@@ -27,11 +27,13 @@ from app.core.auth.devise_token_auth import create_new_auth_token
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.models_registry import import_all_models
+from app.core.throttle import claim_mcp_call
 from app.domains.accounts.models import Account
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
 from app.domains.closing import service as closing_svc
 from app.domains.contacts.models import Contact
 from app.domains.contacts.service import ContactInboxBuilder
+from app.domains.conversations.models import Message
 from app.domains.conversations.service import (
     ConversationBuilderParams,
     create_conversation,
@@ -43,7 +45,7 @@ from app.domains.macros.models import MACRO_VISIBILITY_GLOBAL, Macro
 from app.domains.media_library.models import MediaAsset
 from app.main import app
 from app.mcp.audit import MCPAuditLog
-from app.mcp.server import build_server
+from app.mcp.server import _call_key, build_server
 from app.mcp.service import create_token
 
 import_all_models()
@@ -395,3 +397,63 @@ async def test_billing_companies_lifecycle_origin_closing_media_and_macros(mcp_s
             )
         )
         assert resolved["status"] == "resolved"
+
+
+async def test_the_same_call_is_done_once(mcp_session):
+    """A retry after a cut connection, or a loop: the note is written once and
+    who repeats gets the first answer back."""
+    owner, _headers, _inbox, _contact, conv = await _seed_env(mcp_session, "once")
+    tokens = [
+        await create_token(
+            mcp_session,
+            account_id=owner.account.id,
+            name=name,
+            scope="write",
+            user_id=owner.user.id,
+        )
+        for name in ("Claude", "Otro")
+    ]
+    await mcp_session.commit()
+    os.environ["MCP_BEARER_TOKEN"] = tokens[0].token
+    note = {"conversation_id": conv.id, "content": "Llamar el lunes"}
+
+    async def notes() -> int:
+        rows = await mcp_session.exec(
+            select(Message.id).where(Message.conversation_id == conv.id, Message.content == note["content"])
+        )
+        return len(rows.all())
+
+    async with Client(build_server()) as client:
+        first = _body(await client.call_tool("add_private_note", note))
+        again = _body(await client.call_tool("add_private_note", note))
+        assert "repeated_call" not in first
+        assert again["id"] == first["id"]
+        assert "already done" in again["repeated_call"]
+        assert await notes() == 1
+
+        # Other data is another call, and so is the same one from another assistant.
+        await client.call_tool("add_private_note", {**note, "content": "Llamar el martes"})
+        os.environ["MCP_BEARER_TOKEN"] = tokens[1].token
+        await client.call_tool("add_private_note", note)
+        assert await notes() == 2
+        os.environ["MCP_BEARER_TOKEN"] = tokens[0].token
+
+        # What was not done can be asked for again: an error, a reply left as a draft.
+        for _ in range(2):
+            with pytest.raises(ToolError, match="not found"):
+                await client.call_tool("add_private_note", {**note, "conversation_id": 0})
+        reply = {"conversation_id": conv.id, "content": "Hola"}
+        for _ in range(2):
+            assert "repeated_call" not in _body(await client.call_tool("send_message", reply))
+
+        # Still running, or its worker died half way: nobody knows if it was done.
+        assert await claim_mcp_call(_call_key(tokens[0].token, "create_label", {"title": "vip"})) is None
+        with pytest.raises(ToolError, match="still running"):
+            await client.call_tool("create_label", {"title": "vip"})
+
+    logs = await mcp_session.exec(
+        select(MCPAuditLog.status).where(
+            MCPAuditLog.account_id == owner.account.id, MCPAuditLog.tool_name == "add_private_note"
+        )
+    )
+    assert sorted(logs.all()) == ["error", "error", "ok", "ok", "ok", "repeated"]

@@ -81,6 +81,9 @@ NOTIFICATION_TYPE_COMPLAINT_CREATED = 16
 # AloStudio: a post an outside assistant left waits for a person, who approves
 # each YouTube video; actor ``Publication``, ``meta.title`` is its title.
 NOTIFICATION_TYPE_PUBLICATION_APPROVAL = 17
+# AloStudio: an outgoing webhook didn't take an event after every retry; actor
+# ``Webhook``, ``meta.title`` is its name (or host) and what it answered.
+NOTIFICATION_TYPE_WEBHOOK_FAILED = 18
 
 _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_CONVERSATION_CREATION: "conversation_creation",
@@ -100,6 +103,7 @@ _NOTIFICATION_TYPE_INT_TO_STR: dict[int, str] = {
     NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH: "whatsapp_number_health",
     NOTIFICATION_TYPE_COMPLAINT_CREATED: "complaint_created",
     NOTIFICATION_TYPE_PUBLICATION_APPROVAL: "publication_approval",
+    NOTIFICATION_TYPE_WEBHOOK_FAILED: "webhook_failed",
 }
 _NOTIFICATION_TYPE_STR_TO_INT: dict[str, int] = {
     v: k for k, v in _NOTIFICATION_TYPE_INT_TO_STR.items()
@@ -300,6 +304,7 @@ __all__ = [
     "NOTIFICATION_TYPE_SLA_MISSED_FIRST_RESPONSE",
     "NOTIFICATION_TYPE_SLA_MISSED_NEXT_RESPONSE",
     "NOTIFICATION_TYPE_SLA_MISSED_RESOLUTION",
+    "NOTIFICATION_TYPE_WEBHOOK_FAILED",
     "NOTIFICATION_TYPE_WHATSAPP_NUMBER_HEALTH",
     "Notification",
     "NotificationSetting",

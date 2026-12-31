@@ -88,6 +88,7 @@ export const core: Strings<typeof es> = {
       whatsapp_number_health: "Der Status einer WhatsApp-Nummer hat sich geändert",
       complaint_created: "Neue Beschwerde zur Prüfung",
       publication_approval: "Ein Beitrag wartet auf deine Freigabe",
+      webhook_failed: "Ein Webhook empfängt keine Ereignisse",
       whatsapp_number_health_quality_down: "Die Qualität einer WhatsApp-Nummer ist gesunken",
       whatsapp_number_health_quality_up: "Die Qualität einer WhatsApp-Nummer ist gestiegen",
       whatsapp_number_health_limit_down: "Meta hat dein tägliches WhatsApp-Limit gesenkt",

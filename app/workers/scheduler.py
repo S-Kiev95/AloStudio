@@ -44,6 +44,7 @@ from app.domains.campaigns.models import (
     CAMPAIGN_TYPE_ONE_OFF,
     Campaign,
 )
+from app.domains.conversations.events import CAMPAIGN_COMPLETED, dispatcher
 from app.domains.conversations.models import (
     CONVERSATION_STATUS_SNOOZED,
     Conversation,
@@ -122,9 +123,11 @@ async def fire_due_oneoff_campaigns(session: AsyncSession) -> int:
             )
             .values(**values)
         )
-        await session.commit()
         if saved.rowcount and progress["state"] == PROGRESS_DONE:
             completed += 1
+            await session.refresh(campaign)
+            await dispatcher.dispatch(session, CAMPAIGN_COMPLETED, campaign=campaign)
+        await session.commit()
         log.info(
             "scheduler.campaign.progress campaign_id=%s display_id=%s progress=%s",
             campaign.id,

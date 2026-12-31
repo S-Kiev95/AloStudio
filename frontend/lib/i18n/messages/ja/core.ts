@@ -86,6 +86,7 @@ export const core: Strings<typeof es> = {
       whatsapp_number_health: "WhatsApp番号のステータスが変わりました",
       complaint_created: "確認が必要な新しい苦情",
       publication_approval: "承認待ちの投稿",
+      webhook_failed: "Webhook がイベントを受信できていません",
       whatsapp_number_health_quality_down: "WhatsApp番号の品質が下がりました",
       whatsapp_number_health_quality_up: "WhatsApp番号の品質が上がりました",
       whatsapp_number_health_limit_down: "Meta が WhatsApp の1日の上限を引き下げました",

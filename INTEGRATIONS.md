@@ -31,7 +31,7 @@ python -m app.mcp http --host 0.0.0.0 --port 8765
 
 Put a TLS terminator (Caddy / nginx / Cloudflare) in front of the
 HTTP transport in production. The fastmcp HTTP server does **not**
-itself rate-limit or strip headers; treat it like any FastAPI app.
+strip headers; treat it like any FastAPI app.
 
 ### Authentication
 
@@ -60,6 +60,20 @@ A token resolves to one account; switching accounts means a new
 token. The full 24-tool surface is documented in
 [`app/mcp/README.md`](app/mcp/README.md).
 
+### Repeated calls and limits
+
+A call that adds something (`create_*`, `send_*`, `post_*`, `reply_*`,
+`add_private_note`, `execute_macro`, `upload_media`) is done **once**: the same
+tool with the same arguments, from the same token, does nothing for the next 10
+minutes and gets the first answer back, with `repeated_call`. The 10 minutes
+start again with each repeat, so a loop never does it twice, and retrying after
+a cut connection is safe. A call that failed can be asked for again right away; a
+message the channel took and refused later counts as done. To do something twice
+on purpose, change its arguments.
+
+Each connection may also make 60 reads and 15 changes a minute; over that the
+answer says how many seconds to wait.
+
 ### First call
 
 Every agent should `whoami` on startup to confirm wire + scope:
@@ -80,13 +94,25 @@ async with Client("http://alostudio.example/mcp", auth=BearerAuth(token)) as c:
 
 AloStudio POSTs events to two kinds of receivers:
 
-* **Account webhooks** — global. `Settings → Webhooks → New`.
-  Subscribe to any combination of `conversation_created`,
-  `conversation_updated`, `conversation_status_changed`,
-  `message_created`.
+* **Account webhooks** — `Settings → Webhooks → New`, or the MCP's
+  `create_webhook`. Subscribe to any combination of:
+
+  | Event | When |
+  |---|---|
+  | `message_created` | A message came in or went out. |
+  | `message_updated` | It was edited, reacted to or transcribed, or its `status` changed. |
+  | `conversation_created`, `conversation_updated`, `conversation_status_changed` | |
+  | `contact_created`, `contact_updated` | |
+  | `appointment_created`, `appointment_updated` | |
+  | `publication_completed` | Every channel of a post is settled, with each one's result. |
+  | `campaign_completed` | A one-off campaign reached its audience: `id`, `title`, `total`, `sent`. |
+
+  One tied to an inbox leaves out the messages, conversations and campaigns of
+  the others; contacts, appointments and posts belong to no inbox and always
+  arrive.
 * **AgentBot webhooks** — inbox-scoped. `Settings → Bots → New`.
-  Subscribed events are fixed (same list as account webhooks +
-  `conversation_opened` / `conversation_resolved`).
+  Subscribed events are fixed: `message_created` and the `conversation_*` ones
+  above + `conversation_opened` / `conversation_resolved`.
 
 Both share the **same envelope, headers, and signing**.
 
@@ -126,6 +152,7 @@ Plus event-specific fields:
   "sender_type": "contact",
   "sender_id": 991,
   "private": false,
+  "status": "sent",
   "source_id": null,
   "content_attributes": {},
   "additional_attributes": {},
@@ -153,6 +180,12 @@ Plus event-specific fields:
 | `agent_bot`  | A bot reply via MCP or webhook reply path (outgoing).               |
 | `api`        | Outgoing message produced by an API-channel POST with no human user.|
 | `null`       | Edge case — channel layer didn't stamp a sender; treat as unknown.  |
+
+`status` is `sent`, `delivered`, `read` or `failed` (then
+`content_attributes.external_error` says why). A change arrives as
+`message_updated`, with the same body. WhatsApp tells all of them, Messenger
+`delivered` and `read`, Instagram `read`; a send refused at once is told on every
+channel.
 
 #### `conversation_*` events
 
@@ -228,7 +261,8 @@ transport error the delivery is retried with exponential backoff:
 So a receiver gets up to **5 delivery attempts** (initial + 4 retries)
 spanning ~35 minutes before AloStudio gives up and records the failure
 in a per-receiver dead-letter log (`webhook_dead_letters`) that an
-operator can inspect.
+operator can inspect. The account's administrators are told that the webhook
+fails, at most once a day.
 
 The same `event_id` is reused across all retries (and mirrored in the
 `X-Chatwoot-Delivery` header), so a receiver that **dedupes on

@@ -24,13 +24,21 @@ entirely. Tests inject a context via :func:`bind_test_context`.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 from typing import Any
 
 from fastmcp import FastMCP
 from fastmcp.server.middleware import Middleware, MiddlewareContext
+from fastmcp.tools.base import ToolResult
 
-from app.core.throttle import allow_mcp_call
+from app.core.throttle import (
+    MCP_RUNNING_SECONDS,
+    allow_mcp_call,
+    claim_mcp_call,
+    settle_mcp_call,
+)
 from app.domains.forecasts.series import account_timezone
 from app.mcp.audit import record_mcp_audit
 from app.mcp.context import (
@@ -43,6 +51,7 @@ from app.mcp.context import (
 from app.mcp.permissions import MCPPermissionError
 from app.mcp.scopes import (
     apply_tool_annotations,
+    is_adding_tool,
     is_write_tool,
     required_scope_for_tool,
     tool_allowed_for_scope,
@@ -74,7 +83,18 @@ Guidelines for external assistants:
    stays a draft until an account administrator reviews and schedules it in
    AloStudio. What YouTube returns (channel, links, comments, figures) is not
    available to assistants.
+6. The same create, send, post or reply call with the same arguments is done
+   once. Repeated within 10 minutes it does nothing and gives the first answer
+   back, with ``repeated_call``. So retrying after a cut connection is safe; to
+   do it twice on purpose, change its arguments.
+7. To hear when something happens instead of asking again and again, an
+   administrator's assistant can register a webhook (``create_webhook``).
 """
+
+_REPEATED = (
+    "This exact call was already done: this is its first answer and nothing was done "
+    "again. Don't repeat it; to do it once more on purpose, change its arguments."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -148,6 +168,28 @@ class AuthMiddleware(Middleware):
                 )
                 raise MCPPermissionError(msg)
 
+            adding = is_adding_tool(tool_name)
+            call_key = _call_key(token, tool_name, context.message.arguments)
+            answer = await claim_mcp_call(call_key) if adding else None
+            if answer is not None:
+                await record_mcp_audit(
+                    account_id=ctx.account.id,
+                    user_id=ctx.user.id,
+                    auth_kind=ctx.auth_kind,
+                    app_name=ctx.app_name,
+                    tool_name=tool_name,
+                    status="repeated",
+                )
+                if not answer:
+                    raise ValueError(
+                        f"the same {tool_name!r} call is still running or was cut short: "
+                        "check whether it was done before asking again "
+                        f"(possible in {MCP_RUNNING_SECONDS}s)"
+                    )
+                return ToolResult(
+                    structured_content={**json.loads(answer), "repeated_call": _REPEATED}
+                )
+
             cv_token = bind_mcp_context(ctx)
             try:
                 arguments = context.message.arguments or {}
@@ -157,7 +199,12 @@ class AuthMiddleware(Middleware):
                         update={"arguments": localize_dates(arguments, zone)}
                     )
                     context = context.copy(message=message)
-                result = await call_next(context)
+                try:
+                    result = await call_next(context)
+                except Exception:
+                    if adding:  # not done: it can be asked for again
+                        await settle_mcp_call(call_key, None)
+                    raise
             except MCPPermissionError as exc:
                 await record_mcp_audit(
                     account_id=ctx.account.id,
@@ -185,6 +232,11 @@ class AuthMiddleware(Middleware):
                 reset_mcp_context(cv_token)
 
         is_err = bool(getattr(result, "is_error", False))
+        if adding:
+            first = result.structured_content or {}
+            # A message that failed, or that waits as a draft, was not sent.
+            unsent = tool_name.startswith("send_") and first.get("status") in ("failed", "draft")
+            await settle_mcp_call(call_key, None if is_err or unsent else json.dumps(first))
         await record_mcp_audit(
             account_id=ctx.account.id,
             user_id=ctx.user.id,
@@ -211,6 +263,12 @@ class AuthMiddleware(Middleware):
         self, context: MiddlewareContext[Any], call_next
     ):
         return await self._with_auth(context, call_next)
+
+
+def _call_key(token: str, tool_name: str, arguments: dict[str, Any] | None) -> str:
+    """What makes two calls the same one: who asks, for what and with what."""
+    call = json.dumps([token, tool_name, arguments or {}], sort_keys=True, default=str)
+    return hashlib.sha256(call.encode()).hexdigest()
 
 
 def _extract_token(context: MiddlewareContext[Any]) -> str:

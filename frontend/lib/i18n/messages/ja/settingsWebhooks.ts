@@ -7,6 +7,7 @@ export const settingsWebhooks: Strings<typeof es> = {
   saveFailed: "Webhook を保存できませんでした。",
   url: "URL",
   inboxOptional: "受信箱 (任意)",
+  inboxHint: "1 つ選ぶと、ほかの受信箱のメッセージ、会話、キャンペーンは届きません。連絡先、予約、投稿はアカウント全体のものなので、常に届きます。",
   events: "購読中のイベント",
   create: "Webhook を作成",
   new: "新しい Webhook",

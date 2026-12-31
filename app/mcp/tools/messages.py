@@ -30,6 +30,7 @@ from app.domains.conversations.message_search import search_messages
 from app.domains.conversations.models import (
     Conversation,
     Message,
+    message_status_to_str,
     message_type_to_str,
 )
 from app.domains.conversations.service import (
@@ -89,6 +90,7 @@ def _present(msg: Message) -> dict[str, Any]:
         "content": msg.content,
         "message_type": message_type_to_str(msg.message_type),
         "private": bool(msg.private),
+        "status": message_status_to_str(msg.status),
         "sender_type": msg.sender_type,
         "sender_id": msg.sender_id,
         "content_attributes": msg.content_attributes or {},

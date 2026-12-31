@@ -171,6 +171,11 @@ OAUTH_REGISTER_WINDOW_SECONDS = 3600
 MCP_READ_LIMIT = 60
 MCP_WRITE_LIMIT = 15
 MCP_WINDOW_SECONDS = 60
+# The same operation asked for again by the same assistant (a retry after a cut
+# connection, a loop) is done once: until it stops asking for this long.
+MCP_REPEAT_SECONDS = 600
+# How long one may take. If its worker dies, it can be asked for again after.
+MCP_RUNNING_SECONDS = 120
 
 
 # The website chat (F22): its endpoints are public, anybody can call them.
@@ -295,6 +300,36 @@ async def allow_mcp_call(
     return Verdict(True)
 
 
+async def claim_mcp_call(key: str) -> str | None:
+    """``None``: nobody asked for this, go ahead. Otherwise the answer the first
+    one got (:func:`settle_mcp_call`), or ``""`` while it runs. Fails open."""
+    key = f"throttle:mcp:done:{key}"
+    try:
+        r = _redis()
+        if await r.set(key, "", nx=True, ex=MCP_RUNNING_SECONDS):
+            return None
+        answer = await r.get(key)
+        if answer:
+            await r.expire(key, MCP_REPEAT_SECONDS)
+        return answer
+    except (RedisError, OSError) as exc:
+        log.warning("throttle.unavailable err=%s", type(exc).__name__)
+        return None
+
+
+async def settle_mcp_call(key: str, answer: str | None) -> None:
+    """Keep the ``answer`` for whoever asks for the same again. ``None``: it was
+    not done, so it can be asked for right away."""
+    key = f"throttle:mcp:done:{key}"
+    try:
+        if answer is None:
+            await _redis().delete(key)
+        else:
+            await _redis().set(key, answer, ex=MCP_REPEAT_SECONDS)
+    except (RedisError, OSError) as exc:
+        log.warning("throttle.unavailable err=%s", type(exc).__name__)
+
+
 async def record_success(email: str) -> None:
     try:
         await _redis().delete(_keys(email, None)[0][0])
@@ -311,6 +346,8 @@ __all__ = [
     "MAILS_PER_ADDRESS",
     "MAILS_PER_EMAIL",
     "MCP_READ_LIMIT",
+    "MCP_REPEAT_SECONDS",
+    "MCP_RUNNING_SECONDS",
     "MCP_WINDOW_SECONDS",
     "MCP_WRITE_LIMIT",
     "OAUTH_REGISTER_LIMIT",
@@ -329,7 +366,9 @@ __all__ = [
     "allow_widget",
     "allow_widget_code",
     "check",
+    "claim_mcp_call",
     "client_address",
     "record_failure",
     "record_success",
+    "settle_mcp_call",
 ]
