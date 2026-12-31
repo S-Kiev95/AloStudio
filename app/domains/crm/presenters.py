@@ -10,6 +10,7 @@ from sqlalchemy.orm import lazyload
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.domains.contacts.avatar import contact_thumbnail
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import Conversation
 from app.domains.crm import billing as bill
@@ -122,7 +123,7 @@ async def present_opportunities(
                     {
                         "id": contact.id,
                         "name": contact.name,
-                        "avatar_url": getattr(contact, "avatar_url", None),
+                        "avatar_url": contact_thumbnail(contact) or None,
                     }
                     if contact
                     else None
@@ -163,7 +164,11 @@ async def present_activities(
                 "opportunity_id": r.opportunity_id,
                 "created_at": _ts(r.created_at),
                 "contact": (
-                    {"id": contact.id, "name": contact.name, "avatar_url": contact.avatar_url}
+                    {
+                        "id": contact.id,
+                        "name": contact.name,
+                        "avatar_url": contact_thumbnail(contact) or None,
+                    }
                     if contact
                     else None
                 ),
@@ -199,7 +204,7 @@ def present_company_contact(contact: Contact) -> dict[str, Any]:
         "name": contact.name,
         "email": contact.email,
         "phone_number": contact.phone_number,
-        "avatar_url": contact.avatar_url,
+        "avatar_url": contact_thumbnail(contact) or None,
     }
 
 

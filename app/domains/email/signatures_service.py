@@ -33,6 +33,8 @@ from app.domains.email.template import (
     render_signature_variables,
     render_signature_variables_plain,
 )
+from app.domains.users.avatar import public_avatar_url
+from app.domains.users.models import User
 
 _BR_RE = re.compile(r"<br\s*/?>", re.IGNORECASE)
 _BLOCK_END_RE = re.compile(r"</(?:p|div|tr|li|h[1-6])\s*>", re.IGNORECASE)
@@ -130,7 +132,8 @@ def _user_vars(user: Any | None) -> dict[str, str]:
         "job_title": str(getattr(user, "job_title", None) or ""),
         "email": str(getattr(user, "email", None) or ""),
         "phone": str(phone or ""),
-        "avatar_url": str(getattr(user, "avatar_url", None) or ""),
+        # A bot also answers, and has no photo.
+        "avatar_url": public_avatar_url(user) if isinstance(user, User) else "",
     }
 
 

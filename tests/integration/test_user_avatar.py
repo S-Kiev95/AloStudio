@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 from collections.abc import AsyncIterator
+from html import escape
 from urllib.parse import urlparse
 
 import httpx
@@ -14,9 +15,11 @@ from httpx import ASGITransport, AsyncClient
 from PIL import Image
 
 from app.core.auth.devise_token_auth import create_new_auth_token
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.storage import object_url
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
+from app.domains.email.signatures_service import resolve_signatures
 from app.domains.users.models import AccountUser, User
 from app.main import app
 
@@ -230,6 +233,27 @@ async def test_leaving_the_account_takes_the_file_of_the_account_away(client, db
 
     for who in (ana, beto):
         assert (await client.get(photo, headers=who.headers)).status_code == 404
+
+
+@respx.mock
+async def test_an_email_signature_takes_a_photo_anybody_can_open(client, db_session, person):
+    ana = await person("ana")
+    signature = f"/api/v1/accounts/{ana.account_id}/email_signatures/personal"
+    await client.put(signature, headers=ana.headers, json={"signature_html": "<p>{{foto}}</p>"})
+
+    async def signed() -> tuple[str, str]:
+        html = (await resolve_signatures(db_session, account_id=ana.account_id, user=ana.user)).user_html
+        return html, (await client.get(signature, headers=ana.headers)).json()["photo_url"]
+
+    stored = await _keep(db_session, ana, f"users/{ana.user.id}/avatar/1.jpg")
+    respx.get(url__startswith=stored).mock(return_value=httpx.Response(200, content=b"foto"))
+    html, url = await signed()
+    assert f'<img src="{escape(url)}"' in html
+    assert (await client.get(url.removeprefix(get_settings().app_base_url))).content == b"foto"
+
+    # As it left the phone, it may say where it was taken: not for customers.
+    await _keep(db_session, ana, f"accounts/{ana.account_id}/uploads/1/yo.jpg")
+    assert await signed() == ("<p></p>", "")
 
 
 async def test_a_new_photo_has_a_new_link_and_the_same_link_changes_nothing(

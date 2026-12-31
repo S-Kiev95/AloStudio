@@ -22,6 +22,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.errors import ChatwootHTTPException
+from app.domains.contacts.avatar import contact_thumbnail
 from app.domains.contacts.models import Contact
 from app.domains.conversations.models import Conversation
 from app.domains.crm.models import (
@@ -1654,7 +1655,7 @@ async def present_payments(
                     {
                         "id": contact.id,
                         "name": contact.name,
-                        "avatar_url": getattr(contact, "avatar_url", None),
+                        "avatar_url": contact_thumbnail(contact) or None,
                     }
                     if contact
                     else None
@@ -1854,7 +1855,7 @@ async def get_contact_statement(
             "name": contact.name,
             "email": contact.email,
             "phone_number": contact.phone_number,
-            "avatar_url": getattr(contact, "avatar_url", None),
+            "avatar_url": contact_thumbnail(contact) or None,
         },
         "whatsapp_conversation": wa_map.get(contact_id),
         "balances": balances,
@@ -2068,7 +2069,7 @@ async def list_receivables(
                     "name": contact.name,
                     "email": contact.email,
                     "phone_number": contact.phone_number,
-                    "avatar_url": getattr(contact, "avatar_url", None),
+                    "avatar_url": contact_thumbnail(contact) or None,
                 },
                 "owner": (
                     {"id": owner.id, "name": owner.display_name or owner.name} if owner else None

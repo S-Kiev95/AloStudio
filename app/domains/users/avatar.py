@@ -63,13 +63,15 @@ async def avatar_key(
     return _own_file(user_id, accounts, url)
 
 
-async def public_avatar_url(session: AsyncSession, user: User) -> str:
-    """For an email: whoever reads it has no session, and may do it in years."""
+def public_avatar_url(user: User) -> str:
+    """For an email: whoever reads it has no session, and may do it in years.
+    Only a photo that :func:`store_avatar` kept: one from before is the file
+    as it left the phone, which may say where it was taken."""
     url = user.avatar_url or ""
-    if stored_key(url) is None:
+    key = stored_key(url)
+    if key is None:
         return url
-    key = _own_file(user.id, await _account_ids(session, user.id), url)
-    return email_asset_url(key) if key else ""
+    return email_asset_url(key) if is_inside(key, f"users/{user.id}") else ""
 
 
 async def store_avatar(user: User, data: bytes) -> None:
