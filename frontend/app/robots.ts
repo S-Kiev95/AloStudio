@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+import { getPublicOrigin } from "@/lib/i18n/server";
+
 /**
  * Public crawl policy.
  *
@@ -7,8 +9,9 @@ import type { MetadataRoute } from "next";
  * indexable. Auth screens, the dashboard (/accounts), the BFF (/api/*) and
  * the customers' website chats (/widget/*) stay out of search indexes.
  */
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
   return {
+    sitemap: new URL("/sitemap.xml", await getPublicOrigin()).href,
     rules: [
       {
         userAgent: "*",
