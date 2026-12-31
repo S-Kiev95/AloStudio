@@ -1085,11 +1085,39 @@ async def test_actions_only_leave_the_answer_to_the_ai(shop, work, ai):
 # ---------------------------------------------------------------------------
 # When something breaks
 # ---------------------------------------------------------------------------
-async def test_a_message_that_didnt_go_out_ends_it(shop, work):
+async def test_a_message_that_didnt_go_out_ends_it(shop, work, ai):
+    await _ai_bot(shop)
     await _menu(shop)
     shop.refuse = True
+    message = await shop.says("precio")
+    await work()
+    assert await shop.run() == (ENDED, FAILED)
+    # They got nothing: the AI answers them.
+    assert ai == [message.id]
+
+
+async def test_the_cap_on_whatsapp_stops_its_messages_too(shop, work, db_session):
+    from app.domains.usage.limits import set_limit
+    from app.domains.usage.models import UsageRecord
+
+    await _menu(shop)
     await shop.says("precio")
     await work()
+    db_session.add(  # The free ones of the month ran out: Meta charges the next.
+        UsageRecord(
+            account_id=shop.account_id,
+            kind="whatsapp",
+            occurred_at=datetime.now(UTC),
+            inbox_id=shop.inbox_id,
+            category="service",
+            pricing_type="regular",
+        )
+    )
+    await set_limit(db_session, shop.account_id, "whatsapp", 0)
+    await db_session.commit()
+    await shop.taps("Excel")
+    await work()
+    assert shop.texts() == ["¿Qué curso?"]
     assert await shop.run() == (ENDED, FAILED)
 
 
