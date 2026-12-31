@@ -24,7 +24,10 @@ export type Portal = {
   homepage_link: string | null;
   page_title: string | null;
   header_text: string | null;
+  /** Where it is kept, which no browser opens: only to send it back. The
+   *  public page gets ``logo_url`` here too. */
   logo: string | null;
+  logo_url: string | null;
   config: Record<string, unknown>;
   archived: boolean;
 };

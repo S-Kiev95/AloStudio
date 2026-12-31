@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { Portal, PortalInput } from "@/lib/api/portals";
-import { uploadAttachment } from "@/lib/api/uploads";
+import { uploadAttachment, uploadedFileUrl } from "@/lib/api/uploads";
 import { useT } from "@/lib/i18n/provider";
 
 export function PortalForm({
@@ -37,6 +37,9 @@ export function PortalForm({
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const logoRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // The saved one, or the one just picked.
+  const logoUrl =
+    logo && (logo === initial?.logo ? initial.logo_url : uploadedFileUrl(accountId, logo));
 
   async function onPickLogo(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -148,12 +151,12 @@ export function PortalForm({
         <Label>Logo</Label>
         <div className="flex items-center gap-4">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-2 text-fg-muted">
-            {logo ? (
+            {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={logo}
+                src={logoUrl}
                 alt={t("helpCenter.portalLogo")}
-                className="h-full w-full object-cover"
+                className="h-full w-full object-contain"
               />
             ) : (
               <ImageIcon className="h-6 w-6" aria-hidden />
