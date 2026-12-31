@@ -4414,9 +4414,11 @@ ni en CTC. El panel suma una librería, React Flow (`@xyflow/react`, licencia MI
     archivo de 200 MB, que se guardó, se leyó entero y se borró.
   - **El panel se actualiza con `ops/frontend-deploy.sh`, también en CTC.** Guarda
     los archivos de la versión que estaba en uso, para quien lo tenga abierto.
-    En CTC, con `NODE_OPTIONS=--max-old-space-size=3072` adelante: Node toma
-    ahí un límite de 2 GB y la revisión de estilo lo usa casi todo. El 2026-12-29
-    la compilación se cortó por eso, sin tocar el panel que estaba en uso.
+    El 2026-12-29 una compilación en CTC se cortó por falta de memoria (Node toma
+    ahí un límite de 2 GB), sin tocar el panel en uso, y diez minutos después
+    salió bien. No se sabe por qué: medidas en la PC, las revisiones de tipos y de
+    estilo pasan con 1 GB. El 2026-12-31 se corrió, por las dudas, con
+    `NODE_OPTIONS=--max-old-space-size=3072` adelante, y salió a la primera.
 - **Revisión de voz y publicaciones (2026-12-28; en develop, staging y CTC,
   merge `efb72599`, migración `d3f6b9a2c5e8`, que va antes de reiniciar).**
   Respaldo en staging
