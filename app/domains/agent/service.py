@@ -504,7 +504,7 @@ async def media_question(
     if not image and not audio:
         return content
     locale = user_locale(ctx.user)
-    if not media_ai.available():
+    if (image and not media_ai.available()) or (audio and not media_ai.hears()):
         raise _unprocessable(t(locale, "agent.media.off"))
     parts = [content.strip()]
     try:

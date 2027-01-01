@@ -723,6 +723,7 @@ export function AgentChatView({
         media={media}
         onMediaChange={setMedia}
         mediaEnabled={statusQuery.data?.media === true}
+        voiceEnabled={statusQuery.data?.voice === true}
       />
     </div>
   );

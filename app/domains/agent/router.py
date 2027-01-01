@@ -63,8 +63,10 @@ async def agent_status(
         # replies, notes, labels... in their inboxes).
         "can_write": True,
         "is_administrator": ctx.is_administrator,
-        # Screenshots and voice questions (NVIDIA or Groq keys set).
+        # Screenshots (NVIDIA or Groq keys set), and voice questions (those,
+        # or this server's own model).
         "media": media_ai.available(),
+        "voice": media_ai.hears(),
     }
 
 

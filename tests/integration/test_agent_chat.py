@@ -205,6 +205,7 @@ async def test_status_follows_the_key_and_the_role(client, db_session, monkeypat
         "is_administrator": True,
         # No NVIDIA or Groq key in the tests: no screenshots or voice.
         "media": False,
+        "voice": False,
     }
     # Agents confirm what their role allows (test_agent_roles.py).
     assert (await client.get(base, headers=agent_h)).json()["is_administrator"] is False
@@ -886,6 +887,23 @@ async def test_a_voice_question_with_a_screenshot(client, db_session, openai, mo
     )
     assert r.status_code == 503
     assert r.json()["message"] == "Servicios de AI temporalmente fuera, intenta mañana."
+
+    async def silence(data, mime):
+        raise media_ai.MediaRejected("silence")
+
+    # Only this server's own model: it hears, and nothing reads a screenshot.
+    monkeypatch.setattr(media_ai, "transcribe", silence)
+    monkeypatch.setattr(media_ai, "available", lambda: False)
+    monkeypatch.setattr(get_settings(), "speech_service_url", "http://speech.test")
+    for sent, said in (
+        ({"audio": "data:audio/webm;base64,T2dnUw=="}, "No se escucha nada"),
+        ({"image": "data:image/png;base64,iVBORw0KGgo="}, "no tiene IA"),
+    ):
+        r = await client.post(
+            thread_url, headers=h, json={"content": "", "mode": "free", **sent}
+        )
+        assert r.status_code == 422
+        assert said in r.json()["message"]
     assert len(asked) == 1  # nothing was asked without the question
 
 

@@ -102,7 +102,7 @@ async def test_this_servers_model_hears_a_question_first(heard_here):
 
 
 @pytest.mark.parametrize(
-    "answer", [httpx.ConnectError("refused"), speech.SpeechFailed("cut"), speech.TooLong(), []]
+    "answer", [httpx.ConnectError("refused"), speech.SpeechFailed("cut"), speech.TooLong()]
 )
 async def test_when_this_server_cannot_the_hosted_models_hear_it(heard_here, answer):
     heard_here.append(answer)
@@ -110,6 +110,12 @@ async def test_when_this_server_cannot_the_hosted_models_hear_it(heard_here, ans
         mock.post(NVIDIA).mock(return_value=_said("¿Cómo cambio mi contraseña?"))
         text = await media_ai.transcribe(b"OggS", "audio/webm")
     assert text == "¿Cómo cambio mi contraseña?"
+
+
+async def test_a_recording_where_nobody_speaks_is_said_so(heard_here):
+    heard_here.append([])
+    with respx.mock(), pytest.raises(media_ai.MediaRejected, match="silence"):
+        await media_ai.transcribe(b"OggS", "audio/webm")
 
 
 @pytest.mark.parametrize(
@@ -133,7 +139,10 @@ def test_only_groq_or_nvidia_keys_count(monkeypatch):
     monkeypatch.setattr(s, "local_llm_url", "http://127.0.0.1:8092")
     monkeypatch.setattr(s, "local_llm_api_key", "")
     monkeypatch.setattr(s, "local_llm_fallback_url", "")
-    assert media_ai.available() is False
+    assert media_ai.available() is False and media_ai.hears() is False
+    # The speech service hears without them; a screenshot still needs one.
+    monkeypatch.setattr(s, "speech_service_url", "http://speech.test")
+    assert media_ai.available() is False and media_ai.hears() is True
 
 
 @pytest.mark.parametrize(

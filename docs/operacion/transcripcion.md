@@ -35,8 +35,11 @@ Elegido por el dueño el 2026-12-31, después de la medición de abajo.
 - Se prende con `SPEECH_SERVICE_URL`. Vacía, todo queda como antes: Whisper en
   el worker, y las preguntas habladas en los modelos de afuera.
 - Si está apagado o arrancando, las notas quedan para la corrida siguiente sin
-  gastar un intento, y las preguntas habladas van a los modelos de afuera.
-  También van ahí si tardan más de 45 s o si no se oye nada.
+  gastar un intento, y las preguntas habladas van a los modelos de afuera, si
+  hay. También van ahí si tardan más de 45 s.
+- Con él, el micrófono aparece aunque no haya modelos de afuera; las capturas
+  de pantalla siguen necesitando uno. Si en la grabación nadie habla, se lo
+  dice a la persona.
 - Hasta 30 s de audio van enteros al modelo; lo más largo se corta en las
   pausas, con 200 ms de aire a cada lado. Donde nadie habla no llega al
   modelo, que en algunos silencios oye un «Yeah».

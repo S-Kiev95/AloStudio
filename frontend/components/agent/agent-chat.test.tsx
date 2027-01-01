@@ -477,6 +477,17 @@ describe("Agente — captura y voz (las del «?»)", () => {
     await waitFor(() => expect(screen.queryByText("pantalla.png")).not.toBeInTheDocument());
   });
 
+  it("si solo entiende la voz, muestra el micrófono y no las capturas", async () => {
+    server.use(
+      http.get("*/api/v1/accounts/1/agent", () =>
+        HttpResponse.json({ ...DEFAULT_STATUS, media: false, voice: true }),
+      ),
+    );
+    const { container } = renderAgentScreen(null);
+    expect(await screen.findByRole("button", { name: "Preguntar con la voz" })).toBeEnabled();
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+  });
+
   it("sin IA para leerlas no muestra los botones", async () => {
     const { container } = renderAgentScreen(null);
     await screen.findByText(/Hola, soy el agente de AloStudio/i);

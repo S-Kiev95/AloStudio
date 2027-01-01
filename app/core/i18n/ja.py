@@ -341,6 +341,7 @@ MESSAGES: dict[str, str] = {
     "agent.media.off": "このインストールにはスクリーンショットや音声を読む AI がありません。",
     "agent.media.type": "そのファイルは使えません。PNG・JPG・WebP の画像か、ここで録音した音声を送ってください。",
     "agent.media.size": "ファイルが大きすぎます (画像は 5 MB まで)。",
+    "agent.media.silence": "録音から何も聞き取れませんでした。もう一度録音してください。",
     "agent.media.seen": "スクリーンショットの内容: {text}",
     "agent.free.failed": "Freeモードは回答できませんでした。もう一度試すか、Fastを使ってください。",
     "agent.free.fast_hint": "Freeでは手順の説明のみです。実行してほしい場合はFastに切り替えてください。",

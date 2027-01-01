@@ -39,6 +39,7 @@ export function AgentComposer({
   media = {},
   onMediaChange,
   mediaEnabled = false,
+  voiceEnabled = false,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -48,8 +49,10 @@ export function AgentComposer({
   error: string | null;
   media?: AgentMedia;
   onMediaChange?: Dispatch<SetStateAction<AgentMedia>>;
-  /** The installation can read screenshots and voice (status.media). */
+  /** The installation can read screenshots (status.media). */
   mediaEnabled?: boolean;
+  /** …and hear voice questions (status.voice). */
+  voiceEnabled?: boolean;
 }) {
   const t = useT();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -58,7 +61,8 @@ export function AgentComposer({
   const secondsRef = useRef(0);
   const [recordingFor, setRecordingFor] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const withMedia = mediaEnabled && Boolean(onMediaChange);
+  const withImage = mediaEnabled && Boolean(onMediaChange);
+  const withVoice = voiceEnabled && Boolean(onMediaChange);
   const recording = recordingFor !== null;
 
   // Seconds counter while recording; it stops by itself at the limit.
@@ -202,7 +206,7 @@ export function AgentComposer({
       ) : null}
 
       <div className="flex items-end gap-2">
-        {withMedia ? (
+        {withImage ? (
           <>
             <input
               ref={fileRef}
@@ -228,31 +232,33 @@ export function AgentComposer({
             >
               <ImagePlus className="h-4 w-4" aria-hidden />
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={disabled}
-              onClick={() =>
-                recording ? recorderRef.current?.stop() : void startRecording()
-              }
-              aria-label={
-                recording ? t("helpAssistant.stopRecording") : t("helpAssistant.record")
-              }
-              title={recording ? t("helpAssistant.stopRecording") : t("helpAssistant.record")}
-              aria-pressed={recording}
-              className={cn(
-                "h-11 w-11 shrink-0",
-                recording ? "text-danger" : "text-fg-muted",
-              )}
-            >
-              {recording ? (
-                <Square className="h-4 w-4" aria-hidden />
-              ) : (
-                <Mic className="h-4 w-4" aria-hidden />
-              )}
-            </Button>
           </>
+        ) : null}
+        {withVoice ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={disabled}
+            onClick={() =>
+              recording ? recorderRef.current?.stop() : void startRecording()
+            }
+            aria-label={
+              recording ? t("helpAssistant.stopRecording") : t("helpAssistant.record")
+            }
+            title={recording ? t("helpAssistant.stopRecording") : t("helpAssistant.record")}
+            aria-pressed={recording}
+            className={cn(
+              "h-11 w-11 shrink-0",
+              recording ? "text-danger" : "text-fg-muted",
+            )}
+          >
+            {recording ? (
+              <Square className="h-4 w-4" aria-hidden />
+            ) : (
+              <Mic className="h-4 w-4" aria-hidden />
+            )}
+          </Button>
         ) : null}
         <Textarea
           ref={textareaRef}
@@ -268,7 +274,7 @@ export function AgentComposer({
           }
           onChange={(e) => onChange(e.target.value)}
           onPaste={(e) => {
-            if (!withMedia) return;
+            if (!withImage) return;
             const file = [...e.clipboardData.files].find((f) =>
               f.type.startsWith("image/"),
             );

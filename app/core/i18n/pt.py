@@ -343,6 +343,7 @@ MESSAGES: dict[str, str] = {
     "agent.media.off": "Esta instalação não tem IA para ler capturas ou áudios.",
     "agent.media.type": "Esse arquivo não serve: envie uma imagem PNG, JPG ou WebP, ou um áudio gravado aqui.",
     "agent.media.size": "O arquivo é muito grande (imagens até 5 MB).",
+    "agent.media.silence": "Não se ouve nada no áudio. Tente gravar de novo.",
     "agent.media.seen": "Na captura: {text}",
     "agent.free.failed": "O modo Free não conseguiu responder. Tente de novo ou use o Fast.",
     "agent.free.fast_hint": "No Free eu só explico como fazer. Se quiser que eu faça, mude para Fast.",

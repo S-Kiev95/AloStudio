@@ -343,6 +343,7 @@ MESSAGES: dict[str, str] = {
     "agent.media.off": "Diese Installation hat keine KI, um Screenshots oder Audio zu lesen.",
     "agent.media.type": "Diese Datei geht nicht: schick ein PNG-, JPG- oder WebP-Bild oder hier aufgenommenes Audio.",
     "agent.media.size": "Die Datei ist zu groß (Bilder bis 5 MB).",
+    "agent.media.silence": "In der Aufnahme war nichts zu hören. Nimm sie noch einmal auf.",
     "agent.media.seen": "Auf dem Screenshot: {text}",
     "agent.free.failed": "Der Free-Modus konnte nicht antworten. Versuche es noch einmal oder nutze Fast.",
     "agent.free.fast_hint": "In Free erkläre ich nur, wie es geht. Wenn ich es erledigen soll, wechsle zu Fast.",

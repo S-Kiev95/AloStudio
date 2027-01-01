@@ -14,7 +14,8 @@ Route map, under ``/api/v1/accounts/{account_id}/help_assistant``:
 Errors carry ``code`` (``help_assistant.<code>``): ``disabled``, ``mode``,
 ``question``, ``budget`` (the account's AI cap), ``busy`` (the local model
 took too long, usually warming up), ``ai_down`` (no free provider could
-answer), ``media_off``, ``media_type``, ``media_size`` and ``failed``.
+answer), ``media_off``, ``media_type``, ``media_size``, ``media_silence``
+and ``failed``.
 """
 
 from __future__ import annotations
@@ -63,8 +64,10 @@ def _present(ctx: AccountContext) -> dict[str, Any]:
         "fast_allowed": service.fast_allowed(ctx.account),
         "can_manage": ctx.is_administrator,
         "question_max": service.QUESTION_MAX,
-        # Screenshots and voice questions (NVIDIA or Groq keys set).
+        # Screenshots (NVIDIA or Groq keys set), and voice questions (those,
+        # or this server's own model).
         "media": media_ai.available(),
+        "voice": media_ai.hears(),
     }
 
 
@@ -100,7 +103,9 @@ async def ask(
     question, heard, seen = body.question, None, None
     with ai_usage(session, ctx.account.id, service.PURPOSE):
         if body.image or body.audio:
-            if not media_ai.available():
+            if (body.image and not media_ai.available()) or (
+                body.audio and not media_ai.hears()
+            ):
                 raise _fail("media_off")
             try:
                 if body.audio:

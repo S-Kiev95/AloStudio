@@ -341,6 +341,7 @@ MESSAGES: dict[str, str] = {
     "agent.media.off": "This installation has no AI to read screenshots or audio.",
     "agent.media.type": "That file won't work: send a PNG, JPG or WebP image, or audio recorded here.",
     "agent.media.size": "The file is too big (images up to 5 MB).",
+    "agent.media.silence": "Nothing can be heard in the recording. Try recording it again.",
     "agent.media.seen": "In the screenshot: {text}",
     "agent.free.failed": "Free mode couldn't answer. Try again or use Fast.",
     "agent.free.fast_hint": "In Free I only explain how to do it. If you want me to do it, switch to Fast.",

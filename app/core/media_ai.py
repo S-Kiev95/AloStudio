@@ -72,7 +72,7 @@ class MediaAiDown(RuntimeError):
 
 
 class MediaRejected(ValueError):
-    """``code``: ``type`` or ``size``."""
+    """``code``: ``type``, ``size`` or ``silence`` (nobody speaks in it)."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -92,9 +92,13 @@ def _keys() -> tuple[str | None, str | None]:
 
 
 def available() -> bool:
-    # shortcut: one answer for screenshots and voice, split it when a server
-    # has the speech service and no hosted model.
+    """A screenshot can be read: a hosted model is set up."""
     return any(_keys())
+
+
+def hears() -> bool:
+    """A voice question can be heard: here, or by a hosted model."""
+    return speech.enabled() or available()
 
 
 def from_data_url(value: str) -> tuple[str, bytes]:
@@ -224,7 +228,7 @@ async def _here(data: bytes) -> str:
     except Exception as exc:  # whatever it was, the hosted ones are next
         raise _Failed(repr(exc)) from exc
     if not text:
-        raise _Failed("empty")
+        raise MediaRejected("silence")
     from app.domains.usage.ai import record_ai_call
 
     record_ai_call(speech.MODEL, {}, provider="local", cost=Decimal("0"))

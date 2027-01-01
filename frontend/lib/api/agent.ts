@@ -21,8 +21,10 @@ export type AgentStatus = {
   can_write: boolean;
   /** Agents see only their inboxes; the suggestions and the note follow. */
   is_administrator?: boolean;
-  /** Screenshots and voice questions can be read (NVIDIA or Groq keys). */
+  /** Screenshots can be read (NVIDIA or Groq keys). */
   media?: boolean;
+  /** Voice questions can be heard (those keys, or the server's own model). */
+  voice?: boolean;
 };
 
 export type AgentThreadSummary = {
