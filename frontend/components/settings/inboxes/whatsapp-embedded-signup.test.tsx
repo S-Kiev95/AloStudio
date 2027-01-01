@@ -30,7 +30,18 @@ vi.mock("next/navigation", () => ({
 }));
 
 const ENDPOINT = "*/api/v1/accounts/1/whatsapp/embedded_signup";
-const server = setupServer();
+// Every test starts with the installation ready to connect.
+const server = setupServer(
+  http.get(ENDPOINT, () =>
+    HttpResponse.json({
+      ready: true,
+      missing: [],
+      app_id: "111",
+      config_id: "cfg-1",
+      graph_api_version: "v23.0",
+    }),
+  ),
+);
 
 beforeAll(() => server.listen({ onUnhandledRequest: "bypass" }));
 beforeEach(() => {
@@ -49,6 +60,56 @@ function renderButton() {
       <WhatsappEmbeddedSignup accountId="1" />
     </QueryClientProvider>,
   );
+}
+
+/** What Meta's window posts to the panel. */
+function metaSays(
+  event: string,
+  data: object,
+  origin = "https://www.facebook.com",
+) {
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin,
+        data: JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event, data }),
+      }),
+    );
+  });
+}
+
+const connectButton = () =>
+  screen.getByRole("button", { name: "Conectar WhatsApp" });
+
+async function clickConnect() {
+  await waitFor(() => expect(connectButton()).toBeEnabled());
+  fireEvent.click(connectButton());
+  await screen.findByRole("button", { name: "Conectando…" });
+}
+
+/** Opens Meta's window. `answer` is what FB.login gives back when it closes:
+ *  a code only if the client pressed its last button. */
+async function openMetaWindow() {
+  const posted: unknown[] = [];
+  server.use(
+    http.post(ENDPOINT, async ({ request }) => {
+      posted.push(await request.json());
+      return HttpResponse.json({ created: true, inbox: { id: 44 } });
+    }),
+  );
+  let callback: ((res: FBLoginResponse) => void) | undefined;
+  window.FB = {
+    init: vi.fn(),
+    login: vi.fn((cb: (res: FBLoginResponse) => void) => {
+      callback = cb;
+    }),
+  };
+  renderButton();
+  await clickConnect();
+  await waitFor(() => expect(callback).toBeDefined());
+  const answer = (code?: string) =>
+    act(() => callback!({ authResponse: code ? { code } : null }));
+  return { answer, posted };
 }
 
 describe("WhatsappEmbeddedSignup", () => {
@@ -190,7 +251,7 @@ describe("WhatsappEmbeddedSignup", () => {
     );
   });
 
-  it("muestra el paso cancelado o el error del evento message y el error del POST", async () => {
+  it("dice que se canceló, sin el nombre interno del paso, y muestra el error del POST", async () => {
     server.use(
       http.get(ENDPOINT, () =>
         HttpResponse.json({
@@ -237,7 +298,7 @@ describe("WhatsappEmbeddedSignup", () => {
       );
     });
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Cancelaste la conexión (VERIFY_NUMBER).",
+      /^Cancelaste la conexión\.$/,
     );
 
     // Flujo completo donde el POST falla con 422.
@@ -337,5 +398,165 @@ describe("WhatsappEmbeddedSignup", () => {
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith("/accounts/1/settings/inboxes/43"),
     );
+  });
+
+  // The X on Meta's last screen: the number arrives, the code never does.
+  it.each([
+    ["primero el aviso de Meta", true],
+    ["primero la respuesta sin código", false],
+  ])(
+    "si se cierra con la X en la última pantalla, pide abrirla otra vez y terminar (%s)",
+    async (_, noticeFirst) => {
+      const { answer, posted } = await openMetaWindow();
+      const finish = () =>
+        metaSays("FINISH", { phone_number_id: "pn-1", waba_id: "waba-1" });
+
+      if (noticeFirst) finish();
+      else answer();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      if (noticeFirst) answer();
+      else finish();
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Falta un paso: abrí la ventana de Meta otra vez y, en la última pantalla, tocá «Finalizar» en vez de cerrarla.",
+      );
+      expect(posted).toEqual([]);
+
+      // The second time, finished: the notice goes and the number connects.
+      await clickConnect();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      finish();
+      answer("code-2");
+      await waitFor(() =>
+        expect(push).toHaveBeenCalledWith("/accounts/1/settings/inboxes/44"),
+      );
+      expect(posted).toEqual([
+        { code: "code-2", waba_id: "waba-1", phone_number_id: "pn-1" },
+      ]);
+    },
+  );
+
+  it.each([
+    ["primero el aviso de Meta", true],
+    ["primero la respuesta sin código", false],
+  ])("si se cancela, sigue diciendo que se canceló (%s)", async (_, noticeFirst) => {
+    const { answer } = await openMetaWindow();
+    const cancel = () => metaSays("CANCEL", { current_step: "ASSET_SELECTION" });
+
+    if (noticeFirst) cancel();
+    else answer();
+    if (noticeFirst) answer();
+    else cancel();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      /^Cancelaste la conexión\.$/,
+    );
+    expect(connectButton()).toBeEnabled();
+  });
+
+  it.each([
+    ["sin el número", { waba_id: "waba-1" }],
+    ["sin la cuenta", { phone_number_id: "pn-1", messaging_account_ids: [] }],
+    ["sin datos", {}],
+  ])("un final %s lo dice en vez de quedar en «Conectando…»", async (_, data) => {
+    const { answer, posted } = await openMetaWindow();
+
+    metaSays("FINISH", data);
+    answer("code-1");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Meta no mandó los datos del número. Abrí su ventana otra vez, elegí el número y tocá «Finalizar» en la última pantalla.",
+    );
+    expect(connectButton()).toBeEnabled();
+    expect(posted).toEqual([]);
+  });
+
+  // The end of version 5: https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/version-5
+  it.each([
+    ["FINISH", false],
+    ["FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", true],
+  ])("entiende el final de la versión 5 de la ventana (%s)", async (event, onApp) => {
+    const { answer, posted } = await openMetaWindow();
+
+    metaSays(event, {
+      phone_number_id: "pn-5",
+      is_on_biz_app: onApp,
+      messaging_account_ids: ["cuenta-1", "cuenta-2"],
+      primary_waac_ids: [],
+      business_id: "negocio-1",
+    });
+    answer("code-5");
+
+    await waitFor(() =>
+      expect(posted).toEqual([
+        { code: "code-5", waba_id: "cuenta-1", phone_number_id: "pn-5" },
+      ]),
+    );
+  });
+
+  it.each([
+    "https://facebook.com",
+    "https://www.facebook.com",
+    "https://web.facebook.com",
+    "https://business.facebook.com",
+    "https://a.b.facebook.com",
+  ])("acepta el aviso de %s", (origin) => {
+    renderButton();
+    metaSays("CANCEL", {}, origin);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+  });
+
+  it.each([
+    "https://facebook.com.ejemplo.test",
+    "https://notfacebook.com",
+    "http://www.facebook.com",
+    "https://www-facebook.com",
+    "https://wwwxfacebookxcom",
+    "https://ejemplo.test/facebook.com",
+    "null",
+    "",
+  ])("no acepta el aviso de %j", (origin) => {
+    renderButton();
+    metaSays("CANCEL", {}, origin);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("deja a mano lo que pide el soporte de Meta, aunque después se cierre la ventana", async () => {
+    const { answer } = await openMetaWindow();
+
+    metaSays("ERROR", {
+      error_message: "Ese nombre no cumple las normas de WhatsApp.",
+      error_code: 524126,
+      session_id: "f34b51dab5e0498",
+      timestamp: "1746041036000",
+    });
+    metaSays("CANCEL", { current_step: "ASSET_CREATION" });
+    answer();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Ese nombre no cumple las normas de WhatsApp.",
+    );
+    const details = screen.getByText(/error_code/);
+    expect(details.textContent).toBe(
+      "error_code: 524126\nsession_id: f34b51dab5e0498\ntimestamp: 1746041036000",
+    );
+    expect(
+      screen.getByRole("button", {
+        name: "Copiar Datos para el soporte de Meta",
+      }),
+    ).toBeInTheDocument();
+
+    // A new try starts clean.
+    await clickConnect();
+    expect(screen.queryByText(/error_code/)).not.toBeInTheDocument();
+  });
+
+  it("un error de Meta sin datos no ofrece nada para copiar", () => {
+    renderButton();
+    metaSays("ERROR", {});
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No se pudo completar la conexión con Meta.",
+    );
+    expect(screen.queryByRole("button", { name: /^Copiar/ })).not.toBeInTheDocument();
   });
 });

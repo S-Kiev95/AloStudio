@@ -28,9 +28,11 @@ export const settingsInboxes: Strings<typeof es> = {
   embedded: {
     sdkFailed: "Meta SDK를 불러오지 못했습니다.",
     connectFailed: "WhatsApp을 연결하지 못했습니다.",
-    cancelledAt: "연결을 취소했습니다({step}).",
     cancelled: "연결을 취소했습니다.",
+    unfinished: "한 단계가 남았습니다. Meta 창을 다시 열고, 마지막 화면에서 창을 닫지 말고 «완료»를 누르세요.",
+    noNumber: "Meta에서 번호 정보를 보내지 않았습니다. Meta 창을 다시 열어 번호를 선택하고, 마지막 화면에서 «완료»를 누르세요.",
     metaFailed: "Meta와의 연결을 완료하지 못했습니다.",
+    supportData: "Meta 지원팀에 전달할 정보",
     startFailed: "Meta와의 연결을 시작하지 못했습니다.",
     missingConfig: "설정 → 설치에서 설정 필요: {fields}",
     intro: "Meta에서 WhatsApp Business 번호를 연결하세요. 받은편지함이 자동으로 준비됩니다.",
