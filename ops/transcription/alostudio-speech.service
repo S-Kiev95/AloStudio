@@ -1,0 +1,25 @@
+# Servicio de voz a texto (F8, Cohere Transcribe 2 Nano). Unidad de usuario:
+#   ~/.config/systemd/user/alostudio-speech.service
+# Instalación y medición: docs/operacion/transcripcion.md.
+[Unit]
+Description=AloStudio speech to text (Cohere Transcribe 2 Nano on 127.0.0.1:8101)
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=%h/AloStudio
+Environment=HF_HUB_DISABLE_PROGRESS_BARS=1
+# Al apagarlo termina el tramo que está oyendo, no el audio entero.
+ExecStart=%h/AloStudio/.venv/bin/python -m uvicorn app.speech_service.main:app --host 127.0.0.1 --port 8101 --timeout-graceful-shutdown 10
+# Medido: 0,8 GB al arrancar, 1,5 GB oyendo dos audios a la vez y 2 GB con
+# uno de una hora.
+MemoryMax=2560M
+# Por debajo del panel, el backend y el worker principal.
+CPUWeight=20
+Nice=10
+Restart=always
+RestartSec=10
+StandardOutput=append:%h/logs/speech.log
+StandardError=append:%h/logs/speech.log
+
+[Install]
+WantedBy=default.target

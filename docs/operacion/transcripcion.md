@@ -10,9 +10,10 @@ en segundo plano.
   `arq:transcription`, un trabajo a la vez) corre cada 2 minutos y pasa a
   texto las notas de voz pendientes, de la más nueva a la más vieja, durante
   hasta 100 s por corrida. Así también procesa, de a poco, las notas viejas.
-- Usa **faster-whisper** con `large-v3-turbo` en int8, en la CPU, con
-  decodificación simple. El modelo se carga cuando hay notas y se libera
-  cuando una corrida no encuentra ninguna.
+- Se las pasa al **servicio de voz a texto** (`alostudio-speech`, más abajo)
+  si el servidor lo tiene. Si no, usa **faster-whisper** con `large-v3-turbo`
+  en int8, en la CPU, con decodificación simple: el modelo se carga cuando hay
+  notas y se libera cuando una corrida no encuentra ninguna.
 - El texto queda en el adjunto (`attachments.meta.transcribed_text`, el
   campo que la API ya mandaba vacío) y en el mensaje (`messages.transcript`).
   El panel lo muestra debajo del audio y el buscador lo encuentra por
@@ -22,7 +23,53 @@ en segundo plano.
   10 minutos no se transcribe.
 - Nada sale del servidor: el modelo corre ahí mismo.
 
-## Medición en la VPS (2026-11-29)
+## Servicio de voz a texto (Cohere Transcribe 2 Nano)
+
+Elegido por el dueño el 2026-12-31, después de la medición de abajo.
+
+- Es un proceso aparte (`app/speech_service`, solo en `127.0.0.1:8101`) con el
+  modelo siempre cargado. Entra audio, sale texto; no guarda nada.
+- Lo usan las notas de voz, los audios y videos de la Base de conocimiento y
+  las preguntas habladas al Agente y a la Ayuda (el micrófono). Oye dos tramos
+  a la vez, así que una pregunta no espera a que termine una grabación larga.
+- Se prende con `SPEECH_SERVICE_URL`. Vacía, todo queda como antes: Whisper en
+  el worker, y las preguntas habladas en los modelos de afuera.
+- Si está apagado o arrancando, las notas quedan para la corrida siguiente sin
+  gastar un intento, y las preguntas habladas van a los modelos de afuera.
+  También van ahí si tardan más de 45 s o si no se oye nada.
+- Hasta 30 s de audio van enteros al modelo; lo más largo se corta en las
+  pausas, con 200 ms de aire a cada lado. Donde nadie habla no llega al
+  modelo, que en algunos silencios oye un «Yeah».
+- No acepta pistas de vocabulario, como sí hace Whisper: «AloStudio» se corrige
+  después (`app/core/media_ai.py`).
+- La librería (`onnx-asr`) y el modelo están fijados a una versión: los dos son
+  de diciembre de 2026.
+
+### Medición en staging (2026-12-31)
+
+Los mismos audios con los tres modelos, 4 hilos, prioridad baja y los demás
+servicios andando. La velocidad, con 6 notas reales (3 min 13 s); los errores,
+con 141 frases de 26 voces argentinas de una colección pública:
+
+| Modelo | Velocidad (× tiempo real) | Palabras mal de cada 100 |
+|---|---|---|
+| Whisper `large-v3-turbo` | 0,2 | 2,8 |
+| **Cohere Transcribe 2 Nano** | 2,5 | 4,1 |
+| TinyASR | 4,1 | 5,5 |
+
+- **110 notas reales (58 min):** 1,85×, unos 11 s por nota y 9 de cada 10 en
+  menos de 41 s. En el uso diario, Whisper andaba entre 0,2 y 0,4×.
+- **Notas largas,** cortadas en las pausas: 4,0 palabras mal de cada 100, como
+  las cortas. Con el corte que trae la librería (100 ms de silencio y 30 ms de
+  aire), 4,4.
+- **Preguntas habladas,** con el servidor cargado: 1 a 4 s para 5 s de audio, 4
+  a 5 s para 15 s, 7 a 9 s para medio minuto y 13 a 38 s para uno entero.
+- **Memoria:** 0,8 GB al arrancar (tarda de 10 a 25 s), 1,5 GB oyendo dos
+  audios a la vez y 2 GB con uno de una hora. No baja después de usarlo.
+- El detector de voz va con un solo hilo: con más, tarda el triple.
+- No se midió en portugués.
+
+## Whisper: medición en la VPS (2026-11-29)
 
 12 notas de voz reales del servidor de pruebas (5 min 38 s en total, de 7 a
 62 s), int8, 4 hilos, con los demás servicios andando:
@@ -79,9 +126,27 @@ notas de voz en 30 días.
    from attachments where file_type = 1;
    ```
 
-Ajustes opcionales del `.env`: `TRANSCRIPTION_MODEL` (por defecto
-`large-v3-turbo`) y `TRANSCRIPTION_THREADS` (por defecto 4; en CTC, con 4
-núcleos, conviene dejarlo en 2 o 3).
+5. El servicio de voz a texto (con él, el worker no carga Whisper):
+
+   ```bash
+   cp ops/transcription/alostudio-speech.service ~/.config/systemd/user/
+   systemctl --user daemon-reload
+   systemctl --user enable --now alostudio-speech
+   curl -s http://127.0.0.1:8101/health   # {"ok":true,...} cuando terminó de cargar
+   ```
+
+   El primer arranque baja el modelo (unos 500 MB) a `~/.cache/huggingface`.
+   Recién con ese `ok`, poner `SPEECH_SERVICE_URL=http://127.0.0.1:8101` en el
+   `.env` y reiniciar el backend y el worker de transcripción. En staging no
+   está en el `.env` sino en un archivo de cada una de esas dos unidades
+   (`~/.config/systemd/user/<unidad>.service.d/voz-a-texto.conf`).
+
+   **Volver atrás:** sacar esa variable, reiniciar los dos y
+   `systemctl --user disable --now alostudio-speech`.
+
+Ajustes opcionales del `.env`: `TRANSCRIPTION_MODEL` (el de Whisper, por
+defecto `large-v3-turbo`) y `TRANSCRIPTION_THREADS` (para los dos, por defecto
+4; en CTC, con 4 núcleos, conviene dejarlo en 2 o 3).
 
 ## Texto de las imágenes de los chats (F8)
 
@@ -126,8 +191,8 @@ from attachments where file_type = 0;
 
 El mismo worker lee los archivos pesados de la Base de conocimiento de cada
 cuenta (`process_knowledge_media_task`): imágenes y páginas escaneadas con
-OCR (Tesseract, en el servidor) y audios y videos con Whisper, minuto a
-minuto. Se encola al subir el archivo y una corrida cada 2 minutos toma el
+OCR (Tesseract, en el servidor) y audios y videos con el servicio de voz a
+texto, o con Whisper si no está, minuto a minuto. Se encola al subir el archivo y una corrida cada 2 minutos toma el
 pendiente más viejo; un PDF con páginas escaneadas pasa del worker principal
 a este. Comparte el turno con las notas de voz (un trabajo a la vez).
 
@@ -142,8 +207,9 @@ a este. Comparte el turno con las notas de voz (un trabajo a la vez).
   páginas con texto, diciendo cuáles faltaron. Al instalarlo, «Volver a
   leer» en el panel las lee.
 - Audios y videos: hasta 100 MB y 60 minutos (se corta al decodificar si se
-  pasa, antes de llenar la memoria). A ~0,7× tiempo real, una hora tarda
-  ~1,5 h; el trabajo tiene 2 h de tope.
+  pasa, antes de llenar la memoria). Una hora le lleva al servicio unos 35
+  minutos. El trabajo tiene 2 h de tope, y a la velocidad que Whisper da en el
+  uso diario una hora no entra.
 - Un archivo que deja al worker colgado o lo tumba no se reintenta solo: a
   los 150 minutos en «procesando» queda con error y «Volver a leer».
 
@@ -153,3 +219,5 @@ a este. Comparte el turno con las notas de voz (un trabajo a la vez).
   PyAV 15 o más nuevo (`metadata_errors`), y la voz necesita PyAV nuevo: por
   eso el worker lee el audio con su propia función (`decode_audio`).
 - Sin el worker andando no se transcribe nada; el resto de la app no cambia.
+- Si cambia el código del servicio de voz a texto o su librería, reiniciar
+  también `alostudio-speech`: corre aparte del backend y de los workers.

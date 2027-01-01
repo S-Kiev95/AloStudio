@@ -14,7 +14,7 @@
 Text is read by the main worker (:func:`sections`). Images, scans, audio
 and video are read by the media worker (:mod:`app.workers.transcription`,
 low priority, one file at a time): :func:`read_image`, :func:`read_pdf` and
-:func:`timed_sections` over what Whisper heard. The same worker reads the
+:func:`timed_sections` over what was heard. The same worker reads the
 text in chat images for the conversation search (F8): :func:`photo_text`.
 
 Pieces are of about :data:`CHUNK_WORDS` words with :data:`OVERLAP_WORDS`
@@ -83,7 +83,7 @@ KINDS = {
     ".mkv": VIDEO,
     ".avi": VIDEO,
 }
-# Read by the media worker: OCR, or Whisper for what is heard.
+# Read by the media worker: OCR, or speech to text for what is heard.
 MEDIA_KINDS = frozenset({IMAGE, AUDIO, VIDEO})
 HEARD_KINDS = frozenset({AUDIO, VIDEO})
 
@@ -378,7 +378,7 @@ def _html_text(text: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# The media worker: OCR (Tesseract, on the server) and what Whisper heard
+# The media worker: OCR (Tesseract, on the server) and what was heard
 # ---------------------------------------------------------------------------
 OCR_DPI = 300
 # Pages and pictures are scaled so their longest side has at least this
@@ -597,7 +597,7 @@ def _ocr_pages(data: bytes, numbers: list[int]) -> tuple[dict[int, str], list[in
 
 
 def timed_sections(heard: Iterable[tuple[float, str]]) -> list[Section]:
-    """What Whisper heard, ``(start second, text)``, minute by minute —
+    """What was heard, ``(start second, text)``, minute by minute —
     «minuto 12», as a recording's player counts."""
     by_minute: dict[int, list[str]] = {}
     for start, text in heard:

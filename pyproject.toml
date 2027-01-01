@@ -60,11 +60,14 @@ dev = [
 voice = [
     "pipecat-ai[google,meta,webrtc]>=1.19",
 ]
-# The voice-note transcription worker (F8, ``arq app.workers.transcription
-# .WorkerSettings``): only the host that transcribes needs it. Measured on
-# the VPS in docs/operacion/transcripcion.md.
+# Speech to text (F8): the transcription worker (``arq app.workers
+# .transcription.WorkerSettings``) and the speech service
+# (``app.speech_service``). Only the host that transcribes needs it. Measured
+# on the VPS in docs/operacion/transcripcion.md.
 transcription = [
     "faster-whisper>=1.2.1",
+    # Fixed: the first version that runs the model, out on 2026-12-31.
+    "onnx-asr[cpu,hub]==0.14.0",
 ]
 
 [tool.uv]

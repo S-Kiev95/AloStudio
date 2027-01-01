@@ -17,10 +17,12 @@ from typing import Any
 
 import numpy as np
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, ConnectError
 from sqlmodel import select
 
+from app.core import speech
 from app.core.auth.devise_token_auth import create_new_auth_token
+from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.embeddings import GEMMA_DIM, MODEL_GEMMA
 from app.domains.accounts.service import AccountBuilder, AccountBuilderParams
@@ -315,6 +317,42 @@ async def test_a_file_that_fails_is_retried_then_given_up(
     assert _audio(msg).meta[tr.STATE_KEY]["status"] == "failed"
     assert await tr.pending_audio(db_session, limit=10) == []
     assert fake_whisper.calls == 0
+
+
+async def test_with_the_speech_service_whisper_is_never_loaded(
+    db_session, world, fake_whisper, monkeypatch
+):
+    note = await world["message"](None, FILE_TYPE_AUDIO)
+    answers: list[Any] = [
+        ConnectError("refused"),
+        speech.SpeechFailed("cut"),
+        [(0.0, "hola,"), (28.0, "¿cuánto sale?")],
+    ]
+
+    async def _hear(audio: Any) -> Any:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    def _load_whisper() -> Any:
+        raise AssertionError("Whisper was loaded")
+
+    monkeypatch.setattr(get_settings(), "speech_service_url", "http://speech.test")
+    monkeypatch.setattr(speech, "hear", _hear)
+    monkeypatch.setattr(worker, "_load_model", _load_whisper)
+
+    # Stopped or loading its model: the note waits and spends none of its tries.
+    assert await worker.transcribe_pending(db_session, seconds=60) == 0
+    assert [a.id for a in await tr.pending_audio(db_session, limit=10)] == [_audio(note).id]
+    assert tr.STATE_KEY not in (_audio(note).meta or {})
+    # It is there and could not: a try, like any other failure.
+    assert await worker.transcribe_pending(db_session, seconds=60) == 0
+    assert _audio(note).meta[tr.STATE_KEY]["attempts"] == 1
+
+    assert await worker.transcribe_pending(db_session, seconds=60) == 1
+    assert note.transcript == "hola, ¿cuánto sale?"
+    assert _audio(note).meta[tr.STATE_KEY]["model"] == speech.MODEL
 
 
 async def test_a_note_too_long_is_never_started(db_session, world, fake_whisper, monkeypatch):

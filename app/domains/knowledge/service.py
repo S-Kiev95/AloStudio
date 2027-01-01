@@ -4,9 +4,9 @@ Upload stores the file in the object store and leaves the document
 ``pending``; a worker reads it (:func:`process_document`): text by page,
 paragraph or row, pieces of ~600 words and, when EmbeddingGemma is set up,
 a vector per piece. Text is read by the main worker; images, scans, audio
-and video by the media worker (``reader == "media"``: OCR and Whisper, low
-priority, one at a time), and a PDF that turns out to have scanned pages
-goes over to it. Search is hybrid like the conversation search (F8):
+and video by the media worker (``reader == "media"``: OCR and speech to
+text, low priority, one at a time), and a PDF that turns out to have scanned
+pages goes over to it. Search is hybrid like the conversation search (F8):
 words (Spanish full text, fragments and typos) and meaning, fused by rank.
 
 **Who sees what is decided in the query, before ranking** (:func:`_visible`):
@@ -43,6 +43,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.core import speech
 from app.core.embeddings import (
     TASK_DOCUMENT,
     TASK_QUERY,
@@ -82,8 +83,8 @@ MAX_BYTES = 20 * 1024 * 1024
 MAX_HEARD_BYTES = 100 * 1024 * 1024
 MAX_HEARD_SECONDS = 60 * 60
 # A document «processing» this long was left by a worker that stopped; the
-# media worker takes longer: Whisper runs at ~0.7x real time on the VPS
-# (docs/operacion/transcripcion.md), so an hour of audio is ~1.5 hours.
+# media worker takes longer: up to its own limit of two hours for an hour of
+# audio (docs/operacion/transcripcion.md).
 STALE_PROCESSING = timedelta(minutes=20)
 STALE_MEDIA = timedelta(minutes=150)
 # process_document's answer when the file turned out to be for the media
@@ -980,12 +981,13 @@ async def process_document(session: AsyncSession, document_id: int, *, hear: Hea
 
 
 async def _record_usage(session: AsyncSession, document: KnowledgeDocument, *, heard: bool) -> None:
-    """One row in Gastos (F6) per read by the media worker: Whisper with
-    the seconds heard (the plan's minutes), or the OCR. Local, so free. A
+    """One row in Gastos (F6) per read by the media worker: the speech model
+    with the seconds heard (the plan's minutes), or the OCR. Local, so free. A
     failure here never undoes the reading."""
     from app.domains.usage.models import KIND_AI, UsageRecord
 
     when = document.processed_at or datetime.now(UTC)
+    heard_by = speech.MODEL if speech.enabled() else "whisper"
     try:
         async with session.begin_nested():
             session.add(
@@ -995,7 +997,7 @@ async def _record_usage(session: AsyncSession, document: KnowledgeDocument, *, h
                     occurred_at=when,
                     category=HEARD_PURPOSE if heard else OCR_PURPOSE,
                     pricing_type="local",
-                    model="whisper" if heard else "tesseract",
+                    model=heard_by if heard else "tesseract",
                     audio_seconds=(document.duration_seconds or 0) if heard else 0,
                     cost=Decimal("0"),
                     currency="USD",

@@ -47,7 +47,7 @@ TEAM_ADMINS = "admins"
 TEAM_SCOPES = (TEAM_ALL, TEAM_SOME, TEAM_ADMINS)
 
 # Who reads the file: the main worker (text) or the media worker (OCR and
-# Whisper, low priority; ``app.workers.transcription``).
+# speech to text, low priority; ``app.workers.transcription``).
 READER_TEXT = "text"
 READER_MEDIA = "media"
 

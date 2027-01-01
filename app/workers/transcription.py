@@ -2,18 +2,21 @@
 
     arq app.workers.transcription.WorkerSettings
 
-Whisper (faster-whisper, ``large-v3-turbo``, int8 on CPU) holds ~1.7 GB and
-takes seconds of CPU per note, so it runs apart from the main worker: one
+A note takes seconds of CPU, so it runs apart from the main worker: one
 job at a time, on its own ARQ queue, under a systemd unit with low CPU
 priority (``ops/transcription/``). A cron every two minutes transcribes what
 is pending, newest first, for up to :data:`RUN_SECONDS` — new notes and,
-run after run, the old ones. The model loads when there is work and is
-released when a run finds none, so the memory is only taken while
-transcribing. Needs the ``transcription`` dependency group.
+run after run, the old ones.
 
-Measured on the VPS (docs/operacion/transcripcion.md): ~0.7x real time on
-4 threads with greedy decoding, which loses almost nothing on rioplatense
-Spanish against a beam of 5 and is 35 % faster.
+The speech service (:mod:`app.core.speech`) hears them when this server has
+it. Without it, Whisper does, here (faster-whisper, ``large-v3-turbo``, int8
+on CPU): it holds ~1.7 GB, loads when there is work and is released when a run
+finds none. Needs the ``transcription`` dependency group.
+
+Measured on the VPS (docs/operacion/transcripcion.md), on 4 threads: the
+service hears at ~1.8x real time, Whisper at 0.2x to 0.7x. Whisper decodes
+greedily, which loses almost nothing on rioplatense Spanish against a beam of
+5 and is 35 % faster.
 
 It also reads the text in chat images with OCR (Tesseract, a process of
 its own): ``read_images_task``, on the same cron, for the search (F8).
@@ -29,18 +32,20 @@ from __future__ import annotations
 
 import asyncio
 import gc
-import io
 import logging
 import time
 from typing import TYPE_CHECKING, Any, ClassVar
 
+import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from app.core import speech
 from app.core.config import get_settings
 from app.core.error_tracking import init_error_tracking
 from app.core.logging import install_secret_redaction
 from app.core.models_registry import import_all_models
+from app.core.speech import SAMPLE_RATE, TooLong, decode_audio
 from app.domains.conversations.transcription import (
     MAX_BYTES,
     MAX_SECONDS,
@@ -63,7 +68,6 @@ if TYPE_CHECKING:  # pragma: no cover
 log = logging.getLogger(__name__)
 
 QUEUE = "arq:transcription"
-SAMPLE_RATE = 16000
 # Each cron run stops starting notes after this, so runs never pile up; a
 # note already started finishes (the job timeout covers the longest one).
 RUN_SECONDS = 100
@@ -73,8 +77,9 @@ BATCH = 5
 # minute is some thirty of them and leaves the voice notes their turn.
 IMAGE_RUN_SECONDS = 60
 IMAGE_BATCH = 10
-# A knowledge base document: at ~0.7x real time, the longest audio allowed
-# (an hour) takes ~1.5 hours. Below ``knowledge.STALE_MEDIA``.
+# A knowledge base document: the longest audio allowed (an hour) takes the
+# speech service ~35 minutes, and Whisper more than this when it is at its
+# slowest. Below ``knowledge.STALE_MEDIA``.
 KNOWLEDGE_TIMEOUT_SECONDS = 120 * 60
 
 _model: Any = None
@@ -109,47 +114,6 @@ def release_model() -> None:
         log.info("transcription.model_released")
 
 
-class TooLong(ValueError):
-    """The audio goes on past ``max_seconds``."""
-
-
-def decode_audio(data: bytes, *, max_seconds: float | None = None) -> np.ndarray:
-    """Any audio PyAV reads (WhatsApp's ogg/opus, mp3, m4a, wav, and the
-    sound of a video) to 16 kHz mono float32, the input Whisper takes.
-    With ``max_seconds``, stops with :class:`TooLong` as soon as it is
-    longer, before a long file fills the memory.
-
-    faster-whisper's own ``decode_audio`` passes ``metadata_errors`` to
-    ``av.open``, which PyAV 15+ no longer accepts; the voice process needs a
-    newer PyAV, so the decoding lives here."""
-    import av
-    import numpy as np
-
-    resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
-    chunks: list[np.ndarray] = []
-    limit = None if max_seconds is None else int(max_seconds * SAMPLE_RATE)
-    samples = 0
-    with av.open(io.BytesIO(data), mode="r") as container:
-        try:
-            for frame in container.decode(audio=0):
-                frame.pts = None
-                for out in resampler.resample(frame):
-                    chunks.append(out.to_ndarray().reshape(-1))
-                    samples += len(chunks[-1])
-                if limit is not None and samples > limit:
-                    raise TooLong
-        except av.error.InvalidDataError:
-            # A truncated tail: keep what decoded, as faster-whisper does.
-            pass
-        for out in resampler.resample(None):
-            chunks.append(out.to_ndarray().reshape(-1))
-    if not chunks:
-        return np.zeros(0, dtype=np.float32)
-    audio = np.concatenate(chunks).astype(np.float32)
-    audio /= 32768.0
-    return audio
-
-
 def _transcribe(model: Any, audio: np.ndarray) -> tuple[str, str | None]:
     # ``segments`` is a generator: the work happens while it is read, so it
     # is read here, in the worker thread.
@@ -180,7 +144,9 @@ async def transcribe_pending(session: AsyncSession, *, seconds: float = RUN_SECO
         batch = await pending_audio(session, limit=BATCH, exclude=tried)
         if not batch:
             break
-        model, model_name = await asyncio.to_thread(_load_model)
+        model, model_name = (
+            (None, speech.MODEL) if speech.enabled() else await asyncio.to_thread(_load_model)
+        )
         for attachment in batch:
             if time.monotonic() >= deadline:
                 break
@@ -202,7 +168,15 @@ async def transcribe_pending(session: AsyncSession, *, seconds: float = RUN_SECO
                 continue
             started = time.monotonic()
             try:
-                text, language = await asyncio.to_thread(_transcribe, model, audio)
+                if model is None:
+                    text, language = " ".join(t for _, t in await speech.hear(audio)), None
+                else:
+                    text, language = await asyncio.to_thread(_transcribe, model, audio)
+            except httpx.ConnectError:
+                # The service is stopped or loading: not one of the note's
+                # tries, the next run starts with it.
+                log.warning("transcription.speech_service_down")
+                return done
             except Exception as exc:  # noqa: BLE001
                 await mark_failed(session, attachment, reason=type(exc).__name__)
                 await session.commit()
@@ -312,8 +286,11 @@ async def hear(data: bytes) -> tuple[list[tuple[float, str]], float]:
         ) from exc
     except Exception as exc:
         raise Unreadable("No se pudo abrir: puede estar dañado o no tener sonido.") from exc
+    length = len(audio) / SAMPLE_RATE
+    if speech.enabled():
+        return await speech.hear(audio), length
     model, _ = await asyncio.to_thread(_load_model)
-    return await asyncio.to_thread(_timed, model, audio), len(audio) / SAMPLE_RATE
+    return await asyncio.to_thread(_timed, model, audio), length
 
 
 def _timed(model: Any, audio: np.ndarray) -> list[tuple[float, str]]:
@@ -326,7 +303,7 @@ async def process_knowledge_media_task(
 ) -> dict[str, Any]:
     """Reads the knowledge base's images, scans, audio and video: the
     document enqueued after its upload, or on the cron the oldest pending
-    one. One per run: an hour of audio takes about an hour and a half."""
+    one. One per run: an hour of audio takes half an hour or more."""
     engine = ctx.get("engine") or create_async_engine(
         get_settings().database_url, pool_pre_ping=True
     )

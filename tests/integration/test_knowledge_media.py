@@ -14,10 +14,13 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import numpy as np
 import pytest
 from sqlmodel import select
 
+from app.core import speech
+from app.core.config import get_settings
 from app.domains.knowledge import extract
 from app.domains.knowledge import service as knowledge
 from app.domains.knowledge.models import (
@@ -31,6 +34,7 @@ from app.domains.knowledge.models import (
     KnowledgeDocument,
 )
 from app.domains.knowledge.service import Viewer
+from app.domains.usage.models import UsageRecord
 from app.workers import knowledge as main_worker
 from app.workers import transcription as media_worker
 from tests.integration import test_knowledge as knowledge_tests
@@ -222,6 +226,31 @@ async def test_a_recording_is_heard_minute_by_minute(client, db_session, account
 
     listed = (await client.get(account["base"], headers=account["h"])).json()["documents"]
     assert [d["duration_seconds"] for d in listed if d["id"] == lesson] == [150]
+
+
+async def test_the_speech_service_hears_it_when_this_server_has_one(
+    client, db_session, account, queued, whisper, monkeypatch
+):
+    answers: list[Any] = [httpx.ConnectError("refused"), [(5.0, "Empieza a las 8."), (130.0, "Es el 12.")]]
+
+    async def _hear(audio: Any) -> Any:
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(get_settings(), "speech_service_url", "http://speech.test")
+    monkeypatch.setattr(speech, "hear", _hear)
+    lesson = await _send(client, account, "clase.mp3", b"ID3...")
+
+    # Stopped or loading its model: the next run tries again.
+    assert await _media_run(db_session, lesson) == {"documents": {str(lesson): STATUS_PENDING}}
+    assert await _media_run(db_session) == {"documents": {str(lesson): STATUS_READY}}
+    [piece] = await _pieces(db_session, lesson)
+    assert piece.source == "minutos 0 a 2" and "Es el 12." in piece.content
+    [row] = (await db_session.exec(select(UsageRecord))).all()
+    assert (row.model, row.audio_seconds) == (speech.MODEL, 150)
+    assert whisper.calls == 0
 
 
 async def test_a_pdf_with_scans_goes_over_to_the_media_worker(

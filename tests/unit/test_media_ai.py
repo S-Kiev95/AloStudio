@@ -1,5 +1,5 @@
-"""Images and audio to text: NVIDIA first, Groq when it cannot, and "down"
-when neither can."""
+"""Images and audio to text: this server's model first for the audio, then
+NVIDIA, Groq when it cannot, and "down" when none can."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import httpx
 import pytest
 import respx
 
-from app.core import media_ai
+from app.core import media_ai, speech
 from app.core.config import get_settings
 
 NVIDIA = "https://integrate.api.nvidia.com/v1/chat/completions"
@@ -75,6 +75,57 @@ async def test_when_neither_can_it_is_down(keys):
             await media_ai.transcribe(b"OggS", "audio/webm")
         with pytest.raises(media_ai.MediaAiDown):
             await media_ai.describe(b"\x89PNG", "image/jpeg")
+
+
+@pytest.fixture
+def heard_here(keys, monkeypatch) -> list:
+    """This server has the speech service; it answers what the test leaves in
+    the list, or fails with it."""
+    answer: list = []
+
+    async def hear(audio: bytes) -> list[tuple[float, str]]:
+        if isinstance(answer[0], Exception):
+            raise answer[0]
+        return answer[0]
+
+    monkeypatch.setattr(get_settings(), "speech_service_url", "http://speech.test")
+    monkeypatch.setattr(speech, "decode_audio", lambda data, *, max_seconds: data)
+    monkeypatch.setattr(speech, "hear", hear)
+    return answer
+
+
+async def test_this_servers_model_hears_a_question_first(heard_here):
+    heard_here.append([(0.0, "Hola, ¿cómo conecto un número"), (28.4, "en Halo Studio?")])
+    with respx.mock():  # NVIDIA and Groq are not asked
+        text = await media_ai.transcribe(b"OggS", "audio/webm")
+    assert text == "Hola, ¿cómo conecto un número en AloStudio?"
+
+
+@pytest.mark.parametrize(
+    "answer", [httpx.ConnectError("refused"), speech.SpeechFailed("cut"), speech.TooLong(), []]
+)
+async def test_when_this_server_cannot_the_hosted_models_hear_it(heard_here, answer):
+    heard_here.append(answer)
+    with respx.mock() as mock:
+        mock.post(NVIDIA).mock(return_value=_said("¿Cómo cambio mi contraseña?"))
+        text = await media_ai.transcribe(b"OggS", "audio/webm")
+    assert text == "¿Cómo cambio mi contraseña?"
+
+
+@pytest.mark.parametrize(
+    ("said", "text"),
+    [
+        ("Halo Studio no me deja", "AloStudio no me deja"),
+        ("¿qué hace a lo estudio?", "¿qué hace AloStudio?"),
+        ("en Alostudio", "en AloStudio"),
+        ("voy a los estudios de la tele", "voy a los estudios de la tele"),
+        ("me refiero al estudio de mercado", "me refiero al estudio de mercado"),
+        ("se lo estudió todo", "se lo estudió todo"),
+    ],
+)
+async def test_the_products_name_is_written_right(heard_here, said, text):
+    heard_here.append([(0.0, said)])
+    assert await media_ai.transcribe(b"OggS", "audio/webm") == text
 
 
 def test_only_groq_or_nvidia_keys_count(monkeypatch):

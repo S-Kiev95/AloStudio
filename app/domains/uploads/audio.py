@@ -36,7 +36,10 @@ def to_voice_note(data: bytes, extension: str) -> bytes:
     samples = 0
     try:
         with (
-            av.open(io.BytesIO(data), mode="r") as source,
+            # Only these bytes, as in ``app.core.speech.decode_audio``.
+            av.open(
+                io.BytesIO(data), mode="r", options={"protocol_whitelist": "none"}
+            ) as source,
             av.open(out, mode="w", format=container) as target,
         ):
             if not source.streams.audio:

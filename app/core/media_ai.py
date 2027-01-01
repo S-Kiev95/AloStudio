@@ -2,7 +2,9 @@
 when NVIDIA cannot (out of credits, rate limit, error).
 
   * an image (a screenshot) becomes a short description;
-  * an audio (a voice question) becomes its transcription.
+  * an audio (a voice question) becomes its transcription. This server's own
+    model hears it (:mod:`app.core.speech`), and the hosted ones when it has
+    none or it fails.
 
 The text then goes to whichever model answers (the help's Free or Fast), so
 neither needs to read images or audio itself.
@@ -16,6 +18,7 @@ nvidia.com or groq.com. When neither answers, :class:`MediaAiDown`.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import logging
@@ -24,7 +27,7 @@ from decimal import Decimal
 
 import httpx
 
-from app.core import local_llm
+from app.core import local_llm, speech
 
 log = logging.getLogger(__name__)
 
@@ -45,6 +48,11 @@ AUDIO_TYPES = {
 }
 # Words the speech models get wrong without a hint ("Halo Studio").
 VOCABULARY = "AloStudio"
+# This server's model takes no hint: the ways it writes that name.
+_MISHEARD = re.compile(r"\b(?:h?al[oó]|a lo)[ -]?e?studi[oó]\b", re.I)
+# The panel records a minute at most, which takes this server half of one.
+_HERE_MAX_SECONDS = 90
+_HERE_TIMEOUT = 45
 
 _TIMEOUT = httpx.Timeout(60.0, connect=5.0)
 
@@ -60,7 +68,7 @@ _TRANSCRIBE = (
 
 
 class MediaAiDown(RuntimeError):
-    """Neither NVIDIA nor Groq could read it."""
+    """No model could read it."""
 
 
 class MediaRejected(ValueError):
@@ -84,6 +92,8 @@ def _keys() -> tuple[str | None, str | None]:
 
 
 def available() -> bool:
+    # shortcut: one answer for screenshots and voice, split it when a server
+    # has the speech service and no hosted model.
     return any(_keys())
 
 
@@ -135,6 +145,11 @@ async def describe(data: bytes, mime: str) -> str:
 
 
 async def transcribe(data: bytes, mime: str) -> str:
+    if speech.enabled():
+        try:
+            return await _here(data)
+        except _Failed as exc:
+            log.warning("media_ai.transcribe_failed provider=local reason=%s", exc)
     nvidia, groq = _keys()
     fmt = AUDIO_TYPES.get(mime.split(";")[0], "webm")
     if nvidia:
@@ -197,6 +212,23 @@ async def _chat(name: str, key: str, model: str, content: list) -> str:
 
     record_ai_call(model, body.get("usage") or {}, provider=name, cost=Decimal("0"))
     return text[:1000]
+
+
+async def _here(data: bytes) -> str:
+    try:
+        async with asyncio.timeout(_HERE_TIMEOUT):
+            audio = await asyncio.to_thread(
+                speech.decode_audio, data, max_seconds=_HERE_MAX_SECONDS
+            )
+            text = " ".join(said for _, said in await speech.hear(audio))
+    except Exception as exc:  # whatever it was, the hosted ones are next
+        raise _Failed(repr(exc)) from exc
+    if not text:
+        raise _Failed("empty")
+    from app.domains.usage.ai import record_ai_call
+
+    record_ai_call(speech.MODEL, {}, provider="local", cost=Decimal("0"))
+    return _MISHEARD.sub(VOCABULARY, text)[:1000]
 
 
 async def _whisper(key: str, data: bytes, mime: str, fmt: str) -> str:

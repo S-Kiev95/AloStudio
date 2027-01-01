@@ -139,12 +139,14 @@ class Settings(BaseSettings):
     # on UTC (CTC, for one): their days are the installation's.
     forecast_default_timezone: str = "UTC"
 
-    # --- voice-note transcription (F8)
-    # Read by the transcription worker only (``arq app.workers.transcription
-    # .WorkerSettings``, dependency group ``transcription``); without that
-    # worker running nothing is transcribed. Measured on the VPS
-    # (docs/operacion/transcripcion.md): large-v3-turbo, int8, greedy, ~0.7x
-    # real time on 4 threads, 1.7 GB while loaded.
+    # --- speech to text (F8)
+    # The service with the speech model (``app.speech_service``, on localhost),
+    # for the voice notes, the knowledge base's audio and the questions by
+    # voice. Empty → the transcription worker loads Whisper itself and the
+    # questions go to the hosted models; emptying it is the rollback.
+    # Measurements: docs/operacion/transcripcion.md.
+    speech_service_url: str = ""
+    # Whisper's model, without the service.
     transcription_model: str = "large-v3-turbo"
     transcription_threads: int = 4
     # Which model answers when an account has no override in

@@ -499,7 +499,7 @@ async def media_question(
     ctx: AccountContext, content: str, *, image: str | None, audio: str | None
 ) -> str:
     """The person's message with their voice question and their screenshot
-    as text (NVIDIA, then Groq), so both modes read them: what was heard
+    as text (:mod:`app.core.media_ai`), so both modes read them: what was heard
     goes first, in quotes; what the screenshot shows, last."""
     if not image and not audio:
         return content

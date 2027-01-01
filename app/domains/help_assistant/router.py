@@ -9,8 +9,7 @@ Route map, under ``/api/v1/accounts/{account_id}/help_assistant``:
     ``{known, answer, screen, note, seconds, mode}``
 
 ``image`` and ``audio`` (data URLs) are turned into text first by
-:mod:`app.core.media_ai` (NVIDIA, then Groq); the answer says what was heard
-and seen.
+:mod:`app.core.media_ai`; the answer says what was heard and seen.
 
 Errors carry ``code`` (``help_assistant.<code>``): ``disabled``, ``mode``,
 ``question``, ``budget`` (the account's AI cap), ``busy`` (the local model

@@ -53,8 +53,8 @@ STATUS_DONE = "done"
 STATUS_FAILED = "failed"
 STATUS_SKIPPED = "skipped"
 MAX_ATTEMPTS = 3
-# ~15 minutes of CPU at the 0.7x real time measured on the VPS; a note that
-# long is rare and would hold the worker from every other one.
+# ~6 minutes of the speech service, half an hour of Whisper; a note that long
+# is rare and would hold the worker from every other one.
 MAX_SECONDS = 10 * 60
 # WhatsApp caps audio at 16 MB; anything bigger is not a voice note.
 MAX_BYTES = 25 * 1024 * 1024

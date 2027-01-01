@@ -1,5 +1,5 @@
-"""The worker's own audio reader (F8): faster-whisper's needs a PyAV older
-than the one the voice process uses, so this one is tested on its own."""
+"""Our own audio reader (F8): faster-whisper's needs a PyAV older than the
+one the voice process uses, so this one is tested on its own."""
 
 from __future__ import annotations
 
@@ -11,9 +11,8 @@ import wave
 import pytest
 
 pytest.importorskip("av")
-pytest.importorskip("faster_whisper")
 
-from app.workers.transcription import SAMPLE_RATE, decode_audio
+from app.core.speech import SAMPLE_RATE, decode_audio
 
 pytestmark = pytest.mark.unit
 
@@ -48,3 +47,6 @@ def test_a_file_that_is_not_audio_raises():
 
     with pytest.raises(av.error.FFmpegError):
         decode_audio(b"no es audio")
+    # A description of a stream somewhere else: refused, not waited for.
+    with pytest.raises(av.error.InvalidDataError):
+        decode_audio(b"v=0\ns=x\nc=IN IP4 127.0.0.1\nt=0 0\nm=audio 40000 RTP/AVP 0\n")
