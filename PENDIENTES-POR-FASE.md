@@ -4,7 +4,7 @@ Lista viva: qué falta de cada fase de `PLAN.fases-futuras.md`. Se actualiza
 al cerrar cada trabajo. El detalle de cada fase está en ese plan; acá solo
 el estado y lo que queda.
 
-Última actualización: 2026-12-31.
+Última actualización: 2027-01-01.
 
 > **CTC queda como está (decisión del dueño, 2026-12-06).** Sigue en main
 > `7106fbb` (desplegado el 2026-12-04) y no se le despliega nada más: les
@@ -1501,10 +1501,9 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
     fecha de retiro. `sessionInfoVersion` no molesta: Meta lo ignora. Desde el
     2026-10-20 hay una versión 5, que manda `messaging_account_ids` en vez de
     `waba_id`: el panel ya entiende los dos, pero no la pide.
-  - **Si la conexión queda a medias, el panel dice qué hacer (2026-12-30, en la
-    rama `fix/whatsapp-conexion-a-medias`; falta pasarla a develop y staging,
-    sin migración).** Al lado del botón y en los 7 idiomas
-    (`whatsapp-embedded-signup.tsx`):
+  - **Si la conexión queda a medias, el panel dice qué hacer (en develop y
+    staging desde el 2027-01-01, `f26f30cf`, solo el panel).** Al lado del botón y
+    en los 7 idiomas (`whatsapp-embedded-signup.tsx`):
     - Si el cliente cierra la ventana con la X en la última pantalla, le pide
       que la abra otra vez y toque «Finalizar». Si Meta termina sin mandar los
       datos del número, también lo dice.
@@ -1513,8 +1512,11 @@ solo para administradores y si alguna bandeja tiene una IA que contesta.
       `session_id` y `timestamp`).
     - Escucha a Meta desde cualquier dirección de `facebook.com`, no solo `www`
       y `web`; las parecidas se ignoran.
-    - Probado en local con la ventana de Meta simulada: Chromium, en escritorio
-      y teléfono, en claro y en oscuro. La ventana real no se abrió.
+    - Comprobado en el panel publicado, con una ventana de Meta simulada que
+      avisa desde `www.facebook.com`: cerrar con la X, cancelar, un error de
+      Meta, un final sin el número y uno completo. Chromium a 360 y 1280 px, en
+      claro y en oscuro; el motor de Safari a 360; y los otros seis idiomas a
+      320. La ventana real no se abrió.
   - **Probado en local, con Meta simulado:** conectar un número, y el aviso en
     los 7 idiomas, en claro, en oscuro y en el teléfono.
   - **Comprobado en staging:** las preguntas del inicio y de `/precios` en los 7
